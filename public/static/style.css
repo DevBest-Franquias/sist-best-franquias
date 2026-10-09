@@ -233,7 +233,7 @@ legend { font-weight: var(--weight-semibold); color: var(--text-strong); margin-
 .help li { margin-bottom: var(--space-2); }
 .help li::marker { color: var(--accent); }
 .empty { text-align: center; padding: var(--space-16) var(--space-6); }
-.empty .icon { color: var(--accent); margin-bottom: var(--space-4); }
+.empty > .icon { display: block; margin: 0 auto var(--space-4); color: var(--accent); }
 .empty p { color: var(--text-muted); margin: var(--space-2) auto var(--space-6); max-width: 420px; }
 
 .badge {
