@@ -14,7 +14,17 @@ A interface segue o **design system da Best Franquias**: fonte Zalando Sans, rox
 
 ## Funcionalidades
 
-- **Login e senha** em todas as páginas (nada fica público). Os usuários são criados pela linha de comando.
+- **Login e senha** em todas as páginas (nada fica público).
+- **Usuários e perfis** (menu *Usuários*, só para administradores): criar usuário, tornar ou tirar admin, redefinir senha e desativar/reativar. Cada pessoa troca a própria senha em *Minha conta*.
+
+  | Ação | Administrador | Usuário |
+  |---|---|---|
+  | Ver dashboard, bases e histórico; criar base; adicionar contatos; subir atividade; exportar; renomear base | ✅ | ✅ |
+  | Desfazer envio de atividade | qualquer envio | só os próprios, até 24h depois |
+  | Excluir base | ✅ | ❌ |
+  | Gerenciar usuários | ✅ | ❌ |
+
+  Usuários são desativados, não apagados, para manter o histórico de quem enviou cada planilha. O sistema não deixa o último administrador ativo ser rebaixado ou desativado, nem um admin mexer no próprio perfil. Trocar ou redefinir a senha encerra as sessões abertas com a senha antiga.
 - **Bases importadas por planilha** (.xlsx ou .csv), com nome definido no cadastro. Também dá para adicionar contatos a uma base existente, renomear ou excluir.
 - **Tratamento de dados**, aplicado tanto às bases quanto às planilhas de atividade (`app/normalize.py`):
   - telefone só com dígitos, no formato DDD + número (11 dígitos), sem `+55` e sem zeros à esquerda;
@@ -79,11 +89,13 @@ O sistema roda na Vercel (app) com o banco Postgres no Neon, os dois em São Pau
 
 4. Deploy. No primeiro acesso as tabelas são criadas e o usuário de `ADMIN_USER` também. Cada push na `main` publica de novo.
 
-**Usuários e senhas.** `ADMIN_USER`/`ADMIN_PASSWORD` só criam o usuário se ele não existir (mudar a senha ali não altera um usuário já criado). Para criar mais usuários ou trocar senhas, rode o comando no seu computador apontando para o Neon:
+**Primeiro acesso.** `ADMIN_USER`/`ADMIN_PASSWORD` criam o primeiro administrador se ele ainda não existir. Depois disso, os demais usuários são criados pela tela *Usuários*; mudar `ADMIN_PASSWORD` não altera a senha de um usuário que já existe. Ao atualizar de uma versão sem perfis, as colunas novas são criadas sozinhas e o `ADMIN_USER` (ou o usuário mais antigo) vira administrador.
+
+Também dá para gerenciar pelo terminal, apontando para o Neon:
 
 ```bash
 export DATABASE_URL="postgresql://...-pooler...neon.tech/neondb?sslmode=require"
-flask --app wsgi create-user fulano
+flask --app wsgi create-user fulano            # --admin para criar como administrador
 flask --app wsgi set-password matheus
 ```
 
@@ -126,7 +138,9 @@ app/
   metrics.py       % trabalhado, histórico, tempo de abordagem
   models.py        tabelas: User, Base, Contact, ActivityUpload, Activity
   views.py         rotas das telas
-  auth.py          login/logout
+  auth.py          login/logout e Minha conta
+  users.py         tela de usuários (admin)
+  permissions.py   regras de permissão
   templates/       HTML (Jinja)
   icons.py         ícones Lucide embutidos (SVG)
 public/static/      CSS, JS (histórico, tema, limite de upload) e brand/ (tokens, fonte, logos)

@@ -18,8 +18,9 @@ from sqlalchemy import func, select
 
 from .importers import create_base, import_activities, import_contacts
 from .metrics import base_summaries, base_summary, contact_history, contacts_query
-from .models import CHANNELS, Activity, ActivityUpload, Base, Contact, db
+from .models import CHANNELS, UNDO_WINDOW, Activity, ActivityUpload, Base, Contact, db
 from .normalize import format_phone
+from .permissions import admin_required
 from .spreadsheet import SpreadsheetError, read_spreadsheet
 
 bp = Blueprint("main", __name__)
@@ -128,6 +129,7 @@ def base_rename(base_id):
 
 
 @bp.route("/bases/<int:base_id>/excluir", methods=["POST"])
+@admin_required
 def base_delete(base_id):
     base = db.session.get(Base, base_id) or abort(404)
     if request.form.get("confirm_name", "").strip() != base.name:
@@ -215,16 +217,22 @@ def upload_activity():
 @bp.route("/atividades")
 def activity_uploads():
     uploads = db.session.scalars(select(ActivityUpload).order_by(ActivityUpload.uploaded_at.desc())).all()
-    return render_template("activity_uploads.html", uploads=uploads)
+    return render_template("activity_uploads.html", uploads=uploads,
+                           undo_hours=int(UNDO_WINDOW.total_seconds() // 3600))
 
 
 @bp.route("/atividades/<int:upload_id>/excluir", methods=["POST"])
 def activity_upload_delete(upload_id):
     upload = db.session.get(ActivityUpload, upload_id) or abort(404)
+    if not upload.can_be_undone_by(current_user):
+        hours = int(UNDO_WINDOW.total_seconds() // 3600)
+        flash(f"Você pode desfazer só os seus envios, até {hours}h depois. "
+              "Para os demais, peça a um administrador.", "error")
+        return redirect(url_for("main.activity_uploads"))
     Activity.query.filter_by(upload_id=upload.id).delete()
     db.session.delete(upload)
     db.session.commit()
-    flash(f"Envio '{upload.filename}' excluído e suas atividades removidas da contagem.", "success")
+    flash(f"Envio '{upload.filename}' desfeito: as atividades dele saíram da contagem.", "success")
     return redirect(url_for("main.activity_uploads"))
 
 

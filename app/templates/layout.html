@@ -38,9 +38,13 @@
     <nav>
       <a class="nav-link {{ 'active' if endpoint in ('main.dashboard', 'main.base_detail', 'main.new_base') }}" href="{{ url_for('main.dashboard') }}">{{ icon('layers') }}<span class="label">Bases</span></a>
       <a class="nav-link {{ 'active' if endpoint == 'main.activity_uploads' }}" href="{{ url_for('main.activity_uploads') }}">{{ icon('activity') }}<span class="label">Envios</span></a>
+      {% if current_user.is_admin %}
+      <a class="nav-link {{ 'active' if endpoint.startswith('users.') }}" href="{{ url_for('users.index') }}">{{ icon('users') }}<span class="label">Usuários</span></a>
+      {% endif %}
       <span class="nav-sep"></span>
       <a class="btn btn-primary btn-sm" href="{{ url_for('main.upload_activity') }}" aria-label="Subir atividade">{{ icon('upload', 16) }}<span class="label">Subir atividade</span></a>
       {% include "_theme_toggle.html" %}
+      <a class="icon-btn {{ 'active' if endpoint == 'auth.account' }}" href="{{ url_for('auth.account') }}" title="Minha conta ({{ current_user.username }})" aria-label="Minha conta">{{ icon('user', 16) }}</a>
       <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="icon-btn" type="submit" title="Sair ({{ current_user.username }})" aria-label="Sair">{{ icon('log-out', 16) }}</button>

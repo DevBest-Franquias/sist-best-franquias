@@ -5,7 +5,7 @@
   <div>
     <span class="overline">Atividades</span>
     <h1>Envios de atividade</h1>
-    <p class="muted">Todas as planilhas enviadas. Excluir um envio remove as atividades dele da contagem.</p>
+    <p class="muted">Todas as planilhas enviadas. Desfazer um envio remove as atividades dele da contagem.{% if not current_user.is_admin %} Você pode desfazer os seus envios até {{ undo_hours }}h depois.{% endif %}</p>
   </div>
   <div class="actions"><a class="btn btn-primary" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a></div>
 </div>
@@ -24,11 +24,15 @@
         <td class="num">{{ u.valid_rows|num }}</td>
         <td>{{ u.uploaded_by.username if u.uploaded_by else '—' }}</td>
         <td class="num">
+          {% if u.can_be_undone_by(current_user) %}
           <form method="post" action="{{ url_for('main.activity_upload_delete', upload_id=u.id) }}"
-                onsubmit="return confirm('Excluir este envio e remover suas {{ u.valid_rows }} atividades da contagem?')">
+                onsubmit="return confirm('Desfazer este envio? As {{ u.valid_rows }} atividades dele saem da contagem.')">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash-2', 14) }}Excluir</button>
+            <button class="btn btn-danger btn-sm" type="submit">{{ icon('undo', 14) }}Desfazer</button>
           </form>
+          {% else %}
+          <span class="locked" title="Só o autor (até {{ undo_hours }}h depois do envio) ou administradores podem desfazer">{{ icon('lock', 14) }}</span>
+          {% endif %}
         </td>
       </tr>
       {% endfor %}

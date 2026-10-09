@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
@@ -17,11 +17,32 @@ def utcnow():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+# Prazo para um usuário comum desfazer o próprio envio de atividade
+UNDO_WINDOW = timedelta(hours=24)
+MIN_PASSWORD_LENGTH = 8
+
+
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
+    is_admin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Usuários são desativados em vez de excluídos, para manter o histórico de quem enviou o quê
+    active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    last_login_at = db.Column(db.DateTime)
+
+    @property
+    def is_active(self) -> bool:
+        return self.active
+
+    @property
+    def role_label(self) -> str:
+        return "Administrador" if self.is_admin else "Usuário"
+
+    def get_id(self) -> str:
+        # Inclui um pedaço do hash da senha: trocar a senha encerra as sessões abertas
+        return f"{self.id}:{self.password_hash[-12:]}"
 
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
@@ -73,6 +94,12 @@ class ActivityUpload(db.Model):
     @property
     def channel_label(self) -> str:
         return CHANNELS.get(self.channel, self.channel)
+
+    def can_be_undone_by(self, user) -> bool:
+        """Admin desfaz qualquer envio; usuário comum, só o próprio e dentro do prazo."""
+        if user.is_admin:
+            return True
+        return self.uploaded_by_id == user.id and utcnow() - self.uploaded_at <= UNDO_WINDOW
 
 
 class Activity(db.Model):

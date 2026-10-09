@@ -144,6 +144,7 @@
       <input name="name" value="{{ base.name }}" required maxlength="200" aria-label="Novo nome">
       <button class="btn btn-sm" type="submit">Salvar nome</button>
     </form>
+    {% if current_user.is_admin %}
     <form method="post" action="{{ url_for('main.base_delete', base_id=base.id) }}" class="danger-zone">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h4>Excluir base</h4>
@@ -151,6 +152,12 @@
       <input name="confirm_name" placeholder="{{ base.name }}" required aria-label="Nome da base para confirmar">
       <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash-2', 14) }}Excluir</button>
     </form>
+    {% else %}
+    <div class="locked-zone">
+      <h4>{{ icon('lock', 15) }} Excluir base</h4>
+      <p class="hint">Só administradores podem excluir bases.</p>
+    </div>
+    {% endif %}
   </div>
 </details>
 

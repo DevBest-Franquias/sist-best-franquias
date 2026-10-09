@@ -18,9 +18,11 @@ def app(tmp_path):
         "SQLALCHEMY_DATABASE_URI": database_url,
     })
     with app.app_context():
-        user = User(username="admin")
-        user.set_password("senha123")
-        db.session.add(user)
+        admin = User(username="admin", is_admin=True)
+        admin.set_password("senha123")
+        comum = User(username="comum")
+        comum.set_password("senha123")
+        db.session.add_all([admin, comum])
         db.session.commit()
     yield app
     with app.app_context():
@@ -29,11 +31,22 @@ def app(tmp_path):
         db.engine.dispose()
 
 
+def login(app, username, password="senha123"):
+    client = app.test_client()
+    client.post("/login", data={"username": username, "password": password})
+    return client
+
+
 @pytest.fixture
 def client(app):
-    client = app.test_client()
-    client.post("/login", data={"username": "admin", "password": "senha123"})
-    return client
+    """Cliente logado como administrador."""
+    return login(app, "admin")
+
+
+@pytest.fixture
+def user_client(app):
+    """Cliente logado como usuário comum."""
+    return login(app, "comum")
 
 
 def xlsx(rows):

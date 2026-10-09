@@ -3,7 +3,9 @@ from urllib.parse import urlsplit
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
-from .models import User
+from sqlalchemy import func
+
+from .models import MIN_PASSWORD_LENGTH, User, db, utcnow
 
 bp = Blueprint("auth", __name__)
 
@@ -15,9 +17,14 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        user = User.query.filter_by(username=username).first()
+        user = User.query.filter(func.lower(User.username) == username.lower()).first()
         if user and user.check_password(password):
+            if not user.active:
+                flash("Este usuário está desativado. Fale com um administrador.", "error")
+                return render_template("login.html"), 403
             login_user(user, remember=bool(request.form.get("remember")))
+            user.last_login_at = utcnow()
+            db.session.commit()
             next_url = request.args.get("next", "")
             # Só redireciona para caminhos internos
             if not next_url.startswith("/") or next_url.startswith("//") or urlsplit(next_url).netloc:
@@ -32,3 +39,27 @@ def login():
 def logout():
     logout_user()
     return redirect(url_for("auth.login"))
+
+
+@bp.route("/conta", methods=["GET", "POST"])
+@login_required
+def account():
+    """Qualquer usuário pode trocar a própria senha."""
+    if request.method == "POST":
+        current = request.form.get("current_password", "")
+        new = request.form.get("new_password", "")
+        confirm = request.form.get("confirm_password", "")
+        if not current_user.check_password(current):
+            flash("A senha atual não confere.", "error")
+        elif len(new) < MIN_PASSWORD_LENGTH:
+            flash(f"A nova senha precisa ter pelo menos {MIN_PASSWORD_LENGTH} caracteres.", "error")
+        elif new != confirm:
+            flash("A confirmação não é igual à nova senha.", "error")
+        else:
+            current_user.set_password(new)
+            db.session.commit()
+            # A troca de senha encerra as outras sessões; esta continua logada
+            login_user(current_user._get_current_object())
+            flash("Senha alterada. Outras sessões abertas com a senha antiga foram encerradas.", "success")
+            return redirect(url_for("auth.account"))
+    return render_template("account.html")
