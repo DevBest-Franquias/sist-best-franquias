@@ -1,22 +1,31 @@
 {% extends "layout.html" %}
 {% block title %}Bases{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div>
-    <h1>Bases de contatos</h1>
-    <p class="muted">{{ totals.bases }} base(s) · {{ totals.contacts|num }} contatos · {{ totals.activities|num }} atividades registradas</p>
+<section class="hero">
+  <div class="hero-top">
+    <div>
+      <span class="overline">Prospecção ativa</span>
+      <h1>Bases de contatos</h1>
+      <p class="hero-sub">Quanto de cada base já foi trabalhado, por canal.</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-glass" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>
+      <a class="btn btn-inverse" href="{{ url_for('main.new_base') }}">{{ icon('plus', 16) }}Nova base</a>
+    </div>
   </div>
-  <div class="actions">
-    <a class="btn" href="{{ url_for('main.upload_activity') }}">Subir Atividade</a>
-    <a class="btn btn-primary" href="{{ url_for('main.new_base') }}">+ Nova base</a>
+  <div class="hero-stats">
+    <div class="glass"><span class="overline">{{ icon('layers', 14) }}Bases</span><span class="glass-value">{{ totals.bases|num }}</span></div>
+    <div class="glass"><span class="overline">{{ icon('users', 14) }}Contatos</span><span class="glass-value">{{ totals.contacts|num }}</span></div>
+    <div class="glass"><span class="overline">{{ icon('activity', 14) }}Atividades</span><span class="glass-value">{{ totals.activities|num }}</span></div>
   </div>
-</div>
+</section>
 
 {% if not summaries %}
   <div class="card empty">
+    {{ icon('file-spreadsheet', 40) }}
     <h2>Nenhuma base cadastrada</h2>
     <p>Comece importando uma planilha de contatos (.xlsx ou .csv) com nome completo e telefone.</p>
-    <a class="btn btn-primary" href="{{ url_for('main.new_base') }}">Importar primeira base</a>
+    <a class="btn btn-primary" href="{{ url_for('main.new_base') }}">{{ icon('plus', 16) }}Importar primeira base</a>
   </div>
 {% else %}
 <div class="grid">
@@ -24,13 +33,15 @@
   <a class="card base-card" href="{{ url_for('main.base_detail', base_id=s.base.id) }}">
     <div class="base-card-head">
       <h2>{{ s.base.name }}</h2>
-      <span class="badge">{{ s.total|num }} contatos</span>
+      {% if s.coverage.status == 'concluida' %}<span class="badge badge-success">Concluída</span>
+      {% elif s.coverage.status == 'em_andamento' %}<span class="badge">Em andamento</span>
+      {% else %}<span class="badge badge-neutral">Não iniciada</span>{% endif %}
     </div>
-    {% with label="Qualquer canal", value=s.percent(), worked=s.worked_any, total=s.total, css="fill-any" %}{% include "_progress.html" %}{% endwith %}
-    {% for key, label in CHANNELS.items() %}
-      {% with label=label, value=s.percent(key), worked=s.worked[key], total=s.total, css="fill-" ~ key %}{% include "_progress.html" %}{% endwith %}
-    {% endfor %}
-    <p class="coverage coverage-{{ s.coverage.status }}">⏱ {{ s.coverage.label }}</p>
+    <div class="base-card-total"><strong>{{ s.total|num }}</strong><span class="muted">contatos</span></div>
+    {% include "_channel_progress.html" %}
+    <div class="base-card-foot">
+      <p class="coverage coverage-{{ s.coverage.status }}">{{ icon('clock', 15) }}{{ s.coverage.label }}</p>
+    </div>
   </a>
   {% endfor %}
 </div>

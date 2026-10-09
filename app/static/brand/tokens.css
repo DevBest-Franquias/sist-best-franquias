@@ -1,0 +1,93 @@
+/* Tokens do design system Best Franquias (copiados de best-franquias-design/tokens). Não edite aqui: ajuste no DS e copie de novo. */
+@font-face{font-family:"Zalando Sans";src:url("ZalandoSans-Variable.ttf") format("truetype");font-weight:200 900;font-stretch:75% 125%;font-style:normal;font-display:swap}
+:root{
+/* Brand core — sampled from official logo files */
+--best-roxo-claro:#9966FF;
+--best-roxo-escuro:#4E008E;
+--best-preto:#000000;
+--best-branco:#FFFFFF;
+/* Purple scale (derived from the two brand purples) */
+--purple-50:#F5F0FF;--purple-100:#EBE0FF;--purple-200:#D6C2FF;--purple-300:#BD9CFF;--purple-400:#9966FF;--purple-500:#7A3DE0;--purple-600:#6219B8;--purple-700:#4E008E;--purple-800:#3A0069;--purple-900:#1E0038;
+/* Gradient stops — sampled from the square brand image (top-left → bottom-right) */
+--grad-stop-1:#9966FF;--grad-stop-2:#734CC0;--grad-stop-3:#4D3380;--grad-stop-4:#26193F;--grad-stop-5:#000000;
+/* Neutrals (violet-tinted) */
+--neutral-0:#FFFFFF;--neutral-50:#F7F6FA;--neutral-100:#EEECF3;--neutral-200:#DDD9E6;--neutral-300:#BFB9CC;--neutral-400:#948DA3;--neutral-500:#6C6679;--neutral-600:#4D4858;--neutral-700:#34303D;--neutral-800:#1E1B24;--neutral-900:#0E0C12;--neutral-1000:#000000;
+/* Semantic (derived; not in brand files) */
+--green-500:#1E9E6A;--green-50:#E6F6EF;
+--amber-500:#D98A00;--amber-50:#FDF3E0;
+--red-500:#D6334A;--red-50:#FCE9EC;
+--blue-500:#3D6BF0;--blue-50:#E9EFFE;
+
+/* Semantic aliases — light surfaces */
+--surface-page:var(--neutral-0);
+--surface-subtle:var(--neutral-50);
+--surface-card:var(--neutral-0);
+--surface-brand:var(--best-roxo-escuro);
+--surface-brand-soft:var(--purple-50);
+--surface-inverse:var(--best-preto);
+--text-strong:var(--neutral-900);
+--text-body:var(--neutral-700);
+--text-muted:var(--neutral-500);
+--text-brand:var(--best-roxo-escuro);
+--text-on-brand:var(--best-branco);
+--text-inverse:var(--best-branco);
+--border-subtle:var(--neutral-200);
+--border-strong:var(--neutral-300);
+--border-brand:var(--best-roxo-claro);
+--focus-ring:var(--best-roxo-claro);
+--accent:var(--best-roxo-claro);
+--accent-strong:var(--best-roxo-escuro);
+--success:var(--green-500);--success-soft:var(--green-50);
+--warning:var(--amber-500);--warning-soft:var(--amber-50);
+--danger:var(--red-500);--danger-soft:var(--red-50);
+--info:var(--blue-500);--info-soft:var(--blue-50);
+
+/* Gradients */
+--gradient-brand:linear-gradient(135deg,#9966FF 0%,#734CC0 25%,#4D3380 50%,#26193F 75%,#000000 100%);
+--gradient-brand-soft:linear-gradient(135deg,#9966FF 0%,#4E008E 100%);
+--gradient-glow:radial-gradient(60% 60% at 20% 15%,rgba(153,102,255,.55) 0%,rgba(153,102,255,0) 70%);
+}
+
+:root{
+--font-sans:"Zalando Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+--font-display:"Zalando Sans",system-ui,sans-serif;
+/* width axis (font-stretch) */
+--stretch-condensed:75%;--stretch-normal:100%;--stretch-expanded:125%;
+--weight-light:300;--weight-regular:400;--weight-medium:500;--weight-semibold:600;--weight-bold:700;--weight-extrabold:800;--weight-black:900;
+--fs-display-xl:96px;--fs-display-l:72px;--fs-display-m:56px;
+--fs-h1:44px;--fs-h2:34px;--fs-h3:26px;--fs-h4:20px;
+--fs-body-l:18px;--fs-body:16px;--fs-body-s:14px;--fs-caption:12px;--fs-overline:12px;
+--lh-tight:1.0;--lh-heading:1.12;--lh-body:1.5;
+--ls-display:-0.03em;--ls-heading:-0.015em;--ls-body:0;--ls-overline:0.12em;
+/* Semantic */
+--type-display-family:var(--font-display);--type-display-weight:var(--weight-black);--type-display-stretch:var(--stretch-expanded);
+--type-heading-weight:var(--weight-bold);
+--type-body-weight:var(--weight-regular);
+}
+
+:root{
+--space-0:0;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;--space-16:64px;--space-20:80px;--space-24:96px;
+--radius-xs:6px;--radius-s:10px;--radius-m:14px;--radius-l:20px;--radius-xl:28px;--radius-2xl:40px;--radius-pill:999px;
+--container-max:1200px;--gutter:24px;
+--control-h-s:36px;--control-h-m:44px;--control-h-l:52px;
+}
+
+:root{
+--shadow-xs:0 1px 2px rgba(30,0,56,.06);
+--shadow-s:0 2px 8px rgba(30,0,56,.08);
+--shadow-m:0 8px 24px rgba(30,0,56,.12);
+--shadow-l:0 20px 48px rgba(30,0,56,.18);
+--shadow-brand:0 12px 32px rgba(78,0,142,.35);
+/* Liquid glass — layered translucent panels */
+--glass-bg:rgba(255,255,255,.10);
+--glass-bg-strong:rgba(255,255,255,.18);
+--glass-bg-dark:rgba(20,0,40,.28);
+--glass-border:1px solid rgba(255,255,255,.28);
+--glass-blur:blur(24px) saturate(160%);
+--glass-highlight:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.08);
+--glass-shadow:0 10px 30px rgba(10,0,25,.30);
+--ease-standard:cubic-bezier(.2,0,0,1);
+--ease-emphasized:cubic-bezier(.3,0,0,1.1);
+--dur-fast:120ms;--dur-base:200ms;--dur-slow:360ms;
+}
+

@@ -1,15 +1,31 @@
 {% extends "layout.html" %}
 {% block title %}Entrar{% endblock %}
-{% block content %}
-<div class="login-box card">
-  <h1>Gestão de Prospecção</h1>
-  <p class="muted">Acesso restrito. Entre com seu usuário e senha.</p>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Usuário <input name="username" autocomplete="username" required autofocus></label>
-    <label>Senha <input name="password" type="password" autocomplete="current-password" required></label>
-    <label class="check"><input type="checkbox" name="remember" value="1"> Manter conectado</label>
-    <button class="btn btn-primary btn-block" type="submit">Entrar</button>
-  </form>
+{% block body %}
+<div class="login-page">
+  <section class="login-brand">
+    {% include "_glass_layers.html" %}
+    <img src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias">
+    <div>
+      <h2>Prospecção ativa</h2>
+      <p>Acompanhe suas bases de contatos e quanto já foi trabalhado em ligação, WhatsApp e e-mail.</p>
+    </div>
+  </section>
+  <section class="login-form">
+    <div class="login-tools">{% include "_theme_toggle.html" %}</div>
+    <div>
+      <span class="overline">Acesso restrito</span>
+      <h1>Entre na sua conta</h1>
+      <p class="muted">Use o usuário e a senha fornecidos pela equipe.</p>
+      {% include "_flash.html" %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Usuário <input name="username" autocomplete="username" required autofocus></label>
+        <label>Senha <input name="password" type="password" autocomplete="current-password" required></label>
+        <label class="check"><input type="checkbox" name="remember" value="1"> Manter conectado</label>
+        <button class="btn btn-primary btn-l btn-block" type="submit">Entrar</button>
+      </form>
+      <p class="login-note">{{ icon('lock', 14) }} Conexão privada · apenas usuários autorizados</p>
+    </div>
+  </section>
 </div>
 {% endblock %}

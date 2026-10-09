@@ -6,6 +6,7 @@ from flask import Flask
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFProtect
 
+from .icons import icon
 from .models import CHANNELS, User, db
 from .normalize import format_phone
 
@@ -59,6 +60,8 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.filters["pct"] = lambda v: f"{v:.1f}".replace(".", ",") + "%"
     app.jinja_env.filters["num"] = lambda v: f"{v:,}".replace(",", ".")
     app.jinja_env.globals["CHANNELS"] = CHANNELS
+    app.jinja_env.globals["CHANNEL_ICONS"] = {"ligacao": "phone", "whatsapp": "message-circle", "email": "mail"}
+    app.jinja_env.globals["icon"] = icon
 
     with app.app_context():
         db.create_all()

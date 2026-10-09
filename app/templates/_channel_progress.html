@@ -1,0 +1,5 @@
+{# Percentual trabalhado de uma base (s = BaseSummary) #}
+{% with label="Qualquer canal", value=s.percent(), worked=s.worked_any, total=s.total, css="fill-any", ico=None, is_total=True %}{% include "_progress.html" %}{% endwith %}
+{% for key, label in CHANNELS.items() %}
+  {% with label=label, value=s.percent(key), worked=s.worked[key], total=s.total, css="fill-" ~ key, ico=CHANNEL_ICONS[key], is_total=False %}{% include "_progress.html" %}{% endwith %}
+{% endfor %}

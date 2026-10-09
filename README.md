@@ -4,6 +4,14 @@ Sistema web com login para acompanhar bases de contatos e o percentual trabalhad
 
 Stack: Python 3.11+, Flask, SQLAlchemy (SQLite por padrão) e openpyxl. As páginas são renderizadas no servidor, sem build de front-end.
 
+## Visual
+
+A interface segue o **design system da Best Franquias**: fonte Zalando Sans, roxo escuro `#4E008E` e roxo claro `#9966FF`, gradiente da marca, painéis de vidro e ícones Lucide.
+
+- `app/static/brand/`: tokens do DS (`tokens.css`), fonte e logos. Para atualizar, copie de novo os tokens do design system em vez de editar aqui.
+- `app/static/style.css`: componentes da aplicação, usando só os tokens.
+- **Modo diurno e noturno**: o botão de sol/lua no topo (e na tela de login) alterna o tema. A escolha fica salva no navegador; sem escolha, o sistema segue o modo do sistema operacional.
+
 ## Funcionalidades
 
 - **Login e senha** em todas as páginas (nada fica público). Os usuários são criados pela linha de comando.
@@ -90,7 +98,8 @@ app/
   views.py         rotas das telas
   auth.py          login/logout
   templates/       HTML (Jinja)
-  static/          CSS e JS da janela de histórico
+  icons.py         ícones Lucide embutidos (SVG)
+  static/          CSS, JS (histórico e tema) e brand/ (tokens, fonte, logos)
 tests/             pytest
 ```
 

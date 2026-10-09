@@ -5,6 +5,13 @@
   const nameEl = document.getElementById("history-name");
   const subEl = document.getElementById("history-sub");
   const bodyEl = document.getElementById("history-body");
+  const basesEl = document.getElementById("history-bases");
+  const iconTemplate = document.getElementById("channel-icons");
+
+  function channelIcon(key) {
+    const source = iconTemplate && iconTemplate.content.querySelector('[data-channel="' + key + '"] svg');
+    return source ? source.cloneNode(true) : document.createTextNode("");
+  }
 
   function el(tag, attrs, text) {
     const node = document.createElement(tag);
@@ -15,15 +22,19 @@
 
   function render(data) {
     nameEl.textContent = data.name;
-    const parts = [data.phone];
-    if (data.email) parts.push(data.email);
-    if (data.other_bases.length) parts.push("Também em: " + data.other_bases.join(", "));
-    subEl.textContent = parts.join(" · ");
+    subEl.textContent = [data.phone, data.email].filter(Boolean).join(" · ");
+    basesEl.replaceChildren();
+    if (data.other_bases.length) {
+      basesEl.append(el("span", { className: "muted" }, "Também em:"));
+      for (const name of data.other_bases) basesEl.append(el("span", { className: "badge" }, name));
+    }
     bodyEl.replaceChildren();
     for (const channel of data.channels) {
-      const col = el("div", { className: "history-col " + channel.key });
+      const col = el("div", { className: "history-col" });
       const title = el("h4");
-      title.append(el("span", {}, channel.label), el("span", {}, String(channel.total)));
+      const name = el("span");
+      name.append(channelIcon(channel.key), el("span", {}, channel.label));
+      title.append(name, el("span", { className: "count" + (channel.total ? "" : " count-zero") }, String(channel.total)));
       col.append(title);
       if (!channel.entries.length) {
         col.append(el("p", { className: "muted" }, "Nenhum contato"));
@@ -32,7 +43,7 @@
         for (const entry of channel.entries) {
           const li = el("li");
           li.append(el("span", {}, entry.date));
-          if (entry.count > 1) li.append(el("span", { className: "muted" }, entry.count + "x"));
+          if (entry.count > 1) li.append(el("span", { className: "muted" }, entry.count + " contatos"));
           list.append(li);
         }
         col.append(list);
@@ -46,6 +57,7 @@
     if (!button) return;
     nameEl.textContent = "Carregando…";
     subEl.textContent = "";
+    basesEl.replaceChildren();
     bodyEl.replaceChildren();
     dialog.showModal();
     try {

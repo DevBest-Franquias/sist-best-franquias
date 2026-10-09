@@ -38,11 +38,15 @@ class Coverage:
         if self.status == "nao_iniciada":
             return "Ainda não iniciada"
         if self.status == "concluida":
-            return f"Concluída em {self.days} dia(s)"
-        text = f"{self.days} dia(s) em andamento"
+            return f"Concluída em {_days(self.days)}"
+        text = f"Há {_days(self.days)}"
         if self.remaining_days is not None:
-            text += f" · previsão: +{self.remaining_days} dia(s)"
+            text += f" · faltam ~{_days(self.remaining_days)}"
         return text
+
+
+def _days(n: int) -> str:
+    return f"{n} dia" if n == 1 else f"{n} dias"
 
 
 def compute_coverage(first_dates: list[date], total: int, today: date | None = None) -> Coverage:
