@@ -2,9 +2,11 @@ import os
 import secrets
 
 import click
-from flask import Flask
+from flask import Flask, flash, redirect, request, url_for
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFProtect
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from .icons import icon
 from .models import CHANNELS, User, db
@@ -21,28 +23,65 @@ def load_user(user_id):
     return db.session.get(User, int(user_id))
 
 
+# Repositório: public/static é servido pela CDN na Vercel e pelo Flask no resto.
+PUBLIC_STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "static")
+
+
+def normalize_database_url(url: str) -> str:
+    """Usa o driver psycopg 3 para URLs de Postgres (Neon entrega 'postgres://...')."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 def create_app(config: dict | None = None) -> Flask:
-    app = Flask(__name__, instance_relative_config=True)
-    os.makedirs(app.instance_path, exist_ok=True)
+    app = Flask(__name__, instance_relative_config=True, static_folder=PUBLIC_STATIC, static_url_path="/static")
+    on_vercel = os.environ.get("VERCEL") == "1"
 
     secret_key = os.environ.get("SECRET_KEY")
     if not secret_key:
+        if on_vercel:
+            raise RuntimeError("Defina a variável SECRET_KEY nas configurações do projeto na Vercel.")
         secret_key = secrets.token_hex(32)
         app.logger.warning("SECRET_KEY não definida: usando chave temporária (sessões expiram ao reiniciar).")
 
+    database_url = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+    if not database_url:
+        if on_vercel:
+            raise RuntimeError("Conecte o banco Neon ao projeto (variável DATABASE_URL) nas configurações da Vercel.")
+        os.makedirs(app.instance_path, exist_ok=True)
+        database_url = "sqlite:///" + os.path.join(app.instance_path, "prospeccao.db")
+
+    secure_cookies = on_vercel or os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
+    # A Vercel recusa requisições acima de 4,5 MB; o limite padrão lá fica um pouco abaixo disso.
+    upload_limit_mb = float(os.environ.get("MAX_UPLOAD_MB", "4" if on_vercel else "30"))
+
     app.config.update(
         SECRET_KEY=secret_key,
-        SQLALCHEMY_DATABASE_URI=os.environ.get(
-            "DATABASE_URL", "sqlite:///" + os.path.join(app.instance_path, "prospeccao.db")
-        ),
-        MAX_CONTENT_LENGTH=int(os.environ.get("MAX_UPLOAD_MB", "30")) * 1024 * 1024,
+        SQLALCHEMY_DATABASE_URI=database_url,
+        MAX_CONTENT_LENGTH=int(upload_limit_mb * 1024 * 1024),
+        UPLOAD_LIMIT_MB=upload_limit_mb,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "0") == "1",
-        REMEMBER_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "0") == "1",
+        SESSION_COOKIE_SECURE=secure_cookies,
+        REMEMBER_COOKIE_SECURE=secure_cookies,
     )
     if config:
         app.config.update(config)
+
+    app.config["SQLALCHEMY_DATABASE_URI"] = normalize_database_url(app.config["SQLALCHEMY_DATABASE_URI"])
+    if app.config["SQLALCHEMY_DATABASE_URI"].startswith("postgresql"):
+        # Ambiente serverless: poucas conexões, testadas antes do uso (o Neon
+        # hiberna e a Vercel congela instâncias), e sem prepared statements,
+        # que não funcionam bem através do pooler do Neon.
+        app.config.setdefault("SQLALCHEMY_ENGINE_OPTIONS", {
+            "pool_pre_ping": True,
+            "pool_recycle": 300,
+            "pool_size": 3,
+            "max_overflow": 2,
+            "connect_args": {"prepare_threshold": None, "connect_timeout": 15},
+        })
 
     db.init_app(app)
     login_manager.init_app(app)
@@ -63,11 +102,47 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.globals["CHANNEL_ICONS"] = {"ligacao": "phone", "whatsapp": "message-circle", "email": "mail"}
     app.jinja_env.globals["icon"] = icon
 
+    @app.errorhandler(413)
+    def upload_too_large(_error):
+        flash(f"Arquivo maior que o limite de {app.config['UPLOAD_LIMIT_MB']:g} MB. "
+              "Divida a planilha em partes menores ou salve como .xlsx (que é compactado).", "error")
+        return redirect(request.path if request.method == "POST" else url_for("main.dashboard"))
+
+    @app.context_processor
+    def upload_limit():
+        return {"upload_limit_mb": app.config["UPLOAD_LIMIT_MB"]}
+
     with app.app_context():
-        db.create_all()
+        init_db()
 
     register_cli(app)
     return app
+
+
+ADVISORY_LOCK_ID = 7_263_540_001  # identifica o lock de criação de tabelas no Postgres
+
+
+def init_db() -> None:
+    """Cria as tabelas que faltarem e o primeiro usuário (ADMIN_USER/ADMIN_PASSWORD).
+
+    Na Vercel várias instâncias podem iniciar ao mesmo tempo; no Postgres um
+    advisory lock garante que só uma cria as tabelas.
+    """
+    with db.engine.begin() as conn:
+        if conn.dialect.name == "postgresql":
+            conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": ADVISORY_LOCK_ID})
+        db.metadata.create_all(bind=conn)
+
+    username = (os.environ.get("ADMIN_USER") or "").strip()
+    password = os.environ.get("ADMIN_PASSWORD") or ""
+    if username and password and not User.query.filter_by(username=username).first():
+        user = User(username=username)
+        user.set_password(password)
+        db.session.add(user)
+        try:
+            db.session.commit()
+        except IntegrityError:  # outra instância criou ao mesmo tempo
+            db.session.rollback()
 
 
 def register_cli(app: Flask) -> None:

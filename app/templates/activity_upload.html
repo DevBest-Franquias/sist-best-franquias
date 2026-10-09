@@ -23,7 +23,7 @@
       </div>
     </fieldset>
     <label>Planilha de atividades (.xlsx ou .csv)
-      <input type="file" name="file" accept=".xlsx,.xlsm,.csv" required>
+      <input type="file" name="file" accept=".xlsx,.xlsm,.csv" data-max-mb="{{ upload_limit_mb }}" required>
     </label>
     <label>Data do contato
       <input type="date" name="default_date" value="{{ form.default_date }}">

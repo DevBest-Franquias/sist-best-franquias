@@ -116,8 +116,8 @@ def base_import(base_id):
 def base_rename(base_id):
     base = db.session.get(Base, base_id) or abort(404)
     name = " ".join(request.form.get("name", "").split())
-    if not name:
-        flash("Informe o novo nome.", "error")
+    if not name or len(name) > 200:
+        flash("Informe um nome de até 200 caracteres.", "error")
     elif Base.query.filter(func.lower(Base.name) == name.lower(), Base.id != base.id).first():
         flash(f"Já existe uma base chamada '{name}'.", "error")
     else:

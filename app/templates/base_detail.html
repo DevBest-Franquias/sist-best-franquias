@@ -134,7 +134,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h4>Adicionar contatos</h4>
       <p class="hint">Telefones que já estão nesta base são ignorados.</p>
-      <input type="file" name="file" accept=".xlsx,.xlsm,.csv" required aria-label="Planilha de contatos">
+      <input type="file" name="file" accept=".xlsx,.xlsm,.csv" data-max-mb="{{ upload_limit_mb }}" required aria-label="Planilha de contatos">
       <button class="btn btn-sm" type="submit">{{ icon('upload', 14) }}Importar</button>
     </form>
     <form method="post" action="{{ url_for('main.base_rename', base_id=base.id) }}">

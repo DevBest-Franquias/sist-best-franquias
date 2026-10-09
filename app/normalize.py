@@ -75,7 +75,7 @@ def normalize_email(value) -> str | None:
     text = re.split(r"[;,\s]+", text)[0]
     if text.startswith("mailto:"):
         text = text[len("mailto:"):]
-    return text if EMAIL_RE.match(text) else None
+    return text if len(text) <= 255 and EMAIL_RE.match(text) else None
 
 
 def normalize_name(value) -> str:

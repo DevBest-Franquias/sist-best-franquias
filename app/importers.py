@@ -121,7 +121,8 @@ def import_contacts(base: Base, sheet: Sheet) -> ImportReport:
                 report.emails_filled += 1
             continue
 
-        contact = Contact(full_name=full_name, first_name=first_name, phone=phone, email=email)
+        # Limites das colunas (o Postgres recusa textos maiores; o SQLite aceitava)
+        contact = Contact(full_name=full_name[:255], first_name=first_name[:120], phone=phone, email=email)
         new_contacts[phone] = contact
 
     for contact in new_contacts.values():
@@ -135,6 +136,8 @@ def create_base(name: str, sheet: Sheet, user=None) -> tuple[Base, ImportReport]
     name = " ".join((name or "").split())
     if not name:
         raise SpreadsheetError("Informe o nome da base.")
+    if len(name) > 200:
+        raise SpreadsheetError("O nome da base pode ter no máximo 200 caracteres.")
     if Base.query.filter(func.lower(Base.name) == name.lower()).first():
         raise SpreadsheetError(f"Já existe uma base chamada '{name}'.")
 
@@ -176,7 +179,7 @@ def import_activities(channel: str, sheet: Sheet, default_date: date | None, use
         )
 
     report = ActivityReport(total_rows=len(sheet.rows))
-    upload = ActivityUpload(channel=channel, filename=sheet.filename, file_hash=sheet.file_hash,
+    upload = ActivityUpload(channel=channel, filename=sheet.filename[:255], file_hash=sheet.file_hash,
                             total_rows=report.total_rows, uploaded_by=user)
     db.session.add(upload)
     db.session.flush()

@@ -15,7 +15,7 @@
       <input name="name" value="{{ name }}" required maxlength="200" placeholder="Ex.: Feira Franquias 2026">
     </label>
     <label>Planilha de contatos (.xlsx ou .csv)
-      <input type="file" name="file" accept=".xlsx,.xlsm,.csv" required>
+      <input type="file" name="file" accept=".xlsx,.xlsm,.csv" data-max-mb="{{ upload_limit_mb }}" required>
     </label>
     <div class="form-actions">
       <button class="btn btn-primary" type="submit">{{ icon('upload', 16) }}Importar base</button>

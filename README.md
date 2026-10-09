@@ -8,8 +8,8 @@ Stack: Python 3.11+, Flask, SQLAlchemy (SQLite por padrão) e openpyxl. As pági
 
 A interface segue o **design system da Best Franquias**: fonte Zalando Sans, roxo escuro `#4E008E` e roxo claro `#9966FF`, gradiente da marca, painéis de vidro e ícones Lucide.
 
-- `app/static/brand/`: tokens do DS (`tokens.css`), fonte e logos. Para atualizar, copie de novo os tokens do design system em vez de editar aqui.
-- `app/static/style.css`: componentes da aplicação, usando só os tokens.
+- `public/static/brand/`: tokens do DS (`tokens.css`), fonte e logos. Para atualizar, copie de novo os tokens do design system em vez de editar aqui.
+- `public/static/style.css`: componentes da aplicação, usando só os tokens.
 - **Modo diurno e noturno**: o botão de sol/lua no topo (e na tela de login) alterna o tema. A escolha fica salva no navegador; sem escolha, o sistema segue o modo do sistema operacional.
 
 ## Funcionalidades
@@ -62,7 +62,34 @@ flask --app wsgi set-password admin    # trocar a senha
 pytest                                 # testes
 ```
 
-### Produção
+## Deploy (Vercel + Neon)
+
+O sistema roda na Vercel (app) com o banco Postgres no Neon, os dois em São Paulo (`vercel.json` fixa a região `gru1`).
+
+1. **Neon**: crie o projeto na região São Paulo e copie a connection string **com pooling** (endereço com `-pooler`).
+2. **Vercel**: importe este repositório (*Add New → Project*). Ela detecta o Flask sozinha (`index.py`); não mexa em build nem output.
+3. Em *Environment Variables*, antes do primeiro deploy:
+
+| Variável | Valor |
+|---|---|
+| `DATABASE_URL` | connection string do Neon com pooling |
+| `SECRET_KEY` | texto aleatório longo (ex.: `python -c "import secrets; print(secrets.token_hex(32))"`) |
+| `ADMIN_USER` | usuário do primeiro acesso |
+| `ADMIN_PASSWORD` | senha do primeiro acesso |
+
+4. Deploy. No primeiro acesso as tabelas são criadas e o usuário de `ADMIN_USER` também. Cada push na `main` publica de novo.
+
+**Usuários e senhas.** `ADMIN_USER`/`ADMIN_PASSWORD` só criam o usuário se ele não existir (mudar a senha ali não altera um usuário já criado). Para criar mais usuários ou trocar senhas, rode o comando no seu computador apontando para o Neon:
+
+```bash
+export DATABASE_URL="postgresql://...-pooler...neon.tech/neondb?sslmode=require"
+flask --app wsgi create-user fulano
+flask --app wsgi set-password matheus
+```
+
+**Limite de upload.** A Vercel aceita no máximo 4,5 MB por requisição; o sistema avisa antes de enviar planilhas acima de 4 MB. Um .xlsx desse tamanho tem dezenas de milhares de linhas; acima disso, divida o arquivo.
+
+### Outros servidores
 
 ```bash
 gunicorn -w 2 -b 0.0.0.0:8000 wsgi:app
@@ -70,10 +97,13 @@ gunicorn -w 2 -b 0.0.0.0:8000 wsgi:app
 
 | Variável | Padrão | Uso |
 |---|---|---|
-| `SECRET_KEY` | aleatória por processo | Assina a sessão de login. **Defina em produção.** |
-| `DATABASE_URL` | `sqlite:///instance/prospeccao.db` | Ex.: `postgresql://...` (instale o driver `psycopg`). |
-| `SESSION_COOKIE_SECURE` | `0` | Use `1` quando estiver atrás de HTTPS. |
-| `MAX_UPLOAD_MB` | `30` | Tamanho máximo da planilha. |
+| `SECRET_KEY` | aleatória por processo (obrigatória na Vercel) | Assina a sessão de login. |
+| `DATABASE_URL` | `sqlite:///instance/prospeccao.db` (obrigatória na Vercel) | `postgresql://...` usa o driver psycopg. |
+| `ADMIN_USER` / `ADMIN_PASSWORD` | — | Cria o primeiro usuário ao iniciar, se não existir. |
+| `SESSION_COOKIE_SECURE` | `0` (`1` na Vercel) | Use `1` atrás de HTTPS. |
+| `MAX_UPLOAD_MB` | `30` (`4` na Vercel) | Tamanho máximo da planilha. |
+
+Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pytest`.
 
 ## Formato das planilhas
 
@@ -99,8 +129,9 @@ app/
   auth.py          login/logout
   templates/       HTML (Jinja)
   icons.py         ícones Lucide embutidos (SVG)
-  static/          CSS, JS (histórico e tema) e brand/ (tokens, fonte, logos)
-tests/             pytest
+public/static/      CSS, JS (histórico, tema, limite de upload) e brand/ (tokens, fonte, logos)
+index.py, wsgi.py   pontos de entrada (Vercel e gunicorn)
+tests/              pytest
 ```
 
 ## Decisões e pontos em aberto
