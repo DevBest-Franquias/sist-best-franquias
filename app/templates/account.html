@@ -1,28 +1,29 @@
 {% extends "layout.html" %}
 {% block title %}Minha conta{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div>
+<div class="narrow-page">
+  <div class="card account-head">
+    <span class="avatar" aria-hidden="true">{{ current_user.username[:1]|upper }}</span>
     <span class="overline">Minha conta</span>
     <h1>{{ current_user.username }}</h1>
-    <p class="muted">
+    <span class="badges">
       {% if current_user.is_admin %}<span class="badge">{{ icon('shield', 12) }}Administrador</span>{% else %}<span class="badge badge-neutral">Usuário</span>{% endif %}
-      · no sistema desde {{ current_user.created_at|br_date }}
-    </p>
+    </span>
+    <p class="muted">No sistema desde {{ current_user.created_at|br_date }}</p>
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm" type="submit">{{ icon('log-out', 14) }}Sair</button>
+    </form>
   </div>
-  <form method="post" action="{{ url_for('auth.logout') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="btn" type="submit">{{ icon('log-out', 16) }}Sair</button>
-  </form>
-</div>
-<div class="card form-card">
-  <h3>Trocar senha</h3>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Senha atual <input name="current_password" type="password" autocomplete="current-password" required></label>
-    <label>Nova senha <input name="new_password" type="password" autocomplete="new-password" minlength="8" required></label>
-    <label>Confirme a nova senha <input name="confirm_password" type="password" autocomplete="new-password" minlength="8" required></label>
-    <button class="btn btn-primary" type="submit">{{ icon('key', 16) }}Salvar nova senha</button>
-  </form>
+  <div class="card">
+    <h3>Trocar senha</h3>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Senha atual <input name="current_password" type="password" autocomplete="current-password" required></label>
+      <label>Nova senha <input name="new_password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Confirme a nova senha <input name="confirm_password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="btn btn-primary btn-block" type="submit">{{ icon('key', 16) }}Salvar nova senha</button>
+    </form>
+  </div>
 </div>
 {% endblock %}

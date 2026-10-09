@@ -41,7 +41,9 @@
   </div>
   <div class="table-wrap">
   <table class="table users-table">
-    <thead><tr><th>Usuário</th><th>Perfil</th><th>Último acesso</th><th class="actions-cell">Ações</th></tr></thead>
+    <thead>
+      <tr><th>Usuário</th><th>Perfil</th><th>Último acesso</th><th class="actions-head" colspan="4">Ações</th></tr>
+    </thead>
     <tbody>
       {% for u in users %}
       {% set is_me = u.id == current_user.id %}
@@ -50,38 +52,45 @@
           <span class="user-cell"><span class="avatar" aria-hidden="true">{{ u.username[:1]|upper }}</span>{{ u.username }}{% if is_me %} <span class="muted">(você)</span>{% endif %}</span>
         </td>
         <td>
-          {% if not u.active %}<span class="badge badge-neutral">Desativado</span>
-          {% elif u.is_admin %}<span class="badge">{{ icon('shield', 12) }}Administrador</span>
-          {% else %}<span class="badge badge-neutral">Usuário</span>{% endif %}
-          {% if u.active and u.must_change_password %}<span class="badge badge-warning" title="Vai criar a própria senha no próximo acesso">Senha temporária</span>{% endif %}
+          <span class="badges">
+            {% if not u.active %}<span class="badge badge-neutral">Desativado</span>
+            {% elif u.is_admin %}<span class="badge">{{ icon('shield', 12) }}Administrador</span>
+            {% else %}<span class="badge badge-neutral">Usuário</span>{% endif %}
+            {% if u.active and u.must_change_password %}<span class="badge badge-warning" title="Vai criar a própria senha no próximo acesso">Senha temporária</span>{% endif %}
+          </span>
         </td>
         <td class="nowrap">{{ u.last_login_at|br_datetime if u.last_login_at else 'Nunca entrou' }}</td>
-        <td class="actions-cell">
-          <div class="row-actions">
-            {% if u.active and not is_me %}
-            <form method="post" action="{{ url_for('users.set_role', user_id=u.id) }}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="is_admin" value="{{ '0' if u.is_admin else '1' }}">
-              <button class="btn btn-ghost btn-sm" type="submit">{{ icon('shield', 14) }}{{ 'Tirar admin' if u.is_admin else 'Tornar admin' }}</button>
-            </form>
+        {# Uma coluna por ação, para os botões ficarem alinhados entre as linhas #}
+        <td class="action-cell">
+          {% if u.active and not is_me %}
+          <form method="post" action="{{ url_for('users.set_role', user_id=u.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="is_admin" value="{{ '0' if u.is_admin else '1' }}">
+            <button class="btn btn-ghost btn-sm" type="submit">{{ icon('shield', 14) }}{{ 'Tirar admin' if u.is_admin else 'Tornar admin' }}</button>
+          </form>
+          {% endif %}
+        </td>
+        <td class="action-cell">
+          <button type="button" class="btn btn-ghost btn-sm" data-dialog="rename-dialog"
+                  data-action="{{ url_for('users.rename', user_id=u.id) }}" data-username="{{ u.username }}" data-me="{{ '1' if is_me }}">{{ icon('user', 14) }}Login</button>
+        </td>
+        <td class="action-cell">
+          <button type="button" class="btn btn-ghost btn-sm" data-dialog="reset-dialog"
+                  data-action="{{ url_for('users.reset_password', user_id=u.id) }}" data-username="{{ u.username }}" data-me="{{ '1' if is_me }}">{{ icon('key', 14) }}Senha</button>
+        </td>
+        <td class="action-cell">
+          {% if not is_me %}
+          <form method="post" action="{{ url_for('users.set_status', user_id=u.id) }}"
+                {% if u.active %}onsubmit="return confirm('Desativar {{ u.username }}? A pessoa não conseguirá mais entrar.')"{% endif %}>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="active" value="{{ '0' if u.active else '1' }}">
+            {% if u.active %}
+            <button class="btn btn-danger btn-sm" type="submit">{{ icon('user-x', 14) }}Desativar</button>
+            {% else %}
+            <button class="btn btn-sm" type="submit">{{ icon('user-check', 14) }}Reativar</button>
             {% endif %}
-            <button type="button" class="btn btn-ghost btn-sm" data-dialog="rename-dialog"
-                    data-action="{{ url_for('users.rename', user_id=u.id) }}" data-username="{{ u.username }}" data-me="{{ '1' if is_me }}">{{ icon('user', 14) }}Login</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-dialog="reset-dialog"
-                    data-action="{{ url_for('users.reset_password', user_id=u.id) }}" data-username="{{ u.username }}" data-me="{{ '1' if is_me }}">{{ icon('key', 14) }}Senha</button>
-            {% if not is_me %}
-            <form method="post" action="{{ url_for('users.set_status', user_id=u.id) }}"
-                  {% if u.active %}onsubmit="return confirm('Desativar {{ u.username }}? A pessoa não conseguirá mais entrar.')"{% endif %}>
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="active" value="{{ '0' if u.active else '1' }}">
-              {% if u.active %}
-              <button class="btn btn-danger btn-sm" type="submit">{{ icon('user-x', 14) }}Desativar</button>
-              {% else %}
-              <button class="btn btn-sm" type="submit">{{ icon('user-check', 14) }}Reativar</button>
-              {% endif %}
-            </form>
-            {% endif %}
-          </div>
+          </form>
+          {% endif %}
         </td>
       </tr>
       {% endfor %}

@@ -497,13 +497,9 @@ a.icon-btn { text-decoration: none; }
 }
 .users-table tr.is-inactive td { color: var(--text-muted); }
 .users-table tr.is-inactive .avatar { background: var(--border-subtle); color: var(--text-muted); }
-.row-actions { display: inline-flex; gap: var(--space-1); align-items: center; justify-content: flex-end; }
-.row-actions form { margin: 0; }
 .badge .icon { margin-right: 2px; }
 .field-hint { display: block; font-weight: var(--weight-regular); margin-bottom: 0; }
 
-.actions-cell { text-align: right !important; white-space: nowrap; }
-.row-actions { flex-wrap: nowrap; }
 .nowrap { white-space: nowrap; }
 .dialog-sm { width: min(440px, 94vw); }
 
@@ -518,4 +514,17 @@ a.icon-btn { text-decoration: none; }
 .input-group { display: flex; gap: var(--space-2); align-items: center; margin-top: var(--space-2); }
 .input-group input { flex: 1; min-width: 0; margin-top: 0 !important; }
 .input-group .btn { flex-shrink: 0; height: var(--control-h-m); }
-.badge + .badge { margin-left: var(--space-1); }
+.badges { display: inline-flex; gap: var(--space-1); align-items: center; white-space: nowrap; }
+.actions-head { text-align: center !important; }
+.users-table td.action-cell { width: 1%; white-space: nowrap; padding-left: var(--space-1); padding-right: var(--space-1); }
+.users-table td.action-cell form { margin: 0; }
+.users-table td.action-cell .btn { width: 100%; }
+
+/* ---------------------------------------------------------- minha conta */
+.narrow-page { max-width: 560px; margin: 0 auto; }
+.account-head { text-align: center; padding: var(--space-8) var(--space-6); }
+.account-head .avatar { width: 64px; height: 64px; font-size: 26px; margin-bottom: var(--space-3); }
+.account-head h1 { font-size: var(--fs-h3); }
+.account-head .badges { margin-top: var(--space-3); }
+.account-head p { margin-top: var(--space-2); }
+.account-head form { margin-top: var(--space-5); }
