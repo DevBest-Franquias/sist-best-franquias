@@ -15,7 +15,9 @@ A interface segue o **design system da Best Franquias**: fonte Zalando Sans, rox
 ## Funcionalidades
 
 - **Login e senha** em todas as páginas (nada fica público).
-- **Usuários e perfis** (menu *Usuários*, só para administradores): criar usuário, tornar ou tirar admin, redefinir senha e desativar/reativar. Cada pessoa troca a própria senha em *Minha conta*.
+- **Usuários e perfis** (menu *Usuários*, só para administradores): criar usuário, tornar ou tirar admin, alterar login, redefinir senha e desativar/reativar — inclusive o login e a senha do próprio admin. Cada pessoa também troca a própria senha em *Minha conta*.
+  - O login pode ser digitado como nome: "João da Silva" vira `joao.da.silva` (minúsculas, sem acentos). No login, a pessoa pode digitar de qualquer um dos dois jeitos.
+  - Senhas que o admin define para outra pessoa (no cadastro ou ao redefinir) são **temporárias**: no acesso seguinte ela é levada para "Crie sua senha" e só usa o sistema depois disso. Senhas exigem confirmação e pelo menos 8 caracteres.
 
   | Ação | Administrador | Usuário |
   |---|---|---|
@@ -89,7 +91,7 @@ O sistema roda na Vercel (app) com o banco Postgres no Neon, os dois em São Pau
 
 4. Deploy. No primeiro acesso as tabelas são criadas e o usuário de `ADMIN_USER` também. Cada push na `main` publica de novo.
 
-**Primeiro acesso.** `ADMIN_USER`/`ADMIN_PASSWORD` criam o primeiro administrador se ele ainda não existir. Depois disso, os demais usuários são criados pela tela *Usuários*; mudar `ADMIN_PASSWORD` não altera a senha de um usuário que já existe. Ao atualizar de uma versão sem perfis, as colunas novas são criadas sozinhas e o `ADMIN_USER` (ou o usuário mais antigo) vira administrador.
+**Primeiro acesso.** `ADMIN_USER`/`ADMIN_PASSWORD` criam o primeiro administrador enquanto o sistema não tiver nenhum admin ativo. Depois disso, tudo é feito pela tela *Usuários* (inclusive trocar o login ou a senha desse admin); as variáveis deixam de ter efeito e mudar `ADMIN_PASSWORD` não altera nada. Ao atualizar de uma versão sem perfis, as colunas novas são criadas sozinhas e o `ADMIN_USER` (ou o usuário mais antigo) vira administrador.
 
 Também dá para gerenciar pelo terminal, apontando para o Neon:
 

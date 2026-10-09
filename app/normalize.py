@@ -122,3 +122,18 @@ def parse_date(value) -> date | None:
         except ValueError:
             continue
     return None
+
+
+def normalize_username(value) -> str:
+    """Converte o que foi digitado num usuário de login: 'João Silva' -> 'joao.silva'.
+
+    Minúsculas, sem acentos, espaços viram ponto e só ficam letras, números, '.', '-' e '_'.
+    """
+    if value is None:
+        return ""
+    text = unicodedata.normalize("NFKD", str(value))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).lower().strip()
+    text = re.sub(r"\s+", ".", text)
+    text = re.sub(r"[^a-z0-9._-]", "", text)
+    text = re.sub(r"\.{2,}", ".", text)
+    return text.strip("._-")[:80]

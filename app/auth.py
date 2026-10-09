@@ -6,6 +6,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import func
 
 from .models import MIN_PASSWORD_LENGTH, User, db, utcnow
+from .normalize import normalize_username
 
 bp = Blueprint("auth", __name__)
 
@@ -17,7 +18,9 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        user = User.query.filter(func.lower(User.username) == username.lower()).first()
+        # Aceita o login como foi cadastrado ou digitado como nome ("João Silva" -> joao.silva)
+        candidates = {username.lower(), normalize_username(username)}
+        user = User.query.filter(func.lower(User.username).in_(candidates)).first()
         if user and user.check_password(password):
             if not user.active:
                 flash("Este usuário está desativado. Fale com um administrador.", "error")
@@ -25,6 +28,8 @@ def login():
             login_user(user, remember=bool(request.form.get("remember")))
             user.last_login_at = utcnow()
             db.session.commit()
+            if user.must_change_password:
+                return redirect(url_for("auth.first_password"))
             next_url = request.args.get("next", "")
             # Só redireciona para caminhos internos
             if not next_url.startswith("/") or next_url.startswith("//") or urlsplit(next_url).netloc:
@@ -63,3 +68,28 @@ def account():
             flash("Senha alterada. Outras sessões abertas com a senha antiga foram encerradas.", "success")
             return redirect(url_for("auth.account"))
     return render_template("account.html")
+
+
+@bp.route("/primeiro-acesso", methods=["GET", "POST"])
+@login_required
+def first_password():
+    """Troca obrigatória da senha temporária definida por um administrador."""
+    if not current_user.must_change_password:
+        return redirect(url_for("main.dashboard"))
+    if request.method == "POST":
+        new = request.form.get("new_password", "")
+        confirm = request.form.get("confirm_password", "")
+        if len(new) < MIN_PASSWORD_LENGTH:
+            flash(f"A senha precisa ter pelo menos {MIN_PASSWORD_LENGTH} caracteres.", "error")
+        elif new != confirm:
+            flash("A confirmação não é igual à senha.", "error")
+        elif current_user.check_password(new):
+            flash("Escolha uma senha diferente da temporária.", "error")
+        else:
+            current_user.set_password(new)
+            current_user.must_change_password = False
+            db.session.commit()
+            login_user(current_user._get_current_object())
+            flash("Senha criada. Boas-vindas!", "success")
+            return redirect(url_for("main.dashboard"))
+    return render_template("first_password.html", min_password=MIN_PASSWORD_LENGTH)

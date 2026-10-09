@@ -3,14 +3,14 @@ import secrets
 
 import click
 from flask import Flask, flash, redirect, request, url_for
-from flask_login import LoginManager
+from flask_login import LoginManager, current_user
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from .icons import icon
 from .models import CHANNELS, User, db
-from .normalize import format_phone
+from .normalize import format_phone, normalize_username
 from .permissions import ADMIN_ONLY_MESSAGE
 
 login_manager = LoginManager()
@@ -118,6 +118,13 @@ def create_app(config: dict | None = None) -> Flask:
               "Divida a planilha em partes menores ou salve como .xlsx (que é compactado).", "error")
         return redirect(request.path if request.method == "POST" else url_for("main.dashboard"))
 
+    @app.before_request
+    def require_own_password():
+        """Quem entrou com senha temporária só acessa o sistema depois de criar a própria."""
+        if (current_user.is_authenticated and current_user.must_change_password
+                and request.endpoint not in ("auth.first_password", "auth.logout", "static")):
+            return redirect(url_for("auth.first_password"))
+
     @app.errorhandler(403)
     def forbidden(_error):
         flash(ADMIN_ONLY_MESSAGE, "error")
@@ -149,9 +156,13 @@ def init_db() -> None:
         db.metadata.create_all(bind=conn)
         _add_missing_columns(conn)
 
-    username = (os.environ.get("ADMIN_USER") or "").strip()
+    username = normalize_username(os.environ.get("ADMIN_USER"))
     password = os.environ.get("ADMIN_PASSWORD") or ""
-    if username and password and not User.query.filter_by(username=username).first():
+    # Só cria o ADMIN_USER enquanto não houver nenhum administrador ativo. Depois
+    # disso os usuários são geridos pela tela (inclusive trocar o login do admin
+    # sem que o login antigo seja recriado aqui).
+    has_admin = User.query.filter_by(is_admin=True, active=True).first() is not None
+    if username and password and not has_admin and not User.query.filter_by(username=username).first():
         user = User(username=username, is_admin=True)
         user.set_password(password)
         db.session.add(user)
@@ -168,6 +179,7 @@ NEW_COLUMNS = [
     ("user", "is_admin", "BOOLEAN NOT NULL DEFAULT false"),
     ("user", "active", "BOOLEAN NOT NULL DEFAULT true"),
     ("user", "last_login_at", "TIMESTAMP"),
+    ("user", "must_change_password", "BOOLEAN NOT NULL DEFAULT false"),
 ]
 
 
@@ -202,6 +214,9 @@ def register_cli(app: Flask) -> None:
     @click.option("--admin", is_flag=True, help="Cria o usuário como administrador.")
     def create_user(username, password, admin):
         """Cria um usuário de acesso ao sistema."""
+        username = normalize_username(username)
+        if len(username) < 3:
+            raise click.ClickException("O usuário precisa ter pelo menos 3 letras ou números.")
         if User.query.filter_by(username=username).first():
             raise click.ClickException(f"Usuário '{username}' já existe.")
         user = User(username=username, is_admin=admin)

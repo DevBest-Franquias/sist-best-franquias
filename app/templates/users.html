@@ -14,12 +14,15 @@
   <form method="post" action="{{ url_for('users.index') }}" class="new-user-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Usuário
-      <input name="username" value="{{ form.username }}" required pattern="[a-z0-9._\-]{3,80}" maxlength="80" autocomplete="off" placeholder="ex.: joao.silva">
-      <span class="hint field-hint">Minúsculas, números, ponto, hífen ou _.</span>
+      <input name="username" value="{{ form.username }}" required maxlength="120" autocomplete="off" placeholder="ex.: João Silva" data-username-preview="new-user-preview">
+      <span class="hint field-hint" id="new-user-preview">Pode digitar o nome; o login é gerado sem acentos.</span>
     </label>
-    <label>Senha inicial
-      <input name="password" type="text" minlength="{{ min_password }}" required autocomplete="off" placeholder="Mínimo {{ min_password }} caracteres">
-      <span class="hint field-hint">A pessoa pode trocar em "Minha conta".</span>
+    <label>Senha temporária
+      <span class="input-group">
+        <input name="password" type="text" minlength="{{ min_password }}" required autocomplete="off" placeholder="Mínimo {{ min_password }} caracteres">
+        <button type="button" class="btn btn-sm" data-generate-password title="Gerar uma senha aleatória">Gerar</button>
+      </span>
+      <span class="hint field-hint">No primeiro acesso a pessoa cria a própria senha.</span>
     </label>
     <fieldset>
       <legend>Perfil</legend>
@@ -50,21 +53,23 @@
           {% if not u.active %}<span class="badge badge-neutral">Desativado</span>
           {% elif u.is_admin %}<span class="badge">{{ icon('shield', 12) }}Administrador</span>
           {% else %}<span class="badge badge-neutral">Usuário</span>{% endif %}
+          {% if u.active and u.must_change_password %}<span class="badge badge-warning" title="Vai criar a própria senha no próximo acesso">Senha temporária</span>{% endif %}
         </td>
         <td class="nowrap">{{ u.last_login_at|br_datetime if u.last_login_at else 'Nunca entrou' }}</td>
         <td class="actions-cell">
-          {% if is_me %}
-            <a class="btn btn-ghost btn-sm" href="{{ url_for('auth.account') }}">{{ icon('key', 14) }}Minha senha</a>
-          {% else %}
           <div class="row-actions">
-            {% if u.active %}
+            {% if u.active and not is_me %}
             <form method="post" action="{{ url_for('users.set_role', user_id=u.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="is_admin" value="{{ '0' if u.is_admin else '1' }}">
               <button class="btn btn-ghost btn-sm" type="submit">{{ icon('shield', 14) }}{{ 'Tirar admin' if u.is_admin else 'Tornar admin' }}</button>
             </form>
             {% endif %}
-            <button type="button" class="btn btn-ghost btn-sm" data-reset-url="{{ url_for('users.reset_password', user_id=u.id) }}" data-username="{{ u.username }}">{{ icon('key', 14) }}Senha</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-dialog="rename-dialog"
+                    data-action="{{ url_for('users.rename', user_id=u.id) }}" data-username="{{ u.username }}" data-me="{{ '1' if is_me }}">{{ icon('user', 14) }}Login</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-dialog="reset-dialog"
+                    data-action="{{ url_for('users.reset_password', user_id=u.id) }}" data-username="{{ u.username }}" data-me="{{ '1' if is_me }}">{{ icon('key', 14) }}Senha</button>
+            {% if not is_me %}
             <form method="post" action="{{ url_for('users.set_status', user_id=u.id) }}"
                   {% if u.active %}onsubmit="return confirm('Desativar {{ u.username }}? A pessoa não conseguirá mais entrar.')"{% endif %}>
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -75,8 +80,8 @@
               <button class="btn btn-sm" type="submit">{{ icon('user-check', 14) }}Reativar</button>
               {% endif %}
             </form>
+            {% endif %}
           </div>
-          {% endif %}
         </td>
       </tr>
       {% endfor %}
@@ -90,7 +95,8 @@
   <ul>
     <li><strong>Todos</strong> veem e usam o sistema inteiro: bases, importação de contatos, subir atividade, exportar, histórico e renomear bases.</li>
     <li><strong>Usuário</strong> pode desfazer os próprios envios de atividade até 24h depois.</li>
-    <li><strong>Administrador</strong> também exclui bases, desfaz qualquer envio e gerencia usuários.</li>
+    <li><strong>Administrador</strong> também exclui bases, desfaz qualquer envio e gerencia usuários (inclusive o próprio login e senha).</li>
+    <li>Senhas definidas por um administrador para outra pessoa são <strong>temporárias</strong>: no acesso seguinte ela cria a própria.</li>
     <li>Usuários são <strong>desativados</strong>, não apagados, para manter o histórico de quem enviou cada planilha.</li>
   </ul>
 </div>
@@ -98,16 +104,23 @@
 <dialog id="reset-dialog" class="dialog dialog-sm" aria-labelledby="reset-title">
   <div class="dialog-head">
     <div>
-      <span class="overline">Redefinir senha</span>
-      <h2 id="reset-title"></h2>
-      <p class="muted">As sessões abertas dessa pessoa serão encerradas.</p>
+      <span class="overline" data-text-me="Alterar minha senha" data-text-other="Senha temporária"></span>
+      <h2 id="reset-title" data-fill="username"></h2>
+      <p class="muted" data-text-me="Outras sessões abertas com a senha antiga serão encerradas; esta continua."
+         data-text-other="As sessões abertas dessa pessoa serão encerradas e, no próximo acesso, ela vai criar a própria senha."></p>
     </div>
     <button type="button" class="icon-btn" aria-label="Fechar" onclick="this.closest('dialog').close()">{{ icon('x', 16) }}</button>
   </div>
-  <form method="post" id="reset-form">
+  <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Nova senha
-      <input name="password" type="text" minlength="{{ min_password }}" required autocomplete="off" placeholder="Mínimo {{ min_password }} caracteres">
+    <label><span data-text-me="Nova senha" data-text-other="Senha temporária"></span>
+      <span class="input-group">
+        <input name="password" type="text" minlength="{{ min_password }}" required autocomplete="new-password" placeholder="Mínimo {{ min_password }} caracteres">
+        <button type="button" class="btn btn-sm only-other" data-generate-password>Gerar</button>
+      </span>
+    </label>
+    <label>Confirme a senha
+      <input name="confirm_password" type="text" minlength="{{ min_password }}" required autocomplete="new-password">
     </label>
     <div class="form-actions">
       <button class="btn btn-primary" type="submit">{{ icon('key', 16) }}Salvar senha</button>
@@ -115,20 +128,85 @@
     </div>
   </form>
 </dialog>
+
+<dialog id="rename-dialog" class="dialog dialog-sm" aria-labelledby="rename-title">
+  <div class="dialog-head">
+    <div>
+      <span class="overline" data-text-me="Alterar meu login" data-text-other="Alterar login"></span>
+      <h2 id="rename-title" data-fill="username"></h2>
+      <p class="muted" data-text-me="A senha continua a mesma. Use o login novo na próxima vez que entrar."
+         data-text-other="A senha continua a mesma. Avise a pessoa do login novo."></p>
+    </div>
+    <button type="button" class="icon-btn" aria-label="Fechar" onclick="this.closest('dialog').close()">{{ icon('x', 16) }}</button>
+  </div>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Novo login
+      <input name="username" required maxlength="120" autocomplete="off" data-username-preview="rename-preview">
+      <span class="hint field-hint" id="rename-preview"></span>
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">{{ icon('user', 16) }}Salvar login</button>
+      <button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Cancelar</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
-  // Abre o modal de redefinir senha já apontando para o usuário da linha
+  // Mesma regra do servidor (normalize_username): "João Silva" -> "joao.silva"
+  function toUsername(text) {
+    return text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim()
+      .replace(/\s+/g, ".").replace(/[^a-z0-9._-]/g, "").replace(/\.{2,}/g, ".")
+      .replace(/^[._-]+|[._-]+$/g, "").slice(0, 80);
+  }
+
+  function showPreview(input) {
+    const target = document.getElementById(input.dataset.usernamePreview);
+    const login = toUsername(input.value);
+    target.textContent = !input.value ? "Pode digitar o nome; o login é gerado sem acentos."
+      : login.length < 3 ? "Use pelo menos 3 letras ou números." : "Login: " + login;
+  }
+
+  document.querySelectorAll("[data-username-preview]").forEach((input) => {
+    input.addEventListener("input", () => showPreview(input));
+  });
+
+  // Senha aleatória sem caracteres ambíguos (0/O, 1/l)
+  function randomPassword() {
+    const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const values = crypto.getRandomValues(new Uint32Array(10));
+    return Array.from(values, (v) => chars[v % chars.length]).join("");
+  }
+
   document.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-reset-url]");
-    if (!button) return;
-    const dialog = document.getElementById("reset-dialog");
-    const input = dialog.querySelector("input[name=password]");
-    document.getElementById("reset-form").action = button.dataset.resetUrl;
-    document.getElementById("reset-title").textContent = button.dataset.username;
-    input.value = "";
+    const generate = event.target.closest("[data-generate-password]");
+    if (generate) {
+      const form = generate.closest("form");
+      const password = randomPassword();
+      form.querySelector("input[name=password]").value = password;
+      const confirm = form.querySelector("input[name=confirm_password]");
+      if (confirm) confirm.value = password;
+      return;
+    }
+
+    // Abre o modal de senha ou de login já apontando para o usuário da linha
+    const opener = event.target.closest("[data-dialog]");
+    if (!opener) return;
+    const dialog = document.getElementById(opener.dataset.dialog);
+    const isMe = opener.dataset.me === "1";
+    const form = dialog.querySelector("form");
+    form.action = opener.dataset.action;
+    form.reset();
+    dialog.querySelectorAll("[data-fill=username]").forEach((el) => { el.textContent = opener.dataset.username; });
+    dialog.querySelectorAll("[data-text-me]").forEach((el) => { el.textContent = isMe ? el.dataset.textMe : el.dataset.textOther; });
+    dialog.querySelectorAll(".only-other").forEach((el) => { el.hidden = isMe; });
+    // A própria senha fica oculta ao digitar; a temporária fica visível para ser repassada
+    dialog.querySelectorAll("input[name=password], input[name=confirm_password]").forEach((el) => { el.type = isMe ? "password" : "text"; });
+    const login = form.querySelector("input[name=username]");
+    if (login) { login.value = opener.dataset.username; showPreview(login); }
     dialog.showModal();
-    input.focus();
+    form.querySelector("input:not([type=hidden])").focus();
   });
 </script>
 {% endblock %}

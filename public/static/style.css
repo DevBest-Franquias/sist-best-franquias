@@ -488,7 +488,7 @@ legend { font-weight: var(--weight-semibold); color: var(--text-strong); margin-
 a.icon-btn { text-decoration: none; }
 .new-user-form { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: var(--space-4); align-items: start; }
 .new-user-form label, .new-user-form fieldset { margin: 0; }
-.new-user-form .btn { margin-top: 30px; }
+.new-user-form > .btn { margin-top: 30px; }
 .user-cell { display: inline-flex; align-items: center; gap: var(--space-3); }
 .avatar {
   display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0;
@@ -513,5 +513,9 @@ a.icon-btn { text-decoration: none; }
 
 @media (max-width: 960px) {
   .new-user-form { grid-template-columns: 1fr; }
-  .new-user-form .btn { margin-top: 0; }
+  .new-user-form > .btn { margin-top: 0; }
 }
+.input-group { display: flex; gap: var(--space-2); align-items: center; margin-top: var(--space-2); }
+.input-group input { flex: 1; min-width: 0; margin-top: 0 !important; }
+.input-group .btn { flex-shrink: 0; height: var(--control-h-m); }
+.badge + .badge { margin-left: var(--space-1); }

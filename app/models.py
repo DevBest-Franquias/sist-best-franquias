@@ -31,6 +31,9 @@ class User(UserMixin, db.Model):
     active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     last_login_at = db.Column(db.DateTime)
+    # Senha definida por um admin (cadastro ou redefinição): a pessoa cria a
+    # própria senha no próximo acesso
+    must_change_password = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
 
     @property
     def is_active(self) -> bool:

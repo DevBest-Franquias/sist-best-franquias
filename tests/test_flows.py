@@ -111,7 +111,8 @@ def test_activity_counts_for_every_base_with_the_phone(app, client):
 
 def test_same_file_cannot_be_uploaded_twice(client):
     upload_base(client, "Base A", [["Nome", "Telefone"], ["Ana", "11999990000"]])
-    rows = [["Telefone", "Data"], ["11999990000", "01/10/2026"]]
+    # mesmo arquivo (bytes idênticos): o .xlsx guarda a hora em que foi gerado
+    rows = xlsx([["Telefone", "Data"], ["11999990000", "01/10/2026"]])
     assert upload_activity(client, "whatsapp", rows).status_code == 200
     response = upload_activity(client, "whatsapp", rows)
     assert response.status_code == 400

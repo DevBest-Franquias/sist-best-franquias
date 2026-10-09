@@ -18,6 +18,13 @@ def new_upload(client, phone="11999990000", day="01/10/2026", channel="ligacao")
         ["Telefone", "Data"], [phone, day]])), "a.xlsx")}, content_type="multipart/form-data")
 
 
+def first_access(app, username, temp_password, new_password="minha-senha-1"):
+    """Entra com a senha temporária e cria a própria senha."""
+    c = login(app, username, temp_password)
+    c.post("/primeiro-acesso", data={"new_password": new_password, "confirm_password": new_password})
+    return c
+
+
 def user_id(app, username):
     with app.app_context():
         return User.query.filter_by(username=username).one().id
@@ -104,7 +111,7 @@ def test_admin_creates_users_and_roles(app, client):
         assert joao.is_admin
 
     # validações
-    for data in [{"username": "ab", "password": "senha-boa"},
+    for data in [{"username": "a!", "password": "senha-boa"},
                  {"username": "comum", "password": "senha-boa"},
                  {"username": "novo", "password": "curta"}]:
         client.post("/usuarios", data=data)
@@ -115,8 +122,8 @@ def test_admin_creates_users_and_roles(app, client):
     with app.app_context():
         assert not User.query.filter_by(username="joao.silva").one().is_admin
 
-    # login sem diferenciar maiúsculas
-    joao_client = login(app, "JOAO.SILVA", "senha-boa")
+    # login sem diferenciar maiúsculas, depois de criar a própria senha
+    joao_client = first_access(app, "JOAO.SILVA", "senha-boa")
     assert joao_client.get("/").status_code == 200
 
 
@@ -131,7 +138,7 @@ def test_admin_cannot_lock_themselves_out(app, client):
 
 def test_last_active_admin_is_kept(app, client):
     client.post("/usuarios", data={"username": "chefe", "password": "senha-boa", "is_admin": "1"})
-    chefe = login(app, "chefe", "senha-boa")
+    chefe = first_access(app, "chefe", "senha-boa")
     chefe.post(f"/usuarios/{user_id(app, 'admin')}/status", data={"active": "0"})  # ok: chefe continua admin
     with app.app_context():
         assert not User.query.filter_by(username="admin").one().active
@@ -153,9 +160,10 @@ def test_deactivated_user_is_logged_out_and_cannot_login(app, client, user_clien
 
 
 def test_password_reset_ends_sessions(app, client, user_client):
-    client.post(f"/usuarios/{user_id(app, 'comum')}/senha", data={"password": "nova-senha-1"})
+    client.post(f"/usuarios/{user_id(app, 'comum')}/senha",
+                data={"password": "nova-senha-1", "confirm_password": "nova-senha-1"})
     assert user_client.get("/").status_code == 302
-    assert login(app, "comum", "nova-senha-1").get("/").status_code == 200
+    assert first_access(app, "comum", "nova-senha-1", "outra-senha-2").get("/").status_code == 200
 
 
 def test_change_own_password(app, user_client):
@@ -194,4 +202,87 @@ def test_migrates_database_from_previous_version(tmp_path):
         users = {u.username: u for u in User.query}
         assert users["matheus"].is_admin and users["matheus"].active
         assert not users["estagiario"].is_admin and users["estagiario"].active
+        assert not users["matheus"].must_change_password
     create_app({"SQLALCHEMY_DATABASE_URI": f"sqlite:///{path}"})  # rodar de novo não quebra
+
+
+# ------------------------------------------------- senha temporária e login
+
+def test_new_user_must_create_own_password(app, client):
+    client.post("/usuarios", data={"username": "João da Silva", "password": "temporaria1"})
+    with app.app_context():
+        joao = User.query.filter_by(username="joao.da.silva").one()
+        assert joao.must_change_password
+
+    # pode entrar digitando o nome como foi cadastrado
+    c = login(app, "João da Silva", "temporaria1")
+    for url in ["/", "/atividades", "/usuarios", "/conta"]:
+        response = c.get(url)
+        assert response.status_code == 302 and "/primeiro-acesso" in response.headers["Location"], url
+    assert "Crie sua senha" in c.get("/primeiro-acesso").get_data(as_text=True)
+
+    # não aceita repetir a temporária nem confirmação diferente
+    c.post("/primeiro-acesso", data={"new_password": "temporaria1", "confirm_password": "temporaria1"})
+    c.post("/primeiro-acesso", data={"new_password": "minha-senha-1", "confirm_password": "outra-coisa"})
+    with app.app_context():
+        assert User.query.filter_by(username="joao.da.silva").one().must_change_password
+
+    response = c.post("/primeiro-acesso", data={"new_password": "minha-senha-1", "confirm_password": "minha-senha-1"})
+    assert response.status_code == 302 and response.headers["Location"].endswith("/")
+    assert c.get("/").status_code == 200
+    with app.app_context():
+        joao = User.query.filter_by(username="joao.da.silva").one()
+        assert not joao.must_change_password and joao.check_password("minha-senha-1")
+    assert login(app, "joao.da.silva", "temporaria1").get("/").status_code == 302  # temporária não vale mais
+
+
+def test_admin_resets_own_password_with_confirmation(app, client):
+    me = user_id(app, "admin")
+    client.post(f"/usuarios/{me}/senha", data={"password": "nova-senha-1", "confirm_password": "diferente-1"})
+    with app.app_context():
+        assert db.session.get(User, me).check_password("senha123")
+    client.post(f"/usuarios/{me}/senha", data={"password": "nova-senha-1", "confirm_password": "nova-senha-1"})
+    with app.app_context():
+        admin = db.session.get(User, me)
+        assert admin.check_password("nova-senha-1") and not admin.must_change_password
+    assert client.get("/usuarios").status_code == 200  # continua logado, sem troca obrigatória
+
+
+def test_admin_renames_logins_including_own(app, client):
+    me = user_id(app, "admin")
+    client.post(f"/usuarios/{me}/login", data={"username": "Matheus Sant"})
+    with app.app_context():
+        assert db.session.get(User, me).username == "matheus.sant"
+    assert client.get("/usuarios").status_code == 200  # continua logado
+    assert login(app, "matheus.sant").get("/").status_code == 200
+
+    other = user_id(app, "comum")
+    client.post(f"/usuarios/{other}/login", data={"username": "MATHEUS.SANT"})  # já existe
+    client.post(f"/usuarios/{other}/login", data={"username": "!!"})  # inválido
+    with app.app_context():
+        assert db.session.get(User, other).username == "comum"
+    client.post(f"/usuarios/{other}/login", data={"username": "Estagiário"})
+    with app.app_context():
+        assert db.session.get(User, other).username == "estagiario"
+
+    # usuário comum não renomeia ninguém
+    estagiario = login(app, "estagiario")
+    estagiario.post(f"/usuarios/{me}/login", data={"username": "hacker"})
+    with app.app_context():
+        assert db.session.get(User, me).username == "matheus.sant"
+
+
+def test_renamed_admin_user_is_not_recreated(monkeypatch, tmp_path):
+    """Trocar o login do ADMIN_USER não faz o login antigo voltar a existir."""
+    monkeypatch.setenv("ADMIN_USER", "matheus")
+    monkeypatch.setenv("ADMIN_PASSWORD", "senha-da-vercel")
+    url = f"sqlite:///{tmp_path / 'r.db'}"
+    app = create_app({"SQLALCHEMY_DATABASE_URI": url})
+    with app.app_context():
+        user = User.query.filter_by(username="matheus").one()
+        assert user.is_admin and not user.must_change_password
+        user.username = "matheus.sant"
+        db.session.commit()
+    app = create_app({"SQLALCHEMY_DATABASE_URI": url})  # novo cold start
+    with app.app_context():
+        assert [u.username for u in User.query] == ["matheus.sant"]
