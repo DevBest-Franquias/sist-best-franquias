@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% block title %}Nova base{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Nova base</h1></div>
+<div class="card form-card">
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Nome da base
+      <input name="name" value="{{ name }}" required maxlength="200" placeholder="Ex.: Feira Franquias 2026">
+    </label>
+    <label>Planilha de contatos (.xlsx ou .csv)
+      <input type="file" name="file" accept=".xlsx,.xlsm,.csv" required>
+    </label>
+    <button class="btn btn-primary" type="submit">Importar base</button>
+    <a class="btn" href="{{ url_for('main.dashboard') }}">Cancelar</a>
+  </form>
+</div>
+{% include "_rules.html" %}
+{% endblock %}

@@ -1,0 +1,144 @@
+{% extends "layout.html" %}
+{% block title %}{{ base.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="crumb"><a href="{{ url_for('main.dashboard') }}">Bases</a> /</p>
+    <h1>{{ base.name }}</h1>
+    <p class="muted">{{ summary.total|num }} contatos · criada em {{ base.created_at|br_date }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('main.base_export', base_id=base.id) }}">Exportar Excel</a>
+    <a class="btn btn-primary" href="{{ url_for('main.upload_activity') }}">Subir Atividade</a>
+  </div>
+</div>
+
+<div class="summary-grid">
+  <div class="card">
+    <h3>Percentual trabalhado</h3>
+    {% with label="Qualquer canal", value=summary.percent(), worked=summary.worked_any, total=summary.total, css="fill-any" %}{% include "_progress.html" %}{% endwith %}
+    {% for key, label in CHANNELS.items() %}
+      {% with label=label, value=summary.percent(key), worked=summary.worked[key], total=summary.total, css="fill-" ~ key %}{% include "_progress.html" %}{% endwith %}
+    {% endfor %}
+  </div>
+  <div class="card">
+    <h3>Tempo para abordar a base inteira</h3>
+    <table class="table compact">
+      <thead><tr><th>Canal</th><th>Situação</th><th>Início</th><th class="num">Ritmo</th></tr></thead>
+      <tbody>
+        {% set rows_cov = [("Qualquer canal", summary.coverage)] %}
+        {% for key, label in CHANNELS.items() %}{% set _ = rows_cov.append((label, summary.coverage_by_channel[key])) %}{% endfor %}
+        {% for label, cov in rows_cov %}
+        <tr>
+          <td>{{ label }}</td>
+          <td class="coverage-{{ cov.status }}">{{ cov.label }}</td>
+          <td>{{ cov.start|br_date }}</td>
+          <td class="num">{% if cov.pace %}{{ "%.1f"|format(cov.pace)|replace(".", ",") }}/dia{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="hint">Conta do primeiro contato registrado até o dia em que o último contato da base foi abordado pela primeira vez. Em andamento, a previsão usa o ritmo médio de contatos novos por dia.</p>
+  </div>
+</div>
+
+<div class="card">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ search }}" placeholder="Buscar por nome, telefone ou e-mail">
+    <select name="status">
+      <option value="" {{ 'selected' if not status }}>Todos os contatos</option>
+      <option value="nao_contatados" {{ 'selected' if status == 'nao_contatados' }}>Nunca contatados</option>
+      <option value="contatados" {{ 'selected' if status == 'contatados' }}>Já contatados</option>
+      {% for key, label in CHANNELS.items() %}
+      <option value="{{ key }}" {{ 'selected' if status == key }}>Sem {{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="ordem">
+      <option value="nome" {{ 'selected' if order == 'nome' }}>Ordenar por nome</option>
+      <option value="ultimo" {{ 'selected' if order == 'ultimo' }}>Último contato (recente)</option>
+      <option value="menos" {{ 'selected' if order == 'menos' }}>Menos trabalhados</option>
+      <option value="mais" {{ 'selected' if order == 'mais' }}>Mais trabalhados</option>
+    </select>
+    <button class="btn" type="submit">Filtrar</button>
+    <span class="muted">{{ filtered_total|num }} contato(s)</span>
+  </form>
+
+  <div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Nome completo</th>
+        <th>Telefone</th>
+        <th>E-mail</th>
+        {% for key, label in CHANNELS.items() %}<th class="num">{{ label }}</th>{% endfor %}
+        <th>Último contato</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      {% set c = row.Contact %}
+      <tr>
+        <td>{{ c.full_name }}</td>
+        <td><button type="button" class="link phone-link" data-history-url="{{ url_for('main.contact_history_json', contact_id=c.id) }}" title="Ver histórico">{{ c.phone|phone }}</button></td>
+        <td>{{ c.email or "" }}</td>
+        {% for key in CHANNELS %}
+          {% set n = row._mapping[key] %}
+          <td class="num"><span class="count {{ 'count-zero' if not n else 'count-' ~ key }}">{{ n }}</span></td>
+        {% endfor %}
+        <td>{{ row.last_contact|br_date }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">Nenhum contato encontrado.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  {% if pages > 1 %}
+  <nav class="pagination">
+    {% set args = request.args.to_dict() %}
+    {% if page > 1 %}{% set _ = args.update(pagina=page-1) %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, **args) }}">‹ Anterior</a>{% endif %}
+    <span>Página {{ page }} de {{ pages }}</span>
+    {% if page < pages %}{% set _ = args.update(pagina=page+1) %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, **args) }}">Próxima ›</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+
+<details class="card manage">
+  <summary>Gerenciar base</summary>
+  <div class="manage-grid">
+    <form method="post" action="{{ url_for('main.base_import', base_id=base.id) }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h4>Adicionar contatos</h4>
+      <p class="hint">Telefones já existentes nesta base são ignorados.</p>
+      <input type="file" name="file" accept=".xlsx,.xlsm,.csv" required>
+      <button class="btn" type="submit">Importar</button>
+    </form>
+    <form method="post" action="{{ url_for('main.base_rename', base_id=base.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h4>Renomear</h4>
+      <input name="name" value="{{ base.name }}" required maxlength="200">
+      <button class="btn" type="submit">Salvar nome</button>
+    </form>
+    <form method="post" action="{{ url_for('main.base_delete', base_id=base.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h4>Excluir base</h4>
+      <p class="hint">Remove a base e seus contatos. As atividades enviadas continuam salvas. Digite o nome da base para confirmar.</p>
+      <input name="confirm_name" placeholder="{{ base.name }}" required>
+      <button class="btn btn-danger" type="submit">Excluir</button>
+    </form>
+  </div>
+</details>
+
+<dialog id="history-dialog" class="dialog">
+  <div class="dialog-head">
+    <div>
+      <h2 id="history-name"></h2>
+      <p class="muted" id="history-sub"></p>
+    </div>
+    <button type="button" class="link close" aria-label="Fechar" onclick="this.closest('dialog').close()">✕</button>
+  </div>
+  <div id="history-body" class="history-grid"></div>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='app.js') }}"></script>{% endblock %}

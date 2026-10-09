@@ -1,0 +1,8 @@
+{# Barra de percentual. Uso: {% with label=..., value=..., worked=..., total=... %}{% include "_progress.html" %}{% endwith %} #}
+<div class="progress-row">
+  <span class="progress-label">{{ label }}</span>
+  <div class="progress" role="progressbar" aria-valuenow="{{ value|round(1) }}" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-fill {{ css or '' }}" style="width: {{ value|round(1) }}%"></div>
+  </div>
+  <span class="progress-value" title="{{ worked|num }} de {{ total|num }} contatos">{{ value|pct }}</span>
+</div>

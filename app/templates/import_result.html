@@ -1,0 +1,17 @@
+{% extends "layout.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ title }}: {{ base.name }}</h1>
+  <div class="actions"><a class="btn btn-primary" href="{{ url_for('main.base_detail', base_id=base.id) }}">Ver base</a></div>
+</div>
+<div class="stats">
+  <div class="stat"><span>{{ report.total_rows|num }}</span>linhas lidas</div>
+  <div class="stat stat-ok"><span>{{ report.imported|num }}</span>contatos importados</div>
+  <div class="stat"><span>{{ report.duplicates_in_file|num }}</span>duplicados na planilha</div>
+  <div class="stat"><span>{{ report.already_in_base|num }}</span>já existiam na base</div>
+  <div class="stat {{ 'stat-warn' if report.error_count }}"><span>{{ report.error_count|num }}</span>linhas recusadas</div>
+</div>
+{% if report.emails_filled %}<p class="muted">{{ report.emails_filled }} contato(s) já existente(s) ganharam e-mail a partir desta planilha.</p>{% endif %}
+{% include "_errors.html" %}
+{% endblock %}

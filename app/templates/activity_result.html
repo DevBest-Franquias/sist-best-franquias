@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% block title %}Atividades enviadas{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Atividades de {{ channel }} enviadas</h1>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('main.upload_activity') }}">Enviar outra planilha</a>
+    <a class="btn btn-primary" href="{{ url_for('main.dashboard') }}">Ver dashboard</a>
+  </div>
+</div>
+<p class="muted">Arquivo: {{ filename }}</p>
+<div class="stats">
+  <div class="stat"><span>{{ report.total_rows|num }}</span>linhas lidas</div>
+  <div class="stat stat-ok"><span>{{ report.imported|num }}</span>atividades registradas</div>
+  <div class="stat {{ 'stat-warn' if report.unmatched }}"><span>{{ report.unmatched|num }}</span>sem contato em nenhuma base</div>
+  <div class="stat {{ 'stat-warn' if report.error_count }}"><span>{{ report.error_count|num }}</span>linhas recusadas</div>
+</div>
+{% if report.unmatched %}
+<p class="muted">Atividades sem contato correspondente ficam salvas e passam a contar automaticamente se o telefone/e-mail for importado em alguma base depois.</p>
+{% endif %}
+<div class="card">
+  <h3>Bases atingidas</h3>
+  {% if report.bases %}
+  <table class="table compact">
+    <thead><tr><th>Base</th><th class="num">Contatos atingidos</th></tr></thead>
+    <tbody>{% for name, count in report.bases %}<tr><td>{{ name }}</td><td class="num">{{ count|num }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <p class="muted">Nenhum telefone/e-mail desta planilha está nas bases cadastradas.</p>
+  {% endif %}
+</div>
+{% include "_errors.html" %}
+{% endblock %}

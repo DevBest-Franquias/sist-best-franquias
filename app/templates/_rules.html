@@ -1,0 +1,11 @@
+<div class="card help">
+  <h3>Como a planilha é tratada</h3>
+  <ul>
+    <li><strong>Colunas reconhecidas</strong> (primeira linha preenchida = cabeçalho): <em>Nome completo</em> (ou <em>Nome</em>), <em>Primeiro nome</em>, <em>Telefone</em> (ou <em>Celular</em>, <em>WhatsApp</em>), <em>E-mail</em>.</li>
+    <li><strong>Telefone</strong>: fica só com dígitos no formato DDD + número (11 dígitos). Código do país 55 e zeros à esquerda são removidos; números com 8 dígitos recebem o <strong>9</strong> após o DDD.</li>
+    <li><strong>Primeiro nome</strong>: se a coluna não existir, é extraído do nome completo.</li>
+    <li><strong>E-mail</strong>: opcional, convertido para minúsculas.</li>
+    <li><strong>Duplicados</strong>: telefones repetidos na mesma base são ignorados (fica o primeiro). O mesmo telefone pode existir em outras bases.</li>
+  </ul>
+  <p><a href="{{ url_for('main.template_download', kind='base') }}">Baixar planilha modelo</a></p>
+</div>

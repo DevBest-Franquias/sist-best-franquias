@@ -1,0 +1,264 @@
+import io
+from datetime import date, datetime
+
+from flask import (
+    Blueprint,
+    abort,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
+from flask_login import current_user, login_required
+from openpyxl import Workbook
+from sqlalchemy import func, select
+
+from .importers import create_base, import_activities, import_contacts
+from .metrics import base_summaries, base_summary, contact_history, contacts_query
+from .models import CHANNELS, Activity, ActivityUpload, Base, Contact, db
+from .normalize import format_phone
+from .spreadsheet import SpreadsheetError, read_spreadsheet
+
+bp = Blueprint("main", __name__)
+
+PAGE_SIZE = 50
+
+
+@bp.before_request
+@login_required
+def require_login():
+    """Todas as páginas deste blueprint exigem login."""
+
+
+def _read_uploaded_sheet():
+    file = request.files.get("file")
+    if not file or not file.filename:
+        raise SpreadsheetError("Selecione uma planilha.")
+    return read_spreadsheet(file.filename, file.read())
+
+
+# ---------------------------------------------------------------------- dashboard
+
+
+@bp.route("/")
+def dashboard():
+    summaries = base_summaries()
+    totals = {
+        "bases": len(summaries),
+        "contacts": sum(s.total for s in summaries),
+        "activities": db.session.scalar(select(func.count(Activity.id))) or 0,
+    }
+    return render_template("dashboard.html", summaries=summaries, totals=totals)
+
+
+# -------------------------------------------------------------------------- bases
+
+
+@bp.route("/bases/nova", methods=["GET", "POST"])
+def new_base():
+    if request.method == "POST":
+        name = request.form.get("name", "")
+        try:
+            sheet = _read_uploaded_sheet()
+            base, report = create_base(name, sheet, user=current_user)
+        except SpreadsheetError as exc:
+            flash(str(exc), "error")
+            return render_template("base_new.html", name=name), 400
+        return render_template("import_result.html", base=base, report=report, title="Base criada")
+    return render_template("base_new.html", name="")
+
+
+@bp.route("/bases/<int:base_id>")
+def base_detail(base_id):
+    summary = base_summary(base_id) or abort(404)
+    search = request.args.get("q", "")
+    status = request.args.get("status", "")
+    order = request.args.get("ordem", "nome")
+    page = max(request.args.get("pagina", 1, type=int), 1)
+
+    query = contacts_query(base_id, search, status, order)
+    filtered_total = db.session.scalar(select(func.count()).select_from(query.subquery()))
+    rows = db.session.execute(query.limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE)).all()
+    pages = max((filtered_total + PAGE_SIZE - 1) // PAGE_SIZE, 1)
+
+    return render_template(
+        "base_detail.html",
+        summary=summary,
+        base=summary.base,
+        rows=rows,
+        search=search,
+        status=status,
+        order=order,
+        page=page,
+        pages=pages,
+        filtered_total=filtered_total,
+    )
+
+
+@bp.route("/bases/<int:base_id>/importar", methods=["POST"])
+def base_import(base_id):
+    base = db.session.get(Base, base_id) or abort(404)
+    try:
+        sheet = _read_uploaded_sheet()
+        report = import_contacts(base, sheet)
+        db.session.commit()
+    except SpreadsheetError as exc:
+        db.session.rollback()
+        flash(str(exc), "error")
+        return redirect(url_for("main.base_detail", base_id=base.id))
+    return render_template("import_result.html", base=base, report=report, title="Contatos adicionados")
+
+
+@bp.route("/bases/<int:base_id>/renomear", methods=["POST"])
+def base_rename(base_id):
+    base = db.session.get(Base, base_id) or abort(404)
+    name = " ".join(request.form.get("name", "").split())
+    if not name:
+        flash("Informe o novo nome.", "error")
+    elif Base.query.filter(func.lower(Base.name) == name.lower(), Base.id != base.id).first():
+        flash(f"Já existe uma base chamada '{name}'.", "error")
+    else:
+        base.name = name
+        db.session.commit()
+        flash("Base renomeada.", "success")
+    return redirect(url_for("main.base_detail", base_id=base.id))
+
+
+@bp.route("/bases/<int:base_id>/excluir", methods=["POST"])
+def base_delete(base_id):
+    base = db.session.get(Base, base_id) or abort(404)
+    if request.form.get("confirm_name", "").strip() != base.name:
+        flash("Digite o nome exato da base para confirmar a exclusão.", "error")
+        return redirect(url_for("main.base_detail", base_id=base.id))
+    Contact.query.filter_by(base_id=base.id).delete()
+    db.session.delete(base)
+    db.session.commit()
+    flash(f"Base '{base.name}' excluída. As atividades enviadas continuam salvas.", "success")
+    return redirect(url_for("main.dashboard"))
+
+
+@bp.route("/bases/<int:base_id>/exportar.xlsx")
+def base_export(base_id):
+    base = db.session.get(Base, base_id) or abort(404)
+    wb = Workbook(write_only=True)
+    ws = wb.create_sheet(base.name[:31])
+    ws.append(["Nome completo", "Primeiro nome", "Telefone", "E-mail",
+               *CHANNELS.values(), "Total", "Último contato"])
+    for row in db.session.execute(contacts_query(base.id)):
+        c = row.Contact
+        ws.append([c.full_name, c.first_name, c.phone, c.email,
+                   *[row._mapping[ch] for ch in CHANNELS], row.total, row.last_contact])
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    filename = f"{base.name} - {date.today():%Y-%m-%d}.xlsx"
+    return send_file(buffer, as_attachment=True, download_name=filename,
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@bp.route("/contatos/<int:contact_id>/historico")
+def contact_history_json(contact_id):
+    contact = db.session.get(Contact, contact_id) or abort(404)
+    history = contact_history(contact)
+    other_bases = db.session.scalars(
+        select(Base.name).join(Contact, Contact.base_id == Base.id)
+        .where(Contact.phone == contact.phone, Base.id != contact.base_id)
+        .order_by(Base.name)
+    ).all()
+    return jsonify({
+        "name": contact.full_name,
+        "phone": format_phone(contact.phone),
+        "email": contact.email,
+        "other_bases": other_bases,
+        "channels": [
+            {
+                "key": key,
+                "label": label,
+                "total": sum(count for _, count in history.get(key, [])),
+                "entries": [
+                    {"date": day.strftime("%d/%m/%Y"), "count": count}
+                    for day, count in history.get(key, [])
+                ],
+            }
+            for key, label in CHANNELS.items()
+        ],
+    })
+
+
+# --------------------------------------------------------------------- atividades
+
+
+@bp.route("/atividades/subir", methods=["GET", "POST"])
+def upload_activity():
+    form = {"channel": request.form.get("channel", ""), "default_date": request.form.get("default_date", "")}
+    if request.method == "POST":
+        try:
+            if form["channel"] not in CHANNELS:
+                raise SpreadsheetError("Selecione o canal da atividade.")
+            default_date = None
+            if form["default_date"]:
+                default_date = datetime.strptime(form["default_date"], "%Y-%m-%d").date()
+            sheet = _read_uploaded_sheet()
+            report = import_activities(form["channel"], sheet, default_date, user=current_user)
+        except SpreadsheetError as exc:
+            db.session.rollback()
+            flash(str(exc), "error")
+            return render_template("activity_upload.html", form=form), 400
+        return render_template("activity_result.html", report=report, channel=CHANNELS[form["channel"]],
+                               filename=sheet.filename)
+    return render_template("activity_upload.html", form=form)
+
+
+@bp.route("/atividades")
+def activity_uploads():
+    uploads = db.session.scalars(select(ActivityUpload).order_by(ActivityUpload.uploaded_at.desc())).all()
+    return render_template("activity_uploads.html", uploads=uploads)
+
+
+@bp.route("/atividades/<int:upload_id>/excluir", methods=["POST"])
+def activity_upload_delete(upload_id):
+    upload = db.session.get(ActivityUpload, upload_id) or abort(404)
+    Activity.query.filter_by(upload_id=upload.id).delete()
+    db.session.delete(upload)
+    db.session.commit()
+    flash(f"Envio '{upload.filename}' excluído e suas atividades removidas da contagem.", "success")
+    return redirect(url_for("main.activity_uploads"))
+
+
+# ------------------------------------------------------------------------ modelos
+
+
+TEMPLATES = {
+    "base": (
+        ["Nome completo", "Primeiro nome", "Telefone", "E-mail"],
+        [["Maria da Silva", "Maria", "(11) 98765-4321", "maria@exemplo.com"],
+         ["João Souza", "João", "21 8765-4321", ""]],
+    ),
+    "atividade": (
+        ["Telefone", "E-mail", "Data"],
+        [["11987654321", "", "09/10/2026"], ["(21) 98765-4321", "", "09/10/2026"]],
+    ),
+}
+
+
+@bp.route("/modelos/<kind>.xlsx")
+def template_download(kind):
+    if kind not in TEMPLATES:
+        abort(404)
+    headers, examples = TEMPLATES[kind]
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Modelo"
+    ws.append(headers)
+    for example in examples:
+        ws.append(example)
+    for col in "ABCD":
+        ws.column_dimensions[col].width = 24
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    return send_file(buffer, as_attachment=True, download_name=f"modelo-{kind}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

@@ -1,0 +1,124 @@
+"""Regras de tratamento de dados aplicadas a toda planilha importada.
+
+As mesmas funções são usadas na importação de bases e no upload de atividades,
+garantindo que o "join" por telefone/e-mail compare valores no mesmo formato.
+"""
+
+import re
+import unicodedata
+from datetime import date, datetime, timedelta
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+# Partículas que permanecem minúsculas ao padronizar nomes ("Maria da Silva").
+NAME_PARTICLES = {"da", "das", "de", "do", "dos", "e", "di", "du", "del", "van", "von"}
+
+DATE_FORMATS = ("%d/%m/%Y", "%d/%m/%y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%Y", "%Y/%m/%d")
+
+
+def normalize_header(value) -> str:
+    """'E-mail ' -> 'email', 'Nome Completo' -> 'nomecompleto', 'Telefone 1' -> 'telefone1'."""
+    if value is None:
+        return ""
+    text = unicodedata.normalize("NFKD", str(value))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def normalize_phone(value) -> str | None:
+    """Retorna o telefone no formato DDD + número (11 dígitos, só números) ou None.
+
+    - remove qualquer caractere que não seja dígito;
+    - remove zeros à esquerda (prefixo de operadora/discagem, ex.: 011...);
+    - remove o código do país 55 quando presente;
+    - números com 8 dígitos (10 com DDD) recebem o 9 logo após o DDD.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float):
+        if value != value or not value.is_integer():  # NaN ou decimal
+            return None
+        value = int(value)
+    text = str(value).strip()
+    # Excel/CSV às vezes trazem "11987654321.0"
+    text = re.sub(r"\.0+$", "", text)
+    digits = re.sub(r"\D", "", text).lstrip("0")
+
+    if len(digits) in (12, 13) and digits.startswith("55"):
+        digits = digits[2:]
+    if len(digits) == 10:
+        digits = digits[:2] + "9" + digits[2:]
+    if len(digits) != 11:
+        return None
+    # DDDs válidos não terminam em 0 (11..99) e celular sempre começa com 9.
+    if digits[1] == "0" or digits[2] != "9":
+        return None
+    return digits
+
+
+def format_phone(phone: str | None) -> str:
+    """Formatação apenas para exibição: (11) 98765-4321."""
+    if not phone or len(phone) != 11:
+        return phone or ""
+    return f"({phone[:2]}) {phone[2:7]}-{phone[7:]}"
+
+
+def normalize_email(value) -> str | None:
+    """E-mail em minúsculas, sem espaços. Se a célula tiver vários, usa o primeiro."""
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if not text:
+        return None
+    text = re.split(r"[;,\s]+", text)[0]
+    if text.startswith("mailto:"):
+        text = text[len("mailto:"):]
+    return text if EMAIL_RE.match(text) else None
+
+
+def normalize_name(value) -> str:
+    """Remove espaços extras. Nomes TODO EM MAIÚSCULAS/minúsculas viram 'Título'."""
+    if value is None:
+        return ""
+    text = " ".join(str(value).split())
+    if not text:
+        return ""
+    if text.isupper() or text.islower():
+        words = text.lower().split(" ")
+        text = " ".join(
+            w if (i > 0 and w in NAME_PARTICLES) else w[:1].upper() + w[1:]
+            for i, w in enumerate(words)
+        )
+    return text
+
+
+def first_name_of(full_name: str) -> str:
+    return full_name.split(" ")[0] if full_name else ""
+
+
+def parse_date(value) -> date | None:
+    """Aceita datas do Excel, número serial do Excel e textos dd/mm/aaaa ou aaaa-mm-dd."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        # Número serial do Excel (dias desde 1899-12-30), faixa ~1954..2119
+        if 20000 <= value <= 80000:
+            return date(1899, 12, 30) + timedelta(days=int(value))
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    # Descarta o horário: "09/10/2026 14:32" ou "2026-10-09T14:32:00"
+    text = re.split(r"[ T]", text)[0]
+    for fmt in DATE_FORMATS:
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    return None

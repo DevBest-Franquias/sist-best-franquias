@@ -1,0 +1,11 @@
+{% if report.errors %}
+<div class="card">
+  <h3>Linhas recusadas{% if report.error_count > report.errors|length %} (mostrando {{ report.errors|length }} de {{ report.error_count }}){% endif %}</h3>
+  <table class="table compact">
+    <thead><tr><th>Linha</th><th>Motivo</th></tr></thead>
+    <tbody>
+      {% for row_number, message in report.errors %}<tr><td>{{ row_number }}</td><td>{{ message }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}

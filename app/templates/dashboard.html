@@ -1,0 +1,38 @@
+{% extends "layout.html" %}
+{% block title %}Bases{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Bases de contatos</h1>
+    <p class="muted">{{ totals.bases }} base(s) · {{ totals.contacts|num }} contatos · {{ totals.activities|num }} atividades registradas</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('main.upload_activity') }}">Subir Atividade</a>
+    <a class="btn btn-primary" href="{{ url_for('main.new_base') }}">+ Nova base</a>
+  </div>
+</div>
+
+{% if not summaries %}
+  <div class="card empty">
+    <h2>Nenhuma base cadastrada</h2>
+    <p>Comece importando uma planilha de contatos (.xlsx ou .csv) com nome completo e telefone.</p>
+    <a class="btn btn-primary" href="{{ url_for('main.new_base') }}">Importar primeira base</a>
+  </div>
+{% else %}
+<div class="grid">
+  {% for s in summaries %}
+  <a class="card base-card" href="{{ url_for('main.base_detail', base_id=s.base.id) }}">
+    <div class="base-card-head">
+      <h2>{{ s.base.name }}</h2>
+      <span class="badge">{{ s.total|num }} contatos</span>
+    </div>
+    {% with label="Qualquer canal", value=s.percent(), worked=s.worked_any, total=s.total, css="fill-any" %}{% include "_progress.html" %}{% endwith %}
+    {% for key, label in CHANNELS.items() %}
+      {% with label=label, value=s.percent(key), worked=s.worked[key], total=s.total, css="fill-" ~ key %}{% include "_progress.html" %}{% endwith %}
+    {% endfor %}
+    <p class="coverage coverage-{{ s.coverage.status }}">⏱ {{ s.coverage.label }}</p>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

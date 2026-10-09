@@ -1,0 +1,36 @@
+{% extends "layout.html" %}
+{% block title %}Envios de atividade{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Envios de atividade</h1>
+  <div class="actions"><a class="btn btn-primary" href="{{ url_for('main.upload_activity') }}">Subir Atividade</a></div>
+</div>
+<div class="card table-wrap">
+  {% if uploads %}
+  <table class="table">
+    <thead><tr><th>Enviado em</th><th>Canal</th><th>Arquivo</th><th class="num">Linhas</th><th class="num">Registradas</th><th>Por</th><th></th></tr></thead>
+    <tbody>
+      {% for u in uploads %}
+      <tr>
+        <td>{{ u.uploaded_at|br_datetime }}</td>
+        <td><span class="chip chip-{{ u.channel }}">{{ u.channel_label }}</span></td>
+        <td>{{ u.filename }}</td>
+        <td class="num">{{ u.total_rows|num }}</td>
+        <td class="num">{{ u.valid_rows|num }}</td>
+        <td>{{ u.uploaded_by.username if u.uploaded_by else '—' }}</td>
+        <td>
+          <form method="post" action="{{ url_for('main.activity_upload_delete', upload_id=u.id) }}"
+                onsubmit="return confirm('Excluir este envio e remover suas {{ u.valid_rows }} atividades da contagem?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-danger btn-sm" type="submit">Excluir</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Nenhuma atividade enviada ainda.</p>
+  {% endif %}
+</div>
+{% endblock %}

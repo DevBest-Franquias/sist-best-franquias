@@ -1,0 +1,39 @@
+{% extends "layout.html" %}
+{% block title %}Subir Atividade{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Subir Atividade</h1></div>
+<div class="card form-card">
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset>
+      <legend>Canal</legend>
+      <div class="channel-picker">
+        {% for key, label in CHANNELS.items() %}
+        <label class="channel-option channel-{{ key }}">
+          <input type="radio" name="channel" value="{{ key }}" required {{ 'checked' if form.channel == key }}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <label>Planilha de atividades (.xlsx ou .csv)
+      <input type="file" name="file" accept=".xlsx,.xlsm,.csv" required>
+    </label>
+    <label>Data do contato (usada quando a planilha não tem coluna de data ou a célula está vazia)
+      <input type="date" name="default_date" value="{{ form.default_date }}">
+    </label>
+    <button class="btn btn-primary" type="submit">Enviar atividades</button>
+  </form>
+</div>
+<div class="card help">
+  <h3>Como funciona</h3>
+  <ul>
+    <li>Cada linha da planilha é <strong>um contato realizado</strong> no canal escolhido.</li>
+    <li>Colunas reconhecidas: <em>Telefone</em> (ou <em>Celular</em>, <em>WhatsApp</em>), <em>E-mail</em> e <em>Data</em>. O telefone passa pelo mesmo tratamento da importação de bases antes do cruzamento.</li>
+    <li>A atividade é cruzada pelo telefone. Linhas sem telefone válido são cruzadas pelo e-mail (útil para envios de e-mail marketing).</li>
+    <li>Se o telefone estiver em mais de uma base, a atividade conta para <strong>todas</strong> elas.</li>
+    <li>O mesmo arquivo não pode ser enviado duas vezes para o mesmo canal. Para corrigir um envio, exclua-o em <a href="{{ url_for('main.activity_uploads') }}">Envios de atividade</a>.</li>
+  </ul>
+  <p><a href="{{ url_for('main.template_download', kind='atividade') }}">Baixar planilha modelo</a></p>
+</div>
+{% endblock %}
