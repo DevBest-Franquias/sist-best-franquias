@@ -58,6 +58,17 @@ def normalize_phone(value) -> str | None:
     return digits
 
 
+# Horário de Brasília (sem horário de verão desde 2019). As datas são gravadas em UTC.
+BRASILIA_OFFSET = timedelta(hours=-3)
+
+
+def format_datetime_br(value: datetime | None) -> str:
+    """Data e hora em UTC exibidas no horário de Brasília: 13/10/2026 17:50."""
+    if not value:
+        return "—"
+    return (value + BRASILIA_OFFSET).strftime("%d/%m/%Y %H:%M")
+
+
 def format_phone(phone: str | None) -> str:
     """Formatação apenas para exibição: (11) 98765-4321."""
     if not phone or len(phone) != 11:

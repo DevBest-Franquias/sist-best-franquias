@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .icons import icon
 from .models import CHANNELS, User, db
-from .normalize import format_phone, normalize_username
+from .normalize import format_datetime_br, format_phone, normalize_username
 from .permissions import ADMIN_ONLY_MESSAGE
 
 login_manager = LoginManager()
@@ -114,7 +114,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     app.jinja_env.filters["phone"] = format_phone
     app.jinja_env.filters["br_date"] = lambda d: d.strftime("%d/%m/%Y") if d else "—"
-    app.jinja_env.filters["br_datetime"] = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else "—"
+    app.jinja_env.filters["br_datetime"] = format_datetime_br
     app.jinja_env.filters["pct"] = format_percent
     app.jinja_env.filters["num"] = lambda v: f"{v:,}".replace(",", ".")
     app.jinja_env.globals["CHANNELS"] = CHANNELS

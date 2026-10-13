@@ -210,3 +210,43 @@ def test_percent_format_and_dashboard_worked_contacts(app, client):
     page = client.get("/").get_data(as_text=True)
     assert "Contatos já trabalhados" in page and "50% dos 2 contatos" in page
     assert "Base trabalhada" in page and "Adicionar" in page
+
+
+def test_original_files_are_kept_and_downloadable(app, client):
+    first = xlsx([["Nome", "Telefone"], ["Ana", "11999990000"], ["Bia", "11999990001"]])
+    upload_base(client, "Base A", first, filename="lista original.xlsx")
+    with app.app_context():
+        base_id = Base.query.one().id
+    second = xlsx([["Nome", "Telefone"], ["Ana", "11999990000"], ["Caio", "11999990002"]])
+    client.post("/bases/nova", data={"mode": "existente", "base_id": str(base_id),
+                                     "file": (io.BytesIO(second), "complemento.xlsx")},
+                content_type="multipart/form-data")
+
+    assert "Arquivos" in client.get("/").get_data(as_text=True)
+    files = client.get(f"/bases/{base_id}/arquivos").get_json()["files"]
+    assert [f["name"] for f in files] == ["complemento.xlsx", "lista original.xlsx"] or \
+           sorted(f["name"] for f in files) == ["complemento.xlsx", "lista original.xlsx"]
+    by_name = {f["name"]: f for f in files}
+    assert by_name["lista original.xlsx"]["imported"] == 2
+    assert by_name["complemento.xlsx"]["imported"] == 1 and by_name["complemento.xlsx"]["total_rows"] == 2
+    assert by_name["lista original.xlsx"]["by"] == "admin"
+
+    download = client.get(by_name["lista original.xlsx"]["url"])
+    assert download.status_code == 200 and download.data == first
+    assert "lista original.xlsx" in download.headers["Content-Disposition"] or "lista%20original.xlsx" in download.headers["Content-Disposition"]
+
+    # usuário comum também baixa
+    from .conftest import login
+    assert login(app, "comum").get(by_name["complemento.xlsx"]["url"]).data == second
+
+    client.post(f"/bases/{base_id}/excluir", data={"confirm_name": "Base A"})
+    with app.app_context():
+        from app.models import BaseFile
+        assert BaseFile.query.count() == 0
+
+
+def test_failed_import_does_not_keep_file(app, client):
+    upload_base(client, "Ruim", [["Nome", "Telefone"], ["Ana", "abc"]])
+    with app.app_context():
+        from app.models import BaseFile
+        assert BaseFile.query.count() == 0 and Base.query.count() == 0

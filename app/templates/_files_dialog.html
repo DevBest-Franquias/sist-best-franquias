@@ -1,0 +1,12 @@
+{# Modal com as planilhas originais importadas numa base (preenchido por files.js) #}
+<dialog id="files-dialog" class="dialog dialog-md" aria-labelledby="files-title">
+  <div class="dialog-head">
+    <div>
+      <span class="overline">Planilhas importadas</span>
+      <h2 id="files-title"></h2>
+    </div>
+    <button type="button" class="icon-btn" aria-label="Fechar" onclick="this.closest('dialog').close()">{{ icon('x', 16) }}</button>
+  </div>
+  <ul class="file-list" id="files-list"></ul>
+  <template id="file-icons"><span data-icon="file">{{ icon('file-spreadsheet', 18) }}</span><span data-icon="download">{{ icon('download', 14) }}</span></template>
+</dialog>

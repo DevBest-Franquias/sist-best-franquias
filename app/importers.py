@@ -6,8 +6,9 @@ from datetime import date
 from sqlalchemy import func, select
 
 from .metrics import match_condition
-from .models import Activity, ActivityUpload, Base, Contact, db
+from .models import Activity, ActivityUpload, Base, BaseFile, Contact, db
 from .normalize import (
+    format_datetime_br,
     first_name_of,
     normalize_email,
     normalize_name,
@@ -61,7 +62,7 @@ def _describe(value) -> str:
 # --------------------------------------------------------------------------- bases
 
 
-def import_contacts(base: Base, sheet: Sheet) -> ImportReport:
+def import_contacts(base: Base, sheet: Sheet, user=None) -> ImportReport:
     """Adiciona os contatos da planilha à base, aplicando tratamento e deduplicação.
 
     Não faz commit: quem chama decide (permite desfazer tudo se algo falhar).
@@ -129,6 +130,11 @@ def import_contacts(base: Base, sheet: Sheet) -> ImportReport:
         contact.base_id = base.id
         db.session.add(contact)
     report.imported = len(new_contacts)
+    # Guarda a planilha original junto da base (vai no mesmo commit da importação)
+    db.session.add(BaseFile(
+        base_id=base.id, filename=sheet.filename[:255], content=sheet.data, size=len(sheet.data),
+        total_rows=report.total_rows, imported=report.imported, uploaded_by=user,
+    ))
     return report
 
 
@@ -144,7 +150,7 @@ def create_base(name: str, sheet: Sheet, user=None) -> tuple[Base, ImportReport]
     base = Base(name=name, created_by=user)
     db.session.add(base)
     db.session.flush()  # gera base.id
-    report = import_contacts(base, sheet)
+    report = import_contacts(base, sheet, user=user)
     if report.imported == 0:
         db.session.rollback()
         raise SpreadsheetError("Nenhum contato válido encontrado na planilha. A base não foi criada.")
@@ -160,7 +166,7 @@ def import_activities(channel: str, sheet: Sheet, default_date: date | None, use
     if previous:
         raise SpreadsheetError(
             f"Este arquivo já foi enviado para este canal em "
-            f"{previous.uploaded_at:%d/%m/%Y %H:%M} ('{previous.filename}'). "
+            f"{format_datetime_br(previous.uploaded_at)} ('{previous.filename}'). "
             "Exclua o envio anterior em 'Envios de atividade' se quiser reenviar."
         )
 

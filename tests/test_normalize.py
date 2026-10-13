@@ -38,6 +38,13 @@ def test_normalize_phone(raw, expected):
     assert normalize_phone(raw) == expected
 
 
+def test_format_datetime_br():
+    from app.normalize import format_datetime_br
+    assert format_datetime_br(datetime(2026, 10, 13, 20, 50)) == "13/10/2026 17:50"
+    assert format_datetime_br(datetime(2026, 10, 14, 1, 5)) == "13/10/2026 22:05"
+    assert format_datetime_br(None) == "—"
+
+
 def test_format_phone():
     assert format_phone("11987654321") == "(11) 98765-4321"
 

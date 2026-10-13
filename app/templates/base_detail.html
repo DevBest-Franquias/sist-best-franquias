@@ -8,6 +8,7 @@
       <h1>{{ base.name }}</h1>
     </div>
     <div class="actions">
+      <button type="button" class="btn btn-glass" data-files-url="{{ url_for('main.base_files', base_id=base.id) }}">{{ icon('file-spreadsheet', 16) }}Arquivos</button>
       <a class="btn btn-glass" href="{{ url_for('main.base_export', base_id=base.id) }}">{{ icon('download', 16) }}Exportar Excel</a>
       <a class="btn btn-inverse" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>
     </div>
@@ -173,8 +174,9 @@
   </div>
   <div id="history-body" class="history-grid"></div>
 </dialog>
+{% include "_files_dialog.html" %}
 <template id="channel-icons">
   {% for key in CHANNELS %}<span data-channel="{{ key }}">{{ icon(CHANNEL_ICONS[key], 16) }}</span>{% endfor %}
 </template>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='app.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='app.js') }}"></script><script src="{{ url_for('static', filename='files.js') }}"></script>{% endblock %}

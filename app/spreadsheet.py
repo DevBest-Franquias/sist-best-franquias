@@ -44,6 +44,7 @@ class Sheet:
     headers: list[str]  # cabeçalhos originais
     keys: list[str]  # cabeçalhos normalizados
     rows: list[tuple[int, dict]] = field(default_factory=list)  # (nº da linha no Excel, {chave: valor})
+    data: bytes = field(default=b"", repr=False)  # arquivo original, para guardar junto da base
 
     def find_column(self, aliases, keywords=()) -> str | None:
         for alias in aliases:
@@ -81,6 +82,7 @@ def read_spreadsheet(filename: str, data: bytes) -> Sheet:
         file_hash=hashlib.sha256(data).hexdigest(),
         headers=headers,
         keys=keys,
+        data=data,
     )
     for offset, row in enumerate(raw_rows[header_index + 1:], start=header_index + 2):
         if not any(_is_filled(v) for v in row):

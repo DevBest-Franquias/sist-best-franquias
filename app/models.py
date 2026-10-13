@@ -65,6 +65,24 @@ class Base(db.Model):
     created_by = db.relationship("User")
 
 
+class BaseFile(db.Model):
+    """Planilha original de cada importação de contatos, para consulta e download."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    base_id = db.Column(db.Integer, db.ForeignKey("base.id"), nullable=False, index=True)
+    filename = db.Column(db.String(255), nullable=False)
+    # O arquivo fica no próprio banco: a Vercel não tem disco permanente.
+    # deferred: listar os arquivos não carrega o conteúdo.
+    content = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    size = db.Column(db.Integer, nullable=False)
+    total_rows = db.Column(db.Integer, nullable=False, default=0)
+    imported = db.Column(db.Integer, nullable=False, default=0)
+    uploaded_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    uploaded_by_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+
+    uploaded_by = db.relationship("User")
+
+
 class Contact(db.Model):
     """Contato de uma base. O telefone é único dentro da base (deduplicação),
     mas o mesmo telefone pode existir em bases diferentes."""

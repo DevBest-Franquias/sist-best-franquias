@@ -18,8 +18,8 @@ from sqlalchemy import func, select
 
 from .importers import create_base, import_activities, import_contacts
 from .metrics import base_summaries, base_summary, contact_history, contacts_query
-from .models import CHANNELS, UNDO_WINDOW, Activity, ActivityUpload, Base, Contact, db
-from .normalize import format_phone
+from .models import CHANNELS, UNDO_WINDOW, Activity, ActivityUpload, Base, BaseFile, Contact, db
+from .normalize import format_datetime_br, format_phone
 from .permissions import admin_required
 from .spreadsheet import SpreadsheetError, read_spreadsheet
 
@@ -76,7 +76,7 @@ def new_base():
                 if base is None:
                     raise SpreadsheetError("Selecione a base que vai receber os contatos.")
                 # Telefones que já estão na base são ignorados; entram só os novos
-                report = import_contacts(base, sheet)
+                report = import_contacts(base, sheet, user=current_user)
                 db.session.commit()
                 title = "Contatos adicionados"
             else:
@@ -122,7 +122,7 @@ def base_import(base_id):
     base = db.session.get(Base, base_id) or abort(404)
     try:
         sheet = _read_uploaded_sheet()
-        report = import_contacts(base, sheet)
+        report = import_contacts(base, sheet, user=current_user)
         db.session.commit()
     except SpreadsheetError as exc:
         db.session.rollback()
@@ -154,10 +154,41 @@ def base_delete(base_id):
         flash("Digite o nome exato da base para confirmar a exclusão.", "error")
         return redirect(url_for("main.base_detail", base_id=base.id))
     Contact.query.filter_by(base_id=base.id).delete()
+    BaseFile.query.filter_by(base_id=base.id).delete()
     db.session.delete(base)
     db.session.commit()
     flash(f"Base '{base.name}' excluída. As atividades enviadas continuam salvas.", "success")
     return redirect(url_for("main.dashboard"))
+
+
+@bp.route("/bases/<int:base_id>/arquivos")
+def base_files(base_id):
+    """Planilhas originais importadas na base (lista para o modal)."""
+    base = db.session.get(Base, base_id) or abort(404)
+    files = db.session.scalars(
+        select(BaseFile).where(BaseFile.base_id == base.id).order_by(BaseFile.uploaded_at.desc())
+    ).all()
+    return jsonify({
+        "base": base.name,
+        "files": [
+            {
+                "name": f.filename,
+                "date": format_datetime_br(f.uploaded_at),
+                "by": f.uploaded_by.username if f.uploaded_by else None,
+                "size": f.size,
+                "imported": f.imported,
+                "total_rows": f.total_rows,
+                "url": url_for("main.base_file_download", file_id=f.id),
+            }
+            for f in files
+        ],
+    })
+
+
+@bp.route("/arquivos/<int:file_id>/baixar")
+def base_file_download(file_id):
+    file = db.session.get(BaseFile, file_id) or abort(404)
+    return send_file(io.BytesIO(file.content), as_attachment=True, download_name=file.filename)
 
 
 @bp.route("/bases/<int:base_id>/exportar.xlsx")

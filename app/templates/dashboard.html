@@ -37,9 +37,10 @@
 {% else %}
 <div class="grid">
   {% for s in summaries %}
-  <a class="card base-card" href="{{ url_for('main.base_detail', base_id=s.base.id) }}">
+  <div class="card base-card">
     <div class="base-card-head">
-      <h2>{{ s.base.name }}</h2>
+      {# O link cobre o card inteiro; o botão de arquivos fica por cima dele #}
+      <h2><a class="base-card-link" href="{{ url_for('main.base_detail', base_id=s.base.id) }}">{{ s.base.name }}</a></h2>
       {% if s.coverage.status == 'concluida' %}<span class="badge badge-success">Concluída</span>
       {% elif s.coverage.status == 'em_andamento' %}<span class="badge">Em andamento</span>
       {% else %}<span class="badge badge-neutral">Não iniciada</span>{% endif %}
@@ -48,9 +49,13 @@
     {% include "_channel_progress.html" %}
     <div class="base-card-foot">
       <p class="coverage coverage-{{ s.coverage.status }}">{{ icon('clock', 15) }}{{ s.coverage.label }}</p>
+      <button type="button" class="btn btn-ghost btn-sm files-btn" data-files-url="{{ url_for('main.base_files', base_id=s.base.id) }}"
+              title="Ver as planilhas importadas">{{ icon('file-spreadsheet', 14) }}Arquivos</button>
     </div>
-  </a>
+  </div>
   {% endfor %}
 </div>
+{% include "_files_dialog.html" %}
 {% endif %}
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='files.js') }}"></script>{% endblock %}
