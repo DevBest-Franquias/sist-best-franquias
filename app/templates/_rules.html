@@ -1,9 +1,9 @@
 <div class="card card-soft help form-card">
   <h3>Como a planilha é tratada</h3>
   <ul>
-    <li><strong>Colunas reconhecidas</strong> (a primeira linha preenchida é o cabeçalho): <em>Nome completo</em> (ou <em>Nome</em>), <em>Primeiro nome</em>, <em>Telefone</em> (ou <em>Celular</em>, <em>WhatsApp</em>) e <em>E-mail</em>.</li>
+    <li><strong>Colunas reconhecidas</strong> (a primeira linha preenchida é o cabeçalho): <em>Nome completo</em> (ou <em>Nome</em>), <em>Telefone</em> (ou <em>Celular</em>, <em>WhatsApp</em>) e <em>E-mail</em>.</li>
     <li><strong>Telefone</strong>: fica só com dígitos, no formato DDD + número (11 dígitos). Código do país 55 e zeros à esquerda são removidos; números com 8 dígitos recebem o <strong>9</strong> após o DDD.</li>
-    <li><strong>Primeiro nome</strong>: se a coluna não existir, é extraído do nome completo.</li>
+    <li><strong>Primeiro nome</strong>: não precisa vir na planilha; é criado a partir do nome completo depois da importação.</li>
     <li><strong>E-mail</strong>: opcional, convertido para minúsculas.</li>
     <li><strong>Duplicados</strong>: telefones repetidos na mesma base são ignorados (fica o primeiro). O mesmo telefone pode existir em outras bases.</li>
   </ul>

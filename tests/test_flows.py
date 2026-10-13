@@ -78,7 +78,7 @@ def test_csv_with_semicolon(app, client):
     assert response.status_code == 200
     with app.app_context():
         c = Contact.query.one()
-        assert (c.first_name, c.phone, c.email) == ("Carlão", "31998765432", "c@x.com")
+        assert (c.first_name, c.phone, c.email) == ("Carlos", "31998765432", "c@x.com")
 
 
 def test_activity_counts_for_every_base_with_the_phone(app, client):
@@ -176,3 +176,37 @@ def test_compute_coverage_in_progress():
     assert cov.days == 10
     assert cov.pace == 1.0
     assert cov.remaining_days == 30
+
+
+def test_add_contacts_to_existing_base_ignores_repeated(app, client):
+    upload_base(client, "Base A", [["Nome", "Telefone"], ["Ana", "11999990000"], ["Bia", "11999990001"]])
+    with app.app_context():
+        base_id = Base.query.one().id
+    data = xlsx([["Nome completo", "Telefone"], ["Ana Repetida", "(11) 99999-0000"],
+                 ["Caio Novo", "11999990002"], ["Duda Nova", "11999990003"]])
+    response = client.post("/bases/nova", data={"mode": "existente", "base_id": str(base_id),
+                                                "file": (io.BytesIO(data), "mais.xlsx")},
+                           content_type="multipart/form-data")
+    assert response.status_code == 200
+    assert "Contatos adicionados" in response.get_data(as_text=True)
+    with app.app_context():
+        assert Base.query.count() == 1
+        names = {c.phone: c.full_name for c in Contact.query.filter_by(base_id=base_id)}
+        assert len(names) == 4
+        assert names["11999990000"] == "Ana"  # o repetido não sobrescreve
+        assert Contact.query.filter_by(phone="11999990002").one().first_name == "Caio"
+
+    # base existente precisa ser escolhida
+    response = client.post("/bases/nova", data={"mode": "existente", "file": (io.BytesIO(data), "mais.xlsx")},
+                           content_type="multipart/form-data")
+    assert response.status_code == 400
+
+
+def test_percent_format_and_dashboard_worked_contacts(app, client):
+    from app import format_percent
+    assert [format_percent(v) for v in (0, 0.4, 12.5, 54.2, 99.6, 100)] == ["0%", "<1%", "12%", "54%", "99%", "100%"]
+    upload_base(client, "Base A", [["Nome", "Telefone"], ["Ana", "11999990000"], ["Bia", "11999990001"]])
+    upload_activity(client, "ligacao", [["Telefone", "Data"], ["11999990000", "01/10/2026"]])
+    page = client.get("/").get_data(as_text=True)
+    assert "Contatos já trabalhados" in page and "50% dos 2 contatos" in page
+    assert "Base trabalhada" in page and "Adicionar" in page

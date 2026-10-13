@@ -31,7 +31,7 @@ A interface segue o **design system da Best Franquias**: fonte Zalando Sans, rox
 - **Tratamento de dados**, aplicado tanto às bases quanto às planilhas de atividade (`app/normalize.py`):
   - telefone só com dígitos, no formato DDD + número (11 dígitos), sem `+55` e sem zeros à esquerda;
   - números com 8 dígitos recebem o **9** logo após o DDD;
-  - primeiro nome extraído do nome completo quando a coluna não existe;
+  - primeiro nome criado a partir do nome completo (não precisa vir na planilha);
   - nomes TODO EM MAIÚSCULAS são padronizados ("MARIA DA SILVA" → "Maria da Silva");
   - e-mail opcional, em minúsculas.
 - **Deduplicação por telefone dentro da mesma base.** O mesmo número pode estar em bases diferentes.
@@ -125,7 +125,7 @@ A primeira linha preenchida é o cabeçalho. Acentos, maiúsculas e espaços sã
 
 | Planilha | Colunas | Obrigatórias |
 |---|---|---|
-| Base | Nome completo (ou Nome), Primeiro nome, Telefone (ou Celular/WhatsApp), E-mail | Nome e Telefone |
+| Base | Nome completo (ou Nome), Telefone (ou Celular/WhatsApp), E-mail | Nome e Telefone |
 | Atividade | Telefone, E-mail, Data | Telefone ou E-mail; Data (ou a data do formulário) |
 
 As planilhas modelo podem ser baixadas nas próprias telas de importação. Arquivos `.xls` antigos precisam ser salvos como `.xlsx`.

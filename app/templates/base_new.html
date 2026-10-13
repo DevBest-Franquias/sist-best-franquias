@@ -1,27 +1,74 @@
 {% extends "layout.html" %}
-{% block title %}Nova base{% endblock %}
+{% block title %}Adicionar contatos{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <span class="overline"><a href="{{ url_for('main.dashboard') }}">Bases</a></span>
-    <h1>Nova base</h1>
-    <p class="muted">Dê um nome à base e envie a planilha de contatos.</p>
+    <h1>Adicionar contatos</h1>
+    <p class="muted">Crie uma base nova ou envie mais contatos para uma base que já existe.</p>
   </div>
 </div>
 <div class="card form-card">
   <form method="post" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Nome da base
-      <input name="name" value="{{ name }}" required maxlength="200" placeholder="Ex.: Feira Franquias 2026">
-    </label>
+    <fieldset class="mode-picker">
+      <legend>Onde os contatos vão entrar?</legend>
+      <div class="channel-picker">
+        <label class="channel-option">
+          <input type="radio" name="mode" value="nova" {{ 'checked' if form.mode != 'existente' }}>
+          <span>{{ icon('plus', 16) }}Criar nova base</span>
+        </label>
+        <label class="channel-option">
+          <input type="radio" name="mode" value="existente" {{ 'checked' if form.mode == 'existente' }} {{ 'disabled' if not bases }}>
+          <span>{{ icon('layers', 16) }}Base já existente</span>
+        </label>
+      </div>
+      {% if not bases %}<p class="hint">Ainda não há bases cadastradas.</p>{% endif %}
+    </fieldset>
+
+    <div data-mode-section="nova">
+      <label>Nome da base
+        <input name="name" value="{{ form.name }}" maxlength="200" placeholder="Ex.: Feira Franquias 2026">
+      </label>
+    </div>
+    <div data-mode-section="existente">
+      <label>Base
+        <select name="base_id">
+          <option value="">Selecione a base</option>
+          {% for b in bases %}<option value="{{ b.id }}" {{ 'selected' if form.base_id == b.id }}>{{ b.name }}</option>{% endfor %}
+        </select>
+        <span class="hint field-hint">Telefones que já estão nessa base são ignorados; entram só os contatos novos.</span>
+      </label>
+    </div>
+
     <label>Planilha de contatos (.xlsx ou .csv)
       <input type="file" name="file" accept=".xlsx,.xlsm,.csv" data-max-mb="{{ upload_limit_mb }}" required>
     </label>
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit">{{ icon('upload', 16) }}Importar base</button>
+      <button class="btn btn-primary" type="submit">{{ icon('upload', 16) }}<span data-submit-label>Importar base</span></button>
       <a class="btn btn-ghost" href="{{ url_for('main.dashboard') }}">Cancelar</a>
     </div>
   </form>
 </div>
 {% include "_rules.html" %}
+{% endblock %}
+{% block scripts %}
+<script>
+  // Mostra só os campos da opção escolhida (base nova ou existente)
+  (function () {
+    const form = document.querySelector("form[enctype]");
+    const name = form.querySelector("input[name=name]");
+    const base = form.querySelector("select[name=base_id]");
+    const label = form.querySelector("[data-submit-label]");
+    function update() {
+      const mode = form.querySelector("input[name=mode]:checked").value;
+      form.querySelectorAll("[data-mode-section]").forEach((el) => { el.hidden = el.dataset.modeSection !== mode; });
+      name.required = mode === "nova";
+      base.required = mode === "existente";
+      label.textContent = mode === "nova" ? "Importar base" : "Adicionar contatos";
+    }
+    form.querySelectorAll("input[name=mode]").forEach((el) => el.addEventListener("change", update));
+    update();
+  })();
+</script>
 {% endblock %}

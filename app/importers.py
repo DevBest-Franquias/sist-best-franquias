@@ -105,8 +105,8 @@ def import_contacts(base: Base, sheet: Sheet) -> ImportReport:
         if not full_name:
             report.add_error(row_number, "nome vazio")
             continue
-        first_name = normalize_name(row.get(first_col)) if first_col else ""
-        first_name = first_name or first_name_of(full_name)
+        # O primeiro nome é sempre gerado a partir do nome completo (não vem da planilha)
+        first_name = first_name_of(full_name)
         email = normalize_email(row.get(email_col)) if email_col else None
 
         # Deduplicação por telefone dentro da mesma base

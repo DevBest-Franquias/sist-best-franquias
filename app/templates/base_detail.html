@@ -20,7 +20,7 @@
     <div class="glass">
       <span class="overline">{{ icon('activity', 14) }}Trabalhado</span>
       <span class="glass-value">{{ summary.percent()|pct }}</span>
-      <span class="glass-note">{{ summary.worked_any|num }} contatos em qualquer canal</span>
+      <span class="glass-note">{{ summary.worked_any|num }} de {{ summary.total|num }} contatos já trabalhados</span>
     </div>
     <div class="glass">
       <span class="overline">{{ icon('clock', 14) }}Tempo de abordagem</span>
@@ -45,7 +45,7 @@
     <table class="table compact">
       <thead><tr><th>Canal</th><th>Situação</th><th>Início</th><th class="num">Ritmo</th></tr></thead>
       <tbody>
-        {% set rows_cov = [("Qualquer canal", None, summary.coverage)] %}
+        {% set rows_cov = [("Base trabalhada", None, summary.coverage)] %}
         {% for key, label in CHANNELS.items() %}{% set _ = rows_cov.append((label, CHANNEL_ICONS[key], summary.coverage_by_channel[key])) %}{% endfor %}
         {% for label, ico, cov in rows_cov %}
         <tr>

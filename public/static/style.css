@@ -528,3 +528,11 @@ a.icon-btn { text-decoration: none; }
 .account-head .badges { margin-top: var(--space-3); }
 .account-head p { margin-top: var(--space-2); }
 .account-head form { margin-top: var(--space-5); }
+
+/* Barra de progresso sobre o vidro (cards do topo) */
+.glass-progress { height: 6px; margin-top: var(--space-3); border-radius: var(--radius-pill); background: rgba(255, 255, 255, .18); overflow: hidden; }
+.glass-progress > div { height: 100%; border-radius: inherit; background: var(--best-branco); transition: width var(--dur-slow) var(--ease-standard); }
+
+/* Adicionar contatos: escolha entre base nova e existente */
+.mode-picker { margin-bottom: var(--space-6); }
+[data-mode-section][hidden] { display: none; }

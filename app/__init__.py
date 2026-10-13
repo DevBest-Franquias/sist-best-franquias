@@ -35,6 +35,15 @@ def load_user(session_id: str):
 PUBLIC_STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "static")
 
 
+def format_percent(value: float) -> str:
+    """Percentual inteiro. Não mostra 0% nem 100% quando ainda não é exato."""
+    if 0 < value < 1:
+        return "<1%"
+    if 99 < value < 100:
+        return "99%"
+    return f"{round(value)}%"
+
+
 def normalize_database_url(url: str) -> str:
     """Usa o driver psycopg 3 para URLs de Postgres (Neon entrega 'postgres://...')."""
     for prefix in ("postgres://", "postgresql://"):
@@ -106,7 +115,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.filters["phone"] = format_phone
     app.jinja_env.filters["br_date"] = lambda d: d.strftime("%d/%m/%Y") if d else "—"
     app.jinja_env.filters["br_datetime"] = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else "—"
-    app.jinja_env.filters["pct"] = lambda v: f"{v:.1f}".replace(".", ",") + "%"
+    app.jinja_env.filters["pct"] = format_percent
     app.jinja_env.filters["num"] = lambda v: f"{v:,}".replace(",", ".")
     app.jinja_env.globals["CHANNELS"] = CHANNELS
     app.jinja_env.globals["CHANNEL_ICONS"] = {"ligacao": "phone", "whatsapp": "message-circle", "email": "mail"}

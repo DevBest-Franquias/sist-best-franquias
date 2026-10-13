@@ -50,8 +50,9 @@ def dashboard():
     totals = {
         "bases": len(summaries),
         "contacts": sum(s.total for s in summaries),
-        "activities": db.session.scalar(select(func.count(Activity.id))) or 0,
+        "worked": sum(s.worked_any for s in summaries),
     }
+    totals["worked_percent"] = 100.0 * totals["worked"] / totals["contacts"] if totals["contacts"] else 0.0
     return render_template("dashboard.html", summaries=summaries, totals=totals)
 
 
@@ -60,16 +61,33 @@ def dashboard():
 
 @bp.route("/bases/nova", methods=["GET", "POST"])
 def new_base():
+    """Adicionar contatos: criando uma base nova ou numa base já existente."""
+    bases = db.session.scalars(select(Base).order_by(Base.name)).all()
+    form = {
+        "mode": request.values.get("mode", "nova"),
+        "name": request.form.get("name", ""),
+        "base_id": request.values.get("base_id", type=int),
+    }
     if request.method == "POST":
-        name = request.form.get("name", "")
         try:
             sheet = _read_uploaded_sheet()
-            base, report = create_base(name, sheet, user=current_user)
+            if form["mode"] == "existente":
+                base = db.session.get(Base, form["base_id"]) if form["base_id"] else None
+                if base is None:
+                    raise SpreadsheetError("Selecione a base que vai receber os contatos.")
+                # Telefones que já estão na base são ignorados; entram só os novos
+                report = import_contacts(base, sheet)
+                db.session.commit()
+                title = "Contatos adicionados"
+            else:
+                base, report = create_base(form["name"], sheet, user=current_user)
+                title = "Base criada"
         except SpreadsheetError as exc:
+            db.session.rollback()
             flash(str(exc), "error")
-            return render_template("base_new.html", name=name), 400
-        return render_template("import_result.html", base=base, report=report, title="Base criada")
-    return render_template("base_new.html", name="")
+            return render_template("base_new.html", form=form, bases=bases), 400
+        return render_template("import_result.html", base=base, report=report, title=title)
+    return render_template("base_new.html", form=form, bases=bases)
 
 
 @bp.route("/bases/<int:base_id>")
@@ -241,9 +259,9 @@ def activity_upload_delete(upload_id):
 
 TEMPLATES = {
     "base": (
-        ["Nome completo", "Primeiro nome", "Telefone", "E-mail"],
-        [["Maria da Silva", "Maria", "(11) 98765-4321", "maria@exemplo.com"],
-         ["João Souza", "João", "21 8765-4321", ""]],
+        ["Nome completo", "Telefone", "E-mail"],
+        [["Maria da Silva", "(11) 98765-4321", "maria@exemplo.com"],
+         ["João Souza", "21 8765-4321", ""]],
     ),
     "atividade": (
         ["Telefone", "E-mail", "Data"],

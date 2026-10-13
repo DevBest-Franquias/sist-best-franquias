@@ -10,13 +10,20 @@
     </div>
     <div class="actions">
       <a class="btn btn-glass" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>
-      <a class="btn btn-inverse" href="{{ url_for('main.new_base') }}">{{ icon('plus', 16) }}Nova base</a>
+      <a class="btn btn-inverse" href="{{ url_for('main.new_base') }}">{{ icon('plus', 16) }}Adicionar</a>
     </div>
   </div>
   <div class="hero-stats">
     <div class="glass"><span class="overline">{{ icon('layers', 14) }}Bases</span><span class="glass-value">{{ totals.bases|num }}</span></div>
     <div class="glass"><span class="overline">{{ icon('users', 14) }}Contatos</span><span class="glass-value">{{ totals.contacts|num }}</span></div>
-    <div class="glass"><span class="overline">{{ icon('activity', 14) }}Atividades</span><span class="glass-value">{{ totals.activities|num }}</span></div>
+    <div class="glass">
+      <span class="overline">{{ icon('activity', 14) }}Contatos já trabalhados</span>
+      <span class="glass-value">{{ totals.worked|num }}</span>
+      <div class="glass-progress" role="progressbar" aria-label="Contatos já trabalhados" aria-valuenow="{{ totals.worked_percent|round }}" aria-valuemin="0" aria-valuemax="100">
+        <div style="width: {{ totals.worked_percent|round(1) }}%"></div>
+      </div>
+      <span class="glass-note">{{ totals.worked_percent|pct }} dos {{ totals.contacts|num }} contatos</span>
+    </div>
   </div>
 </section>
 
