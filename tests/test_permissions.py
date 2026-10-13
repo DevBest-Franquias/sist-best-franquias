@@ -286,3 +286,36 @@ def test_renamed_admin_user_is_not_recreated(monkeypatch, tmp_path):
     app = create_app({"SQLALCHEMY_DATABASE_URI": url})  # novo cold start
     with app.app_context():
         assert [u.username for u in User.query] == ["matheus.sant"]
+
+
+def test_delete_single_contact(app, client, user_client):
+    client.post("/bases/nova", data={"name": "Base A", "file": (io.BytesIO(xlsx([
+        ["Nome", "Telefone"], ["Ana", "11999990000"], ["Bia", "11999990001"]])), "b.xlsx")}, content_type="multipart/form-data")
+    new_upload(client, phone="11999990000")
+    with app.app_context():
+        base_id = Base.query.one().id
+        from app.models import Contact
+        ana = Contact.query.filter_by(phone="11999990000").one().id
+
+    # usuário comum não vê o botão e não consegue excluir
+    assert f"/contatos/{ana}/excluir" not in user_client.get(f"/bases/{base_id}").get_data(as_text=True)
+    user_client.post(f"/contatos/{ana}/excluir")
+    with app.app_context():
+        from app.models import Contact
+        assert Contact.query.count() == 2
+
+    page = client.get(f"/bases/{base_id}?q=ana").get_data(as_text=True)
+    assert f"/contatos/{ana}/excluir" in page
+    response = client.post(f"/contatos/{ana}/excluir?next=/bases/{base_id}?q=ana")
+    assert response.headers["Location"].endswith(f"/bases/{base_id}?q=ana")
+    with app.app_context():
+        from app.models import Contact
+        assert [c.full_name for c in Contact.query] == ["Bia"]
+        assert Activity.query.count() == 1  # atividade continua salva
+
+    # next externo é ignorado
+    with app.app_context():
+        from app.models import Contact
+        bia = Contact.query.one().id
+    response = client.post(f"/contatos/{bia}/excluir?next=https://evil.com")
+    assert response.headers["Location"].endswith(f"/bases/{base_id}")

@@ -97,6 +97,7 @@
         <th>E-mail</th>
         {% for key, label in CHANNELS.items() %}<th class="num">{{ icon(CHANNEL_ICONS[key], 13) }}{{ label }}</th>{% endfor %}
         <th>Último contato</th>
+        {% if current_user.is_admin %}<th class="delete-col"><span class="visually-hidden">Excluir</span></th>{% endif %}
       </tr>
     </thead>
     <tbody>
@@ -111,9 +112,18 @@
           <td class="num"><span class="count {{ 'count-zero' if not n }}">{{ n }}</span></td>
         {% endfor %}
         <td>{{ row.last_contact|br_date }}</td>
+        {% if current_user.is_admin %}
+        <td class="delete-col">
+          <form method="post" action="{{ url_for('main.contact_delete', contact_id=c.id, next=request.full_path) }}"
+                onsubmit="return confirm('Excluir {{ c.full_name|e }} ({{ c.phone|phone }}) desta base?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="icon-btn icon-btn-danger" title="Excluir contato" aria-label="Excluir {{ c.full_name }}">{{ icon('trash-2', 15) }}</button>
+          </form>
+        </td>
+        {% endif %}
       </tr>
       {% else %}
-      <tr><td colspan="7" class="muted">Nenhum contato encontrado.</td></tr>
+      <tr><td colspan="8" class="muted">Nenhum contato encontrado.</td></tr>
       {% endfor %}
     </tbody>
   </table>

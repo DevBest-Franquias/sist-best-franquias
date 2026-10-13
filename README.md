@@ -24,6 +24,7 @@ A interface segue o **design system da Best Franquias**: fonte Zalando Sans, rox
   | Ver dashboard, bases e histórico; criar base; adicionar contatos; subir atividade; exportar; renomear base | ✅ | ✅ |
   | Desfazer envio de atividade | qualquer envio | só os próprios, até 24h depois |
   | Excluir base | ✅ | ❌ |
+  | Excluir contato individual (lixeira na tabela da base) | ✅ | ❌ |
   | Gerenciar usuários | ✅ | ❌ |
 
   Usuários são desativados, não apagados, para manter o histórico de quem enviou cada planilha. O sistema não deixa o último administrador ativo ser rebaixado ou desativado, nem um admin mexer no próprio perfil. Trocar ou redefinir a senha encerra as sessões abertas com a senha antiga.

@@ -217,6 +217,22 @@ def base_export(base_id):
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
+@bp.route("/contatos/<int:contact_id>/excluir", methods=["POST"])
+@admin_required
+def contact_delete(contact_id):
+    """Exclui um contato da base. As atividades (ligadas ao telefone) continuam salvas."""
+    contact = db.session.get(Contact, contact_id) or abort(404)
+    base_id, name = contact.base_id, contact.full_name
+    db.session.delete(contact)
+    db.session.commit()
+    flash(f"Contato '{name}' excluído da base.", "success")
+    next_url = request.args.get("next", "")
+    # Volta para a mesma página/filtro da base; só aceita caminhos internos da própria base
+    if not next_url.startswith(f"/bases/{base_id}"):
+        next_url = url_for("main.base_detail", base_id=base_id)
+    return redirect(next_url)
+
+
 @bp.route("/contatos/<int:contact_id>/historico")
 def contact_history_json(contact_id):
     contact = db.session.get(Contact, contact_id) or abort(404)
