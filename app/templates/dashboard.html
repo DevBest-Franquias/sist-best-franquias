@@ -45,6 +45,7 @@
       {% elif s.coverage.status == 'em_andamento' %}<span class="badge">Em andamento</span>
       {% else %}<span class="badge badge-neutral">Não iniciada</span>{% endif %}
     </div>
+    {% if s.base.description %}<p class="base-card-description" title="{{ s.base.description }}">{{ s.base.description }}</p>{% endif %}
     <div class="base-card-total"><strong>{{ s.total|num }}</strong><span class="muted">contatos</span></div>
     {% include "_channel_progress.html" %}
     <div class="base-card-foot">

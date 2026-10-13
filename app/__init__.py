@@ -9,6 +9,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from .icons import icon
+from .importers import MAX_DESCRIPTION_LENGTH
 from .models import CHANNELS, User, db
 from .normalize import format_datetime_br, format_phone, normalize_username
 from .permissions import ADMIN_ONLY_MESSAGE
@@ -120,6 +121,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.globals["CHANNELS"] = CHANNELS
     app.jinja_env.globals["CHANNEL_ICONS"] = {"ligacao": "phone", "whatsapp": "message-circle", "email": "mail"}
     app.jinja_env.globals["icon"] = icon
+    app.jinja_env.globals["max_description"] = MAX_DESCRIPTION_LENGTH
 
     @app.errorhandler(413)
     def upload_too_large(_error):
@@ -189,6 +191,7 @@ NEW_COLUMNS = [
     ("user", "active", "BOOLEAN NOT NULL DEFAULT true"),
     ("user", "last_login_at", "TIMESTAMP"),
     ("user", "must_change_password", "BOOLEAN NOT NULL DEFAULT false"),
+    ("base", "description", "TEXT"),
 ]
 
 

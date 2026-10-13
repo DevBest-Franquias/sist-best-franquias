@@ -138,7 +138,18 @@ def import_contacts(base: Base, sheet: Sheet, user=None) -> ImportReport:
     return report
 
 
-def create_base(name: str, sheet: Sheet, user=None) -> tuple[Base, ImportReport]:
+MAX_DESCRIPTION_LENGTH = 2000
+
+
+def clean_description(text) -> str | None:
+    """Descrição da base: remove espaços nas pontas; vazia vira None."""
+    text = (text or "").strip()
+    if len(text) > MAX_DESCRIPTION_LENGTH:
+        raise SpreadsheetError(f"A descrição pode ter no máximo {MAX_DESCRIPTION_LENGTH} caracteres.")
+    return text or None
+
+
+def create_base(name: str, sheet: Sheet, user=None, description: str | None = None) -> tuple[Base, ImportReport]:
     name = " ".join((name or "").split())
     if not name:
         raise SpreadsheetError("Informe o nome da base.")
@@ -147,7 +158,7 @@ def create_base(name: str, sheet: Sheet, user=None) -> tuple[Base, ImportReport]
     if Base.query.filter(func.lower(Base.name) == name.lower()).first():
         raise SpreadsheetError(f"Já existe uma base chamada '{name}'.")
 
-    base = Base(name=name, created_by=user)
+    base = Base(name=name, description=clean_description(description), created_by=user)
     db.session.add(base)
     db.session.flush()  # gera base.id
     report = import_contacts(base, sheet, user=user)

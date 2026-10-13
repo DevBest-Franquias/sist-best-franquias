@@ -2,7 +2,7 @@ import io
 from datetime import date
 
 from app.metrics import base_summary, compute_coverage
-from app.models import Activity, Base, Contact
+from app.models import Activity, Base, Contact, db
 
 from .conftest import xlsx
 
@@ -250,3 +250,26 @@ def test_failed_import_does_not_keep_file(app, client):
     with app.app_context():
         from app.models import BaseFile
         assert BaseFile.query.count() == 0 and Base.query.count() == 0
+
+
+def test_base_description(app, client):
+    data = xlsx([["Nome", "Telefone"], ["Ana", "11999990000"]])
+    client.post("/bases/nova", data={"mode": "nova", "name": "Feira", "description": "  Leads do estande.\nPrioridade alta.  ",
+                                     "file": (io.BytesIO(data), "b.xlsx")}, content_type="multipart/form-data")
+    with app.app_context():
+        base = Base.query.one()
+        assert base.description == "Leads do estande.\nPrioridade alta."
+        base_id = base.id
+    assert "Leads do estande." in client.get("/").get_data(as_text=True)
+    assert "Leads do estande." in client.get(f"/bases/{base_id}").get_data(as_text=True)
+
+    client.post(f"/bases/{base_id}/renomear", data={"name": "Feira 2026", "description": "Nova descrição"})
+    with app.app_context():
+        base = db.session.get(Base, base_id)
+        assert (base.name, base.description) == ("Feira 2026", "Nova descrição")
+    client.post(f"/bases/{base_id}/renomear", data={"name": "Feira 2026", "description": "   "})
+    with app.app_context():
+        assert db.session.get(Base, base_id).description is None
+    client.post(f"/bases/{base_id}/renomear", data={"name": "Feira 2026", "description": "x" * 2001})
+    with app.app_context():
+        assert db.session.get(Base, base_id).description is None  # longa demais: nada muda

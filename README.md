@@ -34,6 +34,7 @@ A interface segue o **design system da Best Franquias**: fonte Zalando Sans, rox
   - primeiro nome criado a partir do nome completo (não precisa vir na planilha);
   - nomes TODO EM MAIÚSCULAS são padronizados ("MARIA DA SILVA" → "Maria da Silva");
   - e-mail opcional, em minúsculas.
+- **Descrição da base** (opcional): texto livre informado ao criar a base e editável em *Gerenciar base → Nome e descrição*. Aparece no topo da tela da base e, resumida, no card do dashboard.
 - **Planilhas originais guardadas**: cada importação (base nova ou contatos adicionados a uma base) guarda o arquivo enviado no banco. No card da base e na tela da base, o botão *Arquivos* lista as planilhas (nome, data, quem enviou, contatos novos) com botão de baixar. Bases importadas antes dessa função não têm o arquivo.
 - **Deduplicação por telefone dentro da mesma base.** O mesmo número pode estar em bases diferentes.
 - **Subir Atividade**: escolhe o canal e envia a planilha (telefone + data). Cada linha é um contato realizado, salvo com a data.

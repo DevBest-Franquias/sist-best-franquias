@@ -30,6 +30,9 @@
       <label>Nome da base
         <input name="name" value="{{ form.name }}" maxlength="200" placeholder="Ex.: Feira Franquias 2026">
       </label>
+      <label>Descrição da base <span class="optional">(opcional)</span>
+        <textarea name="description" rows="3" maxlength="{{ max_description }}" placeholder="Ex.: leads captados no estande da feira; prioridade para quem já atua com crédito.">{{ form.description }}</textarea>
+      </label>
     </div>
     <div data-mode-section="existente">
       <label>Base

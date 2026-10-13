@@ -6,6 +6,7 @@
     <div>
       <span class="overline"><a href="{{ url_for('main.dashboard') }}">Bases</a> / criada em {{ base.created_at|br_date }}</span>
       <h1>{{ base.name }}</h1>
+      {% if base.description %}<p class="hero-description">{{ base.description }}</p>{% endif %}
     </div>
     <div class="actions">
       <button type="button" class="btn btn-glass" data-files-url="{{ url_for('main.base_files', base_id=base.id) }}">{{ icon('file-spreadsheet', 16) }}Arquivos</button>
@@ -140,10 +141,11 @@
     </form>
     <form method="post" action="{{ url_for('main.base_rename', base_id=base.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <h4>Renomear</h4>
-      <p class="hint">O nome aparece no dashboard e nos relatórios.</p>
-      <input name="name" value="{{ base.name }}" required maxlength="200" aria-label="Novo nome">
-      <button class="btn btn-sm" type="submit">Salvar nome</button>
+      <h4>Nome e descrição</h4>
+      <p class="hint">Aparecem no dashboard e na tela da base.</p>
+      <input name="name" value="{{ base.name }}" required maxlength="200" aria-label="Nome da base">
+      <textarea name="description" rows="3" maxlength="{{ max_description }}" aria-label="Descrição da base" placeholder="Descrição da base (opcional)">{{ base.description or '' }}</textarea>
+      <button class="btn btn-sm" type="submit">Salvar</button>
     </form>
     {% if current_user.is_admin %}
     <form method="post" action="{{ url_for('main.base_delete', base_id=base.id) }}" class="danger-zone">

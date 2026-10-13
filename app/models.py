@@ -59,6 +59,7 @@ class Base(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(200), unique=True, nullable=False)
+    description = db.Column(db.Text)  # anotações livres sobre a base (opcional)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     created_by_id = db.Column(db.Integer, db.ForeignKey("user.id"))
 

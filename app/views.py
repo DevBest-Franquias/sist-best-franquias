@@ -16,7 +16,7 @@ from flask_login import current_user, login_required
 from openpyxl import Workbook
 from sqlalchemy import func, select
 
-from .importers import create_base, import_activities, import_contacts
+from .importers import clean_description, create_base, import_activities, import_contacts
 from .metrics import base_summaries, base_summary, contact_history, contacts_query
 from .models import CHANNELS, UNDO_WINDOW, Activity, ActivityUpload, Base, BaseFile, Contact, db
 from .normalize import format_datetime_br, format_phone
@@ -66,6 +66,7 @@ def new_base():
     form = {
         "mode": request.values.get("mode", "nova"),
         "name": request.form.get("name", ""),
+        "description": request.form.get("description", ""),
         "base_id": request.values.get("base_id", type=int),
     }
     if request.method == "POST":
@@ -80,7 +81,7 @@ def new_base():
                 db.session.commit()
                 title = "Contatos adicionados"
             else:
-                base, report = create_base(form["name"], sheet, user=current_user)
+                base, report = create_base(form["name"], sheet, user=current_user, description=form["description"])
                 title = "Base criada"
         except SpreadsheetError as exc:
             db.session.rollback()
@@ -133,6 +134,7 @@ def base_import(base_id):
 
 @bp.route("/bases/<int:base_id>/renomear", methods=["POST"])
 def base_rename(base_id):
+    """Edita o nome e a descrição da base."""
     base = db.session.get(Base, base_id) or abort(404)
     name = " ".join(request.form.get("name", "").split())
     if not name or len(name) > 200:
@@ -140,9 +142,14 @@ def base_rename(base_id):
     elif Base.query.filter(func.lower(Base.name) == name.lower(), Base.id != base.id).first():
         flash(f"Já existe uma base chamada '{name}'.", "error")
     else:
+        try:
+            base.description = clean_description(request.form.get("description"))
+        except SpreadsheetError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("main.base_detail", base_id=base.id))
         base.name = name
         db.session.commit()
-        flash("Base renomeada.", "success")
+        flash("Dados da base salvos.", "success")
     return redirect(url_for("main.base_detail", base_id=base.id))
 
 
