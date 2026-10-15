@@ -36,32 +36,9 @@
   </div>
 </section>
 
-<div class="summary-grid">
-  <div class="card">
-    <h3>Percentual trabalhado por canal</h3>
-    {% with s=summary %}{% include "_channel_progress.html" %}{% endwith %}
-  </div>
-  <div class="card">
-    <h3>Tempo para abordar a base inteira</h3>
-    <div class="table-wrap">
-    <table class="table compact">
-      <thead><tr><th>Canal</th><th>Situação</th><th>Início</th><th class="num">Ritmo</th></tr></thead>
-      <tbody>
-        {% set rows_cov = [("Base trabalhada", None, summary.coverage)] %}
-        {% for key, label in CHANNELS.items() %}{% set _ = rows_cov.append((label, CHANNEL_ICONS[key], summary.coverage_by_channel[key])) %}{% endfor %}
-        {% for label, ico, cov in rows_cov %}
-        <tr>
-          <td class="strong">{% if ico %}{{ icon(ico, 14) }} {% endif %}{{ label }}</td>
-          <td class="coverage-{{ cov.status }}">{{ cov.label }}</td>
-          <td>{{ cov.start|br_date }}</td>
-          <td class="num">{% if cov.pace %}{{ "%.1f"|format(cov.pace)|replace(".", ",") }}/dia{% else %}—{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-    <p class="hint">Do primeiro contato registrado até o dia em que o último contato da base foi abordado pela primeira vez. Em andamento, a previsão usa o ritmo médio de contatos novos por dia.</p>
-  </div>
+<div class="card channel-card">
+  <h3>Base trabalhada por canal</h3>
+  {% with s=summary %}{% include "_channel_progress.html" %}{% endwith %}
 </div>
 
 <div class="card">

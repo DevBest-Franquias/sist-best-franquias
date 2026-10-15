@@ -312,7 +312,7 @@ legend { font-weight: var(--weight-semibold); color: var(--text-strong); margin-
 .base-card-foot { margin-top: auto; padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
 
 /* ------------------------------------------------------------- progress */
-.progress-row { display: grid; grid-template-columns: 120px 1fr 56px; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.progress-row { display: grid; grid-template-columns: 120px 1fr auto 44px; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
 .progress-label { display: flex; align-items: center; gap: var(--space-2); color: var(--text-body); font-weight: var(--weight-medium); }
 .progress-label .icon { color: var(--text-muted); }
 .progress { height: 8px; background: var(--border-subtle); border-radius: var(--radius-pill); overflow: hidden; }
@@ -468,7 +468,7 @@ legend { font-weight: var(--weight-semibold); color: var(--text-strong); margin-
   .glass-layers { display: none; }
   .glass-value { font-size: 28px; }
   .summary-grid, .grid { grid-template-columns: 1fr; }
-  .progress-row { grid-template-columns: 96px 1fr 52px; }
+  .progress-row { grid-template-columns: 96px 1fr auto 40px; }
   .topbar { flex-wrap: nowrap; padding: var(--space-2) var(--gutter); }
   .brand img { height: 30px; }
   .brand span, .nav-sep { display: none; }
@@ -592,3 +592,7 @@ label textarea { display: block; margin-top: var(--space-2); font-weight: var(--
 .user-name-block { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
 .user-email { font-size: var(--fs-caption); font-weight: var(--weight-regular); }
 .account-login { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* Quantidade de contatos trabalhados antes do % */
+.progress-count { text-align: right; color: var(--text-body); font-size: var(--fs-body-s); font-weight: var(--weight-medium); min-width: 3ch; }
+.channel-card .progress-row { grid-template-columns: 160px 1fr auto 52px; }
