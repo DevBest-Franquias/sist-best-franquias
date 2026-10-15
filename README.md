@@ -64,8 +64,7 @@ source .venv/bin/activate
 pip install -r requirements-dev.txt
 
 export SECRET_KEY="troque-por-um-valor-aleatorio"   # obrigatório em produção
-flask --app wsgi create-user admin                    # pede a senha
-flask --app wsgi run                                  # http://localhost:5000
+flask --app wsgi run                                  # http://localhost:5000 (sem usuários: configuração inicial)
 ```
 
 O banco SQLite é criado em `instance/prospeccao.db`.
@@ -89,12 +88,10 @@ O sistema roda na Vercel (app) com o banco Postgres no Neon, os dois em São Pau
 |---|---|
 | `DATABASE_URL` | connection string do Neon com pooling |
 | `SECRET_KEY` | texto aleatório longo (ex.: `python -c "import secrets; print(secrets.token_hex(32))"`) |
-| `ADMIN_USER` | usuário do primeiro acesso |
-| `ADMIN_PASSWORD` | senha do primeiro acesso |
 
-4. Deploy. No primeiro acesso as tabelas são criadas e o usuário de `ADMIN_USER` também. Cada push na `main` publica de novo.
+4. Deploy. No primeiro acesso as tabelas são criadas e, como ainda não há usuários, a tela de entrada vira a **configuração inicial**: a primeira pessoa informa nome, e-mail e senha e entra como administradora. Cada push na `main` publica de novo.
 
-**Primeiro acesso.** `ADMIN_USER` (de preferência um e-mail)/`ADMIN_PASSWORD` criam o primeiro administrador enquanto o sistema não tiver nenhum admin ativo. Depois disso, tudo é feito pela tela *Usuários* (inclusive trocar o login ou a senha desse admin); as variáveis deixam de ter efeito e mudar `ADMIN_PASSWORD` não altera nada. Ao atualizar de uma versão sem perfis, as colunas novas são criadas sozinhas e o `ADMIN_USER` (ou o usuário mais antigo) vira administrador.
+**Administrador é um cargo, não uma conta.** Não existe usuário "admin" próprio: o cargo é dado a pessoas na tela *Usuários*. A configuração inicial só aparece com o banco vazio. Ao atualizar de uma versão sem perfis, as colunas novas são criadas sozinhas e, se não houver nenhum administrador ativo, o usuário mais antigo recebe o cargo. As variáveis `ADMIN_USER`/`ADMIN_PASSWORD` de versões anteriores não têm mais efeito e podem ser apagadas da Vercel.
 
 Também dá para gerenciar pelo terminal, apontando para o Neon:
 
@@ -116,7 +113,6 @@ gunicorn -w 2 -b 0.0.0.0:8000 wsgi:app
 |---|---|---|
 | `SECRET_KEY` | aleatória por processo (obrigatória na Vercel) | Assina a sessão de login. |
 | `DATABASE_URL` | `sqlite:///instance/prospeccao.db` (obrigatória na Vercel) | `postgresql://...` usa o driver psycopg. |
-| `ADMIN_USER` / `ADMIN_PASSWORD` | — | Cria o primeiro usuário ao iniciar, se não existir. |
 | `SESSION_COOKIE_SECURE` | `0` (`1` na Vercel) | Use `1` atrás de HTTPS. |
 | `MAX_UPLOAD_MB` | `30` (`4` na Vercel) | Tamanho máximo da planilha. |
 

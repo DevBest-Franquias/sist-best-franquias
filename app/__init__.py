@@ -132,6 +132,9 @@ def create_app(config: dict | None = None) -> Flask:
     @app.before_request
     def require_own_password():
         """Primeiro acesso: criar a própria senha e dizer como quer ser chamado antes de usar o sistema."""
+        if (not current_user.is_authenticated and request.endpoint == "auth.login"
+                and request.method == "GET" and not User.query.first()):
+            return redirect(url_for("auth.setup"))
         if (current_user.is_authenticated and current_user.needs_setup
                 and request.endpoint not in ("auth.first_password", "auth.logout", "static")):
             return redirect(url_for("auth.first_password"))
@@ -173,24 +176,9 @@ def init_db() -> None:
             .values(name=User.username)
         )
 
-    raw_admin = (os.environ.get("ADMIN_USER") or "").strip()
-    admin_email = normalize_email(raw_admin) if "@" in raw_admin else None
-    username = admin_email[:80] if admin_email else normalize_username(raw_admin)
-    password = os.environ.get("ADMIN_PASSWORD") or ""
-    # Só cria o ADMIN_USER enquanto não houver nenhum administrador ativo. Depois
-    # disso os usuários são geridos pela tela (inclusive trocar o login do admin
-    # sem que o login antigo seja recriado aqui).
-    has_admin = User.query.filter_by(is_admin=True, active=True).first() is not None
-    if username and password and not has_admin and not User.query.filter_by(username=username).first():
-        user = User(username=username, email=admin_email, name=None if admin_email else username, is_admin=True)
-        user.set_password(password)
-        db.session.add(user)
-        try:
-            db.session.commit()
-        except IntegrityError:  # outra instância criou ao mesmo tempo
-            db.session.rollback()
-
-    _ensure_admin(username)
+    # Administrador é um cargo de usuários reais: não existe conta "admin" própria.
+    # Banco vazio -> a tela de entrada vira a configuração inicial (auth.setup).
+    _ensure_admin()
 
 
 # Colunas adicionadas depois da primeira versão: (tabela, coluna, definição SQL)
@@ -215,15 +203,12 @@ def _add_missing_columns(conn) -> None:
             conn.execute(text(f"ALTER TABLE {quote(table)} ADD COLUMN {quote(column)} {ddl}"))
 
 
-def _ensure_admin(preferred_username: str = "") -> None:
-    """Se não houver nenhum admin ativo (ex.: banco da versão sem perfis), promove
-    o ADMIN_USER ou, na falta dele, o usuário ativo mais antigo."""
+def _ensure_admin() -> None:
+    """Se não houver nenhum admin ativo (ex.: banco da versão sem perfis), dá o cargo
+    ao usuário ativo mais antigo."""
     if User.query.filter_by(is_admin=True, active=True).first():
         return
-    user = None
-    if preferred_username:
-        user = User.query.filter_by(username=preferred_username, active=True).first()
-    user = user or User.query.filter_by(active=True).order_by(User.created_at, User.id).first()
+    user = User.query.filter_by(active=True).order_by(User.created_at, User.id).first()
     if user:
         user.is_admin = True
         db.session.commit()

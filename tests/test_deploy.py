@@ -36,19 +36,6 @@ def test_vercel_defaults(monkeypatch, tmp_path):
     assert app.config["MAX_CONTENT_LENGTH"] == 4 * 1024 * 1024
 
 
-def test_admin_user_created_from_env(monkeypatch, tmp_path):
-    monkeypatch.setenv("ADMIN_USER", "matheus")
-    monkeypatch.setenv("ADMIN_PASSWORD", "segredo-forte")
-    url = f"sqlite:///{tmp_path / 'a.db'}"
-    app = create_app({"SQLALCHEMY_DATABASE_URI": url, "WTF_CSRF_ENABLED": False})
-    create_app({"SQLALCHEMY_DATABASE_URI": url})  # nova instância não duplica
-    with app.app_context():
-        users = User.query.filter_by(username="matheus").all()
-        assert len(users) == 1 and users[0].check_password("segredo-forte")
-    response = app.test_client().post("/login", data={"username": "matheus", "password": "segredo-forte"})
-    assert response.status_code == 302
-
-
 def test_upload_too_large_shows_message(app):
     app.config["MAX_CONTENT_LENGTH"] = 1024
     client = app.test_client()

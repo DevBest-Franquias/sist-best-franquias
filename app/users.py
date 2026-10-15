@@ -4,7 +4,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required, login_user
 from sqlalchemy import func
 
-from .models import MIN_PASSWORD_LENGTH, User, db, find_user_by_email
+from .models import MIN_PASSWORD_LENGTH, ActivityUpload, Base, BaseFile, User, db, find_user_by_email
 from .normalize import normalize_email
 from .permissions import admin_required
 
@@ -15,6 +15,14 @@ bp = Blueprint("users", __name__, url_prefix="/usuarios")
 @admin_required
 def require_admin():
     """Todas as rotas exigem login de administrador."""
+
+
+def _users_with_history() -> set[int]:
+    """Usuários que criaram bases ou enviaram planilhas: não podem ser excluídos, só desativados."""
+    ids = set()
+    for column in (Base.created_by_id, BaseFile.uploaded_by_id, ActivityUpload.uploaded_by_id):
+        ids.update(i for (i,) in db.session.query(column).filter(column.isnot(None)).distinct())
+    return ids
 
 
 def _active_admins() -> int:
@@ -57,7 +65,7 @@ def index():
     users = User.query.order_by(User.active.desc(), func.lower(func.coalesce(User.email, User.username))).all()
     missing_email = [u for u in users if u.active and not u.email]
     return render_template("users.html", users=users, form=form, min_password=MIN_PASSWORD_LENGTH,
-                           missing_email=missing_email)
+                           missing_email=missing_email, with_history=_users_with_history())
 
 
 @bp.route("/<int:user_id>/perfil", methods=["POST"])
@@ -136,4 +144,22 @@ def set_email(user_id):
         db.session.commit()
         who = "Seu e-mail de login" if user.id == current_user.id else f"O e-mail de login de '{old}'"
         flash(f"{who} agora é '{email}'. A senha continua a mesma.", "success")
+    return redirect(url_for("users.index"))
+
+
+@bp.route("/<int:user_id>/excluir", methods=["POST"])
+def delete(user_id):
+    """Exclui de vez uma conta sem histórico (ex.: conta criada por engano)."""
+    user = _target(user_id)
+    if user:
+        if user.id in _users_with_history():
+            flash(f"'{user.display_name}' já criou bases ou enviou planilhas; para manter o histórico, "
+                  "desative em vez de excluir.", "error")
+        elif user.is_admin and user.active and _active_admins() <= 1:
+            flash("O sistema precisa de pelo menos um administrador ativo.", "error")
+        else:
+            name = user.display_name
+            db.session.delete(user)
+            db.session.commit()
+            flash(f"Conta '{name}' excluída.", "success")
     return redirect(url_for("users.index"))

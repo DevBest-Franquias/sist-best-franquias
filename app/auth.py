@@ -4,9 +4,10 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
 from .models import MIN_PASSWORD_LENGTH, User, db, find_user_by_email, utcnow
-from .normalize import normalize_username
+from .normalize import normalize_email, normalize_username
 
 bp = Blueprint("auth", __name__)
 
@@ -118,3 +119,39 @@ def first_password():
             return redirect(url_for("main.dashboard"))
     return render_template("first_password.html", min_password=MIN_PASSWORD_LENGTH,
                            needs_password=needs_password, name=name)
+
+
+@bp.route("/configuracao-inicial", methods=["GET", "POST"])
+def setup():
+    """Sistema sem nenhum usuário: a primeira pessoa se cadastra como administradora.
+
+    Só funciona com o banco vazio; depois disso, usuários são criados pela tela Usuários.
+    """
+    if User.query.first():
+        return redirect(url_for("auth.login"))
+    form = {"name": "", "email": ""}
+    if request.method == "POST":
+        form = {"name": _clean_name(request.form.get("name")), "email": request.form.get("email", "").strip()}
+        email = normalize_email(form["email"])
+        password = request.form.get("password", "")
+        if len(form["name"]) < 2:
+            flash("Informe como você quer ser chamado.", "error")
+        elif not email:
+            flash("Informe um e-mail válido.", "error")
+        elif len(password) < MIN_PASSWORD_LENGTH:
+            flash(f"A senha precisa ter pelo menos {MIN_PASSWORD_LENGTH} caracteres.", "error")
+        elif password != request.form.get("confirm_password", ""):
+            flash("A confirmação não é igual à senha.", "error")
+        else:
+            user = User(username=email[:80], email=email, name=form["name"], is_admin=True, last_login_at=utcnow())
+            user.set_password(password)
+            db.session.add(user)
+            try:
+                db.session.commit()
+            except IntegrityError:  # outra pessoa configurou ao mesmo tempo
+                db.session.rollback()
+                return redirect(url_for("auth.login"))
+            login_user(user)
+            flash(f"Sistema configurado. Boas-vindas, {form['name'].split(' ')[0]}!", "success")
+            return redirect(url_for("main.dashboard"))
+    return render_template("setup.html", form=form, min_password=MIN_PASSWORD_LENGTH)

@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block title %}Configuração inicial{% endblock %}
+{% block body %}
+<div class="login-page">
+  <section class="login-brand">
+    {% include "_glass_layers.html" %}
+    <img src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias">
+    <div>
+      <h2>Prospecção ativa</h2>
+      <p>O sistema ainda não tem usuários. Cadastre-se para começar: você será o primeiro administrador.</p>
+    </div>
+  </section>
+  <section class="login-form">
+    <div class="login-tools">{% include "_theme_toggle.html" %}</div>
+    <div>
+      <span class="overline">Configuração inicial</span>
+      <h1>Crie o primeiro acesso</h1>
+      <p class="muted">Depois, os demais usuários são cadastrados na tela Usuários.</p>
+      {% include "_flash.html" %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Como quer ser chamado? <input name="name" value="{{ form.name }}" maxlength="120" autocomplete="name" required autofocus></label>
+        <label>E-mail <input name="email" type="email" value="{{ form.email }}" maxlength="255" autocomplete="username" placeholder="nome@empresa.com.br" required></label>
+        <label>Senha <input name="password" type="password" autocomplete="new-password" minlength="{{ min_password }}" required></label>
+        <label>Confirme a senha <input name="confirm_password" type="password" autocomplete="new-password" minlength="{{ min_password }}" required></label>
+        <button class="btn btn-primary btn-l btn-block" type="submit">Criar e entrar</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

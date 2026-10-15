@@ -50,7 +50,7 @@
   <div class="table-wrap">
   <table class="table users-table">
     <thead>
-      <tr><th>Usuário</th><th>Perfil</th><th>Último acesso</th><th class="actions-head" colspan="4">Ações</th></tr>
+      <tr><th>Usuário</th><th>Perfil</th><th>Último acesso</th><th class="actions-head" colspan="5">Ações</th></tr>
     </thead>
     <tbody>
       {% for u in users %}
@@ -105,6 +105,15 @@
           </form>
           {% endif %}
         </td>
+        <td class="action-cell">
+          {% if not is_me and u.id not in with_history %}
+          <form method="post" action="{{ url_for('users.delete', user_id=u.id) }}"
+                onsubmit="return confirm('Excluir de vez a conta {{ u.display_name }}? Isso não pode ser desfeito.')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="icon-btn icon-btn-danger" type="submit" title="Excluir conta (sem histórico no sistema)" aria-label="Excluir {{ u.display_name }}">{{ icon('trash-2', 15) }}</button>
+          </form>
+          {% endif %}
+        </td>
       </tr>
       {% endfor %}
     </tbody>
@@ -119,7 +128,7 @@
     <li><strong>Usuário</strong> pode desfazer os próprios envios de atividade até 24h depois.</li>
     <li><strong>Administrador</strong> também exclui bases, desfaz qualquer envio e gerencia usuários (inclusive o próprio e-mail e senha).</li>
     <li>Senhas definidas por um administrador para outra pessoa são <strong>temporárias</strong>: no acesso seguinte ela cria a própria.</li>
-    <li>Usuários são <strong>desativados</strong>, não apagados, para manter o histórico de quem enviou cada planilha.</li>
+    <li>Quem já criou bases ou enviou planilhas é <strong>desativado</strong>, não apagado, para manter o histórico. Contas sem histórico (ex.: criadas por engano) podem ser excluídas pela lixeira.</li>
   </ul>
 </div>
 

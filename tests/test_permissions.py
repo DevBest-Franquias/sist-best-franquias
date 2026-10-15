@@ -284,35 +284,6 @@ def test_email_migration_for_existing_users(app, client):
     assert "matheus@best.com" in client.get("/conta").get_data(as_text=True)
 
 
-def test_admin_user_env_can_be_an_email(monkeypatch, tmp_path):
-    monkeypatch.setenv("ADMIN_USER", "Matheus_Santana@id.uff.br")
-    monkeypatch.setenv("ADMIN_PASSWORD", "senha-da-vercel")
-    app = create_app({"SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'e.db'}", "WTF_CSRF_ENABLED": False})
-    with app.app_context():
-        user = User.query.one()
-        assert user.email == "matheus_santana@id.uff.br" and user.is_admin
-    c = login(app, "matheus_santana@id.uff.br", "senha-da-vercel")
-    assert "/primeiro-acesso" in c.get("/").headers["Location"]  # falta dizer o nome
-    c.post("/primeiro-acesso", data={"name": "Matheus"})
-    assert c.get("/").status_code == 200
-
-
-def test_renamed_admin_user_is_not_recreated(monkeypatch, tmp_path):
-    """Trocar o login do ADMIN_USER não faz o login antigo voltar a existir."""
-    monkeypatch.setenv("ADMIN_USER", "matheus")
-    monkeypatch.setenv("ADMIN_PASSWORD", "senha-da-vercel")
-    url = f"sqlite:///{tmp_path / 'r.db'}"
-    app = create_app({"SQLALCHEMY_DATABASE_URI": url})
-    with app.app_context():
-        user = User.query.filter_by(username="matheus").one()
-        assert user.is_admin and not user.must_change_password
-        user.username = "matheus.sant"
-        db.session.commit()
-    app = create_app({"SQLALCHEMY_DATABASE_URI": url})  # novo cold start
-    with app.app_context():
-        assert [u.username for u in User.query] == ["matheus.sant"]
-
-
 def test_delete_single_contact(app, client, user_client):
     client.post("/bases/nova", data={"name": "Base A", "file": (io.BytesIO(xlsx([
         ["Nome", "Telefone"], ["Ana", "11999990000"], ["Bia", "11999990001"]])), "b.xlsx")}, content_type="multipart/form-data")
@@ -366,3 +337,51 @@ def test_existing_users_keep_their_name_and_can_change_it(app, client, tmp_path)
     with app.app_context():
         assert User.query.filter_by(username="admin").one().name == "Matheus Sant"
     assert "Matheus Sant" in client.get("/conta").get_data(as_text=True)
+
+
+def test_admin_is_a_role_not_an_account(monkeypatch, tmp_path):
+    """Sem conta 'admin' automática: banco vazio leva à configuração inicial."""
+    monkeypatch.setenv("ADMIN_USER", "admin")  # variáveis antigas não têm mais efeito
+    monkeypatch.setenv("ADMIN_PASSWORD", "qualquer")
+    app = create_app({"SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'vazio.db'}", "WTF_CSRF_ENABLED": False})
+    with app.app_context():
+        assert User.query.count() == 0
+    c = app.test_client()
+    assert c.get("/login").headers["Location"].endswith("/configuracao-inicial")
+    assert "Crie o primeiro acesso" in c.get("/configuracao-inicial").get_data(as_text=True)
+    c.post("/configuracao-inicial", data={"name": "Matheus", "email": "Matheus@Best.com",
+                                          "password": "senha-forte", "confirm_password": "senha-forte"})
+    assert c.get("/").status_code == 200
+    with app.app_context():
+        user = User.query.one()
+        assert (user.email, user.name, user.is_admin, user.must_change_password) == ("matheus@best.com", "Matheus", True, False)
+    # com usuários, a configuração inicial não existe mais
+    other = app.test_client()
+    assert other.get("/configuracao-inicial").headers["Location"].endswith("/login")
+    other.post("/configuracao-inicial", data={"name": "Intruso", "email": "x@x.com",
+                                              "password": "senha-forte", "confirm_password": "senha-forte"})
+    with app.app_context():
+        assert User.query.count() == 1
+
+
+def test_delete_user_without_history(app, client):
+    client.post("/usuarios", data={"email": "engano@best.com", "password": "senha-boa"})
+    engano = user_id(app, "engano@best.com")
+    assert f"/usuarios/{engano}/excluir" in client.get("/usuarios").get_data(as_text=True)
+
+    # quem tem histórico (enviou planilha) não pode ser excluído, só desativado
+    new_base(client)
+    admin_id = user_id(app, "admin")
+    comum = user_id(app, "comum")
+    from .conftest import login as do_login
+    new_upload(do_login(app, "comum"))
+    page = client.get("/usuarios").get_data(as_text=True)
+    assert f"/usuarios/{comum}/excluir" not in page
+    client.post(f"/usuarios/{comum}/excluir")
+    client.post(f"/usuarios/{admin_id}/excluir")  # a própria conta também não
+    with app.app_context():
+        assert db.session.get(User, comum) is not None and db.session.get(User, admin_id) is not None
+
+    client.post(f"/usuarios/{engano}/excluir")
+    with app.app_context():
+        assert db.session.get(User, engano) is None
