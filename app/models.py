@@ -24,7 +24,10 @@ MIN_PASSWORD_LENGTH = 8
 
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
+    # Login legado por nome. Usuários novos recebem o próprio e-mail aqui.
     username = db.Column(db.String(80), unique=True, nullable=False)
+    # Login por e-mail (minúsculo). Opcional só para usuários antigos ainda não migrados.
+    email = db.Column(db.String(255), index=True)
     password_hash = db.Column(db.String(255), nullable=False)
     is_admin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     # Usuários são desativados em vez de excluídos, para manter o histórico de quem enviou o quê
@@ -40,6 +43,11 @@ class User(UserMixin, db.Model):
         return self.active
 
     @property
+    def display_name(self) -> str:
+        """Como o usuário aparece nas telas: o e-mail, ou o nome antigo enquanto não tiver e-mail."""
+        return self.email or self.username
+
+    @property
     def role_label(self) -> str:
         return "Administrador" if self.is_admin else "Usuário"
 
@@ -52,6 +60,16 @@ class User(UserMixin, db.Model):
 
     def check_password(self, password: str) -> bool:
         return check_password_hash(self.password_hash, password)
+
+
+def find_user_by_email(email: str | None, exclude_id: int | None = None):
+    """Busca usuário pelo e-mail, sem diferenciar maiúsculas."""
+    if not email:
+        return None
+    query = User.query.filter(db.func.lower(User.email) == email.lower())
+    if exclude_id is not None:
+        query = query.filter(User.id != exclude_id)
+    return query.first()
 
 
 class Base(db.Model):

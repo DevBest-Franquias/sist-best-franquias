@@ -13,9 +13,9 @@
   <h3>Novo usuário</h3>
   <form method="post" action="{{ url_for('users.index') }}" class="new-user-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Usuário
-      <input name="username" value="{{ form.username }}" required maxlength="120" autocomplete="off" placeholder="ex.: João Silva" data-username-preview="new-user-preview">
-      <span class="hint field-hint" id="new-user-preview">Pode digitar o nome; o login é gerado sem acentos.</span>
+    <label>E-mail
+      <input name="email" type="email" value="{{ form.email }}" required maxlength="255" autocomplete="off" placeholder="nome@empresa.com.br">
+      <span class="hint field-hint">É o login da pessoa.</span>
     </label>
     <label>Senha temporária
       <span class="input-group">
@@ -35,6 +35,14 @@
   </form>
 </div>
 
+{% if missing_email %}
+<div class="flash flash-info migration-note">
+  <span><strong>{{ missing_email|length }} usuário(s) ainda sem e-mail:</strong>
+  {{ missing_email|map(attribute='username')|join(', ') }}. Cadastre pelo botão "E-mail" da linha. Enquanto isso,
+  eles continuam entrando pelo nome de usuário antigo.</span>
+</div>
+{% endif %}
+
 <div class="card">
   <div class="card-head">
     <h3>{{ users|selectattr('active')|list|length }} usuário(s) ativo(s)</h3>
@@ -49,7 +57,9 @@
       {% set is_me = u.id == current_user.id %}
       <tr class="{{ 'is-inactive' if not u.active }}">
         <td class="strong">
-          <span class="user-cell"><span class="avatar" aria-hidden="true">{{ u.username[:1]|upper }}</span>{{ u.username }}{% if is_me %} <span class="muted">(você)</span>{% endif %}</span>
+          <span class="user-cell"><span class="avatar" aria-hidden="true">{{ u.display_name[:1]|upper }}</span>
+            <span class="user-name">{{ u.display_name }}{% if is_me %} <span class="muted">(você)</span>{% endif %}
+              {% if not u.email %}<span class="badge badge-warning">Sem e-mail</span>{% endif %}</span></span>
         </td>
         <td>
           <span class="badges">
@@ -71,17 +81,17 @@
           {% endif %}
         </td>
         <td class="action-cell">
-          <button type="button" class="btn btn-ghost btn-sm" data-dialog="rename-dialog"
-                  data-action="{{ url_for('users.rename', user_id=u.id) }}" data-username="{{ u.username }}" data-me="{{ '1' if is_me }}">{{ icon('user', 14) }}Login</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-dialog="email-dialog"
+                  data-action="{{ url_for('users.set_email', user_id=u.id) }}" data-username="{{ u.display_name }}" data-email="{{ u.email or '' }}" data-me="{{ '1' if is_me }}">{{ icon('mail', 14) }}E-mail</button>
         </td>
         <td class="action-cell">
           <button type="button" class="btn btn-ghost btn-sm" data-dialog="reset-dialog"
-                  data-action="{{ url_for('users.reset_password', user_id=u.id) }}" data-username="{{ u.username }}" data-me="{{ '1' if is_me }}">{{ icon('key', 14) }}Senha</button>
+                  data-action="{{ url_for('users.reset_password', user_id=u.id) }}" data-username="{{ u.display_name }}" data-me="{{ '1' if is_me }}">{{ icon('key', 14) }}Senha</button>
         </td>
         <td class="action-cell">
           {% if not is_me %}
           <form method="post" action="{{ url_for('users.set_status', user_id=u.id) }}"
-                {% if u.active %}onsubmit="return confirm('Desativar {{ u.username }}? A pessoa não conseguirá mais entrar.')"{% endif %}>
+                {% if u.active %}onsubmit="return confirm('Desativar {{ u.display_name }}? A pessoa não conseguirá mais entrar.')"{% endif %}>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="active" value="{{ '0' if u.active else '1' }}">
             {% if u.active %}
@@ -104,7 +114,7 @@
   <ul>
     <li><strong>Todos</strong> veem e usam o sistema inteiro: bases, importação de contatos, subir atividade, exportar, histórico e renomear bases.</li>
     <li><strong>Usuário</strong> pode desfazer os próprios envios de atividade até 24h depois.</li>
-    <li><strong>Administrador</strong> também exclui bases, desfaz qualquer envio e gerencia usuários (inclusive o próprio login e senha).</li>
+    <li><strong>Administrador</strong> também exclui bases, desfaz qualquer envio e gerencia usuários (inclusive o próprio e-mail e senha).</li>
     <li>Senhas definidas por um administrador para outra pessoa são <strong>temporárias</strong>: no acesso seguinte ela cria a própria.</li>
     <li>Usuários são <strong>desativados</strong>, não apagados, para manter o histórico de quem enviou cada planilha.</li>
   </ul>
@@ -138,24 +148,23 @@
   </form>
 </dialog>
 
-<dialog id="rename-dialog" class="dialog dialog-sm" aria-labelledby="rename-title">
+<dialog id="email-dialog" class="dialog dialog-sm" aria-labelledby="email-title">
   <div class="dialog-head">
     <div>
-      <span class="overline" data-text-me="Alterar meu login" data-text-other="Alterar login"></span>
-      <h2 id="rename-title" data-fill="username"></h2>
-      <p class="muted" data-text-me="A senha continua a mesma. Use o login novo na próxima vez que entrar."
-         data-text-other="A senha continua a mesma. Avise a pessoa do login novo."></p>
+      <span class="overline" data-text-me="Meu e-mail de login" data-text-other="E-mail de login"></span>
+      <h2 id="email-title" data-fill="username"></h2>
+      <p class="muted" data-text-me="A senha continua a mesma. Use o e-mail na próxima vez que entrar."
+         data-text-other="A senha continua a mesma. Avise a pessoa para entrar com este e-mail."></p>
     </div>
     <button type="button" class="icon-btn" aria-label="Fechar" onclick="this.closest('dialog').close()">{{ icon('x', 16) }}</button>
   </div>
   <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Novo login
-      <input name="username" required maxlength="120" autocomplete="off" data-username-preview="rename-preview">
-      <span class="hint field-hint" id="rename-preview"></span>
+    <label>E-mail
+      <input name="email" type="email" required maxlength="255" autocomplete="off" placeholder="nome@empresa.com.br">
     </label>
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit">{{ icon('user', 16) }}Salvar login</button>
+      <button class="btn btn-primary" type="submit">{{ icon('mail', 16) }}Salvar e-mail</button>
       <button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Cancelar</button>
     </div>
   </form>
@@ -163,24 +172,6 @@
 {% endblock %}
 {% block scripts %}
 <script>
-  // Mesma regra do servidor (normalize_username): "João Silva" -> "joao.silva"
-  function toUsername(text) {
-    return text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim()
-      .replace(/\s+/g, ".").replace(/[^a-z0-9._-]/g, "").replace(/\.{2,}/g, ".")
-      .replace(/^[._-]+|[._-]+$/g, "").slice(0, 80);
-  }
-
-  function showPreview(input) {
-    const target = document.getElementById(input.dataset.usernamePreview);
-    const login = toUsername(input.value);
-    target.textContent = !input.value ? "Pode digitar o nome; o login é gerado sem acentos."
-      : login.length < 3 ? "Use pelo menos 3 letras ou números." : "Login: " + login;
-  }
-
-  document.querySelectorAll("[data-username-preview]").forEach((input) => {
-    input.addEventListener("input", () => showPreview(input));
-  });
-
   // Senha aleatória sem caracteres ambíguos (0/O, 1/l)
   function randomPassword() {
     const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -199,7 +190,7 @@
       return;
     }
 
-    // Abre o modal de senha ou de login já apontando para o usuário da linha
+    // Abre o modal de senha ou de e-mail já apontando para o usuário da linha
     const opener = event.target.closest("[data-dialog]");
     if (!opener) return;
     const dialog = document.getElementById(opener.dataset.dialog);
@@ -212,8 +203,8 @@
     dialog.querySelectorAll(".only-other").forEach((el) => { el.hidden = isMe; });
     // A própria senha fica oculta ao digitar; a temporária fica visível para ser repassada
     dialog.querySelectorAll("input[name=password], input[name=confirm_password]").forEach((el) => { el.type = isMe ? "password" : "text"; });
-    const login = form.querySelector("input[name=username]");
-    if (login) { login.value = opener.dataset.username; showPreview(login); }
+    const email = form.querySelector("input[name=email]");
+    if (email) email.value = opener.dataset.email || "";
     dialog.showModal();
     form.querySelector("input:not([type=hidden])").focus();
   });

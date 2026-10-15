@@ -15,11 +15,11 @@
     <div>
       <span class="overline">Acesso restrito</span>
       <h1>Entre na sua conta</h1>
-      <p class="muted">Use o usuário e a senha fornecidos pela equipe.</p>
+      <p class="muted">Use o e-mail e a senha fornecidos pela equipe.</p>
       {% include "_flash.html" %}
       <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>Usuário <input name="username" autocomplete="username" required autofocus></label>
+        <label>E-mail <input name="username" type="text" inputmode="email" autocomplete="username" placeholder="nome@empresa.com.br" required autofocus></label>
         <label>Senha <input name="password" type="password" autocomplete="current-password" required></label>
         <label class="check"><input type="checkbox" name="remember" value="1"> Manter conectado</label>
         <button class="btn btn-primary btn-l btn-block" type="submit">Entrar</button>

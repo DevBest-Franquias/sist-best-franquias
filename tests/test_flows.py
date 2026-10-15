@@ -30,7 +30,7 @@ def test_requires_login(app):
 
 def test_login_rejects_wrong_password(app):
     response = app.test_client().post("/login", data={"username": "admin", "password": "errada"})
-    assert "Usuário ou senha inválidos" in response.get_data(as_text=True)
+    assert "E-mail ou senha inválidos" in response.get_data(as_text=True)
 
 
 def test_import_base_with_treatment_and_dedup(app, client):

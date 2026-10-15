@@ -4,8 +4,8 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required, login_user
 from sqlalchemy import func
 
-from .models import MIN_PASSWORD_LENGTH, User, db
-from .normalize import normalize_username
+from .models import MIN_PASSWORD_LENGTH, User, db, find_user_by_email
+from .normalize import normalize_email
 from .permissions import admin_required
 
 bp = Blueprint("users", __name__, url_prefix="/usuarios")
@@ -32,29 +32,32 @@ def _target(user_id: int) -> User:
 
 @bp.route("", methods=["GET", "POST"])
 def index():
-    form = {"username": "", "is_admin": False}
+    form = {"email": "", "is_admin": False}
     if request.method == "POST":
-        typed = request.form.get("username", "")
-        username = normalize_username(typed)
+        typed = request.form.get("email", "").strip()
+        email = normalize_email(typed)
         password = request.form.get("password", "")
         is_admin = request.form.get("is_admin") == "1"
-        form = {"username": typed.strip(), "is_admin": is_admin}
-        if len(username) < 3:
-            flash("O usuário precisa ter pelo menos 3 letras ou números.", "error")
-        elif User.query.filter(func.lower(User.username) == username).first():
-            flash(f"Já existe o usuário '{username}'.", "error")
+        form = {"email": typed, "is_admin": is_admin}
+        if not email:
+            flash("Informe um e-mail válido.", "error")
+        elif find_user_by_email(email) or User.query.filter(func.lower(User.username) == email[:80]).first():
+            flash(f"Já existe um usuário com o e-mail '{email}'.", "error")
         elif len(password) < MIN_PASSWORD_LENGTH:
             flash(f"A senha precisa ter pelo menos {MIN_PASSWORD_LENGTH} caracteres.", "error")
         else:
-            user = User(username=username, is_admin=is_admin, must_change_password=True)
+            # O login é o e-mail; o campo antigo de nome recebe o mesmo valor
+            user = User(username=email[:80], email=email, is_admin=is_admin, must_change_password=True)
             user.set_password(password)
             db.session.add(user)
             db.session.commit()
-            flash(f"{user.role_label} criado. Login: '{username}'. Passe a senha temporária por um canal seguro; "
+            flash(f"{user.role_label} '{email}' criado. Passe a senha temporária por um canal seguro; "
                   "no primeiro acesso a pessoa vai criar a própria senha.", "success")
             return redirect(url_for("users.index"))
-    users = User.query.order_by(User.active.desc(), User.username).all()
-    return render_template("users.html", users=users, form=form, min_password=MIN_PASSWORD_LENGTH)
+    users = User.query.order_by(User.active.desc(), func.lower(func.coalesce(User.email, User.username))).all()
+    missing_email = [u for u in users if u.active and not u.email]
+    return render_template("users.html", users=users, form=form, min_password=MIN_PASSWORD_LENGTH,
+                           missing_email=missing_email)
 
 
 @bp.route("/<int:user_id>/perfil", methods=["POST"])
@@ -67,7 +70,7 @@ def set_role(user_id):
         else:
             user.is_admin = make_admin
             db.session.commit()
-            flash(f"'{user.username}' agora é {user.role_label.lower()}.", "success")
+            flash(f"'{user.display_name}' agora é {user.role_label.lower()}.", "success")
     return redirect(url_for("users.index"))
 
 
@@ -82,9 +85,9 @@ def set_status(user_id):
             user.active = activate
             db.session.commit()
             if activate:
-                flash(f"'{user.username}' foi reativado.", "success")
+                flash(f"'{user.display_name}' foi reativado.", "success")
             else:
-                flash(f"'{user.username}' foi desativado e não consegue mais entrar. O histórico dele foi mantido.", "success")
+                flash(f"'{user.display_name}' foi desativado e não consegue mais entrar. O histórico dele foi mantido.", "success")
     return redirect(url_for("users.index"))
 
 
@@ -111,26 +114,26 @@ def reset_password(user_id):
             login_user(user)  # mantém esta sessão; as outras são encerradas
             flash("Sua senha foi alterada. Outras sessões abertas com a senha antiga foram encerradas.", "success")
         else:
-            flash(f"Senha temporária de '{user.username}' definida. As sessões abertas foram encerradas e, "
+            flash(f"Senha temporária de '{user.display_name}' definida. As sessões abertas foram encerradas e, "
                   "no próximo acesso, a pessoa vai criar uma senha nova.", "success")
     return redirect(url_for("users.index"))
 
 
-@bp.route("/<int:user_id>/login", methods=["POST"])
-def rename(user_id):
-    """Admin altera o login de qualquer usuário, inclusive o próprio."""
+@bp.route("/<int:user_id>/email", methods=["POST"])
+def set_email(user_id):
+    """Admin cadastra ou altera o e-mail de login de qualquer usuário, inclusive o próprio."""
     user = db.session.get(User, user_id) or abort(404)
-    username = normalize_username(request.form.get("username", ""))
-    if len(username) < 3:
-        flash("O usuário precisa ter pelo menos 3 letras ou números.", "error")
-    elif username == user.username:
-        flash("O login continua o mesmo.", "success")
-    elif User.query.filter(func.lower(User.username) == username, User.id != user.id).first():
-        flash(f"Já existe o usuário '{username}'.", "error")
+    email = normalize_email(request.form.get("email", ""))
+    if not email:
+        flash("Informe um e-mail válido.", "error")
+    elif email == user.email:
+        flash("O e-mail continua o mesmo.", "success")
+    elif find_user_by_email(email, exclude_id=user.id):
+        flash(f"Já existe um usuário com o e-mail '{email}'.", "error")
     else:
-        old = user.username
-        user.username = username
+        old = user.display_name
+        user.email = email
         db.session.commit()
-        who = "Seu login" if user.id == current_user.id else f"O login de '{old}'"
-        flash(f"{who} agora é '{username}'. A senha continua a mesma.", "success")
+        who = "Seu e-mail de login" if user.id == current_user.id else f"O e-mail de login de '{old}'"
+        flash(f"{who} agora é '{email}'. A senha continua a mesma.", "success")
     return redirect(url_for("users.index"))

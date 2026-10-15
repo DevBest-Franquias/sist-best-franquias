@@ -10,8 +10,8 @@ from sqlalchemy.exc import IntegrityError
 
 from .icons import icon
 from .importers import MAX_DESCRIPTION_LENGTH
-from .models import CHANNELS, User, db
-from .normalize import format_datetime_br, format_phone, normalize_username
+from .models import CHANNELS, User, db, find_user_by_email
+from .normalize import format_datetime_br, format_phone, normalize_email, normalize_username
 from .permissions import ADMIN_ONLY_MESSAGE
 
 login_manager = LoginManager()
@@ -167,14 +167,16 @@ def init_db() -> None:
         db.metadata.create_all(bind=conn)
         _add_missing_columns(conn)
 
-    username = normalize_username(os.environ.get("ADMIN_USER"))
+    raw_admin = (os.environ.get("ADMIN_USER") or "").strip()
+    admin_email = normalize_email(raw_admin) if "@" in raw_admin else None
+    username = admin_email[:80] if admin_email else normalize_username(raw_admin)
     password = os.environ.get("ADMIN_PASSWORD") or ""
     # Só cria o ADMIN_USER enquanto não houver nenhum administrador ativo. Depois
     # disso os usuários são geridos pela tela (inclusive trocar o login do admin
     # sem que o login antigo seja recriado aqui).
     has_admin = User.query.filter_by(is_admin=True, active=True).first() is not None
     if username and password and not has_admin and not User.query.filter_by(username=username).first():
-        user = User(username=username, is_admin=True)
+        user = User(username=username, email=admin_email, is_admin=True)
         user.set_password(password)
         db.session.add(user)
         try:
@@ -192,6 +194,7 @@ NEW_COLUMNS = [
     ("user", "last_login_at", "TIMESTAMP"),
     ("user", "must_change_password", "BOOLEAN NOT NULL DEFAULT false"),
     ("base", "description", "TEXT"),
+    ("user", "email", "VARCHAR(255)"),
 ]
 
 
@@ -221,28 +224,28 @@ def _ensure_admin(preferred_username: str = "") -> None:
 
 def register_cli(app: Flask) -> None:
     @app.cli.command("create-user")
-    @click.argument("username")
+    @click.argument("email")
     @click.password_option("--password", prompt="Senha")
     @click.option("--admin", is_flag=True, help="Cria o usuário como administrador.")
-    def create_user(username, password, admin):
-        """Cria um usuário de acesso ao sistema."""
-        username = normalize_username(username)
-        if len(username) < 3:
-            raise click.ClickException("O usuário precisa ter pelo menos 3 letras ou números.")
-        if User.query.filter_by(username=username).first():
-            raise click.ClickException(f"Usuário '{username}' já existe.")
-        user = User(username=username, is_admin=admin)
+    def create_user(email, password, admin):
+        """Cria um usuário de acesso ao sistema (login por e-mail)."""
+        email = normalize_email(email)
+        if not email:
+            raise click.ClickException("Informe um e-mail válido.")
+        if find_user_by_email(email) or User.query.filter_by(username=email[:80]).first():
+            raise click.ClickException(f"Já existe um usuário com o e-mail '{email}'.")
+        user = User(username=email[:80], email=email, is_admin=admin)
         user.set_password(password)
         db.session.add(user)
         db.session.commit()
-        click.echo(f"{user.role_label} '{username}' criado.")
+        click.echo(f"{user.role_label} '{email}' criado.")
 
     @app.cli.command("set-password")
     @click.argument("username")
     @click.password_option("--password", prompt="Nova senha")
     def set_password(username, password):
-        """Altera a senha de um usuário existente."""
-        user = User.query.filter_by(username=username).first()
+        """Altera a senha de um usuário existente (pelo e-mail ou nome antigo)."""
+        user = find_user_by_email(username) or User.query.filter_by(username=username).first()
         if not user:
             raise click.ClickException(f"Usuário '{username}' não encontrado.")
         user.set_password(password)

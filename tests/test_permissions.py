@@ -105,25 +105,25 @@ def test_admin_creates_users_and_roles(app, client):
     page = client.get("/usuarios").get_data(as_text=True)
     assert "Novo usuário" in page and "comum" in page
 
-    client.post("/usuarios", data={"username": "Joao.Silva", "password": "senha-boa", "is_admin": "1"})
+    client.post("/usuarios", data={"email": " Joao.Silva@Best.com ", "password": "senha-boa", "is_admin": "1"})
     with app.app_context():
-        joao = User.query.filter_by(username="joao.silva").one()
-        assert joao.is_admin
+        joao = User.query.filter_by(email="joao.silva@best.com").one()
+        assert joao.is_admin and joao.username == "joao.silva@best.com"
 
-    # validações
-    for data in [{"username": "a!", "password": "senha-boa"},
-                 {"username": "comum", "password": "senha-boa"},
-                 {"username": "novo", "password": "curta"}]:
+    # validações: e-mail inválido, e-mail repetido, senha curta
+    for data in [{"email": "sem-arroba", "password": "senha-boa"},
+                 {"email": "JOAO.SILVA@best.com", "password": "senha-boa"},
+                 {"email": "novo@best.com", "password": "curta"}]:
         client.post("/usuarios", data=data)
     with app.app_context():
         assert User.query.count() == 3
 
-    client.post(f"/usuarios/{user_id(app, 'joao.silva')}/perfil", data={"is_admin": "0"})
+    client.post(f"/usuarios/{user_id(app, 'joao.silva@best.com')}/perfil", data={"is_admin": "0"})
     with app.app_context():
-        assert not User.query.filter_by(username="joao.silva").one().is_admin
+        assert not User.query.filter_by(email="joao.silva@best.com").one().is_admin
 
-    # login sem diferenciar maiúsculas, depois de criar a própria senha
-    joao_client = first_access(app, "JOAO.SILVA", "senha-boa")
+    # login pelo e-mail, sem diferenciar maiúsculas, depois de criar a própria senha
+    joao_client = first_access(app, "JOAO.SILVA@best.com", "senha-boa")
     assert joao_client.get("/").status_code == 200
 
 
@@ -137,13 +137,13 @@ def test_admin_cannot_lock_themselves_out(app, client):
 
 
 def test_last_active_admin_is_kept(app, client):
-    client.post("/usuarios", data={"username": "chefe", "password": "senha-boa", "is_admin": "1"})
-    chefe = first_access(app, "chefe", "senha-boa")
+    client.post("/usuarios", data={"email": "chefe@best.com", "password": "senha-boa", "is_admin": "1"})
+    chefe = first_access(app, "chefe@best.com", "senha-boa")
     chefe.post(f"/usuarios/{user_id(app, 'admin')}/status", data={"active": "0"})  # ok: chefe continua admin
     with app.app_context():
         assert not User.query.filter_by(username="admin").one().active
     # o único admin ativo restante é o próprio chefe, que não pode se rebaixar
-    chefe.post(f"/usuarios/{user_id(app, 'chefe')}/perfil", data={"is_admin": "0"})
+    chefe.post(f"/usuarios/{user_id(app, 'chefe@best.com')}/perfil", data={"is_admin": "0"})
     with app.app_context():
         assert User.query.filter_by(is_admin=True, active=True).count() == 1
 
@@ -209,13 +209,12 @@ def test_migrates_database_from_previous_version(tmp_path):
 # ------------------------------------------------- senha temporária e login
 
 def test_new_user_must_create_own_password(app, client):
-    client.post("/usuarios", data={"username": "João da Silva", "password": "temporaria1"})
+    client.post("/usuarios", data={"email": "joao@best.com", "password": "temporaria1"})
     with app.app_context():
-        joao = User.query.filter_by(username="joao.da.silva").one()
+        joao = User.query.filter_by(email="joao@best.com").one()
         assert joao.must_change_password
 
-    # pode entrar digitando o nome como foi cadastrado
-    c = login(app, "João da Silva", "temporaria1")
+    c = login(app, "joao@best.com", "temporaria1")
     for url in ["/", "/atividades", "/usuarios", "/conta"]:
         response = c.get(url)
         assert response.status_code == 302 and "/primeiro-acesso" in response.headers["Location"], url
@@ -225,15 +224,15 @@ def test_new_user_must_create_own_password(app, client):
     c.post("/primeiro-acesso", data={"new_password": "temporaria1", "confirm_password": "temporaria1"})
     c.post("/primeiro-acesso", data={"new_password": "minha-senha-1", "confirm_password": "outra-coisa"})
     with app.app_context():
-        assert User.query.filter_by(username="joao.da.silva").one().must_change_password
+        assert User.query.filter_by(email="joao@best.com").one().must_change_password
 
     response = c.post("/primeiro-acesso", data={"new_password": "minha-senha-1", "confirm_password": "minha-senha-1"})
     assert response.status_code == 302 and response.headers["Location"].endswith("/")
     assert c.get("/").status_code == 200
     with app.app_context():
-        joao = User.query.filter_by(username="joao.da.silva").one()
+        joao = User.query.filter_by(email="joao@best.com").one()
         assert not joao.must_change_password and joao.check_password("minha-senha-1")
-    assert login(app, "joao.da.silva", "temporaria1").get("/").status_code == 302  # temporária não vale mais
+    assert login(app, "joao@best.com", "temporaria1").get("/").status_code == 302  # temporária não vale mais
 
 
 def test_admin_resets_own_password_with_confirmation(app, client):
@@ -248,28 +247,48 @@ def test_admin_resets_own_password_with_confirmation(app, client):
     assert client.get("/usuarios").status_code == 200  # continua logado, sem troca obrigatória
 
 
-def test_admin_renames_logins_including_own(app, client):
+def test_email_migration_for_existing_users(app, client):
+    """Usuários antigos (sem e-mail) seguem entrando pelo nome até o admin cadastrar o e-mail."""
+    page = client.get("/usuarios").get_data(as_text=True)
+    assert "ainda sem e-mail" in page and "Sem e-mail" in page
+
     me = user_id(app, "admin")
-    client.post(f"/usuarios/{me}/login", data={"username": "Matheus Sant"})
-    with app.app_context():
-        assert db.session.get(User, me).username == "matheus.sant"
-    assert client.get("/usuarios").status_code == 200  # continua logado
-    assert login(app, "matheus.sant").get("/").status_code == 200
-
     other = user_id(app, "comum")
-    client.post(f"/usuarios/{other}/login", data={"username": "MATHEUS.SANT"})  # já existe
-    client.post(f"/usuarios/{other}/login", data={"username": "!!"})  # inválido
+    client.post(f"/usuarios/{me}/email", data={"email": "Matheus@Best.com"})
+    client.post(f"/usuarios/{other}/email", data={"email": "estagio@best.com"})
     with app.app_context():
-        assert db.session.get(User, other).username == "comum"
-    client.post(f"/usuarios/{other}/login", data={"username": "Estagiário"})
-    with app.app_context():
-        assert db.session.get(User, other).username == "estagiario"
+        assert db.session.get(User, me).email == "matheus@best.com"
+    assert client.get("/usuarios").status_code == 200  # continua logado
+    assert "ainda sem e-mail" not in client.get("/usuarios").get_data(as_text=True)
 
-    # usuário comum não renomeia ninguém
-    estagiario = login(app, "estagiario")
-    estagiario.post(f"/usuarios/{me}/login", data={"username": "hacker"})
+    # entra pelo e-mail e, durante a transição, ainda pelo nome antigo
+    assert login(app, "MATHEUS@best.com").get("/").status_code == 200
+    assert login(app, "admin").get("/").status_code == 200
+    assert login(app, "estagio@best.com").get("/").status_code == 200
+
+    # e-mail repetido ou inválido não é aceito
+    client.post(f"/usuarios/{other}/email", data={"email": "matheus@best.com"})
+    client.post(f"/usuarios/{other}/email", data={"email": "invalido"})
     with app.app_context():
-        assert db.session.get(User, me).username == "matheus.sant"
+        assert db.session.get(User, other).email == "estagio@best.com"
+
+    # usuário comum não altera e-mail de ninguém
+    login(app, "estagio@best.com").post(f"/usuarios/{me}/email", data={"email": "hacker@x.com"})
+    with app.app_context():
+        assert db.session.get(User, me).email == "matheus@best.com"
+
+    # telas mostram o e-mail
+    assert "matheus@best.com" in client.get("/conta").get_data(as_text=True)
+
+
+def test_admin_user_env_can_be_an_email(monkeypatch, tmp_path):
+    monkeypatch.setenv("ADMIN_USER", "Matheus_Santana@id.uff.br")
+    monkeypatch.setenv("ADMIN_PASSWORD", "senha-da-vercel")
+    app = create_app({"SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'e.db'}", "WTF_CSRF_ENABLED": False})
+    with app.app_context():
+        user = User.query.one()
+        assert user.email == "matheus_santana@id.uff.br" and user.is_admin
+    assert login(app, "matheus_santana@id.uff.br", "senha-da-vercel").get("/").status_code == 200
 
 
 def test_renamed_admin_user_is_not_recreated(monkeypatch, tmp_path):

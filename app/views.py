@@ -181,7 +181,7 @@ def base_files(base_id):
             {
                 "name": f.filename,
                 "date": format_datetime_br(f.uploaded_at),
-                "by": f.uploaded_by.username if f.uploaded_by else None,
+                "by": f.uploaded_by.display_name if f.uploaded_by else None,
                 "size": f.size,
                 "imported": f.imported,
                 "total_rows": f.total_rows,

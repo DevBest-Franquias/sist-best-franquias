@@ -582,3 +582,8 @@ label textarea { display: block; margin-top: var(--space-2); font-weight: var(--
 :root[data-theme="dark"] .icon-btn-danger { background: transparent; }
 :root[data-theme="dark"] .icon-btn-danger:hover { background: var(--danger-soft); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Login por e-mail */
+.user-name { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.migration-note strong { color: var(--text-strong); }
+.account-email { overflow-wrap: anywhere; }

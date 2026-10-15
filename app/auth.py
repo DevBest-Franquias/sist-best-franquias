@@ -5,7 +5,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 
 from sqlalchemy import func
 
-from .models import MIN_PASSWORD_LENGTH, User, db, utcnow
+from .models import MIN_PASSWORD_LENGTH, User, db, find_user_by_email, utcnow
 from .normalize import normalize_username
 
 bp = Blueprint("auth", __name__)
@@ -16,11 +16,13 @@ def login():
     if current_user.is_authenticated:
         return redirect(url_for("main.dashboard"))
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
+        login_text = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        # Aceita o login como foi cadastrado ou digitado como nome ("João Silva" -> joao.silva)
-        candidates = {username.lower(), normalize_username(username)}
-        user = User.query.filter(func.lower(User.username).in_(candidates)).first()
+        user = find_user_by_email(login_text) if "@" in login_text else None
+        if user is None and "@" not in login_text:
+            # Transição: enquanto houver usuários sem e-mail, o login antigo (nome) também vale
+            candidates = {login_text.lower(), normalize_username(login_text)}
+            user = User.query.filter(func.lower(User.username).in_(candidates)).first()
         if user and user.check_password(password):
             if not user.active:
                 flash("Este usuário está desativado. Fale com um administrador.", "error")
@@ -35,7 +37,7 @@ def login():
             if not next_url.startswith("/") or next_url.startswith("//") or urlsplit(next_url).netloc:
                 next_url = url_for("main.dashboard")
             return redirect(next_url)
-        flash("Usuário ou senha inválidos.", "error")
+        flash("E-mail ou senha inválidos.", "error")
     return render_template("login.html")
 
 

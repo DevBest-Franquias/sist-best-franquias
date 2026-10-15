@@ -22,7 +22,7 @@
         <td class="strong">{{ u.filename }}</td>
         <td class="num">{{ u.total_rows|num }}</td>
         <td class="num">{{ u.valid_rows|num }}</td>
-        <td>{{ u.uploaded_by.username if u.uploaded_by else '—' }}</td>
+        <td>{{ u.uploaded_by.display_name if u.uploaded_by else '—' }}</td>
         <td class="num">
           {% if u.can_be_undone_by(current_user) %}
           <form method="post" action="{{ url_for('main.activity_upload_delete', upload_id=u.id) }}"
