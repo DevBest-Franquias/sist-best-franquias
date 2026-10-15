@@ -16,7 +16,7 @@ A interface segue o **design system da Best Franquias**: fonte Zalando Sans, rox
 
 - **Login e senha** em todas as páginas (nada fica público).
 - **Usuários e perfis** (menu *Usuários*, só para administradores): criar usuário, tornar ou tirar admin, alterar login, redefinir senha e desativar/reativar — inclusive o login e a senha do próprio admin. Cada pessoa também troca a própria senha em *Minha conta*.
-  - **Login por e-mail.** Usuários novos são criados com e-mail. Para os antigos, o admin cadastra o e-mail pelo botão *E-mail* da linha; a tela avisa quem ainda está sem. Durante a transição, o nome de usuário antigo também continua entrando — quando todos tiverem e-mail, esse login por nome pode ser desligado.
+  - **Login por e-mail e nome de exibição.** O login é só pelo e-mail. No primeiro acesso a pessoa cria a senha e diz como quer ser chamada; esse nome aparece no sistema e pode ser trocado em *Minha conta*. Usuários antigos mantêm o nome que tinham como nome de exibição. Quem ainda não tem e-mail cadastrado continua entrando pelo nome antigo até o admin cadastrar o e-mail (botão *E-mail* na tela de usuários) — depois disso, só pelo e-mail.
   - Senhas que o admin define para outra pessoa (no cadastro ou ao redefinir) são **temporárias**: no acesso seguinte ela é levada para "Crie sua senha" e só usa o sistema depois disso. Senhas exigem confirmação e pelo menos 8 caracteres.
 
   | Ação | Administrador | Usuário |

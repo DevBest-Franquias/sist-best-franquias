@@ -24,10 +24,12 @@ MIN_PASSWORD_LENGTH = 8
 
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    # Login legado por nome. Usuários novos recebem o próprio e-mail aqui.
+    # Identificador interno (legado). Usuários novos recebem o próprio e-mail aqui.
     username = db.Column(db.String(80), unique=True, nullable=False)
-    # Login por e-mail (minúsculo). Opcional só para usuários antigos ainda não migrados.
+    # Login (minúsculo). Opcional só para usuários antigos ainda não migrados.
     email = db.Column(db.String(255), index=True)
+    # Como a pessoa quer ser chamada no sistema (definido por ela no primeiro acesso)
+    name = db.Column(db.String(120))
     password_hash = db.Column(db.String(255), nullable=False)
     is_admin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     # Usuários são desativados em vez de excluídos, para manter o histórico de quem enviou o quê
@@ -44,8 +46,13 @@ class User(UserMixin, db.Model):
 
     @property
     def display_name(self) -> str:
-        """Como o usuário aparece nas telas: o e-mail, ou o nome antigo enquanto não tiver e-mail."""
-        return self.email or self.username
+        """Como o usuário aparece nas telas: o nome escolhido, ou o e-mail enquanto não tiver nome."""
+        return self.name or self.email or self.username
+
+    @property
+    def needs_setup(self) -> bool:
+        """Precisa passar pelo primeiro acesso: criar a senha e/ou dizer como quer ser chamado."""
+        return self.must_change_password or not self.name
 
     @property
     def role_label(self) -> str:

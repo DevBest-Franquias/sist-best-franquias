@@ -20,9 +20,10 @@ def login():
         password = request.form.get("password", "")
         user = find_user_by_email(login_text) if "@" in login_text else None
         if user is None and "@" not in login_text:
-            # Transição: enquanto houver usuários sem e-mail, o login antigo (nome) também vale
+            # O login é por e-mail. Só quem ainda não tem e-mail cadastrado entra pelo
+            # nome antigo, para ninguém ficar trancado até o admin cadastrar o e-mail.
             candidates = {login_text.lower(), normalize_username(login_text)}
-            user = User.query.filter(func.lower(User.username).in_(candidates)).first()
+            user = User.query.filter(func.lower(User.username).in_(candidates), User.email.is_(None)).first()
         if user and user.check_password(password):
             if not user.active:
                 flash("Este usuário está desativado. Fale com um administrador.", "error")
@@ -30,7 +31,7 @@ def login():
             login_user(user, remember=bool(request.form.get("remember")))
             user.last_login_at = utcnow()
             db.session.commit()
-            if user.must_change_password:
+            if user.needs_setup:
                 return redirect(url_for("auth.first_password"))
             next_url = request.args.get("next", "")
             # Só redireciona para caminhos internos
@@ -48,10 +49,23 @@ def logout():
     return redirect(url_for("auth.login"))
 
 
+def _clean_name(value) -> str:
+    return " ".join((value or "").split())[:120]
+
+
 @bp.route("/conta", methods=["GET", "POST"])
 @login_required
 def account():
-    """Qualquer usuário pode trocar a própria senha."""
+    """Qualquer usuário troca o próprio nome de exibição e a própria senha."""
+    if request.method == "POST" and request.form.get("action") == "name":
+        name = _clean_name(request.form.get("name"))
+        if len(name) < 2:
+            flash("Informe como você quer ser chamado (pelo menos 2 letras).", "error")
+        else:
+            current_user.name = name
+            db.session.commit()
+            flash("Nome atualizado.", "success")
+        return redirect(url_for("auth.account"))
     if request.method == "POST":
         current = request.form.get("current_password", "")
         new = request.form.get("new_password", "")
@@ -75,23 +89,32 @@ def account():
 @bp.route("/primeiro-acesso", methods=["GET", "POST"])
 @login_required
 def first_password():
-    """Troca obrigatória da senha temporária definida por um administrador."""
-    if not current_user.must_change_password:
+    """Primeiro acesso: troca da senha temporária e nome de exibição."""
+    if not current_user.needs_setup:
         return redirect(url_for("main.dashboard"))
+    needs_password = current_user.must_change_password
+    name = current_user.name or ""
     if request.method == "POST":
+        name = _clean_name(request.form.get("name"))
         new = request.form.get("new_password", "")
         confirm = request.form.get("confirm_password", "")
-        if len(new) < MIN_PASSWORD_LENGTH:
+        if len(name) < 2:
+            flash("Informe como você quer ser chamado (pelo menos 2 letras).", "error")
+        elif needs_password and len(new) < MIN_PASSWORD_LENGTH:
             flash(f"A senha precisa ter pelo menos {MIN_PASSWORD_LENGTH} caracteres.", "error")
-        elif new != confirm:
+        elif needs_password and new != confirm:
             flash("A confirmação não é igual à senha.", "error")
-        elif current_user.check_password(new):
+        elif needs_password and current_user.check_password(new):
             flash("Escolha uma senha diferente da temporária.", "error")
         else:
-            current_user.set_password(new)
-            current_user.must_change_password = False
+            current_user.name = name
+            if needs_password:
+                current_user.set_password(new)
+                current_user.must_change_password = False
             db.session.commit()
-            login_user(current_user._get_current_object())
-            flash("Senha criada. Boas-vindas!", "success")
+            if needs_password:
+                login_user(current_user._get_current_object())
+            flash(f"Tudo pronto, {name.split(' ')[0]}. Boas-vindas!", "success")
             return redirect(url_for("main.dashboard"))
-    return render_template("first_password.html", min_password=MIN_PASSWORD_LENGTH)
+    return render_template("first_password.html", min_password=MIN_PASSWORD_LENGTH,
+                           needs_password=needs_password, name=name)

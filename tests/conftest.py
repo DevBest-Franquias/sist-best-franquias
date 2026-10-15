@@ -18,9 +18,9 @@ def app(tmp_path):
         "SQLALCHEMY_DATABASE_URI": database_url,
     })
     with app.app_context():
-        admin = User(username="admin", is_admin=True)
+        admin = User(username="admin", name="Admin", is_admin=True)
         admin.set_password("senha123")
-        comum = User(username="comum")
+        comum = User(username="comum", name="Comum")
         comum.set_password("senha123")
         db.session.add_all([admin, comum])
         db.session.commit()

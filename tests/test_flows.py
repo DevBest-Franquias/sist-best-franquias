@@ -229,7 +229,7 @@ def test_original_files_are_kept_and_downloadable(app, client):
     by_name = {f["name"]: f for f in files}
     assert by_name["lista original.xlsx"]["imported"] == 2
     assert by_name["complemento.xlsx"]["imported"] == 1 and by_name["complemento.xlsx"]["total_rows"] == 2
-    assert by_name["lista original.xlsx"]["by"] == "admin"
+    assert by_name["lista original.xlsx"]["by"] == "Admin"
 
     download = client.get(by_name["lista original.xlsx"]["url"])
     assert download.status_code == 200 and download.data == first

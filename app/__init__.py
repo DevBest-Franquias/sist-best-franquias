@@ -131,8 +131,8 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.before_request
     def require_own_password():
-        """Quem entrou com senha temporária só acessa o sistema depois de criar a própria."""
-        if (current_user.is_authenticated and current_user.must_change_password
+        """Primeiro acesso: criar a própria senha e dizer como quer ser chamado antes de usar o sistema."""
+        if (current_user.is_authenticated and current_user.needs_setup
                 and request.endpoint not in ("auth.first_password", "auth.logout", "static")):
             return redirect(url_for("auth.first_password"))
 
@@ -166,6 +166,12 @@ def init_db() -> None:
             conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": ADVISORY_LOCK_ID})
         db.metadata.create_all(bind=conn)
         _add_missing_columns(conn)
+        # Usuários antigos: o nome de login vira o nome de exibição
+        conn.execute(
+            User.__table__.update()
+            .where(User.name.is_(None), ~User.username.contains("@"))
+            .values(name=User.username)
+        )
 
     raw_admin = (os.environ.get("ADMIN_USER") or "").strip()
     admin_email = normalize_email(raw_admin) if "@" in raw_admin else None
@@ -176,7 +182,7 @@ def init_db() -> None:
     # sem que o login antigo seja recriado aqui).
     has_admin = User.query.filter_by(is_admin=True, active=True).first() is not None
     if username and password and not has_admin and not User.query.filter_by(username=username).first():
-        user = User(username=username, email=admin_email, is_admin=True)
+        user = User(username=username, email=admin_email, name=None if admin_email else username, is_admin=True)
         user.set_password(password)
         db.session.add(user)
         try:
@@ -195,6 +201,7 @@ NEW_COLUMNS = [
     ("user", "must_change_password", "BOOLEAN NOT NULL DEFAULT false"),
     ("base", "description", "TEXT"),
     ("user", "email", "VARCHAR(255)"),
+    ("user", "name", "VARCHAR(120)"),
 ]
 
 

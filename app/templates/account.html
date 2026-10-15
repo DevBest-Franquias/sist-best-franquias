@@ -6,6 +6,7 @@
     <span class="avatar" aria-hidden="true">{{ current_user.display_name[:1]|upper }}</span>
     <span class="overline">Minha conta</span>
     <h1 class="account-email">{{ current_user.display_name }}</h1>
+    {% if current_user.email %}<p class="muted account-login">{{ icon('mail', 14) }} {{ current_user.email }}</p>{% endif %}
     <span class="badges">
       {% if current_user.is_admin %}<span class="badge">{{ icon('shield', 12) }}Administrador</span>{% else %}<span class="badge badge-neutral">Usuário</span>{% endif %}
     </span>
@@ -13,6 +14,15 @@
     <form method="post" action="{{ url_for('auth.logout') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-sm" type="submit">{{ icon('log-out', 14) }}Sair</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3>Como quer ser chamado</h3>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="name">
+      <label>Nome no sistema <input name="name" value="{{ current_user.name or '' }}" maxlength="120" autocomplete="name" required></label>
+      <button class="btn btn-block" type="submit">{{ icon('user', 16) }}Salvar nome</button>
     </form>
   </div>
   <div class="card">

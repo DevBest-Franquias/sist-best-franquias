@@ -21,7 +21,8 @@ def new_upload(client, phone="11999990000", day="01/10/2026", channel="ligacao")
 def first_access(app, username, temp_password, new_password="minha-senha-1"):
     """Entra com a senha temporária e cria a própria senha."""
     c = login(app, username, temp_password)
-    c.post("/primeiro-acesso", data={"new_password": new_password, "confirm_password": new_password})
+    c.post("/primeiro-acesso", data={"name": "Pessoa Teste", "new_password": new_password,
+                                     "confirm_password": new_password})
     return c
 
 
@@ -103,7 +104,7 @@ def test_undo_rules(app, client, user_client):
 
 def test_admin_creates_users_and_roles(app, client):
     page = client.get("/usuarios").get_data(as_text=True)
-    assert "Novo usuário" in page and "comum" in page
+    assert "Novo usuário" in page and "Comum" in page
 
     client.post("/usuarios", data={"email": " Joao.Silva@Best.com ", "password": "senha-boa", "is_admin": "1"})
     with app.app_context():
@@ -221,17 +222,19 @@ def test_new_user_must_create_own_password(app, client):
     assert "Crie sua senha" in c.get("/primeiro-acesso").get_data(as_text=True)
 
     # não aceita repetir a temporária nem confirmação diferente
-    c.post("/primeiro-acesso", data={"new_password": "temporaria1", "confirm_password": "temporaria1"})
-    c.post("/primeiro-acesso", data={"new_password": "minha-senha-1", "confirm_password": "outra-coisa"})
+    c.post("/primeiro-acesso", data={"name": "João", "new_password": "temporaria1", "confirm_password": "temporaria1"})
+    c.post("/primeiro-acesso", data={"name": "João", "new_password": "minha-senha-1", "confirm_password": "outra-coisa"})
     with app.app_context():
         assert User.query.filter_by(email="joao@best.com").one().must_change_password
 
-    response = c.post("/primeiro-acesso", data={"new_password": "minha-senha-1", "confirm_password": "minha-senha-1"})
+    c.post("/primeiro-acesso", data={"name": " ", "new_password": "minha-senha-1", "confirm_password": "minha-senha-1"})
+    response = c.post("/primeiro-acesso", data={"name": "  João   da Silva ", "new_password": "minha-senha-1", "confirm_password": "minha-senha-1"})
     assert response.status_code == 302 and response.headers["Location"].endswith("/")
     assert c.get("/").status_code == 200
     with app.app_context():
         joao = User.query.filter_by(email="joao@best.com").one()
         assert not joao.must_change_password and joao.check_password("minha-senha-1")
+        assert joao.name == "João da Silva" and joao.display_name == "João da Silva"
     assert login(app, "joao@best.com", "temporaria1").get("/").status_code == 302  # temporária não vale mais
 
 
@@ -261,9 +264,9 @@ def test_email_migration_for_existing_users(app, client):
     assert client.get("/usuarios").status_code == 200  # continua logado
     assert "ainda sem e-mail" not in client.get("/usuarios").get_data(as_text=True)
 
-    # entra pelo e-mail e, durante a transição, ainda pelo nome antigo
+    # com e-mail cadastrado, só entra pelo e-mail (o nome antigo deixa de funcionar)
     assert login(app, "MATHEUS@best.com").get("/").status_code == 200
-    assert login(app, "admin").get("/").status_code == 200
+    assert login(app, "admin").get("/").status_code == 302
     assert login(app, "estagio@best.com").get("/").status_code == 200
 
     # e-mail repetido ou inválido não é aceito
@@ -288,7 +291,10 @@ def test_admin_user_env_can_be_an_email(monkeypatch, tmp_path):
     with app.app_context():
         user = User.query.one()
         assert user.email == "matheus_santana@id.uff.br" and user.is_admin
-    assert login(app, "matheus_santana@id.uff.br", "senha-da-vercel").get("/").status_code == 200
+    c = login(app, "matheus_santana@id.uff.br", "senha-da-vercel")
+    assert "/primeiro-acesso" in c.get("/").headers["Location"]  # falta dizer o nome
+    c.post("/primeiro-acesso", data={"name": "Matheus"})
+    assert c.get("/").status_code == 200
 
 
 def test_renamed_admin_user_is_not_recreated(monkeypatch, tmp_path):
@@ -338,3 +344,25 @@ def test_delete_single_contact(app, client, user_client):
         bia = Contact.query.one().id
     response = client.post(f"/contatos/{bia}/excluir?next=https://evil.com")
     assert response.headers["Location"].endswith(f"/bases/{base_id}")
+
+
+def test_existing_users_keep_their_name_and_can_change_it(app, client, tmp_path):
+    # banco antigo: o nome de login vira nome de exibição
+    import sqlite3
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.executescript("""
+        CREATE TABLE user (id INTEGER PRIMARY KEY, username VARCHAR(80) UNIQUE NOT NULL,
+                           password_hash VARCHAR(255) NOT NULL, created_at DATETIME NOT NULL);
+        INSERT INTO user VALUES (1, 'Matheus', 'x', '2026-10-01 10:00:00');
+    """)
+    con.close()
+    old = create_app({"SQLALCHEMY_DATABASE_URI": f"sqlite:///{path}"})
+    with old.app_context():
+        assert User.query.one().name == "Matheus"
+
+    # Minha conta: trocar o nome de exibição
+    client.post("/conta", data={"action": "name", "name": "Matheus Sant"})
+    with app.app_context():
+        assert User.query.filter_by(username="admin").one().name == "Matheus Sant"
+    assert "Matheus Sant" in client.get("/conta").get_data(as_text=True)

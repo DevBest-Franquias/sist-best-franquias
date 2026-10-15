@@ -15,7 +15,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>E-mail
       <input name="email" type="email" value="{{ form.email }}" required maxlength="255" autocomplete="off" placeholder="nome@empresa.com.br">
-      <span class="hint field-hint">É o login da pessoa.</span>
+      <span class="hint field-hint">É o login. O nome a pessoa informa no primeiro acesso.</span>
     </label>
     <label>Senha temporária
       <span class="input-group">
@@ -38,8 +38,8 @@
 {% if missing_email %}
 <div class="flash flash-info migration-note">
   <span><strong>{{ missing_email|length }} usuário(s) ainda sem e-mail:</strong>
-  {{ missing_email|map(attribute='username')|join(', ') }}. Cadastre pelo botão "E-mail" da linha. Enquanto isso,
-  eles continuam entrando pelo nome de usuário antigo.</span>
+  {{ missing_email|map(attribute='display_name')|join(', ') }}. Cadastre pelo botão "E-mail" da linha. Enquanto isso,
+  só eles continuam entrando pelo nome antigo. Depois de cadastrado, o login passa a ser só pelo e-mail.</span>
 </div>
 {% endif %}
 
@@ -58,8 +58,11 @@
       <tr class="{{ 'is-inactive' if not u.active }}">
         <td class="strong">
           <span class="user-cell"><span class="avatar" aria-hidden="true">{{ u.display_name[:1]|upper }}</span>
-            <span class="user-name">{{ u.display_name }}{% if is_me %} <span class="muted">(você)</span>{% endif %}
-              {% if not u.email %}<span class="badge badge-warning">Sem e-mail</span>{% endif %}</span></span>
+            <span class="user-name-block">
+              <span class="user-name">{{ (u.name or 'Ainda sem nome') if u.email else u.display_name }}{% if is_me %} <span class="muted">(você)</span>{% endif %}
+                {% if not u.email %}<span class="badge badge-warning">Sem e-mail</span>{% endif %}</span>
+              {% if u.email %}<span class="user-email muted">{{ u.email }}</span>{% endif %}
+            </span></span>
         </td>
         <td>
           <span class="badges">

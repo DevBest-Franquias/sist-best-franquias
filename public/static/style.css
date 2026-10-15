@@ -587,3 +587,8 @@ label textarea { display: block; margin-top: var(--space-2); font-weight: var(--
 .user-name { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .migration-note strong { color: var(--text-strong); }
 .account-email { overflow-wrap: anywhere; }
+
+/* Nome de exibição + e-mail */
+.user-name-block { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
+.user-email { font-size: var(--fs-caption); font-weight: var(--weight-regular); }
+.account-login { display: inline-flex; align-items: center; gap: var(--space-1); }
