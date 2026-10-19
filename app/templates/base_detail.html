@@ -10,7 +10,6 @@
     </div>
     <div class="actions">
       <button type="button" class="btn btn-glass" data-files-url="{{ url_for('main.base_files', base_id=base.id) }}">{{ icon('file-spreadsheet', 16) }}Arquivos</button>
-      <a class="btn btn-glass" href="{{ url_for('main.base_export', base_id=base.id) }}">{{ icon('download', 16) }}Exportar Excel</a>
       <a class="btn btn-inverse" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>
     </div>
   </div>
@@ -24,15 +23,6 @@
       <span class="glass-value">{{ summary.percent()|pct }}</span>
       <span class="glass-note">{{ summary.worked_any|num }} de {{ summary.total|num }} contatos já trabalhados</span>
     </div>
-    <div class="glass">
-      <span class="overline">{{ icon('clock', 14) }}Tempo de abordagem</span>
-      <span class="glass-value">{{ summary.coverage.days if summary.coverage.status != 'nao_iniciada' else '—' }}{% if summary.coverage.status != 'nao_iniciada' %} <small style="font-size: 16px; font-weight: 600; font-stretch: 100%">dias</small>{% endif %}</span>
-      <span class="glass-note">
-        {% if summary.coverage.status == 'concluida' %}Base inteira abordada
-        {% elif summary.coverage.status == 'em_andamento' %}Em andamento{% if summary.coverage.remaining_days is not none %} · faltam ~{{ summary.coverage.remaining_days }} {{ 'dia' if summary.coverage.remaining_days == 1 else 'dias' }}{% endif %}
-        {% else %}Ainda não iniciada{% endif %}
-      </span>
-    </div>
   </div>
 </section>
 
@@ -42,27 +32,32 @@
 </div>
 
 <div class="card">
-  <form class="filters" method="get">
-    <div class="search-field">
-      {{ icon('search', 16) }}
-      <input type="search" name="q" value="{{ search }}" placeholder="Buscar por nome, telefone ou e-mail" aria-label="Buscar">
+  {% set filtered = search or statuses %}
+  <form class="filters" method="get" data-auto-filter>
+    <div class="filters-search">
+      <div class="search-field">
+        {{ icon('search', 16) }}
+        <input type="search" name="q" value="{{ search }}" placeholder="Buscar por nome, telefone ou e-mail" aria-label="Buscar" autocomplete="off">
+      </div>
+      <span class="count-label">{{ filtered_total|num }} contato(s){% if filtered %} filtrado(s) de {{ summary.total|num }}{% endif %}</span>
     </div>
-    <select name="status" aria-label="Filtrar contatos">
-      <option value="" {{ 'selected' if not status }}>Todos os contatos</option>
-      <option value="nao_contatados" {{ 'selected' if status == 'nao_contatados' }}>Nunca contatados</option>
-      <option value="contatados" {{ 'selected' if status == 'contatados' }}>Já contatados</option>
-      {% for key, label in CHANNELS.items() %}
-      <option value="{{ key }}" {{ 'selected' if status == key }}>Sem {{ label }}</option>
-      {% endfor %}
-    </select>
-    <select name="ordem" aria-label="Ordenar">
-      <option value="nome" {{ 'selected' if order == 'nome' }}>Ordenar por nome</option>
-      <option value="ultimo" {{ 'selected' if order == 'ultimo' }}>Último contato (recente)</option>
-      <option value="menos" {{ 'selected' if order == 'menos' }}>Menos trabalhados</option>
-      <option value="mais" {{ 'selected' if order == 'mais' }}>Mais trabalhados</option>
-    </select>
-    <button class="btn" type="submit">Filtrar</button>
-    <span class="count-label">{{ filtered_total|num }} contato(s)</span>
+    <details class="multiselect">
+      <summary class="multiselect-toggle">
+        <span>{% if statuses %}{{ status_options|selectattr(0, 'in', statuses)|map(attribute=1)|join(' + ') }}{% else %}Todos os contatos{% endif %}</span>
+        {{ icon('chevron-right', 14) }}
+      </summary>
+      <div class="multiselect-menu">
+        {% for key, label in status_options %}
+        <label class="multiselect-option">
+          <input type="checkbox" name="status" value="{{ key }}" {{ 'checked' if key in statuses }}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+        {% if statuses %}<a class="multiselect-clear" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None) }}">Limpar filtros</a>{% endif %}
+      </div>
+    </details>
+    <a class="btn btn-primary btn-sm export-btn" href="{{ url_for('main.base_export', base_id=base.id, q=search or None, status=statuses) }}"
+       title="{{ 'Exporta só os contatos filtrados' if filtered else 'Exporta todos os contatos da base' }}">{{ icon('download', 16) }}Exportar{% if filtered %} filtrados{% endif %}</a>
   </form>
 
   <div class="table-wrap">
@@ -108,10 +103,9 @@
 
   {% if pages > 1 %}
   <nav class="pagination" aria-label="Paginação">
-    {% set args = request.args.to_dict() %}
-    {% if page > 1 %}{% set _ = args.update(pagina=page-1) %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, **args) }}">{{ icon('chevron-left', 16) }}Anterior</a>{% endif %}
+    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, pagina=page-1) }}">{{ icon('chevron-left', 16) }}Anterior</a>{% endif %}
     <span>Página {{ page }} de {{ pages }}</span>
-    {% if page < pages %}{% set _ = args.update(pagina=page+1) %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, **args) }}">Próxima{{ icon('chevron-right', 16) }}</a>{% endif %}
+    {% if page < pages %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, pagina=page+1) }}">Próxima{{ icon('chevron-right', 16) }}</a>{% endif %}
   </nav>
   {% endif %}
 </div>

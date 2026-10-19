@@ -73,3 +73,61 @@
     if (event.target === dialog) dialog.close(); // clique fora fecha
   });
 })();
+
+// Filtros da tabela de contatos: aplicam sozinhos, sem botão "Filtrar".
+(function () {
+  const form = document.querySelector("form[data-auto-filter]");
+  if (!form) return;
+  const search = form.querySelector("input[name=q]");
+  const checkboxes = form.querySelectorAll("input[name=status]");
+  const exclusive = { nao_contatados: "contatados", contatados: "nao_contatados" };
+
+  function submit() {
+    // Busca vazia não vai na URL; a página volta para a 1
+    if (search && !search.value.trim()) search.disabled = true;
+    try { sessionStorage.setItem("filters-open", form.querySelector("details[open]") ? "1" : ""); } catch (e) {}
+    form.submit();
+  }
+
+  checkboxes.forEach((box) => box.addEventListener("change", () => {
+    const other = exclusive[box.value];
+    if (box.checked && other) {
+      const otherBox = form.querySelector(`input[name=status][value=${other}]`);
+      if (otherBox) otherBox.checked = false;
+    }
+    submit();
+  }));
+
+  // Busca: filtra depois que a pessoa para de digitar
+  let timer;
+  if (search) {
+    search.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        try { sessionStorage.setItem("filters-focus-search", "1"); } catch (e) {}
+        submit();
+      }, 600);
+    });
+    form.addEventListener("submit", () => clearTimeout(timer));
+    // Depois de recarregar, o cursor volta para o fim da busca
+    let refocus = false;
+    try { refocus = sessionStorage.getItem("filters-focus-search") === "1"; sessionStorage.removeItem("filters-focus-search"); } catch (e) {}
+    if (refocus) {
+      search.focus();
+      const end = search.value.length;
+      search.setSelectionRange(end, end);
+    }
+  }
+
+  // Mantém a lista aberta depois de marcar uma opção
+  try {
+    if (sessionStorage.getItem("filters-open") === "1") form.querySelector("details.multiselect").open = true;
+    sessionStorage.removeItem("filters-open");
+  } catch (e) {}
+
+  // Fecha a lista ao clicar fora
+  document.addEventListener("click", (event) => {
+    const details = form.querySelector("details.multiselect[open]");
+    if (details && !details.contains(event.target)) details.open = false;
+  });
+})();

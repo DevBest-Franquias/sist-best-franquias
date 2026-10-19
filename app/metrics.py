@@ -130,7 +130,7 @@ def base_summary(base_id: int) -> BaseSummary | None:
     return result[0] if result else None
 
 
-def contacts_query(base_id: int, search: str = "", status: str = "", order: str = "nome"):
+def contacts_query(base_id: int, search: str = "", statuses=()):
     """Contatos da base com a contagem de atividades por canal e o último contato."""
     counts = (
         select(
@@ -162,21 +162,18 @@ def contacts_query(base_id: int, search: str = "", status: str = "", order: str 
             conditions.append(Contact.phone.like(f"%{digits}%"))
         query = query.where(or_(*conditions))
 
-    if status == "nao_contatados":
+    # Filtros combinados: o contato precisa atender a todos os escolhidos
+    statuses = {statuses} if isinstance(statuses, str) else set(statuses or ())
+    if "nao_contatados" in statuses:
         query = query.where(counts.c.total == 0)
-    elif status == "contatados":
+    if "contatados" in statuses:
         query = query.where(counts.c.total > 0)
-    elif status in CHANNELS:
-        query = query.where(counts.c[status] == 0)  # ainda sem contato neste canal
+    for channel in CHANNELS:
+        if channel in statuses:
+            query = query.where(counts.c[channel] == 0)  # ainda sem contato neste canal
 
-    if order == "ultimo":
-        query = query.order_by(counts.c.last_contact.desc().nulls_last(), Contact.full_name)
-    elif order == "menos":
-        query = query.order_by(counts.c.total, Contact.full_name)
-    elif order == "mais":
-        query = query.order_by(counts.c.total.desc(), Contact.full_name)
-    else:
-        query = query.order_by(Contact.full_name)
+    # Sempre em ordem alfabética
+    query = query.order_by(func.lower(Contact.full_name), Contact.id)
     return query
 
 

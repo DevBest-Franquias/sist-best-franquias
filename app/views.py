@@ -91,15 +91,25 @@ def new_base():
     return render_template("base_new.html", form=form, bases=bases)
 
 
+# Opções do filtro de contatos (múltipla escolha)
+STATUS_OPTIONS = [("nao_contatados", "Nunca contatados"), ("contatados", "Já contatados")] + [
+    (key, f"Sem {label}") for key, label in CHANNELS.items()
+]
+
+
+def _contact_filters() -> tuple[str, list[str]]:
+    valid = {key for key, _ in STATUS_OPTIONS}
+    statuses = [s for s in request.args.getlist("status") if s in valid]
+    return request.args.get("q", "").strip(), statuses
+
+
 @bp.route("/bases/<int:base_id>")
 def base_detail(base_id):
     summary = base_summary(base_id) or abort(404)
-    search = request.args.get("q", "")
-    status = request.args.get("status", "")
-    order = request.args.get("ordem", "nome")
+    search, statuses = _contact_filters()
     page = max(request.args.get("pagina", 1, type=int), 1)
 
-    query = contacts_query(base_id, search, status, order)
+    query = contacts_query(base_id, search, statuses)
     filtered_total = db.session.scalar(select(func.count()).select_from(query.subquery()))
     rows = db.session.execute(query.limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE)).all()
     pages = max((filtered_total + PAGE_SIZE - 1) // PAGE_SIZE, 1)
@@ -110,8 +120,8 @@ def base_detail(base_id):
         base=summary.base,
         rows=rows,
         search=search,
-        status=status,
-        order=order,
+        statuses=statuses,
+        status_options=STATUS_OPTIONS,
         page=page,
         pages=pages,
         filtered_total=filtered_total,
@@ -200,19 +210,22 @@ def base_file_download(file_id):
 
 @bp.route("/bases/<int:base_id>/exportar.xlsx")
 def base_export(base_id):
+    """Exporta os contatos da base; com filtro/busca, só os que estão filtrados."""
     base = db.session.get(Base, base_id) or abort(404)
+    search, statuses = _contact_filters()
     wb = Workbook(write_only=True)
     ws = wb.create_sheet(base.name[:31])
     ws.append(["Nome completo", "Primeiro nome", "Telefone", "E-mail",
                *CHANNELS.values(), "Total", "Último contato"])
-    for row in db.session.execute(contacts_query(base.id)):
+    for row in db.session.execute(contacts_query(base.id, search, statuses)):
         c = row.Contact
         ws.append([c.full_name, c.first_name, c.phone, c.email,
                    *[row._mapping[ch] for ch in CHANNELS], row.total, row.last_contact])
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)
-    filename = f"{base.name} - {date.today():%Y-%m-%d}.xlsx"
+    suffix = " (filtrado)" if search or statuses else ""
+    filename = f"{base.name}{suffix} - {date.today():%Y-%m-%d}.xlsx"
     return send_file(buffer, as_attachment=True, download_name=filename,
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 

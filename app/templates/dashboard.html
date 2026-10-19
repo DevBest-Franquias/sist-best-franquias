@@ -49,7 +49,6 @@
     <div class="base-card-total"><strong>{{ s.total|num }}</strong><span class="muted">contatos</span></div>
     {% include "_channel_progress.html" %}
     <div class="base-card-foot">
-      <p class="coverage coverage-{{ s.coverage.status }}">{{ icon('clock', 15) }}{{ s.coverage.label }}</p>
       <button type="button" class="btn btn-ghost btn-sm files-btn" data-files-url="{{ url_for('main.base_files', base_id=s.base.id) }}"
               title="Ver as planilhas importadas">{{ icon('file-spreadsheet', 14) }}Arquivos</button>
     </div>

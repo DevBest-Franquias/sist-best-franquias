@@ -273,3 +273,37 @@ def test_base_description(app, client):
     client.post(f"/bases/{base_id}/renomear", data={"name": "Feira 2026", "description": "x" * 2001})
     with app.app_context():
         assert db.session.get(Base, base_id).description is None  # longa demais: nada muda
+
+
+def test_contact_filters_combine_and_export_what_is_filtered(app, client):
+    from openpyxl import load_workbook
+    rows = [["Nome", "Telefone"]] + [[f"Pessoa {chr(90 - i)}", f"119999900{i:02d}"] for i in range(55)]
+    upload_base(client, "Base A", rows)
+    upload_activity(client, "whatsapp", [["Telefone", "Data"], ["11999990000", "01/10/2026"], ["11999990001", "01/10/2026"]])
+    upload_activity(client, "ligacao", [["Telefone", "Data"], ["11999990001", "01/10/2026"]])
+    with app.app_context():
+        base_id = Base.query.one().id
+
+    page = client.get(f"/bases/{base_id}").get_data(as_text=True)
+    assert "Filtrar</button>" not in page and "Ordenar" not in page and "Tempo de abordagem" not in page
+    assert "55 contato(s)" in page and "Exportar" in page
+
+    # "Sem Ligação" + "Já contatados": quem recebeu atividade, mas nenhuma ligação
+    page = client.get(f"/bases/{base_id}?status=sem&status=ligacao&status=contatados").get_data(as_text=True)
+    assert "1 contato(s) filtrado(s) de 55" in page
+    assert "status=ligacao&amp;status=contatados" in page or "status=contatados&amp;status=ligacao" in page
+
+    export = client.get(f"/bases/{base_id}/exportar.xlsx?status=ligacao&status=contatados")
+    ws = load_workbook(io.BytesIO(export.data)).active
+    data = list(ws.iter_rows(min_row=2, values_only=True))
+    assert len(data) == 1 and data[0][2] == "11999990000"
+    assert "filtrado" in export.headers["Content-Disposition"]
+
+    # sem filtro exporta tudo, em ordem alfabética
+    ws = load_workbook(io.BytesIO(client.get(f"/bases/{base_id}/exportar.xlsx").data)).active
+    names = [r[0] for r in ws.iter_rows(min_row=2, values_only=True)]
+    assert len(names) == 55 and names == sorted(names, key=str.lower)
+
+    # paginação mantém os filtros escolhidos
+    page = client.get(f"/bases/{base_id}?status=nao_contatados").get_data(as_text=True)
+    assert "pagina=2" in page and "status=nao_contatados" in page.split("pagina=2")[0].rsplit("href=", 1)[-1]
