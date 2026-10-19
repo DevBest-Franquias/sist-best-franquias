@@ -44,7 +44,7 @@ A interface segue o **design system da Best Franquias**: fonte Zalando Sans, rox
   - Se a planilha não tiver coluna de data, vale a data informada no formulário.
   - O mesmo arquivo não pode ser enviado duas vezes para o mesmo canal. Envios podem ser excluídos em *Envios de atividade*.
 - **Dashboard**: cada base com a quantidade de contatos, o % trabalhado por canal e em qualquer canal, e o tempo para abordar a base inteira.
-- **Tela da base**: tabela com nome completo, telefone, e-mail, contagem por canal e **último contato**, sempre em ordem alfabética. A busca e o filtro (múltipla escolha: nunca contatados, já contatados, sem ligação/WhatsApp/e-mail — combinados, o contato precisa atender a todos) aplicam sozinhos. O botão **Exportar** baixa em Excel exatamente o que está filtrado, ou a base inteira sem filtro.
+- **Tela da base**: tabela com nome completo, telefone, e-mail, contagem por canal e **último contato**, sempre em ordem alfabética. A busca e o filtro (múltipla escolha: nunca contatados, já contatados, sem ligação/WhatsApp/e-mail — combinados, o contato precisa atender a todos) aplicam sozinhos. Coluna e filtro de **DDD** (múltipla escolha; vale qualquer um dos marcados). O botão **Exportar** baixa em Excel exatamente o que está filtrado, ou a base inteira sem filtro. O lápis de cada linha edita nome, telefone e e-mail do contato (qualquer usuário; o telefone passa pelo tratamento da importação e não pode repetir na base). Filtrar, paginar, editar ou excluir mantém a posição da página.
 - **Histórico do contato**: ao clicar no telefone, abre uma janela com as datas de contato separadas por canal.
 
 ### Métrica "tempo para abordar a base"

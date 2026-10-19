@@ -32,7 +32,7 @@
 </div>
 
 <div class="card">
-  {% set filtered = search or statuses %}
+  {% set filtered = search or statuses or ddds %}
   <form class="filters" method="get" data-auto-filter>
     <div class="filters-search">
       <div class="search-field">
@@ -53,10 +53,25 @@
           <span>{{ label }}</span>
         </label>
         {% endfor %}
-        {% if statuses %}<a class="multiselect-clear" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None) }}">Limpar filtros</a>{% endif %}
+        {% if statuses %}<a class="multiselect-clear" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, ddd=ddds) }}">Limpar filtros</a>{% endif %}
       </div>
     </details>
-    <a class="btn btn-primary btn-sm export-btn" href="{{ url_for('main.base_export', base_id=base.id, q=search or None, status=statuses) }}"
+    <details class="multiselect multiselect-ddd">
+      <summary class="multiselect-toggle">
+        <span>{% if ddds %}DDD {{ ddds|join(', ') }}{% else %}Todos os DDDs{% endif %}</span>
+        {{ icon('chevron-right', 14) }}
+      </summary>
+      <div class="multiselect-menu multiselect-scroll">
+        {% for code, count in ddd_options %}
+        <label class="multiselect-option">
+          <input type="checkbox" name="ddd" value="{{ code }}" {{ 'checked' if code in ddds }}>
+          <span>{{ code }}</span><span class="muted option-count">{{ count|num }}</span>
+        </label>
+        {% endfor %}
+        {% if ddds %}<a class="multiselect-clear" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses) }}">Limpar DDDs</a>{% endif %}
+      </div>
+    </details>
+    <a class="btn btn-primary btn-sm export-btn" href="{{ url_for('main.base_export', base_id=base.id, q=search or None, status=statuses, ddd=ddds) }}"
        title="{{ 'Exporta só os contatos filtrados' if filtered else 'Exporta todos os contatos da base' }}">{{ icon('download', 16) }}Exportar{% if filtered %} filtrados{% endif %}</a>
   </form>
 
@@ -65,11 +80,12 @@
     <thead>
       <tr>
         <th>Nome completo</th>
+        <th>DDD</th>
         <th>Telefone</th>
         <th>E-mail</th>
         {% for key, label in CHANNELS.items() %}<th class="num">{{ icon(CHANNEL_ICONS[key], 13) }}{{ label }}</th>{% endfor %}
         <th>Último contato</th>
-        {% if current_user.is_admin %}<th class="delete-col"><span class="visually-hidden">Excluir</span></th>{% endif %}
+        <th class="delete-col"><span class="visually-hidden">Ações</span></th>
       </tr>
     </thead>
     <tbody>
@@ -77,6 +93,7 @@
       {% set c = row.Contact %}
       <tr>
         <td class="strong">{{ c.full_name }}</td>
+        <td>{{ c.phone[:2] }}</td>
         <td><button type="button" class="link phone-link" data-history-url="{{ url_for('main.contact_history_json', contact_id=c.id) }}" title="Ver histórico de contatos">{{ c.phone|phone }}</button></td>
         <td>{{ c.email or "" }}</td>
         {% for key in CHANNELS %}
@@ -84,18 +101,23 @@
           <td class="num"><span class="count {{ 'count-zero' if not n }}">{{ n }}</span></td>
         {% endfor %}
         <td>{{ row.last_contact|br_date }}</td>
-        {% if current_user.is_admin %}
         <td class="delete-col">
-          <form method="post" action="{{ url_for('main.contact_delete', contact_id=c.id, next=request.full_path) }}"
-                onsubmit="return confirm('Excluir {{ c.full_name|e }} ({{ c.phone|phone }}) desta base?')">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="icon-btn icon-btn-danger" title="Excluir contato" aria-label="Excluir {{ c.full_name }}">{{ icon('trash-2', 15) }}</button>
-          </form>
+          <span class="row-icons">
+            <button type="button" class="icon-btn icon-btn-quiet" title="Editar contato" aria-label="Editar {{ c.full_name }}"
+                    data-edit-contact data-action="{{ url_for('main.contact_edit', contact_id=c.id, next=request.full_path) }}"
+                    data-name="{{ c.full_name }}" data-phone="{{ c.phone|phone }}" data-email="{{ c.email or '' }}">{{ icon('pencil', 15) }}</button>
+            {% if current_user.is_admin %}
+            <form method="post" action="{{ url_for('main.contact_delete', contact_id=c.id, next=request.full_path) }}"
+                  onsubmit="return confirm('Excluir {{ c.full_name|e }} ({{ c.phone|phone }}) desta base?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="icon-btn icon-btn-danger" title="Excluir contato" aria-label="Excluir {{ c.full_name }}">{{ icon('trash-2', 15) }}</button>
+            </form>
+            {% endif %}
+          </span>
         </td>
-        {% endif %}
       </tr>
       {% else %}
-      <tr><td colspan="8" class="muted">Nenhum contato encontrado.</td></tr>
+      <tr><td colspan="10" class="muted">Nenhum contato encontrado.</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -103,9 +125,9 @@
 
   {% if pages > 1 %}
   <nav class="pagination" aria-label="Paginação">
-    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, pagina=page-1) }}">{{ icon('chevron-left', 16) }}Anterior</a>{% endif %}
+    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, ddd=ddds, pagina=page-1) }}">{{ icon('chevron-left', 16) }}Anterior</a>{% endif %}
     <span>Página {{ page }} de {{ pages }}</span>
-    {% if page < pages %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, pagina=page+1) }}">Próxima{{ icon('chevron-right', 16) }}</a>{% endif %}
+    {% if page < pages %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, ddd=ddds, pagina=page+1) }}">Próxima{{ icon('chevron-right', 16) }}</a>{% endif %}
   </nav>
   {% endif %}
 </div>
@@ -158,6 +180,26 @@
   <div id="history-body" class="history-grid"></div>
 </dialog>
 {% include "_files_dialog.html" %}
+<dialog id="edit-contact-dialog" class="dialog dialog-sm" aria-labelledby="edit-contact-title">
+  <div class="dialog-head">
+    <div>
+      <span class="overline">Editar contato</span>
+      <h2 id="edit-contact-title"></h2>
+      <p class="muted">A alteração vale para esta base. O telefone recebe o mesmo tratamento da importação.</p>
+    </div>
+    <button type="button" class="icon-btn" aria-label="Fechar" onclick="this.closest('dialog').close()">{{ icon('x', 16) }}</button>
+  </div>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Nome completo <input name="full_name" maxlength="255" required></label>
+    <label>Telefone <input name="phone" inputmode="tel" required placeholder="(11) 98765-4321"></label>
+    <label>E-mail <span class="optional">(opcional)</span><input name="email" type="email" maxlength="255"></label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">{{ icon('pencil', 16) }}Salvar</button>
+      <button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Cancelar</button>
+    </div>
+  </form>
+</dialog>
 <template id="channel-icons">
   {% for key in CHANNELS %}<span data-channel="{{ key }}">{{ icon(CHANNEL_ICONS[key], 16) }}</span>{% endfor %}
 </template>

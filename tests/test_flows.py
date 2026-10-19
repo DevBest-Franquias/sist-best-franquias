@@ -296,7 +296,7 @@ def test_contact_filters_combine_and_export_what_is_filtered(app, client):
     export = client.get(f"/bases/{base_id}/exportar.xlsx?status=ligacao&status=contatados")
     ws = load_workbook(io.BytesIO(export.data)).active
     data = list(ws.iter_rows(min_row=2, values_only=True))
-    assert len(data) == 1 and data[0][2] == "11999990000"
+    assert len(data) == 1 and data[0][2] == "11" and data[0][3] == "11999990000"
     assert "filtrado" in export.headers["Content-Disposition"]
 
     # sem filtro exporta tudo, em ordem alfabética
@@ -307,3 +307,53 @@ def test_contact_filters_combine_and_export_what_is_filtered(app, client):
     # paginação mantém os filtros escolhidos
     page = client.get(f"/bases/{base_id}?status=nao_contatados").get_data(as_text=True)
     assert "pagina=2" in page and "status=nao_contatados" in page.split("pagina=2")[0].rsplit("href=", 1)[-1]
+
+
+def test_ddd_column_and_filter(app, client):
+    upload_base(client, "Base A", [["Nome", "Telefone"], ["Ana", "11999990000"], ["Bia", "21999990001"],
+                                   ["Caio", "(21) 99999-0002"], ["Duda", "31999990003"]])
+    with app.app_context():
+        base_id = Base.query.one().id
+    page = client.get(f"/bases/{base_id}").get_data(as_text=True)
+    assert "<th>DDD</th>" in page and 'value="21"' in page
+    page = client.get(f"/bases/{base_id}?ddd=21&ddd=31").get_data(as_text=True)
+    assert "3 contato(s) filtrado(s) de 4" in page and "Ana" not in page.split("<tbody>")[1]
+    page = client.get(f"/bases/{base_id}?ddd=21&status=contatados").get_data(as_text=True)
+    assert "0 contato(s) filtrado(s)" in page
+    from openpyxl import load_workbook
+    ws = load_workbook(io.BytesIO(client.get(f"/bases/{base_id}/exportar.xlsx?ddd=11").data)).active
+    assert [r[2] for r in ws.iter_rows(min_row=2, values_only=True)] == ["11"]
+
+
+def test_edit_contact(app, client):
+    from .conftest import login
+    upload_base(client, "Base A", [["Nome", "Telefone", "E-mail"], ["Ana", "11999990000", "ana@x.com"],
+                                   ["Bia", "11999990001", ""]])
+    with app.app_context():
+        base_id = Base.query.one().id
+        ana = Contact.query.filter_by(phone="11999990000").one().id
+    assert f"/contatos/{ana}/editar" in client.get(f"/bases/{base_id}").get_data(as_text=True)
+
+    # usuário comum também edita; volta para a página/filtro de onde veio
+    comum = login(app, "comum")
+    response = comum.post(f"/contatos/{ana}/editar?next=/bases/{base_id}?q=ana",
+                          data={"full_name": "  ANA  MARIA SOUZA ", "phone": "(21) 8765-4321", "email": "Ana.Maria@X.com"})
+    assert response.headers["Location"].endswith(f"/bases/{base_id}?q=ana")
+    with app.app_context():
+        c = db.session.get(Contact, ana)
+        assert (c.full_name, c.first_name, c.phone, c.email) == ("Ana Maria Souza", "Ana", "21987654321", "ana.maria@x.com")
+
+    # validações: telefone inválido, repetido na base, e-mail inválido
+    for data in [{"full_name": "Ana", "phone": "123", "email": ""},
+                 {"full_name": "Ana", "phone": "11999990001", "email": ""},
+                 {"full_name": "Ana", "phone": "21987654321", "email": "invalido"},
+                 {"full_name": " ", "phone": "21987654321", "email": ""}]:
+        client.post(f"/contatos/{ana}/editar", data=data)
+    with app.app_context():
+        c = db.session.get(Contact, ana)
+        assert (c.full_name, c.phone, c.email) == ("Ana Maria Souza", "21987654321", "ana.maria@x.com")
+
+    # e-mail pode ser apagado
+    client.post(f"/contatos/{ana}/editar", data={"full_name": "Ana Maria Souza", "phone": "21987654321", "email": ""})
+    with app.app_context():
+        assert db.session.get(Contact, ana).email is None

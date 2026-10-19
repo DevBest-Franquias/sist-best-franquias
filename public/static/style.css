@@ -631,3 +631,21 @@ label textarea { display: block; margin-top: var(--space-2); font-weight: var(--
   .export-btn { margin-left: 0; }
   .multiselect-toggle { min-width: 0; width: 100%; }
 }
+
+/* Filtro de DDD, editar contato */
+.multiselect-ddd .multiselect-toggle { min-width: 170px; }
+.multiselect-scroll { max-height: 320px; overflow-y: auto; }
+.option-count { margin-left: auto; padding-left: var(--space-4); font-size: var(--fs-caption); }
+.row-icons { display: inline-flex; gap: 2px; align-items: center; }
+.row-icons form { margin: 0; }
+.icon-btn-quiet { width: 32px; height: 32px; background: transparent; color: var(--text-faint); }
+.icon-btn-quiet:hover { background: var(--tint-1); color: var(--text-brand); }
+:root[data-theme="dark"] .icon-btn-quiet { background: transparent; }
+:root[data-theme="dark"] .icon-btn-quiet:hover { background: var(--tint-1); }
+
+/* Mensagens acompanham a rolagem (a página mantém a posição ao filtrar/editar) */
+.container > .flash { position: sticky; top: 76px; z-index: 15; box-shadow: var(--shadow-m); }
+.container > .flash { background: linear-gradient(var(--info-soft), var(--info-soft)), var(--surface-card); transition: opacity var(--dur-slow) var(--ease-standard); }
+.container > .flash-error { background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--surface-card); }
+.container > .flash-success { background: linear-gradient(var(--success-soft), var(--success-soft)), var(--surface-card); }
+.flash.is-hiding { opacity: 0; }

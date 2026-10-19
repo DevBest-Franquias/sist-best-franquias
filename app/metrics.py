@@ -130,7 +130,7 @@ def base_summary(base_id: int) -> BaseSummary | None:
     return result[0] if result else None
 
 
-def contacts_query(base_id: int, search: str = "", statuses=()):
+def contacts_query(base_id: int, search: str = "", statuses=(), ddds=()):
     """Contatos da base com a contagem de atividades por canal e o último contato."""
     counts = (
         select(
@@ -172,6 +172,11 @@ def contacts_query(base_id: int, search: str = "", statuses=()):
         if channel in statuses:
             query = query.where(counts.c[channel] == 0)  # ainda sem contato neste canal
 
+    # DDD: qualquer um dos escolhidos
+    ddds = [d for d in (ddds or ()) if d]
+    if ddds:
+        query = query.where(func.substr(Contact.phone, 1, 2).in_(ddds))
+
     # Sempre em ordem alfabética
     query = query.order_by(func.lower(Contact.full_name), Contact.id)
     return query
@@ -191,3 +196,11 @@ def contact_history(contact: Contact) -> dict[str, list[tuple[date, int]]]:
     for channel, day, count in rows:
         history.setdefault(channel, []).append((day, count))
     return history
+
+
+def ddd_counts(base_id: int) -> list[tuple[str, int]]:
+    """DDDs presentes na base, com a quantidade de contatos de cada um."""
+    ddd = func.substr(Contact.phone, 1, 2)
+    return [(code, count) for code, count in db.session.execute(
+        select(ddd, func.count(Contact.id)).where(Contact.base_id == base_id).group_by(ddd).order_by(ddd)
+    )]

@@ -17,9 +17,16 @@ from openpyxl import Workbook
 from sqlalchemy import func, select
 
 from .importers import clean_description, create_base, import_activities, import_contacts
-from .metrics import base_summaries, base_summary, contact_history, contacts_query
+from .metrics import base_summaries, base_summary, contact_history, contacts_query, ddd_counts
 from .models import CHANNELS, UNDO_WINDOW, Activity, ActivityUpload, Base, BaseFile, Contact, db
-from .normalize import format_datetime_br, format_phone
+from .normalize import (
+    first_name_of,
+    format_datetime_br,
+    format_phone,
+    normalize_email,
+    normalize_name,
+    normalize_phone,
+)
 from .permissions import admin_required
 from .spreadsheet import SpreadsheetError, read_spreadsheet
 
@@ -97,19 +104,20 @@ STATUS_OPTIONS = [("nao_contatados", "Nunca contatados"), ("contatados", "Já co
 ]
 
 
-def _contact_filters() -> tuple[str, list[str]]:
+def _contact_filters() -> tuple[str, list[str], list[str]]:
     valid = {key for key, _ in STATUS_OPTIONS}
     statuses = [s for s in request.args.getlist("status") if s in valid]
-    return request.args.get("q", "").strip(), statuses
+    ddds = [d for d in request.args.getlist("ddd") if len(d) == 2 and d.isdigit()]
+    return request.args.get("q", "").strip(), statuses, ddds
 
 
 @bp.route("/bases/<int:base_id>")
 def base_detail(base_id):
     summary = base_summary(base_id) or abort(404)
-    search, statuses = _contact_filters()
+    search, statuses, ddds = _contact_filters()
     page = max(request.args.get("pagina", 1, type=int), 1)
 
-    query = contacts_query(base_id, search, statuses)
+    query = contacts_query(base_id, search, statuses, ddds)
     filtered_total = db.session.scalar(select(func.count()).select_from(query.subquery()))
     rows = db.session.execute(query.limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE)).all()
     pages = max((filtered_total + PAGE_SIZE - 1) // PAGE_SIZE, 1)
@@ -122,6 +130,8 @@ def base_detail(base_id):
         search=search,
         statuses=statuses,
         status_options=STATUS_OPTIONS,
+        ddds=ddds,
+        ddd_options=ddd_counts(base_id),
         page=page,
         pages=pages,
         filtered_total=filtered_total,
@@ -212,22 +222,58 @@ def base_file_download(file_id):
 def base_export(base_id):
     """Exporta os contatos da base; com filtro/busca, só os que estão filtrados."""
     base = db.session.get(Base, base_id) or abort(404)
-    search, statuses = _contact_filters()
+    search, statuses, ddds = _contact_filters()
     wb = Workbook(write_only=True)
     ws = wb.create_sheet(base.name[:31])
-    ws.append(["Nome completo", "Primeiro nome", "Telefone", "E-mail",
+    ws.append(["Nome completo", "Primeiro nome", "DDD", "Telefone", "E-mail",
                *CHANNELS.values(), "Total", "Último contato"])
-    for row in db.session.execute(contacts_query(base.id, search, statuses)):
+    for row in db.session.execute(contacts_query(base.id, search, statuses, ddds)):
         c = row.Contact
-        ws.append([c.full_name, c.first_name, c.phone, c.email,
+        ws.append([c.full_name, c.first_name, c.phone[:2], c.phone, c.email,
                    *[row._mapping[ch] for ch in CHANNELS], row.total, row.last_contact])
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)
-    suffix = " (filtrado)" if search or statuses else ""
+    suffix = " (filtrado)" if search or statuses or ddds else ""
     filename = f"{base.name}{suffix} - {date.today():%Y-%m-%d}.xlsx"
     return send_file(buffer, as_attachment=True, download_name=filename,
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+def _back_to_base(base_id: int):
+    """Volta para a mesma página/filtro da base (só caminhos internos da própria base)."""
+    next_url = request.args.get("next", "")
+    if not next_url.startswith(f"/bases/{base_id}"):
+        next_url = url_for("main.base_detail", base_id=base_id)
+    return redirect(next_url)
+
+
+@bp.route("/contatos/<int:contact_id>/editar", methods=["POST"])
+def contact_edit(contact_id):
+    """Corrige nome, telefone e e-mail de um contato (com o mesmo tratamento da importação)."""
+    contact = db.session.get(Contact, contact_id) or abort(404)
+    full_name = normalize_name(request.form.get("full_name"))[:255]
+    raw_phone = request.form.get("phone", "")
+    phone = normalize_phone(raw_phone)
+    raw_email = request.form.get("email", "").strip()
+    email = normalize_email(raw_email) if raw_email else None
+    if not full_name:
+        flash("Informe o nome do contato.", "error")
+    elif not phone:
+        flash(f"Telefone inválido: '{raw_phone}'. Use DDD + número.", "error")
+    elif raw_email and not email:
+        flash(f"E-mail inválido: '{raw_email}'.", "error")
+    elif Contact.query.filter(Contact.base_id == contact.base_id, Contact.phone == phone,
+                              Contact.id != contact.id).first():
+        flash(f"Já existe outro contato com o telefone {format_phone(phone)} nesta base.", "error")
+    else:
+        contact.full_name = full_name
+        contact.first_name = first_name_of(full_name)[:120]
+        contact.phone = phone
+        contact.email = email
+        db.session.commit()
+        flash(f"Contato '{full_name}' atualizado.", "success")
+    return _back_to_base(contact.base_id)
 
 
 @bp.route("/contatos/<int:contact_id>/excluir", methods=["POST"])
@@ -239,11 +285,7 @@ def contact_delete(contact_id):
     db.session.delete(contact)
     db.session.commit()
     flash(f"Contato '{name}' excluído da base.", "success")
-    next_url = request.args.get("next", "")
-    # Volta para a mesma página/filtro da base; só aceita caminhos internos da própria base
-    if not next_url.startswith(f"/bases/{base_id}"):
-        next_url = url_for("main.base_detail", base_id=base_id)
-    return redirect(next_url)
+    return _back_to_base(base_id)
 
 
 @bp.route("/contatos/<int:contact_id>/historico")

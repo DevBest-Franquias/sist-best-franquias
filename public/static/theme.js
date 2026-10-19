@@ -22,3 +22,11 @@ document.addEventListener("change", (event) => {
   }
   input.reportValidity();
 });
+
+// Mensagens de sucesso somem sozinhas; as de erro ficam até a próxima ação
+document.querySelectorAll(".container > .flash-success").forEach((flash) => {
+  setTimeout(() => {
+    flash.classList.add("is-hiding");
+    setTimeout(() => flash.remove(), 400);
+  }, 5000);
+});

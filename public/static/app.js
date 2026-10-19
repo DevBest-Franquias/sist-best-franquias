@@ -79,13 +79,15 @@
   const form = document.querySelector("form[data-auto-filter]");
   if (!form) return;
   const search = form.querySelector("input[name=q]");
-  const checkboxes = form.querySelectorAll("input[name=status]");
+  const checkboxes = form.querySelectorAll("input[name=status], input[name=ddd]");
+  const menus = Array.from(form.querySelectorAll("details.multiselect"));
   const exclusive = { nao_contatados: "contatados", contatados: "nao_contatados" };
 
   function submit() {
     // Busca vazia não vai na URL; a página volta para a 1
     if (search && !search.value.trim()) search.disabled = true;
-    try { sessionStorage.setItem("filters-open", form.querySelector("details[open]") ? "1" : ""); } catch (e) {}
+    const open = menus.findIndex((d) => d.open);
+    try { sessionStorage.setItem("filters-open", open >= 0 ? String(open) : ""); } catch (e) {}
     form.submit();
   }
 
@@ -121,13 +123,52 @@
 
   // Mantém a lista aberta depois de marcar uma opção
   try {
-    if (sessionStorage.getItem("filters-open") === "1") form.querySelector("details.multiselect").open = true;
+    const open = sessionStorage.getItem("filters-open");
+    if (open && menus[parseInt(open, 10)]) menus[parseInt(open, 10)].open = true;
     sessionStorage.removeItem("filters-open");
   } catch (e) {}
 
   // Fecha a lista ao clicar fora
   document.addEventListener("click", (event) => {
-    const details = form.querySelector("details.multiselect[open]");
-    if (details && !details.contains(event.target)) details.open = false;
+    menus.forEach((details) => { if (details.open && !details.contains(event.target)) details.open = false; });
+  });
+})();
+
+// Volta para a mesma posição da página depois de filtrar, paginar, editar ou excluir
+(function () {
+  const KEY = "scroll:" + location.pathname;
+  try {
+    const saved = sessionStorage.getItem(KEY);
+    if (saved !== null) {
+      sessionStorage.removeItem(KEY);
+      history.scrollRestoration = "manual";
+      window.scrollTo(0, parseInt(saved, 10) || 0);
+    }
+  } catch (e) {}
+  function remember() { try { sessionStorage.setItem(KEY, String(window.scrollY)); } catch (e) {} }
+  document.addEventListener("submit", remember, true);
+  document.addEventListener("click", (event) => {
+    if (event.target.closest(".pagination a, .multiselect-clear")) remember();
+  }, true);
+  // Os filtros automáticos chamam form.submit(), que não dispara "submit"
+  const original = HTMLFormElement.prototype.submit;
+  HTMLFormElement.prototype.submit = function () { remember(); return original.call(this); };
+})();
+
+// Modal de edição do contato
+(function () {
+  const dialog = document.getElementById("edit-contact-dialog");
+  if (!dialog) return;
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-edit-contact]");
+    if (!button) return;
+    const form = dialog.querySelector("form");
+    form.action = button.dataset.action;
+    document.getElementById("edit-contact-title").textContent = button.dataset.name;
+    form.full_name.value = button.dataset.name;
+    form.phone.value = button.dataset.phone;
+    form.email.value = button.dataset.email;
+    dialog.showModal();
+    form.full_name.focus();
   });
 })();
