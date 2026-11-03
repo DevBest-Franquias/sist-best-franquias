@@ -31,11 +31,16 @@ from .models import (
     PIPEDRIVE_UPLOAD_PREFIX,
     Activity,
     ActivityUpload,
+    AppSetting,
     CallTitleRule,
+    DealStageChange,
     PipedriveActivity,
     PipedriveActivityType,
+    PipedriveDeal,
     PipedriveEvent,
     PipedrivePerson,
+    PipedrivePipeline,
+    PipedriveStage,
     PipedriveUser,
     db,
     utcnow,
@@ -381,6 +386,144 @@ def delete_activity(activity_id: int | None) -> None:
         db.session.delete(activity)
 
 
+# ------------------------------------------------------------------ negócios
+
+def _deal_owner(data: dict) -> int | None:
+    return _int(data.get("owner_id")) or _int(data.get("user_id"))
+
+
+def record_stage_change(deal_id: int, from_stage: int | None, to_stage: int, changed_at: datetime,
+                        owner_id: int | None) -> None:
+    """Grava a mudança de etapa (uma vez só: reenvio do mesmo evento não duplica)."""
+    exists = DealStageChange.query.filter_by(deal_id=deal_id, to_stage_id=to_stage, changed_at=changed_at).first()
+    if exists is None:
+        db.session.add(DealStageChange(deal_id=deal_id, from_stage_id=from_stage, to_stage_id=to_stage,
+                                       changed_at=changed_at, owner_id=owner_id))
+
+
+def upsert_deal(data: dict, previous: dict | None = None) -> PipedriveDeal | None:
+    """Atualiza o negócio e registra a mudança de etapa, se houve.
+
+    Negócio que o sistema ainda não conhecia (chegando pela importação ou pelo primeiro webhook)
+    entra com uma mudança "para a etapa atual" na data da última mudança de etapa: é a única que
+    o Pipedrive informa. A partir daí, cada mudança chega pelo webhook com a data exata.
+    """
+    deal_id = _int(data.get("id"))
+    if not deal_id:
+        return None
+    deal = db.session.get(PipedriveDeal, deal_id)
+    is_new = deal is None
+    old_stage = None if is_new else deal.stage_id
+    if is_new:
+        deal = PipedriveDeal(id=deal_id)
+        if previous and _int(previous.get("stage_id")):
+            old_stage = _int(previous.get("stage_id"))
+    deal.title = (_scalar(data.get("title")) or deal.title or "")[:500]
+    deal.pipeline_id = _int(data.get("pipeline_id")) or deal.pipeline_id
+    deal.stage_id = _int(data.get("stage_id")) or deal.stage_id
+    deal.owner_id = _deal_owner(data) or deal.owner_id
+    deal.person_id = _int(data.get("person_id"))
+    deal.status = (_scalar(data.get("status")) or deal.status or "open")[:20]
+    deal.add_time = parse_datetime(data.get("add_time")) or deal.add_time
+    deal.update_time = parse_datetime(data.get("update_time")) or deal.update_time
+    deal.stage_change_time = parse_datetime(data.get("stage_change_time")) or deal.stage_change_time
+    deal.won_time = parse_datetime(data.get("won_time"))
+    deal.lost_time = parse_datetime(data.get("lost_time"))
+    deal.lost_reason = (_scalar(data.get("lost_reason")) or "")[:255] or None
+    owner = data.get("owner_id") if isinstance(data.get("owner_id"), dict) else data.get("user_id")
+    _remember_owner(deal.owner_id, data.get("owner_name") or (owner.get("name") if isinstance(owner, dict) else None))
+    db.session.add(deal)
+    if deal.stage_id and (is_new or deal.stage_id != old_stage):
+        if is_new and old_stage is None:
+            changed_at = deal.stage_change_time or deal.add_time
+        else:
+            changed_at = deal.stage_change_time or deal.update_time
+        record_stage_change(deal_id, old_stage, deal.stage_id, changed_at or utcnow(), deal.owner_id)
+    db.session.flush()
+    return deal
+
+
+def delete_deal(deal_id: int | None) -> None:
+    if not deal_id:
+        return
+    DealStageChange.query.filter_by(deal_id=deal_id).delete()
+    deal = db.session.get(PipedriveDeal, deal_id)
+    if deal:
+        db.session.delete(deal)
+
+
+def upsert_pipeline(data: dict) -> None:
+    pipeline_id = _int(data.get("id"))
+    if pipeline_id:
+        pipeline = db.session.get(PipedrivePipeline, pipeline_id) or PipedrivePipeline(id=pipeline_id)
+        pipeline.name = (_scalar(data.get("name")) or pipeline.name or "")[:255]
+        db.session.add(pipeline)
+
+
+def upsert_stage(data: dict) -> None:
+    stage_id = _int(data.get("id"))
+    if stage_id:
+        stage = db.session.get(PipedriveStage, stage_id) or PipedriveStage(id=stage_id)
+        stage.pipeline_id = _int(data.get("pipeline_id")) or stage.pipeline_id
+        stage.name = (_scalar(data.get("name")) or stage.name or "")[:255]
+        stage.order_nr = _int(data.get("order_nr")) or 0
+        db.session.add(stage)
+
+
+# Etapas do funil que viram marcos: o admin escolhe na Integração; sem escolha, o sistema
+# reconhece pelo nome ("Conectado" e "Reunião agendada").
+MILESTONES = {
+    "decisor": ("Falou com o decisor", lambda name: "conect" in name or "decisor" in name),
+    "reuniao": ("Reunião agendada", lambda name: "reuni" in name and "agend" in name),
+}
+
+
+def milestone_stage(key: str) -> PipedriveStage | None:
+    saved = AppSetting.get(f"funil.{key}")
+    if saved is not None:
+        stage = db.session.get(PipedriveStage, _int(saved)) if _int(saved) else None
+        if stage or saved == "0":  # "0" = o admin escolheu não contar
+            return stage
+    matches = MILESTONES[key][1]
+    candidates = [s for s in PipedriveStage.query.order_by(PipedriveStage.pipeline_id, PipedriveStage.order_nr)
+                  if matches(_fold(s.name or ""))]
+    return candidates[0] if candidates else None
+
+
+def import_pipelines_and_stages() -> None:
+    for item in _api_get("/pipelines").get("data") or []:
+        upsert_pipeline(item)
+    for item in _api_get("/stages").get("data") or []:
+        upsert_stage(item)
+    db.session.commit()
+
+
+def import_deals(start: int = 0, budget_seconds: float = 40, since: datetime | None = None) -> dict:
+    """Importa os negócios (abertos, ganhos e perdidos), em páginas, do mais recente para o mais antigo.
+    Com since, para ao chegar em negócios sem mudança desde então."""
+    deadline = time.monotonic() + budget_seconds
+    imported = 0
+    next_start = start
+    while True:
+        body = _api_get("/deals", {"status": "all_not_deleted", "start": next_start, "limit": 500,
+                                   "sort": "update_time DESC"})
+        reached_old = False
+        for data in body.get("data") or []:
+            updated = parse_datetime(data.get("update_time"))
+            if since and updated and updated < since:
+                reached_old = True
+                break
+            upsert_deal(data)
+            imported += 1
+        db.session.commit()
+        pagination = (body.get("additional_data") or {}).get("pagination") or {}
+        if reached_old or not pagination.get("more_items_in_collection"):
+            return {"deals": imported, "next_deal_start": None}
+        next_start = pagination.get("next_start") or next_start + 500
+        if time.monotonic() > deadline:
+            return {"deals": imported, "next_deal_start": next_start}
+
+
 # ------------------------------------------------------ ligação com as bases
 
 def _pipedrive_upload(channel: str) -> ActivityUpload:
@@ -465,6 +608,15 @@ def process_event(event: PipedriveEvent, parsed: ParsedEvent | None = None) -> P
                         Activity.query.filter_by(pd_activity_id=activity.id).delete()
             elif parsed.data:
                 upsert_person(parsed.data)
+        elif parsed.entity == "deal":
+            if parsed.action == "delete":
+                delete_deal(parsed.entity_id)
+            elif parsed.data:
+                upsert_deal(parsed.data, parsed.previous)
+        elif parsed.entity == "stage" and parsed.data and parsed.action != "delete":
+            upsert_stage(parsed.data)
+        elif parsed.entity == "pipeline" and parsed.data and parsed.action != "delete":
+            upsert_pipeline(parsed.data)
         elif parsed.entity == "user" and parsed.data:
             upsert_user(parsed.data)
         event.processed = True
@@ -581,12 +733,15 @@ def fetch_missing_persons(limit: int = 150, budget_seconds: float = 40) -> dict:
 
 
 def daily_sync() -> dict:
-    """Conferência diária: atividades dos últimos 3 dias + telefones que faltam."""
+    """Conferência diária: atividades dos últimos 3 dias, negócios mexidos nesse tempo
+    e telefones que faltam."""
     import_users_and_types()
+    import_pipelines_and_stages()
     today = (utcnow() + BRASILIA_OFFSET).date()
-    result = import_activities(today - timedelta(days=3), today, budget_seconds=30)
-    persons = fetch_missing_persons(budget_seconds=20)
-    return {**result, **persons}
+    result = import_activities(today - timedelta(days=3), today, budget_seconds=25)
+    deals = import_deals(budget_seconds=10, since=utcnow() - timedelta(days=3))
+    persons = fetch_missing_persons(budget_seconds=15)
+    return {**result, **deals, **persons}
 
 
 # --------------------------------------------------------- desfazer espelho
@@ -610,11 +765,12 @@ def clear_period(start: date, end: date) -> int:
 
 
 def clear_all(clear_log: bool = False) -> dict:
-    """Apaga todo o espelho: atividades, pessoas e usuários do Pipedrive (e a contagem nas bases).
-    Regras de título e tipos de atividade ficam, porque são configuração."""
+    """Apaga todo o espelho: atividades, pessoas e negócios do Pipedrive (e a contagem nas bases).
+    Regras de título, tipos de atividade, usuários, etapas do funil e metas ficam: são configuração."""
     counts = {
         "activities": PipedriveActivity.query.count(),
         "persons": PipedrivePerson.query.count(),
+        "deals": PipedriveDeal.query.count(),
         "events": PipedriveEvent.query.count() if clear_log else 0,
     }
     Activity.query.filter(Activity.pd_activity_id.isnot(None)).delete(synchronize_session=False)
@@ -624,7 +780,8 @@ def clear_all(clear_log: bool = False) -> dict:
         db.session.delete(upload)
     PipedriveActivity.query.delete(synchronize_session=False)
     PipedrivePerson.query.delete(synchronize_session=False)
-    PipedriveUser.query.delete(synchronize_session=False)
+    DealStageChange.query.delete(synchronize_session=False)
+    PipedriveDeal.query.delete(synchronize_session=False)
     if clear_log:
         PipedriveEvent.query.delete(synchronize_session=False)
     db.session.commit()

@@ -252,3 +252,74 @@ class PipedriveActivity(db.Model):
     result = db.Column(db.String(20), index=True)  # CALL_RESULTS (só para ligações)
     reason = db.Column(db.String(200))  # motivo de não atendimento lido do título
     synced_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+
+
+class AppSetting(db.Model):
+    """Configurações simples chave/valor (ex.: etapas do funil que contam como marco)."""
+
+    key = db.Column(db.String(80), primary_key=True)
+    value = db.Column(db.Text)
+
+    @staticmethod
+    def get(key: str, default=None):
+        setting = db.session.get(AppSetting, key)
+        return setting.value if setting and setting.value not in (None, "") else default
+
+    @staticmethod
+    def put(key: str, value) -> None:
+        setting = db.session.get(AppSetting, key) or AppSetting(key=key)
+        setting.value = None if value in (None, "") else str(value)
+        db.session.add(setting)
+
+
+class PipedrivePipeline(db.Model):
+    id = db.Column(db.Integer, primary_key=True)  # id do Pipedrive
+    name = db.Column(db.String(255))
+
+
+class PipedriveStage(db.Model):
+    id = db.Column(db.Integer, primary_key=True)  # id do Pipedrive
+    pipeline_id = db.Column(db.Integer, index=True)
+    name = db.Column(db.String(255))
+    order_nr = db.Column(db.Integer, default=0)
+
+
+class PipedriveDeal(db.Model):
+    """Negócio do Pipedrive (o funil de pré-vendas: Lead novo … Reunião agendada)."""
+
+    id = db.Column(db.Integer, primary_key=True)  # id do Pipedrive
+    title = db.Column(db.String(500))
+    pipeline_id = db.Column(db.Integer, index=True)
+    stage_id = db.Column(db.Integer, index=True)
+    owner_id = db.Column(db.Integer, index=True)  # SDR dono do negócio
+    person_id = db.Column(db.Integer)
+    status = db.Column(db.String(20))  # open | won | lost | deleted
+    add_time = db.Column(db.DateTime)
+    update_time = db.Column(db.DateTime)
+    stage_change_time = db.Column(db.DateTime)
+    won_time = db.Column(db.DateTime)
+    lost_time = db.Column(db.DateTime)
+    lost_reason = db.Column(db.String(255))
+    synced_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+
+
+class DealStageChange(db.Model):
+    """Cada mudança de etapa de um negócio, como chegou pelo webhook (é a fonte das datas dos marcos)."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    deal_id = db.Column(db.Integer, index=True, nullable=False)
+    from_stage_id = db.Column(db.Integer)
+    to_stage_id = db.Column(db.Integer, nullable=False)
+    changed_at = db.Column(db.DateTime, nullable=False, index=True)  # UTC
+    owner_id = db.Column(db.Integer)  # dono do negócio no momento da mudança
+
+
+class SalesGoal(db.Model):
+    """Meta mensal de reuniões de um SDR (usuário do Pipedrive)."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, nullable=False, index=True)
+    month = db.Column(db.Date, nullable=False)  # sempre o dia 1 do mês
+    meetings = db.Column(db.Integer, nullable=False, default=0)
+
+    __table_args__ = (db.UniqueConstraint("owner_id", "month", name="uq_goal_owner_month"),)

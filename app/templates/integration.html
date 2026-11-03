@@ -39,11 +39,11 @@
   </div>
   <ol class="steps">
     <li>No Pipedrive: <strong>Configurações → Ferramentas e aplicativos → Webhooks → Criar novo webhook</strong>.</li>
-    <li>Ação do evento <strong>Tudo</strong>; objetos <strong>Atividade</strong>, <strong>Pessoa</strong> (traz os telefones para cruzar com as bases) e <strong>Usuário</strong> (nomes dos SDRs); URL acima.</li>
+    <li>Ação do evento <strong>Tudo</strong>; objetos <strong>Atividade</strong>, <strong>Pessoa</strong> (traz os telefones para cruzar com as bases), <strong>Negócio</strong> (mudanças de etapa do funil, para as metas) e <strong>Usuário</strong> (nomes dos SDRs); URL acima.</li>
     <li>Nível de permissão: um usuário que enxerga as atividades de todos os SDRs (admin).</li>
     <li><strong>Nome de usuário autent. HTTP:</strong> qualquer um (ex.: <code>pipedrive</code>).</li>
     <li><strong>Senha autent. HTTP:</strong> o mesmo valor da variável <code>PIPEDRIVE_WEBHOOK_SECRET</code> da Vercel. O segredo nunca aparece no endereço nem nesta tela.</li>
-    <li>Versão v1 ou v2 funcionam. Pode usar um webhook só com os objetos Atividade, Pessoa e Usuário.</li>
+    <li>Versão v1 ou v2 funcionam. O Pipedrive cria um webhook por objeto: repita os passos para cada um, com o mesmo endereço e a mesma senha.</li>
   </ol>
   {% endif %}
 </div>
@@ -167,8 +167,63 @@
   {% endif %}
 </div>
 
+<div class="card" id="funil">
+  <h3>5. Funil de pré-vendas</h3>
+  <p class="muted">As metas contam quando um negócio chega na etapa de <strong>decisor</strong> e na de <strong>reunião</strong>. Chegar numa etapa depois dela no mesmo funil (ou ganhar o negócio) também conta.</p>
+  <div class="inline-forms">
+    <form method="post" action="{{ url_for('integration_admin.import_deals_route') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if request.args.get('continuar_negocios') %}
+      <input type="hidden" name="start" value="{{ request.args.get('continuar_negocios') }}">
+      <button class="btn btn-primary" type="submit" {{ 'disabled' if not has_token }}>{{ icon('refresh', 16) }}Continuar importação de negócios</button>
+      {% else %}
+      <button class="btn btn-primary" type="submit" {{ 'disabled' if not has_token }}>{{ icon('download', 16) }}Importar funis e negócios</button>
+      {% endif %}
+    </form>
+  </div>
+  <p class="hint">{{ deal_count|num }} negócio(s) espelhados · {{ change_count|num }} mudança(s) de etapa registradas.
+    Na importação o Pipedrive só informa a <strong>última</strong> mudança de etapa de cada negócio; daí em diante o webhook de Negócio registra cada mudança com a data exata.</p>
+  {% if pipelines %}
+  <form method="post" action="{{ url_for('integration_admin.save_funnel') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="funnel-picks">
+      {% for key, label in milestone_labels.items() %}
+      <label>{{ label }}
+        <select name="{{ key }}" aria-label="{{ label }}">
+          <option value="">Não contar</option>
+          {% for pipeline, stages in pipelines %}
+          <optgroup label="{{ pipeline.name or ('Funil ' ~ pipeline.id) }}">
+            {% for stage in stages %}<option value="{{ stage.id }}" {{ 'selected' if milestones[key] and milestones[key].id == stage.id }}>{{ stage.name }}</option>{% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+      </label>
+      {% endfor %}
+      <button class="btn btn-sm" type="submit">Salvar etapas</button>
+    </div>
+  </form>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Funil</th><th>Etapa</th><th class="num">Negócios abertos</th><th>Marco</th></tr></thead>
+    <tbody>
+      {% for pipeline, stages in pipelines %}{% for stage in stages %}
+      <tr>
+        <td class="muted">{{ pipeline.name or ('Funil ' ~ pipeline.id) if loop.first else '' }}</td>
+        <td class="strong">{{ stage.name }}</td>
+        <td class="num">{{ stage_counts.get(stage.id, 0)|num }}</td>
+        <td>{% for key, label in milestone_labels.items() if milestones[key] and milestones[key].id == stage.id %}<span class="badge">{{ label }}</span>{% endfor %}</td>
+      </tr>
+      {% endfor %}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Os funis e etapas aparecem aqui depois de importar.</p>
+  {% endif %}
+</div>
+
 <div class="card danger-card" id="desfazer">
-  <h3>5. Desfazer sincronização</h3>
+  <h3>6. Desfazer sincronização</h3>
   <p class="muted">Apaga a cópia no nosso sistema (e a contagem nas bases). <strong>O Pipedrive não é alterado</strong>, e importar o histórico de novo traz tudo de volta, sem duplicar. O webhook continua ligado.</p>
   <div class="undo-grid">
     <form method="post" action="{{ url_for('integration_admin.clear_mirror') }}"
@@ -189,7 +244,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="mode" value="tudo">
       <h4>Apagar todo o espelho</h4>
-      <p class="hint">Atividades, pessoas e SDRs do Pipedrive. Regras de título e tipos de atividade ficam.</p>
+      <p class="hint">Atividades, pessoas e negócios do Pipedrive. Regras de título, tipos, SDRs, etapas do funil e metas ficam.</p>
       <label class="check"><input type="checkbox" name="clear_log" value="1"> Apagar também o log de mensagens recebidas</label>
       <input name="confirm" placeholder="Digite APAGAR para confirmar" autocomplete="off" required aria-label="Confirmação">
       <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash-2', 14) }}Apagar tudo</button>
@@ -199,7 +254,7 @@
 
 <div class="card">
   <div class="card-head">
-    <h3>6. Mensagens com erro</h3>
+    <h3>7. Mensagens com erro</h3>
     {% if error_count %}
     <form method="post" action="{{ url_for('integration_admin.reprocess') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

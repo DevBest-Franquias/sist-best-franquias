@@ -1,0 +1,263 @@
+import json
+from datetime import date, datetime, timedelta
+
+import pytest
+
+import app.goals as goals
+from app.goals import build_panel, save_holidays, workdays
+from app.models import (
+    AppSetting,
+    DealStageChange,
+    PipedriveActivity,
+    PipedriveDeal,
+    PipedriveStage,
+    PipedriveUser,
+    SalesGoal,
+    db,
+)
+from app.pipedrive import milestone_stage, upsert_deal, upsert_pipeline, upsert_stage
+
+from .conftest import login
+from .test_pipedrive import post, webhook_env  # noqa: F401 (fixture com o segredo do webhook)
+
+# Quarta, 18/11/2026, 15h30 em Brasília (18h30 UTC)
+NOW_UTC = datetime(2026, 11, 18, 18, 30)
+STAGES = ["Lead novo", "Sem resposta", "Respondido", "Conectado", "Reunião agendada", "Reagendar"]
+
+
+@pytest.fixture
+def frozen(monkeypatch):
+    monkeypatch.setattr(goals, "utcnow", lambda: NOW_UTC)
+
+
+@pytest.fixture
+def funnel(app):
+    with app.app_context():
+        upsert_pipeline({"id": 1, "name": "Pré-vendas"})
+        upsert_pipeline({"id": 2, "name": "Vendas"})
+        for i, name in enumerate(STAGES, start=1):
+            upsert_stage({"id": i, "pipeline_id": 1, "name": name, "order_nr": i})
+        upsert_stage({"id": 20, "pipeline_id": 2, "name": "Reunião agendada (closer)", "order_nr": 1})
+        db.session.add_all([PipedriveUser(id=7, name="Ana SDR"), PipedriveUser(id=8, name="Bruno SDR")])
+        db.session.commit()
+
+
+def v1_deal(deal_id, stage_id, previous_stage=None, owner=7, when="2026-11-03 13:00:00", action="updated", **extra):
+    current = {"id": deal_id, "title": f"Negócio {deal_id}", "pipeline_id": 1, "stage_id": stage_id,
+               "user_id": owner, "person_id": 555, "status": "open", "add_time": "2026-09-01 12:00:00",
+               "update_time": when, "stage_change_time": when, **extra}
+    previous = dict(current, stage_id=previous_stage) if previous_stage else None
+    return {"v": 1, "meta": {"action": action, "object": "deal", "id": deal_id},
+            "current": current, "previous": previous}
+
+
+def calls(owner, count, day, answered=0, start_id=1000):
+    """count ligações do dono no dia (Brasília 10h), as primeiras `answered` atendidas."""
+    for i in range(count):
+        db.session.add(PipedriveActivity(
+            id=start_id + i, subject="Ligação", type="call", owner_id=owner, done=True, channel="ligacao",
+            result="atendida" if i < answered else "nao_atendida",
+            occurred_at=datetime.combine(day, datetime.min.time()) + timedelta(hours=13, minutes=i % 50)))
+
+
+def reach(deal_id, stage, day, owner=7):
+    db.session.add(PipedriveDeal(id=deal_id, pipeline_id=1, stage_id=stage, owner_id=owner, status="open"))
+    db.session.add(DealStageChange(deal_id=deal_id, from_stage_id=None, to_stage_id=stage, owner_id=owner,
+                                   changed_at=datetime.combine(day, datetime.min.time()) + timedelta(hours=15)))
+
+
+# ---------------------------------------------------------------- unidade
+
+def test_workdays_and_holidays(app):
+    with app.app_context():
+        assert workdays(date(2026, 11, 1), date(2026, 11, 30), set()) == 21
+        saved = save_holidays("20/11/2026; 25/12\n2026-12-24")
+        db.session.commit()
+        assert saved == [date(2026, 11, 20), date(2026, 12, 24), date(2026, 12, 25)]
+        assert workdays(date(2026, 11, 1), date(2026, 11, 30)) == 20
+        with pytest.raises(ValueError):
+            save_holidays("31/02/2026")
+
+
+def test_milestone_stage_detected_by_name_or_chosen(app, funnel):
+    with app.app_context():
+        assert milestone_stage("reuniao").id == 5
+        assert milestone_stage("decisor").id == 4
+        AppSetting.put("funil.reuniao", 20)
+        AppSetting.put("funil.decisor", 0)  # escolheu não contar
+        db.session.commit()
+        assert milestone_stage("reuniao").id == 20
+        assert milestone_stage("decisor") is None
+
+
+# --------------------------------------------------------------- webhook
+
+def test_deal_webhook_records_stage_changes(app, funnel):
+    hook = app.test_client()
+    post(hook, v1_deal(50, 1, action="added", when="2026-11-02 12:00:00"))
+    post(hook, v1_deal(50, 4, previous_stage=1, when="2026-11-03 13:00:00"))
+    post(hook, v1_deal(50, 4, previous_stage=1, when="2026-11-03 13:00:00"))  # reenvio não duplica
+    post(hook, v1_deal(50, 4, when="2026-11-03 14:00:00", title="Novo título"))  # sem mudança de etapa
+    # v2: só manda em "previous" o que mudou
+    post(hook, {"meta": {"action": "change", "entity": "deal", "entity_id": "50", "id": "evt-d1", "version": "2.0"},
+                "data": {"id": 50, "title": "Novo título", "pipeline_id": 1, "stage_id": 5, "owner_id": 7,
+                         "status": "open", "update_time": "2026-11-04T15:00:00Z",
+                         "stage_change_time": "2026-11-04T15:00:00Z"},
+                "previous": {"stage_id": 4}})
+    with app.app_context():
+        changes = DealStageChange.query.order_by(DealStageChange.changed_at).all()
+        assert [(c.from_stage_id, c.to_stage_id) for c in changes] == [(None, 1), (1, 4), (4, 5)]
+        assert changes[-1].changed_at == datetime(2026, 11, 4, 15, 0)
+        deal = db.session.get(PipedriveDeal, 50)
+        assert deal.stage_id == 5 and deal.title == "Novo título" and deal.owner_id == 7
+    post(hook, {"v": 1, "meta": {"action": "deleted", "object": "deal", "id": 50}, "current": None,
+                "previous": {"id": 50}})
+    with app.app_context():
+        assert PipedriveDeal.query.count() == 0 and DealStageChange.query.count() == 0
+
+
+def test_import_deals_and_funnel_settings(app, client, monkeypatch):
+    import app.pipedrive as pd
+    monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "token-falso")
+
+    def fake_get(path, params=None, timeout=15):
+        if path == "/users":
+            return {"data": [{"id": 7, "name": "Ana SDR"}]}
+        if path == "/activityTypes":
+            return {"data": []}
+        if path == "/pipelines":
+            return {"data": [{"id": 1, "name": "Pré-vendas"}]}
+        if path == "/stages":
+            return {"data": [{"id": i, "pipeline_id": 1, "name": n, "order_nr": i} for i, n in enumerate(STAGES, 1)]}
+        if path == "/deals":
+            page = [v1_deal(60 + i, 5 if i % 2 else 2)["current"] for i in range(4)]
+            if params["start"] == 0:
+                return {"data": page[:2], "additional_data": {"pagination": {"more_items_in_collection": True,
+                                                                            "next_start": 2}}}
+            return {"data": page[2:], "additional_data": {"pagination": {"more_items_in_collection": False}}}
+        raise AssertionError(path)
+
+    monkeypatch.setattr(pd, "_api_get", fake_get)
+    page = client.post("/integracao/negocios/importar", follow_redirects=True).get_data(as_text=True)
+    assert "4 negócio(s)" in page and "Reunião agendada" in page
+    client.post("/integracao/negocios/importar")  # repetir não duplica
+    with app.app_context():
+        assert PipedriveDeal.query.count() == 4
+        assert DealStageChange.query.count() == 4
+    client.post("/integracao/funil", data={"decisor": "3", "reuniao": "5"})
+    with app.app_context():
+        assert milestone_stage("decisor").name == "Respondido"
+    # usuário comum não configura
+    login(app, "comum").post("/integracao/funil", data={"decisor": "", "reuniao": ""})
+    with app.app_context():
+        assert milestone_stage("reuniao").id == 5
+
+
+# ---------------------------------------------------------------- painel
+
+@pytest.fixture
+def scenario(app, funnel, frozen):
+    with app.app_context():
+        save_holidays("20/11/2026")
+        # Ana: 120 ligações nos últimos 90 dias e 4 reuniões (2 neste mês) -> 30 ligações por reunião
+        calls(7, 60, date(2026, 10, 1), answered=20, start_id=1000)
+        calls(7, 60, date(2026, 11, 5), answered=20, start_id=2000)
+        calls(7, 10, date(2026, 11, 18), start_id=3000)  # hoje
+        for deal_id, stage, day in [(1, 4, date(2026, 9, 20)), (2, 6, date(2026, 10, 2)),
+                                    (3, 5, date(2026, 11, 6)), (4, 5, date(2026, 11, 10)),
+                                    (5, 5, date(2026, 10, 2))]:
+            reach(deal_id, stage, day)
+        # um negócio ganho também passou pela reunião; outro funil não conta
+        db.session.add(PipedriveDeal(id=9, pipeline_id=1, stage_id=6, owner_id=8, status="won",
+                                     won_time=datetime(2026, 7, 1, 12)))
+        reach(10, 20, date(2026, 11, 10), owner=8)
+        db.session.get(PipedriveDeal, 10).pipeline_id = 2
+        # Bruno: poucas ligações, sem reunião -> usa a taxa do time
+        calls(8, 20, date(2026, 11, 9), answered=5, start_id=4000)
+        db.session.add_all([SalesGoal(owner_id=7, month=date(2026, 11, 1), meetings=10),
+                            SalesGoal(owner_id=8, month=date(2026, 11, 1), meetings=3)])
+        db.session.commit()
+
+
+def test_reverse_goal_math(app, scenario):
+    with app.app_context():
+        panel = build_panel(date(2026, 11, 1))
+        assert panel.is_current and panel.workdays_total == 20 and panel.workdays_left == 8
+        ana, bruno = panel.sdrs
+        assert ana.name == "Ana SDR" and ana.done == 2 and ana.remaining == 8
+        assert ana.funnel.calls == 120 and ana.funnel.answered == 40
+        # negócio 2 está em "Reagendar": passou pela reunião e conta
+        assert ana.funnel.decisor == 5 and ana.funnel.meetings == 4
+        # 4 reuniões em 120 ligações = 30 por reunião; 8 reuniões em 8 dias úteis = 1 por dia
+        assert ana.calls_per_meeting == 30 and ana.meetings_per_day == 1 and ana.calls_per_day == 30
+        assert not ana.team_rate_used
+        assert ana.today_calls == 10 and ana.expected_now == round(30 * 6.5 / 9) and ana.pace == "atras"
+        # Bruno usa a taxa do time (140 ligações / 4 reuniões; o ganho de julho e o outro funil não contam)
+        assert bruno.team_rate_used and bruno.done == 0 and bruno.remaining == 3
+        assert panel.team.meetings == 4
+        assert bruno.calls_per_day == 14  # 3/8 reuniões por dia × 35 ligações = 13,1 -> 14
+        assert panel.goal_total == 13 and panel.done_total == 2
+
+
+def test_past_and_future_months(app, scenario):
+    with app.app_context():
+        october = build_panel(date(2026, 10, 1))
+        assert not october.is_current and october.workdays_left == 0
+        ana = next(s for s in october.sdrs if s.owner_id == 7)
+        assert ana.done == 2 and ana.goal is None and ana.calls_per_day is None
+        december = build_panel(date(2026, 12, 1))
+        assert december.is_future and december.workdays_left == december.workdays_total == 23
+
+
+def test_goals_page_view_and_admin_edit(app, client, user_client, scenario):
+    page = user_client.get("/metas").get_data(as_text=True)
+    assert "Metas de reuniões" in page and "Ana SDR" in page and "Editar metas" not in page
+    user_client.post("/metas/salvar", data={"mes": "2026-11", "meta_7": "50"})  # 403 vira aviso
+    with app.app_context():
+        assert db.session.get(SalesGoal, 1).meetings == 10
+
+    page = client.get("/metas?mes=2026-11&editar=1").get_data(as_text=True)
+    assert 'name="meta_7"' in page and "20/11/2026" in page
+    response = client.post("/metas/salvar", data={"mes": "2026-11", "meta_7": "12", "meta_8": "",
+                                                  "feriados": "20/11/2026, 24/12/2026"}, follow_redirects=True)
+    assert "Metas de novembro de 2026 salvas" in response.get_data(as_text=True)
+    with app.app_context():
+        assert {g.owner_id: g.meetings for g in SalesGoal.query} == {7: 12}
+        assert goals.holidays() == {date(2026, 11, 20), date(2026, 12, 24)}
+    bad = client.post("/metas/salvar", data={"mes": "2026-11", "meta_7": "dez"}, follow_redirects=True)
+    assert "Meta inválida" in bad.get_data(as_text=True)
+    for month in ("2026-10", "2026-12", "lixo"):
+        assert client.get(f"/metas?mes={month}").status_code == 200
+
+
+def test_goals_page_without_funnel(app, user_client):
+    page = user_client.get("/metas").get_data(as_text=True)
+    assert "Falta ligar o funil" in page
+
+
+def test_clear_all_keeps_goals_and_stages(app, client, scenario):
+    client.post("/integracao/limpar", data={"mode": "tudo", "confirm": "APAGAR"})
+    with app.app_context():
+        assert PipedriveDeal.query.count() == 0 and DealStageChange.query.count() == 0
+        assert SalesGoal.query.count() == 2 and PipedriveStage.query.count() == 7
+        assert PipedriveUser.query.count() == 2
+
+
+def test_daily_sync_includes_deals(app, monkeypatch):
+    import app.pipedrive as pd
+    monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "token-falso")
+    monkeypatch.setenv("CRON_SECRET", "cron")
+    seen = []
+
+    def fake_get(path, params=None, timeout=15):
+        seen.append(path)
+        if path == "/deals":
+            old = v1_deal(70, 2, when="2020-01-01 00:00:00")["current"]
+            return {"data": [v1_deal(71, 5, when=f"{date.today():%Y-%m-%d} 00:00:00")["current"], old],
+                    "additional_data": {"pagination": {"more_items_in_collection": True, "next_start": 2}}}
+        return {"data": []}
+
+    monkeypatch.setattr(pd, "_api_get", fake_get)
+    response = app.test_client().get("/tarefas/pipedrive", headers={"Authorization": "Bearer cron"})
+    assert response.status_code == 200 and json.loads(response.data)["deals"] == 1
+    assert seen.count("/deals") == 1  # parou ao chegar nos negócios antigos

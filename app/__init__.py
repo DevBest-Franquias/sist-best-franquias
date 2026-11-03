@@ -124,6 +124,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     from .auth import bp as auth_bp
     from .calls import bp as calls_bp
+    from .goals_views import bp as goals_bp
     from .integrations import admin as integration_admin_bp
     from .integrations import bp as integrations_bp
     from .users import bp as users_bp
@@ -133,6 +134,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(main_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(calls_bp)
+    app.register_blueprint(goals_bp)
     app.register_blueprint(integration_admin_bp)
     app.register_blueprint(integrations_bp)
     csrf.exempt(integrations_bp)  # webhook e agendador: chamados por fora, sem formulário

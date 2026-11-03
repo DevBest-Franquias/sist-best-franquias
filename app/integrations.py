@@ -11,11 +11,16 @@ from sqlalchemy import func, select
 from .models import (
     CALL_RESULTS,
     CHANNELS,
+    AppSetting,
     CallTitleRule,
+    DealStageChange,
     PipedriveActivity,
     PipedriveActivityType,
+    PipedriveDeal,
     PipedriveEvent,
     PipedrivePerson,
+    PipedrivePipeline,
+    PipedriveStage,
     db,
     utcnow,
 )
@@ -30,8 +35,12 @@ from .pipedrive import (
     ensure_defaults,
     fetch_missing_persons,
     handle_webhook,
+    MILESTONES,
     import_activities,
+    import_deals,
+    import_pipelines_and_stages,
     import_users_and_types,
+    milestone_stage,
     mirror_range,
     process_event,
     reclassify_all,
@@ -117,6 +126,15 @@ def index():
         .group_by(PipedriveActivity.subject, PipedriveActivity.result, PipedriveActivity.reason)
         .order_by(func.count().desc()).limit(10)
     ).all()
+    stages = PipedriveStage.query.order_by(PipedriveStage.pipeline_id, PipedriveStage.order_nr).all()
+    pipelines = []
+    for pipeline in PipedrivePipeline.query.order_by(PipedrivePipeline.id):
+        own = [stage for stage in stages if stage.pipeline_id == pipeline.id]
+        if own:
+            pipelines.append((pipeline, own))
+    stage_counts = dict(db.session.execute(
+        select(PipedriveDeal.stage_id, func.count()).where(PipedriveDeal.status == "open")
+        .group_by(PipedriveDeal.stage_id)).all())
     return render_template(
         "integration.html",
         webhook_url=webhook_url,
@@ -145,6 +163,12 @@ def index():
         mirror_first=mirror_range()[0],
         mirror_last=mirror_range()[1],
         today=(utcnow() + BRASILIA_OFFSET).date(),
+        pipelines=pipelines,
+        stage_counts=stage_counts,
+        milestone_labels={key: label for key, (label, _) in MILESTONES.items()},
+        milestones={key: milestone_stage(key) for key in MILESTONES},
+        deal_count=PipedriveDeal.query.count(),
+        change_count=DealStageChange.query.count(),
     )
 
 
@@ -206,6 +230,38 @@ def import_history():
     return redirect(url_for("integration_admin.index"))
 
 
+@admin.route("/negocios/importar", methods=["POST"])
+def import_deals_route():
+    start = request.form.get("start", 0, type=int)
+    try:
+        if start == 0:
+            import_users_and_types()
+            import_pipelines_and_stages()
+        result = import_deals(start=start)
+    except PipedriveAPIError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("integration_admin.index") + "#funil")
+    if result["next_deal_start"]:
+        flash(f"{result['deals']} negócio(s) importados. Ainda há mais: clique em \"Continuar importação de negócios\".",
+              "success")
+        return redirect(url_for("integration_admin.index", continuar_negocios=result["next_deal_start"]) + "#funil")
+    flash(f"Funis e negócios importados: {result['deals']} negócio(s). Confira as etapas de decisor e reunião.",
+          "success")
+    return redirect(url_for("integration_admin.index") + "#funil")
+
+
+@admin.route("/funil", methods=["POST"])
+def save_funnel():
+    for key in MILESTONES:
+        value = request.form.get(key, "")
+        stage = db.session.get(PipedriveStage, int(value)) if value.isdigit() else None
+        # "Não contar" fica guardado como 0, para o sistema não voltar a adivinhar pelo nome
+        AppSetting.put(f"funil.{key}", stage.id if stage else 0)
+    db.session.commit()
+    flash("Etapas do funil salvas. As metas já usam a escolha nova.", "success")
+    return redirect(url_for("integration_admin.index") + "#funil")
+
+
 @admin.route("/telefones", methods=["POST"])
 def fetch_phones():
     try:
@@ -228,7 +284,8 @@ def clear_mirror():
         return redirect(url_for("integration_admin.index") + "#desfazer")
     if request.form.get("mode") == "tudo":
         counts = clear_all(clear_log=request.form.get("clear_log") == "1")
-        message = (f"Espelho apagado: {counts['activities']} atividade(s) e {counts['persons']} pessoa(s) "
+        message = (f"Espelho apagado: {counts['activities']} atividade(s), {counts['persons']} pessoa(s) "
+                   f"e {counts['deals']} negócio(s) "
                    "saíram do sistema, junto com a contagem nas bases.")
         if counts["events"]:
             message += f" Log de {counts['events']} mensagem(ns) apagado."

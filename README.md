@@ -129,15 +129,19 @@ O sistema espelha as atividades do Pipedrive, onde a extensão da API4COM regist
 - **Resultado da ligação:** sai do **título** que a API4COM escreve ("… não atendida - Ocupado"). Regras editáveis em *Integração → Como os títulos viram resultado*: a primeira regra que aparecer no título decide e o texto depois dela vira o motivo. Títulos sem regra aparecem listados para criar a regra.
 - **Tipo de atividade → canal:** configurável (ligação, WhatsApp, e-mail ou ignorar). Só atividades **concluídas** contam.
 - **Bases:** com o telefone da pessoa (webhook de pessoa ou busca pela API), a ligação entra na base e conta no "% da base trabalhada". Depois de ligar o webhook, não suba mais planilhas de ligação, para não contar duas vezes.
-- **Histórico e conferência:** *Integração → Importar histórico* puxa os últimos dias pela API; uma tarefa diária da Vercel (`vercel.json` → `/tarefas/pipedrive`) reconcilia os últimos 3 dias e busca telefones que faltam.
-- **Desfazer:** *Integração → Desfazer sincronização* apaga do sistema as atividades de um período (ex.: uma importação de histórico) ou todo o espelho (atividades, pessoas, SDRs e, opcionalmente, o log), junto com a contagem nas bases. O Pipedrive não é alterado; regras de título e tipos ficam; reimportar traz tudo de volta sem duplicar. A tela mostra o período espelhado.
+- **Histórico e conferência:** *Integração → Importar histórico* puxa os últimos dias pela API; uma tarefa diária da Vercel (`vercel.json` → `/tarefas/pipedrive`) reconcilia atividades e negócios dos últimos 3 dias e busca telefones que faltam.
+- **Negócios e funil:** o webhook de **Negócio** atualiza `pipedrive_deal` e grava cada mudança de etapa em `deal_stage_change` (com data e dono do negócio). *Integração → Funil de pré-vendas* importa funis, etapas e negócios pela API e define qual etapa conta como **decisor** e qual como **reunião** (sem escolha, o sistema reconhece "Conectado" e "Reunião agendada" pelo nome). Na importação o Pipedrive só informa a última mudança de etapa de cada negócio, então o histórico antigo é aproximado; a partir do webhook, cada mudança tem a data exata.
+- **Desfazer:** *Integração → Desfazer sincronização* apaga do sistema as atividades de um período (ex.: uma importação de histórico) ou todo o espelho (atividades, pessoas, negócios e, opcionalmente, o log), junto com a contagem nas bases. O Pipedrive não é alterado; regras de título, tipos, SDRs, etapas do funil e metas ficam; reimportar traz tudo de volta sem duplicar. A tela mostra o período espelhado.
 - **Tela Ligações:** ligações, atendidas, taxa, tempo falado, pessoas; por dia; por faixa horária (golden hours); motivos de não atendimento; por SDR (dono da atividade no Pipedrive); filtros de período e SDR; exportação CSV. Horários em Brasília (o Pipedrive manda em UTC).
+- **Tela Metas (painel do gestor):** todos veem; só administradores editam a meta mensal de reuniões de cada SDR e os feriados. Conta reversa: reuniões que faltam ÷ dias úteis restantes (seg–sex, sem feriados, contando hoje) = reuniões por dia; × ligações por reunião do SDR nos últimos 90 dias (com menos de 100 ligações ou 3 reuniões, usa a taxa do time) = **ligações por dia**. Mostra o ritmo de hoje (ligações feitas × esperado pela hora, expediente 9h–18h), o andamento do time e o funil de 90 dias (ligações → atendidas → decisor → reuniões). Reunião conta quando o negócio chega na etapa de reunião, numa etapa depois dela no mesmo funil ou é ganho.
 
 **Configurar (uma vez):**
 1. Vercel → Environment Variables: `PIPEDRIVE_WEBHOOK_SECRET` (senha inventada), `PIPEDRIVE_API_TOKEN` (Pipedrive → Configurações pessoais → API) e, opcional, `CRON_SECRET` (habilita a conferência diária). Redeploy.
 2. No sistema, *Integração*: copie o endereço do webhook.
-3. No Pipedrive, *Configurações → Ferramentas e aplicativos → Webhooks*: ação *Tudo*, objetos **Atividade**, **Pessoa** e **Usuário**, esse endereço, usuário HTTP qualquer e **senha HTTP = `PIPEDRIVE_WEBHOOK_SECRET`**.
+3. No Pipedrive, *Configurações → Ferramentas e aplicativos → Webhooks*: ação *Tudo*, objetos **Atividade**, **Pessoa**, **Negócio** e **Usuário** (um webhook por objeto), esse endereço, usuário HTTP qualquer e **senha HTTP = `PIPEDRIVE_WEBHOOK_SECRET`**.
 4. *Integração → Importar histórico* e depois *Buscar telefones*.
+5. *Integração → Funil de pré-vendas → Importar funis e negócios*; confira as etapas de decisor e reunião.
+6. *Metas → Editar metas*: meta de reuniões do mês por SDR e feriados.
 
 ## Formato das planilhas
 
@@ -165,6 +169,7 @@ app/
   pipedrive.py     espelho do Pipedrive (webhook, títulos, API)
   integrations.py  webhook, tarefa diária e tela Integração
   calls.py         tela Ligações (+ call_metrics.py)
+  goals.py         conta reversa das metas (+ goals_views.py: tela Metas)
   permissions.py   regras de permissão
   templates/       HTML (Jinja)
   icons.py         ícones Lucide embutidos (SVG)
