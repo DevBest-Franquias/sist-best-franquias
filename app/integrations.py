@@ -49,13 +49,15 @@ def _same(a: str | None, b: str) -> bool:
 
 @bp.route("/webhooks/pipedrive", methods=["POST"])
 def pipedrive_webhook():
-    """Recebe as mensagens do Pipedrive. Segredo por ?token= ou autenticação HTTP básica."""
+    """Recebe as mensagens do Pipedrive, autenticadas por usuário/senha HTTP (senha = segredo).
+
+    O segredo não é aceito no endereço (?token=): links ficam em logs e históricos.
+    """
     secret = webhook_secret()
     if not secret:
         return jsonify(ok=False, error="webhook não configurado"), 503
     auth = request.authorization
-    if not (_same(request.args.get("token"), secret)
-            or (auth and (_same(auth.password, secret) or _same(auth.username, secret)))):
+    if not (auth and _same(auth.password, secret)):
         return jsonify(ok=False, error="não autorizado"), 401
     event = handle_webhook(request.get_data() or b"")
     # Sempre 200: o Pipedrive desliga webhooks que falham muito. O erro fica no log do evento.
@@ -96,7 +98,7 @@ def index():
     ensure_defaults()
     db.session.commit()
     secret = webhook_secret()
-    webhook_url = url_for("integrations.pipedrive_webhook", token=secret, _external=True) if secret else None
+    webhook_url = url_for("integrations.pipedrive_webhook", _external=True) if secret else None
     last_event = PipedriveEvent.query.order_by(PipedriveEvent.received_at.desc()).first()
     since = utcnow() - timedelta(days=1)
     unmatched = db.session.execute(

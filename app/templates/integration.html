@@ -32,16 +32,18 @@
   </ol>
   {% endif %}
   {% if webhook_url %}
-  <p>Endereço do webhook (contém o segredo: não compartilhe):</p>
+  <p>Endereço do webhook:</p>
   <div class="input-group copy-group">
     <input id="webhook-url" value="{{ webhook_url }}" readonly>
     <button class="btn btn-sm" type="button" data-copy="webhook-url">{{ icon('copy', 14) }}Copiar</button>
   </div>
   <ol class="steps">
     <li>No Pipedrive: <strong>Configurações → Ferramentas e aplicativos → Webhooks → Criar novo webhook</strong>.</li>
-    <li>Webhook 1: ação do evento <strong>*</strong> (todas), objeto <strong>activity</strong>, URL acima.</li>
-    <li>Webhook 2: ação <strong>*</strong>, objeto <strong>person</strong>, mesma URL (traz os telefones para cruzar com as bases).</li>
-    <li>Pode deixar o usuário/senha HTTP em branco: o segredo já vai no endereço. Versão v1 ou v2 funcionam.</li>
+    <li>Ação do evento <strong>Tudo</strong>; objetos <strong>Atividade</strong>, <strong>Pessoa</strong> (traz os telefones para cruzar com as bases) e <strong>Usuário</strong> (nomes dos SDRs); URL acima.</li>
+    <li>Nível de permissão: um usuário que enxerga as atividades de todos os SDRs (admin).</li>
+    <li><strong>Nome de usuário autent. HTTP:</strong> qualquer um (ex.: <code>pipedrive</code>).</li>
+    <li><strong>Senha autent. HTTP:</strong> o mesmo valor da variável <code>PIPEDRIVE_WEBHOOK_SECRET</code> da Vercel. O segredo nunca aparece no endereço nem nesta tela.</li>
+    <li>Versão v1 ou v2 funcionam. Pode usar um webhook só com os objetos Atividade, Pessoa e Usuário.</li>
   </ol>
   {% endif %}
 </div>

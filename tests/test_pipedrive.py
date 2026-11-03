@@ -61,9 +61,14 @@ def v1_person(person_id=555, phones=("(11) 98765-4321",), name="Lead Teste"):
             "previous": None}
 
 
+def basic(user, password):
+    import base64
+    return {"Authorization": "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()}
+
+
 def post(client, payload, token=SECRET):
-    return client.post(f"/webhooks/pipedrive?token={token}", data=json.dumps(payload),
-                       content_type="application/json")
+    return client.post("/webhooks/pipedrive", data=json.dumps(payload), content_type="application/json",
+                       headers=basic("pipedrive", token))
 
 
 # ---------------------------------------------------------------- unidade
@@ -96,12 +101,13 @@ def test_webhook_requires_secret(app, monkeypatch):
     client = app.test_client()
     assert post(client, v1_activity(), token="errado").status_code == 401
     assert client.post("/webhooks/pipedrive", data="{}", content_type="application/json").status_code == 401
-    # autenticação HTTP básica também vale
-    import base64
-    auth = base64.b64encode(f"pipedrive:{SECRET}".encode()).decode()
-    response = client.post("/webhooks/pipedrive", data=json.dumps(v1_activity()), content_type="application/json",
-                           headers={"Authorization": f"Basic {auth}"})
-    assert response.status_code == 200
+    # o segredo no endereço não vale (ficaria em logs e históricos)
+    assert client.post(f"/webhooks/pipedrive?token={SECRET}", data=json.dumps(v1_activity()),
+                       content_type="application/json").status_code == 401
+    # nem como nome de usuário: só como senha
+    assert client.post("/webhooks/pipedrive", data=json.dumps(v1_activity()), content_type="application/json",
+                       headers=basic(SECRET, "x")).status_code == 401
+    assert post(client, v1_activity()).status_code == 200
     monkeypatch.delenv("PIPEDRIVE_WEBHOOK_SECRET")
     assert post(client, v1_activity()).status_code == 503
 
@@ -139,7 +145,8 @@ def test_webhook_is_idempotent_updates_and_deletes(app):
 
 def test_bad_payload_is_logged_not_failed(app):
     client = app.test_client()
-    response = client.post(f"/webhooks/pipedrive?token={SECRET}", data="não é json", content_type="application/json")
+    response = client.post("/webhooks/pipedrive", data="não é json", content_type="application/json",
+                           headers=basic("pipedrive", SECRET))
     assert response.status_code == 200
     with app.app_context():
         event = PipedriveEvent.query.one()
@@ -198,7 +205,8 @@ def test_integration_page_rules_and_types(app, client):
     hook = app.test_client()
     post(hook, v1_activity(101, subject="Ligação sem sucesso - Fora de área", type="ligacao_api4com"))
     page = client.get("/integracao").get_data(as_text=True)
-    assert "Ligação sem sucesso - Fora de área" in page and "/webhooks/pipedrive?token=" in page
+    assert "Ligação sem sucesso - Fora de área" in page and "/webhooks/pipedrive" in page
+    assert SECRET not in page  # o segredo nunca aparece na tela
     with app.app_context():
         activity = db.session.get(PipedriveActivity, 101)
         assert (activity.channel, activity.result) == ("ligacao", "sem_classificacao")  # tipo com "ligacao" = ligação
@@ -278,4 +286,4 @@ def test_webhook_url_uses_https_on_vercel(monkeypatch, tmp_path):
     headers = {"X-Forwarded-Proto": "https", "X-Forwarded-Host": "prospeccao.vercel.app"}
     client.post("/login", data={"username": "a@x.com", "password": "senha123"}, headers=headers)
     page = client.get("/integracao", headers=headers).get_data(as_text=True)
-    assert f"https://prospeccao.vercel.app/webhooks/pipedrive?token={SECRET}" in page
+    assert "https://prospeccao.vercel.app/webhooks/pipedrive" in page and SECRET not in page
