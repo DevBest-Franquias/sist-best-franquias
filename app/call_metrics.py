@@ -1,0 +1,129 @@
+"""Métricas de ligação a partir do espelho do Pipedrive (sempre recalculadas dos dados brutos)."""
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from sqlalchemy import select
+
+from .models import PipedriveActivity, PipedriveUser, db
+from .pipedrive import brasilia_day_range_utc, to_brasilia
+
+NO_REASON = "Sem motivo no título"
+
+
+@dataclass
+class SdrRow:
+    owner_id: int | None
+    name: str
+    total: int = 0
+    answered: int = 0
+    talk_seconds: int = 0
+    days: set = field(default_factory=set)
+    last_call: object = None
+
+    @property
+    def rate(self) -> float:
+        return 100.0 * self.answered / self.total if self.total else 0.0
+
+    @property
+    def per_day(self) -> float:
+        return self.total / len(self.days) if self.days else 0.0
+
+
+@dataclass
+class CallStats:
+    start: date
+    end: date
+    total: int = 0
+    answered: int = 0
+    not_answered: int = 0
+    unclassified: int = 0
+    talk_seconds: int = 0
+    people: int = 0
+    by_sdr: list = field(default_factory=list)
+    by_day: list = field(default_factory=list)  # (dia, atendidas, não atendidas, sem classificação)
+    by_hour: list = field(default_factory=list)  # (hora, total, atendidas, taxa)
+    reasons: list = field(default_factory=list)  # (motivo, quantidade)
+
+    @property
+    def rate(self) -> float:
+        return 100.0 * self.answered / self.total if self.total else 0.0
+
+    @property
+    def avg_talk(self) -> int:
+        return round(self.talk_seconds / self.answered) if self.answered else 0
+
+    @property
+    def max_day(self) -> int:
+        return max((a + n + u for _, a, n, u in self.by_day), default=0)
+
+    @property
+    def best_hour(self):
+        """Faixa com melhor taxa de atendimento, ignorando horas com pouquíssimas ligações."""
+        candidates = [h for h in self.by_hour if h[1] >= 5]
+        return max(candidates, key=lambda h: (h[3], h[1]), default=None)
+
+
+def calls_query(start: date, end: date, owner_ids=None):
+    begin, finish = brasilia_day_range_utc(start, end)
+    query = (select(PipedriveActivity)
+             .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
+                    PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish)
+             .order_by(PipedriveActivity.occurred_at))
+    if owner_ids:
+        query = query.where(PipedriveActivity.owner_id.in_(owner_ids))
+    return query
+
+
+def owner_names() -> dict[int, str]:
+    return {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
+
+
+def call_stats(start: date, end: date, owner_ids=None) -> CallStats:
+    stats = CallStats(start=start, end=end)
+    names = owner_names()
+    sdrs: dict = {}
+    days = defaultdict(lambda: [0, 0, 0])
+    hours = defaultdict(lambda: [0, 0])
+    reasons = Counter()
+    people = set()
+
+    for call in db.session.scalars(calls_query(start, end, owner_ids)):
+        local = to_brasilia(call.occurred_at)
+        stats.total += 1
+        sdr = sdrs.get(call.owner_id)
+        if sdr is None:
+            sdr = sdrs[call.owner_id] = SdrRow(call.owner_id, names.get(call.owner_id, "Sem dono"))
+        sdr.total += 1
+        sdr.days.add(local.date())
+        sdr.last_call = local
+        hours[local.hour][0] += 1
+        if call.person_id:
+            people.add(call.person_id)
+        if call.result == "atendida":
+            stats.answered += 1
+            sdr.answered += 1
+            hours[local.hour][1] += 1
+            days[local.date()][0] += 1
+            seconds = call.duration_seconds or 0
+            stats.talk_seconds += seconds
+            sdr.talk_seconds += seconds
+        elif call.result == "nao_atendida":
+            stats.not_answered += 1
+            days[local.date()][1] += 1
+            reasons[call.reason or NO_REASON] += 1
+        else:
+            stats.unclassified += 1
+            days[local.date()][2] += 1
+
+    stats.people = len(people)
+    stats.by_sdr = sorted(sdrs.values(), key=lambda s: (-s.total, s.name))
+    day = start
+    while day <= end:
+        stats.by_day.append((day, *days.get(day, (0, 0, 0))))
+        day += timedelta(days=1)
+    stats.by_hour = [(h, total, ans, 100.0 * ans / total if total else 0.0)
+                     for h, (total, ans) in sorted(hours.items())]
+    stats.reasons = reasons.most_common(12)
+    return stats

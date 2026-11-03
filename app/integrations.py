@@ -1,0 +1,220 @@
+"""Integração com o Pipedrive: webhook, conferência diária e tela de configuração (admin)."""
+
+import hmac
+import os
+from datetime import timedelta
+
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+from sqlalchemy import func, select
+
+from .models import (
+    CALL_RESULTS,
+    CHANNELS,
+    CallTitleRule,
+    PipedriveActivity,
+    PipedriveActivityType,
+    PipedriveEvent,
+    PipedrivePerson,
+    db,
+    utcnow,
+)
+from .normalize import BRASILIA_OFFSET
+from .permissions import admin_required
+from .pipedrive import (
+    PipedriveAPIError,
+    api_token,
+    daily_sync,
+    ensure_defaults,
+    fetch_missing_persons,
+    handle_webhook,
+    import_activities,
+    import_users_and_types,
+    process_event,
+    reclassify_all,
+)
+
+bp = Blueprint("integrations", __name__)
+
+
+def webhook_secret() -> str:
+    return os.environ.get("PIPEDRIVE_WEBHOOK_SECRET", "").strip()
+
+
+def _same(a: str | None, b: str) -> bool:
+    return bool(a) and hmac.compare_digest(a.encode(), b.encode())
+
+
+# ------------------------------------------------------------------ webhook
+
+@bp.route("/webhooks/pipedrive", methods=["POST"])
+def pipedrive_webhook():
+    """Recebe as mensagens do Pipedrive. Segredo por ?token= ou autenticação HTTP básica."""
+    secret = webhook_secret()
+    if not secret:
+        return jsonify(ok=False, error="webhook não configurado"), 503
+    auth = request.authorization
+    if not (_same(request.args.get("token"), secret)
+            or (auth and (_same(auth.password, secret) or _same(auth.username, secret)))):
+        return jsonify(ok=False, error="não autorizado"), 401
+    event = handle_webhook(request.get_data() or b"")
+    # Sempre 200: o Pipedrive desliga webhooks que falham muito. O erro fica no log do evento.
+    return jsonify(ok=True, processed=event.processed)
+
+
+# --------------------------------------------------------- conferência diária
+
+@bp.route("/tarefas/pipedrive", methods=["GET", "POST"])
+def pipedrive_cron():
+    """Chamado pelo agendador da Vercel (Authorization: Bearer CRON_SECRET)."""
+    cron_secret = os.environ.get("CRON_SECRET", "").strip()
+    header = request.headers.get("Authorization", "")
+    allowed = cron_secret and _same(header.removeprefix("Bearer ").strip(), cron_secret)
+    if not allowed and not (current_user.is_authenticated and current_user.is_admin):
+        abort(401)
+    try:
+        result = daily_sync()
+    except PipedriveAPIError as exc:
+        return jsonify(ok=False, error=str(exc)), 502
+    return jsonify(ok=True, **result)
+
+
+# ------------------------------------------------------ tela de integração
+
+admin = Blueprint("integration_admin", __name__, url_prefix="/integracao")
+
+
+@admin.before_request
+@login_required
+@admin_required
+def require_admin():
+    """Configuração da integração: só administradores."""
+
+
+@admin.route("")
+def index():
+    ensure_defaults()
+    db.session.commit()
+    secret = webhook_secret()
+    webhook_url = url_for("integrations.pipedrive_webhook", token=secret, _external=True) if secret else None
+    last_event = PipedriveEvent.query.order_by(PipedriveEvent.received_at.desc()).first()
+    since = utcnow() - timedelta(days=1)
+    unmatched = db.session.execute(
+        select(PipedriveActivity.subject, func.count())
+        .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.result == "sem_classificacao")
+        .group_by(PipedriveActivity.subject).order_by(func.count().desc()).limit(15)
+    ).all()
+    type_counts = dict(db.session.execute(
+        select(PipedriveActivity.type, func.count()).group_by(PipedriveActivity.type)).all())
+    samples = db.session.execute(
+        select(PipedriveActivity.subject, PipedriveActivity.result, PipedriveActivity.reason, func.count())
+        .where(PipedriveActivity.channel == "ligacao")
+        .group_by(PipedriveActivity.subject, PipedriveActivity.result, PipedriveActivity.reason)
+        .order_by(func.count().desc()).limit(10)
+    ).all()
+    return render_template(
+        "integration.html",
+        webhook_url=webhook_url,
+        has_secret=bool(secret),
+        has_token=bool(api_token()),
+        has_cron=bool(os.environ.get("CRON_SECRET", "").strip()),
+        last_event=last_event,
+        events_24h=PipedriveEvent.query.filter(PipedriveEvent.received_at >= since).count(),
+        errors=PipedriveEvent.query.filter(PipedriveEvent.error.isnot(None))
+        .order_by(PipedriveEvent.received_at.desc()).limit(10).all(),
+        error_count=PipedriveEvent.query.filter(PipedriveEvent.error.isnot(None)).count(),
+        activity_count=PipedriveActivity.query.count(),
+        call_count=PipedriveActivity.query.filter_by(channel="ligacao").count(),
+        person_count=PipedrivePerson.query.count(),
+        missing_persons=db.session.query(PipedriveActivity.person_id)
+        .filter(PipedriveActivity.person_id.isnot(None),
+                PipedriveActivity.person_id.notin_(select(PipedrivePerson.id))).distinct().count(),
+        types=PipedriveActivityType.query.order_by(PipedriveActivityType.name).all(),
+        type_counts=type_counts,
+        rules=CallTitleRule.query.order_by(CallTitleRule.priority, CallTitleRule.id).all(),
+        unmatched=unmatched,
+        samples=samples,
+        call_results=CALL_RESULTS,
+        channels=CHANNELS,
+        offset_hours=int(BRASILIA_OFFSET.total_seconds() // 3600),
+    )
+
+
+@admin.route("/tipos", methods=["POST"])
+def save_types():
+    for activity_type in PipedriveActivityType.query.all():
+        value = request.form.get(f"channel_{activity_type.key}")
+        if value is not None:
+            activity_type.channel = value if value in CHANNELS else None
+    db.session.commit()
+    count = reclassify_all()
+    flash(f"Tipos salvos. {count} atividade(s) recalculadas.", "success")
+    return redirect(url_for("integration_admin.index"))
+
+
+@admin.route("/regras", methods=["POST"])
+def add_rule():
+    contains = " ".join(request.form.get("contains", "").split())[:120]
+    result = request.form.get("result", "")
+    if not contains or result not in CALL_RESULTS:
+        flash("Informe o texto do título e o resultado.", "error")
+        return redirect(url_for("integration_admin.index"))
+    priority = request.form.get("priority", type=int) or 30
+    db.session.add(CallTitleRule(contains=contains, result=result, priority=priority))
+    db.session.commit()
+    count = reclassify_all()
+    flash(f"Regra \"{contains}\" → {CALL_RESULTS[result]} criada. {count} atividade(s) recalculadas.", "success")
+    return redirect(url_for("integration_admin.index"))
+
+
+@admin.route("/regras/<int:rule_id>/excluir", methods=["POST"])
+def delete_rule(rule_id):
+    rule = db.session.get(CallTitleRule, rule_id) or abort(404)
+    db.session.delete(rule)
+    db.session.commit()
+    count = reclassify_all()
+    flash(f"Regra excluída. {count} atividade(s) recalculadas.", "success")
+    return redirect(url_for("integration_admin.index"))
+
+
+@admin.route("/importar", methods=["POST"])
+def import_history():
+    days = max(1, min(request.form.get("days", 30, type=int), 365))
+    start = request.form.get("start", 0, type=int)
+    today = (utcnow() + BRASILIA_OFFSET).date()
+    try:
+        if start == 0:
+            import_users_and_types()
+        result = import_activities(today - timedelta(days=days), today, start=start)
+    except PipedriveAPIError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("integration_admin.index"))
+    if result["next_start"]:
+        flash(f"{result['imported']} atividade(s) importadas. Ainda há mais: clique em \"Continuar importação\".",
+              "success")
+        return redirect(url_for("integration_admin.index", continuar=result["next_start"], dias=days))
+    flash(f"Histórico de {days} dias importado: {result['imported']} atividade(s). "
+          "Agora busque os telefones para ligar as atividades às bases.", "success")
+    return redirect(url_for("integration_admin.index"))
+
+
+@admin.route("/telefones", methods=["POST"])
+def fetch_phones():
+    try:
+        result = fetch_missing_persons()
+    except PipedriveAPIError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("integration_admin.index"))
+    message = f"{result['fetched']} pessoa(s) atualizadas."
+    if result["remaining"]:
+        message += f" Faltam {result['remaining']}: clique de novo para continuar."
+    flash(message, "success")
+    return redirect(url_for("integration_admin.index"))
+
+
+@admin.route("/reprocessar", methods=["POST"])
+def reprocess():
+    events = PipedriveEvent.query.filter(PipedriveEvent.processed.is_(False)).order_by(PipedriveEvent.id).limit(500).all()
+    fixed = sum(1 for event in events if process_event(event).processed)
+    flash(f"{fixed} de {len(events)} mensagem(ns) com erro foram reprocessadas com sucesso.", "success")
+    return redirect(url_for("integration_admin.index"))

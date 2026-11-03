@@ -163,3 +163,92 @@ class Activity(db.Model):
     phone = db.Column(db.String(11), index=True)
     email = db.Column(db.String(255), index=True)
     contact_date = db.Column(db.Date, nullable=False)
+    # Atividade espelhada do Pipedrive (vazia nas que vieram de planilha)
+    pd_activity_id = db.Column(db.Integer, index=True)
+
+
+# ---------------------------------------------------------------- Pipedrive
+# Espelho do que acontece no Pipedrive (recebido por webhook ou importado pela API).
+
+PIPEDRIVE_UPLOAD_PREFIX = "pipedrive:"  # file_hash dos "envios" automáticos do Pipedrive
+
+CALL_RESULTS = {
+    "atendida": "Atendida",
+    "nao_atendida": "Não atendida",
+    "sem_classificacao": "Sem classificação",
+}
+
+
+class PipedriveEvent(db.Model):
+    """Cada mensagem recebida do webhook, guardada crua (log, reprocessamento, auditoria)."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    uid = db.Column(db.String(80), unique=True, nullable=False)  # evita processar a mesma mensagem 2x
+    received_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+    entity = db.Column(db.String(40))
+    action = db.Column(db.String(20))
+    entity_id = db.Column(db.Integer)
+    payload = db.Column(db.Text, nullable=False)
+    processed = db.Column(db.Boolean, nullable=False, default=False)
+    error = db.Column(db.Text)
+
+
+class PipedriveUser(db.Model):
+    """Usuário do Pipedrive (o SDR dono da atividade)."""
+
+    id = db.Column(db.Integer, primary_key=True)  # id do Pipedrive
+    name = db.Column(db.String(255))
+    email = db.Column(db.String(255))
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+
+
+class PipedrivePerson(db.Model):
+    id = db.Column(db.Integer, primary_key=True)  # id do Pipedrive
+    name = db.Column(db.String(255))
+    phones = db.Column(db.Text)  # telefones tratados, separados por vírgula
+    emails = db.Column(db.Text)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+
+    @property
+    def phone_list(self) -> list[str]:
+        return [p for p in (self.phones or "").split(",") if p]
+
+    @property
+    def email_list(self) -> list[str]:
+        return [e for e in (self.emails or "").split(",") if e]
+
+
+class PipedriveActivityType(db.Model):
+    """Tipo de atividade do Pipedrive e o canal em que ele conta (ou "ignorar")."""
+
+    key = db.Column(db.String(80), primary_key=True)
+    name = db.Column(db.String(120))
+    channel = db.Column(db.String(20))  # ligacao | whatsapp | email | None (ignorar)
+
+
+class CallTitleRule(db.Model):
+    """Tradução do título da atividade (escrito pela API4COM) em resultado da ligação."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    contains = db.Column(db.String(120), nullable=False)  # texto procurado (sem diferenciar acento/maiúscula)
+    result = db.Column(db.String(20), nullable=False)  # chave de CALL_RESULTS
+    priority = db.Column(db.Integer, nullable=False, default=100)  # menor = testada antes
+
+
+class PipedriveActivity(db.Model):
+    id = db.Column(db.Integer, primary_key=True)  # id do Pipedrive
+    subject = db.Column(db.String(500))
+    type = db.Column(db.String(80), index=True)
+    owner_id = db.Column(db.Integer, index=True)  # PipedriveUser.id
+    person_id = db.Column(db.Integer, index=True)
+    deal_id = db.Column(db.Integer)
+    org_id = db.Column(db.Integer)
+    done = db.Column(db.Boolean, nullable=False, default=False)
+    occurred_at = db.Column(db.DateTime, index=True)  # UTC: quando a ligação aconteceu
+    duration_seconds = db.Column(db.Integer)
+    add_time = db.Column(db.DateTime)
+    update_time = db.Column(db.DateTime)
+    channel = db.Column(db.String(20), index=True)  # canal resolvido pelo tipo/título
+    result = db.Column(db.String(20), index=True)  # CALL_RESULTS (só para ligações)
+    reason = db.Column(db.String(200))  # motivo de não atendimento lido do título
+    synced_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)

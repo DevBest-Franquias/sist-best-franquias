@@ -1,0 +1,206 @@
+{% extends "layout.html" %}
+{% block title %}Integração Pipedrive{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="overline">Administração</span>
+    <h1>Integração com o Pipedrive</h1>
+    <p class="muted">Espelho das atividades do Pipedrive: recebidas por webhook e conferidas uma vez por dia.</p>
+  </div>
+  <div class="actions"><a class="btn" href="{{ url_for('calls.index') }}">{{ icon('phone', 16) }}Ver ligações</a></div>
+</div>
+
+<div class="stats">
+  <div class="stat {{ 'stat-ok' if has_secret else 'stat-warn' }}"><span>{{ 'Ligado' if has_secret else 'Falta' }}</span>webhook (segredo)</div>
+  <div class="stat {{ 'stat-ok' if has_token else 'stat-warn' }}"><span>{{ 'Ligada' if has_token else 'Falta' }}</span>chave da API</div>
+  <div class="stat"><span>{{ events_24h|num }}</span>mensagens nas últimas 24h</div>
+  <div class="stat"><span>{{ call_count|num }}</span>ligações espelhadas{% if activity_count != call_count %} · {{ activity_count|num }} atividades{% endif %}</div>
+  <div class="stat {{ 'stat-warn' if error_count }}"><span>{{ error_count|num }}</span>mensagens com erro</div>
+</div>
+<p class="hint">Última mensagem: {% if last_event %}{{ last_event.received_at|br_datetime }} ({{ last_event.entity or '?' }} · {{ last_event.action or '?' }}){% else %}nenhuma ainda{% endif %}.</p>
+
+<div class="card">
+  <h3>1. Ligar o webhook</h3>
+  {% if not has_secret or not has_token %}
+  <ol class="steps">
+    <li>Na <strong>Vercel → Settings → Environment Variables</strong>, crie:
+      {% if not has_secret %}<code>PIPEDRIVE_WEBHOOK_SECRET</code> (uma senha longa inventada por você){% endif %}
+      {% if not has_secret and not has_token %} e {% endif %}
+      {% if not has_token %}<code>PIPEDRIVE_API_TOKEN</code> (Pipedrive → Configurações pessoais → API){% endif %}.
+      Opcional: <code>CRON_SECRET</code> (outra senha) para a conferência diária automática.</li>
+    <li>Faça um novo deploy (Deployments → ⋯ → Redeploy) e volte a esta tela.</li>
+  </ol>
+  {% endif %}
+  {% if webhook_url %}
+  <p>Endereço do webhook (contém o segredo: não compartilhe):</p>
+  <div class="input-group copy-group">
+    <input id="webhook-url" value="{{ webhook_url }}" readonly>
+    <button class="btn btn-sm" type="button" data-copy="webhook-url">{{ icon('copy', 14) }}Copiar</button>
+  </div>
+  <ol class="steps">
+    <li>No Pipedrive: <strong>Configurações → Ferramentas e aplicativos → Webhooks → Criar novo webhook</strong>.</li>
+    <li>Webhook 1: ação do evento <strong>*</strong> (todas), objeto <strong>activity</strong>, URL acima.</li>
+    <li>Webhook 2: ação <strong>*</strong>, objeto <strong>person</strong>, mesma URL (traz os telefones para cruzar com as bases).</li>
+    <li>Pode deixar o usuário/senha HTTP em branco: o segredo já vai no endereço. Versão v1 ou v2 funcionam.</li>
+  </ol>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>2. Trazer o histórico</h3>
+  <p class="muted">Puxa pela API as atividades do período, para o painel já começar com dados. Pode repetir: nada é duplicado.</p>
+  <div class="inline-forms">
+    <form method="post" action="{{ url_for('integration_admin.import_history') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if request.args.get('continuar') %}
+      <input type="hidden" name="start" value="{{ request.args.get('continuar') }}">
+      <input type="hidden" name="days" value="{{ request.args.get('dias', 30) }}">
+      <button class="btn btn-primary" type="submit" {{ 'disabled' if not has_token }}>{{ icon('refresh', 16) }}Continuar importação</button>
+      {% else %}
+      <select name="days" aria-label="Período do histórico">
+        <option value="7">Últimos 7 dias</option>
+        <option value="30" selected>Últimos 30 dias</option>
+        <option value="60">Últimos 60 dias</option>
+        <option value="90">Últimos 90 dias</option>
+      </select>
+      <button class="btn btn-primary" type="submit" {{ 'disabled' if not has_token }}>{{ icon('download', 16) }}Importar histórico</button>
+      {% endif %}
+    </form>
+    <form method="post" action="{{ url_for('integration_admin.fetch_phones') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn" type="submit" {{ 'disabled' if not has_token or not missing_persons }}>{{ icon('phone', 16) }}Buscar telefones ({{ missing_persons|num }} pendentes)</button>
+    </form>
+  </div>
+  <p class="hint">Os telefones das pessoas ligam as ligações às suas bases ("% da base trabalhada"). {{ person_count|num }} pessoa(s) já conhecidas.
+    Depois de ligar o webhook, pare de subir planilhas de ligação em "Subir atividade", para não contar a mesma ligação duas vezes.</p>
+</div>
+
+<div class="card" id="titulos">
+  <h3>3. Como os títulos viram resultado</h3>
+  <p class="muted">A API4COM escreve no título se a ligação foi atendida e, se não, o motivo. A primeira regra (menor prioridade) que aparecer no título decide; o texto depois dela vira o motivo. Acentos e maiúsculas não importam.</p>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Se o título contém</th><th>Resultado</th><th class="num">Prioridade</th><th></th></tr></thead>
+    <tbody>
+      {% for rule in rules %}
+      <tr>
+        <td class="strong">"{{ rule.contains }}"</td>
+        <td>{{ call_results[rule.result] }}</td>
+        <td class="num">{{ rule.priority }}</td>
+        <td class="num">
+          <form method="post" action="{{ url_for('integration_admin.delete_rule', rule_id=rule.id) }}" onsubmit="return confirm('Excluir a regra &quot;{{ rule.contains }}&quot;?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="icon-btn icon-btn-danger" type="submit" aria-label="Excluir regra">{{ icon('trash-2', 14) }}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <form method="post" action="{{ url_for('integration_admin.add_rule') }}" class="rule-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input name="contains" id="rule-contains" placeholder="Ex.: caixa postal" maxlength="120" required aria-label="Texto do título">
+    <select name="result" aria-label="Resultado">
+      {% for key, label in call_results.items() if key != 'sem_classificacao' %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select>
+    <input name="priority" type="number" value="30" min="1" max="999" aria-label="Prioridade" title="Menor = testada antes">
+    <button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Adicionar regra</button>
+  </form>
+
+  {% if unmatched %}
+  <h4 class="subhead">Títulos de ligação ainda sem regra</h4>
+  <ul class="plain-list">
+    {% for subject, count in unmatched %}
+    <li><button type="button" class="link" data-fill-rule="{{ subject }}">"{{ subject or '(sem título)' }}"</button> <span class="muted">· {{ count|num }}</span></li>
+    {% endfor %}
+  </ul>
+  <p class="hint">Clique num título para usá-lo como base de uma regra.</p>
+  {% endif %}
+
+  {% if samples %}
+  <h4 class="subhead">Como os títulos mais comuns estão sendo lidos</h4>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Título</th><th>Resultado</th><th>Motivo</th><th class="num">Ligações</th></tr></thead>
+    <tbody>
+      {% for subject, result, reason, count in samples %}
+      <tr><td>{{ subject }}</td><td>{{ call_results.get(result, '—') }}</td><td>{{ reason or '—' }}</td><td class="num">{{ count|num }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>4. Tipos de atividade</h3>
+  <p class="muted">Em qual canal cada tipo de atividade do Pipedrive conta. Tipos "ignorar" não entram nas métricas (a não ser que o título seja de ligação da API4COM).</p>
+  {% if types %}
+  <form method="post" action="{{ url_for('integration_admin.save_types') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="table-wrap">
+    <table class="table compact">
+      <thead><tr><th>Tipo no Pipedrive</th><th class="num">Atividades</th><th>Conta como</th></tr></thead>
+      <tbody>
+        {% for t in types %}
+        <tr>
+          <td class="strong">{{ t.name }} <span class="muted">({{ t.key }})</span></td>
+          <td class="num">{{ type_counts.get(t.key, 0)|num }}</td>
+          <td>
+            <select name="channel_{{ t.key }}" aria-label="Canal de {{ t.name }}">
+              <option value="" {{ 'selected' if not t.channel }}>Ignorar</option>
+              {% for key, label in channels.items() %}<option value="{{ key }}" {{ 'selected' if t.channel == key }}>{{ label }}</option>{% endfor %}
+            </select>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <button class="btn btn-sm" type="submit">Salvar tipos</button>
+  </form>
+  {% else %}
+  <p class="muted">Os tipos aparecem aqui quando chegar a primeira atividade ou ao importar o histórico.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h3>5. Mensagens com erro</h3>
+    {% if error_count %}
+    <form method="post" action="{{ url_for('integration_admin.reprocess') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm" type="submit">{{ icon('refresh', 14) }}Reprocessar</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if errors %}
+  <ul class="plain-list">
+    {% for e in errors %}<li><span class="muted">{{ e.received_at|br_datetime }} · {{ e.entity or '?' }} {{ e.entity_id or '' }}</span> — {{ e.error }}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Nenhum erro. Toda mensagem recebida fica guardada como veio, para auditoria e reprocessamento.</p>
+  {% endif %}
+  <p class="hint">Horários: o Pipedrive manda em UTC; o sistema mostra no horário de Brasília (UTC{{ offset_hours }}).</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.addEventListener("click", (event) => {
+    const copy = event.target.closest("[data-copy]");
+    if (copy) {
+      const input = document.getElementById(copy.dataset.copy);
+      input.select();
+      navigator.clipboard && navigator.clipboard.writeText(input.value);
+      copy.lastChild.textContent = "Copiado";
+    }
+    const fill = event.target.closest("[data-fill-rule]");
+    if (fill) {
+      const field = document.getElementById("rule-contains");
+      field.value = fill.dataset.fillRule;
+      field.focus();
+    }
+  });
+</script>
+{% endblock %}

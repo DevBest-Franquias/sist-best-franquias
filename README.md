@@ -115,8 +115,28 @@ gunicorn -w 2 -b 0.0.0.0:8000 wsgi:app
 | `DATABASE_URL` | `sqlite:///instance/prospeccao.db` (obrigatória na Vercel) | `postgresql://...` usa o driver psycopg. |
 | `SESSION_COOKIE_SECURE` | `0` (`1` na Vercel) | Use `1` atrás de HTTPS. |
 | `MAX_UPLOAD_MB` | `30` (`4` na Vercel) | Tamanho máximo da planilha. |
+| `PIPEDRIVE_WEBHOOK_SECRET` | — | Segredo do webhook do Pipedrive (vai no endereço `?token=`). |
+| `PIPEDRIVE_API_TOKEN` | — | Chave da API do Pipedrive (histórico, telefones, conferência diária). |
+| `CRON_SECRET` | — | Autoriza a conferência diária agendada da Vercel. |
 
 Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pytest`.
+
+## Integração com o Pipedrive (espelho de atividades)
+
+O sistema espelha as atividades do Pipedrive, onde a extensão da API4COM registra cada ligação, e calcula as métricas na tela **Ligações**.
+
+- **Como chega:** webhook do Pipedrive (`/webhooks/pipedrive`), formatos v1 e v2. Cada mensagem é guardada crua (`pipedrive_event`) e aplicada no espelho (`pipedrive_activity`, `pipedrive_person`, `pipedrive_user`). Mensagem repetida não duplica; mensagem com erro fica registrada e pode ser reprocessada na tela **Integração**. O webhook sempre responde 200 (o Pipedrive desliga webhooks que falham muito).
+- **Resultado da ligação:** sai do **título** que a API4COM escreve ("… não atendida - Ocupado"). Regras editáveis em *Integração → Como os títulos viram resultado*: a primeira regra que aparecer no título decide e o texto depois dela vira o motivo. Títulos sem regra aparecem listados para criar a regra.
+- **Tipo de atividade → canal:** configurável (ligação, WhatsApp, e-mail ou ignorar). Só atividades **concluídas** contam.
+- **Bases:** com o telefone da pessoa (webhook de pessoa ou busca pela API), a ligação entra na base e conta no "% da base trabalhada". Depois de ligar o webhook, não suba mais planilhas de ligação, para não contar duas vezes.
+- **Histórico e conferência:** *Integração → Importar histórico* puxa os últimos dias pela API; uma tarefa diária da Vercel (`vercel.json` → `/tarefas/pipedrive`) reconcilia os últimos 3 dias e busca telefones que faltam.
+- **Tela Ligações:** ligações, atendidas, taxa, tempo falado, pessoas; por dia; por faixa horária (golden hours); motivos de não atendimento; por SDR (dono da atividade no Pipedrive); filtros de período e SDR; exportação CSV. Horários em Brasília (o Pipedrive manda em UTC).
+
+**Configurar (uma vez):**
+1. Vercel → Environment Variables: `PIPEDRIVE_WEBHOOK_SECRET` (senha inventada), `PIPEDRIVE_API_TOKEN` (Pipedrive → Configurações pessoais → API) e, opcional, `CRON_SECRET` (habilita a conferência diária). Redeploy.
+2. No sistema, *Integração*: copie o endereço do webhook.
+3. No Pipedrive, *Configurações → Ferramentas e aplicativos → Webhooks*: um webhook para **activity** e outro para **person**, ação `*`, com esse endereço.
+4. *Integração → Importar histórico* e depois *Buscar telefones*.
 
 ## Formato das planilhas
 
@@ -141,6 +161,9 @@ app/
   views.py         rotas das telas
   auth.py          login/logout e Minha conta
   users.py         tela de usuários (admin)
+  pipedrive.py     espelho do Pipedrive (webhook, títulos, API)
+  integrations.py  webhook, tarefa diária e tela Integração
+  calls.py         tela Ligações (+ call_metrics.py)
   permissions.py   regras de permissão
   templates/       HTML (Jinja)
   icons.py         ícones Lucide embutidos (SVG)

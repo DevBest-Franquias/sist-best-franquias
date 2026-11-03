@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 
 from .importers import clean_description, create_base, import_activities, import_contacts
 from .metrics import base_summaries, base_summary, contact_history, contacts_query, ddd_counts
-from .models import CHANNELS, UNDO_WINDOW, Activity, ActivityUpload, Base, BaseFile, Contact, db
+from .models import CHANNELS, PIPEDRIVE_UPLOAD_PREFIX, UNDO_WINDOW, Activity, ActivityUpload, Base, BaseFile, Contact, db
 from .normalize import (
     first_name_of,
     format_datetime_br,
@@ -343,7 +343,11 @@ def upload_activity():
 
 @bp.route("/atividades")
 def activity_uploads():
-    uploads = db.session.scalars(select(ActivityUpload).order_by(ActivityUpload.uploaded_at.desc())).all()
+    uploads = db.session.scalars(
+        select(ActivityUpload)
+        .where(~ActivityUpload.file_hash.startswith(PIPEDRIVE_UPLOAD_PREFIX))
+        .order_by(ActivityUpload.uploaded_at.desc())
+    ).all()
     return render_template("activity_uploads.html", uploads=uploads,
                            undo_hours=int(UNDO_WINDOW.total_seconds() // 3600))
 
@@ -351,6 +355,8 @@ def activity_uploads():
 @bp.route("/atividades/<int:upload_id>/excluir", methods=["POST"])
 def activity_upload_delete(upload_id):
     upload = db.session.get(ActivityUpload, upload_id) or abort(404)
+    if upload.file_hash.startswith(PIPEDRIVE_UPLOAD_PREFIX):
+        abort(404)  # atividades do Pipedrive são mantidas pelo espelho, não por envio
     if not upload.can_be_undone_by(current_user):
         hours = int(UNDO_WINDOW.total_seconds() // 3600)
         flash(f"Você pode desfazer só os seus envios, até {hours}h depois. "

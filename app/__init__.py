@@ -5,6 +5,7 @@ import click
 from flask import Flask, flash, redirect, request, url_for
 from flask_login import LoginManager, current_user
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
@@ -34,6 +35,18 @@ def load_user(session_id: str):
 
 # Repositório: public/static é servido pela CDN na Vercel e pelo Flask no resto.
 PUBLIC_STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "static")
+
+
+def format_duration(seconds) -> str:
+    """Segundos -> "1h 05min", "3min 20s" ou "45s"."""
+    seconds = int(seconds or 0)
+    hours, rest = divmod(seconds, 3600)
+    minutes, secs = divmod(rest, 60)
+    if hours:
+        return f"{hours}h {minutes:02d}min"
+    if minutes:
+        return f"{minutes}min {secs:02d}s" if secs else f"{minutes}min"
+    return f"{secs}s"
 
 
 def format_percent(value: float) -> str:
@@ -101,21 +114,34 @@ def create_app(config: dict | None = None) -> Flask:
             "connect_args": {"prepare_threshold": None, "connect_timeout": 15},
         })
 
+    if on_vercel or os.environ.get("BEHIND_PROXY") == "1":
+        # A Vercel recebe em HTTPS e repassa: sem isso, links externos (como o do webhook) sairiam com http://
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
     db.init_app(app)
     login_manager.init_app(app)
     csrf.init_app(app)
 
     from .auth import bp as auth_bp
+    from .calls import bp as calls_bp
+    from .integrations import admin as integration_admin_bp
+    from .integrations import bp as integrations_bp
     from .users import bp as users_bp
     from .views import bp as main_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
     app.register_blueprint(users_bp)
+    app.register_blueprint(calls_bp)
+    app.register_blueprint(integration_admin_bp)
+    app.register_blueprint(integrations_bp)
+    csrf.exempt(integrations_bp)  # webhook e agendador: chamados por fora, sem formulário
 
     app.jinja_env.filters["phone"] = format_phone
     app.jinja_env.filters["br_date"] = lambda d: d.strftime("%d/%m/%Y") if d else "—"
     app.jinja_env.filters["br_datetime"] = format_datetime_br
+    app.jinja_env.filters["duration"] = format_duration
+    app.jinja_env.filters["br_datetime_local"] = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else "—"
     app.jinja_env.filters["pct"] = format_percent
     app.jinja_env.filters["num"] = lambda v: f"{v:,}".replace(",", ".")
     app.jinja_env.globals["CHANNELS"] = CHANNELS
@@ -190,6 +216,7 @@ NEW_COLUMNS = [
     ("base", "description", "TEXT"),
     ("user", "email", "VARCHAR(255)"),
     ("user", "name", "VARCHAR(120)"),
+    ("activity", "pd_activity_id", "INTEGER"),
 ]
 
 

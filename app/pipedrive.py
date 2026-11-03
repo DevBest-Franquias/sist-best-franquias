@@ -1,0 +1,589 @@
+"""Espelho das atividades do Pipedrive.
+
+As mensagens chegam pelo webhook (formatos v1 e v2 do Pipedrive) ou pela API
+(importação de histórico e conferência diária). Tudo passa pelas mesmas funções
+de "upsert", então importar de novo nunca duplica.
+
+Regras:
+- A ligação é reconhecida pelo tipo da atividade (configurável) ou pelo título.
+- O resultado sai do título escrito pela API4COM ("... não atendida - Ocupado").
+- Só atividades concluídas (done) contam como contato realizado.
+- Com o telefone da pessoa, a atividade também entra nas bases (tabela Activity),
+  e passa a contar no "% da base trabalhada".
+"""
+
+import hashlib
+import json
+import os
+import re
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+
+from sqlalchemy import select
+
+from .models import (
+    CHANNELS,
+    PIPEDRIVE_UPLOAD_PREFIX,
+    Activity,
+    ActivityUpload,
+    CallTitleRule,
+    PipedriveActivity,
+    PipedriveActivityType,
+    PipedriveEvent,
+    PipedrivePerson,
+    PipedriveUser,
+    db,
+    utcnow,
+)
+from .normalize import BRASILIA_OFFSET, normalize_email, normalize_phone
+
+DEFAULT_TITLE_RULES = [
+    ("não atendida", "nao_atendida", 10),
+    ("atendida", "atendida", 50),
+]
+
+# --------------------------------------------------------------- conversões
+# O Pipedrive manda o mesmo campo de jeitos diferentes conforme a versão:
+# texto, número ou objeto {"value": ...}; ids como número ou texto.
+
+
+def _scalar(value):
+    if isinstance(value, dict):
+        return value.get("value", value.get("id"))
+    return value
+
+
+def _int(value):
+    value = _scalar(value)
+    if value in (None, "", False):
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _bool(value) -> bool:
+    value = _scalar(value)
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "yes", "sim")
+    return bool(value)
+
+
+def parse_datetime(value) -> datetime | None:
+    """'2026-11-03 14:31:22', '2026-11-03T14:31:22Z' ou com fuso -> UTC sem fuso."""
+    value = _scalar(value)
+    if not value or not isinstance(value, str):
+        return None
+    text = value.strip().replace("Z", "+00:00")
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
+
+
+def parse_duration(value) -> int | None:
+    """'00:05' (HH:MM), '00:05:30', 'PT5M30S' ou segundos -> segundos."""
+    value = _scalar(value)
+    if value in (None, ""):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    text = str(value).strip()
+    if text.isdigit():
+        return int(text)
+    match = re.fullmatch(r"(\d+):(\d{1,2})(?::(\d{1,2}))?", text)
+    if match:
+        hours, minutes, seconds = (int(g or 0) for g in match.groups())
+        return hours * 3600 + minutes * 60 + seconds
+    match = re.fullmatch(r"P(?:T)?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", text.upper())
+    if match and any(match.groups()):
+        hours, minutes, seconds = (int(g or 0) for g in match.groups())
+        return hours * 3600 + minutes * 60 + seconds
+    return None
+
+
+def _occurred_at(data: dict) -> datetime | None:
+    """Quando a ligação aconteceu (UTC): data/hora da atividade, ou quando foi concluída/criada."""
+    due_date = _scalar(data.get("due_date"))
+    due_time = _scalar(data.get("due_time"))
+    if due_date and due_time:
+        parsed = parse_datetime(f"{due_date} {str(due_time)[:8]}")
+        if parsed:
+            return parsed
+    for key in ("marked_as_done_time", "add_time"):
+        parsed = parse_datetime(data.get(key))
+        if parsed:
+            return parsed
+    if due_date:
+        return parse_datetime(f"{due_date} 00:00:00")
+    return None
+
+
+def to_brasilia(value: datetime | None) -> datetime | None:
+    return value + BRASILIA_OFFSET if value else None
+
+
+def brasilia_day_range_utc(start: date, end: date) -> tuple[datetime, datetime]:
+    """Dias no horário de Brasília -> intervalo [início, fim) em UTC."""
+    begin = datetime.combine(start, datetime.min.time()) - BRASILIA_OFFSET
+    finish = datetime.combine(end + timedelta(days=1), datetime.min.time()) - BRASILIA_OFFSET
+    return begin, finish
+
+
+def _fold(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text or "")
+    return "".join(ch for ch in text if not unicodedata.combining(ch)).lower()
+
+
+# ---------------------------------------------------------------- mensagens
+
+@dataclass
+class ParsedEvent:
+    version: str
+    action: str  # create | change | delete
+    entity: str
+    entity_id: int | None
+    data: dict | None
+    previous: dict | None
+    uid: str
+
+
+V1_ACTIONS = {"added": "create", "updated": "change", "deleted": "delete", "merged": "change"}
+
+
+def parse_event(payload: dict, raw: bytes) -> ParsedEvent:
+    meta = payload.get("meta") or {}
+    if "entity" in meta:  # webhooks v2
+        version = "v2"
+        entity = str(meta.get("entity") or "")
+        action = str(meta.get("action") or "")
+        data = payload.get("data")
+        previous = payload.get("previous")
+        entity_id = _int(meta.get("entity_id"))
+        uid = f"v2:{meta['id']}" if meta.get("id") else None
+    else:  # webhooks v1
+        version = "v1"
+        entity = str(meta.get("object") or "")
+        if not entity and isinstance(payload.get("event"), str) and "." in payload["event"]:
+            entity = payload["event"].split(".", 1)[1]
+        raw_action = str(meta.get("action") or "")
+        if not raw_action and isinstance(payload.get("event"), str):
+            raw_action = payload["event"].split(".", 1)[0]
+        action = V1_ACTIONS.get(raw_action, raw_action)
+        data = payload.get("current")
+        previous = payload.get("previous")
+        entity_id = _int(meta.get("id"))
+        uid = None
+    if entity_id is None:
+        entity_id = _int((data or {}).get("id")) or _int((previous or {}).get("id"))
+    if not uid:
+        # Reenvio da mesma mensagem tem o mesmo conteúdo: o hash identifica a repetição
+        uid = "sha256:" + hashlib.sha256(raw).hexdigest()
+    return ParsedEvent(version, action, entity.lower(), entity_id, data or None, previous or None, uid[:80])
+
+
+# ----------------------------------------------------------- classificação
+
+def ensure_defaults() -> None:
+    if not CallTitleRule.query.first():
+        for contains, result, priority in DEFAULT_TITLE_RULES:
+            db.session.add(CallTitleRule(contains=contains, result=result, priority=priority))
+
+
+def _rules() -> list[CallTitleRule]:
+    return CallTitleRule.query.order_by(CallTitleRule.priority, CallTitleRule.id).all()
+
+
+def classify_title(subject: str, rules) -> tuple[str | None, str | None]:
+    """(resultado, motivo) pelo título; (None, None) se nenhuma regra bate."""
+    folded = _fold(subject)
+    for rule in rules:
+        needle = _fold(rule.contains).strip()
+        if not needle:
+            continue
+        position = folded.find(needle)
+        if position < 0:
+            continue
+        reason = None
+        if rule.result == "nao_atendida":
+            # o motivo é o que vem depois do texto da regra: "Não atendida - Ocupado" -> "Ocupado"
+            tail = _original_tail(subject, position + len(needle))
+            tail = tail.strip(" -–—:|,.()[]").strip()
+            reason = (tail[:1].upper() + tail[1:])[:200] if tail else None
+        return rule.result, reason
+    return None, None
+
+
+def _original_tail(subject: str, folded_index: int) -> str:
+    """Pedaço do título original a partir de uma posição no título "dobrado" (sem acento)."""
+    count = 0
+    for index, ch in enumerate(subject):
+        if count >= folded_index:
+            return subject[index:]
+        count += len(_fold(ch))
+    return ""
+
+
+def _default_channel(type_key: str) -> str | None:
+    key = (type_key or "").lower()
+    if key == "call" or "liga" in key or "call" in key:
+        return "ligacao"
+    if "whats" in key:
+        return "whatsapp"
+    if "mail" in key:
+        return "email"
+    return None
+
+
+def _activity_type(key: str | None) -> PipedriveActivityType | None:
+    if not key:
+        return None
+    activity_type = db.session.get(PipedriveActivityType, key)
+    if activity_type is None:
+        activity_type = PipedriveActivityType(key=key, name=key, channel=_default_channel(key))
+        db.session.add(activity_type)
+        db.session.flush()
+    return activity_type
+
+
+def resolve(activity: PipedriveActivity, rules=None) -> None:
+    """Define canal, resultado e motivo da atividade a partir do tipo e do título."""
+    rules = _rules() if rules is None else rules
+    activity_type = _activity_type(activity.type)
+    channel = activity_type.channel if activity_type else None
+    result, reason = classify_title(activity.subject or "", rules)
+    if channel is None and result is not None:
+        channel = "ligacao"  # tipo não mapeado, mas o título é de ligação da API4COM
+    activity.channel = channel
+    if channel == "ligacao":
+        activity.result = result or "sem_classificacao"
+        activity.reason = reason
+    else:
+        activity.result = None
+        activity.reason = None
+
+
+def reclassify_all() -> int:
+    """Reaplica tipos e regras em todo o espelho (depois que o admin muda uma regra)."""
+    rules = _rules()
+    count = 0
+    for activity in PipedriveActivity.query.all():
+        resolve(activity, rules)
+        sync_base_activity(activity)
+        count += 1
+    db.session.commit()
+    return count
+
+
+# ------------------------------------------------------------------ upserts
+
+def upsert_user(data: dict) -> None:
+    user_id = _int(data.get("id"))
+    if not user_id:
+        return
+    user = db.session.get(PipedriveUser, user_id) or PipedriveUser(id=user_id)
+    user.name = (_scalar(data.get("name")) or user.name or "")[:255] or None
+    user.email = (_scalar(data.get("email")) or user.email or "")[:255] or None
+    db.session.add(user)
+
+
+def _remember_owner(owner_id: int | None, name) -> None:
+    name = _scalar(name)
+    if owner_id and name:
+        user = db.session.get(PipedriveUser, owner_id) or PipedriveUser(id=owner_id)
+        user.name = str(name)[:255]
+        db.session.add(user)
+
+
+def _values(raw) -> list[str]:
+    """Telefones/e-mails do Pipedrive: lista de {value}, lista de textos ou texto."""
+    if raw is None:
+        return []
+    if isinstance(raw, (str, int)):
+        raw = [raw]
+    values = []
+    for item in raw:
+        value = _scalar(item) if isinstance(item, dict) else item
+        if value not in (None, ""):
+            values.append(str(value))
+    return values
+
+
+def upsert_person(data: dict) -> PipedrivePerson | None:
+    person_id = _int(data.get("id"))
+    if not person_id:
+        return None
+    phones = []
+    for raw in _values(data.get("phones", data.get("phone"))):
+        phone = normalize_phone(raw)
+        if phone and phone not in phones:
+            phones.append(phone)
+    emails = []
+    for raw in _values(data.get("emails", data.get("email"))):
+        email = normalize_email(raw)
+        if email and email not in emails:
+            emails.append(email)
+    person = db.session.get(PipedrivePerson, person_id) or PipedrivePerson(id=person_id)
+    person.name = (_scalar(data.get("name")) or person.name or "")[:255] or None
+    person.phones = ",".join(phones)
+    person.emails = ",".join(emails)
+    db.session.add(person)
+    db.session.flush()
+    for activity in PipedriveActivity.query.filter_by(person_id=person_id):
+        sync_base_activity(activity)
+    return person
+
+
+def upsert_activity(data: dict, rules=None) -> PipedriveActivity | None:
+    activity_id = _int(data.get("id"))
+    if not activity_id:
+        return None
+    activity = db.session.get(PipedriveActivity, activity_id) or PipedriveActivity(id=activity_id)
+    activity.subject = (_scalar(data.get("subject")) or "")[:500]
+    activity.type = (_scalar(data.get("type")) or None)
+    activity.owner_id = _int(data.get("owner_id")) or _int(data.get("user_id")) or _int(data.get("assigned_to_user_id"))
+    activity.person_id = _int(data.get("person_id"))
+    activity.deal_id = _int(data.get("deal_id"))
+    activity.org_id = _int(data.get("org_id"))
+    activity.done = _bool(data.get("done"))
+    activity.occurred_at = _occurred_at(data)
+    activity.duration_seconds = parse_duration(data.get("duration"))
+    activity.add_time = parse_datetime(data.get("add_time"))
+    activity.update_time = parse_datetime(data.get("update_time"))
+    _remember_owner(activity.owner_id, data.get("owner_name") or data.get("user_name"))
+    if activity.type:
+        activity_type = _activity_type(activity.type)
+        type_name = _scalar(data.get("type_name"))
+        if type_name and activity_type.name == activity_type.key:
+            activity_type.name = str(type_name)[:120]
+    resolve(activity, rules)
+    db.session.add(activity)
+    db.session.flush()
+    sync_base_activity(activity)
+    return activity
+
+
+def delete_activity(activity_id: int | None) -> None:
+    if not activity_id:
+        return
+    Activity.query.filter_by(pd_activity_id=activity_id).delete()
+    activity = db.session.get(PipedriveActivity, activity_id)
+    if activity:
+        db.session.delete(activity)
+
+
+# ------------------------------------------------------ ligação com as bases
+
+def _pipedrive_upload(channel: str) -> ActivityUpload:
+    file_hash = f"{PIPEDRIVE_UPLOAD_PREFIX}{channel}"
+    upload = ActivityUpload.query.filter_by(file_hash=file_hash).first()
+    if upload is None:
+        upload = ActivityUpload(channel=channel, filename="Pipedrive (automático)", file_hash=file_hash)
+        db.session.add(upload)
+        db.session.flush()
+    return upload
+
+
+def sync_base_activity(activity: PipedriveActivity) -> None:
+    """Mantém a cópia da atividade na tabela das bases (cruzada pelo telefone/e-mail)."""
+    Activity.query.filter_by(pd_activity_id=activity.id).delete()
+    if not activity.done or activity.channel not in CHANNELS or not activity.person_id or not activity.occurred_at:
+        return
+    person = db.session.get(PipedrivePerson, activity.person_id)
+    if person is None:
+        return
+    phone = (person.phone_list or [None])[0]
+    email = (person.email_list or [None])[0]
+    if not phone and not email:
+        return
+    db.session.add(Activity(
+        upload_id=_pipedrive_upload(activity.channel).id,
+        channel=activity.channel,
+        phone=phone,
+        email=None if phone else email,
+        contact_date=to_brasilia(activity.occurred_at).date(),
+        pd_activity_id=activity.id,
+    ))
+
+
+# ------------------------------------------------------------------ webhook
+
+def handle_webhook(raw: bytes) -> PipedriveEvent:
+    """Guarda a mensagem crua e aplica no espelho. Erros ficam registrados no evento."""
+    try:
+        payload = json.loads(raw.decode("utf-8") or "{}")
+        if not isinstance(payload, dict):
+            raise ValueError("mensagem não é um objeto JSON")
+        parsed = parse_event(payload, raw)
+    except (ValueError, UnicodeDecodeError) as exc:
+        event = PipedriveEvent(uid="sha256:" + hashlib.sha256(raw).hexdigest(),
+                               payload=raw.decode("utf-8", "replace")[:100000], error=f"Mensagem inválida: {exc}")
+        existing = PipedriveEvent.query.filter_by(uid=event.uid).first()
+        if existing:
+            return existing
+        db.session.add(event)
+        db.session.commit()
+        return event
+
+    existing = PipedriveEvent.query.filter_by(uid=parsed.uid).first()
+    if existing and existing.processed:
+        return existing  # mensagem repetida: já aplicada
+    event = existing or PipedriveEvent(uid=parsed.uid, payload=raw.decode("utf-8", "replace"))
+    event.entity, event.action, event.entity_id = parsed.entity, parsed.action, parsed.entity_id
+    db.session.add(event)
+    db.session.commit()
+    return process_event(event, parsed)
+
+
+def process_event(event: PipedriveEvent, parsed: ParsedEvent | None = None) -> PipedriveEvent:
+    try:
+        if parsed is None:
+            parsed = parse_event(json.loads(event.payload), event.payload.encode("utf-8"))
+        ensure_defaults()
+        if parsed.entity == "activity":
+            if parsed.action == "delete":
+                delete_activity(parsed.entity_id)
+            elif parsed.data:
+                activity = upsert_activity(parsed.data)
+                if activity and activity.person_id and not db.session.get(PipedrivePerson, activity.person_id):
+                    fetch_person(activity.person_id)
+        elif parsed.entity == "person":
+            if parsed.action == "delete":
+                person = db.session.get(PipedrivePerson, parsed.entity_id)
+                if person:
+                    db.session.delete(person)
+                    for activity in PipedriveActivity.query.filter_by(person_id=parsed.entity_id):
+                        Activity.query.filter_by(pd_activity_id=activity.id).delete()
+            elif parsed.data:
+                upsert_person(parsed.data)
+        elif parsed.entity == "user" and parsed.data:
+            upsert_user(parsed.data)
+        event.processed = True
+        event.error = None
+        db.session.commit()
+    except Exception as exc:  # o webhook nunca pode derrubar: registra e segue
+        db.session.rollback()
+        event = db.session.get(PipedriveEvent, event.id)
+        event.processed = False
+        event.error = f"{type(exc).__name__}: {exc}"[:2000]
+        db.session.commit()
+    return event
+
+
+# ---------------------------------------------------------------------- API
+
+class PipedriveAPIError(RuntimeError):
+    pass
+
+
+def api_token() -> str:
+    return os.environ.get("PIPEDRIVE_API_TOKEN", "").strip()
+
+
+def _api_get(path: str, params: dict | None = None, timeout: int = 15):
+    token = api_token()
+    if not token:
+        raise PipedriveAPIError("Chave da API do Pipedrive não configurada (PIPEDRIVE_API_TOKEN).")
+    base = os.environ.get("PIPEDRIVE_API_URL", "https://api.pipedrive.com/v1").rstrip("/")
+    query = urllib.parse.urlencode({**(params or {}), "api_token": token})
+    request = urllib.request.Request(f"{base}{path}?{query}", headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise PipedriveAPIError(f"Pipedrive respondeu {exc.code} em {path}") from None
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise PipedriveAPIError(f"Falha ao falar com o Pipedrive ({path}): {exc}") from None
+    if not body.get("success", True):
+        raise PipedriveAPIError(f"Pipedrive recusou {path}: {body.get('error') or body}")
+    return body
+
+
+def fetch_person(person_id: int) -> PipedrivePerson | None:
+    if not api_token():
+        return None
+    try:
+        body = _api_get(f"/persons/{int(person_id)}", timeout=8)
+    except PipedriveAPIError:
+        return None
+    return upsert_person(body.get("data") or {}) if body.get("data") else None
+
+
+def import_users_and_types() -> None:
+    for user in _api_get("/users").get("data") or []:
+        upsert_user(user)
+    for item in _api_get("/activityTypes").get("data") or []:
+        key = _scalar(item.get("key_string"))
+        if not key:
+            continue
+        activity_type = db.session.get(PipedriveActivityType, key)
+        if activity_type is None:
+            activity_type = PipedriveActivityType(key=key, channel=_default_channel(key))
+            db.session.add(activity_type)
+        activity_type.name = (_scalar(item.get("name")) or key)[:120]
+    db.session.commit()
+
+
+def import_activities(start_date: date, end_date: date, start: int = 0, budget_seconds: float = 40) -> dict:
+    """Importa as atividades do período pela API, em páginas. Para no orçamento de tempo
+    e devolve onde parou (next_start) para continuar; repetir nunca duplica."""
+    deadline = time.monotonic() + budget_seconds
+    ensure_defaults()
+    rules = _rules()
+    imported = 0
+    next_start = start
+    while True:
+        body = _api_get("/activities", {
+            "user_id": 0, "start_date": start_date.isoformat(), "end_date": end_date.isoformat(),
+            "start": next_start, "limit": 500,
+        })
+        for data in body.get("data") or []:
+            upsert_activity(data, rules)
+            imported += 1
+        db.session.commit()
+        pagination = (body.get("additional_data") or {}).get("pagination") or {}
+        if not pagination.get("more_items_in_collection"):
+            return {"imported": imported, "next_start": None}
+        next_start = pagination.get("next_start") or next_start + 500
+        if time.monotonic() > deadline:
+            return {"imported": imported, "next_start": next_start}
+
+
+def fetch_missing_persons(limit: int = 150, budget_seconds: float = 40) -> dict:
+    """Busca na API o telefone das pessoas que aparecem nas atividades e ainda não conhecemos."""
+    deadline = time.monotonic() + budget_seconds
+    known = select(PipedrivePerson.id)
+    missing = [pid for (pid,) in db.session.query(PipedriveActivity.person_id)
+               .filter(PipedriveActivity.person_id.isnot(None), PipedriveActivity.person_id.notin_(known))
+               .distinct().limit(limit)]
+    fetched = 0
+    for person_id in missing:
+        if time.monotonic() > deadline:
+            break
+        body = _api_get(f"/persons/{person_id}", timeout=8)
+        if body.get("data"):
+            upsert_person(body["data"])
+            fetched += 1
+        db.session.commit()
+    remaining = (db.session.query(PipedriveActivity.person_id)
+                 .filter(PipedriveActivity.person_id.isnot(None), PipedriveActivity.person_id.notin_(known))
+                 .distinct().count())
+    return {"fetched": fetched, "remaining": remaining}
+
+
+def daily_sync() -> dict:
+    """Conferência diária: atividades dos últimos 3 dias + telefones que faltam."""
+    import_users_and_types()
+    today = (utcnow() + BRASILIA_OFFSET).date()
+    result = import_activities(today - timedelta(days=3), today, budget_seconds=30)
+    persons = fetch_missing_persons(budget_seconds=20)
+    return {**result, **persons}

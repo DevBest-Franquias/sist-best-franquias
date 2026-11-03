@@ -1,0 +1,153 @@
+{% extends "layout.html" %}
+{% block title %}Ligações{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="overline">Espelho do Pipedrive</span>
+    <h1>Ligações</h1>
+    <p class="muted">{{ start|br_date }}{% if end != start %} a {{ end|br_date }}{% endif %} · atualizado a cada atividade registrada no Pipedrive.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('calls.export', **request.args.to_dict(flat=False)) }}">{{ icon('download', 16) }}Exportar CSV</a>
+  </div>
+</div>
+
+<form class="filters calls-filters" method="get" data-calls-filter>
+  <div class="channel-picker period-picker">
+    {% for key, label in periods %}
+    <label class="channel-option"><input type="radio" name="periodo" value="{{ key }}" {{ 'checked' if period == key }}><span>{{ label }}</span></label>
+    {% endfor %}
+    <label class="channel-option"><input type="radio" name="periodo" value="custom" {{ 'checked' if period == 'custom' }}><span>Período</span></label>
+  </div>
+  <span class="custom-range" {% if period != 'custom' %}hidden{% endif %}>
+    <input type="date" name="de" value="{{ start.isoformat() }}" aria-label="De">
+    <input type="date" name="ate" value="{{ end.isoformat() }}" aria-label="Até">
+  </span>
+  {% if sdr_options %}
+  <details class="multiselect">
+    <summary class="multiselect-toggle">
+      <span>{% if owners %}{{ sdr_options|selectattr('id', 'in', owners)|map(attribute='name')|join(', ') }}{% else %}Todos os SDRs{% endif %}</span>
+      {{ icon('chevron-right', 14) }}
+    </summary>
+    <div class="multiselect-menu">
+      {% for u in sdr_options %}
+      <label class="multiselect-option"><input type="checkbox" name="sdr" value="{{ u.id }}" {{ 'checked' if u.id in owners }}><span>{{ u.name or ('Usuário ' ~ u.id) }}</span></label>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+</form>
+
+{% if not has_data %}
+<div class="card empty">
+  {{ icon('phone', 40) }}
+  <h2>Nenhuma ligação recebida ainda</h2>
+  <p>As ligações aparecem aqui assim que o webhook do Pipedrive estiver ligado ou o histórico for importado.</p>
+  {% if current_user.is_admin %}<a class="btn btn-primary" href="{{ url_for('integration_admin.index') }}">{{ icon('plug', 16) }}Configurar integração</a>{% endif %}
+</div>
+{% else %}
+
+<div class="stats calls-stats">
+  <div class="stat stat-brand"><span>{{ stats.total|num }}</span>ligações</div>
+  <div class="stat"><span>{{ stats.answered|num }}</span>atendidas · {{ stats.rate|pct }}</div>
+  <div class="stat"><span>{{ stats.not_answered|num }}</span>não atendidas</div>
+  <div class="stat"><span>{{ stats.talk_seconds|duration }}</span>falando · média {{ stats.avg_talk|duration }}</div>
+  <div class="stat"><span>{{ stats.people|num }}</span>pessoas diferentes</div>
+</div>
+{% if stats.unclassified %}
+<p class="hint calls-warning">{{ icon('activity', 14) }} {{ stats.unclassified|num }} ligação(ões) com título que o sistema ainda não sabe traduzir.{% if current_user.is_admin %} <a href="{{ url_for('integration_admin.index') }}#titulos">Criar regra</a>.{% endif %}</p>
+{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <h3>Ligações por dia</h3>
+    <span class="chart-legend">
+      <span><i class="swatch swatch-answered"></i>Atendidas</span>
+      <span><i class="swatch swatch-missed"></i>Não atendidas</span>
+      {% if stats.unclassified %}<span><i class="swatch swatch-unknown"></i>Sem classificação</span>{% endif %}
+    </span>
+  </div>
+  {% set top = stats.max_day or 1 %}
+  <div class="day-chart" style="--days: {{ stats.by_day|length }}">
+    <span class="axis-max">{{ top|num }}</span>
+    {% for day, a, n, u in stats.by_day %}
+    {% set total = a + n + u %}
+    <div class="day-col" data-tip="{{ day|br_date }}: {{ total|num }} ligação(ões) · {{ a|num }} atendida(s){% if total %} ({{ (100.0 * a / total)|pct }}){% endif %}">
+      <div class="day-bar" style="height: {{ (100.0 * total / top)|round(1) }}%">
+        {% if u %}<span class="seg seg-unknown" style="flex-grow: {{ u }}"></span>{% endif %}
+        {% if n %}<span class="seg seg-missed" style="flex-grow: {{ n }}"></span>{% endif %}
+        {% if a %}<span class="seg seg-answered" style="flex-grow: {{ a }}"></span>{% endif %}
+      </div>
+      {% if stats.by_day|length <= 31 or loop.index0 % 7 == 0 %}<span class="day-label">{{ day.strftime('%d/%m') }}</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="calls-grid">
+  <div class="card">
+    <div class="card-head">
+      <h3>Golden hours · atendimento por horário</h3>
+    </div>
+    {% set best = stats.best_hour %}
+    {% if best %}<p class="muted chart-sub">Melhor faixa: <strong>{{ '%02d'|format(best[0]) }}h</strong>, com {{ best[3]|pct }} de atendimento em {{ best[1]|num }} ligações.</p>{% endif %}
+    {% set top_rate = ((stats.by_hour|map(attribute=3)|max if stats.by_hour else 0) / 10)|round(0, 'ceil') * 10 or 10 %}
+    <div class="hour-chart">
+      {% for hour, total, answered, rate in stats.by_hour %}
+      <div class="hour-col {{ 'is-best' if best and hour == best[0] }}" data-tip="{{ '%02d'|format(hour) }}h: {{ answered|num }} de {{ total|num }} atendidas ({{ rate|pct }})">
+        <span class="hour-value">{{ rate|pct }}</span>
+        <div class="hour-track"><div class="hour-bar" style="height: {{ (100.0 * rate / top_rate)|round(1) }}%"></div></div>
+        <span class="hour-label">{{ '%02d'|format(hour) }}h</span>
+        <span class="hour-n">{{ total|num }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="hint">Barra = taxa de atendimento na hora (horário de Brasília); o topo do gráfico é {{ top_rate|int }}%. Número embaixo = ligações feitas. Horas com menos de 5 ligações não concorrem a melhor faixa.</p>
+  </div>
+
+  <div class="card">
+    <h3>Motivos de não atendimento</h3>
+    {% if stats.reasons %}
+    {% set top_reason = stats.reasons[0][1] %}
+    <ul class="rank-list">
+      {% for reason, count in stats.reasons %}
+      <li data-tip="{{ reason }}: {{ count|num }} ({{ (100.0 * count / stats.not_answered)|pct }} das não atendidas)">
+        <span class="rank-label">{{ reason }}</span>
+        <span class="rank-track"><span class="rank-bar" style="width: {{ (100.0 * count / top_reason)|round(1) }}%"></span></span>
+        <span class="rank-value">{{ count|num }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">Nenhuma ligação não atendida no período.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h3>Por SDR</h3>
+  <div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>SDR</th><th class="num">Ligações</th><th class="num">Média por dia</th><th class="num">Atendidas</th><th>Taxa de atendimento</th><th class="num">Tempo falado</th><th>Última ligação</th></tr></thead>
+    <tbody>
+      {% for s in stats.by_sdr %}
+      <tr>
+        <td class="strong">{{ s.name }}</td>
+        <td class="num">{{ s.total|num }}</td>
+        <td class="num">{{ '%.0f'|format(s.per_day) }}</td>
+        <td class="num">{{ s.answered|num }}</td>
+        <td><span class="meter-row"><span class="meter"><span style="width: {{ s.rate|round(1) }}%"></span></span>{{ s.rate|pct }}</span></td>
+        <td class="num">{{ s.talk_seconds|duration }}</td>
+        <td class="nowrap">{{ s.last_call|br_datetime_local }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">Nenhuma ligação no período.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+<div class="chart-tooltip" role="tooltip" hidden></div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script>{% endblock %}
