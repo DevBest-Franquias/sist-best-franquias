@@ -587,3 +587,52 @@ def daily_sync() -> dict:
     result = import_activities(today - timedelta(days=3), today, budget_seconds=30)
     persons = fetch_missing_persons(budget_seconds=20)
     return {**result, **persons}
+
+
+# --------------------------------------------------------- desfazer espelho
+
+def _delete_activities(ids: list[int]) -> None:
+    for i in range(0, len(ids), 500):  # em blocos, para não estourar o limite de parâmetros
+        chunk = ids[i:i + 500]
+        Activity.query.filter(Activity.pd_activity_id.in_(chunk)).delete(synchronize_session=False)
+        PipedriveActivity.query.filter(PipedriveActivity.id.in_(chunk)).delete(synchronize_session=False)
+
+
+def clear_period(start: date, end: date) -> int:
+    """Apaga do espelho (e das bases) as atividades do período, no horário de Brasília.
+    Não mexe no Pipedrive; reimportar o período traz tudo de volta."""
+    begin, finish = brasilia_day_range_utc(start, end)
+    ids = [i for (i,) in db.session.query(PipedriveActivity.id)
+           .filter(PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish)]
+    _delete_activities(ids)
+    db.session.commit()
+    return len(ids)
+
+
+def clear_all(clear_log: bool = False) -> dict:
+    """Apaga todo o espelho: atividades, pessoas e usuários do Pipedrive (e a contagem nas bases).
+    Regras de título e tipos de atividade ficam, porque são configuração."""
+    counts = {
+        "activities": PipedriveActivity.query.count(),
+        "persons": PipedrivePerson.query.count(),
+        "events": PipedriveEvent.query.count() if clear_log else 0,
+    }
+    Activity.query.filter(Activity.pd_activity_id.isnot(None)).delete(synchronize_session=False)
+    uploads = ActivityUpload.query.filter(ActivityUpload.file_hash.startswith(PIPEDRIVE_UPLOAD_PREFIX))
+    for upload in uploads:
+        Activity.query.filter_by(upload_id=upload.id).delete(synchronize_session=False)
+        db.session.delete(upload)
+    PipedriveActivity.query.delete(synchronize_session=False)
+    PipedrivePerson.query.delete(synchronize_session=False)
+    PipedriveUser.query.delete(synchronize_session=False)
+    if clear_log:
+        PipedriveEvent.query.delete(synchronize_session=False)
+    db.session.commit()
+    return counts
+
+
+def mirror_range() -> tuple[datetime | None, datetime | None]:
+    """Primeira e última atividade espelhada (horário de Brasília)."""
+    first, last = db.session.query(db.func.min(PipedriveActivity.occurred_at),
+                                   db.func.max(PipedriveActivity.occurred_at)).one()
+    return to_brasilia(first), to_brasilia(last)

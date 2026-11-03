@@ -726,3 +726,10 @@ label textarea { display: block; margin-top: var(--space-2); font-weight: var(--
 .plain-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .calls-stats .stat span { font-size: 26px; white-space: nowrap; }
 .btn:disabled, .btn[disabled] { opacity: .45; cursor: not-allowed; box-shadow: none; transform: none; }
+
+.undo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
+.undo-grid form { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; padding: var(--space-5);
+  border-radius: var(--radius-m); background: var(--danger-soft); margin: 0; }
+.undo-grid form input:not([type=checkbox]) { width: 100%; }
+.undo-grid .input-group { width: 100%; margin-top: 0; }
+.undo-grid label.check { margin: 0; }

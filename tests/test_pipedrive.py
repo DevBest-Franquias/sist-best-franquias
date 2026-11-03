@@ -287,3 +287,46 @@ def test_webhook_url_uses_https_on_vercel(monkeypatch, tmp_path):
     client.post("/login", data={"username": "a@x.com", "password": "senha123"}, headers=headers)
     page = client.get("/integracao", headers=headers).get_data(as_text=True)
     assert "https://prospeccao.vercel.app/webhooks/pipedrive" in page and SECRET not in page
+
+
+def test_undo_sync_by_period_and_all(app, client):
+    client.post("/bases/nova", data={"name": "Base A", "file": (io.BytesIO(xlsx([
+        ["Nome", "Telefone"], ["Lead Teste", "11987654321"]])), "b.xlsx")}, content_type="multipart/form-data")
+    hook = app.test_client()
+    post(hook, v1_person())
+    post(hook, v1_activity(101, due_date="2026-11-03"))
+    post(hook, v1_activity(102, due_date="2026-10-15"))
+    post(hook, v1_activity(103, due_date="2026-09-01"))
+    page = client.get("/integracao").get_data(as_text=True)
+    assert "Período espelhado" in page and "Desfazer sincronização" in page
+
+    # sem confirmação, nada acontece
+    client.post("/integracao/limpar", data={"mode": "periodo", "de": "2026-10-01", "ate": "2026-11-03", "confirm": ""})
+    with app.app_context():
+        assert PipedriveActivity.query.count() == 3
+
+    client.post("/integracao/limpar", data={"mode": "periodo", "de": "2026-10-01", "ate": "2026-11-03", "confirm": "apagar"})
+    with app.app_context():
+        assert [a.id for a in PipedriveActivity.query] == [103]
+        assert Activity.query.filter(Activity.pd_activity_id.isnot(None)).count() == 1
+        assert PipedrivePerson.query.count() == 1  # pessoas ficam ao apagar um período
+
+    client.post("/integracao/regras", data={"contains": "sem sucesso", "result": "nao_atendida"})
+    client.post("/integracao/limpar", data={"mode": "tudo", "confirm": "APAGAR", "clear_log": "1"})
+    with app.app_context():
+        assert PipedriveActivity.query.count() == 0 and PipedrivePerson.query.count() == 0
+        assert PipedriveEvent.query.count() == 0
+        assert Activity.query.filter(Activity.pd_activity_id.isnot(None)).count() == 0
+        assert ActivityUpload.query.filter(ActivityUpload.file_hash.like("pipedrive:%")).count() == 0
+        assert CallTitleRule.query.filter_by(contains="sem sucesso").count() == 1  # configuração fica
+        from app.metrics import base_summary
+        assert base_summary(Base.query.one().id).worked["ligacao"] == 0
+
+    # o webhook continua funcionando depois de apagar
+    post(hook, v1_activity(104))
+    with app.app_context():
+        assert PipedriveActivity.query.count() == 1
+    # usuário comum não pode
+    login(app, "comum").post("/integracao/limpar", data={"mode": "tudo", "confirm": "APAGAR"})
+    with app.app_context():
+        assert PipedriveActivity.query.count() == 1

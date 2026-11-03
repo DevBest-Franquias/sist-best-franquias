@@ -2,7 +2,7 @@
 
 import hmac
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -24,12 +24,15 @@ from .permissions import admin_required
 from .pipedrive import (
     PipedriveAPIError,
     api_token,
+    clear_all,
+    clear_period,
     daily_sync,
     ensure_defaults,
     fetch_missing_persons,
     handle_webhook,
     import_activities,
     import_users_and_types,
+    mirror_range,
     process_event,
     reclassify_all,
 )
@@ -139,6 +142,9 @@ def index():
         call_results=CALL_RESULTS,
         channels=CHANNELS,
         offset_hours=int(BRASILIA_OFFSET.total_seconds() // 3600),
+        mirror_first=mirror_range()[0],
+        mirror_last=mirror_range()[1],
+        today=(utcnow() + BRASILIA_OFFSET).date(),
     )
 
 
@@ -211,6 +217,34 @@ def fetch_phones():
     if result["remaining"]:
         message += f" Faltam {result['remaining']}: clique de novo para continuar."
     flash(message, "success")
+    return redirect(url_for("integration_admin.index"))
+
+
+@admin.route("/limpar", methods=["POST"])
+def clear_mirror():
+    """Desfaz a sincronização no nosso sistema (o Pipedrive não é alterado)."""
+    if request.form.get("confirm", "").strip().upper() != "APAGAR":
+        flash('Para confirmar, digite APAGAR no campo de confirmação.', "error")
+        return redirect(url_for("integration_admin.index") + "#desfazer")
+    if request.form.get("mode") == "tudo":
+        counts = clear_all(clear_log=request.form.get("clear_log") == "1")
+        message = (f"Espelho apagado: {counts['activities']} atividade(s) e {counts['persons']} pessoa(s) "
+                   "saíram do sistema, junto com a contagem nas bases.")
+        if counts["events"]:
+            message += f" Log de {counts['events']} mensagem(ns) apagado."
+        flash(message + " O webhook continua ligado: as novas atividades voltam a chegar normalmente.", "success")
+        return redirect(url_for("integration_admin.index"))
+    try:
+        start = datetime.strptime(request.form.get("de", ""), "%Y-%m-%d").date()
+        end = datetime.strptime(request.form.get("ate", ""), "%Y-%m-%d").date()
+    except ValueError:
+        flash("Informe as datas do período a apagar.", "error")
+        return redirect(url_for("integration_admin.index") + "#desfazer")
+    if end < start:
+        start, end = end, start
+    removed = clear_period(start, end)
+    flash(f"{removed} atividade(s) de {start:%d/%m/%Y} a {end:%d/%m/%Y} apagadas do sistema. "
+          "Para trazer de volta, é só importar o histórico de novo.", "success")
     return redirect(url_for("integration_admin.index"))
 
 

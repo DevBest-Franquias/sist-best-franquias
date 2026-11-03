@@ -17,7 +17,7 @@
   <div class="stat"><span>{{ call_count|num }}</span>ligações espelhadas{% if activity_count != call_count %} · {{ activity_count|num }} atividades{% endif %}</div>
   <div class="stat {{ 'stat-warn' if error_count }}"><span>{{ error_count|num }}</span>mensagens com erro</div>
 </div>
-<p class="hint">Última mensagem: {% if last_event %}{{ last_event.received_at|br_datetime }} ({{ last_event.entity or '?' }} · {{ last_event.action or '?' }}){% else %}nenhuma ainda{% endif %}.</p>
+<p class="hint">{% if mirror_first %}Período espelhado: de <strong>{{ mirror_first|br_datetime_local }}</strong> a <strong>{{ mirror_last|br_datetime_local }}</strong> ({{ activity_count|num }} atividade(s)). {% endif %}Última mensagem: {% if last_event %}{{ last_event.received_at|br_datetime }} ({{ last_event.entity or '?' }} · {{ last_event.action or '?' }}){% else %}nenhuma ainda{% endif %}.</p>
 
 <div class="card">
   <h3>1. Ligar o webhook</h3>
@@ -167,9 +167,39 @@
   {% endif %}
 </div>
 
+<div class="card danger-card" id="desfazer">
+  <h3>5. Desfazer sincronização</h3>
+  <p class="muted">Apaga a cópia no nosso sistema (e a contagem nas bases). <strong>O Pipedrive não é alterado</strong>, e importar o histórico de novo traz tudo de volta, sem duplicar. O webhook continua ligado.</p>
+  <div class="undo-grid">
+    <form method="post" action="{{ url_for('integration_admin.clear_mirror') }}"
+          onsubmit="return confirm('Apagar do sistema as atividades desse período?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="mode" value="periodo">
+      <h4>Apagar um período</h4>
+      <p class="hint">Ex.: desfazer uma importação de histórico. Vale a data da ligação, no horário de Brasília.</p>
+      <span class="input-group">
+        <input type="date" name="de" value="{{ mirror_first.date().isoformat() if mirror_first else today.isoformat() }}" aria-label="De" required>
+        <input type="date" name="ate" value="{{ mirror_last.date().isoformat() if mirror_last else today.isoformat() }}" aria-label="Até" required>
+      </span>
+      <input name="confirm" placeholder="Digite APAGAR para confirmar" autocomplete="off" required aria-label="Confirmação">
+      <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash-2', 14) }}Apagar período</button>
+    </form>
+    <form method="post" action="{{ url_for('integration_admin.clear_mirror') }}"
+          onsubmit="return confirm('Apagar TODO o espelho do Pipedrive no sistema?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="mode" value="tudo">
+      <h4>Apagar todo o espelho</h4>
+      <p class="hint">Atividades, pessoas e SDRs do Pipedrive. Regras de título e tipos de atividade ficam.</p>
+      <label class="check"><input type="checkbox" name="clear_log" value="1"> Apagar também o log de mensagens recebidas</label>
+      <input name="confirm" placeholder="Digite APAGAR para confirmar" autocomplete="off" required aria-label="Confirmação">
+      <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash-2', 14) }}Apagar tudo</button>
+    </form>
+  </div>
+</div>
+
 <div class="card">
   <div class="card-head">
-    <h3>5. Mensagens com erro</h3>
+    <h3>6. Mensagens com erro</h3>
     {% if error_count %}
     <form method="post" action="{{ url_for('integration_admin.reprocess') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

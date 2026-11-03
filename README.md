@@ -130,6 +130,7 @@ O sistema espelha as atividades do Pipedrive, onde a extensão da API4COM regist
 - **Tipo de atividade → canal:** configurável (ligação, WhatsApp, e-mail ou ignorar). Só atividades **concluídas** contam.
 - **Bases:** com o telefone da pessoa (webhook de pessoa ou busca pela API), a ligação entra na base e conta no "% da base trabalhada". Depois de ligar o webhook, não suba mais planilhas de ligação, para não contar duas vezes.
 - **Histórico e conferência:** *Integração → Importar histórico* puxa os últimos dias pela API; uma tarefa diária da Vercel (`vercel.json` → `/tarefas/pipedrive`) reconcilia os últimos 3 dias e busca telefones que faltam.
+- **Desfazer:** *Integração → Desfazer sincronização* apaga do sistema as atividades de um período (ex.: uma importação de histórico) ou todo o espelho (atividades, pessoas, SDRs e, opcionalmente, o log), junto com a contagem nas bases. O Pipedrive não é alterado; regras de título e tipos ficam; reimportar traz tudo de volta sem duplicar. A tela mostra o período espelhado.
 - **Tela Ligações:** ligações, atendidas, taxa, tempo falado, pessoas; por dia; por faixa horária (golden hours); motivos de não atendimento; por SDR (dono da atividade no Pipedrive); filtros de período e SDR; exportação CSV. Horários em Brasília (o Pipedrive manda em UTC).
 
 **Configurar (uma vez):**
