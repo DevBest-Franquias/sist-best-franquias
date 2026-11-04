@@ -50,7 +50,7 @@
   <div class="table-wrap">
   <table class="table users-table">
     <thead>
-      <tr><th>Usuário</th><th>Perfil</th><th>Último acesso</th><th class="actions-head" colspan="5">Ações</th></tr>
+      <tr><th>Usuário</th><th>Perfil</th><th title="Usuário do Pipedrive desta pessoa: liga a fila, a meta do dia e as ligações">Pipedrive</th><th>Último acesso</th><th class="actions-head" colspan="5">Ações</th></tr>
     </thead>
     <tbody>
       {% for u in users %}
@@ -71,6 +71,18 @@
             {% else %}<span class="badge badge-neutral">Usuário</span>{% endif %}
             {% if u.active and u.must_change_password %}<span class="badge badge-warning" title="Vai criar a própria senha no próximo acesso">Senha temporária</span>{% endif %}
           </span>
+        </td>
+        <td>
+          {% if pd_users %}
+          <form method="post" action="{{ url_for('users.set_pipedrive', user_id=u.id) }}" class="inline-fix">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% set auto = pd_matches.get(u.id) %}
+            <select name="pd_user_id" onchange="this.form.submit()" aria-label="Usuário do Pipedrive de {{ u.display_name }}">
+              <option value="">{{ ('Pelo e-mail: ' ~ auto.name) if auto and not u.pd_user_id else 'Não é SDR' }}</option>
+              {% for p in pd_users %}<option value="{{ p.id }}" {{ 'selected' if u.pd_user_id == p.id }}>{{ p.name or ('Usuário ' ~ p.id) }}</option>{% endfor %}
+            </select>
+          </form>
+          {% else %}<span class="muted">—</span>{% endif %}
         </td>
         <td class="nowrap">{{ u.last_login_at|br_datetime if u.last_login_at else 'Nunca entrou' }}</td>
         {# Uma coluna por ação, para os botões ficarem alinhados entre as linhas #}

@@ -74,15 +74,16 @@
       </a>
       {% endfor %}
     </div>
-    <p class="hint">{{ pyramid.levels['convertido'].total|num }} contato(s) já chegaram na reunião e saíram da pirâmide. Comece pelo topo: A, depois B, depois C.
+    <p class="hint">{{ pyramid.levels['convertido'].total|num }} contato(s) já chegaram na reunião e {{ pyramid.levels['descartado'].total|num }} foram descartados.{% if pyramid.avg_attempts_before_discard is not none %} Média de {{ '%.1f'|format(pyramid.avg_attempts_before_discard)|replace('.', ',') }} tentativas antes do descarte.{% endif %} Comece pelo topo: A, depois B, depois C.
       {% if base.is_focus %}Como a base está em foco, quem ainda não deu sinal conta como A.{% elif base.priority == 'A' %}Como a base é prioridade A, quem ainda não deu sinal conta como A.{% elif base.priority == 'C' %}Como a base é prioridade C, quem ainda não deu sinal conta como C.{% endif %}</p>
     <details class="explain-inline">
       <summary>Como a prioridade é calculada</summary>
       <ul class="plain-list">
         <li><strong>A</strong>: mostrou interesse (atendeu ligação, respondeu, falou com o decisor), ou está numa base em foco ou de prioridade A.</li>
-        <li><strong>C</strong>: negócio perdido no Pipedrive, {{ max_attempts }} ou mais tentativas sem resposta, ou base de prioridade C.</li>
+        <li><strong>C</strong>: negócio perdido no Pipedrive, passou dos {{ max_attempts }} toques da cadência sem resposta (nutrição), ou base de prioridade C.</li>
         <li><strong>B</strong>: o resto.</li>
-        <li><strong>Convertido</strong>: já chegou na reunião (ou foi passado aos closers).</li>
+        <li><strong>Convertido</strong>: já chegou na reunião (ou foi passado aos closers). <strong>Descartado</strong>: marcado na fila como sem perfil ou número inválido.</li>
+        <li>O que o SDR registra na fila vale primeiro: retorno agendado e decisor sobem para A; objeção fica em B.</li>
       </ul>
     </details>
   </div>
@@ -122,7 +123,7 @@
         {% for key, label in tier_options %}
         <label class="multiselect-option">
           <input type="checkbox" name="prioridade" value="{{ key }}" {{ 'checked' if key in tiers }}>
-          <span><span class="tier tier-{{ key }}">{{ 'Conv.' if key == 'convertido' else key }}</span> {{ label }}</span><span class="muted option-count">{{ pyramid.levels[key].total|num }}</span>
+          <span><span class="tier tier-{{ key }}">{{ {'convertido': 'Conv.', 'descartado': 'Desc.'}.get(key, key) }}</span> {{ label }}</span><span class="muted option-count">{{ pyramid.levels[key].total|num }}</span>
         </label>
         {% endfor %}
         {% if tiers %}<a class="multiselect-clear" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, ddd=ddds) }}">Limpar prioridades</a>{% endif %}
@@ -167,7 +168,7 @@
       <tr>
         <td class="strong">{{ c.full_name }}</td>
         {% set tier = tiers_by_contact.get(c.id) %}
-        <td>{% if tier %}<span class="tier tier-{{ tier.key }}" title="{{ tier.reason }}" data-tip="{{ tier.reason }}">{{ 'Convertido' if tier.key == 'convertido' else tier.key }}</span>{% endif %}</td>
+        <td>{% if tier %}<span class="tier tier-{{ tier.key }}" title="{{ tier.reason }}" data-tip="{{ tier.reason }}">{{ tier.label }}</span>{% endif %}</td>
         <td>{{ c.phone[:2] }}</td>
         <td><button type="button" class="link phone-link" data-history-url="{{ url_for('main.contact_history_json', contact_id=c.id) }}" title="Ver histórico de contatos">{{ c.phone|phone }}</button></td>
         <td>{{ c.email or "" }}</td>

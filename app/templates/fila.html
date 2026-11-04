@@ -1,0 +1,150 @@
+{% extends "layout.html" %}
+{% block title %}Fila do dia{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="overline">{{ today|br_date }} · {{ pd_user.name if pd_user else current_user.display_name }}</span>
+    <h1>Fila do dia</h1>
+    <p class="muted">Comece do topo: retornos de hoje, bases em foco, depois prioridade A, B e C.</p>
+    {% include "_sync_status.html" %}
+  </div>
+</div>
+
+{% if not pd_user %}
+<p class="alert alert-info fila-alert">{{ icon('user', 16) }}<span>Seu usuário não está ligado a um usuário do Pipedrive, então a meta e as ligações abaixo são do time.{% if current_user.is_admin %} Ligue em <a href="{{ url_for('users.index') }}">Usuários</a>.{% else %} Peça para um administrador ligar em Usuários.{% endif %}</span></p>
+{% endif %}
+
+<div class="fila-top">
+  <div class="card fila-goal">
+    <span class="overline">Meta de hoje</span>
+    {% if plan and plan.calls_per_day is not none %}
+      <div class="fila-goal-main"><strong data-calls-today>{{ plan.today_calls|num }}</strong><span>/ {{ plan.calls_per_day|num }} ligações</span></div>
+      {% set pct = (100.0 * plan.today_calls / plan.calls_per_day) if plan.calls_per_day else 100 %}
+      <div class="goal-track"><div class="goal-fill" style="width: {{ [pct, 100]|min|round(1) }}%"></div></div>
+      <p class="hint">{% if plan.pace == 'ok' %}No ritmo.{% elif plan.pace == 'atras' %}Para estar no ritmo agora: {{ plan.expected_now|num }} ligações.{% endif %}
+        Faltam {{ plan.remaining|num }} reunião(ões) no mês · 1 reunião a cada {{ plan.calls_per_meeting|num if plan.calls_per_meeting else '—' }} ligações.</p>
+    {% elif panel.calls_per_day_total is not none %}
+      <div class="fila-goal-main"><strong data-calls-today>{{ panel.today_calls_total|num }}</strong><span>/ {{ panel.calls_per_day_total|num }} ligações do time</span></div>
+      <p class="hint">Meta do time pela conta reversa da tela Metas.</p>
+    {% else %}
+      <div class="fila-goal-main"><strong data-calls-today>{{ panel.today_calls_total|num }}</strong><span>ligações hoje</span></div>
+      <p class="hint">Sem meta de reuniões neste mês: defina em <a href="{{ url_for('goals.index') }}">Metas</a>.</p>
+    {% endif %}
+  </div>
+
+  <div class="card power-hour" data-power-hour data-progress-url="{{ url_for('fila.progress') }}">
+    <span class="overline">Power Hour</span>
+    <div class="power-clock" data-clock>60:00</div>
+    <p class="hint" data-block-status>Bloco protegido de 60 minutos só para ligar. As ligações do bloco são contadas sozinhas.</p>
+    <div class="form-actions">
+      <button class="btn btn-primary btn-sm" type="button" data-start>{{ icon('clock', 14) }}Começar bloco</button>
+      <button class="btn btn-ghost btn-sm" type="button" data-stop hidden>Encerrar</button>
+    </div>
+  </div>
+
+  <div class="card fila-golden">
+    <span class="overline">Golden hours{{ '' if pd_user else ' do time' }}</span>
+    {% if golden %}
+    <ul class="plain-list">
+      {% for hour, total, answered, rate in golden %}
+      <li><strong>{{ '%02d'|format(hour) }}h–{{ '%02d'|format(hour + 1) }}h</strong> · {{ rate|pct }} atendem <span class="muted">({{ total|num }} ligações)</span></li>
+      {% endfor %}
+    </ul>
+    <p class="hint">Faixas com mais atendimento nos últimos 30 dias: marque o Power Hour nelas.</p>
+    {% else %}
+    <p class="muted">Ainda sem ligações suficientes nos últimos 30 dias.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h3>{{ queue.items|length|num }} contato(s) na fila</h3>
+    <span class="muted">{{ queue.skipped_today|num }} já tocados hoje · {{ queue.waiting|num }} aguardando a cadência ou um retorno</span>
+  </div>
+  {% if items %}
+  <ol class="fila-list">
+    {% for item in items %}
+    <li class="fila-item {{ 'is-callback' if item.callback }} {{ 'is-focus' if item.focus }}" id="c{{ item.phone }}">
+      <div class="fila-main">
+        <span class="tier tier-{{ item.tier.key }}" title="{{ item.tier.reason }}">{{ item.tier.label }}</span>
+        <div class="fila-who">
+          <strong>{{ item.name }}</strong>
+          <span class="fila-contact">
+            <a href="tel:+55{{ item.phone }}">{{ item.phone|phone }}</a>
+            · <a href="https://wa.me/55{{ item.phone }}" target="_blank" rel="noopener">WhatsApp</a>
+            {% if item.email %}· <a href="mailto:{{ item.email }}">{{ item.email }}</a>{% endif %}
+          </span>
+          <span class="fila-meta">
+            {% if item.callback %}<span class="badge badge-warning">Retorno agendado para {{ item.callback|br_date }}</span>{% endif %}
+            {{ item.tier.reason }}
+            · {{ item.attempts|num }} tentativa(s){% if item.last_contact %}, último toque em {{ item.last_contact|br_date }}{% endif %}
+            · {% for base_id, name, focus in item.bases %}<a class="fila-base {{ 'is-focus' if focus }}" href="{{ url_for('main.base_detail', base_id=base_id) }}">{{ icon('target', 11) if focus }}{{ name }}</a>{% endfor %}
+          </span>
+        </div>
+        <span class="fila-next" title="Próximo passo da cadência">{% if item.touch.channel %}{{ icon(CHANNEL_ICONS[item.touch.channel], 14) }}{% endif %}{{ item.touch.label }}</span>
+      </div>
+      <div class="fila-actions">
+        <form method="post" action="{{ url_for('fila.register_outcome') }}" class="fila-outcome" data-outcome-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="phone" value="{{ item.phone }}">
+          <input type="hidden" name="base_id" value="{{ item.base_id }}">
+          <input type="hidden" name="mostrar" value="{{ shown }}">
+          <input type="hidden" name="ancora" value="{{ ('c' ~ items[loop.index].phone) if loop.index < items|length else '' }}">
+          <select name="outcome" aria-label="Resultado de {{ item.name }}" required>
+            <option value="">Resultado…</option>
+            {% for key, label in outcomes.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+          </select>
+          <input type="date" name="data" min="{{ today.isoformat() }}" aria-label="Retornar em" hidden>
+          <input name="obs" maxlength="255" placeholder="Obs. ou motivo" aria-label="Observação">
+          <button class="btn btn-sm" type="submit">Registrar</button>
+        </form>
+        <form method="post" action="{{ url_for('fila.register_touch') }}" class="fila-touches">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="phone" value="{{ item.phone }}">
+          <input type="hidden" name="mostrar" value="{{ shown }}">
+          <input type="hidden" name="ancora" value="c{{ item.phone }}">
+          <button class="btn btn-ghost btn-sm" name="canal" value="whatsapp" title="Registrar que mandou WhatsApp">{{ icon('message-circle', 14) }}WhatsApp feito</button>
+          {% if item.email %}<button class="btn btn-ghost btn-sm" name="canal" value="email" title="Registrar que mandou e-mail">{{ icon('mail', 14) }}E-mail feito</button>{% endif %}
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% if queue.items|length > shown %}
+  <a class="btn btn-sm" href="{{ url_for('fila.index', mostrar=shown + 30) }}">Mostrar mais 30</a>
+  {% endif %}
+  {% else %}
+  <p class="muted">Fila vazia por hoje. Todo mundo já foi tocado, está esperando a cadência ou saiu da pirâmide.</p>
+  {% endif %}
+  <p class="hint">Ligações chegam sozinhas pelo Pipedrive; use "Registrar" para o resultado padronizado (vale para o telefone em todas as bases) e os botões de WhatsApp e e-mail para toques feitos fora do Pipedrive.</p>
+</div>
+
+<details class="card" id="cadencia" {{ 'open' if request.args.get('cadencia') }}>
+  <summary><strong>Cadência de toques</strong> <span class="muted">· {{ cadence_steps|length }} toques antes da nutrição</span></summary>
+  {% if current_user.is_admin %}
+  <form method="post" action="{{ url_for('fila.save_cadence') }}" class="cadence-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <ol class="cadence-steps">
+      {% for i in range(12) %}
+      {% set step = cadence_steps[i] if i < cadence_steps|length else none %}
+      <li>
+        <select name="canal" aria-label="Canal do toque {{ i + 1 }}">
+          <option value="">—</option>
+          {% for key, label in channels.items() %}<option value="{{ key }}" {{ 'selected' if step and step[0] == key }}>{{ label }}</option>{% endfor %}
+        </select>
+        <label class="inline-label">esperar <input type="number" name="espera" min="0" max="90" value="{{ step[1] if step else 0 }}" aria-label="Dias de espera antes do toque {{ i + 1 }}"> dia(s) depois do anterior</label>
+      </li>
+      {% endfor %}
+    </ol>
+    <p class="hint">Deixe "—" nos toques que não quer usar. Passou do último toque sem resposta, o contato vai para nutrição (prioridade C).</p>
+    <button class="btn btn-sm" type="submit">Salvar cadência</button>
+  </form>
+  {% else %}
+  <ol class="steps">
+    {% for channel, wait in cadence_steps %}<li>{{ channels[channel] }}{% if loop.index > 1 %} · {{ wait }} dia(s) depois do anterior{% endif %}</li>{% endfor %}
+  </ol>
+  {% endif %}
+</details>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='fila.js') }}"></script>{% endblock %}

@@ -125,6 +125,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     from .auth import bp as auth_bp
     from .calls import bp as calls_bp
+    from .fila_views import bp as fila_bp
     from .goals_views import bp as goals_bp
     from .pipeline_views import bp as pipeline_bp
     from .integrations import admin as integration_admin_bp
@@ -137,6 +138,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(users_bp)
     app.register_blueprint(calls_bp)
     app.register_blueprint(goals_bp)
+    app.register_blueprint(fila_bp)
     app.register_blueprint(pipeline_bp)
     app.register_blueprint(integration_admin_bp)
     app.register_blueprint(integrations_bp)
@@ -276,6 +278,7 @@ NEW_COLUMNS = [
     ("base", "focus_by_id", "INTEGER"),
     ("base", "focus_at", "TIMESTAMP"),
     ("base", "priority", "VARCHAR(1) NOT NULL DEFAULT 'B'"),
+    ("user", "pd_user_id", "INTEGER"),
 ]
 
 

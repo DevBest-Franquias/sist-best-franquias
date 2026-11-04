@@ -39,6 +39,8 @@ class User(UserMixin, db.Model):
     # Senha definida por um admin (cadastro ou redefinição): a pessoa cria a
     # própria senha no próximo acesso
     must_change_password = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Usuário do Pipedrive desta pessoa (SDR): liga a fila, a meta do dia e as ligações dela
+    pd_user_id = db.Column(db.Integer)
 
     @property
     def is_active(self) -> bool:
@@ -335,6 +337,53 @@ class DealStatusChange(db.Model):
     status = db.Column(db.String(20), nullable=False)  # won | lost | open
     changed_at = db.Column(db.DateTime, nullable=False, index=True)  # UTC
     owner_id = db.Column(db.Integer)
+
+
+# Resultado padronizado que o SDR registra na fila (o resultado da ligação em si vem da API4COM)
+OUTCOMES = {
+    "nao_atendeu": "Não atendeu",
+    "caixa_postal": "Caixa postal",
+    "gatekeeper": "Falou com secretária/gatekeeper",
+    "decisor": "Falou com o decisor",
+    "reuniao": "Reunião agendada",
+    "objecao": "Objeção",
+    "retornar": "Retornar em…",
+    "sem_perfil": "Sem perfil",
+    "numero_invalido": "Número inválido",
+}
+DISCARD_OUTCOMES = {"sem_perfil", "numero_invalido"}
+
+
+class ContactOutcome(db.Model):
+    """Resultado registrado para um contato (vale para o telefone em todas as bases)."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    phone = db.Column(db.String(11), nullable=False, index=True)
+    base_id = db.Column(db.Integer)  # base de onde o registro foi feito (informativo)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    outcome = db.Column(db.String(20), nullable=False)
+    note = db.Column(db.String(255))  # motivo da objeção ou observação
+    callback_on = db.Column(db.Date)  # "retornar em"
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+
+    user = db.relationship("User")
+
+    @property
+    def label(self) -> str:
+        return OUTCOMES.get(self.outcome, self.outcome)
+
+
+class PipedrivePush(db.Model):
+    """Contato enviado das bases para o Pipedrive (pessoa + negócio criados pela API)."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    phone = db.Column(db.String(11), nullable=False, index=True)
+    base_id = db.Column(db.Integer)
+    person_id = db.Column(db.Integer)
+    deal_id = db.Column(db.Integer)
+    owner_id = db.Column(db.Integer)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
 
 class SalesGoal(db.Model):

@@ -39,7 +39,8 @@ from .normalize import (
     normalize_phone,
 )
 from .permissions import admin_required
-from .priority import BASE_PRIORITIES, MAX_ATTEMPTS, TIER_FILTERS, TIERS, classify, contact_signals, contact_tiers, pyramid
+from .cadence import max_attempts
+from .priority import BASE_PRIORITIES, TIER_FILTERS, TIERS, contact_signals, contact_tiers, pyramid
 from .spreadsheet import SpreadsheetError, read_spreadsheet
 
 bp = Blueprint("main", __name__)
@@ -135,7 +136,7 @@ def base_detail(base_id):
     search, statuses, ddds, tiers = _contact_filters()
     page = max(request.args.get("pagina", 1, type=int), 1)
     signals = contact_signals(base_id)
-    tiers_by_contact = {cid: classify(sig, summary.base) for cid, sig in signals.items()}
+    tiers_by_contact = contact_tiers(summary.base, signals)
 
     query = contacts_query(base_id, search, statuses, ddds, _tier_ids(tiers_by_contact, tiers))
     filtered_total = db.session.scalar(select(func.count()).select_from(query.subquery()))
@@ -158,7 +159,7 @@ def base_detail(base_id):
         signals=signals,
         pyramid=pyramid(tiers_by_contact, signals),
         base_priorities=BASE_PRIORITIES,
-        max_attempts=MAX_ATTEMPTS,
+        max_attempts=max_attempts(),
         page=page,
         pages=pages,
         filtered_total=filtered_total,

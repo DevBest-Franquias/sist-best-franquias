@@ -36,6 +36,7 @@
       <span>Prospecção ativa</span>
     </a>
     <nav>
+      <a class="nav-link {{ 'active' if endpoint.startswith('fila.') }}" href="{{ url_for('fila.index') }}" title="Fila do dia">{{ icon('list-checks') }}<span class="label">Fila</span></a>
       <a class="nav-link {{ 'active' if endpoint in ('main.dashboard', 'main.base_detail', 'main.new_base') }}" href="{{ url_for('main.dashboard') }}" title="Bases">{{ icon('layers') }}<span class="label">Bases</span></a>
       <a class="nav-link {{ 'active' if endpoint.startswith('calls.') }}" href="{{ url_for('calls.index') }}" title="Ligações">{{ icon('phone') }}<span class="label">Ligações</span></a>
       <a class="nav-link {{ 'active' if endpoint.startswith('goals.') }}" href="{{ url_for('goals.index') }}" title="Metas">{{ icon('target') }}<span class="label">Metas</span></a>

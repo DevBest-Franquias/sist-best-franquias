@@ -885,3 +885,42 @@ td .tier { cursor: help; }
 .sync-status.is-stale .sync-dot { background: var(--warning); }
 .sync-status.on-hero { background: rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .9); margin-top: var(--space-3); }
 .sync-status.on-hero.is-stale { background: rgba(255, 196, 0, .2); }
+.tier-descartado { background: var(--danger-soft); color: var(--danger); }
+
+/* ------------------------------------------------------------------ fila */
+.fila-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-6); margin-bottom: var(--space-6); }
+.fila-top .card { margin: 0; }
+.fila-goal-main { display: flex; align-items: baseline; gap: var(--space-2); margin: var(--space-2) 0 var(--space-3); }
+.fila-goal-main strong { font-size: 40px; font-weight: var(--weight-black); font-stretch: var(--stretch-expanded); color: var(--text-brand); line-height: 1; }
+.fila-goal-main span { color: var(--text-muted); }
+.power-clock { font-size: 40px; font-weight: var(--weight-black); font-stretch: var(--stretch-expanded); color: var(--text-strong); margin: var(--space-2) 0; line-height: 1; }
+.power-hour.is-running { border: 2px solid transparent; background: linear-gradient(var(--surface-card), var(--surface-card)) padding-box, var(--gradient-brand-soft) border-box; }
+.power-hour.is-running .power-clock { color: var(--text-brand); }
+.power-hour.is-done .power-clock { color: var(--success); }
+.fila-golden ul { margin: var(--space-2) 0; }
+.fila-list { list-style: none; margin: 0; padding: 0; }
+.fila-item { padding: var(--space-4) 0; border-bottom: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: var(--space-3); scroll-margin-top: 90px; }
+.fila-item:last-child { border-bottom: 0; }
+.fila-item.is-callback { background: linear-gradient(90deg, var(--warning-soft), transparent 60%); margin: 0 calc(-1 * var(--space-6)); padding-left: var(--space-6); padding-right: var(--space-6); }
+.fila-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; }
+.fila-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fila-who strong { color: var(--text-strong); }
+.fila-contact, .fila-meta { font-size: var(--fs-body-s); color: var(--text-muted); }
+.fila-meta .badge { margin-right: var(--space-1); }
+.fila-base { display: inline-flex; align-items: center; gap: 3px; margin-right: var(--space-2); color: var(--text-body); }
+.fila-base.is-focus { color: var(--text-brand); font-weight: var(--weight-semibold); }
+.fila-next { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-caption); color: var(--text-body); background: var(--tint-1); padding: 3px 10px; border-radius: var(--radius-pill); white-space: nowrap; }
+.fila-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; padding-left: 34px; }
+.fila-actions form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0; }
+.fila-actions select, .fila-actions input { height: var(--control-h-s); font-size: var(--fs-body-s); padding-top: 0; padding-bottom: 0; }
+.fila-actions input[name=obs] { width: 180px; }
+.fila-actions [hidden] { display: none; }
+.cadence-steps { padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-4) 0; }
+.cadence-steps li { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
+.cadence-steps select { height: var(--control-h-s); width: 150px; }
+.inline-label { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; font-weight: var(--weight-regular); color: var(--text-body); font-size: var(--fs-body-s); }
+.inline-label input { width: 70px; height: var(--control-h-s); margin: 0 !important; display: inline-block !important; }
+details.card > summary { cursor: pointer; }
+@media (max-width: 640px) { .fila-actions { padding-left: 0; } .fila-main { grid-template-columns: auto minmax(0, 1fr); } .fila-next { grid-column: 2; justify-self: start; } }
+.power-hour [hidden] { display: none; }
+.fila-alert { margin-bottom: var(--space-6); }

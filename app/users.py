@@ -4,7 +4,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required, login_user
 from sqlalchemy import func
 
-from .models import MIN_PASSWORD_LENGTH, ActivityUpload, Base, BaseFile, User, db, find_user_by_email
+from .models import MIN_PASSWORD_LENGTH, ActivityUpload, Base, BaseFile, PipedriveUser, User, db, find_user_by_email
 from .normalize import normalize_email
 from .permissions import admin_required
 
@@ -64,8 +64,26 @@ def index():
             return redirect(url_for("users.index"))
     users = User.query.order_by(User.active.desc(), func.lower(func.coalesce(User.email, User.username))).all()
     missing_email = [u for u in users if u.active and not u.email]
+    from .fila_views import pd_user_of
+
+    pd_users = PipedriveUser.query.order_by(PipedriveUser.name).all()
+    pd_matches = {u.id: pd_user_of(u) for u in users} if pd_users else {}
     return render_template("users.html", users=users, form=form, min_password=MIN_PASSWORD_LENGTH,
-                           missing_email=missing_email, with_history=_users_with_history())
+                           missing_email=missing_email, with_history=_users_with_history(),
+                           pd_users=pd_users, pd_matches=pd_matches)
+
+
+@bp.route("/<int:user_id>/pipedrive", methods=["POST"])
+def set_pipedrive(user_id):
+    """Liga a pessoa ao usuário dela no Pipedrive (vazio = pelo e-mail, se houver um igual)."""
+    user = db.session.get(User, user_id) or abort(404)
+    value = request.form.get("pd_user_id", "")
+    pd_user = db.session.get(PipedriveUser, int(value)) if value.isdigit() else None
+    user.pd_user_id = pd_user.id if pd_user else None
+    db.session.commit()
+    flash(f"{user.display_name} ligado a {pd_user.name} no Pipedrive." if pd_user
+          else f"{user.display_name} sem usuário do Pipedrive escolhido (vale o de mesmo e-mail, se houver).", "success")
+    return redirect(url_for("users.index"))
 
 
 @bp.route("/<int:user_id>/perfil", methods=["POST"])

@@ -2,10 +2,14 @@
 que o sistema já sabe — prioridade da base, foco do gestor, tentativas e sinais do Pipedrive.
 
 Regra, nesta ordem:
-  Convertido  já chegou na reunião (ou foi passado aos closers): sai da pirâmide
+  Convertido  reunião registrada na fila
+  Descartado  sem perfil ou número inválido (registrado na fila)
+  Convertido  já chegou na reunião no Pipedrive (ou foi passado aos closers): sai da pirâmide
   C           perdido no Pipedrive
+  A           retorno agendado ou falou com o decisor (registrado na fila)
   A           mostrou interesse: atendeu ligação, respondeu, falou com o decisor
-  C           6 ou mais tentativas sem nenhum sinal de interesse
+  B           objeção registrada
+  C           passou de todos os toques da cadência sem sinal de interesse (nutrição)
   A           base em foco do gestor ou base de prioridade A
   C           base de prioridade C
   B           o resto
@@ -19,9 +23,11 @@ from sqlalchemy import case, func, select
 
 from .goals import milestone_dates
 from .models import (
+    DISCARD_OUTCOMES,
     Activity,
     Base,
     Contact,
+    ContactOutcome,
     PipedriveActivity,
     PipedriveDeal,
     PipedrivePerson,
@@ -33,8 +39,9 @@ from .pipedrive import _fold, milestone_stage
 
 MAX_ATTEMPTS = 6
 BASE_PRIORITIES = {"A": "Prioridade A", "B": "Prioridade B", "C": "Prioridade C"}
-TIERS = {"A": "A", "B": "B", "C": "C", "convertido": "Convertido"}
-TIER_FILTERS = [("A", "Prioridade A"), ("B", "Prioridade B"), ("C", "Prioridade C"), ("convertido", "Convertidos")]
+TIERS = {"A": "A", "B": "B", "C": "C", "convertido": "Convertido", "descartado": "Descartado"}
+TIER_FILTERS = [("A", "Prioridade A"), ("B", "Prioridade B"), ("C", "Prioridade C"), ("convertido", "Convertidos"),
+                ("descartado", "Descartados")]
 INTEREST_WORDS = ("respond", "reagend", "interess", "retorn")
 
 
@@ -47,6 +54,7 @@ class Signals:
     interest: str | None = None  # motivo do interesse
     converted: bool = False
     lost: bool = False
+    outcome: object = None  # último resultado registrado na fila (ContactOutcome)
 
 
 @dataclass
@@ -59,17 +67,29 @@ class Tier:
         return TIERS[self.key]
 
 
-def classify(signals: Signals, base: Base) -> Tier:
+def classify(signals: Signals, base: Base, max_attempts: int = MAX_ATTEMPTS) -> Tier:
+    outcome = signals.outcome
+    kind = outcome.outcome if outcome else None
+    if kind == "reuniao":
+        return Tier("convertido", "Reunião registrada na fila")
+    if kind in DISCARD_OUTCOMES:
+        return Tier("descartado", outcome.label + (f": {outcome.note}" if outcome.note else ""))
     if signals.converted:
         return Tier("convertido", f"Já chegou na reunião ({signals.stage})" if signals.stage else "Já chegou na reunião")
     if signals.lost:
         return Tier("C", "Negócio perdido no Pipedrive")
+    if kind == "retornar" and outcome.callback_on:
+        return Tier("A", f"Retornar em {outcome.callback_on:%d/%m/%Y}")
+    if kind == "decisor":
+        return Tier("A", "Falou com o decisor (registrado na fila)")
     if signals.interest:
         return Tier("A", signals.interest)
     if signals.answered:
         return Tier("A", "Já atendeu uma ligação")
-    if signals.attempts >= MAX_ATTEMPTS:
-        return Tier("C", f"{signals.attempts} tentativas sem resposta")
+    if kind == "objecao":
+        return Tier("B", "Objeção" + (f": {outcome.note}" if outcome.note else ""))
+    if signals.attempts >= max_attempts:
+        return Tier("C", f"{signals.attempts} tentativas sem resposta (nutrição)")
     if base.is_focus:
         return Tier("A", "Base em foco do gestor")
     priority = base.priority or "B"
@@ -132,7 +152,14 @@ def _people_index() -> tuple[dict[str, set[int]], dict[str, set[int]]]:
     return phones, emails
 
 
-def contact_signals(base_id: int) -> dict[int, Signals]:
+def signals_context() -> tuple:
+    """O que é comum a todas as bases (Pipedrive e resultados da fila): calcule uma vez e reaproveite."""
+    deal_signals = _deal_signals()
+    phones, emails = _people_index() if deal_signals else ({}, {})
+    return deal_signals, phones, emails, latest_outcomes()
+
+
+def contact_signals(base_id: int, context: tuple | None = None) -> dict[int, Signals]:
     """Sinais de cada contato da base (pelo telefone e, sem telefone, pelo e-mail)."""
     answered = func.coalesce(func.sum(case((PipedriveActivity.result == "atendida", 1), else_=0)), 0)
     rows = db.session.execute(
@@ -143,8 +170,7 @@ def contact_signals(base_id: int) -> dict[int, Signals]:
         .outerjoin(PipedriveActivity, PipedriveActivity.id == Activity.pd_activity_id)
         .where(Contact.base_id == base_id)
         .group_by(Contact.id, Contact.phone, Contact.email))
-    deal_signals = _deal_signals()
-    phones, emails = _people_index() if deal_signals else ({}, {})
+    deal_signals, phones, emails, outcomes = context or signals_context()
     result = {}
     for contact_id, phone, email, attempts, last, answered_count in rows:
         signals = Signals(attempts=attempts or 0, last_contact=last, answered=int(answered_count or 0))
@@ -155,12 +181,25 @@ def contact_signals(base_id: int) -> dict[int, Signals]:
             signals.interest = next((f.interest for f in found if f.interest), None)
             signals.stage = next((f.stage for f in found if f.converted and f.stage), None) or found[0].stage
             signals.lost = all(f.lost for f in found) and not signals.converted
+        signals.outcome = outcomes.get(phone)
         result[contact_id] = signals
     return result
 
 
-def contact_tiers(base: Base) -> dict[int, Tier]:
-    return {cid: classify(signals, base) for cid, signals in contact_signals(base.id).items()}
+def latest_outcomes() -> dict[str, ContactOutcome]:
+    """Último resultado registrado de cada telefone."""
+    latest = {}
+    for outcome in ContactOutcome.query.order_by(ContactOutcome.created_at, ContactOutcome.id):
+        latest[outcome.phone] = outcome
+    return latest
+
+
+def contact_tiers(base: Base, signals: dict | None = None) -> dict[int, Tier]:
+    from .cadence import max_attempts
+
+    limit = max_attempts()
+    signals = contact_signals(base.id) if signals is None else signals
+    return {cid: classify(sig, base, limit) for cid, sig in signals.items()}
 
 
 # ------------------------------------------------------------ pirâmide
@@ -180,6 +219,12 @@ class PyramidLevel:
 @dataclass
 class Pyramid:
     levels: dict = field(default_factory=dict)
+    discarded_attempts: list = field(default_factory=list)  # tentativas de cada descartado/perdido
+
+    @property
+    def avg_attempts_before_discard(self) -> float | None:
+        values = self.discarded_attempts
+        return sum(values) / len(values) if values else None
 
     @property
     def total(self) -> int:
@@ -193,4 +238,6 @@ def pyramid(tiers: dict[int, Tier], signals: dict[int, Signals]) -> Pyramid:
         level.total += 1
         if signals[contact_id].attempts:
             level.worked += 1
+        if tier.key == "descartado" or signals[contact_id].lost:
+            result.discarded_attempts.append(signals[contact_id].attempts)
     return result
