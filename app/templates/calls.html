@@ -85,6 +85,33 @@
   </div>
 </div>
 
+{% if touches.rows %}
+<div class="card" id="toques">
+  <div class="card-head">
+    <h3>Toques da cadência ({{ touch_prefix }}1, {{ touch_prefix }}2…)</h3>
+    <span class="muted">resultado da ligação feita depois de cada toque</span>
+  </div>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Toque</th><th class="num">Feitos</th><th class="num" title="Teve ligação da API4COM para a mesma pessoa depois do toque, antes do próximo">Com ligação</th><th class="num">Atendidas</th><th class="num" title="A pessoa recebeu o toque seguinte">Avançaram</th><th class="num" title="A pessoa chegou na etapa de reunião depois do toque">Reunião</th></tr></thead>
+    <tbody>
+      {% for r in touches.rows %}
+      <tr>
+        <td class="strong">{{ touch_prefix }}{{ r.number }}</td>
+        <td class="num">{{ r.total|num }}</td>
+        <td class="num">{{ r.with_call|num }} <span class="muted">{{ r.pct(r.with_call)|pct }}</span></td>
+        <td class="num">{{ r.answered|num }} <span class="muted">{{ r.pct(r.answered)|pct }}</span></td>
+        <td class="num">{{ r.advanced|num }} <span class="muted">{{ r.pct(r.advanced)|pct }}</span></td>
+        <td class="num">{{ r.meeting|num }} <span class="muted">{{ r.pct(r.meeting)|pct }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">Os toques não contam como ligação: a ligação é a atividade da API4COM. Percentuais sobre os toques feitos.{% if touches.without_person %} {{ touches.without_person|num }} toque(s) sem pessoa vinculada no Pipedrive não têm como ser ligados a um resultado.{% endif %}</p>
+</div>
+{% endif %}
+
 <div class="calls-grid">
   <div class="card">
     <div class="card-head">

@@ -55,8 +55,10 @@ def build_queue(today: date | None = None) -> Queue:
     queue = Queue(items=[], today=today)
     blocked: set[str] = set()
 
+    all_signals = contact_signals(list(bases), context)  # uma consulta para todas as bases
+    base_of = {c.id: c.base_id for c in contacts.values()}
     for base in bases.values():
-        signals = contact_signals(base.id, context)
+        signals = {cid: sig for cid, sig in all_signals.items() if base_of.get(cid) == base.id}
         tiers = contact_tiers(base, signals)
         for contact_id, tier in tiers.items():
             contact = contacts.get(contact_id)

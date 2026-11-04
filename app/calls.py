@@ -10,7 +10,8 @@ from flask_login import login_required
 from .call_metrics import call_stats, calls_query, owner_names
 from .models import CALL_RESULTS, PipedriveActivity, PipedriveUser, db, utcnow
 from .normalize import BRASILIA_OFFSET
-from .pipedrive import to_brasilia
+from .pipedrive import to_brasilia, touch_prefix
+from .touches import touch_stats
 
 bp = Blueprint("calls", __name__, url_prefix="/ligacoes")
 
@@ -55,7 +56,8 @@ def index():
     sdr_options = PipedriveUser.query.order_by(PipedriveUser.name).all()
     has_data = db.session.query(PipedriveActivity.id).first() is not None
     return render_template("calls.html", stats=stats, period=period, periods=PERIODS, owners=owners,
-                           sdr_options=sdr_options, has_data=has_data, start=start, end=end)
+                           sdr_options=sdr_options, has_data=has_data, start=start, end=end,
+                           touches=touch_stats(start, end, owners), touch_prefix=touch_prefix())
 
 
 @bp.route("/exportar.csv")

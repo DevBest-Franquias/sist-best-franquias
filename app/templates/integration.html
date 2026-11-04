@@ -20,6 +20,34 @@
 </div>
 <p class="hint">{% if mirror_first %}Período espelhado: de <strong>{{ mirror_first|br_datetime_local }}</strong> a <strong>{{ mirror_last|br_datetime_local }}</strong> ({{ activity_count|num }} atividade(s)). {% endif %}Última mensagem: {% if last_event %}{{ last_event.received_at|br_datetime }} ({{ last_event.entity or '?' }} · {{ last_event.action or '?' }}){% else %}nenhuma ainda{% endif %}.</p>
 
+<div class="card" id="sdr-hoje">
+  <div class="card-head"><h3>Hoje por SDR</h3><span class="muted">atividades de hoje que chegaram ao sistema</span></div>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>SDR</th><th class="num">Atividades</th><th class="num" title="Concluídas e lidas como ligação">Ligações</th><th class="num" title="Ainda não concluídas no Pipedrive: não contam">Em aberto</th><th class="num" title="Concluídas, mas de um tipo marcado como Ignorar">Tipo ignorado</th><th class="num">Sem classificação</th><th>Última</th><th></th></tr></thead>
+    <tbody>
+      {% for r in sdr_today %}
+      <tr>
+        <td class="strong">{{ r.name }}</td>
+        <td class="num">{{ r.total|num }}</td>
+        <td class="num">{% if r.calls %}{{ r.calls|num }}{% else %}<span class="badge badge-warning">0</span>{% endif %}</td>
+        <td class="num">{{ r.open|num }}</td>
+        <td class="num">{{ r.ignored|num }}</td>
+        <td class="num">{{ r.unclassified|num }}</td>
+        <td class="nowrap">{{ r.last|br_datetime if r.last else '—' }}</td>
+        <td class="num">{% if r.owner_id and has_token %}
+          <form method="post" action="{{ url_for('integration_admin.check_sdr_today', owner_id=r.owner_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-ghost btn-sm" type="submit" title="Buscar no Pipedrive as atividades de hoje deste SDR e trazer o que faltar">{{ icon('refresh', 14) }}Conferir</button>
+          </form>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">SDR com 0 ligações: se "Conferir" encontrar atividades que não tinham chegado, o webhook foi criado por um usuário que não enxerga as atividades dele (refaça o webhook com um admin). Se elas chegam "Em aberto", só contam depois de concluídas; se aparecem em "Tipo ignorado", mude o tipo na seção 4.</p>
+</div>
+
 <div class="card">
   <div class="card-head">
     <h3>1. Ligar o webhook</h3>
@@ -175,9 +203,49 @@
   {% endif %}
 </div>
 
+<div class="card" id="toques">
+  <h3>Toques da cadência pelo título (T1, T2…)</h3>
+  <p class="muted">Atividades com título começando pelo prefixo e um número ("T1", "T2 - Fulano") são <strong>toques da cadência</strong>: não contam como ligação. O resultado de cada toque vem da ligação da API4COM registrada depois para a mesma pessoa, até o próximo toque. O relatório fica na tela Ligações.</p>
+  <form method="post" action="{{ url_for('integration_admin.save_touch_prefix') }}" class="inline-forms">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="inline-label">Prefixo <input name="prefixo" value="{{ touch_prefix or '' }}" maxlength="10" aria-label="Prefixo dos toques" placeholder="T"></label>
+    <button class="btn btn-sm" type="submit">Salvar e recalcular</button>
+  </form>
+  <p class="hint">{% if touch_counts %}Toques reconhecidos: {% for n, c in touch_counts|dictsort %}{{ touch_prefix }}{{ n }} ({{ c|num }}){{ ', ' if not loop.last }}{% endfor %}.{% else %}Nenhum toque reconhecido ainda.{% endif %} Deixe em branco para desligar.</p>
+</div>
+
+<div class="card" id="duracao">
+  <h3>Duração das ligações (tempo falado)</h3>
+  <p class="muted">O Pipedrive guarda a duração como HH:MM; algumas integrações gravam MM:SS no mesmo campo. Quando a nota da atividade traz "Duração: 00:01:23", ela vale primeiro. Confira abaixo como as durações mais comuns das ligações atendidas estão sendo lidas.</p>
+  {% if durations %}
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Valor no Pipedrive</th>{% for key, label in duration_formats.items() %}<th class="num">Lido como {{ label.split(' (')[0] }}</th>{% endfor %}<th class="num">Ligações</th></tr></thead>
+    <tbody>
+      {% for raw, count in durations %}
+      <tr>
+        <td><code>{{ raw or '(vazio)' }}</code></td>
+        {% for key in duration_formats %}<td class="num {{ 'strong' if key == current_duration_format }}">{{ read_duration(raw, key)|duration if raw else '—' }}</td>{% endfor %}
+        <td class="num">{{ count|num }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <form method="post" action="{{ url_for('integration_admin.save_duration_format') }}" class="inline-forms">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="formato" aria-label="Formato da duração">
+      {% for key, label in duration_formats.items() %}<option value="{{ key }}" {{ 'selected' if key == current_duration_format }}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-sm" type="submit">Salvar e recalcular</button>
+  </form>
+  <p class="hint">Se o valor vem vazio, o Pipedrive não recebeu a duração: o tempo falado fica zerado. Para ler a duração das notas das ligações antigas, importe o histórico de novo.</p>
+</div>
+
 <div class="card">
   <h3>4. Tipos de atividade</h3>
-  <p class="muted">Em qual canal cada tipo de atividade do Pipedrive conta. Tipos "ignorar" não entram nas métricas (a não ser que o título seja de ligação da API4COM).</p>
+  <p class="muted">Em qual canal cada tipo de atividade do Pipedrive conta. Tipos "ignorar" não entram nas métricas (a não ser que o título seja de ligação da API4COM). Tipos "Reunião" (ex.: reunião presencial/online) contam como reunião: não viram ligação, levam o contato para Convertido e aparecem como reuniões realizadas na tela Metas.</p>
   {% if types %}
   <form method="post" action="{{ url_for('integration_admin.save_types') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -193,6 +261,7 @@
             <select name="channel_{{ t.key }}" aria-label="Canal de {{ t.name }}">
               <option value="" {{ 'selected' if not t.channel }}>Ignorar</option>
               {% for key, label in channels.items() %}<option value="{{ key }}" {{ 'selected' if t.channel == key }}>{{ label }}</option>{% endfor %}
+              <option value="{{ meeting_type }}" {{ 'selected' if t.channel == meeting_type }}>Reunião</option>
             </select>
           </td>
         </tr>

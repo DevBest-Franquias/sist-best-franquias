@@ -21,6 +21,7 @@ from .models import (
     PipedrivePerson,
     PipedrivePipeline,
     PipedriveStage,
+    PipedriveUser,
     db,
     utcnow,
 )
@@ -29,6 +30,8 @@ from .permissions import admin_required
 from .pipeline import closer_pipeline
 from .pipedrive import (
     PipedriveAPIError,
+    _api_get,
+    upsert_activity,
     api_token,
     clear_all,
     clear_period,
@@ -46,6 +49,13 @@ from .pipedrive import (
     mirror_range,
     process_event,
     reclassify_all,
+    DURATION_FORMATS,
+    MEETING_TYPE,
+    TOUCH_PREFIX_KEY,
+    touch_prefix,
+    duration_format,
+    read_duration,
+    reread_durations,
 )
 
 bp = Blueprint("integrations", __name__)
@@ -90,6 +100,8 @@ def pipedrive_cron():
         abort(401)
     try:
         result = daily_sync()
+        from .alerts import refresh
+        refresh(force=True)  # o sino amanhece com os alertas do dia
     except PipedriveAPIError as exc:
         return jsonify(ok=False, error=str(exc)), 502
     return jsonify(ok=True, **result)
@@ -128,6 +140,10 @@ def index():
         .group_by(PipedriveActivity.subject, PipedriveActivity.result, PipedriveActivity.reason)
         .order_by(func.count().desc()).limit(10)
     ).all()
+    durations = db.session.execute(
+        select(PipedriveActivity.duration_raw, func.count())
+        .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.result == "atendida")
+        .group_by(PipedriveActivity.duration_raw).order_by(func.count().desc()).limit(8)).all()
     stages = PipedriveStage.query.order_by(PipedriveStage.pipeline_id, PipedriveStage.order_nr).all()
     pipelines = []
     for pipeline in PipedrivePipeline.query.order_by(PipedrivePipeline.id):
@@ -171,6 +187,16 @@ def index():
         milestones={key: milestone_stage(key) for key in MILESTONES},
         closer=closer_pipeline(),
         deal_count=PipedriveDeal.query.count(),
+        durations=durations,
+        duration_formats=DURATION_FORMATS,
+        current_duration_format=duration_format(),
+        read_duration=read_duration,
+        sdr_today=sdr_today(),
+        touch_prefix=touch_prefix(),
+        touch_counts=dict(db.session.execute(
+            select(PipedriveActivity.touch_number, func.count()).where(PipedriveActivity.touch_number.isnot(None))
+            .group_by(PipedriveActivity.touch_number)).all()),
+        meeting_type=MEETING_TYPE,
         history_missing=PipedriveDeal.query.filter(PipedriveDeal.history_at.is_(None)).count(),
         change_count=DealStageChange.query.count(),
     )
@@ -181,7 +207,7 @@ def save_types():
     for activity_type in PipedriveActivityType.query.all():
         value = request.form.get(f"channel_{activity_type.key}")
         if value is not None:
-            activity_type.channel = value if value in CHANNELS else None
+            activity_type.channel = value if value in CHANNELS or value == MEETING_TYPE else None
     db.session.commit()
     count = reclassify_all()
     flash(f"Tipos salvos. {count} atividade(s) recalculadas.", "success")
@@ -279,6 +305,95 @@ def import_history():
     flash(f"Histórico importado ({label}): {result['imported']} atividade(s). "
           "Agora busque os telefones para ligar as atividades às bases.", "success")
     return redirect(url_for("integration_admin.index") + "#historico")
+
+
+@admin.route("/toques", methods=["POST"])
+def save_touch_prefix():
+    prefix = " ".join(request.form.get("prefixo", "").split())[:10]
+    AppSetting.put(TOUCH_PREFIX_KEY, prefix or "-")
+    db.session.commit()
+    count = reclassify_all()
+    flash((f"Títulos \"{prefix}1\", \"{prefix}2\"… agora são toques da cadência. " if prefix else
+           "Toques pelo título desligados. ") + f"{count} atividade(s) recalculadas.", "success")
+    return redirect(url_for("integration_admin.index") + "#toques")
+
+
+@admin.route("/duracao", methods=["POST"])
+def save_duration_format():
+    fmt = request.form.get("formato", "")
+    if fmt not in DURATION_FORMATS:
+        flash("Escolha o formato da duração.", "error")
+        return redirect(url_for("integration_admin.index") + "#duracao")
+    AppSetting.put("ligacao.formato_duracao", fmt)
+    db.session.commit()
+    count = reread_durations()
+    flash(f"Duração relida como {DURATION_FORMATS[fmt].split(' (')[0]}: {count} ligação(ões) recalculadas.", "success")
+    return redirect(url_for("integration_admin.index") + "#duracao")
+
+
+def sdr_today() -> list[dict]:
+    """Atividades de hoje de cada usuário do Pipedrive, como chegaram ao espelho (diagnóstico)."""
+    today = (utcnow() + BRASILIA_OFFSET).date()
+    begin = datetime.combine(today, datetime.min.time()) - BRASILIA_OFFSET
+    rows = {}
+    for owner_id, done, channel, result, count, last in db.session.execute(
+            select(PipedriveActivity.owner_id, PipedriveActivity.done, PipedriveActivity.channel,
+                   PipedriveActivity.result, func.count(), func.max(PipedriveActivity.update_time))
+            .where(PipedriveActivity.occurred_at >= begin)
+            .group_by(PipedriveActivity.owner_id, PipedriveActivity.done, PipedriveActivity.channel,
+                      PipedriveActivity.result)):
+        row = rows.setdefault(owner_id, {"owner_id": owner_id, "total": 0, "calls": 0, "open": 0, "ignored": 0,
+                                         "unclassified": 0, "last": None})
+        row["total"] += count
+        if not done:
+            row["open"] += count
+        elif channel == "ligacao":
+            row["calls"] += count
+            if result == "sem_classificacao":
+                row["unclassified"] += count
+        elif channel is None:
+            row["ignored"] += count
+        if last and (row["last"] is None or last > row["last"]):
+            row["last"] = last
+    users = PipedriveUser.query.order_by(PipedriveUser.name).all()
+    result = []
+    for user in users:
+        row = rows.pop(user.id, {"owner_id": user.id, "total": 0, "calls": 0, "open": 0, "ignored": 0,
+                                 "unclassified": 0, "last": None})
+        row["name"] = user.name or f"Usuário {user.id}"
+        result.append(row)
+    for row in rows.values():
+        row["name"] = "Sem dono" if row["owner_id"] is None else f"Usuário {row['owner_id']}"
+        result.append(row)
+    return result
+
+
+@admin.route("/sdr/<int:owner_id>/conferir", methods=["POST"])
+def check_sdr_today(owner_id):
+    """Busca no Pipedrive as atividades de hoje do usuário e traz o que faltar no espelho."""
+    today = (utcnow() + BRASILIA_OFFSET).date()
+    try:
+        body = _api_get("/activities", {"user_id": owner_id, "start_date": today.isoformat(),
+                                        "end_date": today.isoformat(), "limit": 500})
+    except PipedriveAPIError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("integration_admin.index") + "#sdr-hoje")
+    items = body.get("data") or []
+    missing = [a for a in items if not db.session.get(PipedriveActivity, int(a.get("id") or 0))]
+    for data in items:
+        upsert_activity(data)
+    db.session.commit()
+    done = sum(1 for a in items if a.get("done"))
+    types = sorted({str(a.get("type")) for a in items})
+    user = db.session.get(PipedriveUser, owner_id)
+    name = user.name if user else owner_id
+    if not items:
+        flash(f"O Pipedrive não mostrou nenhuma atividade de hoje para {name} pela chave da API. Se ele está ligando, "
+              "a chave (e provavelmente o webhook) é de um usuário que não enxerga as atividades dele.", "error")
+    else:
+        flash(f"{name}: o Pipedrive tem {len(items)} atividade(s) hoje ({done} concluída(s); tipos: {', '.join(types)}). "
+              f"{len(missing)} não tinham chegado pelo webhook e foram trazidas agora.", "success")
+    return redirect(url_for("integration_admin.index") + "#sdr-hoje")
 
 
 @admin.route("/negocios/importar", methods=["POST"])

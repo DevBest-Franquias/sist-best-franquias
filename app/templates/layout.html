@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}Prospecção{% endblock %} · Best Franquias</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='brand/favicon.png') }}">
   <link rel="preload" href="{{ url_for('static', filename='brand/ZalandoSans-Variable.ttf') }}" as="font" type="font/ttf" crossorigin>
@@ -49,7 +50,13 @@
       <span class="nav-sep"></span>
       <a class="btn btn-primary btn-sm" href="{{ url_for('main.upload_activity') }}" aria-label="Subir atividade">{{ icon('upload', 16) }}<span class="label">Subir atividade</span></a>
       {% set n_alerts = alert_count() %}
-      <a class="icon-btn {{ 'active' if endpoint.startswith('alerts.') }}" href="{{ url_for('alerts.index') }}" title="Alertas{{ ': ' ~ n_alerts if n_alerts }}" aria-label="Alertas{{ ' (' ~ n_alerts ~ ')' if n_alerts }}">{{ icon('bell', 16) }}{% if n_alerts %}<span class="nav-badge">{{ n_alerts }}</span>{% endif %}</a>
+      <details class="bell" data-bell data-url="{{ url_for('alerts.new_alerts') }}" data-seen-url="{{ url_for('alerts.seen') }}">
+        <summary class="icon-btn {{ 'active' if endpoint.startswith('alerts.') }}" title="Notificações" aria-label="Notificações{{ ' (' ~ n_alerts ~ ' novas)' if n_alerts }}">{{ icon('bell', 16) }}{% if n_alerts %}<span class="nav-badge" data-bell-count>{{ n_alerts }}</span>{% endif %}</summary>
+        <div class="bell-menu" role="dialog" aria-label="Notificações">
+          <div class="bell-head"><strong>Notificações</strong><a href="{{ url_for('alerts.index') }}">Ver todas{{ ' e limites' if current_user.is_admin }}</a></div>
+          <div class="bell-body" data-bell-body><p class="muted">Carregando…</p></div>
+        </div>
+      </details>
       {% include "_theme_toggle.html" %}
       <a class="icon-btn {{ 'active' if endpoint == 'auth.account' }}" href="{{ url_for('auth.account') }}" title="Minha conta ({{ current_user.display_name }})" aria-label="Minha conta">{{ icon('user', 16) }}</a>
       <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
@@ -64,6 +71,7 @@
   </main>
 {% endblock %}
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <script src="{{ url_for('static', filename='bell.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

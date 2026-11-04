@@ -1,4 +1,5 @@
 import io
+import json
 from datetime import date, datetime, timedelta
 
 from app import alerts
@@ -78,10 +79,26 @@ def test_alerts_page_settings_and_bell(app, client, user_client):
     client.post("/alertas/limites", data={**{k: str(v) for k, v in alerts.DEFAULTS.items()}, "canal_pct": "100"})
     with app.app_context():
         assert alerts.settings()["canal_pct"] == 100
-    assert "Ligação com 100%" not in client.get("/alertas").get_data(as_text=True)
+    assert "Ligação com 100%" not in client.get("/alertas").get_data(as_text=True)  # limites novos recalculam
     bad = client.post("/alertas/limites", data={"canal_pct": "x"}, follow_redirects=True)
     assert "números inteiros" in bad.get_data(as_text=True)
-    assert 'aria-label="Alertas' in client.get("/").get_data(as_text=True)  # sino no menu
+    assert 'aria-label="Notificações' in client.get("/").get_data(as_text=True)  # sino no menu
+
+
+def test_bell_dropdown_unseen_then_gone(app, client, user_client):
+    with app.app_context():
+        make_base(client, "Base", [["Ana", "11911110001"]])
+        add_touches("11911110001", "ligacao", 1, 25)
+        db.session.commit()
+    assert "nav-badge" not in user_client.get("/").get_data(as_text=True)  # página não calcula alertas
+    data = json.loads(user_client.get("/alertas/novos.json").data)
+    keys = [a["key"] for a in data["alerts"]]
+    assert any("toques" in a["title"] for a in data["alerts"])
+    assert "nav-badge" in user_client.get("/").get_data(as_text=True)  # agora há alertas guardados não vistos
+    user_client.post("/alertas/vistos", json={"keys": keys})
+    assert json.loads(user_client.get("/alertas/novos.json").data)["alerts"] == []
+    assert "nav-badge" not in user_client.get("/").get_data(as_text=True)
+    assert json.loads(client.get("/alertas/novos.json").data)["alerts"]  # o admin ainda não viu
 
 
 def test_push_leads_to_pipedrive(app, client, monkeypatch):

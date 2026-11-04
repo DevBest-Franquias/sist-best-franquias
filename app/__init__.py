@@ -183,10 +183,13 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.context_processor
     def upload_limit():
-        from .alerts import cached_count
+        from .alerts import unseen_count
+
+        def alert_count():
+            return unseen_count(current_user.id) if current_user.is_authenticated else 0
 
         return {"upload_limit_mb": app.config["UPLOAD_LIMIT_MB"], "pipedrive_status": pipedrive_status,
-                "alert_count": cached_count}
+                "alert_count": alert_count}
 
     with app.app_context():
         init_db()
@@ -204,17 +207,23 @@ def init_db() -> None:
     Na Vercel várias instâncias podem iniciar ao mesmo tempo; no Postgres um
     advisory lock garante que só uma faz isso de cada vez.
     """
-    with db.engine.begin() as conn:
-        if conn.dialect.name == "postgresql":
-            conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": ADVISORY_LOCK_ID})
-        db.metadata.create_all(bind=conn)
-        _add_missing_columns(conn)
-        # Usuários antigos: o nome de login vira o nome de exibição
-        conn.execute(
-            User.__table__.update()
-            .where(User.name.is_(None), ~User.username.contains("@"))
-            .values(name=User.username)
-        )
+    version = schema_version()
+    if _saved_schema_version() != version:
+        with db.engine.begin() as conn:
+            if conn.dialect.name == "postgresql":
+                conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": ADVISORY_LOCK_ID})
+            db.metadata.create_all(bind=conn)
+            _add_missing_columns(conn)
+            for name, table, column in EXTRA_INDEXES:
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS {name} ON {table} ({column})"))
+            # Usuários antigos: o nome de login vira o nome de exibição
+            conn.execute(
+                User.__table__.update()
+                .where(User.name.is_(None), ~User.username.contains("@"))
+                .values(name=User.username)
+            )
+            conn.execute(text("DELETE FROM app_setting WHERE key = :k"), {"k": SCHEMA_KEY})
+            conn.execute(text("INSERT INTO app_setting (key, value) VALUES (:k, :v)"), {"k": SCHEMA_KEY, "v": version})
 
     # Administrador é um cargo de usuários reais: não existe conta "admin" própria.
     # Banco vazio -> a tela de entrada vira a configuração inicial (auth.setup).
@@ -284,15 +293,49 @@ NEW_COLUMNS = [
     ("base", "focus_at", "TIMESTAMP"),
     ("base", "priority", "VARCHAR(1) NOT NULL DEFAULT 'B'"),
     ("user", "pd_user_id", "INTEGER"),
+    ("pipedrive_activity", "duration_raw", "VARCHAR(40)"),
+    ("pipedrive_activity", "touch_number", "INTEGER"),
 ]
+
+
+SCHEMA_KEY = "schema.versao"
+# Índices que ajudam as consultas mais usadas (criados também em bancos que já existiam)
+EXTRA_INDEXES = [
+    ("ix_activity_contact_date", "activity", "contact_date"),
+    ("ix_deal_stage_change_to_stage", "deal_stage_change", "to_stage_id"),
+    ("ix_pipedrive_activity_occurred", "pipedrive_activity", "occurred_at"),
+    ("ix_pipedrive_activity_person", "pipedrive_activity", "person_id"),
+    ("ix_pipedrive_deal_person", "pipedrive_deal", "person_id"),
+]
+
+
+def schema_version() -> str:
+    """Muda sempre que o código ganha tabela, coluna ou índice novo."""
+    import hashlib
+
+    parts = sorted(f"{t.name}:{','.join(sorted(c.name for c in t.columns))}" for t in db.metadata.sorted_tables)
+    parts += [repr(NEW_COLUMNS), repr(EXTRA_INDEXES)]
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
+
+
+def _saved_schema_version() -> str | None:
+    """Versão do esquema já aplicada; se bater, a inicialização pula a checagem do banco inteiro."""
+    try:
+        with db.engine.connect() as conn:
+            return conn.execute(text("SELECT value FROM app_setting WHERE key = :k"), {"k": SCHEMA_KEY}).scalar()
+    except Exception:  # banco novo (sem a tabela ainda)
+        return None
 
 
 def _add_missing_columns(conn) -> None:
     """Migração simples: o create_all cria tabelas novas, mas não colunas novas."""
     inspector = inspect(conn)
     quote = conn.dialect.identifier_preparer.quote
+    columns: dict[str, set] = {}
     for table, column, ddl in NEW_COLUMNS:
-        existing = {c["name"] for c in inspector.get_columns(table)}
+        if table not in columns:  # uma leitura por tabela, não por coluna
+            columns[table] = {c["name"] for c in inspector.get_columns(table)}
+        existing = columns[table]
         if column not in existing:
             conn.execute(text(f"ALTER TABLE {quote(table)} ADD COLUMN {quote(column)} {ddl}"))
 

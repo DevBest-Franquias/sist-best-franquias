@@ -43,6 +43,8 @@ from .models import (
     PipedrivePipeline,
     PipedriveStage,
     PipedriveUser,
+    clear_request_cache,
+    request_cache,
     db,
     utcnow,
 )
@@ -125,6 +127,64 @@ def parse_duration(value) -> int | None:
         hours, minutes, seconds = (int(g or 0) for g in match.groups())
         return hours * 3600 + minutes * 60 + seconds
     return None
+
+
+DURATION_FORMATS = {
+    "hhmm": "HH:MM (padrão do Pipedrive: 00:05 = 5 minutos)",
+    "mmss": "MM:SS (00:05 = 5 segundos)",
+}
+NOTE_DURATION = re.compile(r"(?:dura[cç][aã]o|tempo(?: de)?(?: liga[cç][aã]o| conversa| falado)?)\D{0,12}"
+                           r"(\d{1,2}:\d{2}(?::\d{2})?)", re.IGNORECASE)
+
+
+def raw_duration(data: dict) -> str | None:
+    """Duração como veio: "nota:00:01:23" quando a nota traz "Duração: 00:01:23" (API4COM),
+    senão o campo duração do Pipedrive."""
+    note = _scalar(data.get("note")) or ""
+    if isinstance(note, str):
+        match = NOTE_DURATION.search(re.sub(r"<[^>]+>", " ", note))
+        if match:
+            return f"nota:{match.group(1)}"
+    value = _scalar(data.get("duration"))
+    return str(value)[:40] if value not in (None, "") else None
+
+
+def duration_format() -> str:
+    value = AppSetting.get("ligacao.formato_duracao", "hhmm")
+    return value if value in DURATION_FORMATS else "hhmm"
+
+
+def read_duration(raw: str | None, fmt: str | None = None) -> int | None:
+    """Segundos a partir do valor guardado. Na nota, "01:23" é sempre minutos:segundos."""
+    if not raw:
+        return None
+    if raw.startswith("nota:"):
+        parts = [int(p) for p in raw[5:].split(":")]
+        return parts[0] * 3600 + parts[1] * 60 + parts[2] if len(parts) == 3 else parts[0] * 60 + parts[1]
+    fmt = fmt or duration_format()
+    match = re.fullmatch(r"(\d+):(\d{1,2})", raw.strip())
+    if match and fmt == "mmss":
+        return int(match.group(1)) * 60 + int(match.group(2))
+    return parse_duration(raw)
+
+
+def reread_durations() -> int:
+    """Relê a duração de todas as ligações com o formato escolhido."""
+    fmt = duration_format()
+    count = 0
+    # Ligações recebidas antes de o sistema guardar o valor original: refaz a partir dos segundos
+    for activity in PipedriveActivity.query.filter(PipedriveActivity.duration_raw.is_(None),
+                                                   PipedriveActivity.duration_seconds.isnot(None)):
+        hours, rest = divmod(activity.duration_seconds, 3600)
+        minutes, seconds = divmod(rest, 60)
+        activity.duration_raw = f"{hours:02d}:{minutes:02d}" if not seconds else f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+    for activity in PipedriveActivity.query.filter(PipedriveActivity.duration_raw.isnot(None)):
+        seconds = read_duration(activity.duration_raw, fmt)
+        if seconds != activity.duration_seconds:
+            activity.duration_seconds = seconds
+            count += 1
+    db.session.commit()
+    return count
 
 
 def _occurred_at(data: dict) -> datetime | None:
@@ -290,11 +350,41 @@ def _activity_type(key: str | None) -> PipedriveActivityType | None:
     return activity_type
 
 
-def resolve(activity: PipedriveActivity, rules=None) -> None:
+TOUCH_PREFIX_KEY = "toques.prefixo"
+MEETING_TYPE = "reuniao"  # tipo de atividade marcado como reunião (não é canal de contato)
+
+
+def touch_prefix() -> str | None:
+    """Prefixo dos títulos de toque da cadência ("T" -> T1, T2…). Vazio desliga."""
+    value = AppSetting.get(TOUCH_PREFIX_KEY, "T")
+    return None if value == "-" else value
+
+
+def touch_number(subject: str, prefix: str | None = None) -> int | None:
+    """"T1", "t2 - Fulano", "T 3", "T-4" -> 1, 2, 3, 4; o resto -> None."""
+    prefix = touch_prefix() if prefix is None else prefix
+    if not prefix:
+        return None
+    text = _normalize(subject or "")[0].strip()
+    match = re.match(rf"{re.escape(_normalize(prefix)[0].strip())}\s?(\d{{1,2}})(?!\d)", text)
+    return int(match.group(1)) if match else None
+
+
+def resolve(activity: PipedriveActivity, rules=None, prefix: str | None = None) -> None:
     """Define canal, resultado e motivo da atividade a partir do tipo e do título."""
     rules = _rules() if rules is None else rules
     activity_type = _activity_type(activity.type)
     channel = activity_type.channel if activity_type else None
+    activity.touch_number = touch_number(activity.subject or "", prefix)
+    if channel == MEETING_TYPE:
+        activity.channel, activity.result, activity.reason = MEETING_TYPE, None, None
+        return
+    if activity.touch_number:
+        # Toque da cadência: o resultado vem da ligação da API4COM registrada depois. Toque de ligação
+        # não conta como ligação (a API4COM já registra a ligação); WhatsApp/e-mail contam no seu canal.
+        activity.channel = channel if channel in ("whatsapp", "email") else None
+        activity.result = activity.reason = None
+        return
     result, reason = classify_title(activity.subject or "", rules)
     if channel is None and result is not None:
         channel = "ligacao"  # tipo não mapeado, mas o título é de ligação da API4COM
@@ -310,9 +400,10 @@ def resolve(activity: PipedriveActivity, rules=None) -> None:
 def reclassify_all() -> int:
     """Reaplica tipos e regras em todo o espelho (depois que o admin muda uma regra)."""
     rules = _rules()
+    prefix = touch_prefix()
     count = 0
     for activity in PipedriveActivity.query.all():
-        resolve(activity, rules)
+        resolve(activity, rules, prefix)
         sync_base_activity(activity)
         count += 1
     db.session.commit()
@@ -391,7 +482,8 @@ def upsert_activity(data: dict, rules=None) -> PipedriveActivity | None:
     activity.org_id = _int(data.get("org_id"))
     activity.done = _bool(data.get("done"))
     activity.occurred_at = _occurred_at(data)
-    activity.duration_seconds = parse_duration(data.get("duration"))
+    activity.duration_raw = raw_duration(data)
+    activity.duration_seconds = read_duration(activity.duration_raw)
     activity.add_time = parse_datetime(data.get("add_time"))
     activity.update_time = parse_datetime(data.get("update_time"))
     _remember_owner(activity.owner_id, data.get("owner_name") or data.get("user_name"))
@@ -541,6 +633,13 @@ MILESTONES = {
 
 
 def milestone_stage(key: str) -> PipedriveStage | None:
+    cache = request_cache("milestones")
+    if ("stage", key) not in cache:
+        cache[("stage", key)] = _milestone_stage(key)
+    return cache[("stage", key)]
+
+
+def _milestone_stage(key: str) -> PipedriveStage | None:
     saved = AppSetting.get(f"funil.{key}")
     if saved is not None:
         stage = db.session.get(PipedriveStage, _int(saved)) if _int(saved) else None

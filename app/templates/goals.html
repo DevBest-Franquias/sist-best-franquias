@@ -82,6 +82,9 @@
   {% if panel.is_current %}
   <div class="stat"><span>{{ panel.today_calls_total|num }}</span>ligações hoje</div>
   {% endif %}
+  {% if meetings_held %}
+  <div class="stat" title="Atividades do tipo Reunião concluídas no Pipedrive"><span>{{ meetings_held|num }}</span>reuniões realizadas no mês</div>
+  {% endif %}
 </div>
 
 {% if panel.goal_total %}

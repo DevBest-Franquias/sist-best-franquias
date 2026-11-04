@@ -108,8 +108,11 @@ def _deal_signals() -> dict[int, Signals]:
     """Sinais do Pipedrive por pessoa: etapa mais avançada, interesse, reunião ou perda.
     Negócio em outro funil que não o de pré-vendas (ex.: o dos closers) conta como convertido."""
     deals = PipedriveDeal.query.filter(PipedriveDeal.person_id.isnot(None), PipedriveDeal.status != "deleted").all()
+    # Atividade de tipo "Reunião" (presencial/online) também leva a pessoa para Convertido
+    meeting_people = set(db.session.scalars(select(PipedriveActivity.person_id).where(
+        PipedriveActivity.channel == "reuniao", PipedriveActivity.person_id.isnot(None)).distinct()))
     if not deals:
-        return {}
+        return {pid: Signals(converted=True, stage="Reunião (atividade)") for pid in meeting_people}
     stages = {s.id: s for s in PipedriveStage.query.all()}
     meeting_stage = milestone_stage("reuniao")
     decisor_stage = milestone_stage("decisor")
@@ -139,6 +142,10 @@ def _deal_signals() -> dict[int, Signals]:
         if not signals.stage and best:
             signals.stage = best.name
         result[person_id] = signals
+    for person_id in meeting_people:
+        signals = result.setdefault(person_id, Signals())
+        if not signals.converted:
+            signals.converted, signals.stage, signals.lost = True, "Reunião (atividade)", False
     return result
 
 
@@ -159,8 +166,10 @@ def signals_context() -> tuple:
     return deal_signals, phones, emails, latest_outcomes()
 
 
-def contact_signals(base_id: int, context: tuple | None = None) -> dict[int, Signals]:
-    """Sinais de cada contato da base (pelo telefone e, sem telefone, pelo e-mail)."""
+def contact_signals(base_id, context: tuple | None = None) -> dict[int, Signals]:
+    """Sinais de cada contato da base (pelo telefone e, sem telefone, pelo e-mail).
+    Aceita uma lista de bases: uma consulta só para todas (usado pela fila)."""
+    base_ids = list(base_id) if isinstance(base_id, (list, tuple, set)) else [base_id]
     answered = func.coalesce(func.sum(case((PipedriveActivity.result == "atendida", 1), else_=0)), 0)
     rows = db.session.execute(
         select(Contact.id, Contact.phone, Contact.email, func.count(Activity.id), func.max(Activity.contact_date),
@@ -168,7 +177,7 @@ def contact_signals(base_id: int, context: tuple | None = None) -> dict[int, Sig
         .select_from(Contact)
         .outerjoin(Activity, match_condition())
         .outerjoin(PipedriveActivity, PipedriveActivity.id == Activity.pd_activity_id)
-        .where(Contact.base_id == base_id)
+        .where(Contact.base_id.in_(base_ids or [0]))
         .group_by(Contact.id, Contact.phone, Contact.email))
     deal_signals, phones, emails, outcomes = context or signals_context()
     result = {}

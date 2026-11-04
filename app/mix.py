@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 
 from .goals import milestone_dates, today_br
-from .models import CHANNELS, Activity, PipedriveDeal, PipedrivePerson, db
+from .models import CHANNELS, DISCARD_OUTCOMES, Activity, Contact, ContactOutcome, PipedriveDeal, PipedrivePerson, db
 from .pipedrive import milestone_stage, to_brasilia
 
 DEFAULT_DAYS = 30
@@ -63,16 +63,19 @@ def channel_mix(days: int = DEFAULT_DAYS) -> ChannelMix:
                                         .where(PipedriveDeal.id.in_(list(reached)))).all())
     phones_of = {p.id: p.phone_list for p in PipedrivePerson.query.filter(
         PipedrivePerson.id.in_([p for p in person_of.values() if p] or [0]))}
-    for deal_id, (when, _owner) in reached.items():
-        day = to_brasilia(when).date()
-        if not (start <= day <= end):
-            continue
-        phones = phones_of.get(person_of.get(deal_id), [])
-        last = None
-        if phones:
-            last = db.session.execute(
-                select(Activity.channel).where(Activity.phone.in_(phones), Activity.contact_date <= day)
-                .order_by(Activity.contact_date.desc(), Activity.id.desc()).limit(1)).scalar()
+    period = {deal_id: to_brasilia(when).date() for deal_id, (when, _owner) in reached.items()
+              if start <= to_brasilia(when).date() <= end}
+    wanted = {phone for deal_id in period for phone in phones_of.get(person_of.get(deal_id), [])}
+    touches_of: dict[str, list] = {}
+    if wanted:  # uma consulta só para os toques de todas as pessoas com reunião
+        for phone, day, channel, activity_id in db.session.execute(
+                select(Activity.phone, Activity.contact_date, Activity.channel, Activity.id)
+                .where(Activity.phone.in_(wanted))):
+            touches_of.setdefault(phone, []).append((day, activity_id, channel))
+    for deal_id, day in period.items():
+        candidates = [t for phone in phones_of.get(person_of.get(deal_id), []) for t in touches_of.get(phone, [])
+                      if t[0] <= day]
+        last = max(candidates)[2] if candidates else None
         if last in mix.meetings:
             mix.meetings[last] += 1
         else:
@@ -94,17 +97,19 @@ class Fuel:
 
 
 def fuel(days: int = DEFAULT_DAYS) -> Fuel:
-    """Quantos dias de leads novos as bases ainda têm, no ritmo de abordagem dos últimos 30 dias."""
-    from .fila import build_queue
+    """Quantos dias de leads novos as bases ainda têm, no ritmo de abordagem dos últimos 30 dias.
+    Conta direto no banco (sem montar a fila): telefones das bases nunca tocados e fora dos descartados."""
+    from .cadence import max_attempts
     from .goals import workdays
 
-    queue = build_queue()
-    fresh = in_cadence = 0
-    for item in queue.items:
-        if not item.attempts:
-            fresh += 1
-        elif not item.touch.nurture:
-            in_cadence += 1
+    touched = (select(Activity.phone, func.count().label("n")).where(Activity.phone.isnot(None))
+               .group_by(Activity.phone).subquery())
+    closed = select(ContactOutcome.phone).where(ContactOutcome.outcome.in_(DISCARD_OUTCOMES | {"reuniao"}))
+    phones = (select(Contact.phone, touched.c.n).outerjoin(touched, touched.c.phone == Contact.phone)
+              .where(Contact.phone.notin_(closed)).distinct().subquery())
+    fresh = db.session.scalar(select(func.count()).select_from(phones).where(phones.c.n.is_(None))) or 0
+    in_cadence = db.session.scalar(select(func.count()).select_from(phones)
+                                   .where(phones.c.n > 0, phones.c.n < max_attempts())) or 0
     end = today_br()
     start = end - timedelta(days=days - 1)
     first_touch = (select(Activity.phone, func.min(Activity.contact_date).label("first"))

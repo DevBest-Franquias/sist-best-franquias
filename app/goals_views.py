@@ -33,6 +33,18 @@ def _shift(month: date, delta: int) -> date:
     return date(index // 12, index % 12 + 1, 1)
 
 
+def meetings_held(month: date) -> int:
+    """Atividades do tipo "Reunião" concluídas no mês (reuniões realizadas)."""
+    from .goals import month_end
+    from .models import PipedriveActivity
+    from .pipedrive import brasilia_day_range_utc
+
+    begin, finish = brasilia_day_range_utc(month, month_end(month))
+    return PipedriveActivity.query.filter(PipedriveActivity.channel == "reuniao", PipedriveActivity.done.is_(True),
+                                          PipedriveActivity.occurred_at >= begin,
+                                          PipedriveActivity.occurred_at < finish).count()
+
+
 def month_label(month: date) -> str:
     return f"{MONTHS[month.month - 1]} de {month.year}"
 
@@ -48,6 +60,7 @@ def index():
         editing=current_user.is_admin and request.args.get("editar") == "1",
         all_holidays=sorted(holidays()) if current_user.is_admin else [],
         mix=channel_mix(),
+        meetings_held=meetings_held(panel.month),
         fuel=fuel() if panel.is_current else None,
         channels=CHANNELS,
     )

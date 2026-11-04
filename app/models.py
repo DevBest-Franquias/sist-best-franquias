@@ -2,6 +2,8 @@ from datetime import datetime, timedelta, timezone
 
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import event
+from sqlalchemy.orm import Session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 db = SQLAlchemy()
@@ -255,12 +257,42 @@ class PipedriveActivity(db.Model):
     done = db.Column(db.Boolean, nullable=False, default=False)
     occurred_at = db.Column(db.DateTime, index=True)  # UTC: quando a ligação aconteceu
     duration_seconds = db.Column(db.Integer)
+    # Duração como veio do Pipedrive (campo duração ou "Duração: …" na nota), para reler se o formato mudar
+    duration_raw = db.Column(db.String(40))
+    # Toque da cadência registrado no Pipedrive pelo título ("T1", "T2"…): marcador, não é ligação
+    touch_number = db.Column(db.Integer)
     add_time = db.Column(db.DateTime)
     update_time = db.Column(db.DateTime)
     channel = db.Column(db.String(20), index=True)  # canal resolvido pelo tipo/título
     result = db.Column(db.String(20), index=True)  # CALL_RESULTS (só para ligações)
     reason = db.Column(db.String(200))  # motivo de não atendimento lido do título
     synced_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+
+
+def request_cache(name: str) -> dict:
+    """Memória que dura uma requisição (evita repetir a mesma consulta várias vezes na mesma tela)."""
+    from flask import g, has_app_context
+
+    if not has_app_context():
+        return {}
+    caches = g.setdefault("_request_caches", {})
+    return caches.setdefault(name, {})
+
+
+def clear_request_cache(name: str | None = None) -> None:
+    from flask import g, has_app_context
+
+    if has_app_context() and "_request_caches" in g:
+        if name is None:
+            g._request_caches.clear()
+        else:
+            g._request_caches.pop(name, None)
+
+
+@event.listens_for(Session, "after_commit")
+def _forget_request_cache(_session) -> None:
+    """Gravou algo no banco: o que estava memorizado nesta requisição pode ter mudado."""
+    clear_request_cache()
 
 
 class AppSetting(db.Model):
@@ -271,14 +303,20 @@ class AppSetting(db.Model):
 
     @staticmethod
     def get(key: str, default=None):
-        setting = db.session.get(AppSetting, key)
-        return setting.value if setting and setting.value not in (None, "") else default
+        # Lidas uma vez só por requisição (várias telas consultam as mesmas configurações)
+        cache = request_cache("settings")
+        if key not in cache:
+            setting = db.session.get(AppSetting, key)
+            cache[key] = setting.value if setting and setting.value not in (None, "") else None
+        return default if cache[key] is None else cache[key]
 
     @staticmethod
     def put(key: str, value) -> None:
         setting = db.session.get(AppSetting, key) or AppSetting(key=key)
         setting.value = None if value in (None, "") else str(value)
         db.session.add(setting)
+        request_cache("settings").pop(key, None)
+        clear_request_cache("milestones")
 
 
 class PipedrivePipeline(db.Model):
@@ -384,6 +422,28 @@ class PipedrivePush(db.Model):
     owner_id = db.Column(db.Integer)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"))
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+
+class StoredAlert(db.Model):
+    """Alerta calculado (fora da renderização das páginas): o sino só lê esta tabela."""
+
+    key = db.Column(db.String(160), primary_key=True)  # tipo + assunto + dia: muda quando o alerta é novo
+    level = db.Column(db.String(10), nullable=False)
+    title = db.Column(db.String(255), nullable=False)
+    detail = db.Column(db.Text)
+    link = db.Column(db.String(255))
+    computed_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+
+class AlertSeen(db.Model):
+    """Alerta já visto por um usuário: some do sino dele."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False, index=True)
+    key = db.Column(db.String(160), nullable=False)
+    seen_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+    __table_args__ = (db.UniqueConstraint("user_id", "key", name="uq_alert_seen"),)
 
 
 class SalesGoal(db.Model):

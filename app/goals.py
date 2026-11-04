@@ -20,6 +20,7 @@ from .models import (
     PipedriveUser,
     SalesGoal,
     db,
+    request_cache,
     utcnow,
 )
 from .normalize import BRASILIA_OFFSET
@@ -109,7 +110,15 @@ def day_fraction(now: datetime) -> float:
 
 def milestone_dates(stage: PipedriveStage | None) -> dict[int, tuple[datetime, int | None]]:
     """Para cada negócio, a primeira vez (UTC) que chegou na etapa ou numa etapa depois dela
-    no mesmo funil, e o dono do negócio naquele momento."""
+    no mesmo funil, e o dono do negócio naquele momento (calculado uma vez por requisição)."""
+    cache = request_cache("milestones")
+    key = ("dates", stage.id if stage else None)
+    if key not in cache:
+        cache[key] = _milestone_dates(stage)
+    return cache[key]
+
+
+def _milestone_dates(stage: PipedriveStage | None) -> dict[int, tuple[datetime, int | None]]:
     if stage is None:
         return {}
     later = select(PipedriveStage.id).where(PipedriveStage.pipeline_id == stage.pipeline_id,
