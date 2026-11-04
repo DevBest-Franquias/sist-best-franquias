@@ -514,8 +514,16 @@ def upsert_activity(data: dict, rules=None) -> PipedriveActivity | None:
     activity.org_id = _int(data.get("org_id"))
     activity.done = _bool(data.get("done"))
     activity.occurred_at = _occurred_at(data)
-    activity.duration_raw = raw_duration(data)
-    activity.note_excerpt = note_text(data)[:255] or None
+    # Mensagens do webhook nem sempre trazem a nota (onde está a duração com segundos) nem a duração:
+    # o que não veio não apaga o que já se sabia
+    new_raw = raw_duration(data)
+    keep_note = activity.duration_raw and activity.duration_raw.startswith("nota:") and "note" not in data
+    if new_raw and not keep_note:
+        activity.duration_raw = new_raw
+    elif "duration" in data and "note" in data and not new_raw:
+        activity.duration_raw = None
+    if "note" in data:
+        activity.note_excerpt = note_text(data)[:255] or None
     activity.duration_seconds = read_duration(activity.duration_raw)
     activity.add_time = parse_datetime(data.get("add_time"))
     activity.update_time = parse_datetime(data.get("update_time"))
@@ -868,6 +876,9 @@ def process_event(event: PipedriveEvent, parsed: ParsedEvent | None = None) -> P
                 activity = upsert_activity(parsed.data)
                 if activity and activity.person_id and not db.session.get(PipedrivePerson, activity.person_id):
                     fetch_person(activity.person_id)
+                if (activity and activity.result == "atendida" and "note" not in parsed.data
+                        and not (activity.duration_raw or "").startswith("nota:")):
+                    fetch_activity(activity.id)  # a nota (com a duração em segundos) só vem pela API
         elif parsed.entity == "person":
             if parsed.action == "delete":
                 person = db.session.get(PipedrivePerson, parsed.entity_id)
@@ -948,6 +959,17 @@ def _api_post(path: str, payload: dict, timeout: int = 15) -> dict:
     if not body.get("success", True):
         raise PipedriveAPIError(f"Pipedrive recusou {path}: {body.get('error') or body}")
     return body
+
+
+def fetch_activity(activity_id: int) -> PipedriveActivity | None:
+    """Relê a atividade completa pela API (com a nota). Falha em silêncio: o webhook não pode parar."""
+    if not api_token():
+        return None
+    try:
+        body = _api_get(f"/activities/{int(activity_id)}", timeout=8)
+    except PipedriveAPIError:
+        return None
+    return upsert_activity(body["data"]) if body.get("data") else None
 
 
 def fetch_person(person_id: int) -> PipedrivePerson | None:

@@ -138,16 +138,15 @@
 
 <div class="card" id="titulos">
   <h3>3. Como os títulos viram resultado</h3>
-  <p class="muted">A API4COM escreve no título se a ligação foi atendida e, se não, o motivo. A primeira regra (menor prioridade) que aparecer no título decide; o texto depois dela vira o motivo. Acentos e maiúsculas não importam.</p>
+  <p class="muted">A API4COM escreve no título se a ligação foi atendida e, se não, o motivo. A primeira regra da lista que aparecer no título decide; o texto depois dela vira o motivo. Acentos e maiúsculas não importam.</p>
   <div class="table-wrap">
   <table class="table compact">
-    <thead><tr><th>Se o título contém</th><th>Resultado</th><th class="num">Prioridade</th><th></th></tr></thead>
+    <thead><tr><th>Se o título contém</th><th>Resultado</th><th></th></tr></thead>
     <tbody>
       {% for rule in rules %}
       <tr>
         <td class="strong">"{{ rule.contains }}"</td>
         <td>{{ call_results[rule.result] }}</td>
-        <td class="num">{{ rule.priority }}</td>
         <td class="num">
           <form method="post" action="{{ url_for('integration_admin.delete_rule', rule_id=rule.id) }}" onsubmit="return confirm('Excluir a regra &quot;{{ rule.contains }}&quot;?')">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -165,7 +164,6 @@
     <select name="result" aria-label="Resultado">
       {% for key, label in call_results.items() if key != 'sem_classificacao' %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
     </select>
-    <input name="priority" type="number" value="30" min="1" max="999" aria-label="Prioridade" title="Menor = testada antes">
     <button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Adicionar regra</button>
   </form>
 

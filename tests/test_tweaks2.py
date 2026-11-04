@@ -137,3 +137,35 @@ def test_seconds_from_note(app, client):
         assert db.session.get(PipedriveActivity, 42).duration_seconds == 120  # sem segundos no Pipedrive
     page = client.get("/integracao").get_data(as_text=True)
     assert "1 ligação(ões) com duração lida da nota" in page and "Duração da chamada: 2m 35s" in page
+
+
+def test_webhook_without_note_keeps_seconds_and_fetches_note(app, monkeypatch):
+    import app.pipedrive as pd
+    hook = app.test_client()
+    post(hook, v1_activity(51, subject="Ligação atendida", duration="00:02", note="Duração: 00:02:35"))
+    # alteração vinda sem nota (como no webhook v2): não pode zerar os segundos
+    payload = v1_activity(51, subject="Ligação atendida", duration="00:02", action="updated")
+    payload["current"].pop("note", None)
+    payload["meta"]["timestamp"] = "outra"
+    post(hook, payload)
+    with app.app_context():
+        assert db.session.get(PipedriveActivity, 51).duration_seconds == 155
+
+    # ligação atendida chegando sem nota: busca a atividade completa pela API
+    monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "token-falso")
+    fetched = []
+
+    def fake_get(path, params=None, timeout=15):
+        fetched.append(path)
+        if path.startswith("/activities/"):
+            return {"data": {**v1_activity(52, subject="Ligação atendida", duration="00:01")["current"],
+                             "note": "Duração da chamada: 1m 07s"}}
+        return {"data": None}
+
+    monkeypatch.setattr(pd, "_api_get", fake_get)
+    payload = v1_activity(52, subject="Ligação atendida", duration="00:01")
+    payload["current"].pop("note", None)
+    post(hook, payload)
+    with app.app_context():
+        assert "/activities/52" in fetched
+        assert db.session.get(PipedriveActivity, 52).duration_seconds == 67
