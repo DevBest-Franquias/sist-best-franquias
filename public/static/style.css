@@ -802,3 +802,34 @@ details.explain summary { cursor: pointer; }
   .topbar .btn .label { display: none; }
   .topbar .btn-sm { width: 36px; padding: 0; }
 }
+
+/* ------------------------------------------------- foco do gestor */
+/* Moldura em gradiente roxo (2px) por cima da borda normal do card */
+.base-card.is-focus, .focus-banner {
+  border: 2px solid transparent;
+  background: linear-gradient(var(--surface-card), var(--surface-card)) padding-box, var(--gradient-brand-soft) border-box;
+  box-shadow: 0 8px 28px rgba(122, 61, 224, .18);
+}
+.base-card.is-focus:hover { border-color: transparent; box-shadow: 0 12px 32px rgba(122, 61, 224, .28); }
+.focus-tag {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3); padding: 3px 10px; border-radius: var(--radius-pill);
+  background: var(--gradient-brand-soft); color: #fff; font-size: var(--fs-caption); font-weight: var(--weight-semibold);
+  letter-spacing: .02em;
+}
+.focus-note { margin: calc(-1 * var(--space-2)) 0 var(--space-4); color: var(--text-strong); font-size: var(--fs-body-s); }
+.focus-strip {
+  display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-5); padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-m); background: var(--tint-1); color: var(--text-strong); font-size: var(--fs-body-s);
+}
+.focus-strip .icon { color: var(--text-brand); flex-shrink: 0; }
+.focus-strip a { color: var(--text-brand); font-weight: var(--weight-semibold); }
+.focus-banner { display: flex; flex-direction: column; }
+.focus-banner .focus-tag { margin-top: 0; }
+.focus-banner h3 { margin: 0 0 var(--space-2); }
+.focus-banner .focus-note { margin: 0 0 var(--space-1); font-size: var(--fs-body); }
+.focus-banner .hint { margin-bottom: 0; }
+.focus-banner-body { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-4); flex-wrap: wrap; }
+.focus-banner-body .actions { display: flex; gap: var(--space-2); }
+.focus-banner-body form { margin: 0; }
+:root[data-theme="dark"] .base-card.is-focus, :root[data-theme="dark"] .focus-banner { box-shadow: 0 8px 28px rgba(153, 102, 255, .22); }

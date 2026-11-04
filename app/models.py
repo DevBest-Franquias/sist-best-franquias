@@ -87,8 +87,14 @@ class Base(db.Model):
     description = db.Column(db.Text)  # anotações livres sobre a base (opcional)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     created_by_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    # Foco do gestor: base que o time deve trabalhar agora (aparece em destaque para todos)
+    is_focus = db.Column(db.Boolean, nullable=False, default=False)
+    focus_note = db.Column(db.String(200))
+    focus_by_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    focus_at = db.Column(db.DateTime)
 
-    created_by = db.relationship("User")
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+    focus_by = db.relationship("User", foreign_keys=[focus_by_id])
 
 
 class BaseFile(db.Model):

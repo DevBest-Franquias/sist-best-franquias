@@ -36,6 +36,7 @@ A interface segue o **design system da Best Franquias**: fonte Zalando Sans, rox
   - nomes TODO EM MAIÚSCULAS são padronizados ("MARIA DA SILVA" → "Maria da Silva");
   - e-mail opcional, em minúsculas.
 - **Descrição da base** (opcional): texto livre informado ao criar a base e editável em *Gerenciar base → Nome e descrição*. Aparece no topo da tela da base e, resumida, no card do dashboard.
+- **Foco do gestor:** o administrador marca uma base como foco (botão *Marcar como foco* na tela da base), com um recado opcional de até 200 caracteres. A base ganha moldura em gradiente roxo e o selo "Foco do gestor", vai para o topo do dashboard, e uma faixa "Foco do momento" indica por onde começar. Na tela da base, uma faixa explica o foco, com o recado, quem marcou e quando. Pode haver mais de uma base em foco; o administrador edita o recado ou tira do foco.
 - **Planilhas originais guardadas**: cada importação (base nova ou contatos adicionados a uma base) guarda o arquivo enviado no banco. No card da base e na tela da base, o botão *Arquivos* lista as planilhas (nome, data, quem enviou, contatos novos) com botão de baixar. Bases importadas antes dessa função não têm o arquivo.
 - **Deduplicação por telefone dentro da mesma base.** O mesmo número pode estar em bases diferentes.
 - **Subir Atividade**: escolhe o canal e envia a planilha (telefone + data). Cada linha é um contato realizado, salvo com a data.

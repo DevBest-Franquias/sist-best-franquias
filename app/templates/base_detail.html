@@ -9,6 +9,9 @@
       {% if base.description %}<p class="hero-description">{{ base.description }}</p>{% endif %}
     </div>
     <div class="actions">
+      {% if current_user.is_admin and not base.is_focus %}
+      <button type="button" class="btn btn-glass" onclick="document.getElementById('focus-dialog').showModal()">{{ icon('target', 16) }}Marcar como foco</button>
+      {% endif %}
       <button type="button" class="btn btn-glass" data-files-url="{{ url_for('main.base_files', base_id=base.id) }}">{{ icon('file-spreadsheet', 16) }}Arquivos</button>
       <a class="btn btn-inverse" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>
     </div>
@@ -25,6 +28,29 @@
     </div>
   </div>
 </section>
+
+{% if base.is_focus %}
+<div class="card focus-banner">
+  <span class="focus-tag">{{ icon('target', 13) }}Foco do gestor</span>
+  <div class="focus-banner-body">
+    <div>
+      <h3>O gestor quer que o time trabalhe esta lista agora</h3>
+      {% if base.focus_note %}<p class="focus-note">“{{ base.focus_note }}”</p>{% endif %}
+      <p class="hint">Marcada{% if base.focus_by %} por {{ base.focus_by.display_name }}{% endif %} em {{ base.focus_at|br_datetime }}.</p>
+    </div>
+    {% if current_user.is_admin %}
+    <div class="actions">
+      <button type="button" class="btn btn-sm" onclick="document.getElementById('focus-dialog').showModal()">{{ icon('pencil', 14) }}Editar recado</button>
+      <form method="post" action="{{ url_for('main.base_focus', base_id=base.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="acao" value="tirar">
+        <button class="btn btn-ghost btn-sm" type="submit">Tirar do foco</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
 
 <div class="card channel-card">
   <h3>Base trabalhada por canal</h3>
@@ -180,6 +206,28 @@
   <div id="history-body" class="history-grid"></div>
 </dialog>
 {% include "_files_dialog.html" %}
+{% if current_user.is_admin %}
+<dialog id="focus-dialog" class="dialog dialog-sm" aria-labelledby="focus-title">
+  <div class="dialog-head">
+    <div>
+      <span class="overline">Foco do gestor</span>
+      <h2 id="focus-title">{{ base.name }}</h2>
+      <p class="muted">A base ganha destaque em roxo e vai para o topo da lista de bases, para todo o time saber que é o foco do momento.</p>
+    </div>
+    <button type="button" class="icon-btn" aria-label="Fechar" onclick="this.closest('dialog').close()">{{ icon('x', 16) }}</button>
+  </div>
+  <form method="post" action="{{ url_for('main.base_focus', base_id=base.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Recado para o time <span class="optional">(opcional)</span>
+      <textarea name="recado" rows="3" maxlength="200" placeholder="Ex.: leads da feira, ligar até sexta enquanto estão quentes">{{ base.focus_note or '' }}</textarea>
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">{{ icon('target', 16) }}{{ 'Salvar recado' if base.is_focus else 'Marcar como foco' }}</button>
+      <button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Cancelar</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
 <dialog id="edit-contact-dialog" class="dialog dialog-sm" aria-labelledby="edit-contact-title">
   <div class="dialog-head">
     <div>

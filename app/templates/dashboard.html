@@ -35,9 +35,16 @@
     <a class="btn btn-primary" href="{{ url_for('main.new_base') }}">{{ icon('plus', 16) }}Importar primeira base</a>
   </div>
 {% else %}
+{% set focused = summaries|selectattr('base.is_focus')|list %}
+{% if focused %}
+<p class="focus-strip">{{ icon('target', 16) }}<span><strong>Foco do momento:</strong> {% for s in focused %}<a href="{{ url_for('main.base_detail', base_id=s.base.id) }}">{{ s.base.name }}</a>{{ ', ' if not loop.last }}{% endfor %}. Comece por {{ 'ela' if focused|length == 1 else 'elas' }}.</span></p>
+{% endif %}
 <div class="grid">
   {% for s in summaries %}
-  <div class="card base-card">
+  <div class="card base-card {{ 'is-focus' if s.base.is_focus }}">
+    {% if s.base.is_focus %}
+    <span class="focus-tag">{{ icon('target', 13) }}Foco do gestor</span>
+    {% endif %}
     <div class="base-card-head">
       {# O link cobre o card inteiro; o botão de arquivos fica por cima dele #}
       <h2><a class="base-card-link" href="{{ url_for('main.base_detail', base_id=s.base.id) }}">{{ s.base.name }}</a></h2>
@@ -45,6 +52,10 @@
       {% elif s.coverage.status == 'em_andamento' %}<span class="badge">Em andamento</span>
       {% else %}<span class="badge badge-neutral">Não iniciada</span>{% endif %}
     </div>
+    {% if s.base.is_focus %}
+    <p class="focus-note">{% if s.base.focus_note %}“{{ s.base.focus_note }}”{% else %}O gestor quer que o time trabalhe esta lista agora.{% endif %}
+      {% if s.base.focus_by %}<span class="muted">· {{ s.base.focus_by.display_name }}, {{ s.base.focus_at|br_datetime }}</span>{% endif %}</p>
+    {% endif %}
     {% if s.base.description %}<p class="base-card-description" title="{{ s.base.description }}">{{ s.base.description }}</p>{% endif %}
     <div class="base-card-total"><strong>{{ s.total|num }}</strong><span class="muted">contatos</span></div>
     {% include "_channel_progress.html" %}

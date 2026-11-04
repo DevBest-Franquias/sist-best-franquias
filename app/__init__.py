@@ -234,6 +234,10 @@ NEW_COLUMNS = [
     ("pipedrive_deal", "value", "FLOAT"),
     ("pipedrive_deal", "currency", "VARCHAR(8)"),
     ("pipedrive_deal", "history_at", "TIMESTAMP"),
+    ("base", "is_focus", "BOOLEAN NOT NULL DEFAULT false"),
+    ("base", "focus_note", "VARCHAR(200)"),
+    ("base", "focus_by_id", "INTEGER"),
+    ("base", "focus_at", "TIMESTAMP"),
 ]
 
 

@@ -18,7 +18,18 @@ from sqlalchemy import func, select
 
 from .importers import clean_description, create_base, import_activities, import_contacts
 from .metrics import base_summaries, base_summary, contact_history, contacts_query, ddd_counts
-from .models import CHANNELS, PIPEDRIVE_UPLOAD_PREFIX, UNDO_WINDOW, Activity, ActivityUpload, Base, BaseFile, Contact, db
+from .models import (
+    CHANNELS,
+    PIPEDRIVE_UPLOAD_PREFIX,
+    UNDO_WINDOW,
+    Activity,
+    ActivityUpload,
+    Base,
+    BaseFile,
+    Contact,
+    db,
+    utcnow,
+)
 from .normalize import (
     first_name_of,
     format_datetime_br,
@@ -53,7 +64,8 @@ def _read_uploaded_sheet():
 
 @bp.route("/")
 def dashboard():
-    summaries = base_summaries()
+    # Bases em foco do gestor primeiro (a ordem entre as demais continua a mesma)
+    summaries = sorted(base_summaries(), key=lambda s: not s.base.is_focus)
     totals = {
         "bases": len(summaries),
         "contacts": sum(s.total for s in summaries),
@@ -170,6 +182,28 @@ def base_rename(base_id):
         base.name = name
         db.session.commit()
         flash("Dados da base salvos.", "success")
+    return redirect(url_for("main.base_detail", base_id=base.id))
+
+
+@bp.route("/bases/<int:base_id>/foco", methods=["POST"])
+@admin_required
+def base_focus(base_id):
+    """Marca (ou tira) a base como foco do gestor, com um recado opcional para o time."""
+    base = db.session.get(Base, base_id) or abort(404)
+    if request.form.get("acao") == "tirar":
+        base.is_focus, base.focus_note, base.focus_by_id, base.focus_at = False, None, None, None
+        flash(f"'{base.name}' saiu do foco.", "success")
+    else:
+        note = " ".join(request.form.get("recado", "").split())
+        if len(note) > 200:
+            flash("O recado pode ter até 200 caracteres.", "error")
+            return redirect(url_for("main.base_detail", base_id=base.id))
+        base.is_focus = True
+        base.focus_note = note or None
+        base.focus_by_id = current_user.id
+        base.focus_at = utcnow()
+        flash(f"'{base.name}' está em foco: aparece em destaque para todo o time.", "success")
+    db.session.commit()
     return redirect(url_for("main.base_detail", base_id=base.id))
 
 
