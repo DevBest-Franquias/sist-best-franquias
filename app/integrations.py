@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 
 from .models import (
     CALL_RESULTS,
+    RULE_RESULTS,
     CHANNELS,
     AppSetting,
     CallTitleRule,
@@ -175,7 +176,7 @@ def index():
         rules=CallTitleRule.query.order_by(CallTitleRule.priority, CallTitleRule.id).all(),
         unmatched=unmatched,
         samples=samples,
-        call_results=CALL_RESULTS,
+        call_results=RULE_RESULTS,
         channels=CHANNELS,
         offset_hours=int(BRASILIA_OFFSET.total_seconds() // 3600),
         mirror_first=mirror_range()[0],
@@ -218,14 +219,14 @@ def save_types():
 def add_rule():
     contains = " ".join(request.form.get("contains", "").split())[:120]
     result = request.form.get("result", "")
-    if not contains or result not in CALL_RESULTS:
+    if not contains or result not in RULE_RESULTS:
         flash("Informe o texto do título e o resultado.", "error")
         return redirect(url_for("integration_admin.index"))
     priority = request.form.get("priority", type=int) or 30
     db.session.add(CallTitleRule(contains=contains, result=result, priority=priority))
     db.session.commit()
     count = reclassify_all()
-    flash(f"Regra \"{contains}\" → {CALL_RESULTS[result]} criada. {count} atividade(s) recalculadas.", "success")
+    flash(f"Regra \"{contains}\" → {RULE_RESULTS[result]} criada. {count} atividade(s) recalculadas.", "success")
     return redirect(url_for("integration_admin.index"))
 
 
@@ -237,7 +238,7 @@ def fix_title():
     """Corrige a leitura de um título: cria (ou troca) uma regra com o título inteiro."""
     subject = " ".join(request.form.get("subject", "").split())[:120]
     result = request.form.get("result", "")
-    if not subject or result not in CALL_RESULTS:
+    if not subject or result not in RULE_RESULTS:
         flash("Escolha como o título deve ser lido.", "error")
         return redirect(url_for("integration_admin.index") + "#titulos")
     rule = CallTitleRule.query.filter_by(contains=subject, priority=FIX_PRIORITY).first()
@@ -247,7 +248,7 @@ def fix_title():
     rule.result = result
     db.session.commit()
     count = reclassify_all()
-    flash(f"\"{subject}\" agora é lido como {CALL_RESULTS[result]}. {count} atividade(s) recalculadas.", "success")
+    flash(f"\"{subject}\" agora é lido como {RULE_RESULTS[result]}. {count} atividade(s) recalculadas.", "success")
     return redirect(url_for("integration_admin.index") + "#titulos")
 
 

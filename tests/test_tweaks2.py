@@ -111,3 +111,17 @@ def test_init_db_skips_schema_check_when_unchanged(tmp_path, monkeypatch):
     assert len(statements) <= 4  # versão do esquema + garantir admin
     with app.app_context():
         assert AppSetting.get("schema.versao")
+
+
+def test_rule_not_a_call(app, client):
+    hook = app.test_client()
+    post(hook, v1_activity(31, subject="Enviar mensagem"))
+    post(hook, v1_activity(32, subject="Ligação atendida"))
+    with app.app_context():
+        assert db.session.get(PipedriveActivity, 31).channel == "ligacao"  # tipo call: contava como ligação
+    response = client.post("/integracao/regras", data={"contains": "enviar mensagem", "result": "ignorar"},
+                           follow_redirects=True)
+    assert "Não é ligação" in response.get_data(as_text=True)
+    with app.app_context():
+        assert db.session.get(PipedriveActivity, 31).channel is None
+        assert db.session.get(PipedriveActivity, 32).result == "atendida"

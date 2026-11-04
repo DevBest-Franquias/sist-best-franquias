@@ -28,6 +28,7 @@ from sqlalchemy import select
 
 from .models import (
     CHANNELS,
+    NOT_A_CALL,
     PIPEDRIVE_UPLOAD_PREFIX,
     Activity,
     ActivityUpload,
@@ -386,6 +387,11 @@ def resolve(activity: PipedriveActivity, rules=None, prefix: str | None = None) 
         activity.result = activity.reason = None
         return
     result, reason = classify_title(activity.subject or "", rules)
+    if result == NOT_A_CALL:
+        # "Enviar mensagem", "follow"…: não entra nas ligações; WhatsApp/e-mail seguem contando no canal
+        activity.channel = channel if channel in ("whatsapp", "email") else None
+        activity.result = activity.reason = None
+        return
     if channel is None and result is not None:
         channel = "ligacao"  # tipo não mapeado, mas o título é de ligação da API4COM
     activity.channel = channel

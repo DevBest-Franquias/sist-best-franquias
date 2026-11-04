@@ -188,6 +188,9 @@ CALL_RESULTS = {
     "nao_atendida": "Não atendida",
     "sem_classificacao": "Sem classificação",
 }
+# Regras de título também podem dizer que a atividade não é uma ligação ("Enviar mensagem", "follow"…)
+NOT_A_CALL = "ignorar"
+RULE_RESULTS = {**CALL_RESULTS, NOT_A_CALL: "Não é ligação"}
 
 
 class PipedriveEvent(db.Model):
