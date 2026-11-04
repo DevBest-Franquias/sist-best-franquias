@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from .models import (
     AppSetting,
     DealStageChange,
+    DealStatusChange,
     PipedriveActivity,
     PipedriveDeal,
     PipedriveStage,
@@ -119,13 +120,24 @@ def milestone_dates(stage: PipedriveStage | None) -> dict[int, tuple[datetime, i
         .where(DealStageChange.to_stage_id.in_(later)).order_by(DealStageChange.changed_at))
     for deal_id, changed_at, owner_id in rows:
         reached.setdefault(deal_id, (changed_at, owner_id))
-    # Negócio ganho no funil de pré-vendas passou de todas as etapas
+    # Negócio ganho no funil de pré-vendas passou de todas as etapas (mesmo que depois a automação
+    # tenha levado o negócio para outro funil): vale o ganho registrado com o funil daquele momento
+    def keep_first(deal_id, when, owner_id):
+        if when and (deal_id not in reached or when < reached[deal_id][0]):
+            reached[deal_id] = (when, owner_id)
+
     won = db.session.execute(
+        select(DealStatusChange.deal_id, DealStatusChange.changed_at, DealStatusChange.owner_id)
+        .where(DealStatusChange.pipeline_id == stage.pipeline_id, DealStatusChange.status == "won"))
+    for deal_id, when, owner_id in won:
+        keep_first(deal_id, when, owner_id)
+    # Negócios importados antes de existir o registro de ganhos: usa a data de ganho atual
+    legacy = db.session.execute(
         select(PipedriveDeal.id, PipedriveDeal.won_time, PipedriveDeal.owner_id)
         .where(PipedriveDeal.pipeline_id == stage.pipeline_id, PipedriveDeal.status == "won",
-               PipedriveDeal.won_time.isnot(None)))
-    for deal_id, won_time, owner_id in won:
-        reached.setdefault(deal_id, (won_time, owner_id))
+               PipedriveDeal.won_time.isnot(None), PipedriveDeal.id.notin_(select(DealStatusChange.deal_id))))
+    for deal_id, when, owner_id in legacy:
+        keep_first(deal_id, when, owner_id)
     owners = dict(db.session.execute(select(PipedriveDeal.id, PipedriveDeal.owner_id)
                                      .where(PipedriveDeal.id.in_(list(reached) or [0]))).all())
     return {deal_id: (when, owner or owners.get(deal_id)) for deal_id, (when, owner) in reached.items()}

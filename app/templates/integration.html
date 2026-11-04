@@ -169,7 +169,7 @@
 
 <div class="card" id="funil">
   <h3>5. Funil de pré-vendas</h3>
-  <p class="muted">As metas contam quando um negócio chega na etapa de <strong>decisor</strong> e na de <strong>reunião</strong>. Chegar numa etapa depois dela no mesmo funil (ou ganhar o negócio) também conta.</p>
+  <p class="muted">As metas contam quando um negócio chega na etapa de <strong>decisor</strong> e na de <strong>reunião</strong>. Chegar numa etapa depois dela no mesmo funil (ou ganhar o negócio no pré-vendas) também conta. O <strong>funil dos closers</strong> é para onde as reuniões vão: a tela Pipeline dele mostra o que aconteceu com as reuniões de cada SDR.</p>
   <div class="inline-forms">
     <form method="post" action="{{ url_for('integration_admin.import_deals_route') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -180,9 +180,13 @@
       <button class="btn btn-primary" type="submit" {{ 'disabled' if not has_token }}>{{ icon('download', 16) }}Importar funis e negócios</button>
       {% endif %}
     </form>
+    <form method="post" action="{{ url_for('integration_admin.fetch_histories') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn" type="submit" {{ 'disabled' if not has_token or not history_missing }}>{{ icon('clock', 16) }}Buscar histórico dos negócios ({{ history_missing|num }} pendentes)</button>
+    </form>
   </div>
   <p class="hint">{{ deal_count|num }} negócio(s) espelhados · {{ change_count|num }} mudança(s) de etapa registradas.
-    Na importação o Pipedrive só informa a <strong>última</strong> mudança de etapa de cada negócio; daí em diante o webhook de Negócio registra cada mudança com a data exata.</p>
+    A importação só traz a <strong>última</strong> mudança de etapa de cada negócio. "Buscar histórico" lê no Pipedrive todas as mudanças de etapa, de funil, de dono e os ganhos/perdas, com a data exata (repita até zerar os pendentes; a conferência diária também busca um pouco por dia). Negócios criados com o webhook ligado já chegam completos.</p>
   {% if pipelines %}
   <form method="post" action="{{ url_for('integration_admin.save_funnel') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -199,6 +203,12 @@
         </select>
       </label>
       {% endfor %}
+      <label>Funil dos closers
+        <select name="closer" aria-label="Funil dos closers">
+          <option value="">Nenhum</option>
+          {% for pipeline, stages in pipelines %}<option value="{{ pipeline.id }}" {{ 'selected' if closer and closer.id == pipeline.id }}>{{ pipeline.name or ('Funil ' ~ pipeline.id) }}</option>{% endfor %}
+        </select>
+      </label>
       <button class="btn btn-sm" type="submit">Salvar etapas</button>
     </div>
   </form>

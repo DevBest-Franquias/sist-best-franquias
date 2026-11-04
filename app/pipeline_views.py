@@ -12,6 +12,8 @@ from .models import AppSetting, PipedriveStage, PipedriveUser, db
 from .pipedrive import to_brasilia
 from .pipeline import (
     choose_pipeline,
+    closer_pipeline,
+    handoff_stats,
     open_deals,
     pipeline_stats,
     pipelines_with_deals,
@@ -32,7 +34,10 @@ def require_login():
 def index():
     pipeline = choose_pipeline(request.args.get("funil", type=int))
     stats = pipeline_stats(pipeline) if pipeline else None
+    closer = closer_pipeline()
+    handoff = handoff_stats(pipeline) if pipeline and closer and closer.id == pipeline.id else None
     return render_template("pipeline.html", pipeline=pipeline, stats=stats, options=pipelines_with_deals(),
+                           handoff=handoff,
                            editing=current_user.is_admin and request.args.get("editar") == "1",
                            month=today_br().replace(day=1))
 

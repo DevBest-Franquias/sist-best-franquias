@@ -233,6 +233,7 @@ NEW_COLUMNS = [
     ("activity", "pd_activity_id", "INTEGER"),
     ("pipedrive_deal", "value", "FLOAT"),
     ("pipedrive_deal", "currency", "VARCHAR(8)"),
+    ("pipedrive_deal", "history_at", "TIMESTAMP"),
 ]
 
 

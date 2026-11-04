@@ -302,6 +302,8 @@ class PipedriveDeal(db.Model):
     lost_reason = db.Column(db.String(255))
     value = db.Column(db.Float)
     currency = db.Column(db.String(8))
+    # Quando o histórico completo (etapas, funis, status) foi lido do Pipedrive; vazio = aproximado
+    history_at = db.Column(db.DateTime)
     synced_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
 
@@ -314,6 +316,18 @@ class DealStageChange(db.Model):
     to_stage_id = db.Column(db.Integer, nullable=False)
     changed_at = db.Column(db.DateTime, nullable=False, index=True)  # UTC
     owner_id = db.Column(db.Integer)  # dono do negócio no momento da mudança
+
+
+class DealStatusChange(db.Model):
+    """Negócio ganho, perdido ou reaberto, com o funil e a etapa em que estava naquele momento."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    deal_id = db.Column(db.Integer, index=True, nullable=False)
+    pipeline_id = db.Column(db.Integer, index=True)
+    stage_id = db.Column(db.Integer)
+    status = db.Column(db.String(20), nullable=False)  # won | lost | open
+    changed_at = db.Column(db.DateTime, nullable=False, index=True)  # UTC
+    owner_id = db.Column(db.Integer)
 
 
 class SalesGoal(db.Model):

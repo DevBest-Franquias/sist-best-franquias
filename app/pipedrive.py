@@ -34,6 +34,7 @@ from .models import (
     AppSetting,
     CallTitleRule,
     DealStageChange,
+    DealStatusChange,
     PipedriveActivity,
     PipedriveActivityType,
     PipedriveDeal,
@@ -404,19 +405,37 @@ def _deal_owner(data: dict) -> int | None:
 
 def record_stage_change(deal_id: int, from_stage: int | None, to_stage: int, changed_at: datetime,
                         owner_id: int | None) -> None:
-    """Grava a mudança de etapa (uma vez só: reenvio do mesmo evento não duplica)."""
+    """Grava a mudança de etapa (uma vez só: reenvio do mesmo evento não duplica).
+    Mudança de funil também é mudança de etapa: as etapas de cada funil têm ids próprios."""
     exists = DealStageChange.query.filter_by(deal_id=deal_id, to_stage_id=to_stage, changed_at=changed_at).first()
     if exists is None:
         db.session.add(DealStageChange(deal_id=deal_id, from_stage_id=from_stage, to_stage_id=to_stage,
                                        changed_at=changed_at, owner_id=owner_id))
 
 
-def upsert_deal(data: dict, previous: dict | None = None) -> PipedriveDeal | None:
-    """Atualiza o negócio e registra a mudança de etapa, se houve.
+def record_status_change(deal_id: int, status: str, changed_at: datetime, pipeline_id: int | None,
+                         stage_id: int | None, owner_id: int | None) -> None:
+    exists = DealStatusChange.query.filter_by(deal_id=deal_id, status=status, changed_at=changed_at).first()
+    if exists is None:
+        db.session.add(DealStatusChange(deal_id=deal_id, status=status, changed_at=changed_at,
+                                        pipeline_id=pipeline_id, stage_id=stage_id, owner_id=owner_id))
 
-    Negócio que o sistema ainda não conhecia (chegando pela importação ou pelo primeiro webhook)
-    entra com uma mudança "para a etapa atual" na data da última mudança de etapa: é a única que
-    o Pipedrive informa. A partir daí, cada mudança chega pelo webhook com a data exata.
+
+def _status_time(deal: PipedriveDeal) -> datetime | None:
+    if deal.status == "won":
+        return deal.won_time or deal.update_time
+    if deal.status == "lost":
+        return deal.lost_time or deal.update_time
+    return deal.update_time
+
+
+def upsert_deal(data: dict, previous: dict | None = None, created: bool = False) -> PipedriveDeal | None:
+    """Atualiza o negócio e registra as mudanças de etapa, de funil e de status.
+
+    Negócio que o sistema ainda não conhecia (importação ou primeiro webhook de alteração) entra
+    com o que o Pipedrive informa: a etapa atual na data da última mudança de etapa e, se fechado,
+    a data do ganho/perda. O histórico exato vem depois, por fetch_deal_history. Negócio criado
+    com o webhook ligado (created=True) já nasce com o histórico completo.
     """
     deal_id = _int(data.get("id"))
     if not deal_id:
@@ -424,10 +443,15 @@ def upsert_deal(data: dict, previous: dict | None = None) -> PipedriveDeal | Non
     deal = db.session.get(PipedriveDeal, deal_id)
     is_new = deal is None
     old_stage = None if is_new else deal.stage_id
+    old_pipeline = None if is_new else deal.pipeline_id
+    old_status = None if is_new else deal.status
+    old_owner = None if is_new else deal.owner_id
     if is_new:
         deal = PipedriveDeal(id=deal_id)
         if previous and _int(previous.get("stage_id")):
             old_stage = _int(previous.get("stage_id"))
+        if created:
+            deal.history_at = utcnow()
     deal.title = (_scalar(data.get("title")) or deal.title or "")[:500]
     deal.pipeline_id = _int(data.get("pipeline_id")) or deal.pipeline_id
     deal.stage_id = _int(data.get("stage_id")) or deal.stage_id
@@ -450,7 +474,13 @@ def upsert_deal(data: dict, previous: dict | None = None) -> PipedriveDeal | Non
             changed_at = deal.stage_change_time or deal.add_time
         else:
             changed_at = deal.stage_change_time or deal.update_time
-        record_stage_change(deal_id, old_stage, deal.stage_id, changed_at or utcnow(), deal.owner_id)
+        # dono no momento da mudança: se o dono trocou junto (ex.: passou para o closer), vale o anterior
+        record_stage_change(deal_id, old_stage, deal.stage_id, changed_at or utcnow(), old_owner or deal.owner_id)
+    if deal.status != old_status and (deal.status in ("won", "lost") or not is_new):
+        # Ganho/perda conta no funil em que o negócio estava antes desta alteração
+        record_status_change(deal_id, deal.status, _status_time(deal) or utcnow(),
+                             old_pipeline or deal.pipeline_id, old_stage if old_pipeline else deal.stage_id,
+                             old_owner or deal.owner_id)
     db.session.flush()
     return deal
 
@@ -459,6 +489,7 @@ def delete_deal(deal_id: int | None) -> None:
     if not deal_id:
         return
     DealStageChange.query.filter_by(deal_id=deal_id).delete()
+    DealStatusChange.query.filter_by(deal_id=deal_id).delete()
     deal = db.session.get(PipedriveDeal, deal_id)
     if deal:
         db.session.delete(deal)
@@ -535,6 +566,81 @@ def import_deals(start: int = 0, budget_seconds: float = 40, since: datetime | N
         if time.monotonic() > deadline:
             return {"deals": imported, "next_deal_start": next_start}
 
+
+# ------------------------------------------------- histórico completo do negócio
+
+HISTORY_FIELDS = ("status", "pipeline_id", "stage_id", "user_id")
+
+
+def _deal_flow(deal_id: int) -> list[dict]:
+    """Alterações do negócio (dealChange) pela API, da mais antiga para a mais nova."""
+    changes, start = [], 0
+    while True:
+        body = _api_get(f"/deals/{deal_id}/flow", {"items": "dealChange", "start": start, "limit": 500}, timeout=10)
+        for item in body.get("data") or []:
+            data = item.get("data") or {}
+            if item.get("object") == "dealChange" and data.get("field_key") in HISTORY_FIELDS:
+                changes.append(data)
+        pagination = (body.get("additional_data") or {}).get("pagination") or {}
+        if not pagination.get("more_items_in_collection"):
+            break
+        start = pagination.get("next_start") or start + 500
+    # No mesmo instante: status, depois funil/etapa, depois dono. Assim o ganho conta no funil em que
+    # o negócio estava e a passagem para outro funil fica com o dono de antes (o SDR)
+    order = {"status": 0, "pipeline_id": 1, "stage_id": 1, "user_id": 2}
+    changes.sort(key=lambda c: (parse_datetime(c.get("log_time")) or datetime.min, order[c.get("field_key")]))
+    return changes
+
+
+def rebuild_deal_history(deal: PipedriveDeal, changes: list[dict]) -> None:
+    """Refaz as mudanças de etapa e de status do negócio a partir do histórico do Pipedrive."""
+    def first_old(field, current):
+        for change in changes:
+            if change.get("field_key") == field:
+                return change.get("old_value")
+        return current
+
+    stage = _int(first_old("stage_id", deal.stage_id))
+    pipeline = _int(first_old("pipeline_id", deal.pipeline_id))
+    owner = _int(first_old("user_id", deal.owner_id))
+    DealStageChange.query.filter_by(deal_id=deal.id).delete()
+    DealStatusChange.query.filter_by(deal_id=deal.id).delete()
+    db.session.flush()
+    started = deal.add_time or utcnow()
+    if stage:
+        db.session.add(DealStageChange(deal_id=deal.id, from_stage_id=None, to_stage_id=stage,
+                                       changed_at=started, owner_id=owner))
+    for change in changes:
+        when = parse_datetime(change.get("log_time")) or started
+        field, new = change.get("field_key"), change.get("new_value")
+        if field == "user_id":
+            owner = _int(new) or owner
+        elif field == "pipeline_id":
+            pipeline = _int(new) or pipeline
+        elif field == "stage_id" and _int(new) and _int(new) != stage:
+            db.session.add(DealStageChange(deal_id=deal.id, from_stage_id=stage, to_stage_id=_int(new),
+                                           changed_at=when, owner_id=owner))
+            stage = _int(new)
+        elif field == "status" and new in ("won", "lost", "open"):
+            db.session.add(DealStatusChange(deal_id=deal.id, status=new, changed_at=when,
+                                            pipeline_id=pipeline, stage_id=stage, owner_id=owner))
+    deal.history_at = utcnow()
+
+
+def fetch_deal_histories(limit: int = 300, budget_seconds: float = 40) -> dict:
+    """Busca o histórico exato dos negócios que só têm a aproximação da importação."""
+    deadline = time.monotonic() + budget_seconds
+    pending = (PipedriveDeal.query.filter(PipedriveDeal.history_at.is_(None))
+               .order_by(PipedriveDeal.update_time.desc().nulls_last(), PipedriveDeal.id.desc()).limit(limit).all())
+    fetched = 0
+    for deal in pending:
+        if time.monotonic() > deadline:
+            break
+        rebuild_deal_history(deal, _deal_flow(deal.id))
+        db.session.commit()
+        fetched += 1
+    remaining = PipedriveDeal.query.filter(PipedriveDeal.history_at.is_(None)).count()
+    return {"histories": fetched, "histories_remaining": remaining}
 
 # ------------------------------------------------------ ligação com as bases
 
@@ -624,7 +730,7 @@ def process_event(event: PipedriveEvent, parsed: ParsedEvent | None = None) -> P
             if parsed.action == "delete":
                 delete_deal(parsed.entity_id)
             elif parsed.data:
-                upsert_deal(parsed.data, parsed.previous)
+                upsert_deal(parsed.data, parsed.previous, created=parsed.action == "create")
         elif parsed.entity == "stage" and parsed.data and parsed.action != "delete":
             upsert_stage(parsed.data)
         elif parsed.entity == "pipeline" and parsed.data and parsed.action != "delete":
@@ -752,8 +858,9 @@ def daily_sync() -> dict:
     today = (utcnow() + BRASILIA_OFFSET).date()
     result = import_activities(today - timedelta(days=3), today, budget_seconds=25)
     deals = import_deals(budget_seconds=10, since=utcnow() - timedelta(days=3))
-    persons = fetch_missing_persons(budget_seconds=15)
-    return {**result, **deals, **persons}
+    histories = fetch_deal_histories(limit=50, budget_seconds=8)
+    persons = fetch_missing_persons(budget_seconds=10)
+    return {**result, **deals, **histories, **persons}
 
 
 # --------------------------------------------------------- desfazer espelho
@@ -793,6 +900,7 @@ def clear_all(clear_log: bool = False) -> dict:
     PipedriveActivity.query.delete(synchronize_session=False)
     PipedrivePerson.query.delete(synchronize_session=False)
     DealStageChange.query.delete(synchronize_session=False)
+    DealStatusChange.query.delete(synchronize_session=False)
     PipedriveDeal.query.delete(synchronize_session=False)
     if clear_log:
         PipedriveEvent.query.delete(synchronize_session=False)

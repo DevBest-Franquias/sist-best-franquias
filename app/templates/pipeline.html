@@ -114,8 +114,50 @@
     </div>
     {% endfor %}
   </div>
-  <p class="hint">Entrada é negócio criado no funil; saída é negócio ganho ou perdido. A última semana ainda está em andamento e não entra no saldo.</p>
+  <p class="hint">Entrada é negócio que chegou no funil, criado nele ou vindo de outro funil (ex.: reunião passada pelo pré-vendas). Saída é negócio ganho ou perdido enquanto estava nele. A última semana ainda está em andamento e não entra no saldo.</p>
 </div>
+
+{% if handoff %}
+<div class="card" id="passagem">
+  <div class="card-head">
+    <h3>Passagem SDR → closer</h3>
+    <span class="muted">{{ handoff.start|br_date }} até hoje · reuniões de {{ handoff.presales.name if handoff.presales else 'pré-vendas' }}</span>
+  </div>
+  {% if handoff.rows %}
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr>
+      <th>SDR de origem</th>
+      <th class="num" title="Negócios que chegaram na etapa de reunião ou foram ganhos no pré-vendas">Reuniões marcadas</th>
+      <th class="num" title="Negócios que entraram em {{ pipeline.name }} vindos do pré-vendas">Chegaram aos closers</th>
+      <th class="num">Em andamento</th>
+      <th class="num">Ganhos</th>
+      <th class="num">Perdidos</th>
+      <th class="num">Taxa de ganho</th>
+      {% if stats.has_values %}<th class="num">Valor ganho</th>{% endif %}
+    </tr></thead>
+    <tbody>
+      {% for r in handoff.rows + [handoff.total] %}
+      <tr class="{{ 'total-row' if loop.last }}">
+        <td class="strong">{{ r.name }}</td>
+        <td class="num">{{ r.meetings|num }}</td>
+        <td class="num">{{ r.arrived|num }}</td>
+        <td class="num">{{ r.open|num }}</td>
+        <td class="num">{{ r.won|num }}</td>
+        <td class="num">{{ r.lost|num }}</td>
+        <td class="num">{{ r.win_rate|pct if r.win_rate is not none else '—' }}</td>
+        {% if stats.has_values %}<td class="num">{{ r.won_value|money if r.won_value else '—' }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">"Chegaram" conta o negócio que entrou neste funil vindo do pré-vendas, seja movido pela automação ou criado para a mesma pessoa. O SDR é o dono do negócio no pré-vendas. Reuniões marcadas bem acima de "chegaram" indicam reunião que não foi passada.{% if current_user.is_admin %} "Sem origem" diminui depois de <a href="{{ url_for('integration_admin.index') }}#funil">buscar o histórico dos negócios</a>.{% endif %}</p>
+  {% else %}
+  <p class="muted">Nenhuma reunião marcada ou passada aos closers nos últimos 90 dias.</p>
+  {% endif %}
+</div>
+{% endif %}
 
 <div class="calls-grid">
   <div class="card">

@@ -26,12 +26,14 @@ from .models import (
 )
 from .normalize import BRASILIA_OFFSET
 from .permissions import admin_required
+from .pipeline import closer_pipeline
 from .pipedrive import (
     PipedriveAPIError,
     api_token,
     clear_all,
     clear_period,
     daily_sync,
+    fetch_deal_histories,
     ensure_defaults,
     fetch_missing_persons,
     handle_webhook,
@@ -167,7 +169,9 @@ def index():
         stage_counts=stage_counts,
         milestone_labels={key: label for key, (label, _) in MILESTONES.items()},
         milestones={key: milestone_stage(key) for key in MILESTONES},
+        closer=closer_pipeline(),
         deal_count=PipedriveDeal.query.count(),
+        history_missing=PipedriveDeal.query.filter(PipedriveDeal.history_at.is_(None)).count(),
         change_count=DealStageChange.query.count(),
     )
 
@@ -250,6 +254,21 @@ def import_deals_route():
     return redirect(url_for("integration_admin.index") + "#funil")
 
 
+@admin.route("/negocios/historico", methods=["POST"])
+def fetch_histories():
+    try:
+        result = fetch_deal_histories()
+    except PipedriveAPIError as exc:
+        db.session.rollback()
+        flash(f"{exc}. O que já foi buscado ficou salvo; tente de novo em instantes.", "error")
+        return redirect(url_for("integration_admin.index") + "#funil")
+    message = f"Histórico exato de {result['histories']} negócio(s) buscado."
+    if result["histories_remaining"]:
+        message += f" Faltam {result['histories_remaining']}: clique de novo para continuar."
+    flash(message, "success")
+    return redirect(url_for("integration_admin.index") + "#funil")
+
+
 @admin.route("/funil", methods=["POST"])
 def save_funnel():
     for key in MILESTONES:
@@ -257,8 +276,12 @@ def save_funnel():
         stage = db.session.get(PipedriveStage, int(value)) if value.isdigit() else None
         # "Não contar" fica guardado como 0, para o sistema não voltar a adivinhar pelo nome
         AppSetting.put(f"funil.{key}", stage.id if stage else 0)
+    if "closer" in request.form:
+        value = request.form.get("closer", "")
+        pipeline = db.session.get(PipedrivePipeline, int(value)) if value.isdigit() else None
+        AppSetting.put("funil.closer", pipeline.id if pipeline else 0)
     db.session.commit()
-    flash("Etapas do funil salvas. As metas já usam a escolha nova.", "success")
+    flash("Etapas do funil salvas. As metas e o pipeline já usam a escolha nova.", "success")
     return redirect(url_for("integration_admin.index") + "#funil")
 
 

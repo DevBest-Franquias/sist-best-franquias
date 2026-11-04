@@ -7,9 +7,22 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
-from .models import AppSetting, PipedriveDeal, PipedrivePipeline, PipedriveStage, PipedriveUser, db, utcnow
+from sqlalchemy import select
+
+from .models import (
+    AppSetting,
+    DealStageChange,
+    DealStatusChange,
+    PipedriveDeal,
+    PipedrivePipeline,
+    PipedriveStage,
+    PipedriveUser,
+    db,
+    utcnow,
+)
+from .goals import milestone_dates
 from .normalize import BRASILIA_OFFSET
-from .pipedrive import to_brasilia
+from .pipedrive import _fold, milestone_stage, to_brasilia
 
 WEEKS = 12
 RATE_DAYS = 90
@@ -199,26 +212,56 @@ def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None) -> Pi
             return None
         return weeks.get(day - timedelta(days=day.weekday()))
 
-    for deal in PipedriveDeal.query.filter(PipedriveDeal.pipeline_id == pipeline.id,
-                                           PipedriveDeal.status != "deleted"):
-        if deal.value:
-            stats.has_values = True
-        if (week := week_of(_local_date(deal.add_time))):
-            week.entered += 1
-        if deal.status == "won":
-            won_day = _local_date(deal.won_time)
-            if (week := week_of(won_day)):
+    stage_ids = set(rows) | set(db.session.scalars(
+        select(PipedriveStage.id).where(PipedriveStage.pipeline_id == pipeline.id)))
+    deals = {d.id: d for d in PipedriveDeal.query.filter(PipedriveDeal.status != "deleted")}
+
+    # Entradas: negócio que chegou numa etapa deste funil vindo de fora (criado nele ou de outro funil)
+    entered_deals = set()
+    for deal_id, from_stage, changed_at in db.session.execute(
+            select(DealStageChange.deal_id, DealStageChange.from_stage_id, DealStageChange.changed_at)
+            .where(DealStageChange.to_stage_id.in_(stage_ids or {0}))):
+        if deal_id not in deals:
+            continue
+        entered_deals.add(deal_id)
+        if from_stage is None or from_stage not in stage_ids:
+            if (week := week_of(_local_date(changed_at))):
+                week.entered += 1
+
+    # Saídas: ganho ou perda enquanto o negócio estava neste funil
+    def count_exit(deal, status, when):
+        day = _local_date(when)
+        week = week_of(day)
+        recent = day is not None and day >= rate_start
+        if status == "won":
+            if week:
                 week.won += 1
-            if won_day and won_day >= rate_start:
+            if recent:
                 stats.won_90 += 1
                 stats.won_value_90 += deal.value or 0
-        elif deal.status == "lost":
-            lost_day = _local_date(deal.lost_time)
-            if (week := week_of(lost_day)):
+        else:
+            if week:
                 week.lost += 1
-            if lost_day and lost_day >= rate_start:
+            if recent:
                 stats.lost_90 += 1
                 reasons[deal.lost_reason or NO_REASON] += 1
+
+    with_status = set(db.session.scalars(select(DealStatusChange.deal_id).distinct()))
+    for change in DealStatusChange.query.filter(DealStatusChange.pipeline_id == pipeline.id,
+                                                DealStatusChange.status.in_(("won", "lost"))):
+        if change.deal_id in deals:
+            count_exit(deals[change.deal_id], change.status, change.changed_at)
+
+    for deal in deals.values():
+        if deal.pipeline_id != pipeline.id:
+            continue
+        if deal.value:
+            stats.has_values = True
+        if deal.id not in entered_deals and (week := week_of(_local_date(deal.add_time))):
+            week.entered += 1
+        if deal.status in ("won", "lost") and deal.id not in with_status:
+            # importado antes de existir o registro de ganhos e perdas
+            count_exit(deal, deal.status, deal.won_time if deal.status == "won" else deal.lost_time)
         elif deal.status == "open":
             stats.open_count += 1
             stats.open_value += deal.value or 0
@@ -245,3 +288,136 @@ def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None) -> Pi
 def open_deals(pipeline: PipedrivePipeline):
     return (PipedriveDeal.query.filter_by(pipeline_id=pipeline.id, status="open")
             .order_by(PipedriveDeal.stage_id, PipedriveDeal.stage_change_time))
+
+
+# ------------------------------------------------------ passagem SDR -> closer
+
+def presales_pipeline_id() -> int | None:
+    """O funil de pré-vendas é o da etapa que conta como reunião."""
+    stage = milestone_stage("reuniao")
+    return stage.pipeline_id if stage else None
+
+
+def closer_pipeline() -> PipedrivePipeline | None:
+    """Funil dos closers: o escolhido na Integração; sem escolha, o que tem "franquia" ou "vend" no nome
+    (fora o de pré-vendas); senão, o que mais recebeu negócios vindos do pré-vendas."""
+    saved = AppSetting.get("funil.closer")
+    if saved is not None:
+        return db.session.get(PipedrivePipeline, int(saved)) if saved.isdigit() and saved != "0" else None
+    presales = presales_pipeline_id()
+    if presales is None:
+        return None
+    others = [p for p in PipedrivePipeline.query.order_by(PipedrivePipeline.id) if p.id != presales]
+    for word in ("franquia", "vend", "closer"):
+        for pipeline in others:
+            if word in _fold(pipeline.name or ""):
+                return pipeline
+    presales_stages = select(PipedriveStage.id).where(PipedriveStage.pipeline_id == presales)
+    moved = db.session.execute(
+        select(PipedriveStage.pipeline_id, db.func.count())
+        .join(DealStageChange, DealStageChange.to_stage_id == PipedriveStage.id)
+        .where(DealStageChange.from_stage_id.in_(presales_stages), PipedriveStage.pipeline_id != presales)
+        .group_by(PipedriveStage.pipeline_id).order_by(db.func.count().desc())).first()
+    return db.session.get(PipedrivePipeline, moved[0]) if moved else None
+
+
+@dataclass
+class HandoffRow:
+    owner_id: int | None
+    name: str
+    meetings: int = 0  # ganhos no pré-vendas (reuniões marcadas)
+    arrived: int = 0  # chegaram no funil dos closers
+    open: int = 0
+    won: int = 0
+    lost: int = 0
+    won_value: float = 0.0
+
+    @property
+    def win_rate(self) -> float | None:
+        closed = self.won + self.lost
+        return 100.0 * self.won / closed if closed else None
+
+
+@dataclass
+class Handoff:
+    presales: PipedrivePipeline | None
+    closer: PipedrivePipeline
+    start: date
+    rows: list = field(default_factory=list)
+    total: HandoffRow | None = None
+
+
+def handoff_stats(closer: PipedrivePipeline, days: int = RATE_DAYS) -> Handoff | None:
+    """Por SDR de origem: reuniões marcadas no pré-vendas e o que aconteceu com elas com os closers."""
+    presales_id = presales_pipeline_id()
+    if presales_id is None or presales_id == closer.id:
+        return None
+    today = today_br()
+    start = today - timedelta(days=days - 1)
+    begin = datetime.combine(start, datetime.min.time()) - BRASILIA_OFFSET
+    presales_stages = set(db.session.scalars(select(PipedriveStage.id).where(PipedriveStage.pipeline_id == presales_id)))
+    closer_stages = set(db.session.scalars(select(PipedriveStage.id).where(PipedriveStage.pipeline_id == closer.id)))
+    names = {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
+    deals = {d.id: d for d in PipedriveDeal.query.filter(PipedriveDeal.status != "deleted")}
+    rows: dict = {}
+
+    def row(owner):
+        if owner not in rows:
+            rows[owner] = HandoffRow(owner, names.get(owner, "Sem origem") if owner else "Sem origem")
+        return rows[owner]
+
+    # Reuniões marcadas: a mesma conta da tela Metas (etapa de reunião, depois dela ou ganho no pré-vendas)
+    for when, owner in milestone_dates(milestone_stage("reuniao")).values():
+        if when >= begin:
+            row(owner).meetings += 1
+
+    # Quem era o SDR de cada negócio no pré-vendas: dono no último ganho ou mudança de etapa de lá
+    sdr_of: dict[int, tuple[datetime, int | None]] = {}
+
+    def remember(deal_id, when, owner):
+        if deal_id not in sdr_of or when > sdr_of[deal_id][0]:
+            sdr_of[deal_id] = (when, owner)
+
+    for deal_id, when, owner in db.session.execute(
+            select(DealStatusChange.deal_id, DealStatusChange.changed_at, DealStatusChange.owner_id)
+            .where(DealStatusChange.pipeline_id == presales_id, DealStatusChange.status == "won")):
+        remember(deal_id, when, owner)
+    for deal_id, when, owner in db.session.execute(
+            select(DealStageChange.deal_id, DealStageChange.changed_at, DealStageChange.owner_id)
+            .where(DealStageChange.to_stage_id.in_(presales_stages or {0}))):
+        remember(deal_id, when, owner)
+    # Negócio novo criado pela automação: liga pela pessoa ao negócio ganho no pré-vendas
+    by_person = {}
+    for deal_id, (when, owner) in sorted(sdr_of.items(), key=lambda item: item[1][0]):
+        deal = deals.get(deal_id)
+        if deal and deal.person_id:
+            by_person[deal.person_id] = owner
+
+    for deal_id, from_stage, when in db.session.execute(
+            select(DealStageChange.deal_id, DealStageChange.from_stage_id, DealStageChange.changed_at)
+            .where(DealStageChange.to_stage_id.in_(closer_stages or {0}), DealStageChange.changed_at >= begin)):
+        deal = deals.get(deal_id)
+        if deal is None or (from_stage is not None and from_stage in closer_stages):
+            continue
+        if deal_id in sdr_of:
+            origin = sdr_of[deal_id][1]
+        else:
+            origin = by_person.get(deal.person_id)
+        target = row(origin)
+        target.arrived += 1
+        if deal.status == "won":
+            target.won += 1
+            target.won_value += deal.value or 0
+        elif deal.status == "lost":
+            target.lost += 1
+        else:
+            target.open += 1
+
+    result = Handoff(presales=db.session.get(PipedrivePipeline, presales_id), closer=closer, start=start)
+    result.rows = sorted(rows.values(), key=lambda r: (r.owner_id is None, -r.arrived, -r.meetings, r.name))
+    total = HandoffRow(None, "Time")
+    for r in result.rows:
+        for attr in ("meetings", "arrived", "open", "won", "lost", "won_value"):
+            setattr(total, attr, getattr(total, attr) + getattr(r, attr))
+    result.total = total
+    return result
