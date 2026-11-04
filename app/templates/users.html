@@ -193,6 +193,38 @@
     </div>
   </form>
 </dialog>
+{% if pd_users %}
+<div class="card" id="pipedrive">
+  <div class="card-head">
+    <h3>Pessoas do Pipedrive</h3>
+    <span class="muted">quem é SDR aparece nas metas, na fila, nos filtros e no envio de leads</span>
+  </div>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Pessoa no Pipedrive</th><th>E-mail</th><th>Usuário do sistema</th><th>Papel</th></tr></thead>
+    <tbody>
+      {% for p in pd_users %}
+      <tr class="{{ 'is-inactive' if p.role == 'desligado' }}">
+        <td class="strong">{{ p.name or ('Usuário ' ~ p.id) }}</td>
+        <td class="muted">{{ p.email or '—' }}</td>
+        <td>{{ linked.get(p.id, '—') }}</td>
+        <td>
+          <form method="post" action="{{ url_for('users.set_pd_role', pd_id=p.id) }}" class="inline-fix">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="papel" onchange="this.form.submit()" aria-label="Papel de {{ p.name }}">
+              <option value="" {{ 'selected' if not p.role }}>Não definido (conta como SDR)</option>
+              {% for key, label in pd_roles.items() %}<option value="{{ key }}" {{ 'selected' if p.role == key }}>{{ label }}</option>{% endfor %}
+            </select>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">Closer, "não prospecta" e desligado saem das listas de SDR (metas, Hoje por SDR, filtros, envio de leads e alertas de ritmo). Os números antigos continuam no histórico. Para tirar o acesso de alguém ao sistema, use "Desativar" na tabela de cima.</p>
+</div>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>

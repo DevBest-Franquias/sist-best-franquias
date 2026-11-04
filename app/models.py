@@ -207,13 +207,40 @@ class PipedriveEvent(db.Model):
     error = db.Column(db.Text)
 
 
+PD_ROLES = {
+    "sdr": "SDR",
+    "closer": "Closer",
+    "outro": "Não prospecta",
+    "desligado": "Desligado",
+}
+HIDDEN_ROLES = {"closer", "outro", "desligado"}  # fora das listas de SDR (metas, fila, filtros…)
+
+
 class PipedriveUser(db.Model):
     """Usuário do Pipedrive (o SDR dono da atividade)."""
 
     id = db.Column(db.Integer, primary_key=True)  # id do Pipedrive
     name = db.Column(db.String(255))
     email = db.Column(db.String(255))
+    role = db.Column(db.String(12))  # PD_ROLES; vazio = ainda não definido (conta como SDR)
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
+
+    @property
+    def is_sdr(self) -> bool:
+        return self.role not in HIDDEN_ROLES
+
+
+def hidden_owner_ids() -> set[int]:
+    """Usuários do Pipedrive que não são SDR (closer, não prospecta, desligado)."""
+    cache = request_cache("roles")
+    if "hidden" not in cache:
+        cache["hidden"] = {i for (i,) in db.session.query(PipedriveUser.id).filter(PipedriveUser.role.in_(HIDDEN_ROLES))}
+    return cache["hidden"]
+
+
+def sdr_users() -> list:
+    return (PipedriveUser.query.filter(db.or_(PipedriveUser.role.is_(None), PipedriveUser.role.notin_(HIDDEN_ROLES)))
+            .order_by(PipedriveUser.name).all())
 
 
 class PipedrivePerson(db.Model):

@@ -4,7 +4,17 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required, login_user
 from sqlalchemy import func
 
-from .models import MIN_PASSWORD_LENGTH, ActivityUpload, Base, BaseFile, PipedriveUser, User, db, find_user_by_email
+from .models import (
+    MIN_PASSWORD_LENGTH,
+    PD_ROLES,
+    ActivityUpload,
+    Base,
+    BaseFile,
+    PipedriveUser,
+    User,
+    db,
+    find_user_by_email,
+)
 from .normalize import normalize_email
 from .permissions import admin_required
 
@@ -68,9 +78,25 @@ def index():
 
     pd_users = PipedriveUser.query.order_by(PipedriveUser.name).all()
     pd_matches = {u.id: pd_user_of(u) for u in users} if pd_users else {}
+    linked = {}
+    for u in users:
+        match = pd_matches.get(u.id)
+        if match and u.active:
+            linked.setdefault(match.id, u.display_name)
     return render_template("users.html", users=users, form=form, min_password=MIN_PASSWORD_LENGTH,
                            missing_email=missing_email, with_history=_users_with_history(),
-                           pd_users=pd_users, pd_matches=pd_matches)
+                           pd_users=pd_users, pd_matches=pd_matches, linked=linked, pd_roles=PD_ROLES)
+
+
+@bp.route("/pipedrive/<int:pd_id>/papel", methods=["POST"])
+def set_pd_role(pd_id):
+    """Papel da pessoa no Pipedrive: SDR, closer, não prospecta ou desligado."""
+    person = db.session.get(PipedriveUser, pd_id) or abort(404)
+    role = request.form.get("papel", "")
+    person.role = role if role in PD_ROLES else None
+    db.session.commit()
+    flash(f"{person.name}: {PD_ROLES.get(person.role, 'papel não definido (conta como SDR)')}.", "success")
+    return redirect(url_for("users.index") + "#pipedrive")
 
 
 @bp.route("/<int:user_id>/pipedrive", methods=["POST"])

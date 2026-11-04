@@ -374,6 +374,8 @@ def sdr_today(day: date | None = None) -> list[dict]:
     users = PipedriveUser.query.order_by(PipedriveUser.name).all()
     result = []
     for user in users:
+        if not user.is_sdr and user.id not in rows:
+            continue  # quem não é SDR só aparece se teve atividade no dia
         row = rows.pop(user.id, {"owner_id": user.id, "total": 0, "calls": 0, "open": 0, "ignored": 0,
                                  "unclassified": 0, "last": None})
         row["name"] = user.name or f"Usuário {user.id}"

@@ -296,6 +296,7 @@ NEW_COLUMNS = [
     ("pipedrive_activity", "duration_raw", "VARCHAR(40)"),
     ("pipedrive_activity", "touch_number", "INTEGER"),
     ("pipedrive_activity", "note_excerpt", "VARCHAR(255)"),
+    ("pipedrive_user", "role", "VARCHAR(12)"),
 ]
 
 

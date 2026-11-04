@@ -22,6 +22,7 @@ from .models import (
     CHANNELS,
     PipedriveStage,
     PipedriveUser,
+    sdr_users,
     PIPEDRIVE_UPLOAD_PREFIX,
     UNDO_WINDOW,
     Activity,
@@ -213,7 +214,7 @@ def _push_context(base, signals, tiers_by_contact) -> dict:
               if meeting else PipedriveStage.query.order_by(PipedriveStage.pipeline_id, PipedriveStage.order_nr).all())
     return {
         "push_plan": plan(base, {"A", "B", "C"}, signals, tiers_by_contact),
-        "push_owners": PipedriveUser.query.order_by(PipedriveUser.name).all(),
+        "push_owners": sdr_users(),
         "push_stages": stages,
         "has_token": bool(api_token()),
     }

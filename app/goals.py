@@ -20,6 +20,7 @@ from .models import (
     PipedriveUser,
     SalesGoal,
     db,
+    hidden_owner_ids,
     request_cache,
     utcnow,
 )
@@ -316,6 +317,11 @@ def build_panel(month: date) -> Panel:
     goals = {g.owner_id: g.meetings for g in SalesGoal.query.filter_by(month=month)}
 
     owners = set(goals) | {o for o in calls if o} | {o for o in month_meetings if o} | {o for o in month_calls if o}
+    # Só SDRs: closer, quem não prospecta e desligados saem (desligado fica se teve meta ou reunião no mês)
+    hidden = hidden_owner_ids()
+    roles = dict(db.session.query(PipedriveUser.id, PipedriveUser.role).filter(PipedriveUser.id.in_(hidden or {0})))
+    owners = {o for o in owners if o not in hidden
+              or (roles.get(o) == "desligado" and (o in goals or month_meetings.get(o)))}
     names = {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
     sdrs = []
     for owner in owners:
@@ -362,5 +368,6 @@ def goal_candidates() -> list[PipedriveUser]:
     ids |= set(db.session.scalars(select(PipedriveDeal.owner_id).distinct()))
     ids |= set(db.session.scalars(select(SalesGoal.owner_id).distinct()))
     ids.discard(None)
+    ids -= hidden_owner_ids()
     return PipedriveUser.query.filter(PipedriveUser.id.in_(ids or [0])).order_by(PipedriveUser.name).all()
 

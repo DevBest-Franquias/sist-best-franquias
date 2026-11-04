@@ -9,7 +9,7 @@ from flask_login import login_required
 from sqlalchemy import func, or_, select
 
 from .call_metrics import call_stats, calls_query, owner_names
-from .models import CALL_RESULTS, PipedriveActivity, PipedrivePerson, PipedriveUser, db, utcnow
+from .models import CALL_RESULTS, PipedriveActivity, PipedrivePerson, PipedriveUser, db, sdr_users, utcnow
 from .normalize import BRASILIA_OFFSET, format_phone
 from .pipedrive import to_brasilia, touch_prefix
 from .touches import touch_stats
@@ -59,7 +59,7 @@ def _filters():
 def index():
     period, start, end, owners = _filters()
     stats = call_stats(start, end, owners)
-    sdr_options = PipedriveUser.query.order_by(PipedriveUser.name).all()
+    sdr_options = _sdr_options(owners)
     has_data = db.session.query(PipedriveActivity.id).first() is not None
     return render_template("calls.html", stats=stats, period=period, periods=PERIODS, owners=owners,
                            sdr_options=sdr_options, has_data=has_data, start=start, end=end,
@@ -68,6 +68,14 @@ def index():
 
 
 HISTORY_PAGE = 100
+
+
+def _sdr_options(chosen) -> list:
+    """SDRs no filtro (e quem já estiver escolhido, mesmo desligado)."""
+    options = sdr_users()
+    known = {u.id for u in options}
+    extra = PipedriveUser.query.filter(PipedriveUser.id.in_([o for o in chosen if o not in known] or [0])).all()
+    return options + extra
 
 
 def _history_query(start, end, owners, result: str, search: str):
@@ -101,7 +109,7 @@ def history():
         "calls_history.html", rows=rows, total=total, page=page,
         pages=max((total + HISTORY_PAGE - 1) // HISTORY_PAGE, 1), names=owner_names(), period=period,
         periods=PERIODS, owners=owners, start=start, end=end, result=result, search=search,
-        results=CALL_RESULTS, sdr_options=PipedriveUser.query.order_by(PipedriveUser.name).all(),
+        results=CALL_RESULTS, sdr_options=_sdr_options(owners),
         today=(utcnow() + BRASILIA_OFFSET).date(), to_brasilia=to_brasilia)
 
 
