@@ -315,7 +315,7 @@ def test_ddd_column_and_filter(app, client):
     with app.app_context():
         base_id = Base.query.one().id
     page = client.get(f"/bases/{base_id}").get_data(as_text=True)
-    assert "<th>DDD</th>" in page and 'value="21"' in page
+    assert ">DDD</th>" in page and 'value="21"' in page
     page = client.get(f"/bases/{base_id}?ddd=21&ddd=31").get_data(as_text=True)
     assert "3 contato(s) filtrado(s) de 4" in page and "Ana" not in page.split("<tbody>")[1]
     page = client.get(f"/bases/{base_id}?ddd=21&status=contatados").get_data(as_text=True)
