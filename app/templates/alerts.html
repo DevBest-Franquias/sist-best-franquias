@@ -1,0 +1,51 @@
+{% extends "layout.html" %}
+{% block title %}Alertas{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="overline">Painel do gestor</span>
+    <h1>Alertas</h1>
+    <p class="muted">O que precisa de atenção agora, calculado dos dados do Pipedrive, das bases e da fila.</p>
+    {% include "_sync_status.html" %}
+  </div>
+</div>
+
+{% if items %}
+<ul class="alert-list">
+  {% for a in items %}
+  <li class="alert-item alert-item-{{ a.level }}">
+    {{ icon('alert-triangle' if a.level == 'warn' else 'bell', 18) }}
+    <div>
+      <strong>{{ a.title }}</strong>
+      <p>{{ a.detail }}</p>
+    </div>
+    {% if a.link %}<a class="btn btn-sm" href="{{ a.link }}">Ver</a>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card empty">
+  {{ icon('bell', 40) }}
+  <h2>Nenhum alerta agora</h2>
+  <p>Ritmo, reposição, cobertura, leads A, descartes, canais e combustível estão dentro dos limites.</p>
+</div>
+{% endif %}
+
+<details class="card" id="limites" {{ 'open' if current_user.is_admin and request.args.get('limites') }}>
+  <summary><strong>Limites dos alertas</strong></summary>
+  {% if current_user.is_admin %}
+  <form method="post" action="{{ url_for('alerts.save') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="settings-grid">
+      {% for key, label in labels.items() %}
+      <label>{{ label }}<input type="number" name="{{ key }}" min="0" max="1000" value="{{ limits[key] }}"></label>
+      {% endfor %}
+    </div>
+    <p class="hint">Cobertura mínima e dias de negócio parado são configurados na tela Pipeline; o saldo de reposição alerta com 2 semanas seguidas negativas.</p>
+    <button class="btn btn-sm" type="submit">Salvar limites</button>
+  </form>
+  {% else %}
+  <ul class="plain-list">{% for key, label in labels.items() %}<li>{{ label }}: <strong>{{ limits[key] }}</strong></li>{% endfor %}</ul>
+  {% endif %}
+</details>
+{% endblock %}

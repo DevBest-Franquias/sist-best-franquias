@@ -20,6 +20,8 @@ from .importers import clean_description, create_base, import_activities, import
 from .metrics import base_summaries, base_summary, contact_history, contacts_query, ddd_counts
 from .models import (
     CHANNELS,
+    PipedriveStage,
+    PipedriveUser,
     PIPEDRIVE_UPLOAD_PREFIX,
     UNDO_WINDOW,
     Activity,
@@ -160,6 +162,7 @@ def base_detail(base_id):
         pyramid=pyramid(tiers_by_contact, signals),
         base_priorities=BASE_PRIORITIES,
         max_attempts=max_attempts(),
+        **(_push_context(summary.base, signals, tiers_by_contact) if current_user.is_admin else {}),
         page=page,
         pages=pages,
         filtered_total=filtered_total,
@@ -199,6 +202,57 @@ def base_rename(base_id):
         db.session.commit()
         flash("Dados da base salvos.", "success")
     return redirect(url_for("main.base_detail", base_id=base.id))
+
+
+def _push_context(base, signals, tiers_by_contact) -> dict:
+    from .pipedrive import api_token, milestone_stage
+    from .push import plan
+
+    meeting = milestone_stage("reuniao")
+    stages = (PipedriveStage.query.filter_by(pipeline_id=meeting.pipeline_id).order_by(PipedriveStage.order_nr).all()
+              if meeting else PipedriveStage.query.order_by(PipedriveStage.pipeline_id, PipedriveStage.order_nr).all())
+    return {
+        "push_plan": plan(base, {"A", "B", "C"}, signals, tiers_by_contact),
+        "push_owners": PipedriveUser.query.order_by(PipedriveUser.name).all(),
+        "push_stages": stages,
+        "has_token": bool(api_token()),
+    }
+
+
+@bp.route("/bases/<int:base_id>/pipedrive", methods=["POST"])
+@admin_required
+def base_push(base_id):
+    """Envia leads da base para o Pipedrive (pessoa + negócio). Ação do admin, com confirmação."""
+    from .pipedrive import PipedriveAPIError
+    from .push import MAX_PER_SEND, plan, send
+
+    base = db.session.get(Base, base_id) or abort(404)
+    back = redirect(url_for("main.base_detail", base_id=base.id) + "#enviar")
+    tiers = {t for t in request.form.getlist("prioridade") if t in ("A", "B", "C")}
+    owner = db.session.get(PipedriveUser, request.form.get("dono", type=int) or 0)
+    stage = db.session.get(PipedriveStage, request.form.get("etapa", type=int) or 0)
+    amount = max(1, min(request.form.get("quantidade", 20, type=int) or 20, MAX_PER_SEND))
+    if request.form.get("confirmar", "").strip().upper() != "ENVIAR":
+        flash("Para confirmar, digite ENVIAR.", "error")
+        return back
+    if not tiers or owner is None or stage is None:
+        flash("Escolha as prioridades, o SDR dono e a etapa do funil.", "error")
+        return back
+    chosen = plan(base, tiers).eligible[:amount]
+    if not chosen:
+        flash("Nenhum contato dessas prioridades para enviar (os que já estão no Pipedrive ficam de fora).", "error")
+        return back
+    try:
+        result = send(base, chosen, owner.id, stage.id, current_user.id)
+    except PipedriveAPIError as exc:
+        flash(str(exc), "error")
+        return back
+    message = f"{result['created']} lead(s) enviado(s) ao Pipedrive para {owner.name}, na etapa {stage.name}."
+    if result["error"]:
+        flash(message + f" Parou com erro: {result['error']}", "error")
+    else:
+        flash(message, "success")
+    return back
 
 
 @bp.route("/bases/<int:base_id>/prioridade", methods=["POST"])

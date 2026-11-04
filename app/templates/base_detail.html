@@ -208,6 +208,43 @@
   {% endif %}
 </div>
 
+{% if current_user.is_admin and push_plan is defined %}
+<details class="card" id="enviar">
+  <summary><strong>{{ icon('send', 15) }} Enviar leads para o Pipedrive</strong>
+    <span class="muted">· {{ push_plan.by_tier['A'] + push_plan.by_tier['B'] + push_plan.by_tier['C'] }} podem ir · {{ push_plan.in_pipedrive|num }} já estão lá · {{ push_plan.already_sent|num }} enviados antes</span></summary>
+  {% if not has_token %}
+  <p class="muted">Precisa da chave da API do Pipedrive (<code>PIPEDRIVE_API_TOKEN</code>).</p>
+  {% elif not push_owners or not push_stages %}
+  <p class="muted">Importe os funis e os usuários na <a href="{{ url_for('integration_admin.index') }}#funil">Integração</a> primeiro.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('main.base_push', base_id=base.id) }}" onsubmit="return confirm('Criar pessoas e negócios no Pipedrive para esses contatos?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p class="hint">Cria no Pipedrive uma pessoa (nome, telefone, e-mail) e um negócio na etapa escolhida para cada contato, na ordem da pirâmide. Quem já existe no Pipedrive (mesmo telefone ou e-mail) ou já foi enviado fica de fora. Até 100 por vez.</p>
+    <div class="settings-grid">
+      <fieldset class="push-tiers">
+        <legend>Prioridades</legend>
+        {% for key in ['A', 'B', 'C'] %}<label class="check"><input type="checkbox" name="prioridade" value="{{ key }}" {{ 'checked' if key == 'A' }}> <span class="tier tier-{{ key }}">{{ key }}</span> {{ push_plan.by_tier[key]|num }} contato(s)</label>{% endfor %}
+      </fieldset>
+      <label>Quantos enviar<input type="number" name="quantidade" min="1" max="100" value="20"></label>
+      <label>SDR dono
+        <select name="dono" required>
+          <option value="">Escolha…</option>
+          {% for u in push_owners %}<option value="{{ u.id }}">{{ u.name or ('Usuário ' ~ u.id) }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Etapa do funil
+        <select name="etapa" required>
+          {% for s in push_stages %}<option value="{{ s.id }}" {{ 'selected' if loop.first }}>{{ s.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Confirmação<input name="confirmar" placeholder="Digite ENVIAR" autocomplete="off" required></label>
+    </div>
+    <button class="btn btn-primary btn-sm" type="submit">{{ icon('send', 14) }}Enviar para o Pipedrive</button>
+  </form>
+  {% endif %}
+</details>
+{% endif %}
+
 <details class="card manage">
   <summary>Gerenciar base</summary>
   <div class="manage-grid">

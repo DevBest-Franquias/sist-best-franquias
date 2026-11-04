@@ -797,6 +797,27 @@ def _api_get(path: str, params: dict | None = None, timeout: int = 15):
     return body
 
 
+def _api_post(path: str, payload: dict, timeout: int = 15) -> dict:
+    """POST na API do Pipedrive (usado só para enviar leads das bases, por ação do admin)."""
+    token = api_token()
+    if not token:
+        raise PipedriveAPIError("Chave da API do Pipedrive não configurada (PIPEDRIVE_API_TOKEN).")
+    base = os.environ.get("PIPEDRIVE_API_URL", "https://api.pipedrive.com/v1").rstrip("/")
+    query = urllib.parse.urlencode({"api_token": token})
+    request = urllib.request.Request(f"{base}{path}?{query}", data=json.dumps(payload).encode("utf-8"), method="POST",
+                                     headers={"Accept": "application/json", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise PipedriveAPIError(f"Pipedrive respondeu {exc.code} em {path}") from None
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise PipedriveAPIError(f"Falha ao falar com o Pipedrive ({path}): {exc}") from None
+    if not body.get("success", True):
+        raise PipedriveAPIError(f"Pipedrive recusou {path}: {body.get('error') or body}")
+    return body
+
+
 def fetch_person(person_id: int) -> PipedrivePerson | None:
     if not api_token():
         return None

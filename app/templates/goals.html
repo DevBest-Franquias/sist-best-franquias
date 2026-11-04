@@ -220,6 +220,48 @@
   <p class="hint">Percentual de cada etapa sobre a anterior. Decisor e reuniões são creditados ao dono do negócio quando ele mudou de etapa.</p>
 </div>
 
+<div class="calls-grid">
+  <div class="card" id="mix">
+    <div class="card-head">
+      <h3>Mix de canais</h3>
+      <span class="muted">{{ mix.start|br_date }} a {{ mix.end|br_date }}</span>
+    </div>
+    {% if mix.total_touches %}
+    <div class="table-wrap">
+    <table class="table compact">
+      <thead><tr><th>Canal</th><th class="num">Toques</th><th class="num">% dos toques</th><th class="num" title="Canal do último toque antes de cada reunião">Reuniões</th></tr></thead>
+      <tbody>
+        {% for key, label in channels.items() %}
+        <tr>
+          <td class="strong">{{ icon(CHANNEL_ICONS[key], 14) }} {{ label }}</td>
+          <td class="num">{{ mix.touches[key]|num }}</td>
+          <td class="num">{{ mix.share(key)|pct }}</td>
+          <td class="num">{{ mix.meetings[key]|num }}{% if mix.total_meetings %} <span class="muted">{{ mix.share(key, 'meetings')|pct }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if mix.dominant %}
+    <p class="alert alert-warn">{{ icon('alert-triangle', 16) }}<span>{{ channels[mix.dominant[0]] }} tem {{ mix.dominant[1]|pct }} dos toques: a prospecção está dependendo de um canal só.</span></p>
+    {% endif %}
+    <p class="hint">Reunião conta para o canal do último toque antes dela (cruzando o telefone da pessoa do Pipedrive com as atividades).{% if mix.meetings_unknown %} {{ mix.meetings_unknown|num }} reunião(ões) sem toque anterior conhecido.{% endif %}</p>
+    {% else %}
+    <p class="muted">Nenhum toque registrado nos últimos 30 dias.</p>
+    {% endif %}
+  </div>
+  {% if fuel %}
+  <div class="card" id="combustivel">
+    <div class="card-head"><h3>Combustível das bases</h3><span class="muted">leads novos</span></div>
+    <div class="fila-goal-main"><strong>{{ fuel.days|round|int|num if fuel.days is not none else '—' }}</strong><span>dia(s) útil(eis) de leads nunca trabalhados</span></div>
+    <p class="hint">{{ fuel.fresh|num }} telefone(s) nunca tocados nas bases · ritmo de {{ '%.1f'|format(fuel.new_per_day)|replace('.', ',') }} leads novos por dia útil (30 dias) · {{ fuel.in_cadence|num }} em cadência.</p>
+    {% if fuel.days is not none and fuel.days < 10 %}
+    <p class="alert alert-warn">{{ icon('alert-triangle', 16) }}<span>Menos de 2 semanas de leads novos: hora de importar ou enviar novas bases.</span></p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
 <details class="card explain">
   <summary><strong>Como a conta é feita</strong></summary>
   <ol class="steps">

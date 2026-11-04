@@ -125,6 +125,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     from .auth import bp as auth_bp
     from .calls import bp as calls_bp
+    from .alerts_views import bp as alerts_bp
     from .fila_views import bp as fila_bp
     from .goals_views import bp as goals_bp
     from .pipeline_views import bp as pipeline_bp
@@ -139,6 +140,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(calls_bp)
     app.register_blueprint(goals_bp)
     app.register_blueprint(fila_bp)
+    app.register_blueprint(alerts_bp)
     app.register_blueprint(pipeline_bp)
     app.register_blueprint(integration_admin_bp)
     app.register_blueprint(integrations_bp)
@@ -181,7 +183,10 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.context_processor
     def upload_limit():
-        return {"upload_limit_mb": app.config["UPLOAD_LIMIT_MB"], "pipedrive_status": pipedrive_status}
+        from .alerts import cached_count
+
+        return {"upload_limit_mb": app.config["UPLOAD_LIMIT_MB"], "pipedrive_status": pipedrive_status,
+                "alert_count": cached_count}
 
     with app.app_context():
         init_db()

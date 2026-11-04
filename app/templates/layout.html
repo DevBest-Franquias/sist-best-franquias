@@ -48,6 +48,8 @@
       {% endif %}
       <span class="nav-sep"></span>
       <a class="btn btn-primary btn-sm" href="{{ url_for('main.upload_activity') }}" aria-label="Subir atividade">{{ icon('upload', 16) }}<span class="label">Subir atividade</span></a>
+      {% set n_alerts = alert_count() %}
+      <a class="icon-btn {{ 'active' if endpoint.startswith('alerts.') }}" href="{{ url_for('alerts.index') }}" title="Alertas{{ ': ' ~ n_alerts if n_alerts }}" aria-label="Alertas{{ ' (' ~ n_alerts ~ ')' if n_alerts }}">{{ icon('bell', 16) }}{% if n_alerts %}<span class="nav-badge">{{ n_alerts }}</span>{% endif %}</a>
       {% include "_theme_toggle.html" %}
       <a class="icon-btn {{ 'active' if endpoint == 'auth.account' }}" href="{{ url_for('auth.account') }}" title="Minha conta ({{ current_user.display_name }})" aria-label="Minha conta">{{ icon('user', 16) }}</a>
       <form method="post" action="{{ url_for('auth.logout') }}" class="inline">

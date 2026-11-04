@@ -6,7 +6,8 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 
 from .goals import build_panel, goal_candidates, holidays, month_start, save_holidays, today_br
-from .models import SalesGoal, db
+from .mix import channel_mix, fuel
+from .models import CHANNELS, SalesGoal, db
 
 bp = Blueprint("goals", __name__, url_prefix="/metas")
 
@@ -46,6 +47,9 @@ def index():
         candidates=goal_candidates() if current_user.is_admin else [],
         editing=current_user.is_admin and request.args.get("editar") == "1",
         all_holidays=sorted(holidays()) if current_user.is_admin else [],
+        mix=channel_mix(),
+        fuel=fuel() if panel.is_current else None,
+        channels=CHANNELS,
     )
 
 
