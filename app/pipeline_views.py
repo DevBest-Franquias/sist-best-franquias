@@ -11,6 +11,7 @@ from flask_login import current_user, login_required
 from .models import AppSetting, PipedriveStage, PipedriveUser, db
 from .pipedrive import to_brasilia
 from .pipeline import (
+    GOAL_KINDS,
     choose_pipeline,
     closer_pipeline,
     handoff_stats,
@@ -36,7 +37,7 @@ def index():
     stats = pipeline_stats(pipeline) if pipeline else None
     closer = closer_pipeline()
     handoff = handoff_stats(pipeline) if pipeline and closer and closer.id == pipeline.id else None
-    return render_template("pipeline.html", pipeline=pipeline, stats=stats, options=pipelines_with_deals(),
+    return render_template("pipeline.html", goal_kinds=GOAL_KINDS, pipeline=pipeline, stats=stats, options=pipelines_with_deals(),
                            handoff=handoff,
                            editing=current_user.is_admin and request.args.get("editar") == "1",
                            month=today_br().replace(day=1))
@@ -70,11 +71,16 @@ def save():
         target = _number(request.form.get("cobertura", "")) or 3
         days = int(request.form.get("dias", "") or 14)
     except ValueError:
-        flash("Confira os números: meta em reais, cobertura (ex.: 3) e dias inteiros.", "error")
+        flash("Confira os números: meta (negócios ou reais), cobertura (ex.: 3) e dias inteiros.", "error")
         return redirect(url_for("pipeline.index", funil=pipeline.id, editar=1))
     if days < 1 or target <= 0 or (goal is not None and goal < 0):
         flash("Os valores precisam ser positivos.", "error")
         return redirect(url_for("pipeline.index", funil=pipeline.id, editar=1))
+    kind = request.form.get("tipo_meta", "")
+    if kind in GOAL_KINDS:
+        AppSetting.put(f"pipeline.meta_tipo.{pipeline.id}", kind)
+    if goal is not None and kind == "volume":
+        goal = float(round(goal))
     AppSetting.put(revenue_goal_key(pipeline.id, month), goal)
     AppSetting.put("pipeline.cobertura_alvo", target)
     AppSetting.put("pipeline.dias_parado", days)

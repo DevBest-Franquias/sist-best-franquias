@@ -63,6 +63,19 @@ def revenue_goal(pipeline_id: int, month: date) -> float | None:
         return None
 
 
+GOAL_KINDS = {"volume": "Volume (quantidade de negócios)", "valor": "Valor (R$)"}
+
+
+def goal_kind(pipeline_id: int) -> str:
+    """Meta do funil por volume ou por valor. Sem escolha: o pré-vendas (funil da etapa de reunião)
+    é por volume; os outros, por valor."""
+    saved = AppSetting.get(f"pipeline.meta_tipo.{pipeline_id}")
+    if saved in GOAL_KINDS:
+        return saved
+    stage = milestone_stage("reuniao")
+    return "volume" if stage and stage.pipeline_id == pipeline_id else "valor"
+
+
 def pipelines_with_deals() -> list[tuple[PipedrivePipeline, int]]:
     """Funis conhecidos, com a quantidade de negócios abertos (os com mais negócios primeiro)."""
     counts = dict(db.session.query(PipedriveDeal.pipeline_id, db.func.count())
@@ -135,6 +148,7 @@ class PipelineStats:
     open_count: int = 0
     open_value: float = 0.0
     goal: float | None = None
+    goal_kind: str = "valor"  # volume (negócios) ou valor (R$)
     coverage_target: float = DEFAULT_COVERAGE_TARGET
     won_90: int = 0
     lost_90: int = 0
@@ -144,7 +158,18 @@ class PipelineStats:
 
     @property
     def coverage(self) -> float | None:
-        return self.open_value / self.goal if self.goal else None
+        """Aberto ÷ meta: em negócios (volume) ou em reais (valor)."""
+        if not self.goal:
+            return None
+        return (self.open_count if self.goal_kind == "volume" else self.open_value) / self.goal
+
+    @property
+    def coverage_gap(self) -> float | None:
+        """Quanto falta em aberto para chegar na cobertura mínima (negócios ou reais)."""
+        if not self.goal:
+            return None
+        have = self.open_count if self.goal_kind == "volume" else self.open_value
+        return max(self.goal * self.coverage_target - have, 0)
 
     @property
     def coverage_ok(self) -> bool | None:
@@ -194,7 +219,8 @@ def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None) -> Pi
     today = today_br()
     month = (month or today).replace(day=1)
     stats = PipelineStats(pipeline=pipeline, today=today, stale_limit=stale_days(),
-                          goal=revenue_goal(pipeline.id, month), coverage_target=coverage_target())
+                          goal=revenue_goal(pipeline.id, month), goal_kind=goal_kind(pipeline.id),
+                          coverage_target=coverage_target())
     stages = PipedriveStage.query.filter_by(pipeline_id=pipeline.id).order_by(PipedriveStage.order_nr).all()
     rows = {s.id: StageRow(s) for s in stages}
     names = {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}

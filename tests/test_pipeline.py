@@ -129,3 +129,23 @@ def test_deal_value_from_webhook(app):
         deal = db.session.get(PipedriveDeal, 80)
         assert deal.value == 60000 and deal.currency == "BRL"
         assert upsert_deal({"id": 81, "stage_id": 1, "value": "abc"}).value is None
+
+
+def test_goal_by_volume(app, client, sales):
+    with app.app_context():
+        assert pipeline_module.goal_kind(2) == "valor"  # sem etapa de reunião configurada: valor
+        upsert_stage({"id": 30, "pipeline_id": 2, "name": "Reunião agendada", "order_nr": 3})
+        db.session.commit()
+        assert pipeline_module.goal_kind(2) == "volume"  # funil de pré-vendas: volume por padrão
+    client.post("/pipeline/salvar", data={"funil": "2", "tipo_meta": "volume", "meta": "2", "cobertura": "3",
+                                          "dias": "14"})
+    with app.app_context():
+        stats = pipeline_stats(db.session.get(PipedrivePipeline, 2))
+        assert stats.goal_kind == "volume" and stats.goal == 2
+        assert stats.coverage == 1.5 and stats.coverage_gap == 3  # 3 abertos de 6 necessários
+    page = client.get("/pipeline?funil=2").get_data(as_text=True)
+    assert "cobertura da meta de 2 negócios" in page and "faltam 3 negócio(s) abertos" in page
+    client.post("/pipeline/salvar", data={"funil": "2", "tipo_meta": "valor", "meta": "100 mil", "cobertura": "3",
+                                          "dias": "14"})
+    with app.app_context():
+        assert pipeline_stats(db.session.get(PipedrivePipeline, 2)).coverage == 1.5  # 150 mil / 100 mil

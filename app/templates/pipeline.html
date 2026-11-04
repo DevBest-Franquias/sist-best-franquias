@@ -43,9 +43,15 @@
   <input type="hidden" name="funil" value="{{ pipeline.id }}">
   <div class="card-head"><h3>Meta e limites · {{ pipeline.name }}</h3></div>
   <div class="settings-grid">
-    <label>Meta de receita do mês ({{ month.strftime('%m/%Y') }})
-      <input name="meta" inputmode="decimal" placeholder="Ex.: 150.000 ou 150 mil" value="{{ '%d'|format(stats.goal) if stats.goal is not none else '' }}">
-      <span class="field-hint muted">Base da cobertura. Em branco: sem cobertura.</span>
+    <label>Meta do mês por
+      <select name="tipo_meta">
+        {% for key, label in goal_kinds.items() %}<option value="{{ key }}" {{ 'selected' if stats.goal_kind == key }}>{{ label }}</option>{% endfor %}
+      </select>
+      <span class="field-hint muted">Pré-vendas costuma ser por volume; vendas, por valor.</span>
+    </label>
+    <label>Meta do mês ({{ month.strftime('%m/%Y') }})
+      <input name="meta" inputmode="decimal" placeholder="{{ 'Ex.: 60 negócios' if stats.goal_kind == 'volume' else 'Ex.: 150.000 ou 150 mil' }}" value="{{ '%d'|format(stats.goal) if stats.goal is not none else '' }}">
+      <span class="field-hint muted">Em negócios (volume) ou em reais (valor). Base da cobertura; em branco, sem cobertura.</span>
     </label>
     <label>Cobertura mínima
       <input name="cobertura" inputmode="decimal" value="{{ ('%g'|format(stats.coverage_target))|replace('.', ',') }}">
@@ -69,7 +75,7 @@
   <div class="stat stat-brand"><span>{{ stats.open_count|num }}</span>negócios abertos{% if stats.has_values %} · {{ stats.open_value|money }}{% endif %}</div>
   <div class="stat {{ 'stat-ok' if stats.coverage_ok else ('stat-warn' if stats.coverage_ok is false) }}">
     <span>{{ stats.coverage|times }}</span>
-    {% if stats.goal %}cobertura da meta de {{ stats.goal|money }} (mínimo {{ stats.coverage_target|times }}){% else %}cobertura · sem meta de receita{% endif %}
+    {% if stats.goal %}cobertura da meta de {{ (stats.goal|int|num ~ ' negócios') if stats.goal_kind == 'volume' else stats.goal|money }} (mínimo {{ stats.coverage_target|times }}){% else %}cobertura · sem meta {{ 'de volume' if stats.goal_kind == 'volume' else 'de receita' }}{% endif %}
   </div>
   <div class="stat {{ 'stat-warn' if stats.negative_streak >= 2 }}">
     <span>{{ '%+d'|format(stats.balance_total) }}</span>saldo de reposição em {{ stats.full_weeks|length }} semanas
@@ -84,7 +90,7 @@
   <p class="alert alert-warn">{{ icon('alert-triangle', 16) }} Saldo de reposição negativo há {{ stats.negative_streak }} semanas seguidas: saem mais negócios do que entram.</p>
   {% endif %}
   {% if stats.coverage_ok is false %}
-  <p class="alert alert-warn">{{ icon('alert-triangle', 16) }} Cobertura de {{ stats.coverage|times }}, abaixo do mínimo de {{ stats.coverage_target|times }}: faltam {{ (stats.goal * stats.coverage_target - stats.open_value)|money }} em negócios abertos.</p>
+  <p class="alert alert-warn">{{ icon('alert-triangle', 16) }} Cobertura de {{ stats.coverage|times }}, abaixo do mínimo de {{ stats.coverage_target|times }}: faltam {{ (stats.coverage_gap|round(0, 'ceil')|int|num ~ ' negócio(s) abertos') if stats.goal_kind == 'volume' else (stats.coverage_gap|money ~ ' em negócios abertos') }}.</p>
   {% endif %}
   {% if stats.stale_total %}
   <p class="alert alert-info">{{ icon('clock', 16) }} {{ stats.stale_total|num }} negócio(s) parado(s) há mais de {{ stats.stale_limit }} dias na mesma etapa. <a href="#parados">Ver lista</a></p>
