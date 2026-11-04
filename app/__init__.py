@@ -238,6 +238,7 @@ NEW_COLUMNS = [
     ("base", "focus_note", "VARCHAR(200)"),
     ("base", "focus_by_id", "INTEGER"),
     ("base", "focus_at", "TIMESTAMP"),
+    ("base", "priority", "VARCHAR(1) NOT NULL DEFAULT 'B'"),
 ]
 
 

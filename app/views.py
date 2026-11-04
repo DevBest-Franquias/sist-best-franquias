@@ -39,6 +39,7 @@ from .normalize import (
     normalize_phone,
 )
 from .permissions import admin_required
+from .priority import BASE_PRIORITIES, MAX_ATTEMPTS, TIER_FILTERS, TIERS, classify, contact_signals, contact_tiers, pyramid
 from .spreadsheet import SpreadsheetError, read_spreadsheet
 
 bp = Blueprint("main", __name__)
@@ -116,20 +117,27 @@ STATUS_OPTIONS = [("nao_contatados", "Nunca contatados"), ("contatados", "Já co
 ]
 
 
-def _contact_filters() -> tuple[str, list[str], list[str]]:
+def _contact_filters() -> tuple[str, list[str], list[str], list[str]]:
     valid = {key for key, _ in STATUS_OPTIONS}
     statuses = [s for s in request.args.getlist("status") if s in valid]
     ddds = [d for d in request.args.getlist("ddd") if len(d) == 2 and d.isdigit()]
-    return request.args.get("q", "").strip(), statuses, ddds
+    tiers = [t for t in request.args.getlist("prioridade") if t in TIERS]
+    return request.args.get("q", "").strip(), statuses, ddds, tiers
+
+
+def _tier_ids(tiers_by_contact: dict, chosen: list[str]):
+    return None if not chosen else [cid for cid, tier in tiers_by_contact.items() if tier.key in chosen]
 
 
 @bp.route("/bases/<int:base_id>")
 def base_detail(base_id):
     summary = base_summary(base_id) or abort(404)
-    search, statuses, ddds = _contact_filters()
+    search, statuses, ddds, tiers = _contact_filters()
     page = max(request.args.get("pagina", 1, type=int), 1)
+    signals = contact_signals(base_id)
+    tiers_by_contact = {cid: classify(sig, summary.base) for cid, sig in signals.items()}
 
-    query = contacts_query(base_id, search, statuses, ddds)
+    query = contacts_query(base_id, search, statuses, ddds, _tier_ids(tiers_by_contact, tiers))
     filtered_total = db.session.scalar(select(func.count()).select_from(query.subquery()))
     rows = db.session.execute(query.limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE)).all()
     pages = max((filtered_total + PAGE_SIZE - 1) // PAGE_SIZE, 1)
@@ -144,6 +152,13 @@ def base_detail(base_id):
         status_options=STATUS_OPTIONS,
         ddds=ddds,
         ddd_options=ddd_counts(base_id),
+        tiers=tiers,
+        tier_options=TIER_FILTERS,
+        tiers_by_contact=tiers_by_contact,
+        signals=signals,
+        pyramid=pyramid(tiers_by_contact, signals),
+        base_priorities=BASE_PRIORITIES,
+        max_attempts=MAX_ATTEMPTS,
         page=page,
         pages=pages,
         filtered_total=filtered_total,
@@ -182,6 +197,20 @@ def base_rename(base_id):
         base.name = name
         db.session.commit()
         flash("Dados da base salvos.", "success")
+    return redirect(url_for("main.base_detail", base_id=base.id))
+
+
+@bp.route("/bases/<int:base_id>/prioridade", methods=["POST"])
+@admin_required
+def base_priority(base_id):
+    base = db.session.get(Base, base_id) or abort(404)
+    value = request.form.get("prioridade", "")
+    if value not in BASE_PRIORITIES:
+        flash("Escolha a prioridade A, B ou C.", "error")
+    else:
+        base.priority = value
+        db.session.commit()
+        flash(f"'{base.name}' agora é prioridade {value}. A prioridade dos contatos já foi recalculada.", "success")
     return redirect(url_for("main.base_detail", base_id=base.id))
 
 
@@ -256,19 +285,22 @@ def base_file_download(file_id):
 def base_export(base_id):
     """Exporta os contatos da base; com filtro/busca, só os que estão filtrados."""
     base = db.session.get(Base, base_id) or abort(404)
-    search, statuses, ddds = _contact_filters()
+    search, statuses, ddds, tiers = _contact_filters()
+    tiers_by_contact = contact_tiers(base)
     wb = Workbook(write_only=True)
     ws = wb.create_sheet(base.name[:31])
-    ws.append(["Nome completo", "Primeiro nome", "DDD", "Telefone", "E-mail",
+    ws.append(["Nome completo", "Primeiro nome", "DDD", "Telefone", "E-mail", "Prioridade", "Motivo da prioridade",
                *CHANNELS.values(), "Total", "Último contato"])
-    for row in db.session.execute(contacts_query(base.id, search, statuses, ddds)):
+    for row in db.session.execute(contacts_query(base.id, search, statuses, ddds, _tier_ids(tiers_by_contact, tiers))):
         c = row.Contact
+        tier = tiers_by_contact.get(c.id)
         ws.append([c.full_name, c.first_name, c.phone[:2], c.phone, c.email,
+                   tier.label if tier else "", tier.reason if tier else "",
                    *[row._mapping[ch] for ch in CHANNELS], row.total, row.last_contact])
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)
-    suffix = " (filtrado)" if search or statuses or ddds else ""
+    suffix = " (filtrado)" if search or statuses or ddds or tiers else ""
     filename = f"{base.name}{suffix} - {date.today():%Y-%m-%d}.xlsx"
     return send_file(buffer, as_attachment=True, download_name=filename,
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

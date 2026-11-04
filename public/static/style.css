@@ -355,7 +355,7 @@ legend { font-weight: var(--weight-semibold); color: var(--text-strong); margin-
 .search-field input { width: 100%; padding-left: 42px; }
 .filters .count-label { margin-left: auto; color: var(--text-muted); font-weight: var(--weight-medium); }
 
-.table-wrap { overflow-x: auto; margin: 0 calc(-1 * var(--space-6)); padding: 0 var(--space-6); }
+.table-wrap { position: relative; overflow-x: auto; margin: 0 calc(-1 * var(--space-6)); padding: 0 var(--space-6); }
 .table { width: 100%; border-collapse: collapse; font-size: var(--fs-body-s); }
 .table th, .table td { padding: var(--space-3); border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: middle; }
 .table th {
@@ -833,3 +833,30 @@ details.explain summary { cursor: pointer; }
 .focus-banner-body .actions { display: flex; gap: var(--space-2); }
 .focus-banner-body form { margin: 0; }
 :root[data-theme="dark"] .base-card.is-focus, :root[data-theme="dark"] .focus-banner { box-shadow: 0 8px 28px rgba(153, 102, 255, .22); }
+
+/* ------------------------------------------------- pirâmide de prospecção */
+.tier {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 7px;
+  border-radius: var(--radius-pill); font-size: 12px; font-weight: var(--weight-bold); line-height: 1; white-space: nowrap;
+}
+.tier-A { background: var(--btn-primary-bg); color: #fff; }
+.tier-B { background: var(--tint-2); color: var(--tint-text); }
+.tier-C { background: var(--border-subtle); color: var(--text-muted); }
+.tier-convertido { background: var(--success-soft); color: var(--success); }
+td .tier { cursor: help; }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-6); }
+.detail-grid > .card { margin-bottom: var(--space-6); }
+@media (max-width: 960px) { .detail-grid { grid-template-columns: minmax(0, 1fr); } }
+.pyramid { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
+.pyramid-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); text-decoration: none; color: var(--text-body); }
+.pyramid-bar {
+  justify-self: center; width: var(--w); display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+  height: 38px; border-radius: var(--radius-s); background: var(--tint-1); transition: background var(--dur-base) var(--ease-standard);
+}
+.pyramid-row:hover .pyramid-bar { background: var(--tint-2); }
+.pyramid-A .pyramid-bar { background: var(--tint-2); }
+.pyramid-bar strong { color: var(--text-strong); font-size: var(--fs-body); }
+.pyramid-info { font-size: var(--fs-caption); color: var(--text-muted); min-width: 92px; text-align: right; }
+.explain-inline summary { cursor: pointer; font-size: var(--fs-body-s); color: var(--text-brand); font-weight: var(--weight-medium); }
+.explain-inline ul { margin-top: var(--space-2); font-size: var(--fs-body-s); }
+.explain-inline li { margin-bottom: var(--space-1); }

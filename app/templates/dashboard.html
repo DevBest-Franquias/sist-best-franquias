@@ -48,9 +48,12 @@
     <div class="base-card-head">
       {# O link cobre o card inteiro; o botão de arquivos fica por cima dele #}
       <h2><a class="base-card-link" href="{{ url_for('main.base_detail', base_id=s.base.id) }}">{{ s.base.name }}</a></h2>
+      <span class="badges">
+      {% if s.base.priority != 'B' %}<span class="tier tier-{{ s.base.priority }}" title="Prioridade da base">{{ s.base.priority }}</span>{% endif %}
       {% if s.coverage.status == 'concluida' %}<span class="badge badge-success">Concluída</span>
       {% elif s.coverage.status == 'em_andamento' %}<span class="badge">Em andamento</span>
       {% else %}<span class="badge badge-neutral">Não iniciada</span>{% endif %}
+      </span>
     </div>
     {% if s.base.is_focus %}
     <p class="focus-note">{% if s.base.focus_note %}“{{ s.base.focus_note }}”{% else %}O gestor quer que o time trabalhe esta lista agora.{% endif %}

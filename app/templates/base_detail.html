@@ -52,13 +52,44 @@
 </div>
 {% endif %}
 
-<div class="card channel-card">
+<div class="detail-grid">
+  <div class="card channel-card">
   <h3>Base trabalhada por canal</h3>
   {% with s=summary %}{% include "_channel_progress.html" %}{% endwith %}
 </div>
+  <div class="card pyramid-card">
+    <div class="card-head">
+      <h3>Pirâmide de prospecção</h3>
+      <span class="badge {{ 'badge-neutral' if base.priority == 'C' }}" title="Prioridade da base, definida pelo gestor">{{ 'Em foco · ' if base.is_focus }}Base {{ base.priority }}</span>
+    </div>
+    <div class="pyramid">
+      {% for key in ['A', 'B', 'C'] %}
+      {% set level = pyramid.levels[key] %}
+      <a class="pyramid-row pyramid-{{ key }}" href="{{ url_for('main.base_detail', base_id=base.id, prioridade=key) }}" title="Ver só os contatos de prioridade {{ key }}">
+        <span class="pyramid-bar" style="--w: {{ 100 - loop.index0 * 18 }}%">
+          <span class="tier tier-{{ key }}">{{ key }}</span>
+          <strong>{{ level.total|num }}</strong>
+        </span>
+        <span class="pyramid-info">{{ level.percent|pct }} trabalhado</span>
+      </a>
+      {% endfor %}
+    </div>
+    <p class="hint">{{ pyramid.levels['convertido'].total|num }} contato(s) já chegaram na reunião e saíram da pirâmide. Comece pelo topo: A, depois B, depois C.
+      {% if base.is_focus %}Como a base está em foco, quem ainda não deu sinal conta como A.{% elif base.priority == 'A' %}Como a base é prioridade A, quem ainda não deu sinal conta como A.{% elif base.priority == 'C' %}Como a base é prioridade C, quem ainda não deu sinal conta como C.{% endif %}</p>
+    <details class="explain-inline">
+      <summary>Como a prioridade é calculada</summary>
+      <ul class="plain-list">
+        <li><strong>A</strong>: mostrou interesse (atendeu ligação, respondeu, falou com o decisor), ou está numa base em foco ou de prioridade A.</li>
+        <li><strong>C</strong>: negócio perdido no Pipedrive, {{ max_attempts }} ou mais tentativas sem resposta, ou base de prioridade C.</li>
+        <li><strong>B</strong>: o resto.</li>
+        <li><strong>Convertido</strong>: já chegou na reunião (ou foi passado aos closers).</li>
+      </ul>
+    </details>
+  </div>
+</div>
 
 <div class="card">
-  {% set filtered = search or statuses or ddds %}
+  {% set filtered = search or statuses or ddds or tiers %}
   <form class="filters" method="get" data-auto-filter>
     <div class="filters-search">
       <div class="search-field">
@@ -79,7 +110,22 @@
           <span>{{ label }}</span>
         </label>
         {% endfor %}
-        {% if statuses %}<a class="multiselect-clear" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, ddd=ddds) }}">Limpar filtros</a>{% endif %}
+        {% if statuses %}<a class="multiselect-clear" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, ddd=ddds, prioridade=tiers) }}">Limpar filtros</a>{% endif %}
+      </div>
+    </details>
+    <details class="multiselect">
+      <summary class="multiselect-toggle">
+        <span>{% if tiers %}{{ tier_options|selectattr(0, 'in', tiers)|map(attribute=1)|join(' + ') }}{% else %}Todas as prioridades{% endif %}</span>
+        {{ icon('chevron-right', 14) }}
+      </summary>
+      <div class="multiselect-menu">
+        {% for key, label in tier_options %}
+        <label class="multiselect-option">
+          <input type="checkbox" name="prioridade" value="{{ key }}" {{ 'checked' if key in tiers }}>
+          <span><span class="tier tier-{{ key }}">{{ 'Conv.' if key == 'convertido' else key }}</span> {{ label }}</span><span class="muted option-count">{{ pyramid.levels[key].total|num }}</span>
+        </label>
+        {% endfor %}
+        {% if tiers %}<a class="multiselect-clear" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, ddd=ddds) }}">Limpar prioridades</a>{% endif %}
       </div>
     </details>
     <details class="multiselect multiselect-ddd">
@@ -94,10 +140,10 @@
           <span>{{ code }}</span><span class="muted option-count">{{ count|num }}</span>
         </label>
         {% endfor %}
-        {% if ddds %}<a class="multiselect-clear" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses) }}">Limpar DDDs</a>{% endif %}
+        {% if ddds %}<a class="multiselect-clear" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, prioridade=tiers) }}">Limpar DDDs</a>{% endif %}
       </div>
     </details>
-    <a class="btn btn-primary btn-sm export-btn" href="{{ url_for('main.base_export', base_id=base.id, q=search or None, status=statuses, ddd=ddds) }}"
+    <a class="btn btn-primary btn-sm export-btn" href="{{ url_for('main.base_export', base_id=base.id, q=search or None, status=statuses, ddd=ddds, prioridade=tiers) }}"
        title="{{ 'Exporta só os contatos filtrados' if filtered else 'Exporta todos os contatos da base' }}">{{ icon('download', 16) }}Exportar{% if filtered %} filtrados{% endif %}</a>
   </form>
 
@@ -106,6 +152,7 @@
     <thead>
       <tr>
         <th>Nome completo</th>
+        <th title="Prioridade calculada: passe o mouse no selo para ver o motivo">Prioridade</th>
         <th>DDD</th>
         <th>Telefone</th>
         <th>E-mail</th>
@@ -119,6 +166,8 @@
       {% set c = row.Contact %}
       <tr>
         <td class="strong">{{ c.full_name }}</td>
+        {% set tier = tiers_by_contact.get(c.id) %}
+        <td>{% if tier %}<span class="tier tier-{{ tier.key }}" title="{{ tier.reason }}" data-tip="{{ tier.reason }}">{{ 'Convertido' if tier.key == 'convertido' else tier.key }}</span>{% endif %}</td>
         <td>{{ c.phone[:2] }}</td>
         <td><button type="button" class="link phone-link" data-history-url="{{ url_for('main.contact_history_json', contact_id=c.id) }}" title="Ver histórico de contatos">{{ c.phone|phone }}</button></td>
         <td>{{ c.email or "" }}</td>
@@ -143,7 +192,7 @@
         </td>
       </tr>
       {% else %}
-      <tr><td colspan="10" class="muted">Nenhum contato encontrado.</td></tr>
+      <tr><td colspan="11" class="muted">Nenhum contato encontrado.</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -151,9 +200,9 @@
 
   {% if pages > 1 %}
   <nav class="pagination" aria-label="Paginação">
-    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, ddd=ddds, pagina=page-1) }}">{{ icon('chevron-left', 16) }}Anterior</a>{% endif %}
+    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, ddd=ddds, prioridade=tiers, pagina=page-1) }}">{{ icon('chevron-left', 16) }}Anterior</a>{% endif %}
     <span>Página {{ page }} de {{ pages }}</span>
-    {% if page < pages %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, ddd=ddds, pagina=page+1) }}">Próxima{{ icon('chevron-right', 16) }}</a>{% endif %}
+    {% if page < pages %}<a class="btn btn-sm" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, ddd=ddds, prioridade=tiers, pagina=page+1) }}">Próxima{{ icon('chevron-right', 16) }}</a>{% endif %}
   </nav>
   {% endif %}
 </div>
@@ -177,6 +226,15 @@
       <button class="btn btn-sm" type="submit">Salvar</button>
     </form>
     {% if current_user.is_admin %}
+    <form method="post" action="{{ url_for('main.base_priority', base_id=base.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h4>Prioridade da base</h4>
+      <p class="hint">Quanto esta lista vale para o time. Contatos sem sinais herdam esta prioridade.</p>
+      <select name="prioridade" aria-label="Prioridade da base">
+        {% for key, label in base_priorities.items() %}<option value="{{ key }}" {{ 'selected' if base.priority == key }}>{{ label }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-sm" type="submit">Salvar prioridade</button>
+    </form>
     <form method="post" action="{{ url_for('main.base_delete', base_id=base.id) }}" class="danger-zone">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h4>Excluir base</h4>

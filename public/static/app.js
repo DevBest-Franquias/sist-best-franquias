@@ -79,7 +79,7 @@
   const form = document.querySelector("form[data-auto-filter]");
   if (!form) return;
   const search = form.querySelector("input[name=q]");
-  const checkboxes = form.querySelectorAll("input[name=status], input[name=ddd]");
+  const checkboxes = form.querySelectorAll("input[name=status], input[name=ddd], input[name=prioridade]");
   const menus = Array.from(form.querySelectorAll("details.multiselect"));
   const exclusive = { nao_contatados: "contatados", contatados: "nao_contatados" };
 

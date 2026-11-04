@@ -130,7 +130,7 @@ def base_summary(base_id: int) -> BaseSummary | None:
     return result[0] if result else None
 
 
-def contacts_query(base_id: int, search: str = "", statuses=(), ddds=()):
+def contacts_query(base_id: int, search: str = "", statuses=(), ddds=(), contact_ids=None):
     """Contatos da base com a contagem de atividades por canal e o último contato."""
     counts = (
         select(
@@ -176,6 +176,10 @@ def contacts_query(base_id: int, search: str = "", statuses=(), ddds=()):
     ddds = [d for d in (ddds or ()) if d]
     if ddds:
         query = query.where(func.substr(Contact.phone, 1, 2).in_(ddds))
+
+    # Prioridade (calculada fora do banco): só os contatos escolhidos
+    if contact_ids is not None:
+        query = query.where(Contact.id.in_(contact_ids or [0]))
 
     # Sempre em ordem alfabética
     query = query.order_by(func.lower(Contact.full_name), Contact.id)

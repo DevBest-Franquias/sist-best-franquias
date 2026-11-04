@@ -87,6 +87,7 @@ class Base(db.Model):
     description = db.Column(db.Text)  # anotações livres sobre a base (opcional)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     created_by_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    priority = db.Column(db.String(1), nullable=False, default="B")  # A | B | C (definida pelo gestor)
     # Foco do gestor: base que o time deve trabalhar agora (aparece em destaque para todos)
     is_focus = db.Column(db.Boolean, nullable=False, default=False)
     focus_note = db.Column(db.String(200))
