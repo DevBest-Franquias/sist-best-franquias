@@ -125,3 +125,15 @@ def test_rule_not_a_call(app, client):
     with app.app_context():
         assert db.session.get(PipedriveActivity, 31).channel is None
         assert db.session.get(PipedriveActivity, 32).result == "atendida"
+
+
+def test_seconds_from_note(app, client):
+    hook = app.test_client()
+    post(hook, v1_activity(41, subject="Ligação atendida", duration="00:02",
+                           note="<p>Chamada atendida. Duração da chamada: 2m 35s</p>"))
+    post(hook, v1_activity(42, subject="Ligação atendida", duration="00:02", note="Gravação: link"))
+    with app.app_context():
+        assert db.session.get(PipedriveActivity, 41).duration_seconds == 155
+        assert db.session.get(PipedriveActivity, 42).duration_seconds == 120  # sem segundos no Pipedrive
+    page = client.get("/integracao").get_data(as_text=True)
+    assert "1 ligação(ões) com duração lida da nota" in page and "Duração da chamada: 2m 35s" in page

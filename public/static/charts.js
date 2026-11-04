@@ -2,15 +2,21 @@
 (function () {
   const form = document.querySelector("form[data-calls-filter]");
   if (form) {
-    const range = form.querySelector(".custom-range");
+    // "Um dia" e "Período" mostram as datas; as datas dos outros modos não vão na URL
+    const pickers = form.querySelectorAll("[data-period-show]");
+    function sync() {
+      const mode = (form.querySelector("input[name=periodo]:checked") || {}).value;
+      pickers.forEach((el) => {
+        el.hidden = el.dataset.periodShow !== mode;
+        el.querySelectorAll("input").forEach((input) => { input.disabled = el.hidden; });
+      });
+      return mode;
+    }
     form.addEventListener("change", (event) => {
       const target = event.target;
-      if (target.name === "periodo" && target.value === "custom") {
-        range.hidden = false;  // escolhe as datas antes de filtrar
-        return;
-      }
-      if (target.name !== "de" && target.name !== "ate" && range) {
-        range.querySelectorAll("input").forEach((input) => { input.disabled = !form.querySelector("input[value=custom]:checked"); });
+      if (target.name === "periodo") {
+        const mode = sync();
+        if (mode === "custom" || mode === "dia") return;  // escolhe a data antes de filtrar
       }
       form.submit();
     });

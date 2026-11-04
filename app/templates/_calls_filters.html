@@ -1,0 +1,37 @@
+{# Filtros de período e SDR das telas de ligação #}
+<form class="filters calls-filters" method="get" data-calls-filter>
+  <div class="channel-picker period-picker">
+    {% for key, label in periods %}
+    <label class="channel-option"><input type="radio" name="periodo" value="{{ key }}" {{ 'checked' if period == key }}><span>{{ label }}</span></label>
+    {% endfor %}
+    <label class="channel-option"><input type="radio" name="periodo" value="dia" {{ 'checked' if period == 'dia' }}><span>Um dia</span></label>
+    <label class="channel-option"><input type="radio" name="periodo" value="custom" {{ 'checked' if period == 'custom' }}><span>Período</span></label>
+  </div>
+  <span class="custom-range day-pick" data-period-show="dia" {% if period != 'dia' %}hidden{% endif %}>
+    <input type="date" name="dia" value="{{ start.isoformat() }}" max="{{ today.isoformat() }}" aria-label="Dia" {{ 'disabled' if period != 'dia' }}>
+  </span>
+  <span class="custom-range" data-period-show="custom" {% if period != 'custom' %}hidden{% endif %}>
+    <input type="date" name="de" value="{{ start.isoformat() }}" aria-label="De" {{ 'disabled' if period != 'custom' }}>
+    <input type="date" name="ate" value="{{ end.isoformat() }}" aria-label="Até" {{ 'disabled' if period != 'custom' }}>
+  </span>
+  {% if sdr_options %}
+  <details class="multiselect">
+    <summary class="multiselect-toggle">
+      <span>{% if owners %}{{ sdr_options|selectattr('id', 'in', owners)|map(attribute='name')|join(', ') }}{% else %}Todos os SDRs{% endif %}</span>
+      {{ icon('chevron-right', 14) }}
+    </summary>
+    <div class="multiselect-menu">
+      {% for u in sdr_options %}
+      <label class="multiselect-option"><input type="checkbox" name="sdr" value="{{ u.id }}" {{ 'checked' if u.id in owners }}><span>{{ u.name or ('Usuário ' ~ u.id) }}</span></label>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+  {% if history_filters %}
+  <select name="resultado" aria-label="Resultado">
+    <option value="">Todos os resultados</option>
+    {% for key, label in results.items() %}<option value="{{ key }}" {{ 'selected' if result == key }}>{{ label }}</option>{% endfor %}
+  </select>
+  <span class="search-field calls-search">{{ icon('search', 16) }}<input type="search" name="q" value="{{ search }}" placeholder="Nome, telefone ou título" aria-label="Buscar"></span>
+  {% endif %}
+</form>

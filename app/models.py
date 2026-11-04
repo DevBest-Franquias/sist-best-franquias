@@ -264,6 +264,7 @@ class PipedriveActivity(db.Model):
     duration_raw = db.Column(db.String(40))
     # Toque da cadência registrado no Pipedrive pelo título ("T1", "T2"…): marcador, não é ligação
     touch_number = db.Column(db.Integer)
+    note_excerpt = db.Column(db.String(255))  # começo da nota (onde a telefonia costuma pôr a duração)
     add_time = db.Column(db.DateTime)
     update_time = db.Column(db.DateTime)
     channel = db.Column(db.String(20), index=True)  # canal resolvido pelo tipo/título

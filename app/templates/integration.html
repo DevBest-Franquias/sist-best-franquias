@@ -21,14 +21,19 @@
 <p class="hint">{% if mirror_first %}Período espelhado: de <strong>{{ mirror_first|br_datetime_local }}</strong> a <strong>{{ mirror_last|br_datetime_local }}</strong> ({{ activity_count|num }} atividade(s)). {% endif %}Última mensagem: {% if last_event %}{{ last_event.received_at|br_datetime }} ({{ last_event.entity or '?' }} · {{ last_event.action or '?' }}){% else %}nenhuma ainda{% endif %}.</p>
 
 <div class="card" id="sdr-hoje">
-  <div class="card-head"><h3>Hoje por SDR</h3><span class="muted">atividades de hoje que chegaram ao sistema</span></div>
+  <div class="card-head">
+    <h3>{{ 'Hoje' if sdr_day == today else sdr_day|br_date }} por SDR</h3>
+    <form method="get" action="{{ url_for('integration_admin.index') }}#sdr-hoje" class="inline-fix">
+      <input type="date" name="dia" value="{{ sdr_day.isoformat() }}" max="{{ today.isoformat() }}" aria-label="Dia" onchange="this.form.submit()">
+    </form>
+  </div>
   <div class="table-wrap">
   <table class="table compact">
     <thead><tr><th>SDR</th><th class="num">Atividades</th><th class="num" title="Concluídas e lidas como ligação">Ligações</th><th class="num" title="Ainda não concluídas no Pipedrive: não contam">Em aberto</th><th class="num" title="Concluídas, mas de um tipo marcado como Ignorar">Tipo ignorado</th><th class="num">Sem classificação</th><th>Última</th><th></th></tr></thead>
     <tbody>
       {% for r in sdr_today %}
       <tr>
-        <td class="strong">{{ r.name }}</td>
+        <td class="strong">{% if r.owner_id %}<a href="{{ url_for('calls.history', periodo='dia', dia=sdr_day.isoformat(), sdr=r.owner_id) }}" title="Ver as ligações do dia">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
         <td class="num">{{ r.total|num }}</td>
         <td class="num">{% if r.calls %}{{ r.calls|num }}{% else %}<span class="badge badge-warning">0</span>{% endif %}</td>
         <td class="num">{{ r.open|num }}</td>
@@ -38,6 +43,7 @@
         <td class="num">{% if r.owner_id and has_token %}
           <form method="post" action="{{ url_for('integration_admin.check_sdr_today', owner_id=r.owner_id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="dia" value="{{ sdr_day.isoformat() }}">
             <button class="btn btn-ghost btn-sm" type="submit" title="Buscar no Pipedrive as atividades de hoje deste SDR e trazer o que faltar">{{ icon('refresh', 14) }}Conferir</button>
           </form>{% endif %}</td>
       </tr>
@@ -240,7 +246,14 @@
     </select>
     <button class="btn btn-sm" type="submit">Salvar e recalcular</button>
   </form>
-  <p class="hint">Se o valor vem vazio, o Pipedrive não recebeu a duração: o tempo falado fica zerado. Para ler a duração das notas das ligações antigas, importe o histórico de novo.</p>
+  <p class="hint"><strong>Segundos:</strong> o campo duração do Pipedrive só guarda horas e minutos. Os segundos vêm da nota que a telefonia escreve ("Duração: 00:02:35", "2m 35s", "155 segundos"…): {{ with_seconds|num }} ligação(ões) com duração lida da nota. As notas só passaram a ser lidas agora: importe o histórico de novo (seção 2) para as ligações antigas. Se o valor vem vazio, o Pipedrive não recebeu a duração e o tempo falado fica zerado.</p>
+  {% if note_samples %}
+  <h4 class="subhead">Notas das últimas ligações (para conferir o formato)</h4>
+  <ul class="plain-list note-samples">
+    {% for a in note_samples %}<li><span class="muted">{{ a.subject }} ·</span> {{ a.note_excerpt }} <strong>→ {{ a.duration_seconds|duration if a.duration_seconds else 'sem duração' }}</strong></li>{% endfor %}
+  </ul>
+  <p class="hint">Se a nota traz a duração e ela não foi lida, me mande um exemplo desse texto.</p>
+  {% endif %}
 </div>
 
 <div class="card">

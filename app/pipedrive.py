@@ -134,18 +134,44 @@ DURATION_FORMATS = {
     "hhmm": "HH:MM (padrão do Pipedrive: 00:05 = 5 minutos)",
     "mmss": "MM:SS (00:05 = 5 segundos)",
 }
-NOTE_DURATION = re.compile(r"(?:dura[cç][aã]o|tempo(?: de)?(?: liga[cç][aã]o| conversa| falado)?)\D{0,12}"
-                           r"(\d{1,2}:\d{2}(?::\d{2})?)", re.IGNORECASE)
+DURATION_WORDS = r"(?:dura[cç][aã]o|tempo|conversa|falado|chamada|liga[cç][aã]o)"
+NOTE_CLOCK = re.compile(DURATION_WORDS + r"[^0-9]{0,30}?(\d{1,2}:\d{2}(?::\d{2})?)", re.IGNORECASE)
+NOTE_UNITS = re.compile(
+    DURATION_WORDS + r"[^0-9]{0,30}?(?=\d)(?:(\d+)\s*h(?:oras?|rs?)?\s*)?(?:(\d+)\s*m(?:in(?:utos?)?)?\s*(?:e\s*)?)?"
+    r"(?:(\d+)\s*s(?:eg(?:undos?)?)?)?\b", re.IGNORECASE)
+
+
+def note_text(data: dict) -> str:
+    note = _scalar(data.get("note")) or ""
+    if not isinstance(note, str):
+        return ""
+    text = re.sub(r"<[^>]+>", " ", note).replace("&nbsp;", " ")
+    return " ".join(text.split())
+
+
+def note_duration(text: str) -> str | None:
+    """Duração escrita na nota pela integração de telefonia, como "H:MM:SS" (None se não houver)."""
+    if not text:
+        return None
+    match = NOTE_CLOCK.search(text)
+    if match:
+        parts = [int(p) for p in match.group(1).split(":")]
+        hours, minutes, seconds = (parts if len(parts) == 3 else [0, *parts])  # na nota, "02:35" = min:seg
+        return f"{hours}:{minutes:02d}:{seconds:02d}"
+    for match in NOTE_UNITS.finditer(text):
+        hours, minutes, seconds = (int(g) if g else 0 for g in match.groups())
+        if any(match.groups()):
+            total = hours * 3600 + minutes * 60 + seconds
+            return f"{total // 3600}:{total % 3600 // 60:02d}:{total % 60:02d}"
+    return None
 
 
 def raw_duration(data: dict) -> str | None:
-    """Duração como veio: "nota:00:01:23" quando a nota traz "Duração: 00:01:23" (API4COM),
-    senão o campo duração do Pipedrive."""
-    note = _scalar(data.get("note")) or ""
-    if isinstance(note, str):
-        match = NOTE_DURATION.search(re.sub(r"<[^>]+>", " ", note))
-        if match:
-            return f"nota:{match.group(1)}"
+    """Duração como veio: "nota:H:MM:SS" quando a nota traz a duração (com segundos), senão o
+    campo duração do Pipedrive (HH:MM, sem segundos)."""
+    from_note = note_duration(note_text(data))
+    if from_note:
+        return f"nota:{from_note}"
     value = _scalar(data.get("duration"))
     return str(value)[:40] if value not in (None, "") else None
 
@@ -489,6 +515,7 @@ def upsert_activity(data: dict, rules=None) -> PipedriveActivity | None:
     activity.done = _bool(data.get("done"))
     activity.occurred_at = _occurred_at(data)
     activity.duration_raw = raw_duration(data)
+    activity.note_excerpt = note_text(data)[:255] or None
     activity.duration_seconds = read_duration(activity.duration_raw)
     activity.add_time = parse_datetime(data.get("add_time"))
     activity.update_time = parse_datetime(data.get("update_time"))

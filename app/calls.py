@@ -6,10 +6,11 @@ from datetime import date, datetime, timedelta
 
 from flask import Blueprint, Response, render_template, request
 from flask_login import login_required
+from sqlalchemy import func, or_, select
 
 from .call_metrics import call_stats, calls_query, owner_names
-from .models import CALL_RESULTS, PipedriveActivity, PipedriveUser, db, utcnow
-from .normalize import BRASILIA_OFFSET
+from .models import CALL_RESULTS, PipedriveActivity, PipedrivePerson, PipedriveUser, db, utcnow
+from .normalize import BRASILIA_OFFSET, format_phone
 from .pipedrive import to_brasilia, touch_prefix
 from .touches import touch_stats
 
@@ -31,6 +32,11 @@ def _filters():
     start = end = today
     if period == "hoje":
         pass
+    elif period == "dia":
+        try:
+            start = end = min(datetime.strptime(request.args.get("dia", ""), "%Y-%m-%d").date(), today)
+        except ValueError:
+            period = "hoje"
     elif period == "mes":
         start = today.replace(day=1)
     elif period == "custom":
@@ -57,7 +63,46 @@ def index():
     has_data = db.session.query(PipedriveActivity.id).first() is not None
     return render_template("calls.html", stats=stats, period=period, periods=PERIODS, owners=owners,
                            sdr_options=sdr_options, has_data=has_data, start=start, end=end,
-                           touches=touch_stats(start, end, owners), touch_prefix=touch_prefix())
+                           touches=touch_stats(start, end, owners), touch_prefix=touch_prefix(),
+                           today=(utcnow() + BRASILIA_OFFSET).date())
+
+
+HISTORY_PAGE = 100
+
+
+def _history_query(start, end, owners, result: str, search: str):
+    query = (select(PipedriveActivity, PipedrivePerson)
+             .outerjoin(PipedrivePerson, PipedrivePerson.id == PipedriveActivity.person_id)
+             .where(PipedriveActivity.id.in_(calls_query(start, end, owners).with_only_columns(PipedriveActivity.id))))
+    if result in CALL_RESULTS:
+        query = query.where(PipedriveActivity.result == result)
+    search = (search or "").strip()
+    if search:
+        digits = "".join(ch for ch in search if ch.isdigit())
+        conditions = [func.lower(PipedrivePerson.name).like(f"%{search.lower()}%"),
+                      func.lower(PipedriveActivity.subject).like(f"%{search.lower()}%")]
+        if digits:
+            conditions.append(PipedrivePerson.phones.like(f"%{digits}%"))
+        query = query.where(or_(*conditions))
+    return query.order_by(PipedriveActivity.occurred_at.desc(), PipedriveActivity.id.desc())
+
+
+@bp.route("/historico")
+def history():
+    """Histórico das ligações (de um SDR ou de todos) no período: pessoa, telefone, resultado e SDR."""
+    period, start, end, owners = _filters()
+    result = request.args.get("resultado", "")
+    search = request.args.get("q", "")
+    page = max(request.args.get("pagina", 1, type=int), 1)
+    query = _history_query(start, end, owners, result, search)
+    total = db.session.scalar(select(func.count()).select_from(query.subquery()))
+    rows = db.session.execute(query.limit(HISTORY_PAGE).offset((page - 1) * HISTORY_PAGE)).all()
+    return render_template(
+        "calls_history.html", rows=rows, total=total, page=page,
+        pages=max((total + HISTORY_PAGE - 1) // HISTORY_PAGE, 1), names=owner_names(), period=period,
+        periods=PERIODS, owners=owners, start=start, end=end, result=result, search=search,
+        results=CALL_RESULTS, sdr_options=PipedriveUser.query.order_by(PipedriveUser.name).all(),
+        today=(utcnow() + BRASILIA_OFFSET).date(), to_brasilia=to_brasilia)
 
 
 @bp.route("/exportar.csv")
@@ -66,11 +111,14 @@ def export():
     names = owner_names()
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";")
-    writer.writerow(["Data", "Hora", "SDR", "Título", "Resultado", "Motivo", "Duração (s)",
+    writer.writerow(["Data", "Hora", "SDR", "Pessoa", "Telefone", "Título", "Resultado", "Motivo", "Duração (s)",
                      "ID atividade", "ID pessoa", "ID negócio"])
-    for call in db.session.scalars(calls_query(start, end, owners)):
+    query = _history_query(start, end, owners, request.args.get("resultado", ""), request.args.get("q", ""))
+    for call, person in db.session.execute(query):
         local = to_brasilia(call.occurred_at)
+        phones = person.phone_list if person else []
         writer.writerow([local.strftime("%d/%m/%Y"), local.strftime("%H:%M"), names.get(call.owner_id, ""),
+                         person.name if person else "", format_phone(phones[0]) if phones else "",
                          call.subject, CALL_RESULTS.get(call.result, ""), call.reason or "",
                          call.duration_seconds if call.duration_seconds is not None else "",
                          call.id, call.person_id or "", call.deal_id or ""])

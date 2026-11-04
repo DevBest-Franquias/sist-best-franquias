@@ -189,10 +189,16 @@ def index():
         closer=closer_pipeline(),
         deal_count=PipedriveDeal.query.count(),
         durations=durations,
+        note_samples=PipedriveActivity.query.filter(
+            PipedriveActivity.channel == "ligacao", PipedriveActivity.note_excerpt.isnot(None))
+        .order_by(PipedriveActivity.occurred_at.desc()).limit(5).all(),
+        with_seconds=PipedriveActivity.query.filter(PipedriveActivity.channel == "ligacao",
+                                                    PipedriveActivity.duration_raw.like("nota:%")).count(),
         duration_formats=DURATION_FORMATS,
         current_duration_format=duration_format(),
         read_duration=read_duration,
-        sdr_today=sdr_today(),
+        sdr_today=sdr_today(_chosen_day()),
+        sdr_day=_chosen_day(),
         touch_prefix=touch_prefix(),
         touch_counts=dict(db.session.execute(
             select(PipedriveActivity.touch_number, func.count()).where(PipedriveActivity.touch_number.isnot(None))
@@ -332,15 +338,24 @@ def save_duration_format():
     return redirect(url_for("integration_admin.index") + "#duracao")
 
 
-def sdr_today() -> list[dict]:
-    """Atividades de hoje de cada usuário do Pipedrive, como chegaram ao espelho (diagnóstico)."""
+def _chosen_day() -> date:
     today = (utcnow() + BRASILIA_OFFSET).date()
-    begin = datetime.combine(today, datetime.min.time()) - BRASILIA_OFFSET
+    try:
+        return min(datetime.strptime(request.values.get("dia", ""), "%Y-%m-%d").date(), today)
+    except ValueError:
+        return today
+
+
+def sdr_today(day: date | None = None) -> list[dict]:
+    """Atividades do dia de cada usuário do Pipedrive, como chegaram ao espelho (diagnóstico)."""
+    day = day or (utcnow() + BRASILIA_OFFSET).date()
+    begin = datetime.combine(day, datetime.min.time()) - BRASILIA_OFFSET
+    finish = begin + timedelta(days=1)
     rows = {}
     for owner_id, done, channel, result, count, last in db.session.execute(
             select(PipedriveActivity.owner_id, PipedriveActivity.done, PipedriveActivity.channel,
                    PipedriveActivity.result, func.count(), func.max(PipedriveActivity.update_time))
-            .where(PipedriveActivity.occurred_at >= begin)
+            .where(PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish)
             .group_by(PipedriveActivity.owner_id, PipedriveActivity.done, PipedriveActivity.channel,
                       PipedriveActivity.result)):
         row = rows.setdefault(owner_id, {"owner_id": owner_id, "total": 0, "calls": 0, "open": 0, "ignored": 0,
@@ -371,8 +386,8 @@ def sdr_today() -> list[dict]:
 
 @admin.route("/sdr/<int:owner_id>/conferir", methods=["POST"])
 def check_sdr_today(owner_id):
-    """Busca no Pipedrive as atividades de hoje do usuário e traz o que faltar no espelho."""
-    today = (utcnow() + BRASILIA_OFFSET).date()
+    """Busca no Pipedrive as atividades do dia do usuário e traz o que faltar no espelho."""
+    today = _chosen_day()
     try:
         body = _api_get("/activities", {"user_id": owner_id, "start_date": today.isoformat(),
                                         "end_date": today.isoformat(), "limit": 500})
@@ -389,12 +404,12 @@ def check_sdr_today(owner_id):
     user = db.session.get(PipedriveUser, owner_id)
     name = user.name if user else owner_id
     if not items:
-        flash(f"O Pipedrive não mostrou nenhuma atividade de hoje para {name} pela chave da API. Se ele está ligando, "
+        flash(f"O Pipedrive não mostrou nenhuma atividade em {today:%d/%m/%Y} para {name} pela chave da API. Se ele está ligando, "
               "a chave (e provavelmente o webhook) é de um usuário que não enxerga as atividades dele.", "error")
     else:
-        flash(f"{name}: o Pipedrive tem {len(items)} atividade(s) hoje ({done} concluída(s); tipos: {', '.join(types)}). "
+        flash(f"{name}: o Pipedrive tem {len(items)} atividade(s) em {today:%d/%m/%Y} ({done} concluída(s); tipos: {', '.join(types)}). "
               f"{len(missing)} não tinham chegado pelo webhook e foram trazidas agora.", "success")
-    return redirect(url_for("integration_admin.index") + "#sdr-hoje")
+    return redirect(url_for("integration_admin.index", dia=today.isoformat()) + "#sdr-hoje")
 
 
 @admin.route("/negocios/importar", methods=["POST"])

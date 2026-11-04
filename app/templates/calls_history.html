@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% block title %}Histórico de ligações{% endblock %}
+{% block content %}
+{% set chosen = sdr_options|selectattr('id', 'in', owners)|map(attribute='name')|list %}
+<div class="page-head">
+  <div>
+    <span class="overline"><a href="{{ url_for('calls.index', **request.args.to_dict(flat=False)) }}">Ligações</a> / histórico</span>
+    <h1>{{ chosen|join(', ') if chosen else 'Todas as ligações' }}</h1>
+    <p class="muted">{{ start|br_date }}{% if end != start %} a {{ end|br_date }}{% endif %} · {{ total|num }} ligação(ões), da mais recente para a mais antiga.</p>
+    {% include "_sync_status.html" %}
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('calls.export', **request.args.to_dict(flat=False)) }}">{{ icon('download', 16) }}Exportar CSV</a>
+  </div>
+</div>
+
+{% with history_filters=True %}{% include "_calls_filters.html" %}{% endwith %}
+
+<div class="card">
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Data e hora</th><th>Pessoa</th><th>Telefone</th><th>Resultado</th><th>Motivo</th><th class="num">Duração</th><th>SDR</th><th>Título</th></tr></thead>
+    <tbody>
+      {% for call, person in rows %}
+      {% set phones = person.phone_list if person else [] %}
+      <tr>
+        <td class="nowrap">{{ to_brasilia(call.occurred_at)|br_datetime_local }}</td>
+        <td class="strong">{{ person.name if person and person.name else ('Pessoa ' ~ call.person_id if call.person_id else '—') }}</td>
+        <td class="nowrap">{% if phones %}<a href="tel:+55{{ phones[0] }}">{{ phones[0]|phone }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td>{% if call.result == 'atendida' %}<span class="badge badge-success">Atendida</span>{% elif call.result == 'nao_atendida' %}<span class="badge badge-neutral">Não atendida</span>{% else %}<span class="badge badge-warning">Sem classificação</span>{% endif %}</td>
+        <td>{{ call.reason or '' }}</td>
+        <td class="num">{{ call.duration_seconds|duration if call.duration_seconds else '—' }}</td>
+        <td class="nowrap">{{ names.get(call.owner_id, 'Sem dono') }}</td>
+        <td class="muted history-title" title="{{ call.subject }}">{{ call.subject }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="muted">Nenhuma ligação com esses filtros.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if pages > 1 %}
+  <nav class="pagination" aria-label="Paginação">
+    {% set args = request.args.to_dict(flat=False) %}
+    {% if page > 1 %}{% set _ = args.update({'pagina': [page - 1]}) %}<a class="btn btn-sm" href="{{ url_for('calls.history', **args) }}">{{ icon('chevron-left', 16) }}Anterior</a>{% endif %}
+    <span>Página {{ page }} de {{ pages }}</span>
+    {% if page < pages %}{% set _ = args.update({'pagina': [page + 1]}) %}<a class="btn btn-sm" href="{{ url_for('calls.history', **args) }}">Próxima{{ icon('chevron-right', 16) }}</a>{% endif %}
+  </nav>
+  {% endif %}
+  <p class="hint">Telefone e nome vêm da pessoa ligada à atividade no Pipedrive (sem pessoa, aparece só o título). Ligações sem telefone conhecido: Integração → Buscar telefones.</p>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script>{% endblock %}

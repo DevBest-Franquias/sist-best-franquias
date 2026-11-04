@@ -9,35 +9,12 @@
     {% include "_sync_status.html" %}
   </div>
   <div class="actions">
+    <a class="btn" href="{{ url_for('calls.history', **request.args.to_dict(flat=False)) }}">{{ icon('phone', 16) }}Histórico</a>
     <a class="btn" href="{{ url_for('calls.export', **request.args.to_dict(flat=False)) }}">{{ icon('download', 16) }}Exportar CSV</a>
   </div>
 </div>
 
-<form class="filters calls-filters" method="get" data-calls-filter>
-  <div class="channel-picker period-picker">
-    {% for key, label in periods %}
-    <label class="channel-option"><input type="radio" name="periodo" value="{{ key }}" {{ 'checked' if period == key }}><span>{{ label }}</span></label>
-    {% endfor %}
-    <label class="channel-option"><input type="radio" name="periodo" value="custom" {{ 'checked' if period == 'custom' }}><span>Período</span></label>
-  </div>
-  <span class="custom-range" {% if period != 'custom' %}hidden{% endif %}>
-    <input type="date" name="de" value="{{ start.isoformat() }}" aria-label="De">
-    <input type="date" name="ate" value="{{ end.isoformat() }}" aria-label="Até">
-  </span>
-  {% if sdr_options %}
-  <details class="multiselect">
-    <summary class="multiselect-toggle">
-      <span>{% if owners %}{{ sdr_options|selectattr('id', 'in', owners)|map(attribute='name')|join(', ') }}{% else %}Todos os SDRs{% endif %}</span>
-      {{ icon('chevron-right', 14) }}
-    </summary>
-    <div class="multiselect-menu">
-      {% for u in sdr_options %}
-      <label class="multiselect-option"><input type="checkbox" name="sdr" value="{{ u.id }}" {{ 'checked' if u.id in owners }}><span>{{ u.name or ('Usuário ' ~ u.id) }}</span></label>
-      {% endfor %}
-    </div>
-  </details>
-  {% endif %}
-</form>
+{% include "_calls_filters.html" %}
 
 {% if not has_data %}
 <div class="card empty">
@@ -160,7 +137,7 @@
     <tbody>
       {% for s in stats.by_sdr %}
       <tr>
-        <td class="strong">{{ s.name }}</td>
+        <td class="strong"><a href="{{ url_for('calls.history', periodo=period, dia=request.args.get('dia'), de=request.args.get('de'), ate=request.args.get('ate'), sdr=s.owner_id) }}" title="Ver o histórico de ligações de {{ s.name }}">{{ s.name }}</a></td>
         <td class="num">{{ s.total|num }}</td>
         <td class="num">{{ '%.0f'|format(s.per_day) }}</td>
         <td class="num">{{ s.answered|num }}</td>
