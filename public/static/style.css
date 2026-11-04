@@ -363,7 +363,7 @@ legend { font-weight: var(--weight-semibold); color: var(--text-strong); margin-
 .table th, .table td { padding: var(--space-3); border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: middle; }
 .table th {
   font-size: var(--fs-caption); font-weight: var(--weight-semibold); font-stretch: 87.5%;
-  letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted);
   border-bottom-color: var(--border-strong);
 }
 .table th .icon { margin-right: 4px; vertical-align: -3px; }
@@ -1022,3 +1022,44 @@ details.card > summary { cursor: pointer; }
   animation: wait-slide 1.2s ease-in-out infinite; }
 @keyframes wait-slide { from { left: -40%; } to { left: 100%; } }
 .reset-filters { white-space: nowrap; }
+
+/* -------------------------------------------- tabelas sem rolagem lateral */
+/* Computador: textos longos quebram ou encurtam, para a tabela caber na largura do card */
+.table td { overflow-wrap: anywhere; }
+.table td.num, .table td.nowrap, .table td .tier, .table td .badge { overflow-wrap: normal; }
+.table .cell-clip { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1280px) {
+  .table th, .table td { padding-left: var(--space-2); padding-right: var(--space-2); }
+  .table th { letter-spacing: .03em; }
+  .table .cell-clip { max-width: 180px; }
+  .goal-col, .goal-cell { min-width: 110px; }
+}
+/* Celular: cada linha vira um cartão "rótulo: valor" (rótulos copiados do cabeçalho por table.js) */
+@media (max-width: 720px) {
+  .table-wrap { overflow-x: visible; margin: 0; padding: 0; }
+  .table.is-stacked thead { display: none; }
+  .table.is-stacked, .table.is-stacked tbody, .table.is-stacked tr, .table.is-stacked td { display: block; width: 100%; }
+  .table.is-stacked tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
+  .table.is-stacked tbody tr:last-child { border-bottom: 0; }
+  .table.is-stacked td { display: block; padding: 3px 0; border: 0; text-align: right; min-height: 26px; overflow: hidden; }
+  .table.is-stacked td::before { content: attr(data-label); float: left; max-width: 45%; text-align: left; margin-right: var(--space-3);
+    font-size: var(--fs-caption); font-weight: var(--weight-semibold); text-transform: uppercase; letter-spacing: .04em;
+    color: var(--text-muted); }
+  .table.is-stacked td[data-label=""]::before, .table.is-stacked td:not([data-label])::before { display: none; }
+  .table.is-stacked td:first-child { font-size: var(--fs-body); }
+  .table.is-stacked td.goal-col, .table.is-stacked .goal-cell { min-width: 0; }
+  .table.is-stacked .goal-cell { display: inline-grid; width: 55%; }
+  .table.is-stacked .cell-clip { max-width: 60%; }
+  .table.is-stacked td:empty { display: none; }
+  .table.is-stacked .total-row td { border-top: 0; }
+  .table.is-stacked .total-row { border-top: 1px solid var(--border-strong); }
+  .table.is-stacked td > * { min-width: 0; max-width: 62%; }
+  .table.is-stacked td > form, .table.is-stacked td > .row-icons { display: inline-flex; }
+  .table.is-stacked select, .table.is-stacked input { min-width: 0 !important; width: auto; max-width: 100%; }
+  .table.is-stacked .meter-row { display: inline-flex; width: 55%; justify-content: flex-end; }
+}
+/* Colunas que o resto da linha já mostra (ex.: DDD está no telefone): saem em telas médias */
+@media (max-width: 1100px) and (min-width: 721px) {
+  .table .col-optional { display: none; }
+  .table .th-label { display: none; }  /* canal fica só com o ícone (nome no title) */
+}

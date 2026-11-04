@@ -155,10 +155,10 @@
       <tr>
         <th>Nome completo</th>
         <th title="Prioridade calculada: passe o mouse no selo para ver o motivo">Prioridade</th>
-        <th>DDD</th>
+        <th class="col-optional">DDD</th>
         <th>Telefone</th>
         <th>E-mail</th>
-        {% for key in base.channel_list %}<th class="num">{{ icon(CHANNEL_ICONS[key], 13) }}{{ CHANNELS[key] }}</th>{% endfor %}
+        {% for key in base.channel_list %}<th class="num" title="{{ CHANNELS[key] }}">{{ icon(CHANNEL_ICONS[key], 13) }}<span class="th-label">{{ CHANNELS[key] }}</span></th>{% endfor %}
         <th>Último contato</th>
         <th class="delete-col"><span class="visually-hidden">Ações</span></th>
       </tr>
@@ -170,9 +170,9 @@
         <td class="strong">{{ c.full_name }}</td>
         {% set tier = tiers_by_contact.get(c.id) %}
         <td>{% if tier %}<span class="tier tier-{{ tier.key }}" title="{{ tier.reason }}" data-tip="{{ tier.reason }}">{{ tier.label }}</span>{% endif %}</td>
-        <td>{{ c.phone[:2] }}</td>
+        <td class="col-optional">{{ c.phone[:2] }}</td>
         <td><button type="button" class="link phone-link" data-history-url="{{ url_for('main.contact_history_json', contact_id=c.id) }}" title="Ver histórico de contatos">{{ c.phone|phone }}</button></td>
-        <td>{{ c.email or "" }}</td>
+        <td class="cell-clip" title="{{ c.email or '' }}">{{ c.email or "" }}</td>
         {% for key in base.channel_list %}
           {% set n = row._mapping[key] %}
           <td class="num"><span class="count {{ 'count-zero' if not n }}">{{ n }}</span></td>

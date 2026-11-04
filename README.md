@@ -164,6 +164,7 @@ O sistema espelha as atividades do Pipedrive, onde a extensão da API4COM regist
 
 ## Desempenho e movimento
 
+- Tabelas cabem na largura da tela, sem rolagem lateral: no computador, textos longos quebram ou encurtam (e-mail com reticências) e, em telas médias, o DDD sai (já está no telefone) e os canais ficam só com o ícone; no celular, cada linha vira um cartão "rótulo: valor" (`public/static/table.js`).
 - Cada página entra com animação: cards em sequência, números contando até o valor, barras crescendo (desligada para quem pede menos movimento no sistema operacional). Uma barra fina no topo mostra que a próxima página está carregando, e os envios que fazem o sistema trabalhar (importações, recálculos, planilhas) mostram um "aguarde" com barra e travam o botão para não enviar duas vezes (`data-wait` no formulário; `public/static/motion.js`).
 
 - Cada consulta ao banco na Vercel atravessa a rede até o Neon, então o que pesa é o número de consultas por tela. Configurações e marcos do funil são lidos uma vez por requisição (`request_cache`, limpo a cada commit); a fila calcula os sinais de todas as bases numa consulta só; o mix de canais e o combustível são consultas agregadas.
