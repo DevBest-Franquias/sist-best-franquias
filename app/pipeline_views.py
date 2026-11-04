@@ -1,0 +1,103 @@
+"""Tela Pipeline: Lei da Substituição (entradas x saídas), cobertura e negócios parados."""
+
+import csv
+import io
+import re
+from datetime import datetime
+
+from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from .models import AppSetting, PipedriveStage, PipedriveUser, db
+from .pipedrive import to_brasilia
+from .pipeline import (
+    choose_pipeline,
+    open_deals,
+    pipeline_stats,
+    pipelines_with_deals,
+    revenue_goal_key,
+    today_br,
+)
+
+bp = Blueprint("pipeline", __name__, url_prefix="/pipeline")
+
+
+@bp.before_request
+@login_required
+def require_login():
+    """Todos veem; só administradores mudam metas e limites."""
+
+
+@bp.route("")
+def index():
+    pipeline = choose_pipeline(request.args.get("funil", type=int))
+    stats = pipeline_stats(pipeline) if pipeline else None
+    return render_template("pipeline.html", pipeline=pipeline, stats=stats, options=pipelines_with_deals(),
+                           editing=current_user.is_admin and request.args.get("editar") == "1",
+                           month=today_br().replace(day=1))
+
+
+def _number(raw: str) -> float | None:
+    """'150.000', '150000', '150.000,50', '150 mil' ou '1,5 mi' -> número."""
+    text = (raw or "").lower().replace("r$", "").replace(" ", "")
+    match = re.fullmatch(r"([\d.,]*)(mil|mi|milhao|milhão|milhoes|milhões)?", text)
+    if not match:
+        raise ValueError(raw)
+    digits, unit = match.groups()
+    if not digits:
+        return None
+    if "," in digits:
+        digits = digits.replace(".", "").replace(",", ".")
+    elif "." in digits and len(digits.rsplit(".", 1)[1]) == 3:
+        digits = digits.replace(".", "")
+    multiplier = 1000 if unit == "mil" else 1_000_000 if unit else 1
+    return float(digits) * multiplier
+
+
+@bp.route("/salvar", methods=["POST"])
+def save():
+    if not current_user.is_admin:
+        abort(403)
+    pipeline = choose_pipeline(request.form.get("funil", type=int)) or abort(404)
+    month = today_br().replace(day=1)
+    try:
+        goal = _number(request.form.get("meta", ""))
+        target = _number(request.form.get("cobertura", "")) or 3
+        days = int(request.form.get("dias", "") or 14)
+    except ValueError:
+        flash("Confira os números: meta em reais, cobertura (ex.: 3) e dias inteiros.", "error")
+        return redirect(url_for("pipeline.index", funil=pipeline.id, editar=1))
+    if days < 1 or target <= 0 or (goal is not None and goal < 0):
+        flash("Os valores precisam ser positivos.", "error")
+        return redirect(url_for("pipeline.index", funil=pipeline.id, editar=1))
+    AppSetting.put(revenue_goal_key(pipeline.id, month), goal)
+    AppSetting.put("pipeline.cobertura_alvo", target)
+    AppSetting.put("pipeline.dias_parado", days)
+    if request.form.get("padrao") == "1":
+        AppSetting.put("pipeline.padrao", pipeline.id)
+    db.session.commit()
+    flash(f"Configuração do funil {pipeline.name} salva.", "success")
+    return redirect(url_for("pipeline.index", funil=pipeline.id))
+
+
+@bp.route("/exportar.csv")
+def export():
+    pipeline = choose_pipeline(request.args.get("funil", type=int)) or abort(404)
+    stages = {s.id: s.name for s in PipedriveStage.query.filter_by(pipeline_id=pipeline.id)}
+    names = {u.id: u.name for u in PipedriveUser.query.all()}
+    today = today_br()
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";")
+    writer.writerow(["ID negócio", "Título", "Etapa", "Dono", "Valor", "Moeda", "Criado em",
+                     "Na etapa desde", "Dias na etapa"])
+    for deal in open_deals(pipeline):
+        since = to_brasilia(deal.stage_change_time or deal.add_time)
+        writer.writerow([deal.id, deal.title, stages.get(deal.stage_id, ""), names.get(deal.owner_id, ""),
+                         f"{deal.value:.2f}".replace(".", ",") if deal.value is not None else "", deal.currency or "",
+                         to_brasilia(deal.add_time).strftime("%d/%m/%Y") if deal.add_time else "",
+                         since.strftime("%d/%m/%Y") if since else "",
+                         (today - since.date()).days if since else ""])
+    filename = f"pipeline-{pipeline.id}-{datetime.now():%Y-%m-%d}.csv"
+    return Response("﻿" + buffer.getvalue(), mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f"attachment; filename={filename}"})
+

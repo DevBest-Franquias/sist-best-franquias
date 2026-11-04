@@ -125,6 +125,7 @@ def create_app(config: dict | None = None) -> Flask:
     from .auth import bp as auth_bp
     from .calls import bp as calls_bp
     from .goals_views import bp as goals_bp
+    from .pipeline_views import bp as pipeline_bp
     from .integrations import admin as integration_admin_bp
     from .integrations import bp as integrations_bp
     from .users import bp as users_bp
@@ -135,6 +136,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(users_bp)
     app.register_blueprint(calls_bp)
     app.register_blueprint(goals_bp)
+    app.register_blueprint(pipeline_bp)
     app.register_blueprint(integration_admin_bp)
     app.register_blueprint(integrations_bp)
     csrf.exempt(integrations_bp)  # webhook e agendador: chamados por fora, sem formulário
@@ -146,6 +148,8 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.filters["br_datetime_local"] = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else "—"
     app.jinja_env.filters["pct"] = format_percent
     app.jinja_env.filters["num"] = lambda v: f"{v:,}".replace(",", ".")
+    app.jinja_env.filters["money"] = format_money
+    app.jinja_env.filters["times"] = lambda v: f"{v:.1f}x".replace(".", ",") if v is not None else "—"
     app.jinja_env.globals["CHANNELS"] = CHANNELS
     app.jinja_env.globals["CHANNEL_ICONS"] = {"ligacao": "phone", "whatsapp": "message-circle", "email": "mail"}
     app.jinja_env.globals["icon"] = icon
@@ -209,6 +213,14 @@ def init_db() -> None:
     _ensure_admin()
 
 
+def format_money(value, currency: str | None = "BRL") -> str:
+    """12345.6 -> 'R$ 12.346' (sem centavos: é painel, não nota fiscal)."""
+    if value is None:
+        return "—"
+    symbol = {"BRL": "R$", "USD": "US$", "EUR": "€"}.get((currency or "BRL").upper(), currency)
+    return f"{symbol} {round(value):,}".replace(",", ".")
+
+
 # Colunas adicionadas depois da primeira versão: (tabela, coluna, definição SQL)
 NEW_COLUMNS = [
     ("user", "is_admin", "BOOLEAN NOT NULL DEFAULT false"),
@@ -219,6 +231,8 @@ NEW_COLUMNS = [
     ("user", "email", "VARCHAR(255)"),
     ("user", "name", "VARCHAR(120)"),
     ("activity", "pd_activity_id", "INTEGER"),
+    ("pipedrive_deal", "value", "FLOAT"),
+    ("pipedrive_deal", "currency", "VARCHAR(8)"),
 ]
 
 

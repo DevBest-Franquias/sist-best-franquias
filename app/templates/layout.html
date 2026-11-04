@@ -36,13 +36,14 @@
       <span>Prospecção ativa</span>
     </a>
     <nav>
-      <a class="nav-link {{ 'active' if endpoint in ('main.dashboard', 'main.base_detail', 'main.new_base') }}" href="{{ url_for('main.dashboard') }}">{{ icon('layers') }}<span class="label">Bases</span></a>
-      <a class="nav-link {{ 'active' if endpoint.startswith('calls.') }}" href="{{ url_for('calls.index') }}">{{ icon('phone') }}<span class="label">Ligações</span></a>
-      <a class="nav-link {{ 'active' if endpoint.startswith('goals.') }}" href="{{ url_for('goals.index') }}">{{ icon('target') }}<span class="label">Metas</span></a>
-      <a class="nav-link {{ 'active' if endpoint == 'main.activity_uploads' }}" href="{{ url_for('main.activity_uploads') }}">{{ icon('activity') }}<span class="label">Envios</span></a>
+      <a class="nav-link {{ 'active' if endpoint in ('main.dashboard', 'main.base_detail', 'main.new_base') }}" href="{{ url_for('main.dashboard') }}" title="Bases">{{ icon('layers') }}<span class="label">Bases</span></a>
+      <a class="nav-link {{ 'active' if endpoint.startswith('calls.') }}" href="{{ url_for('calls.index') }}" title="Ligações">{{ icon('phone') }}<span class="label">Ligações</span></a>
+      <a class="nav-link {{ 'active' if endpoint.startswith('goals.') }}" href="{{ url_for('goals.index') }}" title="Metas">{{ icon('target') }}<span class="label">Metas</span></a>
+      <a class="nav-link {{ 'active' if endpoint.startswith('pipeline.') }}" href="{{ url_for('pipeline.index') }}" title="Pipeline">{{ icon('funnel') }}<span class="label">Pipeline</span></a>
+      <a class="nav-link {{ 'active' if endpoint == 'main.activity_uploads' }}" href="{{ url_for('main.activity_uploads') }}" title="Envios">{{ icon('activity') }}<span class="label">Envios</span></a>
       {% if current_user.is_admin %}
-      <a class="nav-link {{ 'active' if endpoint.startswith('users.') }}" href="{{ url_for('users.index') }}">{{ icon('users') }}<span class="label">Usuários</span></a>
-      <a class="nav-link {{ 'active' if endpoint.startswith('integration_admin.') }}" href="{{ url_for('integration_admin.index') }}" title="Integração com o Pipedrive">{{ icon('plug') }}<span class="label">Integração</span></a>
+      <a class="nav-link nav-compact {{ 'active' if endpoint.startswith('users.') }}" href="{{ url_for('users.index') }}" title="Usuários">{{ icon('users') }}<span class="label">Usuários</span></a>
+      <a class="nav-link nav-compact {{ 'active' if endpoint.startswith('integration_admin.') }}" href="{{ url_for('integration_admin.index') }}" title="Integração com o Pipedrive">{{ icon('plug') }}<span class="label">Integração</span></a>
       {% endif %}
       <span class="nav-sep"></span>
       <a class="btn btn-primary btn-sm" href="{{ url_for('main.upload_activity') }}" aria-label="Subir atividade">{{ icon('upload', 16) }}<span class="label">Subir atividade</span></a>

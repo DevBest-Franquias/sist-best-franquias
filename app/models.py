@@ -300,6 +300,8 @@ class PipedriveDeal(db.Model):
     won_time = db.Column(db.DateTime)
     lost_time = db.Column(db.DateTime)
     lost_reason = db.Column(db.String(255))
+    value = db.Column(db.Float)
+    currency = db.Column(db.String(8))
     synced_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
 

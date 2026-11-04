@@ -73,6 +73,16 @@ def _int(value):
         return None
 
 
+def _float(value) -> float | None:
+    value = _scalar(value)
+    if value in (None, "", False):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _bool(value) -> bool:
     value = _scalar(value)
     if isinstance(value, str):
@@ -430,6 +440,8 @@ def upsert_deal(data: dict, previous: dict | None = None) -> PipedriveDeal | Non
     deal.won_time = parse_datetime(data.get("won_time"))
     deal.lost_time = parse_datetime(data.get("lost_time"))
     deal.lost_reason = (_scalar(data.get("lost_reason")) or "")[:255] or None
+    deal.value = _float(data.get("value"))
+    deal.currency = (_scalar(data.get("currency")) or deal.currency or "")[:8] or None
     owner = data.get("owner_id") if isinstance(data.get("owner_id"), dict) else data.get("user_id")
     _remember_owner(deal.owner_id, data.get("owner_name") or (owner.get("name") if isinstance(owner, dict) else None))
     db.session.add(deal)

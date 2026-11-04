@@ -1,0 +1,191 @@
+{% extends "layout.html" %}
+{% block title %}Pipeline{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="overline">Lei da Substituição</span>
+    <h1>Pipeline</h1>
+    <p class="muted">Todo negócio que sai do funil, ganho ou perdido, precisa ser reposto. Aqui você vê se está sendo.</p>
+  </div>
+  {% if stats %}
+  <div class="actions">
+    <a class="btn" href="{{ url_for('pipeline.export', funil=pipeline.id) }}">{{ icon('download', 16) }}Exportar CSV</a>
+    {% if current_user.is_admin and not editing %}
+    <a class="btn btn-primary" href="{{ url_for('pipeline.index', funil=pipeline.id, editar=1) }}">{{ icon('pencil', 16) }}Meta e limites</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if not stats %}
+<div class="card empty">
+  {{ icon('funnel', 40) }}
+  <h2>Nenhum funil espelhado ainda</h2>
+  <p>Os funis aparecem aqui depois de importar os negócios do Pipedrive.</p>
+  {% if current_user.is_admin %}<a class="btn btn-primary" href="{{ url_for('integration_admin.index') }}#funil">{{ icon('plug', 16) }}Importar funis e negócios</a>{% endif %}
+</div>
+{% else %}
+
+{% if options|length > 1 %}
+<div class="channel-picker period-picker pipeline-picker" role="tablist" aria-label="Funil">
+  {% for p, count in options %}
+  <a class="channel-option" href="{{ url_for('pipeline.index', funil=p.id) }}" role="tab" aria-selected="{{ 'true' if p.id == pipeline.id else 'false' }}">
+    <span class="{{ 'is-selected' if p.id == pipeline.id }}">{{ p.name or ('Funil ' ~ p.id) }} · {{ count|num }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if editing %}
+<form class="card" method="post" action="{{ url_for('pipeline.save') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="funil" value="{{ pipeline.id }}">
+  <div class="card-head"><h3>Meta e limites · {{ pipeline.name }}</h3></div>
+  <div class="settings-grid">
+    <label>Meta de receita do mês ({{ month.strftime('%m/%Y') }})
+      <input name="meta" inputmode="decimal" placeholder="Ex.: 150.000 ou 150 mil" value="{{ '%d'|format(stats.goal) if stats.goal is not none else '' }}">
+      <span class="field-hint muted">Base da cobertura. Em branco: sem cobertura.</span>
+    </label>
+    <label>Cobertura mínima
+      <input name="cobertura" inputmode="decimal" value="{{ ('%g'|format(stats.coverage_target))|replace('.', ',') }}">
+      <span class="field-hint muted">Quantas vezes a meta o funil aberto precisa ter (o livro sugere 3).</span>
+    </label>
+    <label>Parado depois de (dias)
+      <input name="dias" type="number" min="1" max="365" value="{{ stats.stale_limit }}">
+      <span class="field-hint muted">Negócio sem mudar de etapa por mais tempo que isso aparece como parado.</span>
+    </label>
+  </div>
+  <label class="check"><input type="checkbox" name="padrao" value="1"> Abrir este funil por padrão</label>
+  <div class="form-actions">
+    <a class="btn" href="{{ url_for('pipeline.index', funil=pipeline.id) }}">Cancelar</a>
+    <button class="btn btn-primary" type="submit">Salvar</button>
+  </div>
+</form>
+{% endif %}
+
+{% set week = stats.current_week %}
+<div class="stats">
+  <div class="stat stat-brand"><span>{{ stats.open_count|num }}</span>negócios abertos{% if stats.has_values %} · {{ stats.open_value|money }}{% endif %}</div>
+  <div class="stat {{ 'stat-ok' if stats.coverage_ok else ('stat-warn' if stats.coverage_ok is false) }}">
+    <span>{{ stats.coverage|times }}</span>
+    {% if stats.goal %}cobertura da meta de {{ stats.goal|money }} (mínimo {{ stats.coverage_target|times }}){% else %}cobertura · sem meta de receita{% endif %}
+  </div>
+  <div class="stat {{ 'stat-warn' if stats.negative_streak >= 2 }}">
+    <span>{{ '%+d'|format(stats.balance_total) }}</span>saldo de reposição em {{ stats.full_weeks|length }} semanas
+  </div>
+  <div class="stat"><span>{{ '%+d'|format(week.balance) }}</span>esta semana · {{ week.entered|num }} entraram, {{ week.left|num }} saíram</div>
+  <div class="stat"><span>{{ stats.win_rate|pct if stats.win_rate is not none else '—' }}</span>taxa de ganho (90 dias){% if stats.avg_ticket %} · ticket {{ stats.avg_ticket|money }}{% endif %}</div>
+</div>
+
+{% if stats.negative_streak >= 2 or stats.coverage_ok is false or stats.stale_total %}
+<div class="alerts">
+  {% if stats.negative_streak >= 2 %}
+  <p class="alert alert-warn">{{ icon('alert-triangle', 16) }} Saldo de reposição negativo há {{ stats.negative_streak }} semanas seguidas: saem mais negócios do que entram.</p>
+  {% endif %}
+  {% if stats.coverage_ok is false %}
+  <p class="alert alert-warn">{{ icon('alert-triangle', 16) }} Cobertura de {{ stats.coverage|times }}, abaixo do mínimo de {{ stats.coverage_target|times }}: faltam {{ (stats.goal * stats.coverage_target - stats.open_value)|money }} em negócios abertos.</p>
+  {% endif %}
+  {% if stats.stale_total %}
+  <p class="alert alert-info">{{ icon('clock', 16) }} {{ stats.stale_total|num }} negócio(s) parado(s) há mais de {{ stats.stale_limit }} dias na mesma etapa. <a href="#parados">Ver lista</a></p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <h3>Entradas x saídas por semana</h3>
+    <span class="chart-legend">
+      <span><i class="swatch swatch-answered"></i>Entraram</span>
+      <span><i class="swatch swatch-missed"></i>Saíram (ganhos + perdidos)</span>
+    </span>
+  </div>
+  {% set top = stats.max_week or 1 %}
+  <div class="week-chart" style="--weeks: {{ stats.weeks|length }}">
+    <span class="axis-max">{{ top|num }}</span>
+    {% for w in stats.weeks %}
+    <div class="week-col {{ 'is-partial' if w.partial }}" tabindex="0"
+         data-tip="Semana de {{ w.start.strftime('%d/%m') }}{{ ' (em andamento)' if w.partial }}: {{ w.entered }} entraram, {{ w.won }} ganho(s), {{ w.lost }} perdido(s) · saldo {{ '%+d'|format(w.balance) }}">
+      <div class="week-bars">
+        <span class="week-bar seg-answered" style="height: {{ (100.0 * w.entered / top)|round(1) }}%"></span>
+        <span class="week-bar seg-missed" style="height: {{ (100.0 * w.left / top)|round(1) }}%"></span>
+      </div>
+      <span class="week-label">{{ w.start.strftime('%d/%m') }}</span>
+      <span class="week-balance {{ 'is-neg' if w.balance < 0 else ('is-pos' if w.balance > 0) }}">{{ '%+d'|format(w.balance) if w.balance else '0' }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="hint">Entrada é negócio criado no funil; saída é negócio ganho ou perdido. A última semana ainda está em andamento e não entra no saldo.</p>
+</div>
+
+<div class="calls-grid">
+  <div class="card">
+    <div class="card-head"><h3>Por etapa</h3><span class="muted">negócios abertos</span></div>
+    <div class="table-wrap">
+    <table class="table compact">
+      <thead><tr><th>Etapa</th><th class="num">Negócios</th>{% if stats.has_values %}<th class="num">Valor</th>{% endif %}<th class="num">Dias na etapa (média)</th><th class="num">Parados</th></tr></thead>
+      <tbody>
+        {% for row in stats.stages %}
+        <tr>
+          <td class="strong">{{ row.stage.name }}</td>
+          <td class="num">{{ row.count|num }}</td>
+          {% if stats.has_values %}<td class="num">{{ row.value|money if row.value else '—' }}</td>{% endif %}
+          <td class="num">{{ row.avg_days|round|int if row.avg_days is not none else '—' }}</td>
+          <td class="num">{% if row.stale %}<span class="badge badge-warning">{{ row.stale|num }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>Motivos de perda</h3><span class="muted">últimos 90 dias</span></div>
+    {% if stats.reasons %}
+    {% set top_reason = stats.reasons[0][1] %}
+    <ul class="rank-list">
+      {% for reason, count in stats.reasons %}
+      <li>
+        <span class="rank-label" title="{{ reason }}">{{ reason }}</span>
+        <span class="progress"><span class="progress-fill fill-any" style="display:block; width: {{ (100.0 * count / top_reason)|round(1) }}%"></span></span>
+        <span class="progress-value">{{ count|num }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="hint">{{ stats.won_90|num }} ganho(s) e {{ stats.lost_90|num }} perdido(s) nos últimos 90 dias.</p>
+    {% else %}
+    <p class="muted">Nenhum negócio perdido nos últimos 90 dias.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card" id="parados">
+  <div class="card-head">
+    <h3>Negócios parados</h3>
+    <span class="muted">sem mudar de etapa há mais de {{ stats.stale_limit }} dias</span>
+  </div>
+  {% if stats.stale %}
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Negócio</th><th>Etapa</th><th>Dono</th>{% if stats.has_values %}<th class="num">Valor</th>{% endif %}<th class="num">Dias parado</th></tr></thead>
+    <tbody>
+      {% for item in stats.stale[:20] %}
+      <tr>
+        <td class="strong">{{ item.deal.title or ('Negócio ' ~ item.deal.id) }}</td>
+        <td>{{ item.stage_name }}</td>
+        <td>{{ item.owner }}</td>
+        {% if stats.has_values %}<td class="num">{{ item.deal.value|money(item.deal.currency) if item.deal.value else '—' }}</td>{% endif %}
+        <td class="num">{{ item.days|num }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if stats.stale|length > 20 %}<p class="hint">Mostrando os 20 mais antigos de {{ stats.stale|length|num }}. A lista completa está no CSV.</p>{% endif %}
+  {% else %}
+  <p class="muted">Nenhum negócio parado.</p>
+  {% endif %}
+  <p class="hint">Dias contados desde a última mudança de etapa informada pelo Pipedrive.</p>
+</div>
+{% endif %}
+<div class="chart-tooltip" role="tooltip" hidden></div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script>{% endblock %}

@@ -134,14 +134,16 @@ O sistema espelha as atividades do Pipedrive, onde a extensão da API4COM regist
 - **Desfazer:** *Integração → Desfazer sincronização* apaga do sistema as atividades de um período (ex.: uma importação de histórico) ou todo o espelho (atividades, pessoas, negócios e, opcionalmente, o log), junto com a contagem nas bases. O Pipedrive não é alterado; regras de título, tipos, SDRs, etapas do funil e metas ficam; reimportar traz tudo de volta sem duplicar. A tela mostra o período espelhado.
 - **Tela Ligações:** ligações, atendidas, taxa, tempo falado, pessoas; por dia; por faixa horária (golden hours); motivos de não atendimento; por SDR (dono da atividade no Pipedrive); filtros de período e SDR; exportação CSV. Horários em Brasília (o Pipedrive manda em UTC).
 - **Tela Metas (painel do gestor):** todos veem; só administradores editam a meta mensal de reuniões de cada SDR e os feriados. Conta reversa: reuniões que faltam ÷ dias úteis restantes (seg–sex, sem feriados, contando hoje) = reuniões por dia; × ligações por reunião do SDR nos últimos 90 dias (com menos de 100 ligações ou 3 reuniões, usa a taxa do time) = **ligações por dia**. Mostra o ritmo de hoje (ligações feitas × esperado pela hora, expediente 9h–18h), o andamento do time e o funil de 90 dias (ligações → atendidas → decisor → reuniões). Reunião conta quando o negócio chega na etapa de reunião, numa etapa depois dela no mesmo funil ou é ganho.
+- **Tela Pipeline (Lei da Substituição):** por funil do Pipedrive (abre o que tem mais negócios abertos, ou o padrão escolhido): negócios abertos e valor; **saldo de reposição** semanal (negócios criados − ganhos − perdidos, 12 semanas, segunda a domingo; a semana atual não entra no saldo); **cobertura** = valor aberto ÷ meta de receita do mês (mínimo configurável, padrão 3x); taxa de ganho, ticket médio e motivos de perda dos últimos 90 dias; negócios por etapa com média de dias na etapa; **negócios parados** há mais de N dias (padrão 14) na mesma etapa; exportação CSV dos abertos. Alertas na tela: saldo negativo 2 semanas seguidas, cobertura abaixo do mínimo e negócios parados. Todos veem; só administradores mudam meta de receita, cobertura mínima, dias de parado e o funil padrão.
 
 **Configurar (uma vez):**
 1. Vercel → Environment Variables: `PIPEDRIVE_WEBHOOK_SECRET` (senha inventada), `PIPEDRIVE_API_TOKEN` (Pipedrive → Configurações pessoais → API) e, opcional, `CRON_SECRET` (habilita a conferência diária). Redeploy.
 2. No sistema, *Integração*: copie o endereço do webhook.
 3. No Pipedrive, *Configurações → Ferramentas e aplicativos → Webhooks*: ação *Tudo*, objetos **Atividade**, **Pessoa**, **Negócio** e **Usuário** (um webhook por objeto), esse endereço, usuário HTTP qualquer e **senha HTTP = `PIPEDRIVE_WEBHOOK_SECRET`**.
 4. *Integração → Importar histórico* e depois *Buscar telefones*.
-5. *Integração → Funil de pré-vendas → Importar funis e negócios*; confira as etapas de decisor e reunião.
+5. *Integração → Funil de pré-vendas → Importar funis e negócios*; confira as etapas de decisor e reunião. Reimportar também atualiza o valor dos negócios.
 6. *Metas → Editar metas*: meta de reuniões do mês por SDR e feriados.
+7. *Pipeline → Meta e limites*: meta de receita do mês do funil de vendas.
 
 ## Formato das planilhas
 
@@ -170,6 +172,7 @@ app/
   integrations.py  webhook, tarefa diária e tela Integração
   calls.py         tela Ligações (+ call_metrics.py)
   goals.py         conta reversa das metas (+ goals_views.py: tela Metas)
+  pipeline.py      saldo de reposição, cobertura e parados (+ pipeline_views.py: tela Pipeline)
   permissions.py   regras de permissão
   templates/       HTML (Jinja)
   icons.py         ícones Lucide embutidos (SVG)
