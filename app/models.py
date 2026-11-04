@@ -12,7 +12,10 @@ CHANNELS = {
     "ligacao": "Ligação",
     "whatsapp": "WhatsApp",
     "email": "E-mail",
+    "linkedin": "LinkedIn",
 }
+# Abordagens marcadas por padrão ao cadastrar uma base (LinkedIn é opcional)
+DEFAULT_BASE_CHANNELS = ["ligacao", "whatsapp", "email"]
 
 
 def utcnow():
@@ -92,6 +95,7 @@ class Base(db.Model):
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
     created_by_id = db.Column(db.Integer, db.ForeignKey("user.id"))
     priority = db.Column(db.String(1), nullable=False, default="B")  # A | B | C (definida pelo gestor)
+    channels = db.Column(db.String(80))  # abordagens da base, ex.: "ligacao,whatsapp,email"; vazio = padrão
     # Foco do gestor: base que o time deve trabalhar agora (aparece em destaque para todos)
     is_focus = db.Column(db.Boolean, nullable=False, default=False)
     focus_note = db.Column(db.String(200))
@@ -99,6 +103,15 @@ class Base(db.Model):
     focus_at = db.Column(db.DateTime)
 
     created_by = db.relationship("User", foreign_keys=[created_by_id])
+
+    @property
+    def channel_list(self) -> list[str]:
+        chosen = [c for c in (self.channels or "").split(",") if c in CHANNELS]
+        return [c for c in CHANNELS if c in chosen] if chosen else list(DEFAULT_BASE_CHANNELS)
+
+    def set_channels(self, values) -> None:
+        chosen = [c for c in CHANNELS if c in set(values or [])]
+        self.channels = ",".join(chosen or DEFAULT_BASE_CHANNELS)
     focus_by = db.relationship("User", foreign_keys=[focus_by_id])
 
 

@@ -103,6 +103,9 @@ def test_bell_dropdown_unseen_then_gone(app, client, user_client):
 
 def test_push_leads_to_pipedrive(app, client, monkeypatch):
     import app.push as push
+    import app.views as views
+    assert client.post("/bases/1/pipedrive").status_code == 404  # backlog: desligado
+    monkeypatch.setattr(views, "PUSH_TO_PIPEDRIVE", True)
     monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "token-falso")
     with app.app_context():
         base_id = make_base(client, "Base", [["Ana", "11911110001"], ["Bia", "11911110002"], ["Caio", "11911110003"]])

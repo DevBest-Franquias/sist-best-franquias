@@ -33,6 +33,11 @@
       <label>Descrição da base <span class="optional">(opcional)</span>
         <textarea name="description" rows="3" maxlength="{{ max_description }}" placeholder="Ex.: leads captados no estande da feira; prioridade para quem já atua com crédito.">{{ form.description }}</textarea>
       </label>
+        <fieldset class="channel-checks" data-new-only>
+          <legend>Abordagens desta base</legend>
+          {% for key, label in CHANNELS.items() %}<label class="check"><input type="checkbox" name="canais" value="{{ key }}" {{ 'checked' if key in form.channels }}> {{ icon(CHANNEL_ICONS[key], 14) }} {{ label }}{% if key == 'linkedin' %} <span class="muted">(opcional)</span>{% endif %}</label>{% endfor %}
+          <p class="hint">Os canais marcados aparecem no card e na tela da base, nos filtros, na exportação e nos botões da fila.</p>
+        </fieldset>
     </div>
     <div data-mode-section="existente">
       <label>Base

@@ -157,7 +157,7 @@
         <th>DDD</th>
         <th>Telefone</th>
         <th>E-mail</th>
-        {% for key, label in CHANNELS.items() %}<th class="num">{{ icon(CHANNEL_ICONS[key], 13) }}{{ label }}</th>{% endfor %}
+        {% for key in base.channel_list %}<th class="num">{{ icon(CHANNEL_ICONS[key], 13) }}{{ CHANNELS[key] }}</th>{% endfor %}
         <th>Último contato</th>
         <th class="delete-col"><span class="visually-hidden">Ações</span></th>
       </tr>
@@ -172,7 +172,7 @@
         <td>{{ c.phone[:2] }}</td>
         <td><button type="button" class="link phone-link" data-history-url="{{ url_for('main.contact_history_json', contact_id=c.id) }}" title="Ver histórico de contatos">{{ c.phone|phone }}</button></td>
         <td>{{ c.email or "" }}</td>
-        {% for key in CHANNELS %}
+        {% for key in base.channel_list %}
           {% set n = row._mapping[key] %}
           <td class="num"><span class="count {{ 'count-zero' if not n }}">{{ n }}</span></td>
         {% endfor %}
@@ -256,11 +256,16 @@
       <button class="btn btn-sm" type="submit">{{ icon('upload', 14) }}Importar</button>
     </form>
     <form method="post" action="{{ url_for('main.base_rename', base_id=base.id) }}">
+      <input type="hidden" name="canais_enviados" value="1">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <h4>Nome e descrição</h4>
+      <h4>Nome, descrição e abordagens</h4>
       <p class="hint">Aparecem no dashboard e na tela da base.</p>
       <input name="name" value="{{ base.name }}" required maxlength="200" aria-label="Nome da base">
       <textarea name="description" rows="3" maxlength="{{ max_description }}" aria-label="Descrição da base" placeholder="Descrição da base (opcional)">{{ base.description or '' }}</textarea>
+      <fieldset class="channel-checks">
+        <legend>Abordagens desta base</legend>
+        {% for key, label in CHANNELS.items() %}<label class="check"><input type="checkbox" name="canais" value="{{ key }}" {{ 'checked' if key in base.channel_list }}> {{ icon(CHANNEL_ICONS[key], 14) }} {{ label }}</label>{% endfor %}
+      </fieldset>
       <button class="btn btn-sm" type="submit">Salvar</button>
     </form>
     {% if current_user.is_admin %}

@@ -16,6 +16,7 @@
   --ch-ligacao: var(--best-roxo-escuro);
   --ch-whatsapp: var(--best-roxo-claro);
   --ch-email: var(--neutral-800);
+  --ch-linkedin: #0A66C2;
   --warning-text: #8A5700;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234E008E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
@@ -45,6 +46,7 @@
   --ch-ligacao: var(--purple-300);
   --ch-whatsapp: var(--purple-500);
   --ch-email: var(--neutral-200);
+  --ch-linkedin: #5BA4F0;
   --success-soft: rgba(30, 158, 106, .16);
   --warning-soft: rgba(217, 138, 0, .16);
   --danger-soft: rgba(214, 51, 74, .16);
@@ -321,6 +323,7 @@ legend { font-weight: var(--weight-semibold); color: var(--text-strong); margin-
 .fill-ligacao { background: var(--ch-ligacao); }
 .fill-whatsapp { background: var(--ch-whatsapp); }
 .fill-email { background: var(--ch-email); }
+.fill-linkedin { background: var(--ch-linkedin); }
 .progress-value { text-align: right; font-weight: var(--weight-semibold); color: var(--text-strong); }
 .progress-row.is-total { padding-bottom: var(--space-3); margin-bottom: var(--space-4); border-bottom: 1px dashed var(--border-subtle); }
 .progress-row.is-total .progress { height: 10px; }
@@ -969,3 +972,11 @@ details.card > summary { cursor: pointer; }
 .calls-search { min-width: 220px; flex: 1 1 220px; }
 .history-title { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-samples li { font-size: var(--fs-body-s); margin-bottom: var(--space-2); overflow-wrap: anywhere; }
+.holiday-list li { margin-bottom: var(--space-1); font-size: var(--fs-body-s); }
+.calendar-forms { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
+.calendar-forms form { margin: 0; }
+
+.channel-checks { border: 0; padding: 0; margin: 0 0 var(--space-5); display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+.channel-checks legend { width: 100%; margin-bottom: var(--space-2); }
+.channel-checks label.check { margin: 0; display: inline-flex; align-items: center; gap: 6px; }
+.channel-checks .hint { width: 100%; margin: 0; }

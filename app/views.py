@@ -20,6 +20,7 @@ from .importers import clean_description, create_base, import_activities, import
 from .metrics import base_summaries, base_summary, contact_history, contacts_query, ddd_counts
 from .models import (
     CHANNELS,
+    DEFAULT_BASE_CHANNELS,
     PipedriveStage,
     PipedriveUser,
     sdr_users,
@@ -92,6 +93,7 @@ def new_base():
         "name": request.form.get("name", ""),
         "description": request.form.get("description", ""),
         "base_id": request.values.get("base_id", type=int),
+        "channels": request.form.getlist("canais") if request.method == "POST" else list(DEFAULT_BASE_CHANNELS),
     }
     if request.method == "POST":
         try:
@@ -106,6 +108,8 @@ def new_base():
                 title = "Contatos adicionados"
             else:
                 base, report = create_base(form["name"], sheet, user=current_user, description=form["description"])
+                base.set_channels(form["channels"])
+                db.session.commit()
                 title = "Base criada"
         except SpreadsheetError as exc:
             db.session.rollback()
@@ -153,7 +157,7 @@ def base_detail(base_id):
         rows=rows,
         search=search,
         statuses=statuses,
-        status_options=STATUS_OPTIONS,
+        status_options=[o for o in STATUS_OPTIONS if o[0] not in CHANNELS or o[0] in summary.base.channel_list],
         ddds=ddds,
         ddd_options=ddd_counts(base_id),
         tiers=tiers,
@@ -163,7 +167,8 @@ def base_detail(base_id):
         pyramid=pyramid(tiers_by_contact, signals),
         base_priorities=BASE_PRIORITIES,
         max_attempts=max_attempts(),
-        **(_push_context(summary.base, signals, tiers_by_contact) if current_user.is_admin else {}),
+        **(_push_context(summary.base, signals, tiers_by_contact)
+           if current_user.is_admin and PUSH_TO_PIPEDRIVE else {}),
         page=page,
         pages=pages,
         filtered_total=filtered_total,
@@ -200,9 +205,15 @@ def base_rename(base_id):
             flash(str(exc), "error")
             return redirect(url_for("main.base_detail", base_id=base.id))
         base.name = name
+        if "canais" in request.form or request.form.get("canais_enviados"):
+            base.set_channels(request.form.getlist("canais"))
         db.session.commit()
         flash("Dados da base salvos.", "success")
     return redirect(url_for("main.base_detail", base_id=base.id))
+
+
+# Enviar leads das bases para o Pipedrive: pronto, mas no backlog (desligado na tela) por decisão do gestor
+PUSH_TO_PIPEDRIVE = False
 
 
 def _push_context(base, signals, tiers_by_contact) -> dict:
@@ -227,6 +238,8 @@ def base_push(base_id):
     from .pipedrive import PipedriveAPIError
     from .push import MAX_PER_SEND, plan, send
 
+    if not PUSH_TO_PIPEDRIVE:
+        abort(404)
     base = db.session.get(Base, base_id) or abort(404)
     back = redirect(url_for("main.base_detail", base_id=base.id) + "#enviar")
     tiers = {t for t in request.form.getlist("prioridade") if t in ("A", "B", "C")}
@@ -345,14 +358,15 @@ def base_export(base_id):
     tiers_by_contact = contact_tiers(base)
     wb = Workbook(write_only=True)
     ws = wb.create_sheet(base.name[:31])
+    channels = base.channel_list
     ws.append(["Nome completo", "Primeiro nome", "DDD", "Telefone", "E-mail", "Prioridade", "Motivo da prioridade",
-               *CHANNELS.values(), "Total", "Último contato"])
+               *[CHANNELS[c] for c in channels], "Total", "Último contato"])
     for row in db.session.execute(contacts_query(base.id, search, statuses, ddds, _tier_ids(tiers_by_contact, tiers))):
         c = row.Contact
         tier = tiers_by_contact.get(c.id)
         ws.append([c.full_name, c.first_name, c.phone[:2], c.phone, c.email,
                    tier.label if tier else "", tier.reason if tier else "",
-                   *[row._mapping[ch] for ch in CHANNELS], row.total, row.last_contact])
+                   *[row._mapping[ch] for ch in channels], row.total, row.last_contact])
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)

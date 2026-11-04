@@ -27,6 +27,7 @@ class QueueItem:
     focus: bool = False
     callback: date | None = None
     outcome: object = None
+    channels: set = field(default_factory=set)  # abordagens das bases em que o contato está
 
     @property
     def section(self) -> str:
@@ -83,6 +84,7 @@ def build_queue(today: date | None = None) -> Queue:
                 item.name = contact.full_name
             item.email = item.email or contact.email
             item.bases.append((base.id, base.name, base.is_focus))
+            item.channels |= set(base.channel_list)
             item.focus = item.focus or base.is_focus
 
     for item in by_phone.values():

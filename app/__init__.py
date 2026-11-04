@@ -156,7 +156,8 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.filters["money"] = format_money
     app.jinja_env.filters["times"] = lambda v: f"{v:.1f}x".replace(".", ",") if v is not None else "—"
     app.jinja_env.globals["CHANNELS"] = CHANNELS
-    app.jinja_env.globals["CHANNEL_ICONS"] = {"ligacao": "phone", "whatsapp": "message-circle", "email": "mail"}
+    app.jinja_env.globals["CHANNEL_ICONS"] = {"ligacao": "phone", "whatsapp": "message-circle", "email": "mail",
+                                                  "linkedin": "linkedin"}
     app.jinja_env.globals["icon"] = icon
     app.jinja_env.globals["max_description"] = MAX_DESCRIPTION_LENGTH
 
@@ -292,6 +293,7 @@ NEW_COLUMNS = [
     ("base", "focus_by_id", "INTEGER"),
     ("base", "focus_at", "TIMESTAMP"),
     ("base", "priority", "VARCHAR(1) NOT NULL DEFAULT 'B'"),
+    ("base", "channels", "VARCHAR(80)"),
     ("user", "pd_user_id", "INTEGER"),
     ("pipedrive_activity", "duration_raw", "VARCHAR(40)"),
     ("pipedrive_activity", "touch_number", "INTEGER"),

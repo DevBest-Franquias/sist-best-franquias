@@ -5,7 +5,18 @@ from datetime import date, datetime
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from .goals import build_panel, goal_candidates, holidays, month_start, save_holidays, today_br
+from .goals import (
+    add_holidays,
+    build_panel,
+    goal_candidates,
+    holiday_name,
+    holidays,
+    month_end,
+    month_start,
+    national_holidays,
+    save_holidays,
+    today_br,
+)
 from .mix import channel_mix, fuel
 from .models import CHANNELS, SalesGoal, db
 
@@ -60,10 +71,37 @@ def index():
         editing=current_user.is_admin and request.args.get("editar") == "1",
         all_holidays=sorted(holidays()) if current_user.is_admin else [],
         mix=channel_mix(),
+        month_holidays=[(d, holiday_name(d)) for d in sorted(holidays())
+                        if panel.month <= d <= month_end(panel.month)],
+        holiday_name=holiday_name,
         meetings_held=meetings_held(panel.month),
         fuel=fuel() if panel.is_current else None,
         channels=CHANNELS,
     )
+
+
+@bp.route("/feriados", methods=["POST"])
+def save_calendar():
+    """Feriados e dias sem expediente (valem para metas, ritmo do dia, alertas e combustível)."""
+    if not current_user.is_admin:
+        abort(403)
+    month = _month_arg(request.form.get("mes"))
+    back = redirect(url_for("goals.index", mes=f"{month:%Y-%m}") + "#calendario")
+    if request.form.get("acao") == "nacionais":
+        year = request.form.get("ano", type=int) or month.year
+        added = add_holidays(national_holidays(year))
+        db.session.commit()
+        flash(f"{added} feriado(s) nacional(is) de {year} adicionado(s). Remova os que a empresa não folga.", "success")
+        return back
+    try:
+        save_holidays(request.form.get("feriados", ""))
+    except ValueError as exc:
+        db.session.rollback()
+        flash(f"Data inválida: \"{exc}\". Use dd/mm/aaaa.", "error")
+        return back
+    db.session.commit()
+    flash("Feriados salvos. As metas já contam só os dias úteis.", "success")
+    return back
 
 
 @bp.route("/salvar", methods=["POST"])

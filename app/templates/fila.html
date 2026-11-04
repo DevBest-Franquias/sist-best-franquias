@@ -72,7 +72,7 @@
           <strong>{{ item.name }}</strong>
           <span class="fila-contact">
             <a href="tel:+55{{ item.phone }}">{{ item.phone|phone }}</a>
-            · <a href="https://wa.me/55{{ item.phone }}" target="_blank" rel="noopener">WhatsApp</a>
+            {% if 'whatsapp' in item.channels %}· <a href="https://wa.me/55{{ item.phone }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
             {% if item.email %}· <a href="mailto:{{ item.email }}">{{ item.email }}</a>{% endif %}
           </span>
           <span class="fila-meta">
@@ -104,8 +104,9 @@
           <input type="hidden" name="phone" value="{{ item.phone }}">
           <input type="hidden" name="mostrar" value="{{ shown }}">
           <input type="hidden" name="ancora" value="c{{ item.phone }}">
-          <button class="btn btn-ghost btn-sm" name="canal" value="whatsapp" title="Registrar que mandou WhatsApp">{{ icon('message-circle', 14) }}WhatsApp feito</button>
-          {% if item.email %}<button class="btn btn-ghost btn-sm" name="canal" value="email" title="Registrar que mandou e-mail">{{ icon('mail', 14) }}E-mail feito</button>{% endif %}
+          {% if 'whatsapp' in item.channels %}<button class="btn btn-ghost btn-sm" name="canal" value="whatsapp" title="Registrar que mandou WhatsApp">{{ icon('message-circle', 14) }}WhatsApp feito</button>{% endif %}
+          {% if item.email and 'email' in item.channels %}<button class="btn btn-ghost btn-sm" name="canal" value="email" title="Registrar que mandou e-mail">{{ icon('mail', 14) }}E-mail feito</button>{% endif %}
+          {% if 'linkedin' in item.channels %}<button class="btn btn-ghost btn-sm" name="canal" value="linkedin" title="Registrar que abordou pelo LinkedIn">{{ icon('linkedin', 14) }}LinkedIn feito</button>{% endif %}
         </form>
       </div>
     </li>
@@ -117,7 +118,7 @@
   {% else %}
   <p class="muted">Fila vazia por hoje. Todo mundo já foi tocado, está esperando a cadência ou saiu da pirâmide.</p>
   {% endif %}
-  <p class="hint">Ligações chegam sozinhas pelo Pipedrive; use "Registrar" para o resultado padronizado (vale para o telefone em todas as bases) e os botões de WhatsApp e e-mail para toques feitos fora do Pipedrive.</p>
+  <p class="hint">Ligações chegam sozinhas pelo Pipedrive; use "Registrar" para o resultado padronizado (vale para o telefone em todas as bases) e os botões de WhatsApp, e-mail e LinkedIn (conforme as abordagens da base) para toques feitos fora do Pipedrive.</p>
 </div>
 
 <details class="card" id="cadencia" {{ 'open' if request.args.get('cadencia') }}>

@@ -59,10 +59,7 @@
   {% else %}
   <p class="muted">Nenhum SDR encontrado ainda: importe o histórico de ligações ou os negócios na Integração.</p>
   {% endif %}
-  <label class="field">Feriados e dias sem expediente
-    <textarea name="feriados" rows="2" placeholder="Ex.: 20/11/2026, 24/12/2026, 25/12/2026">{{ all_holidays|map('br_date')|join(', ') }}</textarea>
-  </label>
-  <p class="hint">Dias úteis são de segunda a sexta; as datas acima saem da conta.</p>
+  <p class="hint">Feriados e dias sem expediente ficam no card "Dias úteis e feriados", mais abaixo.</p>
   <div class="form-actions">
     <a class="btn" href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m')) }}">Cancelar</a>
     <button class="btn btn-primary" type="submit">Salvar metas</button>
@@ -261,6 +258,41 @@
     {% if fuel.days is not none and fuel.days < 10 %}
     <p class="alert alert-warn">{{ icon('alert-triangle', 16) }}<span>Menos de 2 semanas de leads novos: hora de importar ou enviar novas bases.</span></p>
     {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="card" id="calendario">
+  <div class="card-head">
+    <h3>Dias úteis e feriados</h3>
+    <span class="muted">{{ panel.workdays_total|num }} dia(s) útil(eis) em {{ month_label }}</span>
+  </div>
+  <p class="muted">Metas, ritmo do dia, alertas e combustível contam só dias úteis: segunda a sexta, menos os feriados e dias sem expediente abaixo.</p>
+  {% if month_holidays %}
+  <ul class="plain-list holiday-list">
+    {% for day, name in month_holidays %}<li><strong>{{ day|br_date }}</strong> <span class="muted">· {{ ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'][day.weekday()] }} · {{ name }}</span></li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint">Nenhum feriado cadastrado neste mês.</p>
+  {% endif %}
+  {% if current_user.is_admin %}
+  <div class="calendar-forms">
+    <form method="post" action="{{ url_for('goals.save_calendar') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="mes" value="{{ panel.month.strftime('%Y-%m') }}">
+      <label class="field">Todos os feriados e dias sem expediente
+        <textarea name="feriados" rows="3" placeholder="Ex.: 20/11/2026, 24/12/2026, 25/12/2026">{{ all_holidays|map('br_date')|join(', ') }}</textarea>
+      </label>
+      <p class="hint">Datas separadas por vírgula (dd/mm/aaaa). Inclua feriados municipais, emendas e recesso.</p>
+      <button class="btn btn-sm" type="submit">Salvar feriados</button>
+    </form>
+    <form method="post" action="{{ url_for('goals.save_calendar') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="mes" value="{{ panel.month.strftime('%Y-%m') }}">
+      <input type="hidden" name="acao" value="nacionais">
+      <input type="hidden" name="ano" value="{{ panel.month.year }}">
+      <button class="btn btn-ghost btn-sm" type="submit">{{ icon('plus', 14) }}Adicionar feriados nacionais de {{ panel.month.year }}</button>
+    </form>
   </div>
   {% endif %}
 </div>
