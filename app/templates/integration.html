@@ -41,7 +41,7 @@
         <td class="num">{{ r.unclassified|num }}</td>
         <td class="nowrap">{{ r.last|br_datetime if r.last else '—' }}</td>
         <td class="num">{% if r.owner_id and has_token %}
-          <form method="post" action="{{ url_for('integration_admin.check_sdr_today', owner_id=r.owner_id) }}">
+          <form method="post" action="{{ url_for('integration_admin.check_sdr_today', owner_id=r.owner_id) }}" data-wait="Conferindo as atividades do dia no Pipedrive…" >
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="dia" value="{{ sdr_day.isoformat() }}">
             <button class="btn btn-ghost btn-sm" type="submit" title="Buscar no Pipedrive as atividades de hoje deste SDR e trazer o que faltar">{{ icon('refresh', 14) }}Conferir</button>
@@ -98,7 +98,7 @@
   <h3>2. Trazer o histórico</h3>
   <p class="muted">O webhook só recebe o que acontece daqui para frente. O passado vem pela API: escolha o período. Pode repetir: nada é duplicado.</p>
   <div class="inline-forms">
-    <form method="post" action="{{ url_for('integration_admin.import_history') }}" class="import-form" data-import-form>
+    <form method="post" action="{{ url_for('integration_admin.import_history') }}" data-wait="Buscando o histórico no Pipedrive…" data-wait-detail="Pode levar até 1 minuto. Se houver mais, aparece o botão Continuar." class="import-form" data-import-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% if request.args.get('continuar') %}
       <input type="hidden" name="start" value="{{ request.args.get('continuar') }}">
@@ -127,7 +127,7 @@
       <button class="btn btn-primary" type="submit" {{ 'disabled' if not has_token }}>{{ icon('download', 16) }}Importar histórico</button>
       {% endif %}
     </form>
-    <form method="post" action="{{ url_for('integration_admin.fetch_phones') }}">
+    <form method="post" action="{{ url_for('integration_admin.fetch_phones') }}" data-wait="Buscando os telefones das pessoas no Pipedrive…" data-wait-detail="Pode levar até 1 minuto." >
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn" type="submit" {{ 'disabled' if not has_token or not missing_persons }}>{{ icon('phone', 16) }}Buscar telefones ({{ missing_persons|num }} pendentes)</button>
     </form>
@@ -158,7 +158,7 @@
     </tbody>
   </table>
   </div>
-  <form method="post" action="{{ url_for('integration_admin.add_rule') }}" class="rule-form">
+  <form method="post" action="{{ url_for('integration_admin.add_rule') }}" data-wait="Criando a regra e recalculando as atividades…" class="rule-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input name="contains" id="rule-contains" placeholder="Ex.: caixa postal" maxlength="120" required aria-label="Texto do título">
     <select name="result" aria-label="Resultado">
@@ -177,40 +177,44 @@
   <p class="hint">Clique num título para usá-lo como base de uma regra. Atividade que não é ligação ("Enviar mensagem", "follow"…) pode virar regra "Não é ligação": sai das métricas de ligação.</p>
   {% endif %}
 
-  {% if samples %}
+  {% if title_rows %}
   <h4 class="subhead">Como os títulos mais comuns estão sendo lidos</h4>
-  <p class="hint">Leitura errada? Troque em "Lido como": vira uma correção só para aquele título, que vale antes das outras regras, e as ligações já recebidas são recalculadas.</p>
-  <div class="table-wrap">
-  <table class="table compact">
-    <thead><tr><th>Título</th><th>Lido como</th><th>Motivo</th><th class="num">Ligações</th></tr></thead>
-    <tbody>
-      {% for subject, result, reason, count in samples %}
-      <tr>
-        <td>{{ subject }}</td>
-        <td>
-          <form method="post" action="{{ url_for('integration_admin.fix_title') }}" class="inline-fix">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="subject" value="{{ subject }}">
-            <select name="result" aria-label="Como ler &quot;{{ subject }}&quot;" onchange="this.form.submit()">
-              {% for key, label in call_results.items() %}<option value="{{ key }}" {{ 'selected' if result == key }}>{{ label }}</option>{% endfor %}
+  <p class="hint">Mude quantos quiser e salve uma vez só: cada troca vira uma correção só para aquele título exato (vale antes das regras) e só as atividades desses títulos são recalculadas. "Seguir as regras" desfaz a correção.</p>
+  <form method="post" action="{{ url_for('integration_admin.bulk_titles') }}" data-wait="Salvando os títulos e recalculando as atividades deles…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="table-wrap">
+    <table class="table compact titles-table">
+      <thead><tr><th>Título</th><th class="num">Ligações</th><th>Lido como</th></tr></thead>
+      <tbody>
+        {% for row in title_rows %}
+        {% set current = row.fix or '' %}
+        <tr>
+          <td>{{ row.subject or '(sem título)' }}{% if row.fix %} <span class="badge badge-neutral" title="Corrigido à mão">corrigido</span>{% endif %}</td>
+          <td class="num">{{ row.count|num }}</td>
+          <td>
+            <input type="hidden" name="titulo_{{ loop.index }}" value="{{ row.subject }}">
+            <input type="hidden" name="atual_{{ loop.index }}" value="{{ current }}">
+            <select name="leitura_{{ loop.index }}" aria-label="Como ler &quot;{{ row.subject }}&quot;" data-title-select>
+              <option value="" {{ 'selected' if not row.fix }}>Seguir as regras{% if not row.fix %} ({{ call_results.get(row.result, '—') }}){% endif %}</option>
+              {% for key, label in call_results.items() %}<option value="{{ key }}" {{ 'selected' if row.fix == key }}>{{ label }}</option>{% endfor %}
             </select>
-            <noscript><button class="btn btn-sm" type="submit">Salvar</button></noscript>
-          </form>
-        </td>
-        <td>{{ reason or '—' }}</td>
-        <td class="num">{{ count|num }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="form-actions sticky-save">
+      <button class="btn btn-primary btn-sm" type="submit">Salvar títulos <span data-title-count></span></button>
+    </div>
+  </form>
   {% endif %}
 </div>
 
 <div class="card" id="toques">
   <h3>Toques da cadência pelo título (T1, T2…)</h3>
   <p class="muted">Atividades com título começando pelo prefixo e um número ("T1", "T2 - Fulano") são <strong>toques da cadência</strong>: não contam como ligação. O resultado de cada toque vem da ligação da API4COM registrada depois para a mesma pessoa, até o próximo toque. O relatório fica na tela Ligações.</p>
-  <form method="post" action="{{ url_for('integration_admin.save_touch_prefix') }}" class="inline-forms">
+  <form method="post" action="{{ url_for('integration_admin.save_touch_prefix') }}" data-wait="Recalculando os toques da cadência…" class="inline-forms">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="inline-label">Prefixo <input name="prefixo" value="{{ touch_prefix or '' }}" maxlength="10" aria-label="Prefixo dos toques" placeholder="T"></label>
     <button class="btn btn-sm" type="submit">Salvar e recalcular</button>
@@ -237,7 +241,7 @@
   </table>
   </div>
   {% endif %}
-  <form method="post" action="{{ url_for('integration_admin.save_duration_format') }}" class="inline-forms">
+  <form method="post" action="{{ url_for('integration_admin.save_duration_format') }}" data-wait="Recalculando a duração das ligações…" class="inline-forms">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <select name="formato" aria-label="Formato da duração">
       {% for key, label in duration_formats.items() %}<option value="{{ key }}" {{ 'selected' if key == current_duration_format }}>{{ label }}</option>{% endfor %}
@@ -258,7 +262,7 @@
   <h3>4. Tipos de atividade</h3>
   <p class="muted">Em qual canal cada tipo de atividade do Pipedrive conta. Tipos "ignorar" não entram nas métricas (a não ser que o título seja de ligação da API4COM). Tipos "Reunião" (ex.: reunião presencial/online) contam como reunião: não viram ligação, levam o contato para Convertido e aparecem como reuniões realizadas na tela Metas.</p>
   {% if types %}
-  <form method="post" action="{{ url_for('integration_admin.save_types') }}">
+  <form method="post" action="{{ url_for('integration_admin.save_types') }}" data-wait="Salvando os tipos e recalculando as atividades…" >
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="table-wrap">
     <table class="table compact">
@@ -291,7 +295,7 @@
   <h3>5. Funil de pré-vendas</h3>
   <p class="muted">As metas contam quando um negócio chega na etapa de <strong>decisor</strong> e na de <strong>reunião</strong>. Chegar numa etapa depois dela no mesmo funil (ou ganhar o negócio no pré-vendas) também conta. O <strong>funil dos closers</strong> é para onde as reuniões vão: a tela Pipeline dele mostra o que aconteceu com as reuniões de cada SDR.</p>
   <div class="inline-forms">
-    <form method="post" action="{{ url_for('integration_admin.import_deals_route') }}">
+    <form method="post" action="{{ url_for('integration_admin.import_deals_route') }}" data-wait="Importando funis e negócios do Pipedrive…" data-wait-detail="Pode levar até 1 minuto." >
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% if request.args.get('continuar_negocios') %}
       <input type="hidden" name="start" value="{{ request.args.get('continuar_negocios') }}">
@@ -300,7 +304,7 @@
       <button class="btn btn-primary" type="submit" {{ 'disabled' if not has_token }}>{{ icon('download', 16) }}Importar funis e negócios</button>
       {% endif %}
     </form>
-    <form method="post" action="{{ url_for('integration_admin.fetch_histories') }}">
+    <form method="post" action="{{ url_for('integration_admin.fetch_histories') }}" data-wait="Buscando o histórico exato dos negócios…" data-wait-detail="Pode levar até 1 minuto. Repita até zerar os pendentes." >
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn" type="submit" {{ 'disabled' if not has_token or not history_missing }}>{{ icon('clock', 16) }}Buscar histórico dos negócios ({{ history_missing|num }} pendentes)</button>
     </form>
@@ -308,7 +312,7 @@
   <p class="hint">{{ deal_count|num }} negócio(s) espelhados · {{ change_count|num }} mudança(s) de etapa registradas.
     A importação só traz a <strong>última</strong> mudança de etapa de cada negócio. "Buscar histórico" lê no Pipedrive todas as mudanças de etapa, de funil, de dono e os ganhos/perdas, com a data exata (repita até zerar os pendentes; a conferência diária também busca um pouco por dia). Negócios criados com o webhook ligado já chegam completos.</p>
   {% if pipelines %}
-  <form method="post" action="{{ url_for('integration_admin.save_funnel') }}">
+  <form method="post" action="{{ url_for('integration_admin.save_funnel') }}" data-wait="Salvando as etapas do funil…" >
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="funnel-picks">
       {% for key, label in milestone_labels.items() %}
@@ -356,8 +360,7 @@
   <h3>6. Desfazer sincronização</h3>
   <p class="muted">Apaga a cópia no nosso sistema (e a contagem nas bases). <strong>O Pipedrive não é alterado</strong>, e importar o histórico de novo traz tudo de volta, sem duplicar. O webhook continua ligado.</p>
   <div class="undo-grid">
-    <form method="post" action="{{ url_for('integration_admin.clear_mirror') }}"
-          onsubmit="return confirm('Apagar do sistema as atividades desse período?')">
+    <form method="post" action="{{ url_for('integration_admin.clear_mirror') }}" data-wait="Apagando a cópia do Pipedrive no sistema…" data-wait-detail="O Pipedrive não é alterado." onsubmit="return confirm('Apagar do sistema as atividades desse período?')">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="mode" value="periodo">
       <h4>Apagar um período</h4>
@@ -369,8 +372,7 @@
       <input name="confirm" placeholder="Digite APAGAR para confirmar" autocomplete="off" required aria-label="Confirmação">
       <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash-2', 14) }}Apagar período</button>
     </form>
-    <form method="post" action="{{ url_for('integration_admin.clear_mirror') }}"
-          onsubmit="return confirm('Apagar TODO o espelho do Pipedrive no sistema?')">
+    <form method="post" action="{{ url_for('integration_admin.clear_mirror') }}" data-wait="Apagando a cópia do Pipedrive no sistema…" data-wait-detail="O Pipedrive não é alterado." onsubmit="return confirm('Apagar TODO o espelho do Pipedrive no sistema?')">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="mode" value="tudo">
       <h4>Apagar todo o espelho</h4>
@@ -386,7 +388,7 @@
   <div class="card-head">
     <h3>7. Mensagens com erro</h3>
     {% if error_count %}
-    <form method="post" action="{{ url_for('integration_admin.reprocess') }}">
+    <form method="post" action="{{ url_for('integration_admin.reprocess') }}" data-wait="Reprocessando as mensagens com erro…" >
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-sm" type="submit">{{ icon('refresh', 14) }}Reprocessar</button>
     </form>
@@ -420,6 +422,13 @@
       field.focus();
     }
   });
+  // Conta quantos títulos foram mudados antes de salvar
+  const counter = document.querySelector("[data-title-count]");
+  document.querySelectorAll("[data-title-select]").forEach((select) => select.addEventListener("change", () => {
+    const changed = [...document.querySelectorAll("[data-title-select]")]
+      .filter((s) => s.value !== s.previousElementSibling.value).length;
+    if (counter) counter.textContent = changed ? "(" + changed + ")" : "";
+  }));
   const mode = document.querySelector("[data-import-mode]");
   if (mode) {
     const sync = () => document.querySelectorAll("[data-mode-show]").forEach((el) => {

@@ -9,7 +9,7 @@
   </div>
 </div>
 <div class="card form-card">
-  <form method="post" enctype="multipart/form-data">
+  <form method="post" data-wait="Processando a planilha de atividades…" data-wait-detail="Planilhas grandes podem levar alguns segundos." enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <fieldset>
       <legend>Canal</legend>

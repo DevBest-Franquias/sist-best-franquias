@@ -144,6 +144,7 @@
         {% if ddds %}<a class="multiselect-clear" href="{{ url_for('main.base_detail', base_id=base.id, q=search or None, status=statuses, prioridade=tiers) }}">Limpar DDDs</a>{% endif %}
       </div>
     </details>
+    {% if filtered %}<a class="btn btn-ghost btn-sm reset-filters" href="{{ url_for('main.base_detail', base_id=base.id) }}" title="Mostrar todos os contatos">{{ icon('x', 14) }}Limpar filtros</a>{% endif %}
     <a class="btn btn-primary btn-sm export-btn" href="{{ url_for('main.base_export', base_id=base.id, q=search or None, status=statuses, ddd=ddds, prioridade=tiers) }}"
        title="{{ 'Exporta só os contatos filtrados' if filtered else 'Exporta todos os contatos da base' }}">{{ icon('download', 16) }}Exportar{% if filtered %} filtrados{% endif %}</a>
   </form>
@@ -248,7 +249,7 @@
 <details class="card manage">
   <summary>Gerenciar base</summary>
   <div class="manage-grid">
-    <form method="post" action="{{ url_for('main.base_import', base_id=base.id) }}" enctype="multipart/form-data">
+    <form method="post" action="{{ url_for('main.base_import', base_id=base.id) }}" data-wait="Lendo a planilha e tratando os contatos…" data-wait-detail="Telefones são padronizados e repetidos são ignorados." enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h4>Adicionar contatos</h4>
       <p class="hint">Telefones que já estão nesta base são ignorados.</p>
@@ -278,7 +279,7 @@
       </select>
       <button class="btn btn-sm" type="submit">Salvar prioridade</button>
     </form>
-    <form method="post" action="{{ url_for('main.base_delete', base_id=base.id) }}" class="danger-zone">
+    <form method="post" action="{{ url_for('main.base_delete', base_id=base.id) }}" data-wait="Excluindo a base…" class="danger-zone">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h4>Excluir base</h4>
       <p class="hint">Remove a base e os contatos dela. As atividades enviadas continuam salvas. Digite o nome da base para confirmar.</p>

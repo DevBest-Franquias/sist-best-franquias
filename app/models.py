@@ -287,6 +287,8 @@ class CallTitleRule(db.Model):
     contains = db.Column(db.String(120), nullable=False)  # texto procurado (sem diferenciar acento/maiúscula)
     result = db.Column(db.String(20), nullable=False)  # chave de CALL_RESULTS
     priority = db.Column(db.Integer, nullable=False, default=100)  # menor = testada antes
+    # Correção de um título específico: vale só para o título inteiro igual (não para quem só contém o texto)
+    exact = db.Column(db.Boolean, nullable=False, default=False)
 
 
 class PipedriveActivity(db.Model):

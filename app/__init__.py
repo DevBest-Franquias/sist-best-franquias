@@ -299,6 +299,7 @@ NEW_COLUMNS = [
     ("pipedrive_activity", "touch_number", "INTEGER"),
     ("pipedrive_activity", "note_excerpt", "VARCHAR(255)"),
     ("pipedrive_user", "role", "VARCHAR(12)"),
+    ("call_title_rule", "exact", "BOOLEAN NOT NULL DEFAULT false"),
 ]
 
 

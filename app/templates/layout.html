@@ -18,6 +18,10 @@
       var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
       var theme = saved || (media && media.matches ? "dark" : "light");
       document.documentElement.dataset.theme = theme;
+      // Animação de entrada (cards, números e barras), menos para quem pediu menos movimento
+      if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+        document.documentElement.classList.add("motion");
+      }
       if (!saved && media && media.addEventListener) {
         media.addEventListener("change", function (e) {
           try { if (localStorage.getItem("theme")) return; } catch (err) {}
@@ -70,7 +74,16 @@
     {% block content %}{% endblock %}
   </main>
 {% endblock %}
+  <div class="nav-progress" data-nav-progress hidden></div>
+  <div class="wait-overlay" data-wait-overlay hidden role="alertdialog" aria-live="assertive" aria-label="Processando">
+    <div class="wait-box">
+      <div class="wait-bar"><span></span></div>
+      <strong data-wait-title>Aguarde enquanto processamos sua solicitação…</strong>
+      <p class="muted" data-wait-detail>Isso pode levar alguns segundos. Não feche nem recarregue a página.</p>
+    </div>
+  </div>
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <script src="{{ url_for('static', filename='motion.js') }}"></script>
   <script src="{{ url_for('static', filename='bell.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>

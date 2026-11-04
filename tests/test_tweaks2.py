@@ -169,3 +169,25 @@ def test_webhook_without_note_keeps_seconds_and_fetches_note(app, monkeypatch):
     with app.app_context():
         assert "/activities/52" in fetched
         assert db.session.get(PipedriveActivity, 52).duration_seconds == 67
+
+
+def test_bulk_titles_only_touch_those_titles(app, client):
+    hook = app.test_client()
+    post(hook, v1_activity(61, subject="Chamada"))
+    post(hook, v1_activity(62, subject="Chamada efetuada"))
+    post(hook, v1_activity(63, subject="CAIXA POSTAL"))
+    page = client.get("/integracao").get_data(as_text=True)
+    assert "Salvar títulos" in page and "Seguir as regras" in page
+    form = {"titulo_1": "Chamada", "atual_1": "", "leitura_1": "ignorar",
+            "titulo_2": "CAIXA POSTAL", "atual_2": "", "leitura_2": "nao_atendida",
+            "titulo_3": "Chamada efetuada", "atual_3": "", "leitura_3": ""}
+    response = client.post("/integracao/titulos/massa", data=form, follow_redirects=True).get_data(as_text=True)
+    assert "2 título(s) salvos" in response
+    with app.app_context():
+        assert db.session.get(PipedriveActivity, 61).channel is None  # "Chamada" exato: não é ligação
+        assert db.session.get(PipedriveActivity, 62).channel == "ligacao"  # só contém "Chamada": não muda
+        assert db.session.get(PipedriveActivity, 63).result == "nao_atendida"
+    # desfazer a correção volta a seguir as regras
+    client.post("/integracao/titulos/massa", data={"titulo_1": "Chamada", "atual_1": "ignorar", "leitura_1": ""})
+    with app.app_context():
+        assert db.session.get(PipedriveActivity, 61).result == "sem_classificacao"

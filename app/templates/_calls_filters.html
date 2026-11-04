@@ -27,6 +27,9 @@
     </div>
   </details>
   {% endif %}
+  {% if period != '7' or owners or result or search %}
+  <a class="btn btn-ghost btn-sm reset-filters" href="{{ url_for(request.endpoint) }}" title="Voltar aos filtros padrão (últimos 7 dias, todos os SDRs)">{{ icon('x', 14) }}Limpar filtros</a>
+  {% endif %}
   {% if history_filters %}
   <select name="resultado" aria-label="Resultado">
     <option value="">Todos os resultados</option>

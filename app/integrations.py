@@ -141,6 +141,7 @@ def index():
         .group_by(PipedriveActivity.subject, PipedriveActivity.result, PipedriveActivity.reason)
         .order_by(func.count().desc()).limit(10)
     ).all()
+    title_rows = title_table()
     durations = db.session.execute(
         select(PipedriveActivity.duration_raw, func.count())
         .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.result == "atendida")
@@ -176,6 +177,7 @@ def index():
         rules=CallTitleRule.query.order_by(CallTitleRule.priority, CallTitleRule.id).all(),
         unmatched=unmatched,
         samples=samples,
+        title_rows=title_rows,
         call_results=RULE_RESULTS,
         channels=CHANNELS,
         offset_hours=int(BRASILIA_OFFSET.total_seconds() // 3600),
@@ -239,6 +241,74 @@ def add_rule():
 FIX_PRIORITY = 1  # correção de um título específico: vale antes de qualquer regra
 
 
+def title_table(limit: int = 60) -> list[dict]:
+    """Títulos de ligação mais comuns e os corrigidos à mão, com a leitura atual de cada um."""
+    fixes = {r.contains: r.result for r in CallTitleRule.query.filter_by(priority=FIX_PRIORITY)}
+    rows = {}
+    for subject, result, count in db.session.execute(
+            select(PipedriveActivity.subject, PipedriveActivity.result, func.count())
+            .where(PipedriveActivity.channel == "ligacao")
+            .group_by(PipedriveActivity.subject, PipedriveActivity.result)
+            .order_by(func.count().desc()).limit(limit * 2)):
+        row = rows.setdefault(subject or "", {"subject": subject or "", "count": 0, "result": result})
+        row["count"] += count
+    for subject in fixes:
+        if subject not in rows:
+            count = PipedriveActivity.query.filter(PipedriveActivity.subject == subject).count()
+            rows[subject] = {"subject": subject, "count": count, "result": fixes[subject]}
+    result = sorted(rows.values(), key=lambda r: -r["count"])[:limit]
+    for row in result:
+        row["fix"] = fixes.get(" ".join(row["subject"].split())[:120])
+    return result
+
+
+def _set_title_fix(subject: str, result: str | None) -> None:
+    """Correção de um título exato; result None remove a correção (volta a valer as regras)."""
+    rule = CallTitleRule.query.filter_by(contains=subject, priority=FIX_PRIORITY).first()
+    if result is None:
+        if rule:
+            db.session.delete(rule)
+        return
+    if rule is None:
+        rule = CallTitleRule(contains=subject, priority=FIX_PRIORITY)
+        db.session.add(rule)
+    rule.result = result
+    rule.exact = True
+
+
+def _subjects_like(*titles: str) -> list[str]:
+    """Títulos gravados iguais a estes, ignorando espaços repetidos (a correção vale para todos)."""
+    wanted = {" ".join(t.split()).lower() for t in titles}
+    found = [s for (s,) in db.session.query(PipedriveActivity.subject)
+             .filter(func.lower(PipedriveActivity.subject).in_(list(wanted))).distinct()]
+    return found + list(titles)
+
+
+@admin.route("/titulos/massa", methods=["POST"])
+def bulk_titles():
+    """Salva de uma vez a leitura de vários títulos e recalcula só as atividades desses títulos."""
+    changed = []
+    for key, original in request.form.items():
+        if not key.startswith("titulo_"):
+            continue
+        index = key.removeprefix("titulo_")
+        new = request.form.get(f"leitura_{index}", "")
+        old = request.form.get(f"atual_{index}", "")
+        if new == old or (new and new not in RULE_RESULTS):
+            continue
+        subject = " ".join(original.split())[:120]
+        if subject:
+            _set_title_fix(subject, new or None)
+            changed.append(subject)
+    if not changed:
+        flash("Nenhum título mudou.", "success")
+        return redirect(url_for("integration_admin.index") + "#titulos")
+    db.session.commit()
+    count = reclassify_all(subjects=_subjects_like(*changed))
+    flash(f"{len(changed)} título(s) salvos. {count} atividade(s) recalculadas (só as desses títulos).", "success")
+    return redirect(url_for("integration_admin.index") + "#titulos")
+
+
 @admin.route("/titulos/corrigir", methods=["POST"])
 def fix_title():
     """Corrige a leitura de um título: cria (ou troca) uma regra com o título inteiro."""
@@ -247,13 +317,9 @@ def fix_title():
     if not subject or result not in RULE_RESULTS:
         flash("Escolha como o título deve ser lido.", "error")
         return redirect(url_for("integration_admin.index") + "#titulos")
-    rule = CallTitleRule.query.filter_by(contains=subject, priority=FIX_PRIORITY).first()
-    if rule is None:
-        rule = CallTitleRule(contains=subject, priority=FIX_PRIORITY)
-        db.session.add(rule)
-    rule.result = result
+    _set_title_fix(subject, result)
     db.session.commit()
-    count = reclassify_all()
+    count = reclassify_all(subjects=_subjects_like(subject))
     flash(f"\"{subject}\" agora é lido como {RULE_RESULTS[result]}. {count} atividade(s) recalculadas.", "success")
     return redirect(url_for("integration_admin.index") + "#titulos")
 

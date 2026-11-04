@@ -334,6 +334,10 @@ def classify_title(subject: str, rules) -> tuple[str | None, str | None]:
         needle = _normalize(rule.contains)[0].strip()
         if not needle:
             continue
+        if getattr(rule, "exact", False):
+            if text.strip() == needle:
+                return rule.result, None
+            continue
         position = f" {text} ".find(f" {needle}")
         if position < 0:
             position = text.find(needle)
@@ -429,17 +433,24 @@ def resolve(activity: PipedriveActivity, rules=None, prefix: str | None = None) 
         activity.reason = None
 
 
-def reclassify_all() -> int:
-    """Reaplica tipos e regras em todo o espelho (depois que o admin muda uma regra)."""
+def reclassify_all(subjects=None) -> int:
+    """Reaplica tipos e regras no espelho (todo, ou só nas atividades com esses títulos) e devolve
+    quantas mudaram. Só refaz a contagem nas bases das atividades que mudaram de canal."""
     rules = _rules()
     prefix = touch_prefix()
-    count = 0
-    for activity in PipedriveActivity.query.all():
+    query = PipedriveActivity.query
+    if subjects is not None:
+        query = query.filter(PipedriveActivity.subject.in_(list(subjects) or [""]))
+    changed = 0
+    for activity in query.yield_per(1000):
+        before = (activity.channel, activity.result, activity.reason, activity.touch_number)
         resolve(activity, rules, prefix)
-        sync_base_activity(activity)
-        count += 1
+        if (activity.channel, activity.result, activity.reason, activity.touch_number) != before:
+            changed += 1
+            if activity.channel != before[0]:
+                sync_base_activity(activity)
     db.session.commit()
-    return count
+    return changed
 
 
 # ------------------------------------------------------------------ upserts
