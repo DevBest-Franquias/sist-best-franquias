@@ -6,6 +6,7 @@
     <span class="overline">Administração</span>
     <h1>Integração com o Pipedrive</h1>
     <p class="muted">Espelho das atividades do Pipedrive: recebidas por webhook e conferidas uma vez por dia.</p>
+    {% include "_sync_status.html" %}
   </div>
   <div class="actions"><a class="btn" href="{{ url_for('calls.index') }}">{{ icon('phone', 16) }}Ver ligações</a></div>
 </div>
@@ -20,7 +21,25 @@
 <p class="hint">{% if mirror_first %}Período espelhado: de <strong>{{ mirror_first|br_datetime_local }}</strong> a <strong>{{ mirror_last|br_datetime_local }}</strong> ({{ activity_count|num }} atividade(s)). {% endif %}Última mensagem: {% if last_event %}{{ last_event.received_at|br_datetime }} ({{ last_event.entity or '?' }} · {{ last_event.action or '?' }}){% else %}nenhuma ainda{% endif %}.</p>
 
 <div class="card">
-  <h3>1. Ligar o webhook</h3>
+  <div class="card-head">
+    <h3>1. Ligar o webhook</h3>
+    {% if webhook_url %}
+    <details class="help-pop">
+      <summary class="btn btn-ghost btn-sm" aria-label="Como configurar o webhook no Pipedrive">{{ icon('help-circle', 16) }}Como configurar</summary>
+      <div class="help-pop-body">
+        <strong>Configurar no Pipedrive</strong>
+  <ol class="steps">
+        <li>No Pipedrive: <strong>Configurações → Ferramentas e aplicativos → Webhooks → Criar novo webhook</strong>.</li>
+        <li>Ação do evento <strong>Tudo</strong>; objetos <strong>Atividade</strong>, <strong>Pessoa</strong> (traz os telefones para cruzar com as bases), <strong>Negócio</strong> (mudanças de etapa do funil, para as metas) e <strong>Usuário</strong> (nomes dos SDRs); URL acima.</li>
+        <li>Nível de permissão: um usuário que enxerga as atividades de todos os SDRs (admin).</li>
+        <li><strong>Nome de usuário autent. HTTP:</strong> qualquer um (ex.: <code>pipedrive</code>).</li>
+        <li><strong>Senha autent. HTTP:</strong> o mesmo valor da variável <code>PIPEDRIVE_WEBHOOK_SECRET</code> da Vercel. O segredo nunca aparece no endereço nem nesta tela.</li>
+        <li>Versão v1 ou v2 funcionam. O Pipedrive cria um webhook por objeto: repita os passos para cada um, com o mesmo endereço e a mesma senha.</li>
+      </ol>
+      </div>
+    </details>
+    {% endif %}
+  </div>
   {% if not has_secret or not has_token %}
   <ol class="steps">
     <li>Na <strong>Vercel → Settings → Environment Variables</strong>, crie:
@@ -32,39 +51,45 @@
   </ol>
   {% endif %}
   {% if webhook_url %}
-  <p>Endereço do webhook:</p>
+  <p class="muted">Endereço do webhook (objetos Atividade, Pessoa, Negócio e Usuário; senha HTTP = <code>PIPEDRIVE_WEBHOOK_SECRET</code>):</p>
   <div class="input-group copy-group">
     <input id="webhook-url" value="{{ webhook_url }}" readonly>
     <button class="btn btn-sm" type="button" data-copy="webhook-url">{{ icon('copy', 14) }}Copiar</button>
   </div>
-  <ol class="steps">
-    <li>No Pipedrive: <strong>Configurações → Ferramentas e aplicativos → Webhooks → Criar novo webhook</strong>.</li>
-    <li>Ação do evento <strong>Tudo</strong>; objetos <strong>Atividade</strong>, <strong>Pessoa</strong> (traz os telefones para cruzar com as bases), <strong>Negócio</strong> (mudanças de etapa do funil, para as metas) e <strong>Usuário</strong> (nomes dos SDRs); URL acima.</li>
-    <li>Nível de permissão: um usuário que enxerga as atividades de todos os SDRs (admin).</li>
-    <li><strong>Nome de usuário autent. HTTP:</strong> qualquer um (ex.: <code>pipedrive</code>).</li>
-    <li><strong>Senha autent. HTTP:</strong> o mesmo valor da variável <code>PIPEDRIVE_WEBHOOK_SECRET</code> da Vercel. O segredo nunca aparece no endereço nem nesta tela.</li>
-    <li>Versão v1 ou v2 funcionam. O Pipedrive cria um webhook por objeto: repita os passos para cada um, com o mesmo endereço e a mesma senha.</li>
-  </ol>
+
   {% endif %}
 </div>
 
-<div class="card">
+<div class="card" id="historico">
   <h3>2. Trazer o histórico</h3>
-  <p class="muted">Puxa pela API as atividades do período, para o painel já começar com dados. Pode repetir: nada é duplicado.</p>
+  <p class="muted">O webhook só recebe o que acontece daqui para frente. O passado vem pela API: escolha o período. Pode repetir: nada é duplicado.</p>
   <div class="inline-forms">
-    <form method="post" action="{{ url_for('integration_admin.import_history') }}">
+    <form method="post" action="{{ url_for('integration_admin.import_history') }}" class="import-form" data-import-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% if request.args.get('continuar') %}
       <input type="hidden" name="start" value="{{ request.args.get('continuar') }}">
-      <input type="hidden" name="days" value="{{ request.args.get('dias', 30) }}">
+      <input type="hidden" name="modo" value="periodo">
+      <input type="hidden" name="de" value="{{ request.args.get('de', '') }}">
+      <input type="hidden" name="ate" value="{{ request.args.get('ate', '') }}">
       <button class="btn btn-primary" type="submit" {{ 'disabled' if not has_token }}>{{ icon('refresh', 16) }}Continuar importação</button>
       {% else %}
-      <select name="days" aria-label="Período do histórico">
-        <option value="7">Últimos 7 dias</option>
-        <option value="30" selected>Últimos 30 dias</option>
-        <option value="60">Últimos 60 dias</option>
-        <option value="90">Últimos 90 dias</option>
+      <select name="modo" aria-label="O que importar" data-import-mode>
+        <option value="dias" selected>Últimos dias</option>
+        <option value="periodo">Um período</option>
+        <option value="tudo">Tudo (todo o histórico)</option>
       </select>
+      <select name="days" aria-label="Quantos dias" data-mode-show="dias">
+        <option value="7">7 dias</option>
+        <option value="30" selected>30 dias</option>
+        <option value="60">60 dias</option>
+        <option value="90">90 dias</option>
+        <option value="180">180 dias</option>
+        <option value="365">1 ano</option>
+      </select>
+      <span class="input-group" data-mode-show="periodo" hidden>
+        <input type="date" name="de" value="{{ (today.replace(day=1)).isoformat() }}" aria-label="De">
+        <input type="date" name="ate" value="{{ today.isoformat() }}" aria-label="Até">
+      </span>
       <button class="btn btn-primary" type="submit" {{ 'disabled' if not has_token }}>{{ icon('download', 16) }}Importar histórico</button>
       {% endif %}
     </form>
@@ -122,12 +147,27 @@
 
   {% if samples %}
   <h4 class="subhead">Como os títulos mais comuns estão sendo lidos</h4>
+  <p class="hint">Leitura errada? Troque em "Lido como": vira uma correção só para aquele título, que vale antes das outras regras, e as ligações já recebidas são recalculadas.</p>
   <div class="table-wrap">
   <table class="table compact">
-    <thead><tr><th>Título</th><th>Resultado</th><th>Motivo</th><th class="num">Ligações</th></tr></thead>
+    <thead><tr><th>Título</th><th>Lido como</th><th>Motivo</th><th class="num">Ligações</th></tr></thead>
     <tbody>
       {% for subject, result, reason, count in samples %}
-      <tr><td>{{ subject }}</td><td>{{ call_results.get(result, '—') }}</td><td>{{ reason or '—' }}</td><td class="num">{{ count|num }}</td></tr>
+      <tr>
+        <td>{{ subject }}</td>
+        <td>
+          <form method="post" action="{{ url_for('integration_admin.fix_title') }}" class="inline-fix">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="subject" value="{{ subject }}">
+            <select name="result" aria-label="Como ler &quot;{{ subject }}&quot;" onchange="this.form.submit()">
+              {% for key, label in call_results.items() %}<option value="{{ key }}" {{ 'selected' if result == key }}>{{ label }}</option>{% endfor %}
+            </select>
+            <noscript><button class="btn btn-sm" type="submit">Salvar</button></noscript>
+          </form>
+        </td>
+        <td>{{ reason or '—' }}</td>
+        <td class="num">{{ count|num }}</td>
+      </tr>
       {% endfor %}
     </tbody>
   </table>
@@ -292,6 +332,7 @@
       navigator.clipboard && navigator.clipboard.writeText(input.value);
       copy.lastChild.textContent = "Copiado";
     }
+    document.querySelectorAll("details.help-pop[open]").forEach((d) => { if (!d.contains(event.target)) d.open = false; });
     const fill = event.target.closest("[data-fill-rule]");
     if (fill) {
       const field = document.getElementById("rule-contains");
@@ -299,5 +340,15 @@
       field.focus();
     }
   });
+  const mode = document.querySelector("[data-import-mode]");
+  if (mode) {
+    const sync = () => document.querySelectorAll("[data-mode-show]").forEach((el) => {
+      el.hidden = el.dataset.modeShow !== mode.value;
+      el.querySelectorAll("input, select").forEach((input) => { input.disabled = el.hidden; });
+      if (el.tagName === "SELECT") el.disabled = el.hidden;
+    });
+    mode.addEventListener("change", sync);
+    sync();
+  }
 </script>
 {% endblock %}

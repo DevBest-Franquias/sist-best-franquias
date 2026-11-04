@@ -6,6 +6,7 @@
     <span class="overline">Espelho do Pipedrive</span>
     <h1>Ligações</h1>
     <p class="muted">{{ start|br_date }}{% if end != start %} a {{ end|br_date }}{% endif %} · atualizado a cada atividade registrada no Pipedrive.</p>
+    {% include "_sync_status.html" %}
   </div>
   <div class="actions">
     <a class="btn" href="{{ url_for('calls.export', **request.args.to_dict(flat=False)) }}">{{ icon('download', 16) }}Exportar CSV</a>

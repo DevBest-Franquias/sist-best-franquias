@@ -7,6 +7,7 @@
       <span class="overline">Prospecção ativa</span>
       <h1>Bases de contatos</h1>
       <p class="hero-sub">Quanto de cada base já foi trabalhado, por canal.</p>
+      {% with extra_class='on-hero' %}{% include "_sync_status.html" %}{% endwith %}
     </div>
     <div class="actions">
       <a class="btn btn-glass" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>

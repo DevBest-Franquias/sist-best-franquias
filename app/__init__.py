@@ -1,5 +1,6 @@
 import os
 import secrets
+from datetime import datetime, timedelta
 
 import click
 from flask import Flask, flash, redirect, request, url_for
@@ -178,7 +179,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.context_processor
     def upload_limit():
-        return {"upload_limit_mb": app.config["UPLOAD_LIMIT_MB"]}
+        return {"upload_limit_mb": app.config["UPLOAD_LIMIT_MB"], "pipedrive_status": pipedrive_status}
 
     with app.app_context():
         init_db()
@@ -211,6 +212,42 @@ def init_db() -> None:
     # Administrador é um cargo de usuários reais: não existe conta "admin" própria.
     # Banco vazio -> a tela de entrada vira a configuração inicial (auth.setup).
     _ensure_admin()
+
+
+def _ago(delta) -> str:
+    minutes = int(delta.total_seconds() // 60)
+    if minutes < 1:
+        return "agora há pouco"
+    if minutes < 60:
+        return f"há {minutes} min"
+    hours = minutes // 60
+    if hours < 48:
+        return f"há {hours} h"
+    return f"há {hours // 24} dias"
+
+
+def pipedrive_status() -> dict | None:
+    """Quando chegou a última mensagem do Pipedrive (para as telas que dependem do espelho).
+    None quando a integração nunca recebeu nada nem tem segredo configurado."""
+    from .models import AppSetting, PipedriveEvent, utcnow
+
+    last = db.session.query(db.func.max(PipedriveEvent.received_at)).scalar()
+    if last is None and not os.environ.get("PIPEDRIVE_WEBHOOK_SECRET", "").strip():
+        return None
+    now = utcnow()
+    checked = AppSetting.get("pipedrive.ultima_conferencia")
+    checked_at = None
+    if checked:
+        try:
+            checked_at = datetime.fromisoformat(checked)
+        except ValueError:
+            checked_at = None
+    stale = last is None or now - last > timedelta(hours=STALE_HOURS)
+    return {"last": last, "ago": _ago(now - last) if last else None, "stale": stale,
+            "checked": checked_at, "checked_ago": _ago(now - checked_at) if checked_at else None}
+
+
+STALE_HOURS = 4  # sem mensagem há mais tempo que isso (em horário de trabalho) merece atenção
 
 
 def format_money(value, currency: str | None = "BRL") -> str:

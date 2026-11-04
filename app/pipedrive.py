@@ -219,34 +219,53 @@ def _rules() -> list[CallTitleRule]:
     return CallTitleRule.query.order_by(CallTitleRule.priority, CallTitleRule.id).all()
 
 
+def _normalize(text: str) -> tuple[str, list[int]]:
+    """Texto sem acento, minúsculo e com pontuação/espaços repetidos virando um espaço só
+    ("NÃO-ATENDIDA", "não  atendida" -> "nao atendida"), e a posição de cada letra no original."""
+    out, positions = [], []
+    for index, ch in enumerate(text or ""):
+        for folded in _fold(ch):
+            if not folded.isalnum():
+                folded = " "
+                if out and out[-1] == " ":
+                    continue
+            out.append(folded)
+            positions.append(index)
+    return "".join(out), positions
+
+
+NEGATIONS = ("nao", "sem", "nunca")
+
+
 def classify_title(subject: str, rules) -> tuple[str | None, str | None]:
-    """(resultado, motivo) pelo título; (None, None) se nenhuma regra bate."""
-    folded = _fold(subject)
+    """(resultado, motivo) pelo título; (None, None) se nenhuma regra bate.
+
+    Uma regra de "atendida" com negação logo antes ("não foi atendida") vale como não atendida.
+    """
+    text, positions = _normalize(subject)
     for rule in rules:
-        needle = _fold(rule.contains).strip()
+        needle = _normalize(rule.contains)[0].strip()
         if not needle:
             continue
-        position = folded.find(needle)
+        position = f" {text} ".find(f" {needle}")
         if position < 0:
-            continue
+            position = text.find(needle)
+            if position < 0:
+                continue
+        result = rule.result
+        if result == "atendida":
+            before = text[:position].split()[-3:]
+            if any(word in NEGATIONS for word in before):
+                result = "nao_atendida"
         reason = None
-        if rule.result == "nao_atendida":
+        if result == "nao_atendida":
             # o motivo é o que vem depois do texto da regra: "Não atendida - Ocupado" -> "Ocupado"
-            tail = _original_tail(subject, position + len(needle))
+            end = position + len(needle)
+            tail = subject[positions[end]:] if end < len(positions) else ""
             tail = tail.strip(" -–—:|,.()[]").strip()
             reason = (tail[:1].upper() + tail[1:])[:200] if tail else None
-        return rule.result, reason
+        return result, reason
     return None, None
-
-
-def _original_tail(subject: str, folded_index: int) -> str:
-    """Pedaço do título original a partir de uma posição no título "dobrado" (sem acento)."""
-    count = 0
-    for index, ch in enumerate(subject):
-        if count >= folded_index:
-            return subject[index:]
-        count += len(_fold(ch))
-    return ""
 
 
 def _default_channel(type_key: str) -> str | None:
@@ -860,6 +879,8 @@ def daily_sync() -> dict:
     deals = import_deals(budget_seconds=10, since=utcnow() - timedelta(days=3))
     histories = fetch_deal_histories(limit=50, budget_seconds=8)
     persons = fetch_missing_persons(budget_seconds=10)
+    AppSetting.put("pipedrive.ultima_conferencia", utcnow().isoformat(timespec="seconds"))
+    db.session.commit()
     return {**result, **deals, **histories, **persons}
 
 

@@ -2,7 +2,7 @@
 
 import hmac
 import os
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -203,6 +203,28 @@ def add_rule():
     return redirect(url_for("integration_admin.index"))
 
 
+FIX_PRIORITY = 1  # correção de um título específico: vale antes de qualquer regra
+
+
+@admin.route("/titulos/corrigir", methods=["POST"])
+def fix_title():
+    """Corrige a leitura de um título: cria (ou troca) uma regra com o título inteiro."""
+    subject = " ".join(request.form.get("subject", "").split())[:120]
+    result = request.form.get("result", "")
+    if not subject or result not in CALL_RESULTS:
+        flash("Escolha como o título deve ser lido.", "error")
+        return redirect(url_for("integration_admin.index") + "#titulos")
+    rule = CallTitleRule.query.filter_by(contains=subject, priority=FIX_PRIORITY).first()
+    if rule is None:
+        rule = CallTitleRule(contains=subject, priority=FIX_PRIORITY)
+        db.session.add(rule)
+    rule.result = result
+    db.session.commit()
+    count = reclassify_all()
+    flash(f"\"{subject}\" agora é lido como {CALL_RESULTS[result]}. {count} atividade(s) recalculadas.", "success")
+    return redirect(url_for("integration_admin.index") + "#titulos")
+
+
 @admin.route("/regras/<int:rule_id>/excluir", methods=["POST"])
 def delete_rule(rule_id):
     rule = db.session.get(CallTitleRule, rule_id) or abort(404)
@@ -213,25 +235,50 @@ def delete_rule(rule_id):
     return redirect(url_for("integration_admin.index"))
 
 
+ALL_HISTORY_START = date(2000, 1, 1)
+
+
+def _import_range(form) -> tuple[date, date, str]:
+    """Período da importação: últimos N dias, de/até ou tudo. Devolve (início, fim, descrição)."""
+    today = (utcnow() + BRASILIA_OFFSET).date()
+    mode = form.get("modo", "dias")
+    if mode == "tudo":
+        return ALL_HISTORY_START, today, "todo o histórico"
+    if mode == "periodo":
+        try:
+            start = datetime.strptime(form.get("de", ""), "%Y-%m-%d").date()
+            end = datetime.strptime(form.get("ate", ""), "%Y-%m-%d").date()
+        except ValueError:
+            raise ValueError("Informe as datas do período a importar.") from None
+        start, end = min(start, end), max(start, end)
+        return start, min(end, today), f"{start:%d/%m/%Y} a {min(end, today):%d/%m/%Y}"
+    days = max(1, min(form.get("days", 30, type=int), 3650))
+    return today - timedelta(days=days), today, f"últimos {days} dias"
+
+
 @admin.route("/importar", methods=["POST"])
 def import_history():
-    days = max(1, min(request.form.get("days", 30, type=int), 365))
     start = request.form.get("start", 0, type=int)
-    today = (utcnow() + BRASILIA_OFFSET).date()
+    try:
+        start_date, end_date, label = _import_range(request.form)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("integration_admin.index") + "#historico")
     try:
         if start == 0:
             import_users_and_types()
-        result = import_activities(today - timedelta(days=days), today, start=start)
+        result = import_activities(start_date, end_date, start=start)
     except PipedriveAPIError as exc:
         flash(str(exc), "error")
-        return redirect(url_for("integration_admin.index"))
+        return redirect(url_for("integration_admin.index") + "#historico")
     if result["next_start"]:
         flash(f"{result['imported']} atividade(s) importadas. Ainda há mais: clique em \"Continuar importação\".",
               "success")
-        return redirect(url_for("integration_admin.index", continuar=result["next_start"], dias=days))
-    flash(f"Histórico de {days} dias importado: {result['imported']} atividade(s). "
+        return redirect(url_for("integration_admin.index", continuar=result["next_start"], modo="periodo",
+                                de=start_date.isoformat(), ate=end_date.isoformat()) + "#historico")
+    flash(f"Histórico importado ({label}): {result['imported']} atividade(s). "
           "Agora busque os telefones para ligar as atividades às bases.", "success")
-    return redirect(url_for("integration_admin.index"))
+    return redirect(url_for("integration_admin.index") + "#historico")
 
 
 @admin.route("/negocios/importar", methods=["POST"])

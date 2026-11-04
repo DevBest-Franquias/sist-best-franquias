@@ -1,0 +1,9 @@
+{# Selo "dados do Pipedrive atualizados?" para as telas que dependem do espelho #}
+{% set sync = pipedrive_status() %}
+{% if sync %}
+<span class="sync-status {{ 'is-stale' if sync.stale else 'is-fresh' }} {{ extra_class or '' }}"
+      title="{% if sync.last %}Última mensagem do webhook: {{ sync.last|br_datetime }}{% else %}Nenhuma mensagem recebida ainda{% endif %}{% if sync.checked %} · conferência diária: {{ sync.checked|br_datetime }}{% endif %}{% if sync.stale %} · sem mensagens há algumas horas: fora do expediente é normal; em horário de trabalho, confira o webhook{% endif %}">
+  <i class="sync-dot"></i>
+  {% if sync.last %}Pipedrive: última mensagem {{ sync.ago }}{% else %}Pipedrive: nenhuma mensagem ainda{% endif %}
+</span>
+{% endif %}

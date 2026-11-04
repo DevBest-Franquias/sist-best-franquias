@@ -860,3 +860,28 @@ td .tier { cursor: help; }
 .explain-inline summary { cursor: pointer; font-size: var(--fs-body-s); color: var(--text-brand); font-weight: var(--weight-medium); }
 .explain-inline ul { margin-top: var(--space-2); font-size: var(--fs-body-s); }
 .explain-inline li { margin-bottom: var(--space-1); }
+
+/* Balão de ajuda (ex.: como configurar o webhook) */
+.help-pop { position: relative; }
+.help-pop > summary { list-style: none; cursor: pointer; }
+.help-pop > summary::-webkit-details-marker { display: none; }
+.help-pop-body {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: min(440px, calc(100vw - 32px));
+  padding: var(--space-4) var(--space-5); border-radius: var(--radius-m); background: var(--surface-card);
+  border: 1px solid var(--border-subtle); box-shadow: var(--shadow-m); font-size: var(--fs-body-s); color: var(--text-body);
+}
+.help-pop-body .steps { margin-bottom: 0; }
+.inline-fix { margin: 0; }
+.inline-fix select { height: var(--control-h-s); padding-top: 0; padding-bottom: 0; font-size: var(--fs-body-s); }
+.import-form [hidden] { display: none; }
+
+/* Selo de atualização do Pipedrive */
+.sync-status {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: var(--space-2); padding: 3px 10px;
+  border-radius: var(--radius-pill); background: var(--tint-1); color: var(--text-body); font-size: var(--fs-caption); cursor: help;
+}
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); flex-shrink: 0; }
+.sync-status.is-stale { background: var(--warning-soft); color: var(--warning-text); }
+.sync-status.is-stale .sync-dot { background: var(--warning); }
+.sync-status.on-hero { background: rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .9); margin-top: var(--space-3); }
+.sync-status.on-hero.is-stale { background: rgba(255, 196, 0, .2); }
