@@ -68,7 +68,7 @@
 {% endif %}
 
 <div class="stats goals-stats">
-  <div class="stat stat-brand"><span>{{ panel.done_total|num }}{% if panel.goal_total %}<small> / {{ panel.goal_total|num }}</small>{% endif %}</span>reuniões{% if panel.goal_total %} · {{ panel.progress|pct }} da meta{% else %} · sem meta definida{% endif %}</div>
+  <div class="stat stat-brand"><span>{{ panel.done_total|num }}{% if panel.goal_total %}<small> / {{ panel.goal_total|num }}</small>{% endif %}</span>reuniões{% if panel.goal_total %} · {{ panel.progress_raw|pct }} da meta{% if panel.over %} <span class="over-badge">+{{ panel.over|num }} acima</span>{% endif %}{% else %} · sem meta definida{% endif %}</div>
   {% if not panel.is_current and not panel.is_future %}
   <div class="stat"><span>{{ panel.workdays_total|num }}</span>dias úteis no mês</div>
   {% else %}
@@ -92,7 +92,7 @@
     <span class="muted">Esperado até agora: {{ panel.expected_progress|pct }} (dias úteis passados)</span>
     {% endif %}
   </div>
-  <div class="goal-track" role="progressbar" aria-label="Reuniões do time" aria-valuenow="{{ panel.progress|round(1) }}" aria-valuemin="0" aria-valuemax="100">
+  <div class="goal-track {{ 'is-over' if panel.over }}" role="progressbar" aria-label="Reuniões do time" aria-valuenow="{{ panel.progress|round(1) }}" aria-valuemin="0" aria-valuemax="100">
     <div class="goal-fill" style="width: {{ panel.progress|round(1) }}%"></div>
     {% if panel.is_current and panel.expected_progress is not none %}
     <span class="goal-marker" style="left: {{ panel.expected_progress|round(1) }}%" title="Esperado até agora"></span>
@@ -137,9 +137,9 @@
         <td class="num">{{ s.done|num }}</td>
         <td class="goal-col">
           {% if s.progress is not none %}
-          <div class="goal-cell">
-            <div class="goal-track goal-track-sm"><div class="goal-fill" style="width: {{ s.progress|round(1) }}%"></div></div>
-            <span class="goal-pct">{{ s.progress|pct }}</span>
+          <div class="goal-cell {{ 'is-over' if s.over }}" {% if s.over %}title="Meta batida: {{ s.over }} reunião(ões) acima"{% endif %}>
+            <div class="goal-track goal-track-sm {{ 'is-over' if s.over }}"><div class="goal-fill" style="width: {{ s.progress|round(1) }}%"></div></div>
+            <span class="goal-pct">{{ s.progress_raw|pct }}</span>
           </div>
           {% else %}<span class="muted">sem meta</span>{% endif %}
         </td>
@@ -241,7 +241,8 @@
         <td class="num">{{ s.remaining|num if s.target is not none else '—' }}</td>
         <td class="num">{{ s.target|num if s.target is not none else '—' }}</td>
         <td class="num">{{ s.calls|num }}</td>
-        <td>{% if s.hit %}<span class="badge badge-success">Bateu{% if s.pct %} · {{ s.pct|pct }}{% endif %}</span>
+        <td>{% if s.hit and s.target and s.calls > s.target %}<span class="over-badge">Over meta · {{ s.pct|pct }}</span>
+          {% elif s.hit %}<span class="badge badge-success">Bateu{% if s.pct %} · {{ s.pct|pct }}{% endif %}</span>
           {% elif s.hit is false %}<span class="badge badge-warning">{{ s.pct|pct }} da meta{% if chosen_day.day == panel.today %} até agora{% endif %}</span>
           {% else %}<span class="muted">sem meta</span>{% endif %}</td>
       </tr>
@@ -259,7 +260,7 @@
   {% set top = (days|map(attribute='calls')|max) or 1 %}
   <div class="day-goal-list">
     {% for d in days %}
-    <a class="day-goal {{ 'is-chosen' if d.day == chosen_day.day }} {{ 'is-hit' if d.target is not none and d.calls >= d.target else ('is-miss' if d.target) }}"
+    <a class="day-goal {{ 'is-chosen' if d.day == chosen_day.day }} {{ ('is-over' if d.calls > d.target else 'is-hit') if d.target is not none and d.calls >= d.target and d.target > 0 else ('is-miss' if d.target) }}"
        href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), dia=d.day.isoformat()) }}#dia"
        title="{{ d.day|br_date }}: {{ d.calls }} ligações{% if d.target is not none %} de {{ d.target }} da meta{% endif %}">
       <span class="day-goal-date">{{ d.day.strftime('%d/%m') }}</span>

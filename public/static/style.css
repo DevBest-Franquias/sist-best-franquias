@@ -749,7 +749,7 @@ label textarea { display: block; margin-top: var(--space-2); font-weight: var(--
 .goal-marker { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text-strong); border-radius: 1px; }
 .goal-track-sm { height: 6px; }
 .goal-col { min-width: 140px; }
-.goal-cell { display: grid; grid-template-columns: minmax(60px, 1fr) 4ch; align-items: center; gap: var(--space-2); min-width: 150px; }
+.goal-cell { display: grid; grid-template-columns: minmax(60px, 1fr) 5.5ch; align-items: center; gap: var(--space-2); min-width: 150px; }
 .goal-pct { font-size: var(--fs-body-s); color: var(--text-body); min-width: 4ch; text-align: right; }
 .goals-table .strong-col { font-weight: var(--weight-semibold); color: var(--text-brand); }
 .goals-table .badge, .table .num .badge { margin-left: var(--space-1); }
@@ -1076,3 +1076,28 @@ details.card > summary { cursor: pointer; }
 .day-goal.is-miss .day-goal-fill { background: var(--warning); }
 .day-goal-num { text-align: right; }
 .motion main .day-goal-fill { transform-origin: left center; animation: grow-x 1035ms cubic-bezier(.2, .7, .2, 1) both; animation-delay: 205ms; }
+
+/* ----------------------------------------------------------- over meta */
+:root { --gold-1: #FFE08A; --gold-2: #F2B635; --gold-3: #C98A0B; --gold-text: #8A5A00; --gold-glow: rgba(242, 182, 53, .55); }
+:root[data-theme="dark"] { --gold-text: #FFD25E; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --gold-text: #FFD25E; } }
+@keyframes gold-shine { from { background-position: 180% 0; } to { background-position: -80% 0; } }
+@keyframes gold-pop { 0% { transform: scaleX(.96); } 60% { transform: scaleX(1.02); } 100% { transform: scaleX(1); } }
+.goal-track.is-over, .day-goal.is-over .day-goal-track { overflow: visible; box-shadow: 0 0 0 1px var(--gold-2), 0 0 14px var(--gold-glow); }
+.goal-track.is-over .goal-fill, .day-goal.is-over .day-goal-fill {
+  background: linear-gradient(100deg, var(--gold-3) 0%, var(--gold-2) 35%, var(--gold-1) 50%, var(--gold-2) 65%, var(--gold-3) 100%);
+  background-size: 250% 100%; animation: gold-shine 2.8s linear infinite;
+}
+/* a barra "estoura": passa um pouco do fim do trilho */
+.goal-track.is-over .goal-fill { width: calc(100% + 6px) !important; margin-right: -6px; border-radius: var(--radius-pill); }
+.goal-track.is-over::after { content: ""; position: absolute; right: -9px; top: 50%; width: 8px; height: 8px; margin-top: -4px;
+  border-radius: 50%; background: var(--gold-1); box-shadow: 0 0 10px 3px var(--gold-glow); }
+.goal-track { position: relative; }
+.goal-cell.is-over .goal-pct { color: var(--gold-text); font-weight: var(--weight-bold); }
+.over-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-pill);
+  font-size: var(--fs-caption); font-weight: var(--weight-bold); color: #4A3000;
+  background: linear-gradient(100deg, var(--gold-2), var(--gold-1) 50%, var(--gold-2)); background-size: 250% 100%;
+  animation: gold-shine 2.8s linear infinite; box-shadow: 0 0 10px var(--gold-glow); white-space: nowrap; }
+.over-line { margin: var(--space-2) 0 0; font-size: var(--fs-body-s); color: var(--gold-text); }
+@media (prefers-reduced-motion: reduce) { .over-badge, .goal-track.is-over .goal-fill, .day-goal.is-over .day-goal-fill { animation: none; } }
+.goal-pct { white-space: nowrap; }

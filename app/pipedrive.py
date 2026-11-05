@@ -746,7 +746,8 @@ def _deal_flow(deal_id: int) -> list[dict]:
     """Alterações do negócio (dealChange) pela API, da mais antiga para a mais nova."""
     changes, start = [], 0
     while True:
-        body = _api_get(f"/deals/{deal_id}/flow", {"items": "dealChange", "start": start, "limit": 500}, timeout=10)
+        # sem filtro "items": o filtro errado faz o Pipedrive devolver a lista vazia
+        body = _api_get(f"/deals/{deal_id}/flow", {"start": start, "limit": 100}, timeout=10)
         for item in body.get("data") or []:
             data = item.get("data") or {}
             if item.get("object") == "dealChange" and data.get("field_key") in HISTORY_FIELDS:
@@ -754,7 +755,7 @@ def _deal_flow(deal_id: int) -> list[dict]:
         pagination = (body.get("additional_data") or {}).get("pagination") or {}
         if not pagination.get("more_items_in_collection"):
             break
-        start = pagination.get("next_start") or start + 500
+        start = pagination.get("next_start") or start + 100
     # No mesmo instante: status, depois funil/etapa, depois dono. Assim o ganho conta no funil em que
     # o negócio estava e a passagem para outro funil fica com o dono de antes (o SDR)
     order = {"status": 0, "pipeline_id": 1, "stage_id": 1, "user_id": 2}
@@ -763,13 +764,23 @@ def _deal_flow(deal_id: int) -> list[dict]:
 
 
 def rebuild_deal_history(deal: PipedriveDeal, changes: list[dict]) -> None:
-    """Refaz as mudanças de etapa e de status do negócio a partir do histórico do Pipedrive."""
+    """Refaz as mudanças de etapa e de status do negócio a partir do histórico do Pipedrive.
+
+    Nunca piora o que já se sabia: sem histórico devolvido, mantém o que havia; e o resultado
+    sempre termina na etapa e no status atuais do negócio (com as datas que o Pipedrive informa).
+    """
+    if not changes:  # o Pipedrive não devolveu nada: não apaga o que o sistema já tinha
+        deal.history_at = utcnow()
+        return
+
     def first_old(field, current):
         for change in changes:
             if change.get("field_key") == field:
                 return change.get("old_value")
         return current
 
+    has_stage_changes = any(c.get("field_key") == "stage_id" for c in changes)
+    has_status_changes = any(c.get("field_key") == "status" for c in changes)
     stage = _int(first_old("stage_id", deal.stage_id))
     pipeline = _int(first_old("pipeline_id", deal.pipeline_id))
     owner = _int(first_old("user_id", deal.owner_id))
@@ -778,8 +789,10 @@ def rebuild_deal_history(deal: PipedriveDeal, changes: list[dict]) -> None:
     db.session.flush()
     started = deal.add_time or utcnow()
     if stage:
+        # sem mudança de etapa no histórico, a etapa atual vale desde a última mudança informada
+        first_at = started if has_stage_changes else (deal.stage_change_time or started)
         db.session.add(DealStageChange(deal_id=deal.id, from_stage_id=None, to_stage_id=stage,
-                                       changed_at=started, owner_id=owner))
+                                       changed_at=first_at, owner_id=owner))
     for change in changes:
         when = parse_datetime(change.get("log_time")) or started
         field, new = change.get("field_key"), change.get("new_value")
@@ -794,7 +807,48 @@ def rebuild_deal_history(deal: PipedriveDeal, changes: list[dict]) -> None:
         elif field == "status" and new in ("won", "lost", "open"):
             db.session.add(DealStatusChange(deal_id=deal.id, status=new, changed_at=when,
                                             pipeline_id=pipeline, stage_id=stage, owner_id=owner))
+    if deal.stage_id and stage != deal.stage_id:  # o histórico não chegou até a etapa atual
+        db.session.add(DealStageChange(deal_id=deal.id, from_stage_id=stage, to_stage_id=deal.stage_id,
+                                       changed_at=deal.stage_change_time or deal.update_time or utcnow(),
+                                       owner_id=deal.owner_id))
+    if not has_status_changes and deal.status in ("won", "lost"):
+        when = (deal.won_time if deal.status == "won" else deal.lost_time) or deal.update_time or utcnow()
+        db.session.add(DealStatusChange(deal_id=deal.id, status=deal.status, changed_at=when,
+                                        pipeline_id=deal.pipeline_id, stage_id=deal.stage_id, owner_id=deal.owner_id))
     deal.history_at = utcnow()
+
+
+REPAIR_KEY = "reparo.historico_negocios.v1"
+
+
+def repair_flattened_histories() -> int:
+    """Conserta (uma vez) negócios cujo histórico foi refeito com a lista vazia do Pipedrive: a única
+    mudança de etapa ficou na data de criação (a reunião "sumia" do mês) e ganhos/perdas se perderam.
+    Volta para a aproximação (última mudança de etapa e data do ganho/perda) e marca para buscar de novo."""
+    if AppSetting.get(REPAIR_KEY):
+        return 0
+    repaired = 0
+    stage_counts = dict(db.session.query(DealStageChange.deal_id, db.func.count()).group_by(DealStageChange.deal_id))
+    with_status = {d for (d,) in db.session.query(DealStatusChange.deal_id).distinct()}
+    for deal in PipedriveDeal.query.filter(PipedriveDeal.history_at.isnot(None)):
+        if stage_counts.get(deal.id, 0) != 1 or not deal.stage_change_time or not deal.add_time:
+            continue
+        change = DealStageChange.query.filter_by(deal_id=deal.id).first()
+        flattened = change.from_stage_id is None and change.changed_at == deal.add_time
+        if not flattened or deal.stage_change_time - deal.add_time < timedelta(minutes=1):
+            continue
+        change.changed_at = deal.stage_change_time
+        if deal.status in ("won", "lost") and deal.id not in with_status:
+            when = (deal.won_time if deal.status == "won" else deal.lost_time) or deal.update_time
+            if when:
+                db.session.add(DealStatusChange(deal_id=deal.id, status=deal.status, changed_at=when,
+                                                pipeline_id=deal.pipeline_id, stage_id=deal.stage_id,
+                                                owner_id=deal.owner_id))
+        deal.history_at = None  # busca o histórico de novo, agora do jeito certo
+        repaired += 1
+    AppSetting.put(REPAIR_KEY, utcnow().isoformat(timespec="seconds"))
+    db.session.commit()
+    return repaired
 
 
 def fetch_deal_histories(limit: int = 300, budget_seconds: float = 40) -> dict:

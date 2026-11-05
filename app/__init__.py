@@ -226,6 +226,13 @@ def init_db() -> None:
             conn.execute(text("DELETE FROM app_setting WHERE key = :k"), {"k": SCHEMA_KEY})
             conn.execute(text("INSERT INTO app_setting (key, value) VALUES (:k, :v)"), {"k": SCHEMA_KEY, "v": version})
 
+    # Conserto de dados que roda uma vez só (marcado em app_setting)
+    try:
+        from .pipedrive import repair_flattened_histories
+        repair_flattened_histories()
+    except Exception:  # nunca impedir o sistema de subir por causa de um conserto
+        db.session.rollback()
+
     # Administrador é um cargo de usuários reais: não existe conta "admin" própria.
     # Banco vazio -> a tela de entrada vira a configuração inicial (auth.setup).
     _ensure_admin()

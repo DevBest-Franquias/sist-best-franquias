@@ -274,4 +274,4 @@ def test_daily_view(app, client, scenario):
         assert (ana[date(2026, 11, 18)].remaining, ana[date(2026, 11, 18)].target) == (8, 30)
         assert ana[date(2026, 11, 18)].calls == 10 and ana[date(2026, 11, 18)].hit is False
     page = client.get("/metas?mes=2026-11&dia=2026-11-05").get_data(as_text=True)
-    assert "Dia a dia" in page and 'value="2026-11-05" selected' in page and "Bateu" in page
+    assert "Dia a dia" in page and 'value="2026-11-05" selected' in page and "Over meta" in page  # 60 de 18

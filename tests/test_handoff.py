@@ -126,7 +126,7 @@ def test_fetch_history_rebuilds_from_flow(app, client, funnels, monkeypatch):
                                                  "log_time": when}}
 
     def fake_get(path, params=None, timeout=15):
-        assert path == "/deals/700/flow" and params["items"] == "dealChange"
+        assert path == "/deals/700/flow" and "items" not in params
         if params["start"] == 0:  # o Pipedrive manda do mais novo para o mais antigo
             return {"data": [change("stage_id", "11", "12", "2026-11-15 12:00:00"),
                              change("user_id", "7", "50", "2026-11-06 12:00:00"),
@@ -170,3 +170,39 @@ def test_pipeline_page_shows_handoff(app, client, funnels):
         assert AppSetting.get("funil.closer") == "1"
     integration = client.get("/integracao").get_data(as_text=True)
     assert "Funil dos closers" in integration and "Buscar histórico dos negócios" in integration
+
+
+def test_empty_flow_never_erases_meetings_and_repair(app, funnels, monkeypatch):
+    import app.pipedrive as pd
+    from app.pipedrive import rebuild_deal_history, repair_flattened_histories
+    with app.app_context():
+        # negócio criado em outubro, chegou na reunião em 10/11 e foi ganho no pré-vendas
+        deal = PipedriveDeal(id=800, pipeline_id=1, stage_id=3, owner_id=7, status="won",
+                             add_time=datetime(2026, 10, 1, 12), stage_change_time=datetime(2026, 11, 10, 15),
+                             won_time=datetime(2026, 11, 10, 15, 5))
+        db.session.add(deal)
+        db.session.add(DealStageChange(deal_id=800, to_stage_id=3, owner_id=7, changed_at=datetime(2026, 11, 10, 15)))
+        db.session.commit()
+        before = goals.milestone_dates(goals.milestone_stage("reuniao"))[800][0]
+        rebuild_deal_history(deal, [])  # Pipedrive devolveu a lista vazia: nada muda
+        db.session.commit()
+        assert DealStageChange.query.filter_by(deal_id=800).one().changed_at == before
+
+        # histórico só com a mudança de dono: ainda termina na etapa e no ganho com as datas certas
+        rebuild_deal_history(deal, [{"field_key": "user_id", "old_value": "7", "new_value": "7",
+                                     "log_time": "2026-10-02 10:00:00"}])
+        db.session.commit()
+        assert [c.changed_at for c in DealStageChange.query.filter_by(deal_id=800)] == [datetime(2026, 11, 10, 15)]
+        assert DealStatusChange.query.filter_by(deal_id=800, status="won").one().changed_at == datetime(2026, 11, 10, 15, 5)
+
+        # negócio "achatado" pela versão antiga: única mudança na data de criação e sem ganho
+        DealStageChange.query.filter_by(deal_id=800).delete()
+        DealStatusChange.query.filter_by(deal_id=800).delete()
+        db.session.add(DealStageChange(deal_id=800, to_stage_id=3, owner_id=7, changed_at=deal.add_time))
+        AppSetting.put(pd.REPAIR_KEY, None)  # o conserto já rodou ao iniciar (banco vazio); simula um banco antigo
+        db.session.commit()
+        assert repair_flattened_histories() == 1
+        assert DealStageChange.query.filter_by(deal_id=800).one().changed_at == datetime(2026, 11, 10, 15)
+        assert DealStatusChange.query.filter_by(deal_id=800).count() == 1
+        assert db.session.get(PipedriveDeal, 800).history_at is None  # vai buscar de novo
+        assert repair_flattened_histories() == 0  # roda uma vez só

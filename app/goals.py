@@ -259,6 +259,15 @@ class SdrPlan:
         return min(100.0, 100.0 * self.done / self.goal) if self.goal else None
 
     @property
+    def progress_raw(self) -> float | None:
+        """Percentual real da meta (pode passar de 100: over meta)."""
+        return 100.0 * self.done / self.goal if self.goal else None
+
+    @property
+    def over(self) -> int:
+        return max(self.done - self.goal, 0) if self.goal else 0
+
+    @property
     def calls_per_meeting(self) -> int | None:
         return round(1 / self.rate) if self.rate else None
 
@@ -314,6 +323,14 @@ class Panel:
     @property
     def progress(self) -> float | None:
         return min(100.0, 100.0 * self.done_total / self.goal_total) if self.goal_total else None
+
+    @property
+    def progress_raw(self) -> float | None:
+        return 100.0 * self.done_total / self.goal_total if self.goal_total else None
+
+    @property
+    def over(self) -> int:
+        return max(self.done_total - self.goal_total, 0) if self.goal_total else 0
 
     @property
     def expected_progress(self) -> float | None:
