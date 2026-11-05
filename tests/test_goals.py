@@ -291,3 +291,9 @@ def test_meeting_credited_to_last_caller_when_owner_is_not_sdr(app, funnel, froz
         bruno = next(s for s in panel.sdrs if s.owner_id == 8)
         assert bruno.done == 1  # a reunião do negócio do closer vai para quem ligou antes
         assert not panel.others
+
+
+def test_day_card_partial(app, client, scenario):
+    html = client.get("/metas/dia?mes=2026-11&dia=2026-11-05").get_data(as_text=True)
+    assert html.lstrip().startswith("{#") is False and 'data-day-card' in html and "<html" not in html
+    assert 'value="2026-11-05" selected' in html

@@ -91,6 +91,15 @@ def index():
     )
 
 
+@bp.route("/dia")
+def day_card():
+    """Só o card Dia a dia (para trocar o dia sem recarregar a página inteira)."""
+    month = _month_arg(request.args.get("mes"))
+    panel = build_panel(month)
+    days = daily_view(panel)
+    return render_template("_goals_day.html", panel=panel, days=days, chosen_day=_chosen_day(days))
+
+
 @bp.route("/feriados", methods=["POST"])
 def save_calendar():
     """Feriados e dias sem expediente (valem para metas, ritmo do dia, alertas e combustível)."""

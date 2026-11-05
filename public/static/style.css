@@ -1130,3 +1130,4 @@ details.card > summary { cursor: pointer; }
 .dg-swatch-line { display: inline-block; width: 14px; height: 2px; background: var(--text-strong); opacity: .75; }
 .motion main .dg-bar { transform-origin: bottom center; animation: grow-y 920ms cubic-bezier(.2, .7, .2, 1) both; }
 @media (max-width: 640px) { .dg-chart { height: 200px; gap: 3px; } .dg-value { font-size: 9px; } .dg-label small { display: none; } }
+[data-day-card].is-loading { opacity: .55; transition: opacity 200ms ease; pointer-events: none; }
