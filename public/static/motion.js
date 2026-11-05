@@ -12,7 +12,7 @@
       "main .page-head, main .hero, main .stats > *, main .hero-stats > *, main .card, main .grid > *, " +
       "main .alert-item, main .fila-item, main .focus-strip, main .alerts > *"
     );
-    blocks.forEach((el, i) => el.style.setProperty("--enter-delay", Math.min(i, 14) * 45 + "ms"));
+    blocks.forEach((el, i) => el.style.setProperty("--enter-delay", Math.min(i, 14) * 52 + "ms"));
 
     // Números: contam do zero até o valor, mantendo o formato (1.234 · 45% · 3,6x · R$ 12.000)
     const NUMBER = /^(\D*?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(\D*)$/;
@@ -33,7 +33,7 @@
       if (!isFinite(value) || value === 0) return;
       const lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0];
       const format = (n) => prefix + n.toLocaleString("pt-BR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
-      const duration = 900, delay = Math.min(index, 14) * 35;
+      const duration = 1035, delay = Math.min(index, 14) * 40;
       node.textContent = lead + format(0) + trail;
       const start = performance.now() + delay;
       function step(now) {

@@ -989,16 +989,16 @@ details.card > summary { cursor: pointer; }
 @keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .motion main .page-head, .motion main .hero, .motion main .stats > *, .motion main .hero-stats > *, .motion main .card,
 .motion main .grid > *, .motion main .alert-item, .motion main .fila-item, .motion main .focus-strip, .motion main .alerts > * {
-  animation: enter-up 520ms var(--ease-standard, cubic-bezier(.2, 0, 0, 1)) both;
+  animation: enter-up 600ms var(--ease-standard, cubic-bezier(.2, 0, 0, 1)) both;
   animation-delay: var(--enter-delay, 0ms);
 }
 .motion main .progress-fill, .motion main .goal-fill, .motion main .meter > span, .motion main .rank-bar,
 .motion main .glass-progress > div, .motion main .pyramid-bar {
-  transform-origin: left center; animation: grow-x 900ms cubic-bezier(.2, .7, .2, 1) both; animation-delay: 180ms;
+  transform-origin: left center; animation: grow-x 1035ms cubic-bezier(.2, .7, .2, 1) both; animation-delay: 205ms;
 }
 .motion main .pyramid-bar { transform-origin: center; }
 .motion main .day-bar, .motion main .week-bar, .motion main .hour-bar {
-  transform-origin: bottom center; animation: grow-y 800ms cubic-bezier(.2, .7, .2, 1) both;
+  transform-origin: bottom center; animation: grow-y 920ms cubic-bezier(.2, .7, .2, 1) both;
 }
 @media (prefers-reduced-motion: reduce) { .motion main * { animation: none !important; } }
 
