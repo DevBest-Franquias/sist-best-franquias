@@ -488,6 +488,8 @@ class DaySdr:
     calls: int = 0
     target: int | None = None  # ligações que precisava fazer naquele dia
     remaining: int = 0  # reuniões que faltavam no começo do dia
+    answered: int = 0
+    meetings: int = 0  # reuniões marcadas naquele dia
 
     @property
     def hit(self) -> bool | None:
@@ -513,6 +515,14 @@ class DayRow:
         return sum(targets) if targets else None
 
     @property
+    def answered(self) -> int:
+        return sum(s.answered for s in self.sdrs)
+
+    @property
+    def meetings(self) -> int:
+        return sum(s.meetings for s in self.sdrs)
+
+    @property
     def pct(self) -> float | None:
         return 100.0 * self.calls / self.target if self.target else None
 
@@ -532,13 +542,16 @@ def daily_view(panel: Panel) -> list[DayRow]:
     owners = {s.owner_id: s for s in panel.sdrs}
     begin, finish = brasilia_day_range_utc(month, until)
     calls: dict[tuple[int, date], int] = {}
-    for owner, occurred in db.session.execute(
-            select(PipedriveActivity.owner_id, PipedriveActivity.occurred_at)
+    answered: dict[tuple[int, date], int] = {}
+    for owner, occurred, result in db.session.execute(
+            select(PipedriveActivity.owner_id, PipedriveActivity.occurred_at, PipedriveActivity.result)
             .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
                    PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish,
                    PipedriveActivity.owner_id.in_(list(owners) or [0]))):
         key = (owner, (occurred + BRASILIA_OFFSET).date())
         calls[key] = calls.get(key, 0) + 1
+        if result == "atendida":
+            answered[key] = answered.get(key, 0) + 1
     meetings_on: dict[int, list[date]] = {}
     for when, owner in credited_dates(panel.meeting_stage).values():
         day = (when + BRASILIA_OFFSET).date()
@@ -552,7 +565,9 @@ def daily_view(panel: Panel) -> list[DayRow]:
             left = workdays(day, last_day, off)
             row = DayRow(day)
             for owner, plan in owners.items():
-                item = DaySdr(owner, plan.name, calls=calls.get((owner, day), 0))
+                item = DaySdr(owner, plan.name, calls=calls.get((owner, day), 0),
+                              answered=answered.get((owner, day), 0),
+                              meetings=sum(1 for d in meetings_on.get(owner, []) if d == day))
                 if plan.goal is not None:
                     done_before = sum(1 for d in meetings_on.get(owner, []) if d < day)
                     item.remaining = max(plan.goal - done_before, 0)

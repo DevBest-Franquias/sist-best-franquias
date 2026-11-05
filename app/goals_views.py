@@ -1,6 +1,6 @@
 """Painel do gestor: metas de reuniões por SDR e a conta reversa até as ligações do dia."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -45,14 +45,6 @@ def _shift(month: date, delta: int) -> date:
     return date(index // 12, index % 12 + 1, 1)
 
 
-def _chosen_day(days):
-    """Dia escolhido no card Dia a dia (padrão: o último dia útil até hoje)."""
-    if not days:
-        return None
-    wanted = request.args.get("dia", "")
-    return next((d for d in days if d.day.isoformat() == wanted), days[-1])
-
-
 def meetings_held(month: date) -> int:
     """Atividades do tipo "Reunião" concluídas no mês (reuniões realizadas)."""
     from .goals import month_end
@@ -69,8 +61,36 @@ def month_label(month: date) -> str:
     return f"{MONTHS[month.month - 1]} de {month.year}"
 
 
+def _day_arg() -> date:
+    today = today_br()
+    try:
+        return min(datetime.strptime(request.args.get("dia", ""), "%Y-%m-%d").date(), today)
+    except ValueError:
+        return today
+
+
+def _day_context(day: date) -> dict:
+    """Visão do dia: a linha daquele dia útil (meta x feito por SDR) e as colunas do mês."""
+    from .goals import is_workday
+
+    panel = build_panel(month_start(day))
+    days = daily_view(panel)
+    off = holidays()
+    prev_day = day - timedelta(days=1)
+    while not is_workday(prev_day, off):
+        prev_day -= timedelta(days=1)
+    next_day = day + timedelta(days=1)
+    while not is_workday(next_day, off):
+        next_day += timedelta(days=1)
+    return {"panel": panel, "days": days, "day": day, "row": next((d for d in days if d.day == day), None),
+            "month_label": month_label(panel.month), "prev_day": prev_day,
+            "next_day": next_day if next_day <= panel.today else None, "view": "dia"}
+
+
 @bp.route("")
 def index():
+    if request.args.get("visao") == "dia":
+        return render_template("goals_day.html", **_day_context(_day_arg()))
     month = _month_arg(request.args.get("mes"))
     panel = build_panel(month)
     return render_template(
@@ -80,8 +100,7 @@ def index():
         editing=current_user.is_admin and request.args.get("editar") == "1",
         all_holidays=sorted(holidays()) if current_user.is_admin else [],
         mix=channel_mix(),
-        days=(days := daily_view(panel)),
-        chosen_day=_chosen_day(days),
+        days=daily_view(panel),
         month_holidays=[(d, holiday_name(d)) for d in sorted(holidays())
                         if panel.month <= d <= month_end(panel.month)],
         holiday_name=holiday_name,
@@ -93,11 +112,8 @@ def index():
 
 @bp.route("/dia")
 def day_card():
-    """Só o card Dia a dia (para trocar o dia sem recarregar a página inteira)."""
-    month = _month_arg(request.args.get("mes"))
-    panel = build_panel(month)
-    days = daily_view(panel)
-    return render_template("_goals_day.html", panel=panel, days=days, chosen_day=_chosen_day(days))
+    """Só o conteúdo da visão do dia (para trocar o dia sem recarregar a página inteira)."""
+    return render_template("_goals_day.html", **_day_context(_day_arg()))
 
 
 @bp.route("/feriados", methods=["POST"])

@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 {% block title %}Metas{% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script><script src="{{ url_for('static', filename='goals.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script>{% endblock %}
 {% macro rate(part, whole) %}{% if whole %}{{ (100.0 * part / whole)|pct }}{% else %}—{% endif %}{% endmacro %}
 {% block content %}
 <div class="page-head">
@@ -11,6 +11,7 @@
     {% include "_sync_status.html" %}
   </div>
   <div class="actions">
+    {% with view='mes', day=None %}{% include "_goals_view_toggle.html" %}{% endwith %}
     <nav class="month-nav" aria-label="Mês">
       <a class="icon-btn" href="{{ url_for('goals.index', mes=prev_month.strftime('%Y-%m')) }}" aria-label="Mês anterior">{{ icon('chevron-left', 16) }}</a>
       <span class="month-label">{{ month_label|capitalize }}</span>
@@ -231,7 +232,12 @@
   <p class="hint">Percentual de cada etapa sobre a anterior. Decisor e reuniões vão para o dono do negócio quando ele mudou de etapa; se esse dono não é SDR (ex.: o closer, depois que o negócio passou de funil), vão para o SDR que fez a última ligação para a pessoa antes.{% if panel.others %} As linhas em cinza são de quem não está na lista de SDRs.{% endif %}</p>
 </div>
 
-{% include "_goals_day.html" %}
+{% if days %}
+<div class="card" id="dia">
+  <div class="card-head"><h3>Dia a dia</h3><span class="muted">ligações do time · clique num dia para ver o dia inteiro</span></div>
+  {% with chosen=None %}{% include "_goals_chart.html" %}{% endwith %}
+</div>
+{% endif %}
 
 <div class="calls-grid">
   <div class="card" id="mix">

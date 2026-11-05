@@ -1,8 +1,8 @@
-// Tela Metas: trocar o dia do card "Dia a dia" sem recarregar a página (só o card, com animação).
+// Metas, visão do dia: trocar o dia atualiza só o conteúdo (com animação), sem recarregar a página.
 (function () {
   function load(url) {
     const card = document.querySelector("[data-day-card]");
-    if (!card) return;
+    if (!card) { location.href = url; return; }
     const target = new URL(url, location.href);
     const partial = new URL(card.dataset.url, location.href);
     partial.search = target.search;
@@ -13,24 +13,33 @@
         const box = document.createElement("div");
         box.innerHTML = html.trim();
         const fresh = box.querySelector("[data-day-card]");
-        if (!fresh) throw new Error("card");
-        card.replaceWith(fresh);  // o card novo entra com a animação de entrada (barras crescendo)
+        if (!fresh) throw new Error("conteúdo");
+        card.replaceWith(fresh);  // cards e colunas entram de novo com a animação
         if (window.stackTables) window.stackTables(fresh);
-        history.replaceState(null, "", target.pathname + target.search + "#dia");
+        const meta = fresh.querySelector("[data-day-meta]");
+        if (meta) {
+          const input = document.querySelector("[data-day-input]");
+          if (input) input.value = meta.dataset.day;
+          const prev = document.querySelector("[data-day-prev]");
+          const next = document.querySelector("[data-day-next]");
+          if (prev) prev.href = meta.dataset.prev;
+          if (next) { next.hidden = !meta.dataset.next; next.href = meta.dataset.next || "#"; }
+        }
+        history.replaceState(null, "", target.pathname + target.search);
       })
       .catch(() => { location.href = target.href; });  // se der errado, recarrega do jeito normal
   }
 
   document.addEventListener("click", (event) => {
-    const link = event.target.closest("[data-day-card] a.dg-col");
-    if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const link = event.target.closest("a[data-day-link]");
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || link.hidden) return;
     event.preventDefault();
     load(link.href);
   }, true);  // antes dos outros cliques (a barra de carregamento de página não deve aparecer)
   document.addEventListener("change", (event) => {
-    const select = event.target.closest("[data-day-select]");
-    if (!select) return;
-    const form = select.form;
-    load(form.action.split("#")[0] + "?" + new URLSearchParams(new FormData(form)).toString());
+    const input = event.target.closest("[data-day-input]");
+    if (!input || !input.value) return;
+    const form = input.form;
+    load(form.action + "?" + new URLSearchParams(new FormData(form)).toString());
   });
 })();

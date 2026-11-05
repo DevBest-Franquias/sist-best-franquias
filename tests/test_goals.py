@@ -273,8 +273,13 @@ def test_daily_view(app, client, scenario):
         assert ana[date(2026, 11, 5)].calls == 60 and ana[date(2026, 11, 5)].hit
         assert (ana[date(2026, 11, 18)].remaining, ana[date(2026, 11, 18)].target) == (8, 30)
         assert ana[date(2026, 11, 18)].calls == 10 and ana[date(2026, 11, 18)].hit is False
-    page = client.get("/metas?mes=2026-11&dia=2026-11-05").get_data(as_text=True)
-    assert "Dia a dia" in page and 'value="2026-11-05" selected' in page and "Over meta" in page  # 60 de 18
+    page = client.get("/metas?visao=dia&dia=2026-11-05").get_data(as_text=True)
+    assert "Metas do dia" in page and 'value="2026-11-05"' in page and "Over meta" in page  # 60 de 18
+    assert "Ana SDR" in page and "Por SDR · 05/11/2026" in page
+    month = client.get("/metas?mes=2026-11").get_data(as_text=True)
+    assert "Dia a dia" in month and "visao=dia&amp;dia=2026-11-05" in month
+    weekend = client.get("/metas?visao=dia&dia=2026-11-07").get_data(as_text=True)
+    assert "não é dia útil" in weekend
 
 
 def test_meeting_credited_to_last_caller_when_owner_is_not_sdr(app, funnel, frozen):
@@ -294,6 +299,6 @@ def test_meeting_credited_to_last_caller_when_owner_is_not_sdr(app, funnel, froz
 
 
 def test_day_card_partial(app, client, scenario):
-    html = client.get("/metas/dia?mes=2026-11&dia=2026-11-05").get_data(as_text=True)
-    assert html.lstrip().startswith("{#") is False and 'data-day-card' in html and "<html" not in html
-    assert 'value="2026-11-05" selected' in html
+    html = client.get("/metas/dia?visao=dia&dia=2026-11-05").get_data(as_text=True)
+    assert 'data-day-card' in html and "<html" not in html
+    assert 'data-day="2026-11-05"' in html

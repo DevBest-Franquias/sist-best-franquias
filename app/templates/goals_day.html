@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% block title %}Metas do dia{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script><script src="{{ url_for('static', filename='goals.js') }}"></script>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="overline">Painel do gestor</span>
+    <h1>Metas do dia</h1>
+    <p class="muted">Quanto cada SDR precisava ligar no dia e quanto fez.</p>
+    {% include "_sync_status.html" %}
+  </div>
+  <div class="actions">
+    {% include "_goals_view_toggle.html" %}
+    <form method="get" action="{{ url_for('goals.index') }}" class="day-nav" data-day-form>
+      <input type="hidden" name="visao" value="dia">
+      <a class="icon-btn" href="{{ url_for('goals.index', visao='dia', dia=prev_day.isoformat()) }}" data-day-link data-day-prev aria-label="Dia útil anterior">{{ icon('chevron-left', 16) }}</a>
+      <input type="date" name="dia" value="{{ day.isoformat() }}" max="{{ panel.today.isoformat() }}" aria-label="Dia" data-day-input>
+      <a class="icon-btn" href="{{ url_for('goals.index', visao='dia', dia=next_day.isoformat()) if next_day else '#' }}" data-day-link data-day-next aria-label="Próximo dia útil" {{ 'hidden' if not next_day }}>{{ icon('chevron-right', 16) }}</a>
+      <noscript><button class="btn btn-sm" type="submit">Ver</button></noscript>
+    </form>
+  </div>
+</div>
+{% include "_goals_day.html" %}
+{% endblock %}

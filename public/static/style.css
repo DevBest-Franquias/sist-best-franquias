@@ -1131,3 +1131,12 @@ details.card > summary { cursor: pointer; }
 .motion main .dg-bar { transform-origin: bottom center; animation: grow-y 920ms cubic-bezier(.2, .7, .2, 1) both; }
 @media (max-width: 640px) { .dg-chart { height: 200px; gap: 3px; } .dg-value { font-size: 9px; } .dg-label small { display: none; } }
 [data-day-card].is-loading { opacity: .55; transition: opacity 200ms ease; pointer-events: none; }
+.view-toggle { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius-pill); background: var(--tint-1); }
+.view-toggle a { padding: 6px 16px; border-radius: var(--radius-pill); text-decoration: none; color: var(--text-body);
+  font-weight: var(--weight-semibold); font-size: var(--fs-body-s); }
+.view-toggle a.is-active { background: var(--btn-primary-bg); color: #fff; }
+.day-nav { display: inline-flex; align-items: center; gap: var(--space-1); margin: 0; }
+.day-nav input[type=date] { height: var(--control-h-s); }
+.day-nav [hidden] { display: none; }
+.stat span.over-badge { display: inline-flex; font-size: var(--fs-caption); font-weight: var(--weight-bold); font-stretch: normal;
+  letter-spacing: normal; line-height: 1.4; color: #4A3000; margin: var(--space-2) 0 0; }

@@ -1,0 +1,5 @@
+{# Alterna a tela Metas entre o mês e um dia #}
+<nav class="view-toggle" aria-label="Visão">
+  <a class="{{ 'is-active' if view == 'mes' }}" href="{{ url_for('goals.index', mes=(day or panel.month).strftime('%Y-%m')) }}">Mês</a>
+  <a class="{{ 'is-active' if view == 'dia' }}" href="{{ url_for('goals.index', visao='dia', dia=(day or panel.today).isoformat()) }}">Dia</a>
+</nav>
