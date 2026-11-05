@@ -8,6 +8,7 @@ from flask_login import current_user, login_required
 from .goals import (
     add_holidays,
     build_panel,
+    daily_view,
     goal_candidates,
     holiday_name,
     holidays,
@@ -44,6 +45,14 @@ def _shift(month: date, delta: int) -> date:
     return date(index // 12, index % 12 + 1, 1)
 
 
+def _chosen_day(days):
+    """Dia escolhido no card Dia a dia (padrão: o último dia útil até hoje)."""
+    if not days:
+        return None
+    wanted = request.args.get("dia", "")
+    return next((d for d in days if d.day.isoformat() == wanted), days[-1])
+
+
 def meetings_held(month: date) -> int:
     """Atividades do tipo "Reunião" concluídas no mês (reuniões realizadas)."""
     from .goals import month_end
@@ -71,6 +80,8 @@ def index():
         editing=current_user.is_admin and request.args.get("editar") == "1",
         all_holidays=sorted(holidays()) if current_user.is_admin else [],
         mix=channel_mix(),
+        days=(days := daily_view(panel)),
+        chosen_day=_chosen_day(days),
         month_holidays=[(d, holiday_name(d)) for d in sorted(holidays())
                         if panel.month <= d <= month_end(panel.month)],
         holiday_name=holiday_name,

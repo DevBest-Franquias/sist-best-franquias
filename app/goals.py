@@ -417,3 +417,90 @@ def goal_candidates() -> list[PipedriveUser]:
     ids -= hidden_owner_ids()
     return PipedriveUser.query.filter(PipedriveUser.id.in_(ids or [0])).order_by(PipedriveUser.name).all()
 
+
+
+# ------------------------------------------------------------- dia a dia
+
+@dataclass
+class DaySdr:
+    owner_id: int
+    name: str
+    calls: int = 0
+    target: int | None = None  # ligações que precisava fazer naquele dia
+    remaining: int = 0  # reuniões que faltavam no começo do dia
+
+    @property
+    def hit(self) -> bool | None:
+        return None if self.target is None else self.calls >= self.target
+
+    @property
+    def pct(self) -> float | None:
+        return 100.0 * self.calls / self.target if self.target else None
+
+
+@dataclass
+class DayRow:
+    day: date
+    sdrs: list = field(default_factory=list)
+
+    @property
+    def calls(self) -> int:
+        return sum(s.calls for s in self.sdrs)
+
+    @property
+    def target(self) -> int | None:
+        targets = [s.target for s in self.sdrs if s.target is not None]
+        return sum(targets) if targets else None
+
+    @property
+    def pct(self) -> float | None:
+        return 100.0 * self.calls / self.target if self.target else None
+
+
+def daily_view(panel: Panel) -> list[DayRow]:
+    """Cada dia útil do mês (até hoje): ligações feitas e a meta daquele dia por SDR.
+
+    A meta de cada dia é a conta reversa como estava no começo daquele dia: reuniões que ainda
+    faltavam ÷ dias úteis que restavam (contando ele) × ligações por reunião. A taxa de ligações
+    por reunião é a atual (90 dias até ontem).
+    """
+    if panel.is_future:
+        return []
+    month, last_day = panel.month, month_end(panel.month)
+    until = min(last_day, panel.today)
+    off = holidays()
+    owners = {s.owner_id: s for s in panel.sdrs}
+    begin, finish = brasilia_day_range_utc(month, until)
+    calls: dict[tuple[int, date], int] = {}
+    for owner, occurred in db.session.execute(
+            select(PipedriveActivity.owner_id, PipedriveActivity.occurred_at)
+            .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
+                   PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish,
+                   PipedriveActivity.owner_id.in_(list(owners) or [0]))):
+        key = (owner, (occurred + BRASILIA_OFFSET).date())
+        calls[key] = calls.get(key, 0) + 1
+    meetings_on: dict[int, list[date]] = {}
+    for when, owner in milestone_dates(panel.meeting_stage).values():
+        day = (when + BRASILIA_OFFSET).date()
+        if month <= day <= last_day and owner in owners:
+            meetings_on.setdefault(owner, []).append(day)
+
+    rows = []
+    day = month
+    while day <= until:
+        if is_workday(day, off):
+            left = workdays(day, last_day, off)
+            row = DayRow(day)
+            for owner, plan in owners.items():
+                item = DaySdr(owner, plan.name, calls=calls.get((owner, day), 0))
+                if plan.goal is not None:
+                    done_before = sum(1 for d in meetings_on.get(owner, []) if d < day)
+                    item.remaining = max(plan.goal - done_before, 0)
+                    if not item.remaining:
+                        item.target = 0
+                    elif left and plan.rate:
+                        item.target = math.ceil(item.remaining / left / plan.rate - 1e-9)
+                row.sdrs.append(item)
+            rows.append(row)
+        day += timedelta(days=1)
+    return rows

@@ -1063,3 +1063,16 @@ details.card > summary { cursor: pointer; }
   .table .col-optional { display: none; }
   .table .th-label { display: none; }  /* canal fica só com o ícone (nome no title) */
 }
+
+/* Metas: dia a dia */
+.day-goal-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--space-3); }
+.day-goal { display: grid; grid-template-columns: 52px minmax(0, 1fr) 90px; gap: var(--space-3); align-items: center;
+  padding: 4px var(--space-2); border-radius: var(--radius-s); text-decoration: none; color: var(--text-body); font-size: var(--fs-body-s); }
+.day-goal:hover, .day-goal.is-chosen { background: var(--tint-1); }
+.day-goal.is-chosen { font-weight: var(--weight-semibold); }
+.day-goal-track { height: 8px; background: var(--border-subtle); border-radius: var(--radius-pill); overflow: hidden; }
+.day-goal-fill { display: block; height: 100%; border-radius: inherit; background: var(--chart-missed); }
+.day-goal.is-hit .day-goal-fill { background: var(--gradient-brand-soft); }
+.day-goal.is-miss .day-goal-fill { background: var(--warning); }
+.day-goal-num { text-align: right; }
+.motion main .day-goal-fill { transform-origin: left center; animation: grow-x 1035ms cubic-bezier(.2, .7, .2, 1) both; animation-delay: 205ms; }

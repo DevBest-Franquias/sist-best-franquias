@@ -220,6 +220,58 @@
   <p class="hint">Percentual de cada etapa sobre a anterior. Decisor e reuniões são creditados ao dono do negócio quando ele mudou de etapa.</p>
 </div>
 
+{% if chosen_day %}
+<div class="card" id="dia">
+  <div class="card-head">
+    <h3>Dia a dia</h3>
+    <form method="get" action="{{ url_for('goals.index') }}#dia" class="inline-fix">
+      <input type="hidden" name="mes" value="{{ panel.month.strftime('%Y-%m') }}">
+      <select name="dia" onchange="this.form.submit()" aria-label="Dia">
+        {% for d in days|reverse %}<option value="{{ d.day.isoformat() }}" {{ 'selected' if d.day == chosen_day.day }}>{{ d.day|br_date }} · {{ ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'][d.day.weekday()] }}{{ ' (hoje)' if d.day == panel.today }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>SDR</th><th class="num" title="Reuniões que ainda faltavam no começo do dia">Faltavam</th><th class="num">Meta de ligações do dia</th><th class="num">Ligações feitas</th><th>Resultado</th></tr></thead>
+    <tbody>
+      {% for s in chosen_day.sdrs %}
+      <tr>
+        <td class="strong">{{ s.name }}</td>
+        <td class="num">{{ s.remaining|num if s.target is not none else '—' }}</td>
+        <td class="num">{{ s.target|num if s.target is not none else '—' }}</td>
+        <td class="num">{{ s.calls|num }}</td>
+        <td>{% if s.hit %}<span class="badge badge-success">Bateu{% if s.pct %} · {{ s.pct|pct }}{% endif %}</span>
+          {% elif s.hit is false %}<span class="badge badge-warning">{{ s.pct|pct }} da meta{% if chosen_day.day == panel.today %} até agora{% endif %}</span>
+          {% else %}<span class="muted">sem meta</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      <tr class="total-row">
+        <td class="strong">Time</td><td></td>
+        <td class="num">{{ chosen_day.target|num if chosen_day.target is not none else '—' }}</td>
+        <td class="num">{{ chosen_day.calls|num }}</td>
+        <td>{{ chosen_day.pct|pct if chosen_day.pct is not none else '' }}</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <h4 class="subhead">O mês, dia útil por dia útil</h4>
+  {% set top = (days|map(attribute='calls')|max) or 1 %}
+  <div class="day-goal-list">
+    {% for d in days %}
+    <a class="day-goal {{ 'is-chosen' if d.day == chosen_day.day }} {{ 'is-hit' if d.target is not none and d.calls >= d.target else ('is-miss' if d.target) }}"
+       href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), dia=d.day.isoformat()) }}#dia"
+       title="{{ d.day|br_date }}: {{ d.calls }} ligações{% if d.target is not none %} de {{ d.target }} da meta{% endif %}">
+      <span class="day-goal-date">{{ d.day.strftime('%d/%m') }}</span>
+      <span class="day-goal-track"><span class="day-goal-fill" style="width: {{ ([100.0 * d.calls / d.target, 100]|min if d.target else 100.0 * d.calls / top)|round(1) }}%"></span></span>
+      <span class="day-goal-num">{{ d.calls|num }}{% if d.target is not none %}<span class="muted"> / {{ d.target|num }}</span>{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+  <p class="hint">A meta de cada dia é a conta reversa como estava no começo daquele dia (reuniões que faltavam ÷ dias úteis que restavam × ligações por reunião, com a taxa atual). Por isso a meta de "hoje" muda de um dia para o outro: o que não foi feito ontem se espalha pelos dias que sobram. Clique num dia para ver por SDR.</p>
+</div>
+{% endif %}
+
 <div class="calls-grid">
   <div class="card" id="mix">
     <div class="card-head">

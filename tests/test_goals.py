@@ -261,3 +261,17 @@ def test_daily_sync_includes_deals(app, monkeypatch):
     response = app.test_client().get("/tarefas/pipedrive", headers={"Authorization": "Bearer cron"})
     assert response.status_code == 200 and json.loads(response.data)["deals"] == 1
     assert seen.count("/deals") == 1  # parou ao chegar nos negócios antigos
+
+
+def test_daily_view(app, client, scenario):
+    from app.goals import daily_view
+    with app.app_context():
+        days = {d.day: d for d in daily_view(build_panel(date(2026, 11, 1)))}
+        assert date(2026, 11, 7) not in days and date(2026, 11, 18) in days  # só dias úteis, até hoje
+        ana = {d: next(s for s in row.sdrs if s.owner_id == 7) for d, row in days.items()}
+        assert (ana[date(2026, 11, 5)].remaining, ana[date(2026, 11, 5)].target) == (10, 18)  # 10 em 17 dias úteis
+        assert ana[date(2026, 11, 5)].calls == 60 and ana[date(2026, 11, 5)].hit
+        assert (ana[date(2026, 11, 18)].remaining, ana[date(2026, 11, 18)].target) == (8, 30)
+        assert ana[date(2026, 11, 18)].calls == 10 and ana[date(2026, 11, 18)].hit is False
+    page = client.get("/metas?mes=2026-11&dia=2026-11-05").get_data(as_text=True)
+    assert "Dia a dia" in page and 'value="2026-11-05" selected' in page and "Bateu" in page
