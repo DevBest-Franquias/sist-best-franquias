@@ -1101,3 +1101,29 @@ details.card > summary { cursor: pointer; }
 .over-line { margin: var(--space-2) 0 0; font-size: var(--fs-body-s); color: var(--gold-text); }
 @media (prefers-reduced-motion: reduce) { .over-badge, .goal-track.is-over .goal-fill, .day-goal.is-over .day-goal-fill { animation: none; } }
 .goal-pct { white-space: nowrap; }
+.muted-row td { color: var(--text-muted); }
+
+/* Dia a dia em colunas verticais */
+.dg-chart { position: relative; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px;
+  height: 240px; padding-top: var(--space-5); margin-bottom: var(--space-3); }
+.dg-col { display: grid; grid-template-rows: auto 1fr auto; gap: 4px; align-items: end; justify-items: center;
+  text-decoration: none; color: var(--text-body); border-radius: var(--radius-s); padding: 2px 0 4px; min-width: 0; }
+.dg-col:hover, .dg-col.is-chosen { background: var(--tint-1); }
+.dg-col.is-chosen .dg-label { color: var(--text-brand); font-weight: var(--weight-bold); }
+.dg-value { font-size: 11px; font-weight: var(--weight-semibold); color: var(--text-strong); }
+.dg-track { position: relative; width: min(100%, 30px); height: 100%; display: flex; align-items: flex-end; }
+.dg-bar { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--chart-missed); }
+.dg-col.is-hit .dg-bar { background: var(--gradient-brand-soft); }
+.dg-col.is-miss .dg-bar { background: var(--warning); }
+.dg-col.is-over .dg-bar { background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 45%, var(--gold-3));
+  box-shadow: 0 0 12px var(--gold-glow); }
+.dg-target { position: absolute; left: -4px; right: -4px; height: 2px; margin-bottom: -1px; background: var(--text-strong);
+  border-radius: 1px; opacity: .75; }
+.dg-label { font-size: 11px; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.dg-label small { font-size: 9px; text-transform: uppercase; letter-spacing: .04em; }
+.dg-legend { margin-bottom: var(--space-3); }
+.dg-swatch-gold { background: linear-gradient(180deg, var(--gold-1), var(--gold-3)); }
+.dg-swatch-miss { background: var(--warning); }
+.dg-swatch-line { display: inline-block; width: 14px; height: 2px; background: var(--text-strong); opacity: .75; }
+.motion main .dg-bar { transform-origin: bottom center; animation: grow-y 920ms cubic-bezier(.2, .7, .2, 1) both; }
+@media (max-width: 640px) { .dg-chart { height: 200px; gap: 3px; } .dg-value { font-size: 9px; } .dg-label small { display: none; } }

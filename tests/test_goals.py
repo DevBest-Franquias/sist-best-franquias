@@ -275,3 +275,19 @@ def test_daily_view(app, client, scenario):
         assert ana[date(2026, 11, 18)].calls == 10 and ana[date(2026, 11, 18)].hit is False
     page = client.get("/metas?mes=2026-11&dia=2026-11-05").get_data(as_text=True)
     assert "Dia a dia" in page and 'value="2026-11-05" selected' in page and "Over meta" in page  # 60 de 18
+
+
+def test_meeting_credited_to_last_caller_when_owner_is_not_sdr(app, funnel, frozen):
+    with app.app_context():
+        db.session.add(PipedriveUser(id=50, name="Carlos Closer", role="closer"))
+        db.session.add(PipedriveDeal(id=90, pipeline_id=1, stage_id=5, owner_id=50, person_id=555, status="open"))
+        db.session.add(DealStageChange(deal_id=90, to_stage_id=5, owner_id=50, changed_at=datetime(2026, 11, 10, 15)))
+        db.session.add(PipedriveActivity(id=900, subject="Ligação atendida", type="call", owner_id=8, person_id=555,
+                                         done=True, channel="ligacao", result="atendida",
+                                         occurred_at=datetime(2026, 11, 10, 14)))
+        db.session.add(SalesGoal(owner_id=8, month=date(2026, 11, 1), meetings=5))
+        db.session.commit()
+        panel = build_panel(date(2026, 11, 1))
+        bruno = next(s for s in panel.sdrs if s.owner_id == 8)
+        assert bruno.done == 1  # a reunião do negócio do closer vai para quem ligou antes
+        assert not panel.others

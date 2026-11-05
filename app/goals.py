@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 
 from .models import (
+    PD_ROLES,
     AppSetting,
     DealStageChange,
     DealStatusChange,
@@ -199,6 +200,39 @@ def _milestone_dates(stage: PipedriveStage | None) -> dict[int, tuple[datetime, 
     return {deal_id: (when, owner or owners.get(deal_id)) for deal_id, (when, owner) in reached.items()}
 
 
+def credited_dates(stage: PipedriveStage | None) -> dict[int, tuple[datetime, int | None]]:
+    """Marcos creditados a SDRs: se quem era dono do negócio no momento não é SDR (closer, sem
+    prospecção, desligado ou sem dono — comum nos negócios que passaram para o funil dos closers),
+    o crédito vai para o SDR que fez a última ligação para a pessoa antes do marco."""
+    cache = request_cache("milestones")
+    key = ("credited", stage.id if stage else None)
+    if key in cache:
+        return cache[key]
+    reached = milestone_dates(stage)
+    hidden = hidden_owner_ids()
+    loose = {deal_id for deal_id, (_when, owner) in reached.items() if owner is None or owner in hidden}
+    result = dict(reached)
+    if loose:
+        person_of = dict(db.session.execute(select(PipedriveDeal.id, PipedriveDeal.person_id)
+                                            .where(PipedriveDeal.id.in_(list(loose)))).all())
+        people = {p for p in person_of.values() if p}
+        calls: dict[int, list] = {}
+        if people:
+            for person, owner, occurred in db.session.execute(
+                    select(PipedriveActivity.person_id, PipedriveActivity.owner_id, PipedriveActivity.occurred_at)
+                    .where(PipedriveActivity.person_id.in_(list(people)), PipedriveActivity.channel == "ligacao",
+                           PipedriveActivity.done.is_(True), PipedriveActivity.occurred_at.isnot(None))):
+                if owner and owner not in hidden:
+                    calls.setdefault(person, []).append((occurred, owner))
+        for deal_id in loose:
+            when = reached[deal_id][0]
+            before = [c for c in calls.get(person_of.get(deal_id), []) if c[0] <= when + timedelta(hours=1)]
+            if before:
+                result[deal_id] = (when, max(before)[1])
+    cache[key] = result
+    return result
+
+
 def count_by_owner(reached: dict, start: date, end: date) -> dict[int | None, int]:
     begin, finish = brasilia_day_range_utc(start, end)
     counts: dict = {}
@@ -298,6 +332,7 @@ class Panel:
     holidays: list
     has_deals: bool
     has_calls: bool
+    others: list = field(default_factory=list)
 
     @property
     def goal_total(self) -> int:
@@ -361,8 +396,8 @@ def build_panel(month: date) -> Panel:
 
     decisor_stage = milestone_stage("decisor")
     meeting_stage = milestone_stage("reuniao")
-    decisor_dates = milestone_dates(decisor_stage)
-    meeting_dates = milestone_dates(meeting_stage)
+    decisor_dates = credited_dates(decisor_stage)
+    meeting_dates = credited_dates(meeting_stage)
 
     # Taxas: últimos 90 dias até ontem (dia de hoje ainda incompleto)
     rate_end = today - timedelta(days=1)
@@ -411,6 +446,13 @@ def build_panel(month: date) -> Panel:
                 plan.expected_now = round(plan.calls_per_day * day_fraction(now))
         sdrs.append(plan)
     sdrs.sort(key=lambda s: (s.goal is None, s.name.lower()))
+    # Quem ficou com decisor/reuniões sem estar na lista (para o total do time bater e dar para conferir)
+    other_ids = ({o for o in decisors} | {o for o in meetings} | {o for o in month_meetings}) - owners
+    all_roles = dict(db.session.query(PipedriveUser.id, PipedriveUser.role))
+    others = sorted(({"name": names.get(o, "Sem dono") if o else "Sem dono",
+                      "role": PD_ROLES.get(all_roles.get(o), "") if o else "",
+                      "calls": calls.get(o, [0, 0])[0], "decisor": decisors.get(o, 0), "meetings": meetings.get(o, 0),
+                      "month": month_meetings.get(o, 0)} for o in other_ids), key=lambda r: -r["meetings"])
 
     return Panel(
         month=month, today=today, is_current=is_current, is_future=is_future,
@@ -420,6 +462,7 @@ def build_panel(month: date) -> Panel:
         holidays=sorted(d for d in off if month <= d <= last_day),
         has_deals=db.session.query(PipedriveDeal.id).first() is not None,
         has_calls=db.session.query(PipedriveActivity.id).first() is not None,
+        others=others,
     )
 
 
@@ -497,7 +540,7 @@ def daily_view(panel: Panel) -> list[DayRow]:
         key = (owner, (occurred + BRASILIA_OFFSET).date())
         calls[key] = calls.get(key, 0) + 1
     meetings_on: dict[int, list[date]] = {}
-    for when, owner in milestone_dates(panel.meeting_stage).values():
+    for when, owner in credited_dates(panel.meeting_stage).values():
         day = (when + BRASILIA_OFFSET).date()
         if month <= day <= last_day and owner in owners:
             meetings_on.setdefault(owner, []).append(day)

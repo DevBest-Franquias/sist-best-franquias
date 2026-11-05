@@ -1,5 +1,6 @@
 {% extends "layout.html" %}
 {% block title %}Metas{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script>{% endblock %}
 {% macro rate(part, whole) %}{% if whole %}{{ (100.0 * part / whole)|pct }}{% else %}—{% endif %}{% endmacro %}
 {% block content %}
 <div class="page-head">
@@ -205,6 +206,16 @@
         <td class="num">{{ (f.calls / f.meetings)|round|int|num if f.meetings else '—' }}</td>
       </tr>
       {% endfor %}
+      {% for o in panel.others %}
+      <tr class="muted-row" title="Não está na lista de SDRs{{ ' (' ~ o.role ~ ')' if o.role }}: confira o papel em Usuários → Pessoas do Pipedrive">
+        <td>{{ o.name }}{% if o.role %} <span class="badge badge-neutral">{{ o.role }}</span>{% endif %}</td>
+        <td class="num">{{ o.calls|num }}</td>
+        <td class="num">—</td>
+        <td class="num">{{ o.decisor|num }}</td>
+        <td class="num">{{ o.meetings|num }}</td>
+        <td class="num">—</td>
+      </tr>
+      {% endfor %}
       {% set t = panel.team %}
       <tr class="total-row">
         <td class="strong">Time</td>
@@ -217,7 +228,7 @@
     </tbody>
   </table>
   </div>
-  <p class="hint">Percentual de cada etapa sobre a anterior. Decisor e reuniões são creditados ao dono do negócio quando ele mudou de etapa.</p>
+  <p class="hint">Percentual de cada etapa sobre a anterior. Decisor e reuniões vão para o dono do negócio quando ele mudou de etapa; se esse dono não é SDR (ex.: o closer, depois que o negócio passou de funil), vão para o SDR que fez a última ligação para a pessoa antes.{% if panel.others %} As linhas em cinza são de quem não está na lista de SDRs.{% endif %}</p>
 </div>
 
 {% if chosen_day %}
@@ -256,19 +267,32 @@
     </tbody>
   </table>
   </div>
-  <h4 class="subhead">O mês, dia útil por dia útil</h4>
-  {% set top = (days|map(attribute='calls')|max) or 1 %}
-  <div class="day-goal-list">
+  <h4 class="subhead">O mês, dia útil por dia útil <span class="muted">· ligações do time</span></h4>
+  {% set tops = [] %}{% for d in days %}{% set _ = tops.append([d.calls, d.target or 0]|max) %}{% endfor %}
+  {% set top = (tops|max) or 1 %}
+  <div class="dg-chart" style="--cols: {{ days|length }}">
+    <span class="axis-max">{{ top|num }}</span>
     {% for d in days %}
-    <a class="day-goal {{ 'is-chosen' if d.day == chosen_day.day }} {{ ('is-over' if d.calls > d.target else 'is-hit') if d.target is not none and d.calls >= d.target and d.target > 0 else ('is-miss' if d.target) }}"
+    {% set state = ('is-over' if d.calls > d.target else 'is-hit') if d.target is not none and d.target > 0 and d.calls >= d.target else ('is-miss' if d.target else '') %}
+    <a class="dg-col {{ state }} {{ 'is-chosen' if d.day == chosen_day.day }}"
        href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), dia=d.day.isoformat()) }}#dia"
-       title="{{ d.day|br_date }}: {{ d.calls }} ligações{% if d.target is not none %} de {{ d.target }} da meta{% endif %}">
-      <span class="day-goal-date">{{ d.day.strftime('%d/%m') }}</span>
-      <span class="day-goal-track"><span class="day-goal-fill" style="width: {{ ([100.0 * d.calls / d.target, 100]|min if d.target else 100.0 * d.calls / top)|round(1) }}%"></span></span>
-      <span class="day-goal-num">{{ d.calls|num }}{% if d.target is not none %}<span class="muted"> / {{ d.target|num }}</span>{% endif %}</span>
+       data-tip="{{ d.day|br_date }}: {{ d.calls|num }} ligações{% if d.target is not none %} de {{ d.target|num }} da meta ({{ d.pct|pct if d.pct is not none else '—' }}){% endif %}">
+      <span class="dg-value">{{ d.calls|num }}</span>
+      <span class="dg-track">
+        <span class="dg-bar" style="height: {{ (100.0 * d.calls / top)|round(1) }}%"></span>
+        {% if d.target %}<span class="dg-target" style="bottom: {{ (100.0 * d.target / top)|round(1) }}%" title="Meta do dia: {{ d.target }}"></span>{% endif %}
+      </span>
+      <span class="dg-label">{{ d.day.strftime('%d') }}<small>{{ ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'][d.day.weekday()] }}</small></span>
     </a>
     {% endfor %}
   </div>
+  <span class="chart-legend dg-legend">
+    <span><i class="swatch swatch-answered"></i>Bateu</span>
+    <span><i class="swatch dg-swatch-gold"></i>Passou da meta</span>
+    <span><i class="swatch dg-swatch-miss"></i>Abaixo da meta</span>
+    <span><i class="dg-swatch-line"></i>Meta do dia</span>
+  </span>
+  <div class="chart-tooltip" role="tooltip" hidden></div>
   <p class="hint">A meta de cada dia é a conta reversa como estava no começo daquele dia (reuniões que faltavam ÷ dias úteis que restavam × ligações por reunião, com a taxa atual). Por isso a meta de "hoje" muda de um dia para o outro: o que não foi feito ontem se espalha pelos dias que sobram. Clique num dia para ver por SDR.</p>
 </div>
 {% endif %}
