@@ -1115,10 +1115,13 @@ details.card > summary { cursor: pointer; }
 .dg-bar { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--chart-missed); }
 .dg-col.is-hit .dg-bar { background: var(--gradient-brand-soft); }
 .dg-col.is-miss .dg-bar { background: var(--warning); }
-.dg-col.is-over .dg-bar { background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 45%, var(--gold-3));
-  box-shadow: 0 0 12px var(--gold-glow); }
+/* acima do limiar (a meta do dia) a coluna continua em dourado */
+.dg-col.is-over .dg-bar { background: var(--gradient-brand-soft); border-radius: 0; }
+.dg-over { position: absolute; left: 0; right: 0; border-radius: 4px 4px 0 0; box-shadow: 0 0 12px var(--gold-glow);
+  background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 45%, var(--gold-3)); }
+.motion main .dg-over { transform-origin: bottom center; animation: grow-y 700ms cubic-bezier(.2, .7, .2, 1) both; animation-delay: 900ms; }
 .dg-target { position: absolute; left: -4px; right: -4px; height: 2px; margin-bottom: -1px; background: var(--text-strong);
-  border-radius: 1px; opacity: .75; }
+  border-radius: 1px; opacity: .75; z-index: 1; }
 .dg-label { font-size: 11px; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .dg-label small { font-size: 9px; text-transform: uppercase; letter-spacing: .04em; }
 .dg-legend { margin-bottom: var(--space-3); }

@@ -279,7 +279,9 @@
        data-tip="{{ d.day|br_date }}: {{ d.calls|num }} ligações{% if d.target is not none %} de {{ d.target|num }} da meta ({{ d.pct|pct if d.pct is not none else '—' }}){% endif %}">
       <span class="dg-value">{{ d.calls|num }}</span>
       <span class="dg-track">
-        <span class="dg-bar" style="height: {{ (100.0 * d.calls / top)|round(1) }}%"></span>
+        {% set base = [d.calls, d.target]|min if d.target else d.calls %}
+        <span class="dg-bar" style="height: {{ (100.0 * base / top)|round(1) }}%"></span>
+        {% if d.target and d.calls > d.target %}<span class="dg-over" style="bottom: {{ (100.0 * d.target / top)|round(1) }}%; height: {{ (100.0 * (d.calls - d.target) / top)|round(1) }}%" title="{{ d.calls - d.target }} acima da meta"></span>{% endif %}
         {% if d.target %}<span class="dg-target" style="bottom: {{ (100.0 * d.target / top)|round(1) }}%" title="Meta do dia: {{ d.target }}"></span>{% endif %}
       </span>
       <span class="dg-label">{{ d.day.strftime('%d') }}<small>{{ ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'][d.day.weekday()] }}</small></span>
@@ -288,7 +290,7 @@
   </div>
   <span class="chart-legend dg-legend">
     <span><i class="swatch swatch-answered"></i>Bateu</span>
-    <span><i class="swatch dg-swatch-gold"></i>Passou da meta</span>
+    <span><i class="swatch dg-swatch-gold"></i>Acima da meta</span>
     <span><i class="swatch dg-swatch-miss"></i>Abaixo da meta</span>
     <span><i class="dg-swatch-line"></i>Meta do dia</span>
   </span>
