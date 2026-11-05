@@ -4,9 +4,10 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from .models import PipedriveActivity, PipedriveUser, db
+from .normalize import BRASILIA_OFFSET
 from .pipedrive import brasilia_day_range_utc, to_brasilia
 
 NO_REASON = "Sem motivo no título"
@@ -21,6 +22,7 @@ class SdrRow:
     talk_seconds: int = 0
     days: set = field(default_factory=set)
     last_call: object = None
+    overall_avg: float | None = None  # média geral: ligações ÷ dias em que ligou, em todo o histórico
 
     @property
     def rate(self) -> float:
@@ -80,6 +82,25 @@ def owner_names() -> dict[int, str]:
     return {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
 
 
+def overall_daily_average(owner_ids) -> dict:
+    """Média geral de ligações por dia de cada SDR (todo o histórico, só os dias em que ligou).
+    Não depende do período filtrado na tela."""
+    owner_ids = [o for o in owner_ids if o is not None]
+    if not owner_ids:
+        return {}
+    hours = int(BRASILIA_OFFSET.total_seconds() // 3600)  # dia no horário de Brasília
+    if db.engine.dialect.name == "sqlite":
+        day = func.date(PipedriveActivity.occurred_at, f"{hours} hours")
+    else:
+        day = func.date(PipedriveActivity.occurred_at + BRASILIA_OFFSET)
+    rows = db.session.execute(
+        select(PipedriveActivity.owner_id, func.count(), func.count(func.distinct(day)))
+        .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
+               PipedriveActivity.occurred_at.isnot(None), PipedriveActivity.owner_id.in_(owner_ids))
+        .group_by(PipedriveActivity.owner_id))
+    return {owner: total / days for owner, total, days in rows if days}
+
+
 def call_stats(start: date, end: date, owner_ids=None) -> CallStats:
     stats = CallStats(start=start, end=end)
     names = owner_names()
@@ -119,6 +140,9 @@ def call_stats(start: date, end: date, owner_ids=None) -> CallStats:
 
     stats.people = len(people)
     stats.by_sdr = sorted(sdrs.values(), key=lambda s: (-s.total, s.name))
+    averages = overall_daily_average(list(sdrs))
+    for sdr in stats.by_sdr:
+        sdr.overall_avg = averages.get(sdr.owner_id)
     day = start
     while day <= end:
         stats.by_day.append((day, *days.get(day, (0, 0, 0))))

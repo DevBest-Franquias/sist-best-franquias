@@ -1140,3 +1140,4 @@ details.card > summary { cursor: pointer; }
 .day-nav [hidden] { display: none; }
 .stat span.over-badge { display: inline-flex; font-size: var(--fs-caption); font-weight: var(--weight-bold); font-stretch: normal;
   letter-spacing: normal; line-height: 1.4; color: #4A3000; margin: var(--space-2) 0 0; }
+.estimate-note { display: block; font-size: var(--fs-caption); color: var(--text-muted); margin-top: 2px; }

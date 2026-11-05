@@ -57,6 +57,10 @@
       <input name="cobertura" inputmode="decimal" value="{{ ('%g'|format(stats.coverage_target))|replace('.', ',') }}">
       <span class="field-hint muted">Quantas vezes a meta o funil aberto precisa ter (o livro sugere 3).</span>
     </label>
+    <label>Valor padrão por negócio
+      <input name="valor_padrao" inputmode="decimal" value="{{ '%d'|format(stats.default_value) }}">
+      <span class="field-hint muted">Negócio sem valor no Pipedrive conta com este valor nas contas (o Pipedrive não é alterado).</span>
+    </label>
     <label>Parado depois de (dias)
       <input name="dias" type="number" min="1" max="365" value="{{ stats.stale_limit }}">
       <span class="field-hint muted">Negócio sem mudar de etapa por mais tempo que isso aparece como parado.</span>
@@ -72,7 +76,7 @@
 
 {% set week = stats.current_week %}
 <div class="stats">
-  <div class="stat stat-brand"><span>{{ stats.open_count|num }}</span>negócios abertos{% if stats.has_values %} · {{ stats.open_value|money }}{% endif %}</div>
+  <div class="stat stat-brand"><span>{{ stats.open_count|num }}</span>negócios abertos{% if stats.has_values %} · {{ stats.open_value|money }}{% endif %}{% if stats.estimated %}<small class="estimate-note" title="{{ stats.estimated }} negócio(s) sem valor no Pipedrive contados por {{ stats.default_value|money }}">{{ stats.estimated|num }} com valor estimado</small>{% endif %}</div>
   <div class="stat {{ 'stat-ok' if stats.coverage_ok else ('stat-warn' if stats.coverage_ok is false) }}">
     <span>{{ stats.coverage|times }}</span>
     {% if stats.goal %}cobertura da meta de {{ (stats.goal|int|num ~ ' negócios') if stats.goal_kind == 'volume' else stats.goal|money }} (mínimo {{ stats.coverage_target|times }}){% else %}cobertura · sem meta {{ 'de volume' if stats.goal_kind == 'volume' else 'de receita' }}{% endif %}
@@ -221,7 +225,7 @@
         <td class="strong">{{ item.deal.title or ('Negócio ' ~ item.deal.id) }}</td>
         <td>{{ item.stage_name }}</td>
         <td>{{ item.owner }}</td>
-        {% if stats.has_values %}<td class="num">{{ item.deal.value|money(item.deal.currency) if item.deal.value else '—' }}</td>{% endif %}
+        {% if stats.has_values %}<td class="num">{% if item.deal.value %}{{ item.deal.value|money(item.deal.currency) }}{% else %}<span class="muted" title="Sem valor no Pipedrive: valor padrão">≈ {{ stats.default_value|money }}</span>{% endif %}</td>{% endif %}
         <td class="num">{{ item.days|num }}</td>
       </tr>
       {% endfor %}

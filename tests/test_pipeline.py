@@ -70,7 +70,7 @@ def test_number_parsing():
 def test_pipeline_stats(app, sales):
     with app.app_context():
         stats = pipeline_stats(db.session.get(PipedrivePipeline, 2))
-        assert stats.open_count == 3 and stats.open_value == 150000 and stats.has_values
+        assert stats.open_count == 3 and stats.open_value == 169000 and stats.estimated == 1  # sem valor: R$ 19 mil
         assert [(r.stage.name, r.count, r.stale) for r in stats.stages] == [
             ("Reunião realizada", 2, 1), ("Proposta", 1, 0)]
         assert [(s.deal.id, s.days) for s in stats.stale] == [(1, 30)]
@@ -102,9 +102,9 @@ def test_page_settings_and_export(app, client, user_client, sales):
         assert revenue_goal(2, date(2026, 11, 1)) == 100000
         assert AppSetting.get("pipeline.padrao") == "2"
         stats = pipeline_stats(db.session.get(PipedrivePipeline, 2))
-        assert stats.coverage == 1.5 and stats.coverage_ok is False and stats.stale_total == 0
+        assert stats.coverage == 1.69 and stats.coverage_ok is False and stats.stale_total == 0
     page = client.get("/pipeline").get_data(as_text=True)
-    assert "1,5x" in page and "abaixo do mínimo de 2,5x" in page and "R$ 100.000" in page
+    assert "1,7x" in page and "abaixo do mínimo de 2,5x" in page and "R$ 100.000" in page
     bad = client.post("/pipeline/salvar", data={"funil": "2", "meta": "muito"}, follow_redirects=True)
     assert "Confira os números" in bad.get_data(as_text=True)
 
@@ -148,4 +148,16 @@ def test_goal_by_volume(app, client, sales):
     client.post("/pipeline/salvar", data={"funil": "2", "tipo_meta": "valor", "meta": "100 mil", "cobertura": "3",
                                           "dias": "14"})
     with app.app_context():
-        assert pipeline_stats(db.session.get(PipedrivePipeline, 2)).coverage == 1.5  # 150 mil / 100 mil
+        assert pipeline_stats(db.session.get(PipedrivePipeline, 2)).coverage == 1.69  # 169 mil / 100 mil
+
+
+def test_default_deal_value(app, client, sales):
+    client.post("/pipeline/salvar", data={"funil": "2", "tipo_meta": "valor", "meta": "", "cobertura": "3",
+                                          "dias": "14", "valor_padrao": "25 mil"})
+    with app.app_context():
+        stats = pipeline_stats(db.session.get(PipedrivePipeline, 2))
+        assert stats.default_value == 25000 and stats.open_value == 175000
+    page = client.get("/pipeline?funil=2").get_data(as_text=True)
+    assert "1 com valor estimado" in page
+    csv = client.get("/pipeline/exportar.csv?funil=2").get_data(as_text=True)
+    assert "Valor considerado" in csv and "25000,00" in csv

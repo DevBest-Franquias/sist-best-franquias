@@ -63,6 +63,22 @@ def revenue_goal(pipeline_id: int, month: date) -> float | None:
         return None
 
 
+DEFAULT_DEAL_VALUE = 19000.0  # todo contato tem potencial de fechar pelo menos isso (cenário conservador)
+
+
+def default_deal_value() -> float:
+    """Valor usado nas contas para negócio sem valor no Pipedrive (o Pipedrive não é alterado)."""
+    try:
+        return max(0.0, float(AppSetting.get("pipeline.valor_padrao", DEFAULT_DEAL_VALUE)))
+    except ValueError:
+        return DEFAULT_DEAL_VALUE
+
+
+def deal_value(deal, fallback: float | None = None) -> float:
+    fallback = default_deal_value() if fallback is None else fallback
+    return deal.value if deal.value else fallback
+
+
 GOAL_KINDS = {"volume": "Volume (quantidade de negócios)", "valor": "Valor (R$)"}
 
 
@@ -155,6 +171,8 @@ class PipelineStats:
     won_value_90: float = 0.0
     reasons: list = field(default_factory=list)
     has_values: bool = False
+    estimated: int = 0  # negócios abertos sem valor no Pipedrive (contados pelo valor padrão)
+    default_value: float = DEFAULT_DEAL_VALUE
 
     @property
     def coverage(self) -> float | None:
@@ -221,6 +239,7 @@ def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None) -> Pi
     stats = PipelineStats(pipeline=pipeline, today=today, stale_limit=stale_days(),
                           goal=revenue_goal(pipeline.id, month), goal_kind=goal_kind(pipeline.id),
                           coverage_target=coverage_target())
+    fallback = stats.default_value = default_deal_value()
     stages = PipedriveStage.query.filter_by(pipeline_id=pipeline.id).order_by(PipedriveStage.order_nr).all()
     rows = {s.id: StageRow(s) for s in stages}
     names = {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
@@ -264,7 +283,7 @@ def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None) -> Pi
                 week.won += 1
             if recent:
                 stats.won_90 += 1
-                stats.won_value_90 += deal.value or 0
+                stats.won_value_90 += deal_value(deal, fallback)
         else:
             if week:
                 week.lost += 1
@@ -281,7 +300,7 @@ def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None) -> Pi
     for deal in deals.values():
         if deal.pipeline_id != pipeline.id:
             continue
-        if deal.value:
+        if deal.value or fallback:
             stats.has_values = True
         if deal.id not in entered_deals and (week := week_of(_local_date(deal.add_time))):
             week.entered += 1
@@ -290,14 +309,16 @@ def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None) -> Pi
             count_exit(deal, deal.status, deal.won_time if deal.status == "won" else deal.lost_time)
         elif deal.status == "open":
             stats.open_count += 1
-            stats.open_value += deal.value or 0
+            stats.open_value += deal_value(deal, fallback)
+            if not deal.value:
+                stats.estimated += 1
             since = _local_date(deal.stage_change_time or deal.add_time)
             days = (today - since).days if since else 0
             row = rows.get(deal.stage_id)
             if row is None:  # etapa ainda desconhecida (importe os funis de novo)
                 continue
             row.count += 1
-            row.value += deal.value or 0
+            row.value += deal_value(deal, fallback)
             row.days_total += days
             if days > stats.stale_limit:
                 row.stale += 1
@@ -433,7 +454,7 @@ def handoff_stats(closer: PipedrivePipeline, days: int = RATE_DAYS) -> Handoff |
         target.arrived += 1
         if deal.status == "won":
             target.won += 1
-            target.won_value += deal.value or 0
+            target.won_value += deal_value(deal)
         elif deal.status == "lost":
             target.lost += 1
         else:

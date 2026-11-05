@@ -46,3 +46,16 @@ def test_integration_sdr_day(app, client):
     seed(app)
     page = client.get("/integracao?dia=2026-11-03").get_data(as_text=True)
     assert "03/11/2026 por SDR" in page and "periodo=dia&amp;dia=2026-11-03&amp;sdr=8" in page
+
+
+def test_daily_average_is_overall(app, client):
+    seed(app)  # Ana (7): 1 ligação em 02/11 e 1 em 03/11; Bruno (8): 1 em 03/11
+    hook = app.test_client()
+    post(hook, v1_activity(4, subject="Ligação atendida", due_date="2026-11-03", due_time="16:00"))
+    post(hook, v1_activity(5, subject="Ligação atendida", due_date="2026-11-03", due_time="17:00"))
+    from app.call_metrics import overall_daily_average
+    with app.app_context():
+        assert overall_daily_average([7, 8]) == {7: 2.0, 8: 1.0}  # Ana: 4 ligações em 2 dias
+    page = client.get("/ligacoes?periodo=dia&dia=2026-11-02").get_data(as_text=True)
+    row = page.split("Ana SDR</a></td>")[1].split("</tr>")[0]
+    assert '<td class="num">1</td>' in row and '<td class="num">2</td>' in row  # 1 no dia, média geral 2

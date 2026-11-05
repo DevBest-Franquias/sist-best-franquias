@@ -13,6 +13,8 @@ from .pipedrive import to_brasilia
 from .pipeline import (
     GOAL_KINDS,
     choose_pipeline,
+    deal_value,
+    default_deal_value,
     closer_pipeline,
     handoff_stats,
     open_deals,
@@ -70,6 +72,7 @@ def save():
         goal = _number(request.form.get("meta", ""))
         target = _number(request.form.get("cobertura", "")) or 3
         days = int(request.form.get("dias", "") or 14)
+        default_value = _number(request.form.get("valor_padrao", ""))
     except ValueError:
         flash("Confira os números: meta (negócios ou reais), cobertura (ex.: 3) e dias inteiros.", "error")
         return redirect(url_for("pipeline.index", funil=pipeline.id, editar=1))
@@ -84,6 +87,8 @@ def save():
     AppSetting.put(revenue_goal_key(pipeline.id, month), goal)
     AppSetting.put("pipeline.cobertura_alvo", target)
     AppSetting.put("pipeline.dias_parado", days)
+    if default_value is not None and default_value >= 0:
+        AppSetting.put("pipeline.valor_padrao", default_value)
     if request.form.get("padrao") == "1":
         AppSetting.put("pipeline.padrao", pipeline.id)
     db.session.commit()
@@ -99,12 +104,14 @@ def export():
     today = today_br()
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";")
-    writer.writerow(["ID negócio", "Título", "Etapa", "Dono", "Valor", "Moeda", "Criado em",
-                     "Na etapa desde", "Dias na etapa"])
+    fallback = default_deal_value()
+    writer.writerow(["ID negócio", "Título", "Etapa", "Dono", "Valor no Pipedrive", "Valor considerado", "Moeda",
+                     "Criado em", "Na etapa desde", "Dias na etapa"])
     for deal in open_deals(pipeline):
         since = to_brasilia(deal.stage_change_time or deal.add_time)
         writer.writerow([deal.id, deal.title, stages.get(deal.stage_id, ""), names.get(deal.owner_id, ""),
-                         f"{deal.value:.2f}".replace(".", ",") if deal.value is not None else "", deal.currency or "",
+                         f"{deal.value:.2f}".replace(".", ",") if deal.value is not None else "",
+                         f"{deal_value(deal, fallback):.2f}".replace(".", ","), deal.currency or "BRL",
                          to_brasilia(deal.add_time).strftime("%d/%m/%Y") if deal.add_time else "",
                          since.strftime("%d/%m/%Y") if since else "",
                          (today - since.date()).days if since else ""])

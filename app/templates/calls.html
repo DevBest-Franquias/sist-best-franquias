@@ -133,13 +133,13 @@
   <h3>Por SDR</h3>
   <div class="table-wrap">
   <table class="table">
-    <thead><tr><th>SDR</th><th class="num">Ligações</th><th class="num">Média por dia</th><th class="num">Atendidas</th><th>Taxa de atendimento</th><th class="num">Tempo falado</th><th>Última ligação</th></tr></thead>
+    <thead><tr><th>SDR</th><th class="num">Ligações</th><th class="num" title="Média geral do SDR: ligações ÷ dias em que ligou, em todo o histórico (não muda com o filtro)">Média por dia (geral)</th><th class="num">Atendidas</th><th>Taxa de atendimento</th><th class="num">Tempo falado</th><th>Última ligação</th></tr></thead>
     <tbody>
       {% for s in stats.by_sdr %}
       <tr>
         <td class="strong"><a href="{{ url_for('calls.history', periodo=period, dia=request.args.get('dia'), de=request.args.get('de'), ate=request.args.get('ate'), sdr=s.owner_id) }}" title="Ver o histórico de ligações de {{ s.name }}">{{ s.name }}</a></td>
         <td class="num">{{ s.total|num }}</td>
-        <td class="num">{{ '%.0f'|format(s.per_day) }}</td>
+        <td class="num">{{ '%.0f'|format(s.overall_avg) if s.overall_avg is not none else '—' }}</td>
         <td class="num">{{ s.answered|num }}</td>
         <td><span class="meter-row"><span class="meter"><span style="width: {{ s.rate|round(1) }}%"></span></span>{{ s.rate|pct }}</span></td>
         <td class="num">{{ s.talk_seconds|duration }}</td>
