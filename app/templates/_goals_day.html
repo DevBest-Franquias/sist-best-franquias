@@ -9,6 +9,7 @@
   <div class="stat stat-brand"><span>{{ row.calls|num }}{% if row.target is not none %}<small> / {{ row.target|num }}</small>{% endif %}</span>ligações do time{% if row.pct is not none %} · {{ row.pct|pct }} da meta do dia{% endif %}{% if over %} <span class="over-badge">+{{ (row.calls - row.target)|num }} acima</span>{% endif %}</div>
   <div class="stat"><span>{{ row.answered|num }}</span>atendidas{% if row.calls %} · {{ (100.0 * row.answered / row.calls)|pct }}{% endif %}</div>
   <div class="stat"><span>{{ row.meetings|num }}</span>reuniões marcadas no dia</div>
+  <div class="stat"><span>{{ row.messages|num }}</span>mensagens de WhatsApp</div>
   <div class="stat"><span>{{ row.sdrs|selectattr('hit')|list|length }}<small> / {{ row.sdrs|selectattr('target', 'ne', none)|list|length }}</small></span>SDRs bateram a meta do dia</div>
 </div>
 
@@ -26,6 +27,7 @@
       <th class="num">Feitas</th>
       <th class="goal-col">Andamento</th>
       <th class="num">Atendidas</th>
+      <th class="num" title="Mensagens de WhatsApp no dia">WhatsApp</th>
       <th class="num">Reuniões</th>
       <th>Resultado</th>
     </tr></thead>
@@ -43,6 +45,7 @@
             <span class="goal-pct">{{ s.pct|pct }}</span>
           </div>{% else %}<span class="muted">—</span>{% endif %}</td>
         <td class="num">{{ s.answered|num }}</td>
+        <td class="num">{{ s.messages|num }}</td>
         <td class="num">{{ s.meetings|num }}</td>
         <td>{% if is_over %}<span class="over-badge">Over meta · +{{ (s.calls - s.target)|num }}</span>
           {% elif s.hit %}<span class="badge badge-success">Bateu</span>

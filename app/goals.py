@@ -287,6 +287,7 @@ class SdrPlan:
     today_calls: int = 0
     expected_now: int | None = None
     month_calls: int = 0
+    month_messages: int = 0  # mensagens de WhatsApp no mês
 
     @property
     def progress(self) -> float | None:
@@ -350,6 +351,10 @@ class Panel:
     def calls_per_day_total(self) -> int | None:
         values = [s.calls_per_day for s in self.sdrs if s.calls_per_day is not None]
         return sum(values) if values else None
+
+    @property
+    def messages_total(self) -> int:
+        return sum(s.month_messages for s in self.sdrs)
 
     @property
     def today_calls_total(self) -> int:
@@ -445,6 +450,13 @@ def build_panel(month: date) -> Panel:
             if is_current and plan.calls_per_day is not None and is_workday(today, off):
                 plan.expected_now = round(plan.calls_per_day * day_fraction(now))
         sdrs.append(plan)
+    if not is_future:
+        from .message_metrics import messages_by_owner_day
+        month_messages: dict = {}
+        for (owner, _day), count in messages_by_owner_day(month, min(last_day, today)).items():
+            month_messages[owner] = month_messages.get(owner, 0) + count
+        for plan in sdrs:
+            plan.month_messages = month_messages.get(plan.owner_id, 0)
     sdrs.sort(key=lambda s: (s.goal is None, s.name.lower()))
     # Quem ficou com decisor/reuniões sem estar na lista (para o total do time bater e dar para conferir)
     other_ids = ({o for o in decisors} | {o for o in meetings} | {o for o in month_meetings}) - owners
@@ -490,6 +502,7 @@ class DaySdr:
     remaining: int = 0  # reuniões que faltavam no começo do dia
     answered: int = 0
     meetings: int = 0  # reuniões marcadas naquele dia
+    messages: int = 0  # mensagens de WhatsApp naquele dia
 
     @property
     def hit(self) -> bool | None:
@@ -523,6 +536,10 @@ class DayRow:
         return sum(s.meetings for s in self.sdrs)
 
     @property
+    def messages(self) -> int:
+        return sum(s.messages for s in self.sdrs)
+
+    @property
     def pct(self) -> float | None:
         return 100.0 * self.calls / self.target if self.target else None
 
@@ -552,6 +569,8 @@ def daily_view(panel: Panel) -> list[DayRow]:
         calls[key] = calls.get(key, 0) + 1
         if result == "atendida":
             answered[key] = answered.get(key, 0) + 1
+    from .message_metrics import messages_by_owner_day
+    messages = messages_by_owner_day(month, until, list(owners))
     meetings_on: dict[int, list[date]] = {}
     for when, owner in credited_dates(panel.meeting_stage).values():
         day = (when + BRASILIA_OFFSET).date()
@@ -566,6 +585,7 @@ def daily_view(panel: Panel) -> list[DayRow]:
             row = DayRow(day)
             for owner, plan in owners.items():
                 item = DaySdr(owner, plan.name, calls=calls.get((owner, day), 0),
+                              messages=messages.get((owner, day), 0),
                               answered=answered.get((owner, day), 0),
                               meetings=sum(1 for d in meetings_on.get(owner, []) if d == day))
                 if plan.goal is not None:

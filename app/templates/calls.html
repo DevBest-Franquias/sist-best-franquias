@@ -9,6 +9,7 @@
     {% include "_sync_status.html" %}
   </div>
   <div class="actions">
+    {% include "_activity_tabs.html" %}
     <a class="btn" href="{{ url_for('calls.history', **request.args.to_dict(flat=False)) }}">{{ icon('phone', 16) }}Histórico</a>
     <a class="btn" href="{{ url_for('calls.export', **request.args.to_dict(flat=False)) }}">{{ icon('download', 16) }}Exportar CSV</a>
   </div>

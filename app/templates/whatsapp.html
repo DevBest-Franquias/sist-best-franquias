@@ -1,0 +1,89 @@
+{% extends "layout.html" %}
+{% block title %}WhatsApp{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="overline">Espelho do Pipedrive</span>
+    <h1>WhatsApp</h1>
+    <p class="muted">{{ start|br_date }}{% if end != start %} a {{ end|br_date }}{% endif %} · mensagens registradas no Pipedrive (tipo WhatsApp) e os "WhatsApp feito" da Fila.</p>
+    {% include "_sync_status.html" %}
+  </div>
+  <div class="actions">
+    {% include "_activity_tabs.html" %}
+    <a class="btn" href="{{ url_for('calls.whatsapp_export', **request.args.to_dict(flat=False)) }}">{{ icon('download', 16) }}Exportar CSV</a>
+  </div>
+</div>
+
+{% include "_calls_filters.html" %}
+
+{% if not stats.total and not stats.by_sdr %}
+<div class="card empty">
+  {{ icon('message-circle', 40) }}
+  <h2>Nenhuma mensagem de WhatsApp no período</h2>
+  <p>Contam as atividades concluídas do Pipedrive cujo tipo está marcado como WhatsApp (Integração → Tipos de atividade) e os registros "WhatsApp feito" da Fila.</p>
+  {% if current_user.is_admin %}<a class="btn btn-primary" href="{{ url_for('integration_admin.index') }}#tipos">{{ icon('plug', 16) }}Conferir os tipos</a>{% endif %}
+</div>
+{% else %}
+<div class="stats calls-stats">
+  <div class="stat stat-brand"><span>{{ stats.total|num }}</span>mensagens</div>
+  <div class="stat"><span>{{ stats.people|num }}</span>pessoas alcançadas</div>
+  <div class="stat"><span>{{ stats.by_sdr|length|num }}</span>SDR(s) mandando</div>
+  {% set best = stats.best_hour %}
+  <div class="stat"><span>{{ ('%02dh'|format(best[0])) if best else '—' }}</span>horário com mais mensagens</div>
+  {% if stats.manual %}<div class="stat"><span>{{ stats.manual|num }}</span>registradas na Fila</div>{% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>Mensagens por dia</h3></div>
+  {% set top = stats.max_day or 1 %}
+  <div class="day-chart" style="--days: {{ stats.by_day|length }}">
+    <span class="axis-max">{{ top|num }}</span>
+    {% for day, n in stats.by_day %}
+    <div class="day-col" data-tip="{{ day|br_date }}: {{ n|num }} mensagem(ns)">
+      <div class="day-bar" style="height: {{ (100.0 * n / top)|round(1) }}%">{% if n %}<span class="seg seg-answered" style="flex-grow: 1"></span>{% endif %}</div>
+      {% if stats.by_day|length <= 31 and (loop.first or loop.last or loop.index % 7 == 1) %}<span class="day-label">{{ day.strftime('%d/%m') }}</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>Mensagens por horário</h3></div>
+  {% if stats.by_hour %}
+  {% set top_h = stats.max_hour or 1 %}
+  <div class="hour-chart">
+    {% for hour, n in stats.by_hour %}
+    <div class="hour-col {{ 'is-best' if best and hour == best[0] }}" data-tip="{{ '%02d'|format(hour) }}h: {{ n|num }} mensagem(ns)">
+      <span class="hour-value">{{ n|num }}</span>
+      <div class="hour-track"><div class="hour-bar" style="height: {{ (100.0 * n / top_h)|round(1) }}%"></div></div>
+      <span class="hour-label">{{ '%02d'|format(hour) }}h</span>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="hint">Horário de Brasília. Os registros manuais da Fila não têm hora e não entram neste gráfico.</p>
+  {% else %}<p class="muted">Sem horário registrado no período.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h3>Por SDR</h3>
+  <div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>SDR</th><th class="num">Mensagens</th><th class="num">Pessoas</th><th class="num" title="Média geral: mensagens ÷ dias em que mandou, em todo o histórico">Média por dia (geral)</th><th>Última</th></tr></thead>
+    <tbody>
+      {% for s in stats.by_sdr %}
+      <tr>
+        <td class="strong">{{ s.name }}</td>
+        <td class="num">{{ s.total|num }}</td>
+        <td class="num">{{ s.people|length|num }}</td>
+        <td class="num">{{ '%.0f'|format(s.overall_avg) if s.overall_avg is not none else '—' }}</td>
+        <td class="nowrap">{{ s.last|br_datetime_local if s.last else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+<div class="chart-tooltip" role="tooltip" hidden></div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script>{% endblock %}

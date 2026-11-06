@@ -81,6 +81,9 @@
   {% if panel.is_current %}
   <div class="stat"><span>{{ panel.today_calls_total|num }}</span>ligações hoje</div>
   {% endif %}
+  {% if panel.messages_total %}
+  <div class="stat"><span>{{ panel.messages_total|num }}</span>mensagens de WhatsApp no mês</div>
+  {% endif %}
   {% if meetings_held %}
   <div class="stat" title="Atividades do tipo Reunião concluídas no Pipedrive"><span>{{ meetings_held|num }}</span>reuniões realizadas no mês</div>
   {% endif %}
@@ -129,6 +132,7 @@
         <th class="num strong-col" title="Reuniões por dia × ligações por reunião">Ligações/dia</th>
         {% endif %}
         {% if panel.is_current %}<th class="num">Hoje</th><th>Ritmo</th>{% else %}<th class="num">Ligações no mês</th>{% endif %}
+        <th class="num col-optional" title="Mensagens de WhatsApp no mês">WhatsApp</th>
       </tr>
     </thead>
     <tbody>
@@ -165,6 +169,7 @@
         {% else %}
         <td class="num">{{ s.month_calls|num }}</td>
         {% endif %}
+        <td class="num col-optional">{{ s.month_messages|num }}</td>
       </tr>
       {% endfor %}
     </tbody>

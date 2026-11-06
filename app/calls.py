@@ -134,3 +134,34 @@ def export():
     # BOM para o Excel abrir acentos certos
     return Response("﻿" + buffer.getvalue(), mimetype="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f"attachment; filename={filename}"})
+
+
+# ----------------------------------------------------------------- WhatsApp
+
+@bp.route("/whatsapp")
+def whatsapp():
+    """Mensagens de WhatsApp: as mesmas visões das ligações (período, SDR, dia e horário)."""
+    from .message_metrics import message_stats
+
+    period, start, end, owners = _filters()
+    return render_template("whatsapp.html", stats=message_stats(start, end, owners), period=period, periods=PERIODS,
+                           owners=owners, sdr_options=_sdr_options(owners), start=start, end=end,
+                           today=(utcnow() + BRASILIA_OFFSET).date())
+
+
+@bp.route("/whatsapp/exportar.csv")
+def whatsapp_export():
+    from .message_metrics import messages
+
+    period, start, end, owners = _filters()
+    names = owner_names()
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";")
+    writer.writerow(["Data", "Hora", "SDR", "Pessoa (id Pipedrive) ou telefone", "Origem"])
+    for message in sorted(messages(start, end, owners), key=lambda m: (m.day, m.when or datetime.min)):
+        writer.writerow([message.day.strftime("%d/%m/%Y"), message.when.strftime("%H:%M") if message.when else "",
+                         names.get(message.owner_id, ""), message.person or "",
+                         "Registro manual na Fila" if message.manual else "Pipedrive"])
+    filename = f"whatsapp-{start:%Y-%m-%d}-a-{end:%Y-%m-%d}.csv"
+    return Response("\ufeff" + buffer.getvalue(), mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f"attachment; filename={filename}"})

@@ -715,7 +715,7 @@ label textarea { display: block; margin-top: var(--space-2); font-weight: var(--
   padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); box-shadow: var(--shadow-m);
 }
 :root[data-theme="dark"] .chart-tooltip { background: #F7F6FA; color: #121017; }
-@media (max-width: 960px) { .calls-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .calls-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* --------------------------------------------------------- tela Integração */
 .steps { padding-left: var(--space-5); margin: var(--space-3) 0; }
@@ -1025,7 +1025,7 @@ details.card > summary { cursor: pointer; }
 
 /* -------------------------------------------- tabelas sem rolagem lateral */
 /* Computador: textos longos quebram ou encurtam, para a tabela caber na largura do card */
-.table td { overflow-wrap: anywhere; }
+.table td { overflow-wrap: break-word; }
 .table td.num, .table td.nowrap, .table td .tier, .table td .badge { overflow-wrap: normal; }
 .table .cell-clip { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1280px) {
