@@ -1,4 +1,8 @@
-{# Filtros de período e SDR das telas de ligação #}
+{# Filtros de período e SDR das telas de ligação: painel flutuante que acompanha a rolagem #}
+{% set active_filters = (1 if period != '7' else 0) + (1 if owners else 0) + (1 if result else 0) + (1 if search else 0) %}
+<button type="button" class="filter-dock-toggle" data-filter-toggle aria-expanded="false" aria-controls="filter-dock">{{ icon('funnel', 16) }}Filtros{% if active_filters %} <span class="tab-count">{{ active_filters }}</span>{% endif %}</button>
+<aside class="filter-dock" id="filter-dock" data-filter-dock aria-label="Filtros">
+<div class="filter-dock-head"><strong>Filtros</strong><button type="button" class="icon-btn" data-filter-close aria-label="Fechar filtros">{{ icon('x', 14) }}</button></div>
 <form class="filters calls-filters" method="get" data-calls-filter>
   <div class="channel-picker period-picker">
     {% for key, label in periods %}
@@ -27,9 +31,6 @@
     </div>
   </details>
   {% endif %}
-  {% if period != '7' or owners or result or search %}
-  <a class="btn btn-ghost btn-sm reset-filters" href="{{ url_for(request.endpoint) }}" title="Voltar aos filtros padrão (últimos 7 dias, todos os SDRs)">{{ icon('x', 14) }}Limpar filtros</a>
-  {% endif %}
   {% if history_filters %}
   <select name="resultado" aria-label="Resultado">
     <option value="">Todos os resultados</option>
@@ -37,4 +38,8 @@
   </select>
   <span class="search-field calls-search">{{ icon('search', 16) }}<input type="search" name="q" value="{{ search }}" placeholder="Nome, telefone ou título" aria-label="Buscar"></span>
   {% endif %}
+  {% if active_filters %}
+  <a class="btn btn-ghost btn-sm reset-filters" href="{{ url_for(request.endpoint) }}" data-keep-scroll title="Voltar aos filtros padrão (últimos 7 dias, todos os SDRs)">{{ icon('x', 14) }}Limpar filtros</a>
+  {% endif %}
 </form>
+</aside>

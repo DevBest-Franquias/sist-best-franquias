@@ -1,7 +1,39 @@
 // Tela "Ligações": filtros automáticos e dica (tooltip) ao passar o mouse nos gráficos.
 (function () {
+  // Ao refiltrar, a página volta para onde estava (e não para o topo)
+  const SCROLL_KEY = "filtro-scroll:" + location.pathname;
+  function keepScroll() {
+    try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ y: window.scrollY, at: Date.now() })); } catch (e) { /* sem storage */ }
+  }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || "null");
+    sessionStorage.removeItem(SCROLL_KEY);
+    if (saved && Date.now() - saved.at < 30000) {
+      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+      const go = () => window.scrollTo(0, saved.y);
+      go();
+      window.addEventListener("load", go, { once: true });
+    }
+  } catch (e) { /* sem storage */ }
+  document.addEventListener("click", (event) => { if (event.target.closest("[data-keep-scroll]")) keepScroll(); });
+
+  // Painel de filtros: fixo à direita em tela larga; em tela menor abre pelo botão "Filtros"
+  const dock = document.querySelector("[data-filter-dock]");
+  const toggle = document.querySelector("[data-filter-toggle]");
+  if (dock && toggle) {
+    document.body.classList.add("has-filter-dock");
+    const setOpen = (open) => { dock.classList.toggle("is-open", open); toggle.setAttribute("aria-expanded", open); };
+    toggle.addEventListener("click", () => setOpen(!dock.classList.contains("is-open")));
+    dock.querySelector("[data-filter-close]").addEventListener("click", () => setOpen(false));
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
+    document.addEventListener("click", (event) => {
+      if (dock.classList.contains("is-open") && !dock.contains(event.target) && !toggle.contains(event.target)) setOpen(false);
+    });
+  }
+
   const form = document.querySelector("form[data-calls-filter]");
   if (form) {
+    form.addEventListener("submit", keepScroll);
     // "Um dia" e "Período" mostram as datas; as datas dos outros modos não vão na URL
     const pickers = form.querySelectorAll("[data-period-show]");
     function sync() {
@@ -18,6 +50,7 @@
         const mode = sync();
         if (mode === "custom" || mode === "dia") return;  // escolhe a data antes de filtrar
       }
+      keepScroll();
       form.submit();
     });
     document.addEventListener("click", (event) => {
