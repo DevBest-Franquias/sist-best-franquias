@@ -140,6 +140,25 @@ def save_calendar():
     return back
 
 
+@bp.route("/recalcular", methods=["POST"])
+def recalculate_route():
+    """Refaz a leitura que alimenta as metas (as metas em si são calculadas na hora, a cada abertura)."""
+    if not current_user.is_admin:
+        abort(403)
+    from .pipedrive import recalculate
+
+    month = _month_arg(request.form.get("mes"))
+    result = recalculate()
+    parts = [f"{result['activities']} atividade(s) relidas", f"{result['repaired']} histórico(s) consertados",
+             f"{result['orphans']} mudança(s) de etapa sem negócio apagadas",
+             f"{result['histories']} histórico(s) de negócio buscados no Pipedrive"]
+    message = "Recalculado: " + ", ".join(parts) + "."
+    if result["histories_remaining"]:
+        message += f" Ainda faltam {result['histories_remaining']} históricos: clique de novo para continuar."
+    flash(message, "success")
+    return redirect(url_for("goals.index", mes=f"{month:%Y-%m}"))
+
+
 @bp.route("/salvar", methods=["POST"])
 def save():
     if not current_user.is_admin:

@@ -197,9 +197,14 @@ def _milestone_dates(stage: PipedriveStage | None) -> dict[int, tuple[datetime, 
                PipedriveDeal.won_time.isnot(None), PipedriveDeal.id.notin_(select(DealStatusChange.deal_id))))
     for deal_id, when, owner_id in legacy:
         keep_first(deal_id, when, owner_id)
-    owners = dict(db.session.execute(select(PipedriveDeal.id, PipedriveDeal.owner_id)
-                                     .where(PipedriveDeal.id.in_(list(reached) or [0]))).all())
-    return {deal_id: (when, owner or owners.get(deal_id)) for deal_id, (when, owner) in reached.items()}
+    owners = {}
+    for deal_id, owner_id, status in db.session.execute(
+            select(PipedriveDeal.id, PipedriveDeal.owner_id, PipedriveDeal.status)
+            .where(PipedriveDeal.id.in_(list(reached) or [0]))):
+        owners[deal_id] = owner_id if status != "deleted" else False
+    # negócio excluído no Pipedrive (duplicado, cadastro errado) ou que sumiu do espelho não conta mais
+    return {deal_id: (when, owner or owners[deal_id]) for deal_id, (when, owner) in reached.items()
+            if owners.get(deal_id, False) is not False}
 
 
 def credited_dates(stage: PipedriveStage | None) -> dict[int, tuple[datetime, int | None]]:

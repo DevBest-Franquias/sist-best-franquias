@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 
 from .models import (
     CALL_RESULTS,
@@ -129,19 +129,9 @@ def index():
     webhook_url = url_for("integrations.pipedrive_webhook", _external=True) if secret else None
     last_event = PipedriveEvent.query.order_by(PipedriveEvent.received_at.desc()).first()
     since = utcnow() - timedelta(days=1)
-    unmatched = db.session.execute(
-        select(PipedriveActivity.subject, func.count())
-        .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.result == "sem_classificacao")
-        .group_by(PipedriveActivity.subject).order_by(func.count().desc()).limit(15)
-    ).all()
+    unclassified = unclassified_breakdown()
     type_counts = dict(db.session.execute(
         select(PipedriveActivity.type, func.count()).group_by(PipedriveActivity.type)).all())
-    samples = db.session.execute(
-        select(PipedriveActivity.subject, PipedriveActivity.result, PipedriveActivity.reason, func.count())
-        .where(PipedriveActivity.channel == "ligacao")
-        .group_by(PipedriveActivity.subject, PipedriveActivity.result, PipedriveActivity.reason)
-        .order_by(func.count().desc()).limit(10)
-    ).all()
     title_rows = title_table()
     durations = db.session.execute(
         select(PipedriveActivity.duration_raw, func.count())
@@ -176,8 +166,7 @@ def index():
         types=PipedriveActivityType.query.order_by(PipedriveActivityType.name).all(),
         type_counts=type_counts,
         rules=CallTitleRule.query.order_by(CallTitleRule.priority, CallTitleRule.id).all(),
-        unmatched=unmatched,
-        samples=samples,
+        unclassified=unclassified,
         title_rows=title_rows,
         call_results=RULE_RESULTS,
         channels=CHANNELS,
@@ -223,7 +212,7 @@ def save_types():
     db.session.commit()
     count = reclassify_all()
     flash(f"Tipos salvos. {count} atividade(s) recalculadas.", "success")
-    return redirect(url_for("integration_admin.index"))
+    return redirect(url_for("integration_admin.index") + "#tipos")
 
 
 @admin.route("/regras", methods=["POST"])
@@ -232,16 +221,51 @@ def add_rule():
     result = request.form.get("result", "")
     if not contains or result not in RULE_RESULTS:
         flash("Informe o texto do título e o resultado.", "error")
-        return redirect(url_for("integration_admin.index"))
+        return redirect(url_for("integration_admin.index") + "#titulos")
     priority = request.form.get("priority", type=int) or 30
     db.session.add(CallTitleRule(contains=contains, result=result, priority=priority))
     db.session.commit()
     count = reclassify_all()
     flash(f"Regra \"{contains}\" → {RULE_RESULTS[result]} criada. {count} atividade(s) recalculadas.", "success")
-    return redirect(url_for("integration_admin.index"))
+    return redirect(url_for("integration_admin.index") + "#titulos")
 
 
 FIX_PRIORITY = 1  # correção de um título específico: vale antes de qualquer regra
+
+
+def unclassified_breakdown(limit: int = 20) -> dict:
+    """De onde vêm as ligações "sem classificação": por título, com tipo, SDRs, quantas têm duração
+    (vieram da telefonia) e a causa provável de cada título."""
+    base = (PipedriveActivity.channel == "ligacao", PipedriveActivity.result == "sem_classificacao")
+    total = db.session.scalar(select(func.count()).where(*base)) or 0
+    calls = db.session.scalar(select(func.count()).where(PipedriveActivity.channel == "ligacao")) or 0
+    if not total:
+        return {"total": 0, "calls": calls, "rows": [], "owners": [], "manual": 0, "phone": 0}
+    with_duration = func.sum(case((func.coalesce(PipedriveActivity.duration_seconds, 0) > 0, 1), else_=0))
+    rows = []
+    for subject, count, owners, timed, last in db.session.execute(
+            select(PipedriveActivity.subject, func.count(), func.count(func.distinct(PipedriveActivity.owner_id)),
+                   with_duration, func.max(PipedriveActivity.occurred_at))
+            .where(*base).group_by(PipedriveActivity.subject).order_by(func.count().desc()).limit(limit)):
+        timed = int(timed or 0)
+        rows.append({"subject": subject or "", "count": count, "owners": owners, "timed": timed, "last": last,
+                     # telefonia grava duração; atividade criada e concluída à mão não tem
+                     "cause": "telefonia" if timed * 2 >= count else "manual"})
+    types = {}
+    for subject, type_key in db.session.execute(
+            select(PipedriveActivity.subject, PipedriveActivity.type).where(*base).distinct()):
+        types.setdefault(subject or "", set()).add(type_key or "?")
+    names = {t.key: t.name for t in PipedriveActivityType.query}
+    for row in rows:
+        row["types"] = ", ".join(sorted(names.get(k, k) for k in types.get(row["subject"], ())))
+    users = {u.id: u.name for u in PipedriveUser.query}
+    owners = [{"id": owner_id, "name": users.get(owner_id) or ("Sem dono" if owner_id is None else f"Usuário {owner_id}"),
+               "count": count}
+              for owner_id, count in db.session.execute(
+                  select(PipedriveActivity.owner_id, func.count()).where(*base)
+                  .group_by(PipedriveActivity.owner_id).order_by(func.count().desc()))]
+    phone = db.session.scalar(select(func.count()).where(*base, PipedriveActivity.duration_seconds > 0)) or 0
+    return {"total": total, "calls": calls, "rows": rows, "owners": owners, "phone": phone, "manual": total - phone}
 
 
 def title_table(limit: int = 60) -> list[dict]:
@@ -290,6 +314,7 @@ def _subjects_like(*titles: str) -> list[str]:
 @admin.route("/titulos/massa", methods=["POST"])
 def bulk_titles():
     """Salva de uma vez a leitura de vários títulos e recalcula só as atividades desses títulos."""
+    back = "#sem-classificacao" if request.form.get("voltar") == "sem-classificacao" else "#titulos"
     changed = []
     for key, original in request.form.items():
         if not key.startswith("titulo_"):
@@ -305,11 +330,11 @@ def bulk_titles():
             changed.append(subject)
     if not changed:
         flash("Nenhum título mudou.", "success")
-        return redirect(url_for("integration_admin.index") + "#titulos")
+        return redirect(url_for("integration_admin.index") + back)
     db.session.commit()
     count = reclassify_all(subjects=_subjects_like(*changed))
     flash(f"{len(changed)} título(s) salvos. {count} atividade(s) recalculadas (só as desses títulos).", "success")
-    return redirect(url_for("integration_admin.index") + "#titulos")
+    return redirect(url_for("integration_admin.index") + back)
 
 
 @admin.route("/titulos/corrigir", methods=["POST"])
@@ -334,7 +359,7 @@ def delete_rule(rule_id):
     db.session.commit()
     count = reclassify_all()
     flash(f"Regra excluída. {count} atividade(s) recalculadas.", "success")
-    return redirect(url_for("integration_admin.index"))
+    return redirect(url_for("integration_admin.index") + "#titulos")
 
 
 ALL_HISTORY_START = date(2000, 1, 1)
@@ -556,12 +581,12 @@ def fetch_phones():
         result = fetch_missing_persons()
     except PipedriveAPIError as exc:
         flash(str(exc), "error")
-        return redirect(url_for("integration_admin.index"))
+        return redirect(url_for("integration_admin.index") + "#historico")
     message = f"{result['fetched']} pessoa(s) atualizadas."
     if result["remaining"]:
         message += f" Faltam {result['remaining']}: clique de novo para continuar."
     flash(message, "success")
-    return redirect(url_for("integration_admin.index"))
+    return redirect(url_for("integration_admin.index") + "#historico")
 
 
 @admin.route("/limpar", methods=["POST"])
@@ -578,7 +603,7 @@ def clear_mirror():
         if counts["events"]:
             message += f" Log de {counts['events']} mensagem(ns) apagado."
         flash(message + " O webhook continua ligado: as novas atividades voltam a chegar normalmente.", "success")
-        return redirect(url_for("integration_admin.index"))
+        return redirect(url_for("integration_admin.index") + "#desfazer")
     try:
         start = datetime.strptime(request.form.get("de", ""), "%Y-%m-%d").date()
         end = datetime.strptime(request.form.get("ate", ""), "%Y-%m-%d").date()
@@ -590,7 +615,7 @@ def clear_mirror():
     removed = clear_period(start, end)
     flash(f"{removed} atividade(s) de {start:%d/%m/%Y} a {end:%d/%m/%Y} apagadas do sistema. "
           "Para trazer de volta, é só importar o histórico de novo.", "success")
-    return redirect(url_for("integration_admin.index"))
+    return redirect(url_for("integration_admin.index") + "#desfazer")
 
 
 @admin.route("/reprocessar", methods=["POST"])
@@ -598,4 +623,4 @@ def reprocess():
     events = PipedriveEvent.query.filter(PipedriveEvent.processed.is_(False)).order_by(PipedriveEvent.id).limit(500).all()
     fixed = sum(1 for event in events if process_event(event).processed)
     flash(f"{fixed} de {len(events)} mensagem(ns) com erro foram reprocessadas com sucesso.", "success")
-    return redirect(url_for("integration_admin.index"))
+    return redirect(url_for("integration_admin.index") + "#erros")

@@ -308,3 +308,21 @@ def test_day_card_partial(app, client, scenario):
     html = client.get("/metas/dia?visao=dia&dia=2026-11-05").get_data(as_text=True)
     assert 'data-day-card' in html and "<html" not in html
     assert 'data-day="2026-11-05"' in html
+
+
+def test_recalculate_removes_deleted_and_orphan_deals(app, client, user_client, scenario):
+    with app.app_context():
+        assert build_panel(date(2026, 11, 1)).sdrs[0].done == 2
+        db.session.get(PipedriveDeal, 4).status = "deleted"  # excluído no Pipedrive: não conta mais
+        db.session.add(DealStageChange(deal_id=999, to_stage_id=5, owner_id=7, changed_at=datetime(2026, 11, 9, 15)))
+        db.session.commit()
+        assert build_panel(date(2026, 11, 1)).sdrs[0].done == 1  # nem o excluído nem o sem negócio
+    user_client.post("/metas/recalcular", data={"mes": "2026-11"})  # só admin
+    with app.app_context():
+        assert DealStageChange.query.filter_by(deal_id=999).count() == 1
+    page = client.get("/metas?mes=2026-11").get_data(as_text=True)
+    assert "Recalcular" in page
+    done = client.post("/metas/recalcular", data={"mes": "2026-11"}, follow_redirects=True).get_data(as_text=True)
+    assert "Recalculado:" in done and "1 mudança(s) de etapa sem negócio apagadas" in done
+    with app.app_context():
+        assert DealStageChange.query.filter_by(deal_id=999).count() == 0

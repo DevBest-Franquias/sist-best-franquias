@@ -1149,3 +1149,22 @@ details.card > summary { cursor: pointer; }
 .dg-track .dg-bar { position: absolute; left: 0; right: 0; bottom: 0; min-height: 0; }
 .dg-col.is-over .dg-bar { border-radius: 0; }
 .dg-track .dg-value { position: absolute; left: 50%; transform: translate(-50%, -4px); margin: 0; white-space: nowrap; line-height: 1; }
+
+/* Abas da integração */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 8px 0 20px; border-radius: var(--radius-pill);
+  background: var(--tint-1); width: fit-content; max-width: 100%; }
+.tab { border: 0; background: transparent; color: var(--text-body); font: inherit; font-weight: 600; font-size: 14px;
+  padding: 8px 16px; border-radius: var(--radius-pill); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab:hover { color: var(--text-strong); background: var(--surface-card); }
+.tab.is-active { background: var(--btn-primary-bg); color: #fff; }
+.tab-count { font-size: 12px; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--tint-2); }
+.tab-count-warn { background: var(--warning-soft); color: var(--warning-text); }
+.tab.is-active .tab-count { background: rgba(255,255,255,.22); color: #fff; }
+.tab-intro { color: var(--text-muted); margin: -8px 0 16px; }
+.tab-panel[hidden] { display: none; }
+.cause-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 12px 0 16px; }
+.cause { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-subtle);
+  font-size: 14px; color: var(--text-body); }
+.cause.is-main { border-color: var(--warning-text); background: var(--warning-soft); }
+@media (max-width: 640px) { .tabs { border-radius: 16px; } .tab { padding: 7px 12px; } }
+.tab-panel .card { scroll-margin-top: 84px; }

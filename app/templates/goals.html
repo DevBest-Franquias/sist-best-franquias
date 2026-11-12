@@ -18,6 +18,11 @@
       <a class="icon-btn" href="{{ url_for('goals.index', mes=next_month.strftime('%Y-%m')) }}" aria-label="Próximo mês">{{ icon('chevron-right', 16) }}</a>
     </nav>
     {% if current_user.is_admin and not editing %}
+    <form method="post" action="{{ url_for('goals.recalculate_route') }}" data-wait="Recalculando as metas…" data-wait-detail="Relendo atividades e históricos dos negócios. Pode levar até 1 minuto.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="mes" value="{{ panel.month.strftime('%Y-%m') }}">
+      <button class="btn" type="submit" title="Reaplica as regras de título e tipo, conserta históricos de negócio, tira negócios excluídos e busca no Pipedrive os históricos pendentes">{{ icon('refresh', 16) }}Recalcular</button>
+    </form>
     <a class="btn btn-primary" href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), editar=1) }}">{{ icon('pencil', 16) }}Editar metas</a>
     {% endif %}
   </div>
@@ -324,12 +329,13 @@
 <details class="card explain">
   <summary><strong>Como a conta é feita</strong></summary>
   <ol class="steps">
-    <li><strong>Reuniões feitas</strong>: negócios que chegaram na etapa "{{ panel.meeting_stage.name if panel.meeting_stage else 'reunião agendada' }}" (ou numa etapa depois dela, ou foram ganhos) dentro do mês.</li>
+    <li><strong>Reuniões feitas</strong>: negócios que chegaram na etapa "{{ panel.meeting_stage.name if panel.meeting_stage else 'reunião agendada' }}" (ou numa etapa depois dela, ou foram ganhos) dentro do mês. Negócio excluído no Pipedrive não conta. Se o dono do negócio não é SDR (closer, desligado, sem dono), a reunião vai para o SDR que fez a última ligação para a pessoa.</li>
     <li><strong>Reuniões por dia</strong> = reuniões que faltam ÷ dias úteis restantes (segunda a sexta, sem feriados, contando hoje).</li>
     <li><strong>Ligações por reunião</strong> = a taxa do SDR nos últimos 90 dias misturada com a do time, com peso de 300 ligações para o time: quem tem pouco volume fica perto da média do time (marcado "time"); quem tem muito volume, perto da própria taxa. Assim um SDR com poucas reuniões creditadas não fica com uma meta de ligações absurda. Passe o mouse no número para ver a mistura.</li>
     <li><strong>Ligações por dia</strong> = reuniões por dia × ligações por reunião, arredondado para cima.</li>
     <li><strong>Ritmo de hoje</strong>: compara as ligações feitas hoje com a parte do expediente que já passou.</li>
   </ol>
+  <p class="hint"><strong>Recalcular</strong>: as metas são calculadas na hora, sempre que a tela abre. O botão refaz o que alimenta a conta: relê as atividades com as regras de título e os tipos atuais, conserta históricos de negócio importados errado, apaga mudanças de etapa de negócios que não existem mais e busca no Pipedrive o histórico exato dos negócios pendentes.</p>
   <p class="hint">Negócios trazidos pela importação entram com a data da <strong>última</strong> mudança de etapa (é o que o Pipedrive informa). Por isso, nos meses anteriores à ligação do webhook de Negócio, conversas e reuniões podem aparecer menores que o real. Daqui para frente, cada mudança de etapa é registrada na hora.</p>
 </details>
 {% endblock %}

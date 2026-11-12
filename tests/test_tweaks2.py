@@ -212,3 +212,32 @@ def test_purge_old_events(app, client):
     client.post("/integracao/log", data={"dias": "0"})
     with app.app_context():
         assert purge_old_events() == 0
+
+
+def test_unclassified_breakdown_and_tabs(app, client):
+    from app.integrations import unclassified_breakdown
+    with app.app_context():
+        db.session.add(PipedriveUser(id=7, name="Ana"))
+        for i in range(5):
+            db.session.add(PipedriveActivity(id=500 + i, subject="Ligar", type="call", owner_id=7, done=True,
+                                             channel="ligacao", result="sem_classificacao", occurred_at=DAY))
+        for i in range(2):
+            db.session.add(PipedriveActivity(id=600 + i, subject="Chamada encerrada", type="call", owner_id=7,
+                                             done=True, channel="ligacao", result="sem_classificacao",
+                                             duration_seconds=40, occurred_at=DAY))
+        db.session.add(PipedriveActivity(id=700, subject="Ligação atendida", type="call", owner_id=7, done=True,
+                                         channel="ligacao", result="atendida", occurred_at=DAY))
+        db.session.commit()
+        data = unclassified_breakdown()
+        assert (data["total"], data["calls"], data["manual"], data["phone"]) == (7, 8, 5, 2)
+        assert [(r["subject"], r["count"], r["cause"]) for r in data["rows"]] == [
+            ("Ligar", 5, "manual"), ("Chamada encerrada", 2, "telefonia")]
+        assert data["owners"] == [{"id": 7, "name": "Ana", "count": 7}]
+    page = client.get("/integracao").get_data(as_text=True)
+    assert 'data-tab="ligacoes"' in page and 'id="sem-classificacao"' in page and "Criada à mão" in page
+    response = client.post("/integracao/titulos/massa", data={
+        "voltar": "sem-classificacao", "titulo_1": "Ligar", "atual_1": "", "leitura_1": "ignorar"})
+    assert response.headers["Location"].endswith("#sem-classificacao")
+    with app.app_context():
+        assert unclassified_breakdown()["total"] == 2
+        assert db.session.get(PipedriveActivity, 500).channel is None  # saiu das ligações

@@ -851,6 +851,29 @@ def repair_flattened_histories() -> int:
     return repaired
 
 
+def recalculate(budget_seconds: float = 30) -> dict:
+    """Refaz tudo o que alimenta as metas: reaplica tipos e regras nas atividades, conserta históricos
+    achatados, apaga mudanças de etapa de negócios que não existem mais no espelho e, com a chave da API,
+    busca o histórico exato dos negócios pendentes (até o tempo acabar)."""
+    from .alerts import refresh
+
+    result = {"activities": reclassify_all()}
+    AppSetting.put(REPAIR_KEY, None)
+    result["repaired"] = repair_flattened_histories()
+    deals = select(PipedriveDeal.id)
+    orphans = DealStageChange.query.filter(DealStageChange.deal_id.notin_(deals)).delete(synchronize_session=False)
+    orphans += DealStatusChange.query.filter(DealStatusChange.deal_id.notin_(deals)).delete(synchronize_session=False)
+    result["orphans"] = orphans
+    db.session.commit()
+    if api_token():
+        result.update(fetch_deal_histories(budget_seconds=budget_seconds))
+    else:
+        result.update(histories=0, histories_remaining=PipedriveDeal.query.filter(
+            PipedriveDeal.history_at.is_(None)).count())
+    refresh(force=True)
+    return result
+
+
 def fetch_deal_histories(limit: int = 300, budget_seconds: float = 40) -> dict:
     """Busca o histórico exato dos negócios que só têm a aproximação da importação."""
     deadline = time.monotonic() + budget_seconds
