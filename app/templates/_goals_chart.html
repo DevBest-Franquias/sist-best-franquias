@@ -1,28 +1,30 @@
-{# Colunas do mês (uma por dia útil): meta do dia como limiar, dourado acima dela. Vars: days, panel, chosen (dia ou None) #}
-{% set tops = [] %}{% for d in days %}{% set _ = tops.append([d.calls, d.target or 0]|max) %}{% endfor %}
-{% set top = (tops|max) or 1 %}
+{# Torres do mês (uma por dia útil): reuniões marcadas pelo time, com a meta de reuniões do dia como
+   limiar (linha); acima da linha, dourado. Vars: days, chosen (dia ou None) #}
+{% set tops = [] %}{% for d in days %}{% set _ = tops.append([d.meetings, d.meeting_target or 0]|max) %}{% endfor %}
+{% set top = [tops|max if tops else 0, 1]|max %}
 <div class="dg-chart" style="--cols: {{ days|length }}">
-  <span class="axis-max">{{ top|num }}</span>
   {% for d in days %}
-  {% set state = ('is-over' if d.calls > d.target else 'is-hit') if d.target is not none and d.target > 0 and d.calls >= d.target else ('is-miss' if d.target else '') %}
+  {% set t = d.meeting_target %}
+  {% set state = ('is-over' if t is not none and d.meetings > t + 1e-9 else 'is-hit') if t is not none and t > 0 and d.meetings >= t - 1e-9 else ('is-miss' if t else '') %}
+  {% set value_pct = (100.0 * d.meetings / top)|round(2) %}
   <a class="dg-col {{ state }} {{ 'is-chosen' if chosen and d.day == chosen }}" data-day-link
      href="{{ url_for('goals.index', visao='dia', dia=d.day.isoformat()) }}"
-     data-tip="{{ d.day|br_date }}: {{ d.calls|num }} ligações{% if d.target is not none %} de {{ d.target|num }} da meta ({{ d.pct|pct if d.pct is not none else '—' }}){% endif %} · clique para ver o dia">
-    <span class="dg-value">{{ d.calls|num }}</span>
+     data-tip="{{ d.day|br_date }}: {{ d.meetings|num }} reunião(ões){% if t is not none %} · meta do dia {{ t|dec }}{% endif %} · clique para ver o dia">
     <span class="dg-track">
-      {% set base = [d.calls, d.target]|min if d.target else d.calls %}
-      <span class="dg-bar" style="height: {{ (100.0 * base / top)|round(1) }}%"></span>
-      {% if d.target and d.calls > d.target %}<span class="dg-over" style="bottom: {{ (100.0 * d.target / top)|round(1) }}%; height: {{ (100.0 * (d.calls - d.target) / top)|round(1) }}%"></span>{% endif %}
-      {% if d.target %}<span class="dg-target" style="bottom: {{ (100.0 * d.target / top)|round(1) }}%"></span>{% endif %}
+      {% set base = [d.meetings, t]|min if t else d.meetings %}
+      <span class="dg-bar" style="height: {{ (100.0 * base / top)|round(2) }}%"></span>
+      {% if t and d.meetings > t %}<span class="dg-over" style="bottom: {{ (100.0 * t / top)|round(2) }}%; height: {{ (100.0 * (d.meetings - t) / top)|round(2) }}%"></span>{% endif %}
+      {% if t %}<span class="dg-target" style="bottom: {{ (100.0 * t / top)|round(2) }}%" title="Meta do dia: {{ t|dec }}"></span>{% endif %}
+      <span class="dg-value" style="bottom: {{ value_pct }}%">{{ d.meetings|num }}</span>
     </span>
     <span class="dg-label">{{ d.day.strftime('%d') }}<small>{{ ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'][d.day.weekday()] }}</small></span>
   </a>
   {% endfor %}
 </div>
 <span class="chart-legend dg-legend">
-  <span><i class="swatch swatch-answered"></i>Até a meta</span>
+  <span><i class="swatch swatch-answered"></i>Reuniões até a meta</span>
   <span><i class="swatch dg-swatch-gold"></i>Acima da meta</span>
-  <span><i class="swatch dg-swatch-miss"></i>Abaixo da meta</span>
-  <span><i class="dg-swatch-line"></i>Meta do dia</span>
+  <span><i class="swatch dg-swatch-miss"></i>Dia abaixo da meta</span>
+  <span><i class="dg-swatch-line"></i>Meta de reuniões do dia</span>
 </span>
 <div class="chart-tooltip" role="tooltip" hidden></div>

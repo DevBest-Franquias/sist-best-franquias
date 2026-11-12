@@ -191,3 +191,24 @@ def test_bulk_titles_only_touch_those_titles(app, client):
     client.post("/integracao/titulos/massa", data={"titulo_1": "Chamada", "atual_1": "ignorar", "leitura_1": ""})
     with app.app_context():
         assert db.session.get(PipedriveActivity, 61).result == "sem_classificacao"
+
+
+def test_purge_old_events(app, client):
+    from app.models import PipedriveEvent
+    from app.pipedrive import purge_old_events
+    from app.models import utcnow
+    hook = app.test_client()
+    post(hook, v1_activity(71))
+    post(hook, v1_activity(72))
+    with app.app_context():
+        old = PipedriveEvent.query.order_by(PipedriveEvent.id).first()
+        old.received_at = utcnow() - timedelta(days=90)
+        db.session.add(PipedriveEvent(uid="erro-velho", payload="{}", processed=False, error="x",
+                                      received_at=utcnow() - timedelta(days=90)))
+        db.session.commit()
+        assert purge_old_events() == 1  # só a processada e antiga
+        assert PipedriveEvent.query.count() == 2
+        assert PipedriveActivity.query.count() == 2  # o espelho não muda
+    client.post("/integracao/log", data={"dias": "0"})
+    with app.app_context():
+        assert purge_old_events() == 0

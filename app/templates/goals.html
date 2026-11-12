@@ -153,7 +153,7 @@
         <td class="num">{{ s.remaining|num if s.goal is not none else '—' }}</td>
         <td class="num">{{ '%.1f'|format(s.meetings_per_day)|replace('.', ',') if s.meetings_per_day is not none else '—' }}</td>
         <td class="num">
-          {% if s.calls_per_meeting %}{{ s.calls_per_meeting|num }}{% if s.team_rate_used %}<span class="badge badge-neutral" title="Poucos dados deste SDR nos últimos 90 dias: usando a taxa do time">time</span>{% endif %}
+          {% if s.calls_per_meeting %}<span title="Taxa usada: {{ (s.own_weight * 100)|round|int }}% do próprio SDR ({{ ((1 / s.own_rate)|round|int ~ ' ligações por reunião') if s.own_rate else 'sem reuniões creditadas' }} em 90 dias) e {{ ((1 - s.own_weight) * 100)|round|int }}% da taxa do time ({{ (1 / panel.team_rate)|round|int if panel.team_rate else '—' }})">{{ s.calls_per_meeting|num }}</span>{% if s.team_rate_used %}<span class="badge badge-neutral" title="Pouco volume deste SDR nos 90 dias: a taxa do time pesa mais">time</span>{% endif %}
           {% else %}—{% endif %}
         </td>
         <td class="num strong-col">{{ s.calls_per_day|num if s.calls_per_day is not none else '—' }}</td>
@@ -195,7 +195,7 @@
         <th>SDR</th>
         <th class="num">Ligações</th>
         <th class="num">Atendidas</th>
-        <th class="num" title="Negócios que chegaram na etapa {{ panel.decisor_stage.name if panel.decisor_stage else 'de decisor' }}">Decisor{% if panel.decisor_stage %} <span class="muted">({{ panel.decisor_stage.name }})</span>{% endif %}</th>
+        <th class="num" title="Negócios em que o SDR conversou com o cliente (chegaram na etapa {{ panel.decisor_stage.name if panel.decisor_stage else 'de conversa' }}). Ainda não é reunião.">Conversaram com o cliente{% if panel.decisor_stage %} <span class="muted">({{ panel.decisor_stage.name }})</span>{% endif %}</th>
         <th class="num">Reuniões{% if panel.meeting_stage %} <span class="muted">({{ panel.meeting_stage.name }})</span>{% endif %}</th>
         <th class="num">Ligações por reunião</th>
       </tr>
@@ -234,12 +234,12 @@
     </tbody>
   </table>
   </div>
-  <p class="hint">Percentual de cada etapa sobre a anterior. Decisor e reuniões vão para o dono do negócio quando ele mudou de etapa; se esse dono não é SDR (ex.: o closer, depois que o negócio passou de funil), vão para o SDR que fez a última ligação para a pessoa antes.{% if panel.others %} As linhas em cinza são de quem não está na lista de SDRs.{% endif %}</p>
+  <p class="hint">Percentual de cada etapa sobre a anterior. Conversas e reuniões vão para o dono do negócio quando ele mudou de etapa; se esse dono não é SDR (ex.: o closer, depois que o negócio passou de funil), vão para o SDR que fez a última ligação para a pessoa antes.{% if panel.others %} As linhas em cinza são de quem não está na lista de SDRs.{% endif %}</p>
 </div>
 
 {% if days %}
 <div class="card" id="dia">
-  <div class="card-head"><h3>Dia a dia</h3><span class="muted">ligações do time · clique num dia para ver o dia inteiro</span></div>
+  <div class="card-head"><h3>Dia a dia</h3><span class="muted">reuniões agendadas do time · clique num dia para ver o dia inteiro</span></div>
   {% with chosen=None %}{% include "_goals_chart.html" %}{% endwith %}
 </div>
 {% endif %}
@@ -326,10 +326,10 @@
   <ol class="steps">
     <li><strong>Reuniões feitas</strong>: negócios que chegaram na etapa "{{ panel.meeting_stage.name if panel.meeting_stage else 'reunião agendada' }}" (ou numa etapa depois dela, ou foram ganhos) dentro do mês.</li>
     <li><strong>Reuniões por dia</strong> = reuniões que faltam ÷ dias úteis restantes (segunda a sexta, sem feriados, contando hoje).</li>
-    <li><strong>Ligações por reunião</strong> = ligações ÷ reuniões do SDR nos últimos 90 dias. Com menos de 100 ligações ou 3 reuniões, usa a taxa do time (marcado "time").</li>
+    <li><strong>Ligações por reunião</strong> = a taxa do SDR nos últimos 90 dias misturada com a do time, com peso de 300 ligações para o time: quem tem pouco volume fica perto da média do time (marcado "time"); quem tem muito volume, perto da própria taxa. Assim um SDR com poucas reuniões creditadas não fica com uma meta de ligações absurda. Passe o mouse no número para ver a mistura.</li>
     <li><strong>Ligações por dia</strong> = reuniões por dia × ligações por reunião, arredondado para cima.</li>
     <li><strong>Ritmo de hoje</strong>: compara as ligações feitas hoje com a parte do expediente que já passou.</li>
   </ol>
-  <p class="hint">Negócios trazidos pela importação entram com a data da <strong>última</strong> mudança de etapa (é o que o Pipedrive informa). Por isso, nos meses anteriores à ligação do webhook de Negócio, decisor e reuniões podem aparecer menores que o real. Daqui para frente, cada mudança de etapa é registrada na hora.</p>
+  <p class="hint">Negócios trazidos pela importação entram com a data da <strong>última</strong> mudança de etapa (é o que o Pipedrive informa). Por isso, nos meses anteriores à ligação do webhook de Negócio, conversas e reuniões podem aparecer menores que o real. Daqui para frente, cada mudança de etapa é registrada na hora.</p>
 </details>
 {% endblock %}

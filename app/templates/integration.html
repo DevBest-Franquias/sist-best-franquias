@@ -293,7 +293,7 @@
 
 <div class="card" id="funil">
   <h3>5. Funil de pré-vendas</h3>
-  <p class="muted">As metas contam quando um negócio chega na etapa de <strong>decisor</strong> e na de <strong>reunião</strong>. Chegar numa etapa depois dela no mesmo funil (ou ganhar o negócio no pré-vendas) também conta. O <strong>funil dos closers</strong> é para onde as reuniões vão: a tela Pipeline dele mostra o que aconteceu com as reuniões de cada SDR.</p>
+  <p class="muted">As metas contam quando um negócio chega na etapa em que o SDR <strong>conversou com o cliente</strong> (ex.: Conectado) e na de <strong>reunião agendada</strong>. Chegar numa etapa depois dela no mesmo funil (ou ganhar o negócio no pré-vendas) também conta. O <strong>funil dos closers</strong> é para onde as reuniões vão: a tela Pipeline dele mostra o que aconteceu com as reuniões de cada SDR.</p>
   <div class="inline-forms">
     <form method="post" action="{{ url_for('integration_admin.import_deals_route') }}" data-wait="Importando funis e negócios do Pipedrive…" data-wait-detail="Pode levar até 1 minuto." >
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -354,6 +354,17 @@
   {% else %}
   <p class="muted">Os funis e etapas aparecem aqui depois de importar.</p>
   {% endif %}
+</div>
+
+<div class="card" id="limpeza">
+  <h3>Limpeza automática do log</h3>
+  <p class="muted">Cada mensagem do webhook fica guardada crua ({{ event_count|num }} hoje), para conferência e reprocessamento. Depois de processada, ela não é mais necessária: ligações, pessoas e negócios já estão no espelho. A conferência diária apaga as mensagens processadas mais antigas que o prazo abaixo; as com erro ficam até serem resolvidas.</p>
+  <form method="post" action="{{ url_for('integration_admin.save_log_retention') }}" class="inline-forms" data-wait="Apagando as mensagens antigas…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="inline-label">Guardar por <input type="number" name="dias" min="0" max="3650" value="{{ log_days }}" aria-label="Dias"> dias</label>
+    <button class="btn btn-sm" type="submit">Salvar e limpar agora</button>
+  </form>
+  <p class="hint">0 = nunca apagar.</p>
 </div>
 
 <div class="card danger-card" id="desfazer">

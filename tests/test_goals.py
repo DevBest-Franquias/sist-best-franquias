@@ -189,9 +189,10 @@ def test_reverse_goal_math(app, scenario):
         # negócio 2 está em "Reagendar": passou pela reunião e conta
         assert ana.funnel.decisor == 5 and ana.funnel.meetings == 4
         # 4 reuniões em 120 ligações = 30 por reunião; 8 reuniões em 8 dias úteis = 1 por dia
-        assert ana.calls_per_meeting == 30 and ana.meetings_per_day == 1 and ana.calls_per_day == 30
-        assert not ana.team_rate_used
-        assert ana.today_calls == 10 and ana.expected_now == round(30 * 6.5 / 9) and ana.pace == "atras"
+        # taxa misturada: (4 + 300 × 4/140) ÷ (120 + 300) ≈ 1 reunião a cada 33,4 ligações
+        assert ana.calls_per_meeting == 33 and ana.meetings_per_day == 1 and ana.calls_per_day == 34
+        assert ana.team_rate_used and round(ana.own_weight, 2) == 0.29  # só 120 ligações: o time pesa mais
+        assert ana.today_calls == 10 and ana.expected_now == round(34 * 6.5 / 9) and ana.pace == "atras"
         # Bruno usa a taxa do time (140 ligações / 4 reuniões; o ganho de julho e o outro funil não contam)
         assert bruno.team_rate_used and bruno.done == 0 and bruno.remaining == 3
         assert panel.team.meetings == 4
@@ -269,13 +270,18 @@ def test_daily_view(app, client, scenario):
         days = {d.day: d for d in daily_view(build_panel(date(2026, 11, 1)))}
         assert date(2026, 11, 7) not in days and date(2026, 11, 18) in days  # só dias úteis, até hoje
         ana = {d: next(s for s in row.sdrs if s.owner_id == 7) for d, row in days.items()}
-        assert (ana[date(2026, 11, 5)].remaining, ana[date(2026, 11, 5)].target) == (10, 18)  # 10 em 17 dias úteis
+        assert (ana[date(2026, 11, 5)].remaining, ana[date(2026, 11, 5)].target) == (10, 20)  # 10 em 17 dias úteis
         assert ana[date(2026, 11, 5)].calls == 60 and ana[date(2026, 11, 5)].hit
-        assert (ana[date(2026, 11, 18)].remaining, ana[date(2026, 11, 18)].target) == (8, 30)
+        assert (ana[date(2026, 11, 18)].remaining, ana[date(2026, 11, 18)].target) == (8, 34)
         assert ana[date(2026, 11, 18)].calls == 10 and ana[date(2026, 11, 18)].hit is False
-    page = client.get("/metas?visao=dia&dia=2026-11-05").get_data(as_text=True)
-    assert "Metas do dia" in page and 'value="2026-11-05"' in page and "Over meta" in page  # 60 de 18
-    assert "Ana SDR" in page and "Por SDR · 05/11/2026" in page
+    with app.app_context():
+        days = {d.day: d for d in daily_view(build_panel(date(2026, 11, 1)))}
+        ana6 = next(s for s in days[date(2026, 11, 6)].sdrs if s.owner_id == 7)
+        assert round(ana6.meeting_target, 3) == 0.625 and ana6.meetings == 1 and ana6.meeting_hit  # 10 em 16 dias
+    page = client.get("/metas?visao=dia&dia=2026-11-06").get_data(as_text=True)
+    assert "Metas do dia" in page and 'value="2026-11-06"' in page and "Acima da meta" in page
+    assert "Meta de reuniões do dia" in page and "0,6" in page
+    assert "Ana SDR" in page and "Por SDR · 06/11/2026" in page
     month = client.get("/metas?mes=2026-11").get_data(as_text=True)
     assert "Dia a dia" in month and "visao=dia&amp;dia=2026-11-05" in month
     weekend = client.get("/metas?visao=dia&dia=2026-11-07").get_data(as_text=True)

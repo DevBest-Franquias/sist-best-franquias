@@ -4,13 +4,13 @@
       data-prev="{{ url_for('goals.index', visao='dia', dia=prev_day.isoformat()) }}"
       data-next="{{ url_for('goals.index', visao='dia', dia=next_day.isoformat()) if next_day else '' }}"></span>
 {% if row %}
+{% set t = row.meeting_target %}
 <div class="stats">
-  {% set over = row.target and row.calls > row.target %}
-  <div class="stat stat-brand"><span>{{ row.calls|num }}{% if row.target is not none %}<small> / {{ row.target|num }}</small>{% endif %}</span>ligações do time{% if row.pct is not none %} · {{ row.pct|pct }} da meta do dia{% endif %}{% if over %} <span class="over-badge">+{{ (row.calls - row.target)|num }} acima</span>{% endif %}</div>
+  <div class="stat stat-brand"><span>{{ row.meetings|num }}{% if t is not none %}<small> / {{ t|dec }}</small>{% endif %}</span>reuniões agendadas{% if row.meeting_pct is not none %} · {{ row.meeting_pct|pct }} da meta do dia{% endif %}{% if t is not none and row.meetings > t + 1e-9 %} <span class="over-badge">acima da meta</span>{% endif %}</div>
+  <div class="stat"><span>{{ row.sdrs|selectattr('meeting_hit')|list|length }}<small> / {{ row.sdrs|selectattr('meeting_target', 'ne', none)|list|length }}</small></span>SDRs bateram a meta de reuniões</div>
+  <div class="stat"><span>{{ row.calls|num }}{% if row.target is not none %}<small> / {{ row.target|num }}</small>{% endif %}</span>ligações (feitas / que a meta pedia)</div>
   <div class="stat"><span>{{ row.answered|num }}</span>atendidas{% if row.calls %} · {{ (100.0 * row.answered / row.calls)|pct }}{% endif %}</div>
-  <div class="stat"><span>{{ row.meetings|num }}</span>reuniões marcadas no dia</div>
   <div class="stat"><span>{{ row.messages|num }}</span>mensagens de WhatsApp</div>
-  <div class="stat"><span>{{ row.sdrs|selectattr('hit')|list|length }}<small> / {{ row.sdrs|selectattr('target', 'ne', none)|list|length }}</small></span>SDRs bateram a meta do dia</div>
 </div>
 
 <div class="card">
@@ -22,52 +22,47 @@
   <table class="table goals-table">
     <thead><tr>
       <th>SDR</th>
-      <th class="num" title="Reuniões que ainda faltavam para a meta do mês no começo do dia">Faltavam</th>
-      <th class="num" title="Conta reversa no começo do dia">Meta de ligações</th>
-      <th class="num">Feitas</th>
-      <th class="goal-col">Andamento</th>
-      <th class="num">Atendidas</th>
-      <th class="num" title="Mensagens de WhatsApp no dia">WhatsApp</th>
-      <th class="num">Reuniões</th>
+      <th class="num" title="Reuniões que ainda faltavam para a meta do mês no começo do dia">Faltavam no mês</th>
+      <th class="num strong-col" title="Reuniões que faltavam ÷ dias úteis que restavam (contando o dia)">Meta de reuniões do dia</th>
+      <th class="num">Reuniões agendadas</th>
       <th>Resultado</th>
+      <th class="num" title="Ligações feitas / ligações que a meta de reuniões pedia (pela taxa ligação→reunião)">Ligações</th>
+      <th class="num">Atendidas</th>
+      <th class="num col-optional">WhatsApp</th>
     </tr></thead>
     <tbody>
       {% for s in row.sdrs %}
-      {% set is_over = s.target and s.calls > s.target %}
+      {% set mt = s.meeting_target %}
       <tr>
         <td class="strong">{{ s.name }}</td>
-        <td class="num">{{ s.remaining|num if s.target is not none else '—' }}</td>
-        <td class="num">{{ s.target|num if s.target is not none else '—' }}</td>
-        <td class="num">{{ s.calls|num }}</td>
-        <td class="goal-col">{% if s.target %}
-          <div class="goal-cell {{ 'is-over' if is_over }}">
-            <div class="goal-track goal-track-sm {{ 'is-over' if is_over }}"><div class="goal-fill" style="width: {{ [s.pct, 100]|min|round(1) }}%"></div></div>
-            <span class="goal-pct">{{ s.pct|pct }}</span>
-          </div>{% else %}<span class="muted">—</span>{% endif %}</td>
-        <td class="num">{{ s.answered|num }}</td>
-        <td class="num">{{ s.messages|num }}</td>
+        <td class="num">{{ s.remaining|num if mt is not none else '—' }}</td>
+        <td class="num strong-col">{{ mt|dec if mt is not none else '—' }}</td>
         <td class="num">{{ s.meetings|num }}</td>
-        <td>{% if is_over %}<span class="over-badge">Over meta · +{{ (s.calls - s.target)|num }}</span>
-          {% elif s.hit %}<span class="badge badge-success">Bateu</span>
-          {% elif s.hit is false %}<span class="badge badge-warning">{{ 'Faltam ' ~ (s.target - s.calls) if row.day == panel.today else 'Abaixo · faltaram ' ~ (s.target - s.calls) }}</span>
-          {% else %}<span class="muted">sem meta</span>{% endif %}</td>
+        <td>{% if mt is none %}<span class="muted">sem meta</span>
+          {% elif mt == 0 %}<span class="badge badge-success">Meta do mês batida</span>
+          {% elif s.meetings > mt + 1e-9 %}<span class="over-badge">Acima da meta · {{ s.meeting_pct|pct }}</span>
+          {% elif s.meeting_hit %}<span class="badge badge-success">Bateu</span>
+          {% else %}<span class="badge badge-warning">{{ s.meeting_pct|pct }} da meta{% if row.day == panel.today %} até agora{% endif %}</span>{% endif %}</td>
+        <td class="num">{{ s.calls|num }}{% if s.target is not none %}<span class="muted"> / {{ s.target|num }}</span>{% endif %}</td>
+        <td class="num">{{ s.answered|num }}</td>
+        <td class="num col-optional">{{ s.messages|num }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
   </div>
-  <p class="hint">A meta de ligações do dia é a conta reversa como estava no começo daquele dia: reuniões que faltavam ÷ dias úteis que restavam no mês × ligações por reunião (taxa atual). O que não foi feito num dia se espalha pelos dias seguintes.</p>
+  <p class="hint">A meta é de <strong>reuniões agendadas</strong>. A meta de reuniões de cada dia é a conta como estava no começo daquele dia: reuniões que faltavam para a meta do mês ÷ dias úteis que restavam (contando ele); o que não foi feito num dia se espalha pelos dias seguintes. As ligações são apoio: quantas a meta de reuniões pedia, pela taxa ligação→reunião de cada SDR.</p>
 </div>
 {% else %}
 <div class="card empty">
   {{ icon('clock', 40) }}
   <h2>{{ day|br_date }} não é dia útil</h2>
-  <p>Fim de semana ou feriado: não há meta de ligações neste dia.</p>
+  <p>Fim de semana ou feriado: não há meta neste dia.</p>
 </div>
 {% endif %}
 
 <div class="card">
-  <div class="card-head"><h3>{{ month_label|capitalize }}, dia útil por dia útil</h3><span class="muted">ligações do time · clique num dia</span></div>
+  <div class="card-head"><h3>{{ month_label|capitalize }}, dia útil por dia útil</h3><span class="muted">reuniões agendadas do time · clique num dia</span></div>
   {% with chosen=day %}{% include "_goals_chart.html" %}{% endwith %}
 </div>
 </div>

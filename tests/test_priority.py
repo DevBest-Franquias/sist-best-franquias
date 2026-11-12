@@ -78,7 +78,7 @@ def test_tier_rules(app, client):
             "Cansado": "C", "Novo": "B", "Decisor": "A"}
         assert tiers["Atendeu"].reason == "Já atendeu uma ligação"
         assert tiers["Cansado"].reason == "6 tentativas sem resposta (nutrição)"
-        assert tiers["Decisor"].reason.startswith("Falou com o decisor")
+        assert tiers["Decisor"].reason.startswith("Conversou com o cliente")
         assert "Respondido" in tiers["Respondeu"].reason
 
         signals = contact_signals(base_id)

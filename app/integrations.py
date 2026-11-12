@@ -37,6 +37,7 @@ from .pipedrive import (
     clear_all,
     clear_period,
     daily_sync,
+    events_keep_days,
     fetch_deal_histories,
     ensure_defaults,
     fetch_missing_persons,
@@ -200,6 +201,8 @@ def index():
         current_duration_format=duration_format(),
         read_duration=read_duration,
         sdr_today=sdr_today(_chosen_day()),
+        log_days=events_keep_days(),
+        event_count=PipedriveEvent.query.count(),
         sdr_day=_chosen_day(),
         touch_prefix=touch_prefix(),
         touch_counts=dict(db.session.execute(
@@ -391,6 +394,22 @@ def save_touch_prefix():
     return redirect(url_for("integration_admin.index") + "#toques")
 
 
+@admin.route("/log", methods=["POST"])
+def save_log_retention():
+    from .pipedrive import EVENTS_KEEP_KEY, purge_old_events
+
+    days = request.form.get("dias", type=int)
+    if days is None or days < 0 or days > 3650:
+        flash("Informe quantos dias guardar (0 = nunca apagar).", "error")
+        return redirect(url_for("integration_admin.index") + "#limpeza")
+    AppSetting.put(EVENTS_KEEP_KEY, days)
+    db.session.commit()
+    removed = purge_old_events(days)
+    flash((f"Log guardado por {days} dias. {removed} mensagem(ns) antiga(s) apagada(s) agora; "
+           "a conferência diária apaga as próximas sozinha.") if days else "Log guardado para sempre.", "success")
+    return redirect(url_for("integration_admin.index") + "#limpeza")
+
+
 @admin.route("/duracao", methods=["POST"])
 def save_duration_format():
     fmt = request.form.get("formato", "")
@@ -495,7 +514,7 @@ def import_deals_route():
         flash(f"{result['deals']} negócio(s) importados. Ainda há mais: clique em \"Continuar importação de negócios\".",
               "success")
         return redirect(url_for("integration_admin.index", continuar_negocios=result["next_deal_start"]) + "#funil")
-    flash(f"Funis e negócios importados: {result['deals']} negócio(s). Confira as etapas de decisor e reunião.",
+    flash(f"Funis e negócios importados: {result['deals']} negócio(s). Confira as etapas de conversa com o cliente e de reunião.",
           "success")
     return redirect(url_for("integration_admin.index") + "#funil")
 

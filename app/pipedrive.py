@@ -679,7 +679,7 @@ def upsert_stage(data: dict) -> None:
 # Etapas do funil que viram marcos: o admin escolhe na Integração; sem escolha, o sistema
 # reconhece pelo nome ("Conectado" e "Reunião agendada").
 MILESTONES = {
-    "decisor": ("Falou com o decisor", lambda name: "conect" in name or "decisor" in name),
+    "decisor": ("Conversou com o cliente", lambda name: "conect" in name or "decisor" in name),
     "reuniao": ("Reunião agendada", lambda name: "reuni" in name and "agend" in name),
 }
 
@@ -1119,9 +1119,35 @@ def daily_sync() -> dict:
     deals = import_deals(budget_seconds=10, since=utcnow() - timedelta(days=3))
     histories = fetch_deal_histories(limit=50, budget_seconds=8)
     persons = fetch_missing_persons(budget_seconds=10)
+    cleaned = purge_old_events()
     AppSetting.put("pipedrive.ultima_conferencia", utcnow().isoformat(timespec="seconds"))
     db.session.commit()
-    return {**result, **deals, **histories, **persons}
+    return {**result, **deals, **histories, **persons, "events_purged": cleaned}
+
+
+EVENTS_KEEP_KEY = "pipedrive.log_dias"
+DEFAULT_EVENTS_KEEP_DAYS = 60
+
+
+def events_keep_days() -> int:
+    try:
+        return max(0, int(AppSetting.get(EVENTS_KEEP_KEY, DEFAULT_EVENTS_KEEP_DAYS)))
+    except ValueError:
+        return DEFAULT_EVENTS_KEEP_DAYS
+
+
+def purge_old_events(keep_days: int | None = None) -> int:
+    """Apaga o log cru do webhook (mensagens já processadas) com mais de N dias. As ligações,
+    pessoas e negócios já estão no espelho e não mudam; mensagens com erro ficam até serem resolvidas.
+    0 dias = nunca apagar."""
+    keep_days = events_keep_days() if keep_days is None else keep_days
+    if not keep_days:
+        return 0
+    limit = utcnow() - timedelta(days=keep_days)
+    removed = (PipedriveEvent.query.filter(PipedriveEvent.received_at < limit, PipedriveEvent.processed.is_(True))
+               .delete(synchronize_session=False))
+    db.session.commit()
+    return removed
 
 
 # --------------------------------------------------------- desfazer espelho

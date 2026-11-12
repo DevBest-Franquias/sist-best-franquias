@@ -154,6 +154,9 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.filters["pct"] = format_percent
     app.jinja_env.filters["num"] = lambda v: f"{v:,}".replace(",", ".")
     app.jinja_env.filters["money"] = format_money
+    # 1,5 · 3 · — (meta de reuniões por dia costuma ser fracionada)
+    app.jinja_env.filters["dec"] = lambda v: "—" if v is None else (
+        f"{round(v):,}".replace(",", ".") if abs(v - round(v)) < 0.05 else f"{v:.1f}".replace(".", ","))
     app.jinja_env.filters["times"] = lambda v: f"{v:.1f}x".replace(".", ",") if v is not None else "—"
     app.jinja_env.globals["CHANNELS"] = CHANNELS
     app.jinja_env.globals["CHANNEL_ICONS"] = {"ligacao": "phone", "whatsapp": "message-circle", "email": "mail",

@@ -1141,3 +1141,11 @@ details.card > summary { cursor: pointer; }
 .stat span.over-badge { display: inline-flex; font-size: var(--fs-caption); font-weight: var(--weight-bold); font-stretch: normal;
   letter-spacing: normal; line-height: 1.4; color: #4A3000; margin: var(--space-2) 0 0; }
 .estimate-note { display: block; font-size: var(--fs-caption); color: var(--text-muted); margin-top: 2px; }
+
+/* Torres (v2): coluna, meta e número na MESMA escala, todos posicionados a partir da base do trilho */
+.dg-chart { height: 260px; padding-top: 24px; align-items: stretch; }
+.dg-col { grid-template-rows: minmax(0, 1fr) auto; }
+.dg-track { position: relative; display: block; height: 100%; width: min(100%, 30px); align-self: stretch; overflow: visible; }
+.dg-track .dg-bar { position: absolute; left: 0; right: 0; bottom: 0; min-height: 0; }
+.dg-col.is-over .dg-bar { border-radius: 0; }
+.dg-track .dg-value { position: absolute; left: 50%; transform: translate(-50%, -4px); margin: 0; white-space: nowrap; line-height: 1; }

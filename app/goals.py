@@ -30,8 +30,10 @@ from .pipedrive import brasilia_day_range_utc, milestone_stage
 
 RATE_DAYS = 90
 # Abaixo disso a taxa individual é pouco confiável: usa a do time
-MIN_CALLS_FOR_OWN_RATE = 100
-MIN_MEETINGS_FOR_OWN_RATE = 3
+# A taxa ligação→reunião de cada SDR é misturada com a do time, com peso de PRIOR_CALLS ligações:
+# com pouco volume (ou poucas reuniões creditadas) a taxa fica perto da do time em vez de "explodir"
+# a meta de ligações; com muito volume, vale a do próprio SDR.
+PRIOR_CALLS = 300
 WORKDAY_START, WORKDAY_END = 9, 18  # expediente (Brasília), para o ritmo do dia
 HOLIDAYS_KEY = "metas.feriados"
 
@@ -279,8 +281,10 @@ class SdrPlan:
     goal: int | None
     done: int = 0
     funnel: Funnel = field(default_factory=Funnel)
-    team_rate_used: bool = False
-    rate: float | None = None  # reuniões por ligação usada na conta
+    team_rate_used: bool = False  # menos da metade do peso é do próprio SDR
+    rate: float | None = None  # reuniões por ligação usada na conta (própria misturada com a do time)
+    own_rate: float | None = None  # só do SDR, nos 90 dias
+    own_weight: float = 0.0  # quanto da taxa usada é do próprio SDR (0 a 1)
     remaining: int = 0
     meetings_per_day: float | None = None
     calls_per_day: int | None = None
@@ -410,10 +414,6 @@ def build_panel(month: date) -> Panel:
     calls = calls_by_owner(rate_start, rate_end)
     decisors = count_by_owner(decisor_dates, rate_start, rate_end)
     meetings = count_by_owner(meeting_dates, rate_start, rate_end)
-    team = Funnel(calls=sum(c[0] for c in calls.values()), answered=sum(c[1] for c in calls.values()),
-                  decisor=sum(decisors.values()), meetings=sum(meetings.values()))
-    team_rate = team.meetings_per_call
-
     month_meetings = count_by_owner(meeting_dates, month, min(last_day, today) if not is_future else month)
     month_calls = calls_by_owner(month, last_day)
     today_calls = calls_by_owner(today, today) if is_current else {}
@@ -426,6 +426,11 @@ def build_panel(month: date) -> Panel:
     owners = {o for o in owners if o not in hidden
               or (roles.get(o) == "desligado" and (o in goals or month_meetings.get(o)))}
     names = {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
+    # Time = só os SDRs (closers e outros ficam de fora da taxa e do total)
+    team = Funnel(calls=sum(calls.get(o, [0, 0])[0] for o in owners),
+                  answered=sum(calls.get(o, [0, 0])[1] for o in owners),
+                  decisor=sum(decisors.get(o, 0) for o in owners), meetings=sum(meetings.get(o, 0) for o in owners))
+    team_rate = team.meetings_per_call
     sdrs = []
     for owner in owners:
         own = calls.get(owner, [0, 0])
@@ -434,10 +439,13 @@ def build_panel(month: date) -> Panel:
                        funnel=Funnel(own[0], own[1], decisors.get(owner, 0), meetings.get(owner, 0)),
                        today_calls=today_calls.get(owner, [0, 0])[0],
                        month_calls=month_calls.get(owner, [0, 0])[0])
-        enough = (plan.funnel.calls >= MIN_CALLS_FOR_OWN_RATE
-                  and plan.funnel.meetings >= MIN_MEETINGS_FOR_OWN_RATE)
-        plan.rate = plan.funnel.meetings_per_call if enough else team_rate
-        plan.team_rate_used = not enough
+        plan.own_rate = plan.funnel.meetings_per_call
+        if team_rate:
+            plan.rate = (plan.funnel.meetings + PRIOR_CALLS * team_rate) / (plan.funnel.calls + PRIOR_CALLS)
+            plan.own_weight = plan.funnel.calls / (plan.funnel.calls + PRIOR_CALLS)
+        else:
+            plan.rate, plan.own_weight = plan.own_rate, 1.0
+        plan.team_rate_used = plan.own_weight < 0.5
         if plan.goal is not None:
             plan.remaining = max(plan.goal - plan.done, 0)
             if left and plan.remaining:
@@ -503,9 +511,22 @@ class DaySdr:
     answered: int = 0
     meetings: int = 0  # reuniões marcadas naquele dia
     messages: int = 0  # mensagens de WhatsApp naquele dia
+    meeting_target: float | None = None  # reuniões que precisava marcar no dia (a meta)
+
+    @property
+    def meeting_hit(self) -> bool | None:
+        """Bateu a meta de reuniões do dia (a meta principal)."""
+        if self.meeting_target is None:
+            return None
+        return self.meetings >= self.meeting_target - 1e-9
+
+    @property
+    def meeting_pct(self) -> float | None:
+        return 100.0 * self.meetings / self.meeting_target if self.meeting_target else None
 
     @property
     def hit(self) -> bool | None:
+        """Bateu as ligações que a conta reversa pedia (apoio)."""
         return None if self.target is None else self.calls >= self.target
 
     @property
@@ -540,16 +561,31 @@ class DayRow:
         return sum(s.messages for s in self.sdrs)
 
     @property
+    def meeting_target(self) -> float | None:
+        targets = [s.meeting_target for s in self.sdrs if s.meeting_target is not None]
+        return sum(targets) if targets else None
+
+    @property
+    def meeting_pct(self) -> float | None:
+        return 100.0 * self.meetings / self.meeting_target if self.meeting_target else None
+
+    @property
+    def meeting_hit(self) -> bool | None:
+        target = self.meeting_target
+        return None if target is None else self.meetings >= target - 1e-9
+
+    @property
     def pct(self) -> float | None:
         return 100.0 * self.calls / self.target if self.target else None
 
 
 def daily_view(panel: Panel) -> list[DayRow]:
-    """Cada dia útil do mês (até hoje): ligações feitas e a meta daquele dia por SDR.
+    """Cada dia útil do mês (até hoje), por SDR: a meta de reuniões do dia e as reuniões marcadas,
+    e, de apoio, as ligações que isso pedia e as feitas.
 
-    A meta de cada dia é a conta reversa como estava no começo daquele dia: reuniões que ainda
-    faltavam ÷ dias úteis que restavam (contando ele) × ligações por reunião. A taxa de ligações
-    por reunião é a atual (90 dias até ontem).
+    A meta de reuniões de cada dia é a conta como estava no começo daquele dia: reuniões que ainda
+    faltavam para a meta do mês ÷ dias úteis que restavam (contando ele). As ligações do dia são essa
+    meta ÷ a taxa ligação→reunião (a atual, 90 dias até ontem).
     """
     if panel.is_future:
         return []
@@ -591,6 +627,8 @@ def daily_view(panel: Panel) -> list[DayRow]:
                 if plan.goal is not None:
                     done_before = sum(1 for d in meetings_on.get(owner, []) if d < day)
                     item.remaining = max(plan.goal - done_before, 0)
+                    if left:
+                        item.meeting_target = item.remaining / left
                     if not item.remaining:
                         item.target = 0
                     elif left and plan.rate:

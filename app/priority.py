@@ -7,7 +7,7 @@ Regra, nesta ordem:
   Convertido  já chegou na reunião no Pipedrive (ou foi passado aos closers): sai da pirâmide
   C           perdido no Pipedrive
   A           retorno agendado ou falou com o decisor (registrado na fila)
-  A           mostrou interesse: atendeu ligação, respondeu, falou com o decisor
+  A           mostrou interesse: atendeu ligação, respondeu, conversou com o cliente
   B           objeção registrada
   C           passou de todos os toques da cadência sem sinal de interesse (nutrição)
   A           base em foco do gestor ou base de prioridade A
@@ -81,7 +81,7 @@ def classify(signals: Signals, base: Base, max_attempts: int = MAX_ATTEMPTS) -> 
     if kind == "retornar" and outcome.callback_on:
         return Tier("A", f"Retornar em {outcome.callback_on:%d/%m/%Y}")
     if kind == "decisor":
-        return Tier("A", "Falou com o decisor (registrado na fila)")
+        return Tier("A", "Conversou com o decisor (registrado na fila)")
     if signals.interest:
         return Tier("A", signals.interest)
     if signals.answered:
@@ -133,7 +133,7 @@ def _deal_signals() -> dict[int, Signals]:
                 signals.converted = True
                 signals.stage = stage.name if stage else None
             elif deal.id in decisors:
-                signals.interest = f"Falou com o decisor ({stage.name})" if stage else "Falou com o decisor"
+                signals.interest = f"Conversou com o cliente ({stage.name})" if stage else "Conversou com o cliente"
             elif stage and any(word in _fold(stage.name or "") for word in INTEREST_WORDS) and deal.status != "lost":
                 signals.interest = signals.interest or f"Está em \"{stage.name}\" no Pipedrive"
             if stage and (best is None or stage.order_nr > best.order_nr):
