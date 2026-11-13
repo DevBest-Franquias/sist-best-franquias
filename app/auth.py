@@ -37,9 +37,9 @@ def login():
             next_url = request.args.get("next", "")
             # Só redireciona para caminhos internos
             if not next_url.startswith("/") or next_url.startswith("//") or urlsplit(next_url).netloc:
-                # SDR (ligado a um usuário do Pipedrive) começa o dia pela fila
-                from .fila_views import pd_user_of
-                next_url = url_for("fila.index") if pd_user_of(user) else url_for("main.dashboard")
+                # SDR (ligado a um usuário do Pipedrive, sem ser admin) começa pelas metas dele
+                from .permissions import sdr_owner_id
+                next_url = url_for("goals.index") if sdr_owner_id() is not None else url_for("main.dashboard")
             return redirect(next_url)
         flash("E-mail ou senha inválidos.", "error")
     return render_template("login.html")

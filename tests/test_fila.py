@@ -114,7 +114,12 @@ def test_pd_link_progress_and_login_redirect(app, client):
         user_id = user.id
     sdr = app.test_client()
     response = sdr.post("/login", data={"username": "comum@x.com", "password": "senha123"})
-    assert response.headers["Location"].endswith("/fila")
+    assert response.headers["Location"].endswith("/metas")  # SDR começa pelas metas (fila congelada)
+    assert sdr.get("/fila").headers["Location"].endswith("/metas")
+    with app.app_context():  # admin ligado ao Pipedrive usa a fila com os próprios números
+        db.session.get(User, user_id).is_admin = True
+        db.session.commit()
+    sdr = login(app, "comum@x.com")
     since = (datetime.utcnow() - timedelta(minutes=5)).isoformat() + "Z"
     data = json.loads(sdr.get(f"/fila/progresso.json?desde={since}").data)
     assert data["calls_today"] == 1 and data["calls_in_block"] == 1  # só as dele

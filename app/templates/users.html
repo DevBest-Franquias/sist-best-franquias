@@ -68,6 +68,7 @@
           <span class="badges">
             {% if not u.active %}<span class="badge badge-neutral">Desativado</span>
             {% elif u.is_admin %}<span class="badge">{{ icon('shield', 12) }}Administrador</span>
+            {% elif u.pd_user_id or pd_matches.get(u.id) %}<span class="badge badge-neutral" title="Vê só Metas e Ligações, com os próprios números">SDR</span>
             {% else %}<span class="badge badge-neutral">Usuário</span>{% endif %}
             {% if u.active and u.must_change_password %}<span class="badge badge-warning" title="Vai criar a própria senha no próximo acesso">Senha temporária</span>{% endif %}
           </span>
@@ -131,6 +132,7 @@
     </tbody>
   </table>
   </div>
+  <p class="hint"><strong>SDR</strong> = usuário que não é administrador e está ligado a um usuário do Pipedrive: entra direto nas metas e vê só <strong>Metas</strong> e <strong>Ligações</strong>, com os próprios números (sem bases, pipeline, fila nem integração). Quem não é admin e está como "Não é SDR" continua vendo o sistema inteiro.</p>
 </div>
 
 <div class="card card-soft help">

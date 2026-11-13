@@ -6,6 +6,8 @@ from datetime import date, datetime, timedelta
 
 from flask import Blueprint, Response, render_template, request
 from flask_login import login_required
+
+from .permissions import sdr_owner_id
 from sqlalchemy import func, or_, select
 
 from .call_metrics import call_stats, calls_query, owner_names
@@ -52,6 +54,9 @@ def _filters():
         period = period if period in ("7", "30", "90") else "7"
         start = today - timedelta(days=int(period) - 1)
     owners = [int(o) for o in request.args.getlist("sdr") if o.isdigit()]
+    own = sdr_owner_id()
+    if own is not None:
+        owners = [own]  # SDR vê só os próprios números
     return period, start, end, owners
 
 
@@ -71,7 +76,9 @@ HISTORY_PAGE = 100
 
 
 def _sdr_options(chosen) -> list:
-    """SDRs no filtro (e quem já estiver escolhido, mesmo desligado)."""
+    """SDRs no filtro (e quem já estiver escolhido, mesmo desligado). O SDR não escolhe: vê só ele."""
+    if sdr_owner_id() is not None:
+        return []
     options = sdr_users()
     known = {u.id for u in options}
     extra = PipedriveUser.query.filter(PipedriveUser.id.in_([o for o in chosen if o not in known] or [0])).all()

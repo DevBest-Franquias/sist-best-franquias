@@ -35,12 +35,17 @@
 {% block body %}
   {% set endpoint = request.endpoint or '' %}
   <header class="topbar">
-    <a class="brand" href="{{ url_for('main.dashboard') }}">
+  {% set sdr_view = sdr_owner_id() is not none %}
+    <a class="brand" href="{{ url_for('goals.index' if sdr_view else 'main.dashboard') }}">
       <img class="only-light" src="{{ url_for('static', filename='brand/logo-roxoescuro.png') }}" alt="Best Franquias">
       <img class="only-dark" src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias">
       <span>Prospecção ativa</span>
     </a>
     <nav>
+      {% if sdr_view %}
+      <a class="nav-link {{ 'active' if endpoint.startswith('goals.') }}" href="{{ url_for('goals.index') }}" title="Minhas metas">{{ icon('target') }}<span class="label">Minhas metas</span></a>
+      <a class="nav-link {{ 'active' if endpoint.startswith('calls.') }}" href="{{ url_for('calls.index') }}" title="Minhas ligações">{{ icon('phone') }}<span class="label">Minhas ligações</span></a>
+      {% else %}
       <a class="nav-link {{ 'active' if endpoint.startswith('fila.') }}" href="{{ url_for('fila.index') }}" title="Fila do dia">{{ icon('list-checks') }}<span class="label">Fila</span></a>
       <a class="nav-link {{ 'active' if endpoint in ('main.dashboard', 'main.base_detail', 'main.new_base') }}" href="{{ url_for('main.dashboard') }}" title="Bases">{{ icon('layers') }}<span class="label">Bases</span></a>
       <a class="nav-link {{ 'active' if endpoint.startswith('calls.') }}" href="{{ url_for('calls.index') }}" title="Ligações">{{ icon('phone') }}<span class="label">Ligações</span></a>
@@ -51,7 +56,9 @@
       <a class="nav-link nav-compact {{ 'active' if endpoint.startswith('users.') }}" href="{{ url_for('users.index') }}" title="Usuários">{{ icon('users') }}<span class="label">Usuários</span></a>
       <a class="nav-link nav-compact {{ 'active' if endpoint.startswith('integration_admin.') }}" href="{{ url_for('integration_admin.index') }}" title="Integração com o Pipedrive">{{ icon('plug') }}<span class="label">Integração</span></a>
       {% endif %}
+      {% endif %}
       <span class="nav-sep"></span>
+      {% if not sdr_view %}
       <a class="btn btn-primary btn-sm" href="{{ url_for('main.upload_activity') }}" aria-label="Subir atividade">{{ icon('upload', 16) }}<span class="label">Subir atividade</span></a>
       {% set n_alerts = alert_count() %}
       <details class="bell" data-bell data-url="{{ url_for('alerts.new_alerts') }}" data-seen-url="{{ url_for('alerts.seen') }}">
@@ -61,6 +68,7 @@
           <div class="bell-body" data-bell-body><p class="muted">Carregando…</p></div>
         </div>
       </details>
+      {% endif %}
       {% include "_theme_toggle.html" %}
       <a class="icon-btn {{ 'active' if endpoint == 'auth.account' }}" href="{{ url_for('auth.account') }}" title="Minha conta ({{ current_user.display_name }})" aria-label="Minha conta">{{ icon('user', 16) }}</a>
       <form method="post" action="{{ url_for('auth.logout') }}" class="inline">

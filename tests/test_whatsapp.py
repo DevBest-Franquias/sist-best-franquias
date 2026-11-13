@@ -21,8 +21,9 @@ def seed(app, client):
         db.session.get(PipedriveUser, 7).name = "Ana SDR"
         user = User.query.filter_by(username="comum").one()
         user.pd_user_id = 7
+        user.is_admin = True  # a fila (congelada) só abre para quem não é SDR restrito
         db.session.commit()
-    # "WhatsApp feito" registrado na Fila pela Ana (usuário comum ligado ao Pipedrive 7)
+    # "WhatsApp feito" registrado na Fila pela Ana (usuário ligado ao Pipedrive 7)
     client.post("/bases/nova", data={"name": "Base", "file": (io.BytesIO(xlsx([["Nome", "Telefone"],
                                                                               ["Lead", "11911110001"]])), "b.xlsx")},
                 content_type="multipart/form-data")

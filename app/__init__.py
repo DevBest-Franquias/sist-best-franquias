@@ -162,6 +162,8 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.globals["CHANNEL_ICONS"] = {"ligacao": "phone", "whatsapp": "message-circle", "email": "mail",
                                                   "linkedin": "linkedin"}
     app.jinja_env.globals["icon"] = icon
+    from .permissions import sdr_owner_id
+    app.jinja_env.globals["sdr_owner_id"] = sdr_owner_id
     app.jinja_env.globals["max_description"] = MAX_DESCRIPTION_LENGTH
 
     @app.errorhandler(413)
@@ -180,10 +182,21 @@ def create_app(config: dict | None = None) -> Flask:
                 and request.endpoint not in ("auth.first_password", "auth.logout", "static")):
             return redirect(url_for("auth.first_password"))
 
+    @app.before_request
+    def limit_sdr_access():
+        """SDR só abre Metas e Ligações (com os próprios números)."""
+        from .permissions import SDR_BLUEPRINTS, sdr_owner_id
+
+        if request.endpoint and request.blueprint not in SDR_BLUEPRINTS and request.endpoint != "static" \
+                and sdr_owner_id() is not None:
+            return redirect(url_for("goals.index"))
+
     @app.errorhandler(403)
     def forbidden(_error):
+        from .permissions import sdr_owner_id
+
         flash(ADMIN_ONLY_MESSAGE, "error")
-        return redirect(url_for("main.dashboard"))
+        return redirect(url_for("goals.index" if sdr_owner_id() is not None else "main.dashboard"))
 
     @app.context_processor
     def upload_limit():

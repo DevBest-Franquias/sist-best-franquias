@@ -1,8 +1,9 @@
 """Regras de permissão.
 
-Todo usuário logado vê e usa o sistema inteiro (bases, importações, atividades,
-exportação). O perfil de administrador libera só o que apaga ou desfaz dados de
-outras pessoas e a gestão de usuários.
+- Administrador: tudo, inclusive o que apaga ou desfaz dados e a gestão de usuários.
+- SDR (usuário que não é admin e está ligado a um usuário do Pipedrive): só Metas e Ligações,
+  e só com os próprios números.
+- Demais usuários (gestores sem perfil de admin): veem e usam o sistema inteiro.
 """
 
 from functools import wraps
@@ -21,3 +22,27 @@ def admin_required(view):
         return view(*args, **kwargs)
 
     return wrapper
+
+
+# Telas que o SDR pode abrir (o resto redireciona para as metas dele)
+SDR_BLUEPRINTS = {"goals", "calls", "auth", "static"}
+
+
+def sdr_owner_id() -> int | None:
+    """Id no Pipedrive do SDR logado, quando o acesso dele é restrito aos próprios números; senão None."""
+    from flask import g
+
+    if not current_user.is_authenticated or current_user.is_admin:
+        return None
+    if "_sdr_owner" not in g:
+        from sqlalchemy import func
+
+        from .models import PipedriveUser, db
+
+        owner = None
+        if current_user.pd_user_id:
+            owner = db.session.get(PipedriveUser, current_user.pd_user_id)
+        elif current_user.email:
+            owner = PipedriveUser.query.filter(func.lower(PipedriveUser.email) == current_user.email.lower()).first()
+        g._sdr_owner = owner.id if owner else None
+    return g._sdr_owner

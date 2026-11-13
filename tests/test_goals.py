@@ -371,3 +371,27 @@ def test_conformity(app, client, scenario):
         assert all(s.conformity is None for s in past.sdrs)  # sem meta em outubro
     page = client.get("/metas?mes=2026-11").get_data(as_text=True)
     assert "Conformidade até agora" in page and "Meta reversa por SDR" in page and "Indicadores do dia a dia" in page
+
+
+def test_sdr_sees_only_goals_calls_and_own_numbers(app, scenario):
+    from app.models import User
+    with app.app_context():
+        user = User.query.filter_by(username="comum").one()
+        user.pd_user_id = 8  # Bruno
+        db.session.commit()
+    sdr = login(app, "comum")
+    for path in ("/", "/pipeline", "/fila", "/integracao", "/alertas"):
+        response = sdr.get(path)
+        assert response.status_code == 302 and response.headers["Location"].endswith("/metas"), path
+    page = sdr.get("/metas?mes=2026-11").get_data(as_text=True)
+    assert "Bruno SDR" in page and "Ana SDR" not in page and "Minhas metas" in page
+    assert "Subir atividade" not in page and "Mix de canais" not in page
+    calls = sdr.get("/ligacoes?periodo=custom&de=2026-11-01&ate=2026-11-18&sdr=7").get_data(as_text=True)
+    assert "Bruno SDR" in calls and "Ana SDR" not in calls  # filtro de outro SDR é ignorado
+    day = sdr.get("/ligacoes/por-dia?periodo=custom&de=2026-11-01&ate=2026-11-18").get_data(as_text=True)
+    assert "Ana SDR" not in day
+    # usuário comum sem Pipedrive (gestor) continua vendo tudo
+    with app.app_context():
+        User.query.filter_by(username="comum").one().pd_user_id = None
+        db.session.commit()
+    assert login(app, "comum").get("/pipeline").status_code == 200

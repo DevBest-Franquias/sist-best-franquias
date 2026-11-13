@@ -22,6 +22,7 @@ from .goals import (
     today_br,
 )
 from .mix import channel_mix, fuel
+from .permissions import sdr_owner_id
 from .models import CHANNELS, SalesGoal, db
 
 bp = Blueprint("goals", __name__, url_prefix="/metas")
@@ -48,16 +49,27 @@ def _shift(month: date, delta: int) -> date:
     return date(index // 12, index % 12 + 1, 1)
 
 
-def meetings_held(month: date) -> int:
+def _only_own(panel):
+    """SDR vê só a própria linha (meta, conformidade e totais passam a ser dele)."""
+    own = sdr_owner_id()
+    if own is not None:
+        panel.sdrs = [s for s in panel.sdrs if s.owner_id == own]
+        panel.others = []
+    return panel
+
+
+def meetings_held(month: date, owner_id: int | None = None) -> int:
     """Atividades do tipo "Reunião" concluídas no mês (reuniões realizadas)."""
     from .goals import month_end
     from .models import PipedriveActivity
     from .pipedrive import brasilia_day_range_utc
 
     begin, finish = brasilia_day_range_utc(month, month_end(month))
-    return PipedriveActivity.query.filter(PipedriveActivity.channel == "reuniao", PipedriveActivity.done.is_(True),
-                                          PipedriveActivity.occurred_at >= begin,
-                                          PipedriveActivity.occurred_at < finish).count()
+    query = PipedriveActivity.query.filter(PipedriveActivity.channel == "reuniao", PipedriveActivity.done.is_(True),
+                                           PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish)
+    if owner_id is not None:
+        query = query.filter(PipedriveActivity.owner_id == owner_id)
+    return query.count()
 
 
 def month_label(month: date) -> str:
@@ -76,7 +88,7 @@ def _day_context(day: date) -> dict:
     """Visão do dia: a linha daquele dia útil (meta x feito por SDR) e as colunas do mês."""
     from .goals import is_workday
 
-    panel = build_panel(month_start(day))
+    panel = _only_own(build_panel(month_start(day)))
     days = daily_view(panel)
     off = holidays()
     prev_day = day - timedelta(days=1)
@@ -95,7 +107,8 @@ def index():
     if request.args.get("visao") == "dia":
         return render_template("goals_day.html", **_day_context(_day_arg()))
     month = _month_arg(request.args.get("mes"))
-    panel = build_panel(month)
+    panel = _only_own(build_panel(month))
+    own = sdr_owner_id()
     funnel_days = request.args.get("funil_dias", type=int)
     funnel_days = funnel_days if funnel_days in FUNNEL_PERIODS else RATE_DAYS
     return render_template(
@@ -104,13 +117,13 @@ def index():
         candidates=goal_candidates() if current_user.is_admin else [],
         editing=current_user.is_admin and request.args.get("editar") == "1",
         all_holidays=sorted(holidays()) if current_user.is_admin else [],
-        mix=channel_mix(),
+        mix=channel_mix() if own is None else None,
         days=daily_view(panel),
         month_holidays=[(d, holiday_name(d)) for d in sorted(holidays())
                         if panel.month <= d <= month_end(panel.month)],
         holiday_name=holiday_name,
-        meetings_held=meetings_held(panel.month),
-        fuel=fuel() if panel.is_current else None,
+        meetings_held=meetings_held(panel.month, own),
+        fuel=fuel() if panel.is_current and own is None else None,
         channels=CHANNELS,
     )
 
