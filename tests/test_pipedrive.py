@@ -33,7 +33,7 @@ def v1_activity(activity_id=101, subject="Ligação não atendida - Ocupado", ac
     current = {
         "id": activity_id, "subject": subject, "type": "call", "user_id": 7, "owner_name": "Ana SDR",
         "person_id": 555, "deal_id": 9, "org_id": None, "done": True,
-        "due_date": "2026-11-03", "due_time": "13:15", "duration": "00:02",
+        "due_date": "2026-11-03", "due_time": "13:15", "duration": "00:00",
         "add_time": "2026-11-03 13:17:02", "update_time": "2026-11-03 13:17:02",
         **extra,
     }
@@ -114,11 +114,11 @@ def test_webhook_requires_secret(app, monkeypatch):
 
 def test_webhook_mirrors_v1_and_v2_activities(app):
     client = app.test_client()
-    assert post(client, v1_activity()).get_json() == {"ok": True, "processed": True}
+    assert post(client, v1_activity(duration="00:02", subject="Ligação atendida")).get_json() == {"ok": True, "processed": True}
     assert post(client, v2_activity()).get_json()["processed"]
     with app.app_context():
         a1 = db.session.get(PipedriveActivity, 101)
-        assert (a1.channel, a1.result, a1.reason, a1.owner_id, a1.person_id) == ("ligacao", "nao_atendida", "Ocupado", 7, 555)
+        assert (a1.channel, a1.result, a1.reason, a1.owner_id, a1.person_id) == ("ligacao", "atendida", None, 7, 555)
         assert a1.occurred_at == datetime(2026, 11, 3, 13, 15) and a1.duration_seconds == 120
         a2 = db.session.get(PipedriveActivity, 202)
         assert (a2.result, a2.owner_id, a2.duration_seconds) == ("atendida", 8, 630)

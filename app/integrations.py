@@ -38,6 +38,10 @@ from .pipedrive import (
     clear_period,
     daily_sync,
     events_keep_days,
+    model_label,
+    title_model,
+    ANSWERED_SECONDS_KEY,
+    answered_seconds,
     fetch_deal_histories,
     ensure_defaults,
     fetch_missing_persons,
@@ -191,6 +195,11 @@ def index():
         read_duration=read_duration,
         sdr_today=sdr_today(_chosen_day()),
         log_days=events_keep_days(),
+        answered_limit=answered_seconds(),
+        answered_by_duration=PipedriveActivity.query.filter(
+            PipedriveActivity.channel == "ligacao", PipedriveActivity.result == "atendida",
+            PipedriveActivity.duration_seconds >= max(answered_seconds(), 1),
+            PipedriveActivity.duration_seconds < 120).count() if answered_seconds() else 0,
         event_count=PipedriveEvent.query.count(),
         sdr_day=_chosen_day(),
         touch_prefix=touch_prefix(),
@@ -233,31 +242,68 @@ def add_rule():
 FIX_PRIORITY = 1  # correção de um título específico: vale antes de qualquer regra
 
 
+def _person_names(ids) -> dict[int, str]:
+    ids = [i for i in set(ids) if i]
+    names: dict[int, str] = {}
+    for chunk in range(0, len(ids), 900):
+        names.update(db.session.execute(select(PipedrivePerson.id, PipedrivePerson.name)
+                                        .where(PipedrivePerson.id.in_(ids[chunk:chunk + 900]))).all())
+    return names
+
+
+def _model_row(rows: dict, subject: str | None, person_name: str | None) -> dict:
+    """Linha do modelo do título (agrupa "Ligar para Ana" e "Ligar para João")."""
+    model = title_model(subject or "", person_name)
+    row = rows.get(model)
+    if row is None:
+        row = rows[model] = {"model": model, "subject": subject or "", "subjects": set(), "count": 0}
+    row["subjects"].add(subject or "")
+    return row
+
+
+def _finish_model_row(row: dict) -> dict:
+    variable = "{" in row["model"]
+    # campo do formulário: o modelo quando há parte variável; senão o próprio título (correção exata)
+    row["key"] = row["model"] if variable else row["subject"]
+    row["label"] = model_label(row["model"]) if variable else (row["subject"] or "(sem título)")
+    row["variations"] = len(row.pop("subjects"))
+    # busca no histórico: o título inteiro, ou as palavras antes da parte variável
+    fixed_words = len(row["model"].split("{")[0].split())
+    row["search"] = row["subject"] if row["variations"] == 1 or not variable else " ".join(
+        row["subject"].split()[:fixed_words])
+    return row
+
+
 def unclassified_breakdown(limit: int = 20) -> dict:
-    """De onde vêm as ligações "sem classificação": por título, com tipo, SDRs, quantas têm duração
-    (vieram da telefonia) e a causa provável de cada título."""
+    """De onde vêm as ligações "sem classificação": por modelo de título, com tipo, SDRs, quantas têm
+    duração (vieram da telefonia) e a causa provável de cada um."""
     base = (PipedriveActivity.channel == "ligacao", PipedriveActivity.result == "sem_classificacao")
     total = db.session.scalar(select(func.count()).where(*base)) or 0
     calls = db.session.scalar(select(func.count()).where(PipedriveActivity.channel == "ligacao")) or 0
     if not total:
         return {"total": 0, "calls": calls, "rows": [], "owners": [], "manual": 0, "phone": 0}
-    with_duration = func.sum(case((func.coalesce(PipedriveActivity.duration_seconds, 0) > 0, 1), else_=0))
-    rows = []
-    for subject, count, owners, timed, last in db.session.execute(
-            select(PipedriveActivity.subject, func.count(), func.count(func.distinct(PipedriveActivity.owner_id)),
-                   with_duration, func.max(PipedriveActivity.occurred_at))
-            .where(*base).group_by(PipedriveActivity.subject).order_by(func.count().desc()).limit(limit)):
-        timed = int(timed or 0)
-        rows.append({"subject": subject or "", "count": count, "owners": owners, "timed": timed, "last": last,
-                     # telefonia grava duração; atividade criada e concluída à mão não tem
-                     "cause": "telefonia" if timed * 2 >= count else "manual"})
-    types = {}
-    for subject, type_key in db.session.execute(
-            select(PipedriveActivity.subject, PipedriveActivity.type).where(*base).distinct()):
-        types.setdefault(subject or "", set()).add(type_key or "?")
-    names = {t.key: t.name for t in PipedriveActivityType.query}
-    for row in rows:
-        row["types"] = ", ".join(sorted(names.get(k, k) for k in types.get(row["subject"], ())))
+    timed_flag = case((func.coalesce(PipedriveActivity.duration_seconds, 0) > 0, 1), else_=0)
+    found = db.session.execute(
+        select(PipedriveActivity.subject, PipedriveActivity.person_id, PipedriveActivity.owner_id,
+               PipedriveActivity.type, timed_flag, func.count())
+        .where(*base).group_by(PipedriveActivity.subject, PipedriveActivity.person_id, PipedriveActivity.owner_id,
+                               PipedriveActivity.type, timed_flag)).all()
+    people = _person_names(r[1] for r in found)
+    type_names = {t.key: t.name for t in PipedriveActivityType.query}
+    rows: dict = {}
+    for subject, person_id, owner_id, type_key, timed, count in found:
+        row = _model_row(rows, subject, people.get(person_id))
+        row["count"] += count
+        row["timed"] = row.get("timed", 0) + (count if timed else 0)
+        row.setdefault("owner_ids", set()).add(owner_id)
+        row.setdefault("type_set", set()).add(type_names.get(type_key, type_key or "?"))
+    result = sorted(rows.values(), key=lambda r: -r["count"])[:limit]
+    for row in result:
+        _finish_model_row(row)
+        row["owners"] = len(row.pop("owner_ids"))
+        row["types"] = ", ".join(sorted(row.pop("type_set")))
+        # telefonia grava duração; atividade criada e concluída à mão não tem
+        row["cause"] = "telefonia" if row["timed"] * 2 >= row["count"] else "manual"
     users = {u.id: u.name for u in PipedriveUser.query}
     owners = [{"id": owner_id, "name": users.get(owner_id) or ("Sem dono" if owner_id is None else f"Usuário {owner_id}"),
                "count": count}
@@ -265,27 +311,38 @@ def unclassified_breakdown(limit: int = 20) -> dict:
                   select(PipedriveActivity.owner_id, func.count()).where(*base)
                   .group_by(PipedriveActivity.owner_id).order_by(func.count().desc()))]
     phone = db.session.scalar(select(func.count()).where(*base, PipedriveActivity.duration_seconds > 0)) or 0
-    return {"total": total, "calls": calls, "rows": rows, "owners": owners, "phone": phone, "manual": total - phone}
+    return {"total": total, "calls": calls, "rows": result, "owners": owners, "phone": phone, "manual": total - phone}
 
 
-def title_table(limit: int = 60) -> list[dict]:
-    """Títulos de ligação mais comuns e os corrigidos à mão, com a leitura atual de cada um."""
+def title_table(limit: int = 60, days: int = 180) -> list[dict]:
+    """Modelos de título de ligação mais comuns (últimos `days` dias) e os corrigidos à mão, com a
+    leitura atual de cada um."""
     fixes = {r.contains: r.result for r in CallTitleRule.query.filter_by(priority=FIX_PRIORITY)}
-    rows = {}
-    for subject, result, count in db.session.execute(
-            select(PipedriveActivity.subject, PipedriveActivity.result, func.count())
-            .where(PipedriveActivity.channel == "ligacao")
-            .group_by(PipedriveActivity.subject, PipedriveActivity.result)
-            .order_by(func.count().desc()).limit(limit * 2)):
-        row = rows.setdefault(subject or "", {"subject": subject or "", "count": 0, "result": result})
+    since = utcnow() - timedelta(days=days)
+    found = db.session.execute(
+        select(PipedriveActivity.subject, PipedriveActivity.person_id, PipedriveActivity.result, func.count())
+        .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.occurred_at >= since)
+        .group_by(PipedriveActivity.subject, PipedriveActivity.person_id, PipedriveActivity.result)).all()
+    people = _person_names(r[1] for r in found)
+    rows: dict = {}
+    for subject, person_id, result, count in found:
+        row = _model_row(rows, subject, people.get(person_id))
         row["count"] += count
-    for subject in fixes:
-        if subject not in rows:
-            count = PipedriveActivity.query.filter(PipedriveActivity.subject == subject).count()
-            rows[subject] = {"subject": subject, "count": count, "result": fixes[subject]}
+        row.setdefault("results", {})
+        row["results"][result] = row["results"].get(result, 0) + count
     result = sorted(rows.values(), key=lambda r: -r["count"])[:limit]
     for row in result:
-        row["fix"] = fixes.get(" ".join(row["subject"].split())[:120])
+        _finish_model_row(row)
+        row["result"] = max(row.pop("results").items(), key=lambda kv: kv[1])[0]
+    keys = {r["key"] for r in result}
+    for contains, fixed in fixes.items():
+        if contains not in keys:
+            variable = "{" in contains
+            count = 0 if variable else PipedriveActivity.query.filter(PipedriveActivity.subject == contains).count()
+            result.append({"model": contains, "key": contains, "subject": contains, "count": count, "result": fixed,
+                           "label": model_label(contains) if variable else contains, "variations": 1})
+    for row in result:
+        row["fix"] = fixes.get(" ".join(row["key"].split())[:120])
     return result
 
 
@@ -332,7 +389,9 @@ def bulk_titles():
         flash("Nenhum título mudou.", "success")
         return redirect(url_for("integration_admin.index") + back)
     db.session.commit()
-    count = reclassify_all(subjects=_subjects_like(*changed))
+    # modelo com parte variável ({pessoa}, {n}) pega vários títulos: relê tudo
+    count = (reclassify_all() if any("{" in c for c in changed)
+             else reclassify_all(subjects=_subjects_like(*changed)))
     flash(f"{len(changed)} título(s) salvos. {count} atividade(s) recalculadas (só as desses títulos).", "success")
     return redirect(url_for("integration_admin.index") + back)
 
@@ -444,7 +503,23 @@ def save_duration_format():
     AppSetting.put("ligacao.formato_duracao", fmt)
     db.session.commit()
     count = reread_durations()
+    reclassify_all()  # a duração decide "atendida" a partir do limite
     flash(f"Duração relida como {DURATION_FORMATS[fmt].split(' (')[0]}: {count} ligação(ões) recalculadas.", "success")
+    return redirect(url_for("integration_admin.index") + "#duracao")
+
+
+@admin.route("/atendida", methods=["POST"])
+def save_answered_seconds():
+    """Tempo falado a partir do qual a ligação conta como atendida."""
+    raw = request.form.get("segundos", "").strip()
+    if not raw.isdigit() or int(raw) > 3600:
+        flash("Informe os segundos (0 a 3600).", "error")
+        return redirect(url_for("integration_admin.index") + "#duracao")
+    AppSetting.put(ANSWERED_SECONDS_KEY, int(raw))
+    db.session.commit()
+    count = reclassify_all()
+    label = "desligado" if raw == "0" else f"{int(raw)} segundos"
+    flash(f"Limite de atendida: {label}. {count} ligação(ões) recalculadas.", "success")
     return redirect(url_for("integration_admin.index") + "#duracao")
 
 

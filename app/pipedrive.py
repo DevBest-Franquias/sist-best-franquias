@@ -322,21 +322,49 @@ def _normalize(text: str) -> tuple[str, list[int]]:
 
 
 NEGATIONS = ("nao", "sem", "nunca")
+NAME_STOPWORDS = {"da", "de", "do", "das", "dos", "e"}
 
 
-def classify_title(subject: str, rules) -> tuple[str | None, str | None]:
+def title_model(subject: str, person_name: str | None = None) -> str:
+    """Modelo do título: sem acento e minúsculo, com o nome da pessoa virando {pessoa} e números virando
+    {n} ("Ligar para Ana Souza 2" e "Ligar para João 3" -> "ligar para {pessoa} {n}")."""
+    names = {t for t in _normalize(person_name or "")[0].split() if len(t) >= 2 and t not in NAME_STOPWORDS}
+    out: list[str] = []
+    for token in _normalize(subject or "")[0].split():
+        if token.isdigit():
+            token = "{n}"
+        elif token in names:
+            token = "{pessoa}"
+        if out and token == out[-1] and token.startswith("{"):
+            continue  # "Ana Souza" vira um {pessoa} só; "12/11" vira um {n} só
+        out.append(token)
+    return " ".join(out)
+
+
+def model_label(model: str) -> str:
+    """Modelo para mostrar na tela: {pessoa} -> [pessoa], {n} -> #."""
+    return (model or "").replace("{pessoa}", "[pessoa]").replace("{n}", "#")
+
+
+
+def classify_title(subject: str, rules, person_name: str | None = None) -> tuple[str | None, str | None]:
     """(resultado, motivo) pelo título; (None, None) se nenhuma regra bate.
 
     Uma regra de "atendida" com negação logo antes ("não foi atendida") vale como não atendida.
+    Uma correção (regra exata) vale para o título igual ou para o mesmo modelo de título.
     """
     text, positions = _normalize(subject)
+    model = None
     for rule in rules:
+        if getattr(rule, "exact", False):
+            if model is None:
+                model = title_model(subject, person_name)
+            wanted = rule.contains if "{" in rule.contains else _normalize(rule.contains)[0].strip()
+            if wanted and (text.strip() == wanted or model == wanted):
+                return rule.result, None
+            continue
         needle = _normalize(rule.contains)[0].strip()
         if not needle:
-            continue
-        if getattr(rule, "exact", False):
-            if text.strip() == needle:
-                return rule.result, None
             continue
         position = f" {text} ".find(f" {needle}")
         if position < 0:
@@ -401,8 +429,30 @@ def touch_number(subject: str, prefix: str | None = None) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def resolve(activity: PipedriveActivity, rules=None, prefix: str | None = None) -> None:
-    """Define canal, resultado e motivo da atividade a partir do tipo e do título."""
+ANSWERED_SECONDS_KEY = "ligacao.atendida_segundos"
+DEFAULT_ANSWERED_SECONDS = 60
+
+
+def answered_seconds() -> int:
+    """Ligação com pelo menos esse tempo falado conta como atendida, diga o título o que disser (0 = desliga)."""
+    try:
+        return max(int(AppSetting.get(ANSWERED_SECONDS_KEY, DEFAULT_ANSWERED_SECONDS)), 0)
+    except (TypeError, ValueError):
+        return DEFAULT_ANSWERED_SECONDS
+
+
+def _person_name(person_id: int | None, names: dict | None) -> str | None:
+    if not person_id:
+        return None
+    if names is not None:
+        return names.get(person_id)
+    person = db.session.get(PipedrivePerson, person_id)
+    return person.name if person else None
+
+
+def resolve(activity: PipedriveActivity, rules=None, prefix: str | None = None, threshold: int | None = None,
+            names: dict | None = None) -> None:
+    """Define canal, resultado e motivo da atividade a partir do tipo, do título e da duração."""
     rules = _rules() if rules is None else rules
     activity_type = _activity_type(activity.type)
     channel = activity_type.channel if activity_type else None
@@ -416,7 +466,7 @@ def resolve(activity: PipedriveActivity, rules=None, prefix: str | None = None) 
         activity.channel = channel if channel in ("whatsapp", "email") else None
         activity.result = activity.reason = None
         return
-    result, reason = classify_title(activity.subject or "", rules)
+    result, reason = classify_title(activity.subject or "", rules, _person_name(activity.person_id, names))
     if result == NOT_A_CALL:
         # "Enviar mensagem", "follow"…: não entra nas ligações; WhatsApp/e-mail seguem contando no canal
         activity.channel = channel if channel in ("whatsapp", "email") else None
@@ -428,6 +478,10 @@ def resolve(activity: PipedriveActivity, rules=None, prefix: str | None = None) 
     if channel == "ligacao":
         activity.result = result or "sem_classificacao"
         activity.reason = reason
+        limit = answered_seconds() if threshold is None else threshold
+        if limit and (activity.duration_seconds or 0) >= limit and activity.result != "atendida":
+            # falou com alguém: a telefonia só marca atendida a partir de 2 min, mas conversa curta é real
+            activity.result, activity.reason = "atendida", None
     else:
         activity.result = None
         activity.reason = None
@@ -438,13 +492,15 @@ def reclassify_all(subjects=None) -> int:
     quantas mudaram. Só refaz a contagem nas bases das atividades que mudaram de canal."""
     rules = _rules()
     prefix = touch_prefix()
+    threshold = answered_seconds()
+    names = dict(db.session.execute(select(PipedrivePerson.id, PipedrivePerson.name)).all())
     query = PipedriveActivity.query
     if subjects is not None:
         query = query.filter(PipedriveActivity.subject.in_(list(subjects) or [""]))
     changed = 0
     for activity in query.yield_per(1000):
         before = (activity.channel, activity.result, activity.reason, activity.touch_number)
-        resolve(activity, rules, prefix)
+        resolve(activity, rules, prefix, threshold, names)
         if (activity.channel, activity.result, activity.reason, activity.touch_number) != before:
             changed += 1
             if activity.channel != before[0]:

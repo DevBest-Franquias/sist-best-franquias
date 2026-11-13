@@ -241,3 +241,46 @@ def test_unclassified_breakdown_and_tabs(app, client):
     with app.app_context():
         assert unclassified_breakdown()["total"] == 2
         assert db.session.get(PipedriveActivity, 500).channel is None  # saiu das ligações
+
+
+def test_answered_by_duration(app, client):
+    hook = app.test_client()
+    post(hook, v1_activity(801, subject="Ligação não atendida - Ocupado", duration="00:01"))  # 1 min
+    post(hook, v1_activity(802, subject="Ligação não atendida - Ocupado", duration=""))
+    with app.app_context():
+        assert db.session.get(PipedriveActivity, 801).result == "atendida"
+        assert db.session.get(PipedriveActivity, 802).result == "nao_atendida"
+    client.post("/integracao/atendida", data={"segundos": "0"})
+    with app.app_context():
+        assert db.session.get(PipedriveActivity, 801).result == "nao_atendida"
+        assert db.session.get(PipedriveActivity, 801).reason == "Ocupado"
+    client.post("/integracao/atendida", data={"segundos": "60"})
+    with app.app_context():
+        assert db.session.get(PipedriveActivity, 801).result == "atendida"
+    assert "Conta como atendida a partir de" in client.get("/integracao").get_data(as_text=True)
+
+
+def test_title_models(app, client):
+    from app.integrations import title_table, unclassified_breakdown
+    from app.pipedrive import model_label, title_model
+    assert title_model("Ligar para Ana Souza 2", "Ana Souza") == "ligar para {pessoa} {n}"
+    assert title_model("Ligar para João - 12/11", "João da Silva") == "ligar para {pessoa} {n}"
+    assert model_label("ligar para {pessoa} {n}") == "ligar para [pessoa] #"
+    with app.app_context():
+        for pid, name in [(1, "Ana Souza"), (2, "João da Silva")]:
+            db.session.add(PipedrivePerson(id=pid, name=name))
+        for i, (subject, pid) in enumerate([("Ligar para Ana Souza", 1), ("Ligar para João", 2),
+                                            ("Ligar para João", 2)]):
+            db.session.add(PipedriveActivity(id=900 + i, subject=subject, type="call", owner_id=7, person_id=pid,
+                                             done=True, channel="ligacao", result="sem_classificacao",
+                                             occurred_at=datetime.utcnow()))
+        db.session.commit()
+        rows = unclassified_breakdown()["rows"]
+        assert [(r["label"], r["count"], r["variations"], r["key"]) for r in rows] == [
+            ("ligar para [pessoa]", 3, 2, "ligar para {pessoa}")]
+        assert title_table()[0]["label"] == "ligar para [pessoa]"
+    client.post("/integracao/titulos/massa", data={"titulo_1": "ligar para {pessoa}", "atual_1": "",
+                                                   "leitura_1": "ignorar"})
+    with app.app_context():
+        assert {a.channel for a in PipedriveActivity.query.filter(PipedriveActivity.id >= 900)} == {None}
+        assert unclassified_breakdown()["total"] == 0
