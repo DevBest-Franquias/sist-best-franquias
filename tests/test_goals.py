@@ -1,4 +1,5 @@
 import json
+import math
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -355,3 +356,18 @@ def test_daily_activity_table(app, client, scenario):
     assert "Atividade por dia" in page and "Ana SDR" in page and "05/11/2026" in page
     csv = client.get("/ligacoes/por-dia/exportar.csv?periodo=custom&de=2026-11-05&ate=2026-11-10").get_data(as_text=True)
     assert "Reuniões agendadas" in csv and "05/11/2026;Ana SDR;60;20" in csv
+
+
+def test_conformity(app, client, scenario):
+    with app.app_context():
+        panel = build_panel(date(2026, 11, 1))
+        ana = panel.sdrs[0]
+        assert ana.expected_done == pytest.approx(10 * panel.workdays_passed / 20)
+        assert ana.conformity == pytest.approx(100 * 2 / ana.expected_done)
+        assert ana.conformity_level == "fora" and panel.conformity_level == "fora"
+        assert panel.behind_total == math.ceil(panel.expected_done_total - 2)
+        assert goals.conformity_level(100) == "ok" and goals.conformity_level(85) == "atencao"
+        past = build_panel(date(2026, 10, 1))
+        assert all(s.conformity is None for s in past.sdrs)  # sem meta em outubro
+    page = client.get("/metas?mes=2026-11").get_data(as_text=True)
+    assert "Conformidade até agora" in page and "Meta reversa por SDR" in page and "Indicadores do dia a dia" in page

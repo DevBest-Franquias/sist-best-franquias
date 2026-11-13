@@ -74,52 +74,58 @@
 </form>
 {% endif %}
 
+{# 1. Meta: onde o time quer chegar no mês #}
+<h2 class="section-title">Meta do mês</h2>
 <div class="stats goals-stats">
-  <div class="stat stat-brand"><span>{{ panel.done_total|num }}{% if panel.goal_total %}<small> / {{ panel.goal_total|num }}</small>{% endif %}</span>reuniões{% if panel.goal_total %} · {{ panel.progress_raw|pct }} da meta{% if panel.over %} <span class="over-badge">+{{ panel.over|num }} acima</span>{% endif %}{% else %} · sem meta definida{% endif %}</div>
+  <div class="stat stat-brand"><span>{{ panel.done_total|num }}{% if panel.goal_total %}<small> / {{ panel.goal_total|num }}</small>{% endif %}</span>reuniões agendadas{% if panel.goal_total %} · {{ panel.progress_raw|pct }} da meta{% if panel.over %} <span class="over-badge">+{{ panel.over|num }} acima</span>{% endif %}{% else %} · sem meta definida{% endif %}</div>
   {% if not panel.is_current and not panel.is_future %}
   <div class="stat"><span>{{ panel.workdays_total|num }}</span>dias úteis no mês</div>
   {% else %}
   <div class="stat"><span>{{ panel.remaining_total|num }}</span>reuniões faltando</div>
   <div class="stat"><span>{{ panel.workdays_left|num }}</span>dias úteis restantes de {{ panel.workdays_total|num }}</div>
-  <div class="stat"><span>{{ panel.calls_per_day_total|num if panel.calls_per_day_total is not none else '—' }}</span>ligações por dia necessárias (time)</div>
-  {% endif %}
-  {% if panel.is_current %}
-  <div class="stat"><span>{{ panel.today_calls_total|num }}</span>ligações hoje</div>
-  {% endif %}
-  {% if panel.messages_total %}
-  <div class="stat"><span>{{ panel.messages_total|num }}</span>mensagens de WhatsApp no mês</div>
-  {% endif %}
-  {% if meetings_held %}
-  <div class="stat" title="Atividades do tipo Reunião concluídas no Pipedrive"><span>{{ meetings_held|num }}</span>reuniões realizadas no mês</div>
   {% endif %}
 </div>
 
-{% if panel.goal_total %}
-<div class="card">
-  <div class="card-head">
-    <h3>Andamento do time</h3>
-    {% if panel.is_current and panel.expected_progress is not none %}
-    <span class="muted">Esperado até agora: {{ panel.expected_progress|pct }} (dias úteis passados)</span>
-    {% endif %}
+{# 2. Conformidade: o time está no ritmo para bater a meta? #}
+{% if panel.conformity is not none %}
+{% set level = panel.conformity_level %}
+<div class="card conformity-card is-{{ level }}" id="conformidade">
+  <div class="conformity-main">
+    <div>
+      <span class="overline">Conformidade {{ 'do mês' if not panel.is_current else 'até agora' }}</span>
+      <div class="conformity-value">{{ panel.conformity|pct }}</div>
+      <span class="conformity-badge">{% if level == 'ok' %}No ritmo da meta{% elif level == 'atencao' %}Atenção: um pouco atrás{% else %}Fora do ritmo{% endif %}</span>
+    </div>
+    <p class="muted">
+      {% if panel.is_current %}Até agora o time deveria ter <strong>{{ panel.expected_done_total|dec }}</strong> reuniões (meta × dias úteis passados) e tem <strong>{{ panel.done_total|num }}</strong>.
+      {% if panel.behind_total %}Faltam <strong>{{ panel.behind_total|num }}</strong> para voltar ao ritmo.{% else %}O time está no ritmo ou à frente.{% endif %}
+      {% else %}O mês fechou com {{ panel.done_total|num }} de {{ panel.goal_total|num }} reuniões.{% endif %}
+    </p>
   </div>
   <div class="goal-track {{ 'is-over' if panel.over }}" role="progressbar" aria-label="Reuniões do time" aria-valuenow="{{ panel.progress|round(1) }}" aria-valuemin="0" aria-valuemax="100">
     <div class="goal-fill" style="width: {{ panel.progress|round(1) }}%"></div>
     {% if panel.is_current and panel.expected_progress is not none %}
-    <span class="goal-marker" style="left: {{ panel.expected_progress|round(1) }}%" title="Esperado até agora"></span>
+    <span class="goal-marker" style="left: {{ panel.expected_progress|round(1) }}%" title="Esperado até agora: {{ panel.expected_progress|pct }}"></span>
     {% endif %}
   </div>
-  <p class="hint">{{ panel.done_total|num }} de {{ panel.goal_total|num }} reuniões.
-    {% if panel.is_current and panel.expected_progress is not none %}
-      {% if panel.progress >= panel.expected_progress %}O time está no ritmo ou à frente.{% else %}O time está atrás do ritmo: faltam {{ ((panel.expected_progress - panel.progress) * panel.goal_total / 100)|round(0, 'ceil')|int }} reunião(ões) para alcançar o esperado.{% endif %}
-    {% endif %}
-  </p>
+  <ul class="conformity-list">
+    {% for s in panel.sdrs if s.conformity is not none %}
+    <li class="is-{{ s.conformity_level }}">
+      <span class="strong">{{ s.name }}</span>
+      <span class="conformity-pct">{{ s.conformity|pct }}</span>
+      <span class="muted">{{ s.done|num }} de {{ s.expected_done|dec }} esperadas</span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint">Conformidade = reuniões agendadas ÷ reuniões que já deveriam estar feitas pela meta (meta do mês × dias úteis passados ÷ dias úteis do mês). 100% ou mais: no ritmo; 80% a 99%: atenção; abaixo de 80%: fora do ritmo.</p>
 </div>
 {% endif %}
 
+{# 3. Meta reversa: o que cada SDR precisa fazer daqui até o fim do mês #}
 <div class="card">
   <div class="card-head">
-    <h3>{% if panel.is_current or panel.is_future %}Conta reversa por SDR{% else %}Resultado por SDR{% endif %}</h3>
-    {% if panel.is_current %}<span class="muted">Ritmo de hoje considera o expediente das 9h às 18h</span>{% endif %}
+    <h3>{% if panel.is_current or panel.is_future %}Meta reversa por SDR{% else %}Resultado por SDR{% endif %}</h3>
+    {% if panel.is_current or panel.is_future %}<span class="muted">quanto falta e quantas ligações isso pede por dia</span>{% endif %}
   </div>
   {% if panel.sdrs %}
   <div class="table-wrap">
@@ -136,8 +142,6 @@
         <th class="num" title="Quantas ligações, em média, geraram uma reunião nos últimos 90 dias">Ligações por reunião</th>
         <th class="num strong-col" title="Reuniões por dia × ligações por reunião">Ligações/dia</th>
         {% endif %}
-        {% if panel.is_current %}<th class="num">Hoje</th><th>Ritmo</th>{% else %}<th class="num">Ligações no mês</th>{% endif %}
-        <th class="num col-optional" title="Mensagens de WhatsApp no mês">WhatsApp</th>
       </tr>
     </thead>
     <tbody>
@@ -163,18 +167,6 @@
         </td>
         <td class="num strong-col">{{ s.calls_per_day|num if s.calls_per_day is not none else '—' }}</td>
         {% endif %}
-        {% if panel.is_current %}
-        <td class="num">{{ s.today_calls|num }}{% if s.expected_now is not none %}<span class="muted"> / {{ s.expected_now|num }}</span>{% endif %}</td>
-        <td>
-          {% if s.pace == 'ok' %}<span class="badge badge-success">No ritmo</span>
-          {% elif s.pace == 'atras' %}<span class="badge badge-warning" title="Deveria ter feito {{ s.expected_now }} ligações até agora">Atrás · faltam {{ (s.expected_now - s.today_calls)|num }}</span>
-          {% elif s.goal is not none and s.remaining == 0 %}<span class="badge badge-success">Meta batida</span>
-          {% else %}<span class="muted">—</span>{% endif %}
-        </td>
-        {% else %}
-        <td class="num">{{ s.month_calls|num }}</td>
-        {% endif %}
-        <td class="num col-optional">{{ s.month_messages|num }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -187,6 +179,49 @@
   <p class="muted">Nenhum SDR com meta, ligações ou reuniões neste mês.{% if current_user.is_admin %} <a href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), editar=1) }}">Definir metas</a>.{% endif %}</p>
   {% endif %}
 </div>
+
+{# 4. KPIs: indicadores operacionais (o esforço do dia a dia, não a meta) #}
+<h2 class="section-title">Indicadores do dia a dia</h2>
+<div class="stats goals-stats">
+  {% if panel.is_current %}
+  <div class="stat"><span>{{ panel.today_calls_total|num }}{% if panel.calls_per_day_total %}<small> / {{ panel.calls_per_day_total|num }}</small>{% endif %}</span>ligações hoje (feitas / que a meta pede)</div>
+  {% endif %}
+  <div class="stat"><span>{{ panel.sdrs|sum(attribute='month_calls')|num }}</span>ligações no mês</div>
+  <div class="stat"><span>{{ panel.messages_total|num }}</span>mensagens de WhatsApp no mês</div>
+  <div class="stat" title="Atividades do tipo Reunião concluídas no Pipedrive"><span>{{ meetings_held|num }}</span>reuniões realizadas no mês</div>
+</div>
+{% if panel.sdrs %}
+<div class="card">
+  <div class="card-head">
+    <h3>Esforço por SDR</h3>
+    {% if panel.is_current %}<span class="muted">Ritmo de hoje considera o expediente das 9h às 18h</span>{% endif %}
+  </div>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>SDR</th>{% if panel.is_current %}<th class="num">Ligações hoje</th><th>Ritmo de hoje</th>{% endif %}<th class="num">Ligações no mês</th><th class="num">WhatsApp no mês</th></tr></thead>
+    <tbody>
+      {% for s in panel.sdrs %}
+      <tr>
+        <td class="strong">{{ s.name }}</td>
+        {% if panel.is_current %}
+        <td class="num">{{ s.today_calls|num }}{% if s.expected_now is not none %}<span class="muted"> / {{ s.expected_now|num }}</span>{% endif %}</td>
+        <td>
+          {% if s.pace == 'ok' %}<span class="badge badge-success">No ritmo</span>
+          {% elif s.pace == 'atras' %}<span class="badge badge-warning" title="Deveria ter feito {{ s.expected_now }} ligações até agora">Atrás · faltam {{ (s.expected_now - s.today_calls)|num }}</span>
+          {% elif s.goal is not none and s.remaining == 0 %}<span class="badge badge-success">Meta batida</span>
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
+        {% endif %}
+        <td class="num">{{ s.month_calls|num }}</td>
+        <td class="num">{{ s.month_messages|num }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">Indicadores mostram o esforço; a meta é de reuniões agendadas. Dia a dia de cada SDR em <a href="{{ url_for('calls.daily') }}">Ligações → Por dia</a>.</p>
+</div>
+{% endif %}
 
 <div class="card" id="funil">
   <div class="card-head">

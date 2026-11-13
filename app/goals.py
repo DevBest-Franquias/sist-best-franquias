@@ -279,6 +279,18 @@ class Funnel:
         return self.meetings / self.calls if self.calls else None
 
 
+CONFORMITY_WARNING = 80.0  # abaixo disso o SDR (ou o time) está fora do ritmo
+
+
+def conformity_level(value: float | None) -> str | None:
+    """ok (no ritmo ou à frente) | atencao (80% a 99%) | fora (abaixo de 80%)."""
+    if value is None:
+        return None
+    if value >= 100 - 1e-9:
+        return "ok"
+    return "atencao" if value >= CONFORMITY_WARNING else "fora"
+
+
 @dataclass
 class SdrPlan:
     owner_id: int
@@ -297,6 +309,18 @@ class SdrPlan:
     expected_now: int | None = None
     month_calls: int = 0
     month_messages: int = 0  # mensagens de WhatsApp no mês
+    expected_done: float | None = None  # reuniões que já deveriam estar feitas, pelos dias úteis passados
+
+    @property
+    def conformity(self) -> float | None:
+        """Conformidade: feitas ÷ esperadas até agora (100% = exatamente no ritmo da meta)."""
+        if self.expected_done is None or not self.goal:
+            return None
+        return 100.0 * self.done / self.expected_done if self.expected_done else (100.0 if self.done else None)
+
+    @property
+    def conformity_level(self) -> str | None:
+        return conformity_level(self.conformity)
 
     @property
     def progress(self) -> float | None:
@@ -382,6 +406,30 @@ class Panel:
         return max(self.done_total - self.goal_total, 0) if self.goal_total else 0
 
     @property
+    def expected_done_total(self) -> float | None:
+        values = [s.expected_done for s in self.sdrs if s.expected_done is not None and s.goal]
+        return sum(values) if values else None
+
+    @property
+    def conformity(self) -> float | None:
+        expected = self.expected_done_total
+        if expected is None:
+            return None
+        done = sum(s.done for s in self.sdrs if s.goal)
+        return 100.0 * done / expected if expected else (100.0 if done else None)
+
+    @property
+    def conformity_level(self) -> str | None:
+        return conformity_level(self.conformity)
+
+    @property
+    def behind_total(self) -> int:
+        """Reuniões que faltam para o time voltar ao ritmo."""
+        expected = self.expected_done_total or 0
+        done = sum(s.done for s in self.sdrs if s.goal)
+        return max(math.ceil(expected - done - 1e-9), 0)
+
+    @property
     def expected_progress(self) -> float | None:
         """Quanto da meta já deveria estar feito, pelo número de dias úteis passados."""
         if not self.workdays_total:
@@ -453,6 +501,8 @@ def build_panel(month: date) -> Panel:
         plan.team_rate_used = plan.own_weight < 0.5
         if plan.goal is not None:
             plan.remaining = max(plan.goal - plan.done, 0)
+            if not is_future and total_days:
+                plan.expected_done = plan.goal * passed_frac / total_days
             if left and plan.remaining:
                 plan.meetings_per_day = plan.remaining / left
                 if plan.rate:

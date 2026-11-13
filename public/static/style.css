@@ -1214,3 +1214,25 @@ details.card > summary { cursor: pointer; }
 .segmented-links a.is-active { background: var(--btn-primary-bg); color: #fff; }
 .period-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); } .period-row .segmented-links { margin: 0; }
 .daily-table tr.day-start td { border-top: 2px solid var(--border-strong); }
+
+/* Metas: seções (meta x indicadores) e conformidade */
+.section-title { font-size: var(--fs-h4); margin: var(--space-8) 0 var(--space-4); color: var(--text-strong); }
+.section-title:first-of-type { margin-top: var(--space-2); }
+.conformity-card { border-width: 2px; }
+.conformity-card.is-ok { border-color: var(--success); }
+.conformity-card.is-atencao { border-color: var(--warning-text); }
+.conformity-card.is-fora { border-color: var(--danger); }
+.conformity-main { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+.conformity-main > p { flex: 1 1 320px; margin: 0; }
+.conformity-value { font-family: var(--font-display); font-size: 56px; line-height: 1; font-weight: 800; color: var(--text-strong); margin: 6px 0; }
+.conformity-badge { display: inline-block; padding: 4px 12px; border-radius: var(--radius-pill); font-weight: 600; font-size: var(--fs-body-s); }
+.is-ok .conformity-badge { background: var(--success-soft); color: var(--success); }
+.is-atencao .conformity-badge { background: var(--warning-soft); color: var(--warning-text); }
+.is-fora .conformity-badge { background: var(--danger-soft); color: var(--danger); }
+.conformity-list { list-style: none; padding: 0; margin: var(--space-4) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-2); }
+.conformity-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-subtle); border-left-width: 4px; }
+.conformity-list li .muted { grid-column: 1 / -1; font-size: var(--fs-caption); }
+.conformity-list li.is-ok { border-left-color: var(--success); }
+.conformity-list li.is-atencao { border-left-color: var(--warning-text); }
+.conformity-list li.is-fora { border-left-color: var(--danger); }
+.conformity-pct { font-weight: 700; color: var(--text-strong); }
