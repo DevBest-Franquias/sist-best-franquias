@@ -1,5 +1,6 @@
-{# Abas da tela de atividades: Ligações | WhatsApp (mantêm os filtros) #}
+{# Abas da tela de atividades: Ligações | WhatsApp | Por dia (mantêm os filtros) #}
 <nav class="view-toggle" aria-label="Canal">
-  <a class="{{ 'is-active' if request.endpoint.startswith('calls.') and not request.endpoint.startswith('calls.whatsapp') }}" href="{{ url_for('calls.index', **request.args.to_dict(flat=False)) }}">{{ icon('phone', 14) }} Ligações</a>
+  <a class="{{ 'is-active' if request.endpoint in ('calls.index', 'calls.history') }}" href="{{ url_for('calls.index', **request.args.to_dict(flat=False)) }}">{{ icon('phone', 14) }} Ligações</a>
   <a class="{{ 'is-active' if request.endpoint.startswith('calls.whatsapp') }}" href="{{ url_for('calls.whatsapp', **request.args.to_dict(flat=False)) }}">{{ icon('message-circle', 14) }} WhatsApp</a>
+  <a class="{{ 'is-active' if request.endpoint.startswith('calls.daily') }}" href="{{ url_for('calls.daily', **request.args.to_dict(flat=False)) }}">{{ icon('calendar', 14) }} Por dia</a>
 </nav>

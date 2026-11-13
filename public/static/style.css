@@ -1213,3 +1213,4 @@ details.card > summary { cursor: pointer; }
 .segmented-links a:hover { color: var(--text-strong); }
 .segmented-links a.is-active { background: var(--btn-primary-bg); color: #fff; }
 .period-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); } .period-row .segmented-links { margin: 0; }
+.daily-table tr.day-start td { border-top: 2px solid var(--border-strong); }

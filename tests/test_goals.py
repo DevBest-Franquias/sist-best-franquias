@@ -339,3 +339,19 @@ def test_funnel_period(app, client, scenario):
         assert goals.funnel_table(panel).rows[0][1] is panel.sdrs[0].funnel
     page = client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
     assert "Funil dos últimos 30 dias" in page
+
+
+def test_daily_activity_table(app, client, scenario):
+    from app.call_metrics import daily_activity
+    with app.app_context():
+        rows = daily_activity(date(2026, 11, 5), date(2026, 11, 10))
+        by = {(r.day, r.name): r for r in rows}
+        assert rows[0].day == date(2026, 11, 10)  # mais recente primeiro
+        assert (by[(date(2026, 11, 5), "Ana SDR")].calls, by[(date(2026, 11, 5), "Ana SDR")].answered) == (60, 20)
+        assert by[(date(2026, 11, 6), "Ana SDR")].meetings == 1
+        assert by[(date(2026, 11, 9), "Bruno SDR")].calls == 20
+        assert all(r.name == "Bruno SDR" for r in daily_activity(date(2026, 11, 5), date(2026, 11, 10), [8]))
+    page = client.get("/ligacoes/por-dia?periodo=custom&de=2026-11-05&ate=2026-11-10").get_data(as_text=True)
+    assert "Atividade por dia" in page and "Ana SDR" in page and "05/11/2026" in page
+    csv = client.get("/ligacoes/por-dia/exportar.csv?periodo=custom&de=2026-11-05&ate=2026-11-10").get_data(as_text=True)
+    assert "Reuniões agendadas" in csv and "05/11/2026;Ana SDR;60;20" in csv

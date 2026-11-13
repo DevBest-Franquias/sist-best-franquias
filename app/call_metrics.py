@@ -151,3 +151,54 @@ def call_stats(start: date, end: date, owner_ids=None) -> CallStats:
                      for h, (total, ans) in sorted(hours.items())]
     stats.reasons = reasons.most_common(12)
     return stats
+
+
+@dataclass
+class DayActivity:
+    day: date
+    owner_id: int | None
+    name: str
+    calls: int = 0
+    answered: int = 0
+    talk_seconds: int = 0
+    messages: int = 0
+    meetings: int = 0
+
+    @property
+    def rate(self) -> float | None:
+        return 100.0 * self.answered / self.calls if self.calls else None
+
+
+def daily_activity(start: date, end: date, owner_ids=None) -> list[DayActivity]:
+    """Atividade de cada SDR em cada dia do período (dia mais recente primeiro): ligações, atendidas,
+    tempo falado, mensagens de WhatsApp e reuniões agendadas."""
+    from .goals import credited_dates, hidden_owner_ids
+    from .message_metrics import messages_by_owner_day
+    from .pipedrive import milestone_stage
+
+    hidden = hidden_owner_ids()
+    rows: dict[tuple, DayActivity] = {}
+    names = owner_names()
+
+    def row(owner, day):
+        if (owner, day) not in rows:
+            rows[(owner, day)] = DayActivity(day, owner, names.get(owner, "Sem dono") if owner else "Sem dono")
+        return rows[(owner, day)]
+
+    query = calls_query(start, end, owner_ids).with_only_columns(
+        PipedriveActivity.owner_id, PipedriveActivity.occurred_at, PipedriveActivity.result,
+        PipedriveActivity.duration_seconds)
+    for owner, occurred, result, seconds in db.session.execute(query):
+        item = row(owner, to_brasilia(occurred).date())
+        item.calls += 1
+        if result == "atendida":
+            item.answered += 1
+            item.talk_seconds += seconds or 0
+    for (owner, day), count in messages_by_owner_day(start, end, owner_ids).items():
+        if owner not in hidden:
+            row(owner, day).messages += count
+    begin, finish = brasilia_day_range_utc(start, end)
+    for when, owner in credited_dates(milestone_stage("reuniao")).values():
+        if begin <= when < finish and (not owner_ids or owner in owner_ids) and owner not in hidden:
+            row(owner, to_brasilia(when).date()).meetings += 1
+    return sorted(rows.values(), key=lambda r: (-r.day.toordinal(), r.name.lower()))

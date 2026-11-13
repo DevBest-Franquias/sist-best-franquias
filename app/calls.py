@@ -149,6 +149,37 @@ def whatsapp():
                            today=(utcnow() + BRASILIA_OFFSET).date())
 
 
+@bp.route("/por-dia")
+def daily():
+    """Atividade de cada SDR dia a dia no período do filtro."""
+    from .call_metrics import daily_activity
+
+    period, start, end, owners = _filters()
+    rows = daily_activity(start, end, owners)
+    totals = {"calls": sum(r.calls for r in rows), "answered": sum(r.answered for r in rows),
+              "talk": sum(r.talk_seconds for r in rows), "messages": sum(r.messages for r in rows),
+              "meetings": sum(r.meetings for r in rows), "days": len({r.day for r in rows})}
+    return render_template("calls_daily.html", rows=rows, totals=totals, period=period, periods=PERIODS,
+                           owners=owners, sdr_options=_sdr_options(owners), start=start, end=end,
+                           today=(utcnow() + BRASILIA_OFFSET).date())
+
+
+@bp.route("/por-dia/exportar.csv")
+def daily_export():
+    from .call_metrics import daily_activity
+
+    period, start, end, owners = _filters()
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";")
+    writer.writerow(["Data", "SDR", "Ligações", "Atendidas", "Tempo falado (s)", "WhatsApp", "Reuniões agendadas"])
+    for r in daily_activity(start, end, owners):
+        writer.writerow([r.day.strftime("%d/%m/%Y"), r.name, r.calls, r.answered, r.talk_seconds, r.messages,
+                         r.meetings])
+    filename = f"atividade-por-dia-{start:%Y-%m-%d}-a-{end:%Y-%m-%d}.csv"
+    return Response("\ufeff" + buffer.getvalue(), mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f"attachment; filename={filename}"})
+
+
 @bp.route("/whatsapp/exportar.csv")
 def whatsapp_export():
     from .message_metrics import messages
