@@ -94,6 +94,7 @@
   <div class="card">
     <div class="card-head">
       <h3>Golden hours · atendimento por horário</h3>
+      <span class="muted">{{ start|br_date }}{% if end != start %} a {{ end|br_date }}{% endif %} · muda no filtro de período</span>
     </div>
     {% set best = stats.best_hour %}
     {% if best %}<p class="muted chart-sub">Melhor faixa: <strong>{{ '%02d'|format(best[0]) }}h</strong>, com {{ best[3]|pct }} de atendimento em {{ best[1]|num }} ligações.</p>{% endif %}

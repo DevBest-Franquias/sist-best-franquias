@@ -75,6 +75,12 @@
 {% endif %}
 
 {% set week = stats.current_week %}
+<div class="period-row">
+  <span class="muted">Período das taxas, perdas e passagem aos closers:</span>
+  <nav class="segmented-links" aria-label="Período">
+    {% for d in periods %}<a href="{{ url_for('pipeline.index', funil=pipeline.id, dias=d) }}" data-keep-scroll class="{{ 'is-active' if d == days }}">{{ d }} dias</a>{% endfor %}
+  </nav>
+</div>
 <div class="stats">
   <div class="stat stat-brand"><span>{{ stats.open_count|num }}</span>negócios abertos{% if stats.has_values %} · {{ stats.open_value|money }}{% endif %}{% if stats.estimated %}<small class="estimate-note" title="{{ stats.estimated }} negócio(s) sem valor no Pipedrive contados por {{ stats.default_value|money }}">{{ stats.estimated|num }} com valor estimado</small>{% endif %}</div>
   <div class="stat {{ 'stat-ok' if stats.coverage_ok else ('stat-warn' if stats.coverage_ok is false) }}">
@@ -85,7 +91,7 @@
     <span>{{ '%+d'|format(stats.balance_total) }}</span>saldo de reposição em {{ stats.full_weeks|length }} semanas
   </div>
   <div class="stat"><span>{{ '%+d'|format(week.balance) }}</span>esta semana · {{ week.entered|num }} entraram, {{ week.left|num }} saíram</div>
-  <div class="stat"><span>{{ stats.win_rate|pct if stats.win_rate is not none else '—' }}</span>taxa de ganho (90 dias){% if stats.avg_ticket %} · ticket {{ stats.avg_ticket|money }}{% endif %}</div>
+  <div class="stat"><span>{{ stats.win_rate|pct if stats.win_rate is not none else '—' }}</span>taxa de ganho ({{ days }} dias){% if stats.avg_ticket %} · ticket {{ stats.avg_ticket|money }}{% endif %}</div>
 </div>
 
 {% if stats.negative_streak >= 2 or stats.coverage_ok is false or stats.stale_total %}
@@ -165,7 +171,7 @@
   </div>
   <p class="hint">"Chegaram" conta o negócio que entrou neste funil vindo do pré-vendas, seja movido pela automação ou criado para a mesma pessoa. O SDR é o dono do negócio no pré-vendas. Reuniões marcadas bem acima de "chegaram" indicam reunião que não foi passada.{% if current_user.is_admin %} "Sem origem" diminui depois de <a href="{{ url_for('integration_admin.index') }}#funil">buscar o histórico dos negócios</a>.{% endif %}</p>
   {% else %}
-  <p class="muted">Nenhuma reunião marcada ou passada aos closers nos últimos 90 dias.</p>
+  <p class="muted">Nenhuma reunião marcada ou passada aos closers nos últimos {{ days }} dias.</p>
   {% endif %}
 </div>
 {% endif %}
@@ -191,7 +197,7 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-head"><h3>Motivos de perda</h3><span class="muted">últimos 90 dias</span></div>
+    <div class="card-head"><h3>Motivos de perda</h3><span class="muted">últimos {{ days }} dias</span></div>
     {% if stats.reasons %}
     {% set top_reason = stats.reasons[0][1] %}
     <ul class="rank-list">
@@ -203,9 +209,9 @@
       </li>
       {% endfor %}
     </ul>
-    <p class="hint">{{ stats.won_90|num }} ganho(s) e {{ stats.lost_90|num }} perdido(s) nos últimos 90 dias.</p>
+    <p class="hint">{{ stats.won_90|num }} ganho(s) e {{ stats.lost_90|num }} perdido(s) nos últimos {{ days }} dias.</p>
     {% else %}
-    <p class="muted">Nenhum negócio perdido nos últimos 90 dias.</p>
+    <p class="muted">Nenhum negócio perdido nos últimos {{ days }} dias.</p>
     {% endif %}
   </div>
 </div>

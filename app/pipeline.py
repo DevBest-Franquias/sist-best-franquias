@@ -157,6 +157,7 @@ class PipelineStats:
     pipeline: PipedrivePipeline
     today: date
     stale_limit: int
+    rate_days: int = RATE_DAYS
     stages: list = field(default_factory=list)
     stale: list = field(default_factory=list)
     stale_total: int = 0
@@ -233,7 +234,10 @@ def _local_date(value: datetime | None) -> date | None:
     return to_brasilia(value).date() if value else None
 
 
-def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None) -> PipelineStats:
+PERIODS = (30, 60, 90, 180, 365)
+
+
+def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None, days: int = RATE_DAYS) -> PipelineStats:
     today = today_br()
     month = (month or today).replace(day=1)
     stats = PipelineStats(pipeline=pipeline, today=today, stale_limit=stale_days(),
@@ -249,7 +253,8 @@ def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None) -> Pi
     weeks = {this_monday - timedelta(weeks=i): Week(this_monday - timedelta(weeks=i)) for i in range(WEEKS)}
     weeks[this_monday].partial = True
     first_monday = min(weeks)
-    rate_start = today - timedelta(days=RATE_DAYS)
+    rate_start = today - timedelta(days=days)
+    stats.rate_days = days
     reasons = Counter()
 
     def week_of(day: date | None):

@@ -491,6 +491,50 @@ def build_panel(month: date) -> Panel:
     )
 
 
+FUNNEL_PERIODS = (7, 30, 90, 180, 365)
+
+
+@dataclass
+class FunnelTable:
+    days: int
+    start: date
+    end: date
+    rows: list  # (nome, Funnel) por SDR
+    team: Funnel
+    others: list
+
+
+def funnel_table(panel: "Panel", days: int = RATE_DAYS) -> FunnelTable:
+    """Funil por SDR num período (até ontem). 90 dias = o mesmo período da taxa da meta."""
+    if days == RATE_DAYS:
+        return FunnelTable(days, panel.rate_start, panel.rate_end, [(s.name, s.funnel) for s in panel.sdrs],
+                           panel.team, panel.others)
+    end = panel.today - timedelta(days=1)
+    start = end - timedelta(days=days - 1)
+    calls = calls_by_owner(start, end)
+    decisors = count_by_owner(credited_dates(panel.decisor_stage), start, end)
+    meetings = count_by_owner(credited_dates(panel.meeting_stage), start, end)
+    rows = []
+    team = Funnel()
+    owners = {s.owner_id for s in panel.sdrs}
+    for plan in panel.sdrs:
+        own = calls.get(plan.owner_id, [0, 0])
+        funnel = Funnel(own[0], own[1], decisors.get(plan.owner_id, 0), meetings.get(plan.owner_id, 0))
+        rows.append((plan.name, funnel))
+        team.calls += funnel.calls
+        team.answered += funnel.answered
+        team.decisor += funnel.decisor
+        team.meetings += funnel.meetings
+    names = {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
+    roles = dict(db.session.query(PipedriveUser.id, PipedriveUser.role))
+    other_ids = ({o for o in decisors} | {o for o in meetings}) - owners
+    others = sorted(({"name": names.get(o, "Sem dono") if o else "Sem dono",
+                      "role": PD_ROLES.get(roles.get(o), "") if o else "",
+                      "calls": calls.get(o, [0, 0])[0], "decisor": decisors.get(o, 0),
+                      "meetings": meetings.get(o, 0)} for o in other_ids), key=lambda r: -r["meetings"])
+    return FunnelTable(days, start, end, rows, team, others)
+
+
 def goal_candidates() -> list[PipedriveUser]:
     """SDRs que podem receber meta: quem fez ligação nos últimos 90 dias, é dono de negócio ou já tem meta."""
     since = utcnow() - timedelta(days=RATE_DAYS)

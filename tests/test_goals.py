@@ -326,3 +326,16 @@ def test_recalculate_removes_deleted_and_orphan_deals(app, client, user_client, 
     assert "Recalculado:" in done and "1 mudança(s) de etapa sem negócio apagadas" in done
     with app.app_context():
         assert DealStageChange.query.filter_by(deal_id=999).count() == 0
+
+
+def test_funnel_period(app, client, scenario):
+    with app.app_context():
+        panel = build_panel(date(2026, 11, 1))
+        table = goals.funnel_table(panel, 30)
+        ana = dict(table.rows)["Ana SDR"]
+        # últimos 30 dias até ontem (19/10 a 17/11): 60 ligações de 05/11 e as reuniões de 06 e 10/11
+        assert (table.start, table.end) == (date(2026, 10, 19), date(2026, 11, 17))
+        assert (ana.calls, ana.meetings) == (60, 2)
+        assert goals.funnel_table(panel).rows[0][1] is panel.sdrs[0].funnel
+    page = client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
+    assert "Funil dos últimos 30 dias" in page

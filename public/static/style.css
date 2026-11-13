@@ -1206,3 +1206,10 @@ details.card > summary { cursor: pointer; }
   .filter-dock .period-picker { display: grid; grid-template-columns: 1fr 1fr; }
   .filter-dock-toggle { display: inline-flex; right: 16px; }
 }
+
+/* Seletor de período dentro de um card */
+.segmented-links { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; margin: 0 0 var(--space-4); border-radius: var(--radius-pill); background: var(--tint-1); }
+.segmented-links a { padding: 5px 14px; border-radius: var(--radius-pill); text-decoration: none; color: var(--text-body); font-weight: var(--weight-medium); font-size: var(--fs-body-s); }
+.segmented-links a:hover { color: var(--text-strong); }
+.segmented-links a.is-active { background: var(--btn-primary-bg); color: #fff; }
+.period-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); } .period-row .segmented-links { margin: 0; }

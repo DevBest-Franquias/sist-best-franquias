@@ -188,11 +188,14 @@
   {% endif %}
 </div>
 
-<div class="card">
+<div class="card" id="funil">
   <div class="card-head">
-    <h3>Funil dos últimos 90 dias</h3>
-    <span class="muted">{{ panel.rate_start|br_date }} a {{ panel.rate_end|br_date }}</span>
+    <h3>Funil dos últimos {{ funnel.days }} dias</h3>
+    <span class="muted">{{ funnel.start|br_date }} a {{ funnel.end|br_date }}</span>
   </div>
+  <nav class="segmented-links" aria-label="Período do funil">
+    {% for d in funnel_periods %}<a href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), funil_dias=d) }}" data-keep-scroll class="{{ 'is-active' if d == funnel.days }}">{{ d }} dias</a>{% endfor %}
+  </nav>
   <div class="table-wrap">
   <table class="table compact">
     <thead>
@@ -206,10 +209,9 @@
       </tr>
     </thead>
     <tbody>
-      {% for s in panel.sdrs %}
-      {% set f = s.funnel %}
+      {% for name, f in funnel.rows %}
       <tr>
-        <td class="strong">{{ s.name }}</td>
+        <td class="strong">{{ name }}</td>
         <td class="num">{{ f.calls|num }}</td>
         <td class="num">{{ f.answered|num }} <span class="muted">{{ rate(f.answered, f.calls) }}</span></td>
         <td class="num">{{ f.decisor|num }} <span class="muted">{{ rate(f.decisor, f.answered) }}</span></td>
@@ -217,7 +219,7 @@
         <td class="num">{{ (f.calls / f.meetings)|round|int|num if f.meetings else '—' }}</td>
       </tr>
       {% endfor %}
-      {% for o in panel.others %}
+      {% for o in funnel.others %}
       <tr class="muted-row" title="Não está na lista de SDRs{{ ' (' ~ o.role ~ ')' if o.role }}: confira o papel em Usuários → Pessoas do Pipedrive">
         <td>{{ o.name }}{% if o.role %} <span class="badge badge-neutral">{{ o.role }}</span>{% endif %}</td>
         <td class="num">{{ o.calls|num }}</td>
@@ -227,7 +229,7 @@
         <td class="num">—</td>
       </tr>
       {% endfor %}
-      {% set t = panel.team %}
+      {% set t = funnel.team %}
       <tr class="total-row">
         <td class="strong">Time</td>
         <td class="num">{{ t.calls|num }}</td>
@@ -239,7 +241,7 @@
     </tbody>
   </table>
   </div>
-  <p class="hint">Percentual de cada etapa sobre a anterior. Conversas e reuniões vão para o dono do negócio quando ele mudou de etapa; se esse dono não é SDR (ex.: o closer, depois que o negócio passou de funil), vão para o SDR que fez a última ligação para a pessoa antes.{% if panel.others %} As linhas em cinza são de quem não está na lista de SDRs.{% endif %}</p>
+  <p class="hint">Percentual de cada etapa sobre a anterior, até ontem. A meta de ligações usa sempre os últimos 90 dias. Conversas e reuniões vão para o dono do negócio quando ele mudou de etapa; se esse dono não é SDR (ex.: o closer, depois que o negócio passou de funil), vão para o SDR que fez a última ligação para a pessoa antes.{% if funnel.others %} As linhas em cinza são de quem não está na lista de SDRs.{% endif %}</p>
 </div>
 
 {% if days %}

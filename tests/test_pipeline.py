@@ -161,3 +161,11 @@ def test_default_deal_value(app, client, sales):
     assert "1 com valor estimado" in page
     csv = client.get("/pipeline/exportar.csv?funil=2").get_data(as_text=True)
     assert "Valor considerado" in csv and "25000,00" in csv
+
+
+def test_period_filter(app, client, sales):
+    with app.app_context():
+        assert pipeline_stats(db.session.get(PipedrivePipeline, 2), days=30).rate_days == 30
+    page = client.get("/pipeline?funil=2&dias=30").get_data(as_text=True)
+    assert "taxa de ganho (30 dias)" in page and "últimos 30 dias" in page
+    assert "taxa de ganho (90 dias)" in client.get("/pipeline?funil=2&dias=7").get_data(as_text=True)  # inválido

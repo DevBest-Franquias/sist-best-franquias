@@ -6,7 +6,10 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 
 from .goals import (
+    FUNNEL_PERIODS,
+    RATE_DAYS,
     add_holidays,
+    funnel_table,
     build_panel,
     daily_view,
     goal_candidates,
@@ -93,8 +96,10 @@ def index():
         return render_template("goals_day.html", **_day_context(_day_arg()))
     month = _month_arg(request.args.get("mes"))
     panel = build_panel(month)
+    funnel_days = request.args.get("funil_dias", type=int)
+    funnel_days = funnel_days if funnel_days in FUNNEL_PERIODS else RATE_DAYS
     return render_template(
-        "goals.html", panel=panel, month_label=month_label(panel.month),
+        "goals.html", panel=panel, funnel=funnel_table(panel, funnel_days), funnel_periods=FUNNEL_PERIODS, month_label=month_label(panel.month),
         prev_month=_shift(panel.month, -1), next_month=_shift(panel.month, 1),
         candidates=goal_candidates() if current_user.is_admin else [],
         editing=current_user.is_admin and request.args.get("editar") == "1",
