@@ -77,12 +77,33 @@ def ensure_base_label(base: Base) -> int | None:
     return int(found["id"])
 
 
-def send(base: Base, contacts: list[Contact], owner_id: int, stage_id: int, user_id: int,
+def distribute(contacts: list[Contact], quotas: dict[int, int]) -> list[tuple[Contact, int]]:
+    """Reparte os contatos (já na ordem da pirâmide) entre os SDRs, um para cada por vez, até a cota de
+    cada um: todo mundo recebe leads da mesma qualidade."""
+    left = {owner: amount for owner, amount in quotas.items() if amount > 0}
+    owners = list(left)
+    result: list[tuple[Contact, int]] = []
+    turn = 0
+    for contact in contacts:
+        if not owners or len(result) >= MAX_PER_SEND:
+            break
+        owner = owners[turn % len(owners)]
+        result.append((contact, owner))
+        left[owner] -= 1
+        if left[owner] == 0:
+            owners.remove(owner)
+        else:
+            turn += 1
+    return result
+
+
+def send(base: Base, assignments: list[tuple[Contact, int]], stage_id: int, user_id: int,
          budget_seconds: float = 40) -> dict:
-    """Cria pessoa + negócio (com a etiqueta da base) no Pipedrive para cada contato, até o limite e o
-    orçamento de tempo."""
+    """Cria no Pipedrive, para cada (contato, SDR), a pessoa e o negócio do SDR (com a etiqueta da base),
+    até o limite e o orçamento de tempo."""
     deadline = time.monotonic() + budget_seconds
     created = 0
+    by_owner: dict[int, int] = {}
     error = None
     warning = None
     try:
@@ -91,7 +112,7 @@ def send(base: Base, contacts: list[Contact], owner_id: int, stage_id: int, user
             warning = "não achei o campo de etiquetas de negócio no Pipedrive; os negócios foram sem etiqueta"
     except PipedriveAPIError as exc:
         label_id, warning = None, f"não consegui criar a etiqueta da base ({exc}); os negócios foram sem etiqueta"
-    for contact in contacts[:MAX_PER_SEND]:
+    for contact, owner_id in assignments[:MAX_PER_SEND]:
         if time.monotonic() > deadline:
             break
         try:
@@ -119,5 +140,6 @@ def send(base: Base, contacts: list[Contact], owner_id: int, stage_id: int, user
                                      deal_id=deal.get("id"), owner_id=owner_id, user_id=user_id))
         db.session.commit()
         created += 1
-    return {"created": created, "error": error, "warning": warning, "label": label_name(base) if label_id else None,
-            "remaining": max(len(contacts) - created, 0)}
+        by_owner[owner_id] = by_owner.get(owner_id, 0) + 1
+    return {"created": created, "by_owner": by_owner, "error": error, "warning": warning,
+            "label": label_name(base) if label_id else None, "remaining": max(len(assignments) - created, 0)}

@@ -139,7 +139,7 @@ Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pyt
 - **Atendida pela duração:** ligação com pelo menos N segundos falados (padrão 60; *Integração → Ligações e títulos → Duração*) conta como atendida, diga o título o que disser — a telefonia só escreve "atendida" a partir de 2 min. 0 desliga.
 - **Regras pelo modelo do título:** os títulos são agrupados por modelo (o nome da pessoa vira `[pessoa]` e números viram `#`), e a correção de um modelo vale para todas as variações ("Ligar para Ana", "Ligar para João").
 - **Acesso do SDR:** usuário que não é admin e está ligado a um usuário do Pipedrive vê só *Minhas metas* e *Minhas ligações*, com os próprios números. Os demais usuários continuam vendo tudo.
-- **Distribuição para o Pipedrive:** na base, *Enviar leads para o Pipedrive* cria pessoa + negócio para o SDR escolhido, com a **etiqueta do negócio = nome da base** (criada no Pipedrive se não existir). Sem chave da API, dá para baixar a planilha de importação com a etiqueta preenchida. A Fila fica congelada (lógica mantida, sem uso no dia a dia).
+- **Distribuição para o Pipedrive (via API):** na base, *Enviar leads para o Pipedrive* reparte os contatos entre os SDRs (quantos para cada; um para cada por vez, na ordem da pirâmide) e cria pessoa + negócio no nome de cada SDR, com a **etiqueta do negócio = nome da base** (criada no Pipedrive se não existir). Sem chave da API, dá para baixar a planilha de importação com a etiqueta preenchida. A Fila fica congelada (lógica mantida, sem uso no dia a dia).
 - **Filtros flutuantes** nas telas de ligação e a página volta para o mesmo ponto da rolagem ao refiltrar.
 
 ## Integração com o Pipedrive (espelho de atividades)

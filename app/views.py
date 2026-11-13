@@ -237,33 +237,39 @@ def _push_context(base, signals, tiers_by_contact) -> dict:
 def base_push(base_id):
     """Envia leads da base para o Pipedrive (pessoa + negócio). Ação do admin, com confirmação."""
     from .pipedrive import PipedriveAPIError
-    from .push import MAX_PER_SEND, plan, send
+    from .push import MAX_PER_SEND, distribute, plan, send
 
     if not PUSH_TO_PIPEDRIVE:
         abort(404)
     base = db.session.get(Base, base_id) or abort(404)
     back = redirect(url_for("main.base_detail", base_id=base.id) + "#enviar")
     tiers = {t for t in request.form.getlist("prioridade") if t in ("A", "B", "C")}
-    owner = db.session.get(PipedriveUser, request.form.get("dono", type=int) or 0)
+    quotas, names = _push_quotas(request.form)
     stage = db.session.get(PipedriveStage, request.form.get("etapa", type=int) or 0)
-    amount = max(1, min(request.form.get("quantidade", 20, type=int) or 20, MAX_PER_SEND))
     if request.form.get("confirmar", "").strip().upper() != "ENVIAR":
         flash("Para confirmar, digite ENVIAR.", "error")
         return back
-    if not tiers or owner is None or stage is None:
-        flash("Escolha as prioridades, o SDR dono e a etapa do funil.", "error")
+    if not tiers or not quotas or stage is None:
+        flash("Escolha as prioridades, quantos leads cada SDR recebe e a etapa do funil.", "error")
         return back
-    chosen = plan(base, tiers).eligible[:amount]
-    if not chosen:
+    if sum(quotas.values()) > MAX_PER_SEND:
+        flash(f"No máximo {MAX_PER_SEND} leads por envio (somando todos os SDRs).", "error")
+        return back
+    assignments = distribute(plan(base, tiers).eligible, quotas)
+    if not assignments:
         flash("Nenhum contato dessas prioridades para enviar (os que já estão no Pipedrive ficam de fora).", "error")
         return back
     try:
-        result = send(base, chosen, owner.id, stage.id, current_user.id)
+        result = send(base, assignments, stage.id, current_user.id)
     except PipedriveAPIError as exc:
         flash(str(exc), "error")
         return back
-    message = f"{result['created']} lead(s) enviado(s) ao Pipedrive para {owner.name}, na etapa {stage.name}"
+    split = ", ".join(f"{names[o]}: {n}" for o, n in result["by_owner"].items())
+    message = f"{result['created']} lead(s) enviado(s) ao Pipedrive na etapa {stage.name}"
+    message += f" ({split})" if split else ""
     message += f", com a etiqueta \"{result['label']}\"." if result.get("label") else "."
+    if len(assignments) < sum(quotas.values()):
+        message += f" Só havia {len(assignments)} contato(s) disponível(is) nessas prioridades."
     if result.get("warning"):
         message += f" Atenção: {result['warning']}."
     if result["error"]:
@@ -273,26 +279,44 @@ def base_push(base_id):
     return back
 
 
+def _push_quotas(form) -> tuple[dict[int, int], dict[int, str]]:
+    """Quantos leads cada SDR recebe (campos qtd_<id do Pipedrive>)."""
+    quotas, names = {}, {}
+    for key, raw in form.items():
+        if not key.startswith("qtd_") or not key[4:].isdigit():
+            continue
+        try:
+            amount = int(raw or 0)
+        except ValueError:
+            continue
+        owner = db.session.get(PipedriveUser, int(key[4:])) if amount > 0 else None
+        if owner:
+            quotas[owner.id] = amount
+            names[owner.id] = owner.name or f"Usuário {owner.id}"
+    return quotas, names
+
+
 @bp.route("/bases/<int:base_id>/pipedrive.xlsx")
 @admin_required
 def base_push_sheet(base_id):
     """Planilha para importar no Pipedrive (Importar dados), com a etiqueta da base. Alternativa ao envio
     pela API: não marca os contatos como enviados."""
-    from .push import MAX_PER_SEND, label_name, plan
+    from .push import distribute, label_name, plan
 
     base = db.session.get(Base, base_id) or abort(404)
     tiers = {t for t in request.args.getlist("prioridade") if t in ("A", "B", "C")} or {"A"}
-    amount = max(1, min(request.args.get("quantidade", 20, type=int) or 20, MAX_PER_SEND * 10))
-    owner = db.session.get(PipedriveUser, request.args.get("dono", type=int) or 0)
+    quotas, names = _push_quotas(request.args)
     stage = db.session.get(PipedriveStage, request.args.get("etapa", type=int) or 0)
     wb = Workbook(write_only=True)
     ws = wb.create_sheet("Pipedrive")
     ws.append(["Pessoa - Nome", "Pessoa - Telefone", "Pessoa - E-mail", "Negócio - Título", "Negócio - Etiqueta",
                "Negócio - Proprietário", "Negócio - Etapa"])
-    for contact in plan(base, tiers).eligible[:amount]:
+    eligible = plan(base, tiers).eligible
+    rows = distribute(eligible, quotas) if quotas else [(c, None) for c in eligible[:20]]
+    for contact, owner_id in rows:
         ws.append([contact.full_name, f"+55{contact.phone}", contact.email or "",
                    f"{contact.full_name} — {base.name}"[:255], label_name(base),
-                   owner.name if owner else "", stage.name if stage else ""])
+                   names.get(owner_id, ""), stage.name if stage else ""])
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)

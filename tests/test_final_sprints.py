@@ -141,7 +141,7 @@ def test_push_leads_to_pipedrive(app, client, monkeypatch):
     monkeypatch.setattr(push, "_api_put", fake_put)
     page = client.get(f"/bases/{base_id}").get_data(as_text=True)
     assert "Enviar leads para o Pipedrive" in page and "1 já estão lá" in page
-    form = {"prioridade": ["A"], "quantidade": "1", "dono": "7", "etapa": "1", "confirmar": "enviar"}
+    form = {"prioridade": ["A"], "qtd_7": "1", "etapa": "1", "confirmar": "enviar"}
     client.post(f"/bases/{base_id}/pipedrive", data={**form, "confirmar": ""})
     assert calls == []
     response = client.post(f"/bases/{base_id}/pipedrive", data=form, follow_redirects=True)
@@ -150,11 +150,11 @@ def test_push_leads_to_pipedrive(app, client, monkeypatch):
     assert calls[1][1]["label"] == [9]  # negócio com a etiqueta da base
     assert puts == [("/dealFields/12", {"options": [{"id": 1, "label": "Quente", "color": "red"},
                                                     {"label": "Base", "color": "purple"}]})]
-    client.post(f"/bases/{base_id}/pipedrive", data={**form, "quantidade": "10"})
+    client.post(f"/bases/{base_id}/pipedrive", data={**form, "qtd_7": "10"})
     with app.app_context():
         assert PipedrivePush.query.count() == 2  # Ana e Bia; Caio já existia
         assert PipedriveDeal.query.count() == 2 and PipedriveDeal.query.first().history_at is not None
-    client.post(f"/bases/{base_id}/pipedrive", data={**form, "quantidade": "10"})
+    client.post(f"/bases/{base_id}/pipedrive", data={**form, "qtd_7": "10"})
     assert len(calls) == 4  # nada novo para enviar
     assert len(puts) == 1  # a etiqueta é criada uma vez só
     login(app, "comum").post(f"/bases/{base_id}/pipedrive", data=form)
@@ -168,8 +168,45 @@ def test_push_sheet_for_pipedrive_import(app, client):
         db.session.add(PipedriveUser(id=7, name="Ana SDR"))
         db.session.get(Base, base_id).priority = "A"
         db.session.commit()
-    response = client.get(f"/bases/{base_id}/pipedrive.xlsx?prioridade=A&quantidade=10&dono=7&etapa=1")
+    response = client.get(f"/bases/{base_id}/pipedrive.xlsx?prioridade=A&qtd_7=10&etapa=1")
     rows = list(load_workbook(io.BytesIO(response.data)).active.values)
     assert rows[0][4] == "Negócio - Etiqueta" and len(rows) == 3
     assert rows[1][1] == "+5511911110001" and rows[1][4] == "Feira SP" and rows[1][5] == "Ana SDR"
     assert login(app, "comum").get(f"/bases/{base_id}/pipedrive.xlsx").status_code == 302  # só admin
+
+
+def test_distribute_between_sdrs(app, client, monkeypatch):
+    import app.push as push
+    monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "token-falso")
+    people = [[f"Lead {i}", f"119111100{i:02d}"] for i in range(1, 8)]
+    with app.app_context():
+        base_id = make_base(client, "Base", people)
+        funnel()
+        db.session.add_all([PipedriveUser(id=7, name="Ana SDR"), PipedriveUser(id=8, name="Bruno SDR")])
+        db.session.get(Base, base_id).priority = "A"
+        db.session.commit()
+        contacts = push.plan(db.session.get(Base, base_id), {"A"}).eligible
+        split = push.distribute(contacts, {7: 2, 8: 4})
+        assert [o for _, o in split] == [7, 8, 7, 8, 8, 8]  # alterna até a cota de cada um
+    owners = []
+
+    def fake_post(path, payload, timeout=15):
+        if path == "/persons":
+            owners.append(payload["owner_id"])
+            return {"data": {"id": 200 + len(owners), "name": payload["name"]}}
+        assert payload["user_id"] == owners[-1]  # negócio no nome do mesmo SDR
+        return {"data": {"id": 300 + len(owners), "title": payload["title"], "person_id": payload["person_id"],
+                         "stage_id": payload["stage_id"], "pipeline_id": 1, "user_id": payload["user_id"],
+                         "status": "open"}}
+
+    monkeypatch.setattr(push, "_api_post", fake_post)
+    monkeypatch.setattr(push, "ensure_base_label", lambda base: None)
+    page = client.post(f"/bases/{base_id}/pipedrive", data={"prioridade": ["A"], "qtd_7": "3", "qtd_8": "2",
+                                                             "etapa": "1", "confirmar": "ENVIAR"},
+                       follow_redirects=True).get_data(as_text=True)
+    assert "5 lead(s) enviado(s)" in page and "Ana SDR: 3" in page and "Bruno SDR: 2" in page
+    assert sorted(owners) == [7, 7, 7, 8, 8]
+    too_many = client.post(f"/bases/{base_id}/pipedrive", data={"prioridade": ["A"], "qtd_7": "80", "qtd_8": "30",
+                                                                 "etapa": "1", "confirmar": "ENVIAR"},
+                           follow_redirects=True).get_data(as_text=True)
+    assert "No máximo 100 leads por envio" in too_many and len(owners) == 5

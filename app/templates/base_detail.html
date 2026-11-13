@@ -218,19 +218,20 @@
   {% else %}
   <form method="post" action="{{ url_for('main.base_push', base_id=base.id) }}" onsubmit="return (event.submitter && event.submitter.hasAttribute('formaction')) || confirm('Criar pessoas e negócios no Pipedrive para esses contatos?')" data-push-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <p class="hint">Distribui os contatos para o SDR escolhido: cria no Pipedrive uma pessoa (nome, telefone, e-mail) e um negócio na etapa escolhida, com a <strong>etiqueta "{{ base.name[:60] }}"</strong> (criada no Pipedrive se ainda não existir), na ordem da pirâmide. Quem já existe no Pipedrive (mesmo telefone ou e-mail) ou já foi enviado fica de fora. Até 100 por vez. Depois disso o SDR trabalha no Pipedrive e o sistema só espelha.</p>
+    <p class="hint">Distribui os contatos entre os SDRs escolhidos, pela API: cria no Pipedrive, no nome de cada SDR, uma pessoa (nome, telefone, e-mail) e um negócio na etapa escolhida, com a <strong>etiqueta "{{ base.name[:60] }}"</strong> (criada no Pipedrive se ainda não existir), na ordem da pirâmide. Quem já existe no Pipedrive (mesmo telefone ou e-mail) ou já foi enviado fica de fora. Até 100 por vez. Depois disso o SDR trabalha no Pipedrive e o sistema só espelha.</p>
     <div class="settings-grid">
       <fieldset class="push-tiers">
         <legend>Prioridades</legend>
         {% for key in ['A', 'B', 'C'] %}<label class="check"><input type="checkbox" name="prioridade" value="{{ key }}" {{ 'checked' if key == 'A' }}> <span class="tier tier-{{ key }}">{{ key }}</span> {{ push_plan.by_tier[key]|num }} contato(s)</label>{% endfor %}
       </fieldset>
-      <label>Quantos enviar<input type="number" name="quantidade" min="1" max="100" value="20"></label>
-      <label>SDR dono
-        <select name="dono" required>
-          <option value="">Escolha…</option>
-          {% for u in push_owners %}<option value="{{ u.id }}">{{ u.name or ('Usuário ' ~ u.id) }}</option>{% endfor %}
-        </select>
-      </label>
+      <fieldset class="push-owners">
+        <legend>Quantos leads cada SDR recebe</legend>
+        {% for u in push_owners %}
+        <label class="push-owner"><span>{{ u.name or ('Usuário ' ~ u.id) }}</span><input type="number" name="qtd_{{ u.id }}" min="0" max="100" value="0" inputmode="numeric" aria-label="Leads para {{ u.name }}" data-push-qty></label>
+        {% endfor %}
+        <span class="push-fill"><input type="number" min="1" max="100" value="10" aria-label="Quantos para cada" data-push-each> <button type="button" class="btn btn-ghost btn-sm" data-push-fill>Mesmo número para todos</button></span>
+        <span class="hint">Total: <strong data-push-total>0</strong> de no máximo 100 por envio. Os contatos são repartidos um para cada SDR por vez, na ordem da pirâmide, para todos receberem leads da mesma qualidade.</span>
+      </fieldset>
       <label>Etapa do funil
         <select name="etapa" required>
           {% for s in push_stages %}<option value="{{ s.id }}" {{ 'selected' if loop.first }}>{{ s.name }}</option>{% endfor %}
