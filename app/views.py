@@ -212,8 +212,9 @@ def base_rename(base_id):
     return redirect(url_for("main.base_detail", base_id=base.id))
 
 
-# Enviar leads das bases para o Pipedrive: pronto, mas no backlog (desligado na tela) por decisão do gestor
-PUSH_TO_PIPEDRIVE = False
+# Distribuição de leads: o sistema escolhe e manda para o Pipedrive com a etiqueta da base; os SDRs
+# trabalham no Pipedrive e o sistema só espelha (sem digitar a mesma coisa duas vezes)
+PUSH_TO_PIPEDRIVE = True
 
 
 def _push_context(base, signals, tiers_by_contact) -> dict:
@@ -261,12 +262,42 @@ def base_push(base_id):
     except PipedriveAPIError as exc:
         flash(str(exc), "error")
         return back
-    message = f"{result['created']} lead(s) enviado(s) ao Pipedrive para {owner.name}, na etapa {stage.name}."
+    message = f"{result['created']} lead(s) enviado(s) ao Pipedrive para {owner.name}, na etapa {stage.name}"
+    message += f", com a etiqueta \"{result['label']}\"." if result.get("label") else "."
+    if result.get("warning"):
+        message += f" Atenção: {result['warning']}."
     if result["error"]:
         flash(message + f" Parou com erro: {result['error']}", "error")
     else:
         flash(message, "success")
     return back
+
+
+@bp.route("/bases/<int:base_id>/pipedrive.xlsx")
+@admin_required
+def base_push_sheet(base_id):
+    """Planilha para importar no Pipedrive (Importar dados), com a etiqueta da base. Alternativa ao envio
+    pela API: não marca os contatos como enviados."""
+    from .push import MAX_PER_SEND, label_name, plan
+
+    base = db.session.get(Base, base_id) or abort(404)
+    tiers = {t for t in request.args.getlist("prioridade") if t in ("A", "B", "C")} or {"A"}
+    amount = max(1, min(request.args.get("quantidade", 20, type=int) or 20, MAX_PER_SEND * 10))
+    owner = db.session.get(PipedriveUser, request.args.get("dono", type=int) or 0)
+    stage = db.session.get(PipedriveStage, request.args.get("etapa", type=int) or 0)
+    wb = Workbook(write_only=True)
+    ws = wb.create_sheet("Pipedrive")
+    ws.append(["Pessoa - Nome", "Pessoa - Telefone", "Pessoa - E-mail", "Negócio - Título", "Negócio - Etiqueta",
+               "Negócio - Proprietário", "Negócio - Etapa"])
+    for contact in plan(base, tiers).eligible[:amount]:
+        ws.append([contact.full_name, f"+55{contact.phone}", contact.email or "",
+                   f"{contact.full_name} — {base.name}"[:255], label_name(base),
+                   owner.name if owner else "", stage.name if stage else ""])
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    return send_file(buffer, as_attachment=True, download_name=f"{base.name} - para o Pipedrive.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @bp.route("/bases/<int:base_id>/prioridade", methods=["POST"])

@@ -2,6 +2,8 @@ import io
 import json
 from datetime import date, datetime, timedelta
 
+from openpyxl import load_workbook
+
 from app import alerts
 from app.mix import channel_mix, fuel
 from app.models import (
@@ -104,8 +106,7 @@ def test_bell_dropdown_unseen_then_gone(app, client, user_client):
 def test_push_leads_to_pipedrive(app, client, monkeypatch):
     import app.push as push
     import app.views as views
-    assert client.post("/bases/1/pipedrive").status_code == 404  # backlog: desligado
-    monkeypatch.setattr(views, "PUSH_TO_PIPEDRIVE", True)
+    assert views.PUSH_TO_PIPEDRIVE  # ligado: distribuição pelo sistema com etiqueta da base
     monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "token-falso")
     with app.app_context():
         base_id = make_base(client, "Base", [["Ana", "11911110001"], ["Bia", "11911110002"], ["Caio", "11911110003"]])
@@ -125,20 +126,50 @@ def test_push_leads_to_pipedrive(app, client, monkeypatch):
                          "stage_id": payload["stage_id"], "pipeline_id": 1, "user_id": payload["user_id"],
                          "status": "open", "add_time": "2026-11-04 12:00:00"}}
 
+    puts = []
+
+    def fake_get(path, params=None, timeout=15):
+        assert path == "/dealFields"
+        return {"data": [{"id": 12, "key": "label", "options": [{"id": 1, "label": "Quente", "color": "red"}]}]}
+
+    def fake_put(path, payload, timeout=15):
+        puts.append((path, payload))
+        return {"data": {"id": 12, "options": [*payload["options"][:-1], {"id": 9, "label": "Base", "color": "purple"}]}}
+
     monkeypatch.setattr(push, "_api_post", fake_post)
+    monkeypatch.setattr(push, "_api_get", fake_get)
+    monkeypatch.setattr(push, "_api_put", fake_put)
     page = client.get(f"/bases/{base_id}").get_data(as_text=True)
     assert "Enviar leads para o Pipedrive" in page and "1 já estão lá" in page
     form = {"prioridade": ["A"], "quantidade": "1", "dono": "7", "etapa": "1", "confirmar": "enviar"}
     client.post(f"/bases/{base_id}/pipedrive", data={**form, "confirmar": ""})
     assert calls == []
     response = client.post(f"/bases/{base_id}/pipedrive", data=form, follow_redirects=True)
-    assert "1 lead(s) enviado(s)" in response.get_data(as_text=True)
+    assert "1 lead(s) enviado(s)" in response.get_data(as_text=True) and 'etiqueta &#34;Base&#34;' in response.get_data(as_text=True)
     assert [c[0] for c in calls] == ["/persons", "/deals"] and calls[0][1]["phone"][0]["value"] == "+5511911110001"
+    assert calls[1][1]["label"] == [9]  # negócio com a etiqueta da base
+    assert puts == [("/dealFields/12", {"options": [{"id": 1, "label": "Quente", "color": "red"},
+                                                    {"label": "Base", "color": "purple"}]})]
     client.post(f"/bases/{base_id}/pipedrive", data={**form, "quantidade": "10"})
     with app.app_context():
         assert PipedrivePush.query.count() == 2  # Ana e Bia; Caio já existia
         assert PipedriveDeal.query.count() == 2 and PipedriveDeal.query.first().history_at is not None
     client.post(f"/bases/{base_id}/pipedrive", data={**form, "quantidade": "10"})
     assert len(calls) == 4  # nada novo para enviar
+    assert len(puts) == 1  # a etiqueta é criada uma vez só
     login(app, "comum").post(f"/bases/{base_id}/pipedrive", data=form)
     assert len(calls) == 4
+
+
+def test_push_sheet_for_pipedrive_import(app, client):
+    with app.app_context():
+        base_id = make_base(client, "Feira SP", [["Ana", "11911110001"], ["Bia", "11911110002"]])
+        funnel()
+        db.session.add(PipedriveUser(id=7, name="Ana SDR"))
+        db.session.get(Base, base_id).priority = "A"
+        db.session.commit()
+    response = client.get(f"/bases/{base_id}/pipedrive.xlsx?prioridade=A&quantidade=10&dono=7&etapa=1")
+    rows = list(load_workbook(io.BytesIO(response.data)).active.values)
+    assert rows[0][4] == "Negócio - Etiqueta" and len(rows) == 3
+    assert rows[1][1] == "+5511911110001" and rows[1][4] == "Feira SP" and rows[1][5] == "Ana SDR"
+    assert login(app, "comum").get(f"/bases/{base_id}/pipedrive.xlsx").status_code == 302  # só admin
