@@ -34,6 +34,9 @@ RATE_DAYS = 90
 # com pouco volume (ou poucas reuniões creditadas) a taxa fica perto da do time em vez de "explodir"
 # a meta de ligações; com muito volume, vale a do próprio SDR.
 PRIOR_CALLS = 300
+# Comparecimento (realizadas ÷ agendadas) de cada SDR, misturado com o do time com peso de PRIOR_SCHEDULED
+# agendadas: quem agendou pouco fica perto do comparecimento do time.
+PRIOR_SCHEDULED = 20
 WORKDAY_START, WORKDAY_END = 9, 18  # expediente (Brasília), para o ritmo do dia
 HOLIDAYS_KEY = "metas.feriados"
 
@@ -240,6 +243,68 @@ def credited_dates(stage: PipedriveStage | None) -> dict[int, tuple[datetime, in
     return result
 
 
+def held_dates() -> dict:
+    """Reuniões realizadas (a meta dos SDRs), cada uma com a data e o SDR creditado.
+
+    Fonte: negócios que chegaram na etapa "Reunião realizada" (ou depois dela, ou ganhos, no mesmo funil);
+    sem essa etapa escolhida, as atividades do tipo Reunião concluídas no Pipedrive. Quando o dono não é
+    SDR (o closer), o crédito vai para o SDR que agendou a reunião com a mesma pessoa (o agendamento mais
+    recente até a reunião) ou, sem agendamento, para o SDR da última ligação para a pessoa."""
+    cache = request_cache("milestones")
+    if "held" in cache:
+        return cache["held"]
+    stage = milestone_stage("realizada")
+    items: dict = {}
+    if stage is not None:
+        reached = milestone_dates(stage)
+        person_of = dict(db.session.execute(select(PipedriveDeal.id, PipedriveDeal.person_id)
+                                            .where(PipedriveDeal.id.in_(list(reached) or [0]))).all())
+        for deal_id, (when, owner) in reached.items():
+            items[deal_id] = (when, owner, person_of.get(deal_id))
+    else:
+        for activity_id, when, owner, person in db.session.execute(
+                select(PipedriveActivity.id, PipedriveActivity.occurred_at, PipedriveActivity.owner_id,
+                       PipedriveActivity.person_id)
+                .where(PipedriveActivity.channel == "reuniao", PipedriveActivity.done.is_(True),
+                       PipedriveActivity.occurred_at.isnot(None))):
+            items[-activity_id] = (when, owner, person)  # chave negativa: atividade, não negócio
+    hidden = hidden_owner_ids()
+    loose = {k for k, (_when, owner, _person) in items.items() if owner is None or owner in hidden}
+    result = {k: (when, owner) for k, (when, owner, _person) in items.items()}
+    people = {items[k][2] for k in loose if items[k][2]}
+    if people:
+        scheduled: dict[int, list] = {}
+        sched = credited_dates(milestone_stage("reuniao"))
+        sched_people = dict(db.session.execute(select(PipedriveDeal.id, PipedriveDeal.person_id)
+                                               .where(PipedriveDeal.id.in_(list(sched) or [0]))).all())
+        for deal_id, (when, owner) in sched.items():
+            person = sched_people.get(deal_id)
+            if person in people and owner and owner not in hidden:
+                scheduled.setdefault(person, []).append((when, owner))
+        calls: dict[int, list] = {}
+        for person, owner, occurred in db.session.execute(
+                select(PipedriveActivity.person_id, PipedriveActivity.owner_id, PipedriveActivity.occurred_at)
+                .where(PipedriveActivity.person_id.in_(list(people)), PipedriveActivity.channel == "ligacao",
+                       PipedriveActivity.done.is_(True), PipedriveActivity.occurred_at.isnot(None))):
+            if owner and owner not in hidden:
+                calls.setdefault(person, []).append((occurred, owner))
+        for k in loose:
+            when, _owner, person = items[k]
+            limit = when + timedelta(hours=1)
+            before = [c for c in scheduled.get(person, []) if c[0] <= limit] or \
+                [c for c in calls.get(person, []) if c[0] <= limit]
+            if before:
+                result[k] = (when, max(before)[1])
+    cache["held"] = result
+    return result
+
+
+def held_source() -> str:
+    """De onde vêm as reuniões realizadas (para explicar na tela)."""
+    stage = milestone_stage("realizada")
+    return f'etapa "{stage.name}"' if stage else "atividades do tipo Reunião concluídas"
+
+
 def count_by_owner(reached: dict, start: date, end: date) -> dict[int | None, int]:
     begin, finish = brasilia_day_range_utc(start, end)
     counts: dict = {}
@@ -268,7 +333,8 @@ class Funnel:
     calls: int = 0
     answered: int = 0
     decisor: int = 0
-    meetings: int = 0
+    meetings: int = 0  # reuniões realizadas (a meta)
+    scheduled: int = 0  # reuniões agendadas (etapa do funil)
 
     @staticmethod
     def pct(part: int, whole: int) -> float | None:
@@ -310,6 +376,9 @@ class SdrPlan:
     month_calls: int = 0
     month_messages: int = 0  # mensagens de WhatsApp no mês
     expected_done: float | None = None  # reuniões que já deveriam estar feitas, pelos dias úteis passados
+    month_scheduled: int = 0  # reuniões agendadas no mês (etapa do funil, não é a meta)
+    show_rate: float | None = None  # comparecimento usado na conta: realizadas ÷ agendadas (misturado com o time)
+    scheduled_per_day: float | None = None  # agendadas por dia para chegar na meta de realizadas
 
     @property
     def conformity(self) -> float | None:
@@ -354,7 +423,7 @@ class Panel:
     is_current: bool
     is_future: bool
     decisor_stage: PipedriveStage | None
-    meeting_stage: PipedriveStage | None
+    meeting_stage: PipedriveStage | None  # reunião agendada (etapa do funil)
     workdays_total: int
     workdays_left: int
     workdays_passed: int
@@ -367,6 +436,17 @@ class Panel:
     has_deals: bool
     has_calls: bool
     others: list = field(default_factory=list)
+    held_stage: PipedriveStage | None = None  # reunião realizada (a meta); sem ela, atividades do tipo Reunião
+    team_show: float | None = None  # comparecimento do time (realizadas ÷ agendadas, 90 dias)
+
+    @property
+    def scheduled_per_day_total(self) -> float | None:
+        values = [s.scheduled_per_day for s in self.sdrs if s.scheduled_per_day is not None]
+        return sum(values) if values else None
+
+    @property
+    def month_scheduled_total(self) -> int:
+        return sum(s.month_scheduled for s in self.sdrs)
 
     @property
     def goal_total(self) -> int:
@@ -459,7 +539,8 @@ def build_panel(month: date) -> Panel:
     decisor_stage = milestone_stage("decisor")
     meeting_stage = milestone_stage("reuniao")
     decisor_dates = credited_dates(decisor_stage)
-    meeting_dates = credited_dates(meeting_stage)
+    meeting_dates = held_dates()  # a meta é de reuniões realizadas
+    scheduled_dates = credited_dates(meeting_stage)
 
     # Taxas: últimos 90 dias até ontem (dia de hoje ainda incompleto)
     rate_end = today - timedelta(days=1)
@@ -467,6 +548,8 @@ def build_panel(month: date) -> Panel:
     calls = calls_by_owner(rate_start, rate_end)
     decisors = count_by_owner(decisor_dates, rate_start, rate_end)
     meetings = count_by_owner(meeting_dates, rate_start, rate_end)
+    scheduled = count_by_owner(scheduled_dates, rate_start, rate_end)
+    month_scheduled = count_by_owner(scheduled_dates, month, min(last_day, today) if not is_future else month)
     month_meetings = count_by_owner(meeting_dates, month, min(last_day, today) if not is_future else month)
     month_calls = calls_by_owner(month, last_day)
     today_calls = calls_by_owner(today, today) if is_current else {}
@@ -482,14 +565,18 @@ def build_panel(month: date) -> Panel:
     # Time = só os SDRs (closers e outros ficam de fora da taxa e do total)
     team = Funnel(calls=sum(calls.get(o, [0, 0])[0] for o in owners),
                   answered=sum(calls.get(o, [0, 0])[1] for o in owners),
-                  decisor=sum(decisors.get(o, 0) for o in owners), meetings=sum(meetings.get(o, 0) for o in owners))
+                  decisor=sum(decisors.get(o, 0) for o in owners), meetings=sum(meetings.get(o, 0) for o in owners),
+                  scheduled=sum(scheduled.get(o, 0) for o in owners))
     team_rate = team.meetings_per_call
+    team_show = min(team.meetings / team.scheduled, 1.0) if team.scheduled and team.meetings else None
     sdrs = []
     for owner in owners:
         own = calls.get(owner, [0, 0])
         plan = SdrPlan(owner_id=owner, name=names.get(owner, f"Usuário {owner}"), goal=goals.get(owner),
                        done=0 if is_future else month_meetings.get(owner, 0),
-                       funnel=Funnel(own[0], own[1], decisors.get(owner, 0), meetings.get(owner, 0)),
+                       funnel=Funnel(own[0], own[1], decisors.get(owner, 0), meetings.get(owner, 0),
+                                     scheduled.get(owner, 0)),
+                       month_scheduled=0 if is_future else month_scheduled.get(owner, 0),
                        today_calls=today_calls.get(owner, [0, 0])[0],
                        month_calls=month_calls.get(owner, [0, 0])[0])
         plan.own_rate = plan.funnel.meetings_per_call
@@ -499,16 +586,22 @@ def build_panel(month: date) -> Panel:
         else:
             plan.rate, plan.own_weight = plan.own_rate, 1.0
         plan.team_rate_used = plan.own_weight < 0.5
+        own_sched = plan.funnel.scheduled
+        if team_show:
+            plan.show_rate = min((plan.funnel.meetings + PRIOR_SCHEDULED * team_show) / (own_sched + PRIOR_SCHEDULED), 1.0)
+        elif own_sched:
+            plan.show_rate = min(plan.funnel.meetings / own_sched, 1.0) or None
         if plan.goal is not None:
             plan.remaining = max(plan.goal - plan.done, 0)
             if not is_future and total_days:
                 plan.expected_done = plan.goal * passed_frac / total_days
             if left and plan.remaining:
                 plan.meetings_per_day = plan.remaining / left
+                plan.scheduled_per_day = plan.meetings_per_day / (plan.show_rate or 1.0)
                 if plan.rate:
                     plan.calls_per_day = math.ceil(plan.meetings_per_day / plan.rate - 1e-9)
             elif left:
-                plan.meetings_per_day = 0.0
+                plan.meetings_per_day = plan.scheduled_per_day = 0.0
                 plan.calls_per_day = 0
             if is_current and plan.calls_per_day is not None and is_workday(today, off):
                 plan.expected_now = round(plan.calls_per_day * day_fraction(now))
@@ -527,13 +620,14 @@ def build_panel(month: date) -> Panel:
     others = sorted(({"name": names.get(o, "Sem dono") if o else "Sem dono",
                       "role": PD_ROLES.get(all_roles.get(o), "") if o else "",
                       "calls": calls.get(o, [0, 0])[0], "decisor": decisors.get(o, 0), "meetings": meetings.get(o, 0),
+                      "scheduled": scheduled.get(o, 0),
                       "month": month_meetings.get(o, 0)} for o in other_ids), key=lambda r: -r["meetings"])
 
     return Panel(
         month=month, today=today, is_current=is_current, is_future=is_future,
-        decisor_stage=decisor_stage, meeting_stage=meeting_stage,
+        decisor_stage=decisor_stage, meeting_stage=meeting_stage, held_stage=milestone_stage("realizada"),
         workdays_total=total_days, workdays_left=left, workdays_passed=passed_frac,
-        team=team, team_rate=team_rate, sdrs=sdrs, rate_start=rate_start, rate_end=rate_end,
+        team=team, team_rate=team_rate, team_show=team_show, sdrs=sdrs, rate_start=rate_start, rate_end=rate_end,
         holidays=sorted(d for d in off if month <= d <= last_day),
         has_deals=db.session.query(PipedriveDeal.id).first() is not None,
         has_calls=db.session.query(PipedriveActivity.id).first() is not None,
@@ -564,25 +658,29 @@ def funnel_table(panel: "Panel", days: int = RATE_DAYS) -> FunnelTable:
     start = end - timedelta(days=days - 1)
     calls = calls_by_owner(start, end)
     decisors = count_by_owner(credited_dates(panel.decisor_stage), start, end)
-    meetings = count_by_owner(credited_dates(panel.meeting_stage), start, end)
+    meetings = count_by_owner(held_dates(), start, end)
+    scheduled = count_by_owner(credited_dates(panel.meeting_stage), start, end)
     rows = []
     team = Funnel()
     owners = {s.owner_id for s in panel.sdrs}
     for plan in panel.sdrs:
         own = calls.get(plan.owner_id, [0, 0])
-        funnel = Funnel(own[0], own[1], decisors.get(plan.owner_id, 0), meetings.get(plan.owner_id, 0))
+        funnel = Funnel(own[0], own[1], decisors.get(plan.owner_id, 0), meetings.get(plan.owner_id, 0),
+                        scheduled.get(plan.owner_id, 0))
         rows.append((plan.name, funnel))
         team.calls += funnel.calls
         team.answered += funnel.answered
         team.decisor += funnel.decisor
         team.meetings += funnel.meetings
+        team.scheduled += funnel.scheduled
     names = {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
     roles = dict(db.session.query(PipedriveUser.id, PipedriveUser.role))
-    other_ids = ({o for o in decisors} | {o for o in meetings}) - owners
+    other_ids = ({o for o in decisors} | {o for o in meetings} | {o for o in scheduled}) - owners
     others = sorted(({"name": names.get(o, "Sem dono") if o else "Sem dono",
                       "role": PD_ROLES.get(roles.get(o), "") if o else "",
                       "calls": calls.get(o, [0, 0])[0], "decisor": decisors.get(o, 0),
-                      "meetings": meetings.get(o, 0)} for o in other_ids), key=lambda r: -r["meetings"])
+                      "scheduled": scheduled.get(o, 0), "meetings": meetings.get(o, 0)} for o in other_ids),
+                    key=lambda r: -r["meetings"])
     return FunnelTable(days, start, end, rows, team, others)
 
 
@@ -595,34 +693,19 @@ class FunnelStep:
     hint: str = ""
 
 
-def meetings_held_between(start: date, end: date, owner_ids=None) -> int:
-    """Reuniões realizadas (atividades do tipo Reunião concluídas) no período. Com owner_ids, só as das
-    pessoas cujos negócios tiveram a reunião creditada a esses SDRs (ou que eles mesmos registraram)."""
-    begin, finish = brasilia_day_range_utc(start, end)
-    rows = db.session.execute(
-        select(PipedriveActivity.owner_id, PipedriveActivity.person_id)
-        .where(PipedriveActivity.channel == "reuniao", PipedriveActivity.done.is_(True),
-               PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish)).all()
-    if owner_ids is None:
-        return len(rows)
-    owners = set(owner_ids)
-    deals = [d for d, (_when, owner) in credited_dates(milestone_stage("reuniao")).items() if owner in owners]
-    people = set(db.session.scalars(select(PipedriveDeal.person_id).where(PipedriveDeal.id.in_(deals or [0]))))
-    return sum(1 for owner, person in rows if owner in owners or (person and person in people))
-
-
-def funnel_steps(calls: int, answered: int, scheduled: int, held: int) -> list[FunnelStep]:
-    """Funil de prospecção (Ligações -> Atendidas -> Reuniões agendadas -> Reuniões realizadas), com a
-    conversão de cada etapa sobre a anterior. A largura usa escala logarítmica para as etapas de baixo
-    continuarem legíveis (3.000 ligações e 30 reuniões cabem na mesma tela), sempre afunilando."""
+def funnel_steps(calls: int, answered: int, decisor: int, scheduled: int, held: int) -> list[FunnelStep]:
+    """Funil de prospecção (Ligações -> Atendidas -> Conversaram com o cliente -> Reuniões agendadas ->
+    Reuniões realizadas, que é a meta), com a conversão de cada etapa sobre a anterior. A largura usa
+    escala logarítmica para as etapas de baixo continuarem legíveis, sempre afunilando."""
     values = [("Ligações realizadas", calls, ""), ("Atendidas", answered, "das ligações"),
-              ("Reuniões agendadas", scheduled, "das atendidas"), ("Reuniões realizadas", held, "das agendadas")]
-    top = math.log10(max(calls, answered, scheduled, held, 1) + 1)
+              ("Conversaram com o cliente", decisor, "das atendidas"),
+              ("Reuniões agendadas", scheduled, "das conversas"), ("Reuniões realizadas", held, "das agendadas")]
+    top = math.log10(max(calls, answered, decisor, scheduled, held, 1) + 1)
     steps: list[FunnelStep] = []
     previous_width = 100.0
     for index, (label, value, hint) in enumerate(values):
         width = 100.0 if index == 0 else 34 + 66 * math.log10(value + 1) / top
-        width = min(width, previous_width - (8 if index else 0))
+        width = min(width, previous_width - (7 if index else 0))
         rate = None if index == 0 or not steps[-1].value else 100.0 * value / steps[-1].value
         steps.append(FunnelStep(label, value, rate, max(width, 26), hint))
         previous_width = steps[-1].width
@@ -650,11 +733,12 @@ class DaySdr:
     name: str
     calls: int = 0
     target: int | None = None  # ligações que precisava fazer naquele dia
-    remaining: int = 0  # reuniões que faltavam no começo do dia
+    remaining: int = 0  # reuniões realizadas que faltavam para a meta do mês no começo do dia
     answered: int = 0
-    meetings: int = 0  # reuniões marcadas naquele dia
+    meetings: int = 0  # reuniões agendadas naquele dia
     messages: int = 0  # mensagens de WhatsApp naquele dia
-    meeting_target: float | None = None  # reuniões que precisava marcar no dia (a meta)
+    meeting_target: float | None = None  # agendadas que precisava fazer no dia (a meta do dia)
+    held: int = 0  # reuniões realizadas naquele dia (a meta do mês)
 
     @property
     def meeting_hit(self) -> bool | None:
@@ -704,6 +788,10 @@ class DayRow:
         return sum(s.messages for s in self.sdrs)
 
     @property
+    def held(self) -> int:
+        return sum(s.held for s in self.sdrs)
+
+    @property
     def meeting_target(self) -> float | None:
         targets = [s.meeting_target for s in self.sdrs if s.meeting_target is not None]
         return sum(targets) if targets else None
@@ -750,11 +838,16 @@ def daily_view(panel: Panel) -> list[DayRow]:
             answered[key] = answered.get(key, 0) + 1
     from .message_metrics import messages_by_owner_day
     messages = messages_by_owner_day(month, until, list(owners))
-    meetings_on: dict[int, list[date]] = {}
+    held_on: dict[int, list[date]] = {}
+    for when, owner in held_dates().values():
+        day = (when + BRASILIA_OFFSET).date()
+        if month <= day <= last_day and owner in owners:
+            held_on.setdefault(owner, []).append(day)
+    scheduled_on: dict[int, list[date]] = {}
     for when, owner in credited_dates(panel.meeting_stage).values():
         day = (when + BRASILIA_OFFSET).date()
         if month <= day <= last_day and owner in owners:
-            meetings_on.setdefault(owner, []).append(day)
+            scheduled_on.setdefault(owner, []).append(day)
 
     rows = []
     day = month
@@ -766,12 +859,14 @@ def daily_view(panel: Panel) -> list[DayRow]:
                 item = DaySdr(owner, plan.name, calls=calls.get((owner, day), 0),
                               messages=messages.get((owner, day), 0),
                               answered=answered.get((owner, day), 0),
-                              meetings=sum(1 for d in meetings_on.get(owner, []) if d == day))
+                              meetings=sum(1 for d in scheduled_on.get(owner, []) if d == day),
+                              held=sum(1 for d in held_on.get(owner, []) if d == day))
                 if plan.goal is not None:
-                    done_before = sum(1 for d in meetings_on.get(owner, []) if d < day)
+                    done_before = sum(1 for d in held_on.get(owner, []) if d < day)
                     item.remaining = max(plan.goal - done_before, 0)
                     if left:
-                        item.meeting_target = item.remaining / left
+                        # agendadas do dia = realizadas que faltam ÷ dias úteis ÷ comparecimento
+                        item.meeting_target = item.remaining / left / (plan.show_rate or 1.0)
                     if not item.remaining:
                         item.target = 0
                     elif left and plan.rate:

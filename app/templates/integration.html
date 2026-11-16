@@ -403,10 +403,10 @@
 </section>
 
 <section class="tab-panel" data-panel="funil-tab" role="tabpanel">
-<p class="tab-intro">Quais etapas do funil contam para as metas de conversa com o cliente e de reunião agendada.</p>
+<p class="tab-intro">Quais etapas contam como conversa com o cliente, reunião agendada e reunião realizada (a meta dos SDRs).</p>
 <div class="card" id="funil">
   <h3>Funil de pré-vendas</h3>
-  <p class="muted">As metas contam quando um negócio chega na etapa em que o SDR <strong>conversou com o cliente</strong> (ex.: Conectado) e na de <strong>reunião agendada</strong>. Chegar numa etapa depois dela no mesmo funil (ou ganhar o negócio no pré-vendas) também conta. O <strong>funil dos closers</strong> é para onde as reuniões vão: a tela Pipeline dele mostra o que aconteceu com as reuniões de cada SDR.</p>
+  <p class="muted">A <strong>meta dos SDRs é reunião realizada</strong>: quando o negócio chega na etapa de <strong>reunião realizada</strong> (normalmente no funil dos closers; chegar depois dela ou ganhar o negócio também conta). Sem essa etapa escolhida, contam as atividades do tipo Reunião concluídas. <strong>Conversou com o cliente</strong> (ex.: Conectado) e <strong>reunião agendada</strong> são etapas do funil, para entender a conversão, e a agendada é a meta do dia. A reunião realizada vai para o SDR que agendou com aquela pessoa.</p>
   <div class="inline-forms">
     <form method="post" action="{{ url_for('integration_admin.import_deals_route') }}" data-wait="Importando funis e negócios do Pipedrive…" data-wait-detail="Pode levar até 1 minuto." >
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

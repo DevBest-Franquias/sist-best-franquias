@@ -7,9 +7,10 @@
 {% set t = row.meeting_target %}
 <div class="stats">
   <div class="stat stat-brand"><span>{{ row.meetings|num }}{% if t is not none %}<small> / {{ t|dec }}</small>{% endif %}</span>reuniões agendadas{% if row.meeting_pct is not none %} · {{ row.meeting_pct|pct }} da meta do dia{% endif %}{% if t is not none and row.meetings > t + 1e-9 %} <span class="over-badge">acima da meta</span>{% endif %}</div>
-  <div class="stat"><span>{{ row.sdrs|selectattr('meeting_hit')|list|length }}<small> / {{ row.sdrs|selectattr('meeting_target', 'ne', none)|list|length }}</small></span>SDRs bateram a meta de reuniões</div>
+  <div class="stat"><span>{{ row.sdrs|selectattr('meeting_hit')|list|length }}<small> / {{ row.sdrs|selectattr('meeting_target', 'ne', none)|list|length }}</small></span>SDRs bateram a meta de agendadas</div>
   <div class="stat"><span>{{ row.calls|num }}{% if row.target is not none %}<small> / {{ row.target|num }}</small>{% endif %}</span>ligações (feitas / que a meta pedia)</div>
   <div class="stat"><span>{{ row.answered|num }}</span>atendidas{% if row.calls %} · {{ (100.0 * row.answered / row.calls)|pct }}{% endif %}</div>
+  <div class="stat" title="Reuniões realizadas pelos closers neste dia (a meta do mês)"><span>{{ row.held|num }}</span>reuniões realizadas no dia</div>
   <div class="stat"><span>{{ row.messages|num }}</span>mensagens de WhatsApp</div>
 </div>
 
@@ -22,11 +23,12 @@
   <table class="table goals-table">
     <thead><tr>
       <th>SDR</th>
-      <th class="num" title="Reuniões que ainda faltavam para a meta do mês no começo do dia">Faltavam no mês</th>
-      <th class="num strong-col" title="Reuniões que faltavam ÷ dias úteis que restavam (contando o dia)">Meta de reuniões do dia</th>
+      <th class="num" title="Reuniões realizadas que ainda faltavam para a meta do mês no começo do dia">Realizadas que faltavam</th>
+      <th class="num strong-col" title="Realizadas que faltavam ÷ dias úteis que restavam ÷ comparecimento">Meta de agendadas do dia</th>
       <th class="num">Reuniões agendadas</th>
       <th>Resultado</th>
-      <th class="num" title="Ligações feitas / ligações que a meta de reuniões pedia (pela taxa ligação→reunião)">Ligações</th>
+      <th class="num" title="Reuniões realizadas pelos closers neste dia">Realizadas</th>
+      <th class="num" title="Ligações feitas / ligações que a meta pedia (pela taxa ligação→reunião realizada)">Ligações</th>
       <th class="num">Atendidas</th>
       <th class="num col-optional">WhatsApp</th>
     </tr></thead>
@@ -43,6 +45,7 @@
           {% elif s.meetings > mt + 1e-9 %}<span class="over-badge">Acima da meta · {{ s.meeting_pct|pct }}</span>
           {% elif s.meeting_hit %}<span class="badge badge-success">Bateu</span>
           {% else %}<span class="badge badge-warning">{{ s.meeting_pct|pct }} da meta{% if row.day == panel.today %} até agora{% endif %}</span>{% endif %}</td>
+        <td class="num">{{ s.held|num }}</td>
         <td class="num">{{ s.calls|num }}{% if s.target is not none %}<span class="muted"> / {{ s.target|num }}</span>{% endif %}</td>
         <td class="num">{{ s.answered|num }}</td>
         <td class="num col-optional">{{ s.messages|num }}</td>
@@ -51,7 +54,7 @@
     </tbody>
   </table>
   </div>
-  <p class="hint">A meta é de <strong>reuniões agendadas</strong>. A meta de reuniões de cada dia é a conta como estava no começo daquele dia: reuniões que faltavam para a meta do mês ÷ dias úteis que restavam (contando ele); o que não foi feito num dia se espalha pelos dias seguintes. As ligações são apoio: quantas a meta de reuniões pedia, pela taxa ligação→reunião de cada SDR.</p>
+  <p class="hint">A meta do mês é de <strong>reuniões realizadas</strong> pelos closers; a do dia é de <strong>reuniões agendadas</strong>. Meta de agendadas do dia = realizadas que faltavam para a meta do mês no começo do dia ÷ dias úteis que restavam (contando ele) ÷ comparecimento do SDR (realizadas ÷ agendadas). O que não foi feito num dia se espalha pelos seguintes. As ligações são apoio: quantas a meta pedia, pela taxa ligação→reunião realizada.</p>
 </div>
 {% else %}
 <div class="card empty">

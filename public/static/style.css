@@ -1259,7 +1259,9 @@ details.card > summary { cursor: pointer; }
   background: linear-gradient(90deg, var(--purple-800), var(--purple-600)); max-width: 100%; min-width: 230px; }
 .funnel-step:nth-child(3) .funnel-bar { background: linear-gradient(90deg, var(--purple-700), var(--purple-500)); }
 .funnel-step:nth-child(5) .funnel-bar { background: linear-gradient(90deg, var(--purple-600), var(--purple-400)); }
-.funnel-step:nth-child(7) .funnel-bar { background: linear-gradient(90deg, var(--purple-500), var(--purple-300)); }
+.funnel-step:nth-child(7) .funnel-bar { background: linear-gradient(90deg, var(--purple-500), var(--purple-400)); }
+.funnel-step:nth-child(9) .funnel-bar { background: linear-gradient(90deg, var(--purple-400), var(--purple-300));
+  box-shadow: 0 0 0 2px var(--surface-card), 0 0 0 4px var(--purple-400); }
 .funnel-label { font-weight: var(--weight-semibold); font-size: var(--fs-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .funnel-value { font-family: var(--font-display); font-size: 16px; white-space: nowrap; }
 .funnel-conv { display: flex; justify-content: center; padding: 3px 0; }
@@ -1270,3 +1272,13 @@ details.card > summary { cursor: pointer; }
   .funnel-viz { padding: var(--space-2) 0; margin-bottom: var(--space-6); }
   .funnel-bar { min-width: 62%; }
 }
+
+/* Metas: como medimos (meta do mês, meta do dia, conversão) */
+.how-we-count { padding: var(--space-5); }
+.how-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
+.how-item { display: flex; flex-direction: column; gap: 4px; padding: var(--space-3) var(--space-4); border-radius: 12px;
+  border: 1px solid var(--border-subtle); font-size: var(--fs-body-s); color: var(--text-body); }
+.how-item strong { color: var(--text-strong); font-size: var(--fs-body); }
+.how-item.is-goal { border-color: var(--purple-500); background: var(--tint-1); }
+.how-item.is-day { border-color: var(--tint-3); }
+.how-we-count .hint { margin-bottom: 0; }

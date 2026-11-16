@@ -737,6 +737,8 @@ def upsert_stage(data: dict) -> None:
 MILESTONES = {
     "decisor": ("Conversou com o cliente", lambda name: "conect" in name or "decisor" in name),
     "reuniao": ("Reunião agendada", lambda name: "reuni" in name and "agend" in name),
+    # meta dos SDRs: reunião que o closer realizou (etapa no funil dos closers)
+    "realizada": ("Reunião realizada", lambda name: "realiz" in name),
 }
 
 

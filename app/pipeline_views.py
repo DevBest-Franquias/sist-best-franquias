@@ -51,12 +51,12 @@ def index():
 
 def _prospect_funnel(days: int):
     """Funil de prospecção do time (SDRs) no período: ligações, atendidas, agendadas e realizadas."""
-    from .goals import build_panel, funnel_steps, funnel_table, meetings_held_between
+    from .goals import build_panel, funnel_steps, funnel_table
 
     panel = build_panel(today_br())
     table = funnel_table(panel, days)
-    held = meetings_held_between(table.start, table.end, [s.owner_id for s in panel.sdrs])
-    return {"table": table, "steps": funnel_steps(table.team.calls, table.team.answered, table.team.meetings, held)}
+    t = table.team
+    return {"table": table, "steps": funnel_steps(t.calls, t.answered, t.decisor, t.scheduled, t.meetings)}
 
 
 def _number(raw: str) -> float | None:

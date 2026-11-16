@@ -5,7 +5,7 @@
   <div>
     <span class="overline">Espelho do Pipedrive</span>
     <h1>Atividade por dia</h1>
-    <p class="muted">{{ start|br_date }}{% if end != start %} a {{ end|br_date }}{% endif %} · o que cada SDR fez em cada dia: ligações, atendidas, tempo falado, WhatsApp e reuniões agendadas.</p>
+    <p class="muted">{{ start|br_date }}{% if end != start %} a {{ end|br_date }}{% endif %} · o que cada SDR fez em cada dia: ligações, atendidas, tempo falado, WhatsApp, reuniões agendadas e realizadas.</p>
     {% include "_sync_status.html" %}
   </div>
   <div class="actions">
@@ -22,12 +22,13 @@
   <div class="stat"><span>{{ totals.talk|duration }}</span>tempo falado</div>
   <div class="stat"><span>{{ totals.messages|num }}</span>mensagens de WhatsApp</div>
   <div class="stat"><span>{{ totals.meetings|num }}</span>reuniões agendadas</div>
+  <div class="stat"><span>{{ totals.held|num }}</span>reuniões realizadas</div>
 </div>
 
 <div class="card">
   <div class="table-wrap">
   <table class="table compact daily-table">
-    <thead><tr><th>Dia</th><th>SDR</th><th class="num">Ligações</th><th class="num">Atendidas</th><th class="num">Tempo falado</th><th class="num">WhatsApp</th><th class="num">Reuniões</th></tr></thead>
+    <thead><tr><th>Dia</th><th>SDR</th><th class="num">Ligações</th><th class="num">Atendidas</th><th class="num">Tempo falado</th><th class="num">WhatsApp</th><th class="num">Agendadas</th><th class="num">Realizadas</th></tr></thead>
     <tbody>
       {% for r in rows %}
       {% set first = loop.first or loop.previtem.day != r.day %}
@@ -39,14 +40,15 @@
         <td class="num">{{ r.talk_seconds|duration }}</td>
         <td class="num">{{ r.messages|num }}</td>
         <td class="num">{% if r.meetings %}<strong>{{ r.meetings|num }}</strong>{% else %}0{% endif %}</td>
+        <td class="num">{% if r.held %}<strong>{{ r.held|num }}</strong>{% else %}0{% endif %}</td>
       </tr>
       {% else %}
-      <tr><td colspan="7" class="muted">Nenhuma atividade no período.</td></tr>
+      <tr><td colspan="8" class="muted">Nenhuma atividade no período.</td></tr>
       {% endfor %}
     </tbody>
   </table>
   </div>
-  <p class="hint">Reuniões agendadas vão para o SDR creditado (o dono do negócio ou, se ele não é SDR, quem fez a última ligação para a pessoa). Clique no nome para ver as ligações daquele dia.</p>
+  <p class="hint">Reuniões agendadas e realizadas vão para o SDR creditado (o dono do negócio ou, se ele não é SDR, quem fez a última ligação para a pessoa). Clique no nome para ver as ligações daquele dia.</p>
 </div>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script>{% endblock %}

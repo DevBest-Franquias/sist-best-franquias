@@ -42,7 +42,7 @@
 {% if not panel.meeting_stage %}
 <div class="card notice-card">
   <h3>{{ icon('target', 18) }} Falta ligar o funil</h3>
-  <p class="muted">As reuniões são contadas pelos negócios do Pipedrive que chegam na etapa de reunião agendada.
+  <p class="muted">A meta conta as reuniões realizadas pelos closers, creditadas ao SDR que agendou; o funil usa também a etapa de reunião agendada.
     {% if panel.has_deals %}Nenhuma etapa foi escolhida como reunião.{% else %}Ainda não há negócios espelhados.{% endif %}</p>
   {% if current_user.is_admin %}
   <a class="btn btn-primary" href="{{ url_for('integration_admin.index') }}#funil">{{ icon('plug', 16) }}Configurar funil</a>
@@ -85,15 +85,37 @@
 </form>
 {% endif %}
 
+<div class="card how-we-count" id="como-medimos">
+  <div class="how-grid">
+    <div class="how-item is-goal">
+      <span class="overline">Meta do mês</span>
+      <strong>Reuniões realizadas</strong>
+      <span>Reunião que o closer de fato fez ({{ held_source }}). Conta para o SDR que agendou com aquela pessoa.</span>
+    </div>
+    <div class="how-item is-day">
+      <span class="overline">Meta do dia</span>
+      <strong>Reuniões agendadas</strong>
+      <span>Realizadas que faltam ÷ dias úteis ÷ comparecimento. Batendo a meta de agendadas todo dia, o mês fecha na meta de realizadas.</span>
+    </div>
+    <div class="how-item">
+      <span class="overline">Só conversão (não é meta)</span>
+      <strong>Ligações, atendidas e conversas</strong>
+      <span>Atender e conversar com o cliente (Conectado) mostram onde o funil perde, para ajustar o esforço.</span>
+    </div>
+  </div>
+  <p class="hint">Até 16/11/2026 a meta contava reuniões agendadas como se fossem realizadas. Agora as duas estão separadas: o mês fecha em realizadas e o dia é cobrado em agendadas.</p>
+</div>
+
 {# 1. Meta: onde o time quer chegar no mês #}
 <h2 class="section-title">Meta do mês</h2>
 <div class="stats goals-stats">
-  <div class="stat stat-brand"><span>{{ panel.done_total|num }}{% if panel.goal_total %}<small> / {{ panel.goal_total|num }}</small>{% endif %}</span>reuniões agendadas{% if panel.goal_total %} · {{ panel.progress_raw|pct }} da meta{% if panel.over %} <span class="over-badge">+{{ panel.over|num }} acima</span>{% endif %}{% else %} · sem meta definida{% endif %}</div>
+  <div class="stat stat-brand"><span>{{ panel.done_total|num }}{% if panel.goal_total %}<small> / {{ panel.goal_total|num }}</small>{% endif %}</span>reuniões realizadas{% if panel.goal_total %} · {{ panel.progress_raw|pct }} da meta{% if panel.over %} <span class="over-badge">+{{ panel.over|num }} acima</span>{% endif %}{% else %} · sem meta definida{% endif %}</div>
   {% if not panel.is_current and not panel.is_future %}
   <div class="stat"><span>{{ panel.workdays_total|num }}</span>dias úteis no mês</div>
   {% else %}
   <div class="stat"><span>{{ panel.remaining_total|num }}</span>reuniões faltando</div>
   <div class="stat"><span>{{ panel.workdays_left|num }}</span>dias úteis restantes de {{ panel.workdays_total|num }}</div>
+  <div class="stat" title="Meta do dia de reuniões agendadas do time: realizadas que faltam ÷ dias úteis ÷ comparecimento"><span>{{ panel.scheduled_per_day_total|dec if panel.scheduled_per_day_total is not none else '—' }}</span>agendadas por dia (meta do dia do time)</div>
   {% endif %}
 </div>
 
@@ -108,9 +130,9 @@
       <span class="conformity-badge">{% if level == 'ok' %}No ritmo da meta{% elif level == 'atencao' %}Atenção: um pouco atrás{% else %}Fora do ritmo{% endif %}</span>
     </div>
     <p class="muted">
-      {% if panel.is_current %}Até agora o time deveria ter <strong>{{ panel.expected_done_total|dec }}</strong> reuniões (meta × dias úteis passados) e tem <strong>{{ panel.done_total|num }}</strong>.
+      {% if panel.is_current %}Até agora o time deveria ter <strong>{{ panel.expected_done_total|dec }}</strong> reuniões realizadas (meta × dias úteis passados) e tem <strong>{{ panel.done_total|num }}</strong>.
       {% if panel.behind_total %}Faltam <strong>{{ panel.behind_total|num }}</strong> para voltar ao ritmo.{% else %}O time está no ritmo ou à frente.{% endif %}
-      {% else %}O mês fechou com {{ panel.done_total|num }} de {{ panel.goal_total|num }} reuniões.{% endif %}
+      {% else %}O mês fechou com {{ panel.done_total|num }} de {{ panel.goal_total|num }} reuniões realizadas.{% endif %}
     </p>
   </div>
   <div class="goal-track {{ 'is-over' if panel.over }}" role="progressbar" aria-label="Reuniões do time" aria-valuenow="{{ panel.progress|round(1) }}" aria-valuemin="0" aria-valuemax="100">
@@ -128,7 +150,7 @@
     </li>
     {% endfor %}
   </ul>
-  <p class="hint">Conformidade = reuniões agendadas ÷ reuniões que já deveriam estar feitas pela meta (meta do mês × dias úteis passados ÷ dias úteis do mês). 100% ou mais: no ritmo; 80% a 99%: atenção; abaixo de 80%: fora do ritmo.</p>
+  <p class="hint">Conformidade = reuniões realizadas ÷ reuniões que já deveriam estar feitas pela meta (meta do mês × dias úteis passados ÷ dias úteis do mês). 100% ou mais: no ritmo; 80% a 99%: atenção; abaixo de 80%: fora do ritmo.</p>
 </div>
 {% endif %}
 
@@ -149,9 +171,11 @@
         <th class="goal-col">Progresso</th>
         {% if panel.is_current or panel.is_future %}
         <th class="num">Faltam</th>
-        <th class="num" title="Reuniões que faltam ÷ dias úteis restantes">Reuniões/dia</th>
-        <th class="num" title="Quantas ligações, em média, geraram uma reunião nos últimos 90 dias">Ligações por reunião</th>
-        <th class="num strong-col" title="Reuniões por dia × ligações por reunião">Ligações/dia</th>
+        <th class="num" title="Realizadas que faltam ÷ dias úteis restantes">Realizadas/dia</th>
+        <th class="num" title="Comparecimento: reuniões realizadas ÷ agendadas nos últimos 90 dias (misturado com o do time)">Comparecimento</th>
+        <th class="num strong-col" title="Realizadas por dia ÷ comparecimento: a meta do dia">Agendadas/dia</th>
+        <th class="num" title="Quantas ligações, em média, geraram uma reunião realizada nos últimos 90 dias">Ligações por realizada</th>
+        <th class="num" title="Realizadas por dia × ligações por realizada">Ligações/dia</th>
         {% endif %}
       </tr>
     </thead>
@@ -172,6 +196,8 @@
         {% if panel.is_current or panel.is_future %}
         <td class="num">{{ s.remaining|num if s.goal is not none else '—' }}</td>
         <td class="num">{{ '%.1f'|format(s.meetings_per_day)|replace('.', ',') if s.meetings_per_day is not none else '—' }}</td>
+        <td class="num">{{ (s.show_rate * 100)|pct if s.show_rate is not none else '—' }}</td>
+        <td class="num strong-col">{{ s.scheduled_per_day|dec if s.scheduled_per_day is not none else '—' }}</td>
         <td class="num">
           {% if s.calls_per_meeting %}<span title="Taxa usada: {{ (s.own_weight * 100)|round|int }}% do próprio SDR ({{ ((1 / s.own_rate)|round|int ~ ' ligações por reunião') if s.own_rate else 'sem reuniões creditadas' }} em 90 dias) e {{ ((1 - s.own_weight) * 100)|round|int }}% da taxa do time ({{ (1 / panel.team_rate)|round|int if panel.team_rate else '—' }})">{{ s.calls_per_meeting|num }}</span>{% if s.team_rate_used %}<span class="badge badge-neutral" title="Pouco volume deste SDR nos 90 dias: a taxa do time pesa mais">time</span>{% endif %}
           {% else %}—{% endif %}
@@ -199,7 +225,7 @@
   {% endif %}
   <div class="stat"><span>{{ panel.sdrs|sum(attribute='month_calls')|num }}</span>ligações no mês</div>
   <div class="stat"><span>{{ panel.messages_total|num }}</span>mensagens de WhatsApp no mês</div>
-  <div class="stat" title="Atividades do tipo Reunião concluídas no Pipedrive"><span>{{ meetings_held|num }}</span>reuniões realizadas no mês</div>
+  <div class="stat" title="Negócios que chegaram na etapa de reunião agendada no mês (etapa do funil, não é a meta)"><span>{{ panel.month_scheduled_total|num }}</span>reuniões agendadas no mês</div>
 </div>
 {% if panel.sdrs %}
 <div class="card">
@@ -230,7 +256,7 @@
     </tbody>
   </table>
   </div>
-  <p class="hint">Indicadores mostram o esforço; a meta é de reuniões agendadas. Dia a dia de cada SDR em <a href="{{ url_for('calls.daily') }}">Ligações → Por dia</a>.</p>
+  <p class="hint">Indicadores mostram o esforço; a meta é de reuniões realizadas. Dia a dia de cada SDR em <a href="{{ url_for('calls.daily') }}">Ligações → Por dia</a>.</p>
 </div>
 {% endif %}
 
@@ -248,8 +274,9 @@
         <th class="num">Ligações</th>
         <th class="num">Atendidas</th>
         <th class="num" title="Negócios em que o SDR conversou com o cliente (chegaram na etapa {{ panel.decisor_stage.name if panel.decisor_stage else 'de conversa' }}). Ainda não é reunião.">Conversaram com o cliente{% if panel.decisor_stage %} <span class="muted">({{ panel.decisor_stage.name }})</span>{% endif %}</th>
-        <th class="num">Reuniões{% if panel.meeting_stage %} <span class="muted">({{ panel.meeting_stage.name }})</span>{% endif %}</th>
-        <th class="num">Ligações por reunião</th>
+        <th class="num">Agendadas{% if panel.meeting_stage %} <span class="muted">({{ panel.meeting_stage.name }})</span>{% endif %}</th>
+        <th class="num" title="A meta: reuniões realizadas pelos closers ({{ held_source }})">Realizadas</th>
+        <th class="num">Ligações por realizada</th>
       </tr>
     </thead>
     <tbody>
@@ -259,7 +286,8 @@
         <td class="num">{{ f.calls|num }}</td>
         <td class="num">{{ f.answered|num }} <span class="muted">{{ rate(f.answered, f.calls) }}</span></td>
         <td class="num">{{ f.decisor|num }} <span class="muted">{{ rate(f.decisor, f.answered) }}</span></td>
-        <td class="num">{{ f.meetings|num }} <span class="muted">{{ rate(f.meetings, f.decisor) }}</span></td>
+        <td class="num">{{ f.scheduled|num }} <span class="muted">{{ rate(f.scheduled, f.decisor) }}</span></td>
+        <td class="num">{{ f.meetings|num }} <span class="muted">{{ rate(f.meetings, f.scheduled) }}</span></td>
         <td class="num">{{ (f.calls / f.meetings)|round|int|num if f.meetings else '—' }}</td>
       </tr>
       {% endfor %}
@@ -269,6 +297,7 @@
         <td class="num">{{ o.calls|num }}</td>
         <td class="num">—</td>
         <td class="num">{{ o.decisor|num }}</td>
+        <td class="num">{{ o.scheduled|num }}</td>
         <td class="num">{{ o.meetings|num }}</td>
         <td class="num">—</td>
       </tr>
@@ -279,7 +308,8 @@
         <td class="num">{{ t.calls|num }}</td>
         <td class="num">{{ t.answered|num }} <span class="muted">{{ rate(t.answered, t.calls) }}</span></td>
         <td class="num">{{ t.decisor|num }} <span class="muted">{{ rate(t.decisor, t.answered) }}</span></td>
-        <td class="num">{{ t.meetings|num }} <span class="muted">{{ rate(t.meetings, t.decisor) }}</span></td>
+        <td class="num">{{ t.scheduled|num }} <span class="muted">{{ rate(t.scheduled, t.decisor) }}</span></td>
+        <td class="num">{{ t.meetings|num }} <span class="muted">{{ rate(t.meetings, t.scheduled) }}</span></td>
         <td class="num">{{ (t.calls / t.meetings)|round|int|num if t.meetings else '—' }}</td>
       </tr>
     </tbody>
@@ -290,7 +320,7 @@
 
 {% if days %}
 <div class="card" id="dia">
-  <div class="card-head"><h3>Dia a dia</h3><span class="muted">reuniões agendadas do time · clique num dia para ver o dia inteiro</span></div>
+  <div class="card-head"><h3>Dia a dia</h3><span class="muted">reuniões agendadas do time × meta do dia · clique num dia para ver o dia inteiro</span></div>
   {% with chosen=None %}{% include "_goals_chart.html" %}{% endwith %}
 </div>
 {% endif %}
@@ -377,10 +407,12 @@
 <details class="card explain">
   <summary><strong>Como a conta é feita</strong></summary>
   <ol class="steps">
-    <li><strong>Reuniões feitas</strong>: negócios que chegaram na etapa "{{ panel.meeting_stage.name if panel.meeting_stage else 'reunião agendada' }}" (ou numa etapa depois dela, ou foram ganhos) dentro do mês. Negócio excluído no Pipedrive não conta. Se o dono do negócio não é SDR (closer, desligado, sem dono), a reunião vai para o SDR que fez a última ligação para a pessoa.</li>
-    <li><strong>Reuniões por dia</strong> = reuniões que faltam ÷ dias úteis restantes (segunda a sexta, sem feriados, contando hoje).</li>
-    <li><strong>Ligações por reunião</strong> = a taxa do SDR nos últimos 90 dias misturada com a do time, com peso de 300 ligações para o time: quem tem pouco volume fica perto da média do time (marcado "time"); quem tem muito volume, perto da própria taxa. Assim um SDR com poucas reuniões creditadas não fica com uma meta de ligações absurda. Passe o mouse no número para ver a mistura.</li>
-    <li><strong>Ligações por dia</strong> = reuniões por dia × ligações por reunião, arredondado para cima.</li>
+    <li><strong>Meta do mês = reuniões realizadas</strong> pelos closers ({{ held_source }}), dentro do mês. A reunião vai para o SDR que agendou com aquela pessoa; sem agendamento registrado, para o SDR da última ligação para ela. Negócio excluído no Pipedrive não conta.</li>
+    <li><strong>Realizadas por dia</strong> = realizadas que faltam ÷ dias úteis restantes (segunda a sexta, sem feriados, contando hoje).</li>
+    <li><strong>Comparecimento</strong> = realizadas ÷ agendadas nos últimos 90 dias, misturado com o do time (peso de 20 agendadas): nem toda reunião agendada acontece.</li>
+    <li><strong>Agendadas por dia (meta do dia)</strong> = realizadas por dia ÷ comparecimento. Batendo essa meta todo dia, a soma chega na meta de realizadas do mês.</li>
+    <li><strong>Ligações por realizada</strong> = a taxa do SDR nos últimos 90 dias misturada com a do time, com peso de 300 ligações para o time: quem tem pouco volume fica perto da média do time (marcado "time"). Passe o mouse no número para ver a mistura.</li>
+    <li><strong>Ligações por dia</strong> = realizadas por dia × ligações por realizada, arredondado para cima.</li>
     <li><strong>Ritmo de hoje</strong>: compara as ligações feitas hoje com a parte do expediente que já passou.</li>
   </ol>
   <p class="hint"><strong>Recalcular</strong>: as metas são calculadas na hora, sempre que a tela abre. O botão refaz o que alimenta a conta: relê as atividades com as regras de título e os tipos atuais, conserta históricos de negócio importados errado, apaga mudanças de etapa de negócios que não existem mais e busca no Pipedrive o histórico exato dos negócios pendentes.</p>

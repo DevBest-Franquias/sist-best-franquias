@@ -10,8 +10,8 @@ from .goals import (
     FUNNEL_PERIODS,
     add_holidays,
     funnel_steps,
+    held_source,
     funnel_table,
-    meetings_held_between,
     build_panel,
     daily_view,
     goal_candidates,
@@ -60,20 +60,6 @@ def _only_own(panel):
     return panel
 
 
-def meetings_held(month: date, owner_id: int | None = None) -> int:
-    """Atividades do tipo "Reunião" concluídas no mês (reuniões realizadas)."""
-    from .goals import month_end
-    from .models import PipedriveActivity
-    from .pipedrive import brasilia_day_range_utc
-
-    begin, finish = brasilia_day_range_utc(month, month_end(month))
-    query = PipedriveActivity.query.filter(PipedriveActivity.channel == "reuniao", PipedriveActivity.done.is_(True),
-                                           PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish)
-    if owner_id is not None:
-        query = query.filter(PipedriveActivity.owner_id == owner_id)
-    return query.count()
-
-
 def month_label(month: date) -> str:
     return f"{MONTHS[month.month - 1]} de {month.year}"
 
@@ -116,11 +102,11 @@ def index():
     funnel = funnel_table(panel, funnel_days)
     if own is not None:
         funnel.others = []  # SDR vê só o próprio funil
-    steps = funnel_steps(funnel.team.calls, funnel.team.answered, funnel.team.meetings,
-                         meetings_held_between(funnel.start, funnel.end, [s.owner_id for s in panel.sdrs]))
+    t = funnel.team
+    steps = funnel_steps(t.calls, t.answered, t.decisor, t.scheduled, t.meetings)
     return render_template(
         "goals.html", panel=panel, funnel=funnel, funnel_steps=steps, funnel_periods=FUNNEL_PERIODS,
-        default_funnel_days=DEFAULT_FUNNEL_DAYS, month_label=month_label(panel.month),
+        default_funnel_days=DEFAULT_FUNNEL_DAYS, held_source=held_source(), month_label=month_label(panel.month),
         prev_month=_shift(panel.month, -1), next_month=_shift(panel.month, 1),
         candidates=goal_candidates() if current_user.is_admin else [],
         editing=current_user.is_admin and request.args.get("editar") == "1",
@@ -130,7 +116,6 @@ def index():
         month_holidays=[(d, holiday_name(d)) for d in sorted(holidays())
                         if panel.month <= d <= month_end(panel.month)],
         holiday_name=holiday_name,
-        meetings_held=meetings_held(panel.month, own),
         fuel=fuel() if panel.is_current and own is None else None,
         channels=CHANNELS,
     )

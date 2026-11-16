@@ -40,6 +40,9 @@ def funnel(app):
             upsert_stage({"id": i, "pipeline_id": 1, "name": name, "order_nr": i})
         upsert_stage({"id": 20, "pipeline_id": 2, "name": "Reunião agendada (closer)", "order_nr": 1})
         db.session.add_all([PipedriveUser(id=7, name="Ana SDR"), PipedriveUser(id=8, name="Bruno SDR")])
+        # Nestes testes a reunião realizada é a própria etapa de agendada (comparecimento de 100%);
+        # test_goal_is_held_meetings cobre realizadas diferentes das agendadas
+        AppSetting.put("funil.realizada", "5")
         db.session.commit()
 
 
@@ -398,22 +401,51 @@ def test_sdr_sees_only_goals_calls_and_own_numbers(app, scenario):
 
 
 def test_funnel_steps_and_meetings_held(app, client, scenario):
-    steps = goals.funnel_steps(3000, 900, 45, 30)
-    assert [s.value for s in steps] == [3000, 900, 45, 30]
-    assert steps[1].rate == 30 and steps[2].rate == 5 and round(steps[3].rate, 1) == 66.7
+    steps = goals.funnel_steps(3000, 900, 90, 45, 30)
+    assert [s.value for s in steps] == [3000, 900, 90, 45, 30]
+    assert steps[1].rate == 30 and steps[2].rate == 10 and steps[3].rate == 50 and round(steps[4].rate, 1) == 66.7
     assert steps[0].width == 100 and all(a.width > b.width for a, b in zip(steps, steps[1:]))
-    assert goals.funnel_steps(0, 0, 0, 0)[1].rate is None
-    with app.app_context():
-        deal = db.session.get(PipedriveDeal, 3)  # reunião da Ana em 06/11
-        deal.person_id = 777
-        db.session.add(PipedriveActivity(id=9001, subject="Reunião", type="meeting", owner_id=99, person_id=777,
-                                         done=True, channel="reuniao", occurred_at=datetime(2026, 11, 9, 15)))
-        db.session.add(PipedriveActivity(id=9002, subject="Reunião", type="meeting", owner_id=99, person_id=888,
-                                         done=True, channel="reuniao", occurred_at=datetime(2026, 11, 9, 16)))
-        db.session.commit()
-        start, end = date(2026, 11, 1), date(2026, 11, 17)
-        assert goals.meetings_held_between(start, end) == 2
-        assert goals.meetings_held_between(start, end, [7]) == 1  # só a da pessoa com reunião da Ana
-        assert goals.meetings_held_between(start, end, [8]) == 0
+    assert goals.funnel_steps(0, 0, 0, 0, 0)[1].rate is None
     page = client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
-    assert "Ligações realizadas" in page and "Reuniões agendadas" in page and "das atendidas" in page
+    assert "Ligações realizadas" in page and "Reuniões agendadas" in page and "das conversas" in page
+
+
+def test_goal_is_held_meetings(app, client, scenario):
+    """A meta é de reuniões realizadas pelos closers, creditadas ao SDR que agendou; a meta do dia é de
+    agendadas (realizadas que faltam ÷ dias ÷ comparecimento)."""
+    with app.app_context():
+        db.session.add(PipedriveUser(id=99, name="Carla Closer", role="closer"))
+        db.session.get(PipedriveDeal, 3).person_id = 777  # Ana agendou com a pessoa 777 em 06/11
+        db.session.get(PipedriveDeal, 4).person_id = 778  # e com a 778 em 10/11
+        # 1) sem etapa de realizada: valem as atividades do tipo Reunião concluídas (do closer)
+        AppSetting.put("funil.realizada", "0")
+        for i, (person, day) in enumerate([(777, 9), (778, 12)]):
+            db.session.add(PipedriveActivity(id=9100 + i, subject="Reunião", type="meeting", owner_id=99,
+                                             person_id=person, done=True, channel="reuniao",
+                                             occurred_at=datetime(2026, 11, day, 15)))
+        db.session.commit()
+        panel = build_panel(date(2026, 11, 1))
+        ana = panel.sdrs[0]
+        assert ana.done == 2 and ana.month_scheduled == 2  # 2 realizadas (creditadas a ela), 2 agendadas no mês
+        assert (ana.funnel.scheduled, ana.funnel.meetings) == (4, 2)  # 90 dias: 4 agendadas, 2 realizadas
+        assert panel.team_show == 0.5
+        assert ana.show_rate == pytest.approx((2 + 20 * 0.5) / (4 + 20))
+        assert ana.scheduled_per_day == pytest.approx(ana.meetings_per_day / ana.show_rate)
+        day = next(d for d in goals.daily_view(panel) if d.day == date(2026, 11, 12))
+        item = next(s for s in day.sdrs if s.owner_id == 7)
+        assert item.held == 1 and item.remaining == 9  # 1 realizada antes do dia 12
+        left = workdays(date(2026, 11, 12), date(2026, 11, 30), goals.holidays())
+        assert item.meeting_target == pytest.approx(9 / left / ana.show_rate)  # agendadas do dia
+        # 2) com a etapa "Reunião realizada" no funil dos closers: vale a etapa
+        upsert_stage({"id": 21, "pipeline_id": 2, "name": "Reunião realizada", "order_nr": 2})
+        db.session.add(PipedriveDeal(id=60, pipeline_id=2, stage_id=21, owner_id=99, person_id=777, status="open"))
+        db.session.add(DealStageChange(deal_id=60, to_stage_id=21, owner_id=99, changed_at=datetime(2026, 11, 11, 15)))
+        AppSetting.put("funil.realizada", None)
+        db.session.commit()
+        assert milestone_stage("realizada").id == 21  # reconhecida pelo nome
+        panel = build_panel(date(2026, 11, 1))
+        assert panel.sdrs[0].done == 1 and goals.held_source() == 'etapa "Reunião realizada"'
+    page = client.get("/metas?mes=2026-11").get_data(as_text=True)
+    assert "reuniões realizadas" in page and "Agendadas/dia" in page and "Comparecimento" in page
+    day_page = client.get("/metas?visao=dia&dia=2026-11-12").get_data(as_text=True)
+    assert "Meta de agendadas do dia" in day_page and "Realizadas que faltavam" in day_page
