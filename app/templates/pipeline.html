@@ -27,15 +27,26 @@
 </div>
 {% else %}
 
-{% if options|length > 1 %}
-<div class="channel-picker period-picker pipeline-picker" role="tablist" aria-label="Funil">
-  {% for p, count in options %}
-  <a class="channel-option" href="{{ url_for('pipeline.index', funil=p.id) }}" role="tab" aria-selected="{{ 'true' if p.id == pipeline.id else 'false' }}">
-    <span class="{{ 'is-selected' if p.id == pipeline.id }}">{{ p.name or ('Funil ' ~ p.id) }} · {{ count|num }}</span>
-  </a>
-  {% endfor %}
-</div>
-{% endif %}
+{% from "_filter_dock.html" import filter_dock %}
+{% call filter_dock(1 if days != 30 else 0) %}
+  {% if options|length > 1 %}
+  <div class="filter-group"><span class="filter-label">Funil</span>
+    <div class="channel-picker pipeline-picker" role="tablist" aria-label="Funil">
+      {% for p, count in options %}
+      <a class="channel-option" href="{{ url_for('pipeline.index', funil=p.id, dias=days) }}" role="tab" aria-selected="{{ 'true' if p.id == pipeline.id else 'false' }}">
+        <span class="{{ 'is-selected' if p.id == pipeline.id }}">{{ p.name or ('Funil ' ~ p.id) }} · {{ count|num }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  <div class="filter-group"><span class="filter-label">Período</span>
+    <nav class="segmented-links" aria-label="Período">
+      {% for d in periods %}<a href="{{ url_for('pipeline.index', funil=pipeline.id, dias=d) }}" data-keep-scroll class="{{ 'is-active' if d == days }}">{{ d }} dias</a>{% endfor %}
+    </nav>
+    <span class="hint">Vale para a conversão do funil, taxa de ganho, motivos de perda e passagem aos closers.</span>
+  </div>
+{% endcall %}
 
 {% if editing %}
 <form class="card" method="post" action="{{ url_for('pipeline.save') }}">
@@ -75,12 +86,6 @@
 {% endif %}
 
 {% set week = stats.current_week %}
-<div class="period-row">
-  <span class="muted">Período das taxas, perdas e passagem aos closers:</span>
-  <nav class="segmented-links" aria-label="Período">
-    {% for d in periods %}<a href="{{ url_for('pipeline.index', funil=pipeline.id, dias=d) }}" data-keep-scroll class="{{ 'is-active' if d == days }}">{{ d }} dias</a>{% endfor %}
-  </nav>
-</div>
 {% if prospect %}
 <div class="card" id="funil-prospeccao">
   <div class="card-head">

@@ -1,0 +1,10 @@
+{# Painel de filtros flutuante: fica por cima do conteúdo (que continua centralizado), acompanha a
+   rolagem e pode ser recolhido. Uso: {% from "_filter_dock.html" import filter_dock %}
+   {% call filter_dock(active) %} ...filtros... {% endcall %} #}
+{% macro filter_dock(active=0) %}
+<button type="button" class="filter-dock-toggle" data-filter-toggle aria-expanded="false" aria-controls="filter-dock">{{ icon('funnel', 16) }}Filtros{% if active %} <span class="tab-count">{{ active }}</span>{% endif %}</button>
+<aside class="filter-dock" id="filter-dock" data-filter-dock aria-label="Filtros">
+  <div class="filter-dock-head"><strong>Filtros</strong><button type="button" class="icon-btn" data-filter-close aria-label="Recolher filtros" title="Recolher">{{ icon('x', 14) }}</button></div>
+  {{ caller() }}
+</aside>
+{% endmacro %}

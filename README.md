@@ -134,13 +134,13 @@ Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pyt
 ## Novidades (novembro de 2026)
 
 - **Metas em três blocos:** *Meta do mês* (reuniões agendadas × meta), **Conformidade** em destaque (reuniões feitas ÷ reuniões que já deveriam estar feitas pelos dias úteis passados; 100%+ no ritmo, 80–99% atenção, abaixo de 80% fora do ritmo; do time e de cada SDR), *Meta reversa por SDR* (quanto falta, reuniões/dia, ligações por reunião, ligações/dia) e *Indicadores do dia a dia* (KPIs: ligações hoje e no mês, WhatsApp, reuniões realizadas, ritmo de cada SDR).
-- **Funil com período:** o funil por SDR das Metas aceita 7, 30, 90, 180 ou 365 dias (a meta de ligações continua usando 90). No Pipeline, taxa de ganho, motivos de perda e passagem SDR → closer aceitam 30 a 365 dias.
+- **Funil com período:** o funil por SDR das Metas aceita 7, 30, 90, 180 ou 365 dias (padrão 30; a meta de ligações continua usando 90). No Pipeline, conversão do funil, taxa de ganho, motivos de perda e passagem SDR → closer aceitam 30 a 365 dias (padrão 30). Funil visual (ligações → atendidas → reuniões agendadas → realizadas) com a conversão entre as etapas, em Metas e no Pipeline.
 - **Ligações → Por dia:** atividade de cada SDR em cada dia do período do filtro (ligações, atendidas, tempo falado, WhatsApp, reuniões agendadas), com CSV.
 - **Atendida pela duração:** ligação com pelo menos N segundos falados (padrão 60; *Integração → Ligações e títulos → Duração*) conta como atendida, diga o título o que disser — a telefonia só escreve "atendida" a partir de 2 min. 0 desliga.
 - **Regras pelo modelo do título:** os títulos são agrupados por modelo (o nome da pessoa vira `[pessoa]` e números viram `#`), e a correção de um modelo vale para todas as variações ("Ligar para Ana", "Ligar para João").
 - **Acesso do SDR:** usuário que não é admin e está ligado a um usuário do Pipedrive vê só *Minhas metas* e *Minhas ligações*, com os próprios números. Os demais usuários continuam vendo tudo.
 - **Distribuição para o Pipedrive (via API):** na base, *Enviar leads para o Pipedrive* reparte os contatos entre os SDRs (quantos para cada; um para cada por vez, na ordem da pirâmide) e cria pessoa + negócio no nome de cada SDR, com a **etiqueta do negócio = nome da base** (criada no Pipedrive se não existir). Sem chave da API, dá para baixar a planilha de importação com a etiqueta preenchida. A Fila fica congelada (lógica mantida, sem uso no dia a dia).
-- **Filtros flutuantes** nas telas de ligação e a página volta para o mesmo ponto da rolagem ao refiltrar.
+- **Filtros flutuantes** em Ligações, Metas e Pipeline: painel por cima do conteúdo (que fica centralizado), recolhível (lembrado no navegador); a página volta para o mesmo ponto da rolagem ao refiltrar.
 
 ## Integração com o Pipedrive (espelho de atividades)
 

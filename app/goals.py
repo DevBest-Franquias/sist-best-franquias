@@ -542,6 +542,7 @@ def build_panel(month: date) -> Panel:
 
 
 FUNNEL_PERIODS = (7, 30, 90, 180, 365)
+DEFAULT_FUNNEL_DAYS = 30  # padrão das telas (a taxa da meta de ligações continua em 90 dias)
 
 
 @dataclass

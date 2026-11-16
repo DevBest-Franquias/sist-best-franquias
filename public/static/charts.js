@@ -17,17 +17,29 @@
   } catch (e) { /* sem storage */ }
   document.addEventListener("click", (event) => { if (event.target.closest("[data-keep-scroll]")) keepScroll(); });
 
-  // Painel de filtros: fixo à direita em tela larga; em tela menor abre pelo botão "Filtros"
+  // Painel de filtros: flutua por cima do conteúdo (que fica centralizado). Em tela larga começa aberto
+  // e pode ser recolhido (lembrado neste navegador); em tela menor abre pelo botão "Filtros".
   const dock = document.querySelector("[data-filter-dock]");
   const toggle = document.querySelector("[data-filter-toggle]");
   if (dock && toggle) {
-    document.body.classList.add("has-filter-dock");
-    const setOpen = (open) => { dock.classList.toggle("is-open", open); toggle.setAttribute("aria-expanded", open); };
-    toggle.addEventListener("click", () => setOpen(!dock.classList.contains("is-open")));
-    dock.querySelector("[data-filter-close]").addEventListener("click", () => setOpen(false));
-    document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
+    const wide = window.matchMedia("(min-width: 1100px)");
+    const KEY = "filtros.recolhido";
+    const remember = (value) => { try { localStorage.setItem(KEY, value ? "1" : "0"); } catch (e) { /* sem storage */ } };
+    const collapsed = () => { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
+    const setOpen = (open, save) => {
+      dock.classList.toggle("is-open", open);
+      document.body.classList.toggle("filter-dock-open", open);
+      toggle.setAttribute("aria-expanded", open);
+      if (save && wide.matches) remember(!open);
+    };
+    setOpen(wide.matches && !collapsed(), false);
+    wide.addEventListener("change", () => setOpen(wide.matches && !collapsed(), false));
+    toggle.addEventListener("click", () => setOpen(!dock.classList.contains("is-open"), true));
+    dock.querySelector("[data-filter-close]").addEventListener("click", () => setOpen(false, true));
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !wide.matches) setOpen(false, false); });
     document.addEventListener("click", (event) => {
-      if (dock.classList.contains("is-open") && !dock.contains(event.target) && !toggle.contains(event.target)) setOpen(false);
+      if (!wide.matches && dock.classList.contains("is-open") && !dock.contains(event.target)
+          && !toggle.contains(event.target)) setOpen(false, false);
     });
   }
 

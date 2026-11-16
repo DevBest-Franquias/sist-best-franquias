@@ -9,8 +9,11 @@
     <p class="muted">Quantas reuniões cada SDR precisava agendar no dia e quantas agendou.</p>
     {% include "_sync_status.html" %}
   </div>
-  <div class="actions">
-    {% include "_goals_view_toggle.html" %}
+</div>
+{% from "_filter_dock.html" import filter_dock %}
+{% call filter_dock() %}
+  <div class="filter-group"><span class="filter-label">Visão</span>{% include "_goals_view_toggle.html" %}</div>
+  <div class="filter-group"><span class="filter-label">Dia</span>
     <form method="get" action="{{ url_for('goals.index') }}" class="day-nav" data-day-form>
       <input type="hidden" name="visao" value="dia">
       <a class="icon-btn" href="{{ url_for('goals.index', visao='dia', dia=prev_day.isoformat()) }}" data-day-link data-day-prev aria-label="Dia útil anterior">{{ icon('chevron-left', 16) }}</a>
@@ -19,6 +22,6 @@
       <noscript><button class="btn btn-sm" type="submit">Ver</button></noscript>
     </form>
   </div>
-</div>
+{% endcall %}
 {% include "_goals_day.html" %}
 {% endblock %}

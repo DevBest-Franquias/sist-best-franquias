@@ -235,6 +235,7 @@ def _local_date(value: datetime | None) -> date | None:
 
 
 PERIODS = (30, 60, 90, 180, 365)
+DEFAULT_PERIOD = 30
 
 
 def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None, days: int = RATE_DAYS) -> PipelineStats:

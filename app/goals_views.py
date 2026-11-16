@@ -6,8 +6,8 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 
 from .goals import (
+    DEFAULT_FUNNEL_DAYS,
     FUNNEL_PERIODS,
-    RATE_DAYS,
     add_holidays,
     funnel_steps,
     funnel_table,
@@ -112,12 +112,15 @@ def index():
     panel = _only_own(build_panel(month))
     own = sdr_owner_id()
     funnel_days = request.args.get("funil_dias", type=int)
-    funnel_days = funnel_days if funnel_days in FUNNEL_PERIODS else RATE_DAYS
+    funnel_days = funnel_days if funnel_days in FUNNEL_PERIODS else DEFAULT_FUNNEL_DAYS
     funnel = funnel_table(panel, funnel_days)
+    if own is not None:
+        funnel.others = []  # SDR vê só o próprio funil
     steps = funnel_steps(funnel.team.calls, funnel.team.answered, funnel.team.meetings,
                          meetings_held_between(funnel.start, funnel.end, [s.owner_id for s in panel.sdrs]))
     return render_template(
-        "goals.html", panel=panel, funnel=funnel, funnel_steps=steps, funnel_periods=FUNNEL_PERIODS, month_label=month_label(panel.month),
+        "goals.html", panel=panel, funnel=funnel, funnel_steps=steps, funnel_periods=FUNNEL_PERIODS,
+        default_funnel_days=DEFAULT_FUNNEL_DAYS, month_label=month_label(panel.month),
         prev_month=_shift(panel.month, -1), next_month=_shift(panel.month, 1),
         candidates=goal_candidates() if current_user.is_admin else [],
         editing=current_user.is_admin and request.args.get("editar") == "1",

@@ -17,8 +17,8 @@ from .pipeline import (
     default_deal_value,
     closer_pipeline,
     handoff_stats,
+    DEFAULT_PERIOD,
     PERIODS,
-    RATE_DAYS,
     open_deals,
     pipeline_stats,
     pipelines_with_deals,
@@ -39,7 +39,7 @@ def require_login():
 def index():
     pipeline = choose_pipeline(request.args.get("funil", type=int))
     days = request.args.get("dias", type=int)
-    days = days if days in PERIODS else RATE_DAYS
+    days = days if days in PERIODS else DEFAULT_PERIOD
     stats = pipeline_stats(pipeline, days=days) if pipeline else None
     closer = closer_pipeline()
     handoff = handoff_stats(pipeline, days) if pipeline and closer and closer.id == pipeline.id else None

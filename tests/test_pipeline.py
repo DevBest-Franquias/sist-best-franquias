@@ -169,4 +169,4 @@ def test_period_filter(app, client, sales):
     page = client.get("/pipeline?funil=2&dias=30").get_data(as_text=True)
     assert "taxa de ganho (30 dias)" in page and "últimos 30 dias" in page
     assert "Conversão do funil de prospecção" in page and "Reuniões realizadas" in page
-    assert "taxa de ganho (90 dias)" in client.get("/pipeline?funil=2&dias=7").get_data(as_text=True)  # inválido
+    assert "taxa de ganho (30 dias)" in client.get("/pipeline?funil=2&dias=7").get_data(as_text=True)  # inválido: padrão

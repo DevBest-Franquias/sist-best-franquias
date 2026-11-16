@@ -1,12 +1,15 @@
-{# Funil de prospecção: Ligações -> Atendidas -> Reuniões agendadas -> Reuniões realizadas #}
+{# Funil de prospecção: Ligações -> Atendidas -> Reuniões agendadas -> Reuniões realizadas,
+   com a conversão de cada etapa entre as barras #}
 <div class="funnel-viz" role="list" aria-label="Funil de prospecção">
   {% for step in steps %}
-  <div class="funnel-step" role="listitem">
+  {% if not loop.first %}
+  <div class="funnel-conv" aria-hidden="true"><span>{{ icon('chevron-right', 12) }}{% if step.rate is not none %}<strong>{{ step.rate|pct }}</strong>{% else %}—{% endif %} {{ step.hint }}</span></div>
+  {% endif %}
+  <div class="funnel-step" role="listitem" aria-label="{{ step.label }}: {{ step.value }}{% if step.rate is not none %}, {{ step.rate|pct }} {{ step.hint }}{% endif %}">
     <div class="funnel-bar" style="width: {{ step.width|round(1) }}%">
       <span class="funnel-label">{{ step.label }}</span>
       <strong class="funnel-value">{{ step.value|num }}</strong>
     </div>
-    <span class="funnel-rate">{% if not loop.first %}{% if step.rate is not none %}<strong>{{ step.rate|pct }}</strong>{% else %}—{% endif %} <span class="muted">{{ step.hint }}</span>{% endif %}</span>
   </div>
   {% endfor %}
 </div>
