@@ -157,6 +157,7 @@ def index():
         has_token=bool(api_token()),
         has_cron=bool(os.environ.get("CRON_SECRET", "").strip()),
         last_event=last_event,
+        by_entity=last_by_entity(),
         events_24h=PipedriveEvent.query.filter(PipedriveEvent.received_at >= since).count(),
         errors=PipedriveEvent.query.filter(PipedriveEvent.error.isnot(None))
         .order_by(PipedriveEvent.received_at.desc()).limit(10).all(),
@@ -272,6 +273,26 @@ def _finish_model_row(row: dict) -> dict:
     row["search"] = row["subject"] if row["variations"] == 1 or not variable else " ".join(
         row["subject"].split()[:fixed_words])
     return row
+
+
+ENTITY_LABELS = {"activity": "Atividades", "deal": "Negócios", "person": "Pessoas", "user": "Usuários"}
+
+
+def last_by_entity() -> list[dict]:
+    """Última mensagem recebida de cada objeto do webhook (atividade, negócio, pessoa, usuário): mostra
+    quando um dos webhooks do Pipedrive parou de mandar."""
+    since = utcnow() - timedelta(days=1)
+    found = {entity: (last, total) for entity, last, total in db.session.execute(
+        select(PipedriveEvent.entity, func.max(PipedriveEvent.received_at),
+               func.sum(case((PipedriveEvent.received_at >= since, 1), else_=0)))
+        .group_by(PipedriveEvent.entity))}
+    rows = []
+    for key, label in ENTITY_LABELS.items():
+        last, total = found.get(key, (None, 0))
+        hours = (utcnow() - last).total_seconds() / 3600 if last else None
+        rows.append({"key": key, "label": label, "last": last, "today": int(total or 0),
+                     "stale": key in ("activity", "deal") and (hours is None or hours > 4)})
+    return rows
 
 
 def unclassified_breakdown(limit: int = 20) -> dict:

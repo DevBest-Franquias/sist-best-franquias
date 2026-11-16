@@ -284,3 +284,15 @@ def test_title_models(app, client):
     with app.app_context():
         assert {a.channel for a in PipedriveActivity.query.filter(PipedriveActivity.id >= 900)} == {None}
         assert unclassified_breakdown()["total"] == 0
+
+
+def test_last_message_by_entity(app, client):
+    from app.integrations import last_by_entity
+    hook = app.test_client()
+    post(hook, v1_activity(901))
+    with app.app_context():
+        rows = {r["key"]: r for r in last_by_entity()}
+        assert rows["activity"]["today"] == 1 and not rows["activity"]["stale"]
+        assert rows["deal"]["last"] is None and rows["deal"]["stale"]  # nenhum negócio chegou
+    page = client.get("/integracao").get_data(as_text=True)
+    assert "Webhooks do Pipedrive" in page and "Parado?" in page

@@ -30,6 +30,26 @@
 
 <section class="tab-panel" data-panel="geral" role="tabpanel">
 <p class="tab-intro">O que chegou do Pipedrive hoje, SDR por SDR, e as mensagens que deram erro.</p>
+<div class="card" id="webhooks">
+  <div class="card-head"><h3>Webhooks do Pipedrive</h3><span class="muted">última mensagem de cada objeto</span></div>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Objeto</th><th>Última mensagem</th><th class="num">Últimas 24h</th><th></th></tr></thead>
+    <tbody>
+      {% for e in by_entity %}
+      <tr>
+        <td class="strong">{{ e.label }}</td>
+        <td class="nowrap">{{ e.last|br_datetime if e.last else 'nunca' }}</td>
+        <td class="num">{{ e.today|num }}</td>
+        <td>{% if e.stale %}<span class="badge badge-warning" title="Mais de 4 horas sem mensagem: confira o webhook deste objeto no Pipedrive">Parado?</span>{% else %}<span class="badge badge-success">Chegando</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">O Pipedrive cria um webhook por objeto e desliga sozinho o que falha muitas vezes seguidas. Se um aparece "Parado?" em horário de trabalho, abra Pipedrive → Configurações → Ferramentas e aplicativos → Webhooks e veja se ele está ativo. Enquanto isso, "Importar funis e negócios" (aba Funil) ou "Conferir" (abaixo) traz o que faltou.</p>
+</div>
+
 <div class="card" id="sdr-hoje">
   <div class="card-head">
     <h3>{{ 'Hoje' if sdr_day == today else sdr_day|br_date }} por SDR</h3>
