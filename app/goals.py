@@ -585,6 +585,49 @@ def funnel_table(panel: "Panel", days: int = RATE_DAYS) -> FunnelTable:
     return FunnelTable(days, start, end, rows, team, others)
 
 
+@dataclass
+class FunnelStep:
+    label: str
+    value: int
+    rate: float | None  # % sobre a etapa anterior
+    width: float  # largura da barra (0 a 100)
+    hint: str = ""
+
+
+def meetings_held_between(start: date, end: date, owner_ids=None) -> int:
+    """Reuniões realizadas (atividades do tipo Reunião concluídas) no período. Com owner_ids, só as das
+    pessoas cujos negócios tiveram a reunião creditada a esses SDRs (ou que eles mesmos registraram)."""
+    begin, finish = brasilia_day_range_utc(start, end)
+    rows = db.session.execute(
+        select(PipedriveActivity.owner_id, PipedriveActivity.person_id)
+        .where(PipedriveActivity.channel == "reuniao", PipedriveActivity.done.is_(True),
+               PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish)).all()
+    if owner_ids is None:
+        return len(rows)
+    owners = set(owner_ids)
+    deals = [d for d, (_when, owner) in credited_dates(milestone_stage("reuniao")).items() if owner in owners]
+    people = set(db.session.scalars(select(PipedriveDeal.person_id).where(PipedriveDeal.id.in_(deals or [0]))))
+    return sum(1 for owner, person in rows if owner in owners or (person and person in people))
+
+
+def funnel_steps(calls: int, answered: int, scheduled: int, held: int) -> list[FunnelStep]:
+    """Funil de prospecção (Ligações -> Atendidas -> Reuniões agendadas -> Reuniões realizadas), com a
+    conversão de cada etapa sobre a anterior. A largura usa escala logarítmica para as etapas de baixo
+    continuarem legíveis (3.000 ligações e 30 reuniões cabem na mesma tela), sempre afunilando."""
+    values = [("Ligações realizadas", calls, ""), ("Atendidas", answered, "das ligações"),
+              ("Reuniões agendadas", scheduled, "das atendidas"), ("Reuniões realizadas", held, "das agendadas")]
+    top = math.log10(max(calls, answered, scheduled, held, 1) + 1)
+    steps: list[FunnelStep] = []
+    previous_width = 100.0
+    for index, (label, value, hint) in enumerate(values):
+        width = 100.0 if index == 0 else 34 + 66 * math.log10(value + 1) / top
+        width = min(width, previous_width - (8 if index else 0))
+        rate = None if index == 0 or not steps[-1].value else 100.0 * value / steps[-1].value
+        steps.append(FunnelStep(label, value, rate, max(width, 26), hint))
+        previous_width = steps[-1].width
+    return steps
+
+
 def goal_candidates() -> list[PipedriveUser]:
     """SDRs que podem receber meta: quem fez ligação nos últimos 90 dias, é dono de negócio ou já tem meta."""
     since = utcnow() - timedelta(days=RATE_DAYS)

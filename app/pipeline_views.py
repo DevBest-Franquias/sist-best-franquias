@@ -44,9 +44,19 @@ def index():
     closer = closer_pipeline()
     handoff = handoff_stats(pipeline, days) if pipeline and closer and closer.id == pipeline.id else None
     return render_template("pipeline.html", goal_kinds=GOAL_KINDS, pipeline=pipeline, stats=stats, options=pipelines_with_deals(),
-                           handoff=handoff, periods=PERIODS, days=days,
+                           handoff=handoff, periods=PERIODS, days=days, prospect=_prospect_funnel(days) if stats else None,
                            editing=current_user.is_admin and request.args.get("editar") == "1",
                            month=today_br().replace(day=1))
+
+
+def _prospect_funnel(days: int):
+    """Funil de prospecção do time (SDRs) no período: ligações, atendidas, agendadas e realizadas."""
+    from .goals import build_panel, funnel_steps, funnel_table, meetings_held_between
+
+    panel = build_panel(today_br())
+    table = funnel_table(panel, days)
+    held = meetings_held_between(table.start, table.end, [s.owner_id for s in panel.sdrs])
+    return {"table": table, "steps": funnel_steps(table.team.calls, table.team.answered, table.team.meetings, held)}
 
 
 def _number(raw: str) -> float | None:

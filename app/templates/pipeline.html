@@ -81,6 +81,17 @@
     {% for d in periods %}<a href="{{ url_for('pipeline.index', funil=pipeline.id, dias=d) }}" data-keep-scroll class="{{ 'is-active' if d == days }}">{{ d }} dias</a>{% endfor %}
   </nav>
 </div>
+{% if prospect %}
+<div class="card" id="funil-prospeccao">
+  <div class="card-head">
+    <h3>Conversão do funil de prospecção</h3>
+    <span class="muted">{{ prospect.table.start|br_date }} a {{ prospect.table.end|br_date }} · SDRs</span>
+  </div>
+  {% with steps=prospect.steps %}{% include "_funnel_viz.html" %}{% endwith %}
+  <p class="hint">Cada percentual é sobre a etapa de cima. Reuniões realizadas são as atividades do tipo Reunião concluídas no Pipedrive, das pessoas com reunião agendada pelos SDRs. Por SDR, veja em Metas.</p>
+</div>
+{% endif %}
+
 <div class="stats">
   <div class="stat stat-brand"><span>{{ stats.open_count|num }}</span>negócios abertos{% if stats.has_values %} · {{ stats.open_value|money }}{% endif %}{% if stats.estimated %}<small class="estimate-note" title="{{ stats.estimated }} negócio(s) sem valor no Pipedrive contados por {{ stats.default_value|money }}">{{ stats.estimated|num }} com valor estimado</small>{% endif %}</div>
   <div class="stat {{ 'stat-ok' if stats.coverage_ok else ('stat-warn' if stats.coverage_ok is false) }}">

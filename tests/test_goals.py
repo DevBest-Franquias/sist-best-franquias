@@ -339,7 +339,7 @@ def test_funnel_period(app, client, scenario):
         assert (ana.calls, ana.meetings) == (60, 2)
         assert goals.funnel_table(panel).rows[0][1] is panel.sdrs[0].funnel
     page = client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
-    assert "Funil dos últimos 30 dias" in page
+    assert "Funil do time · últimos 30 dias" in page and "Reuniões realizadas" in page
 
 
 def test_daily_activity_table(app, client, scenario):
@@ -395,3 +395,25 @@ def test_sdr_sees_only_goals_calls_and_own_numbers(app, scenario):
         User.query.filter_by(username="comum").one().pd_user_id = None
         db.session.commit()
     assert login(app, "comum").get("/pipeline").status_code == 200
+
+
+def test_funnel_steps_and_meetings_held(app, client, scenario):
+    steps = goals.funnel_steps(3000, 900, 45, 30)
+    assert [s.value for s in steps] == [3000, 900, 45, 30]
+    assert steps[1].rate == 30 and steps[2].rate == 5 and round(steps[3].rate, 1) == 66.7
+    assert steps[0].width == 100 and all(a.width > b.width for a, b in zip(steps, steps[1:]))
+    assert goals.funnel_steps(0, 0, 0, 0)[1].rate is None
+    with app.app_context():
+        deal = db.session.get(PipedriveDeal, 3)  # reunião da Ana em 06/11
+        deal.person_id = 777
+        db.session.add(PipedriveActivity(id=9001, subject="Reunião", type="meeting", owner_id=99, person_id=777,
+                                         done=True, channel="reuniao", occurred_at=datetime(2026, 11, 9, 15)))
+        db.session.add(PipedriveActivity(id=9002, subject="Reunião", type="meeting", owner_id=99, person_id=888,
+                                         done=True, channel="reuniao", occurred_at=datetime(2026, 11, 9, 16)))
+        db.session.commit()
+        start, end = date(2026, 11, 1), date(2026, 11, 17)
+        assert goals.meetings_held_between(start, end) == 2
+        assert goals.meetings_held_between(start, end, [7]) == 1  # só a da pessoa com reunião da Ana
+        assert goals.meetings_held_between(start, end, [8]) == 0
+    page = client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
+    assert "Ligações realizadas" in page and "Reuniões agendadas" in page and "das atendidas" in page

@@ -225,12 +225,13 @@
 
 <div class="card" id="funil">
   <div class="card-head">
-    <h3>Funil dos últimos {{ funnel.days }} dias</h3>
+    <h3>{{ 'Seu funil' if sdr_owner_id() is not none else 'Funil do time' }} · últimos {{ funnel.days }} dias</h3>
     <span class="muted">{{ funnel.start|br_date }} a {{ funnel.end|br_date }}</span>
   </div>
   <nav class="segmented-links" aria-label="Período do funil">
     {% for d in funnel_periods %}<a href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), funil_dias=d) }}" data-keep-scroll class="{{ 'is-active' if d == funnel.days }}">{{ d }} dias</a>{% endfor %}
   </nav>
+  {% with steps=funnel_steps %}{% include "_funnel_viz.html" %}{% endwith %}
   <div class="table-wrap">
   <table class="table compact">
     <thead>
