@@ -47,6 +47,9 @@
     </tbody>
   </table>
   </div>
+  {% if refused %}
+  <p class="alert alert-warn">{{ icon('alert-triangle', 16) }}<span>Mensagem recusada em {{ refused.when|br_datetime }}: {{ refused.reason }}. O Pipedrive mostra isso como <strong>request-failed (401)</strong>. Edite o webhook no Pipedrive e digite de novo, no campo <strong>Senha autent. HTTP</strong>, exatamente o valor da variável <code>PIPEDRIVE_WEBHOOK_SECRET</code> da Vercel (sem espaços). O usuário HTTP pode ser qualquer um.</span></p>
+  {% endif %}
   <p class="hint">O Pipedrive cria um webhook por objeto e desliga sozinho o que falha muitas vezes seguidas. Se um aparece "Parado?" em horário de trabalho, abra Pipedrive → Configurações → Ferramentas e aplicativos → Webhooks e veja se ele está ativo. Enquanto isso, "Importar funis e negócios" (aba Funil) ou "Conferir" (abaixo) traz o que faltou.</p>
 </div>
 

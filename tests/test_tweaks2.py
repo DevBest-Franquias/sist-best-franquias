@@ -296,3 +296,21 @@ def test_last_message_by_entity(app, client):
         assert rows["deal"]["last"] is None and rows["deal"]["stale"]  # nenhum negócio chegou
     page = client.get("/integracao").get_data(as_text=True)
     assert "Webhooks do Pipedrive" in page and "Parado?" in page
+
+
+def test_webhook_refused_is_shown(app, client, webhook_env):
+    import base64
+    import json as _json
+    hook = app.test_client()
+    body = _json.dumps(v1_activity(950))
+
+    def send(user, password):
+        token = base64.b64encode(f"{user}:{password}".encode()).decode()
+        return hook.post("/webhooks/pipedrive", data=body, content_type="application/json",
+                         headers={"Authorization": f"Basic {token}"})
+
+    assert send("pipedrive", "errada").status_code == 401
+    page = client.get("/integracao").get_data(as_text=True)
+    assert "request-failed (401)" in page and "senha HTTP diferente" in page
+    from .test_pipedrive import SECRET
+    assert send("qualquer", f"{SECRET} ").status_code == 200  # espaço sobrando na senha não derruba

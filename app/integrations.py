@@ -77,6 +77,32 @@ def _same(a: str | None, b: str) -> bool:
 
 # ------------------------------------------------------------------ webhook
 
+REFUSED_KEY = "webhook.recusado"
+
+
+def _remember_refused(reason: str) -> None:
+    """Guarda a última mensagem recusada (no máximo uma gravação por minuto), para a tela Integração."""
+    last = AppSetting.get(REFUSED_KEY)
+    try:
+        if last and utcnow() - datetime.fromisoformat(last.split("|")[0]) < timedelta(minutes=1):
+            return
+    except ValueError:
+        pass
+    AppSetting.put(REFUSED_KEY, f"{utcnow().isoformat(timespec='seconds')}|{reason}")
+    db.session.commit()
+
+
+def last_refused() -> dict | None:
+    value = AppSetting.get(REFUSED_KEY)
+    if not value or "|" not in value:
+        return None
+    when, reason = value.split("|", 1)
+    try:
+        return {"when": datetime.fromisoformat(when), "reason": reason}
+    except ValueError:
+        return None
+
+
 @bp.route("/webhooks/pipedrive", methods=["POST"])
 def pipedrive_webhook():
     """Recebe as mensagens do Pipedrive, autenticadas por usuário/senha HTTP (senha = segredo).
@@ -87,7 +113,8 @@ def pipedrive_webhook():
     if not secret:
         return jsonify(ok=False, error="webhook não configurado"), 503
     auth = request.authorization
-    if not (auth and _same(auth.password, secret)):
+    if not (auth and _same((auth.password or "").strip(), secret)):
+        _remember_refused("sem usuário/senha HTTP" if not auth else "senha HTTP diferente da PIPEDRIVE_WEBHOOK_SECRET")
         return jsonify(ok=False, error="não autorizado"), 401
     event = handle_webhook(request.get_data() or b"")
     # Sempre 200: o Pipedrive desliga webhooks que falham muito. O erro fica no log do evento.
@@ -158,6 +185,7 @@ def index():
         has_cron=bool(os.environ.get("CRON_SECRET", "").strip()),
         last_event=last_event,
         by_entity=last_by_entity(),
+        refused=last_refused(),
         events_24h=PipedriveEvent.query.filter(PipedriveEvent.received_at >= since).count(),
         errors=PipedriveEvent.query.filter(PipedriveEvent.error.isnot(None))
         .order_by(PipedriveEvent.received_at.desc()).limit(10).all(),
