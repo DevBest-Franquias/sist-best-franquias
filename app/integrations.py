@@ -114,7 +114,14 @@ def pipedrive_webhook():
         return jsonify(ok=False, error="webhook não configurado"), 503
     auth = request.authorization
     if not (auth and _same((auth.password or "").strip(), secret)):
-        _remember_refused("sem usuário/senha HTTP" if not auth else "senha HTTP diferente da PIPEDRIVE_WEBHOOK_SECRET")
+        if not auth:
+            reason = "chegou sem usuário/senha HTTP"
+        else:
+            # só tamanhos, nunca o valor: mostra se chegou outra coisa (ex.: senha preenchida pelo navegador)
+            got = (auth.password or "").strip()
+            reason = (f"senha HTTP diferente da PIPEDRIVE_WEBHOOK_SECRET (chegou uma senha de {len(got)} caractere(s); "
+                      f"o segredo tem {len(secret)}{'; o segredo apareceu no campo de usuário' if _same((auth.username or '').strip(), secret) else ''})")
+        _remember_refused(reason)
         return jsonify(ok=False, error="não autorizado"), 401
     event = handle_webhook(request.get_data() or b"")
     # Sempre 200: o Pipedrive desliga webhooks que falham muito. O erro fica no log do evento.

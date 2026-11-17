@@ -312,5 +312,6 @@ def test_webhook_refused_is_shown(app, client, webhook_env):
     assert send("pipedrive", "errada").status_code == 401
     page = client.get("/integracao").get_data(as_text=True)
     assert "request-failed (401)" in page and "senha HTTP diferente" in page
+    assert "chegou uma senha de 6 caractere(s)" in page and "errada" not in page
     from .test_pipedrive import SECRET
     assert send("qualquer", f"{SECRET} ").status_code == 200  # espaço sobrando na senha não derruba
