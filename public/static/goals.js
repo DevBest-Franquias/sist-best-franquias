@@ -43,3 +43,17 @@
     load(form.action + "?" + new URLSearchParams(new FormData(form)).toString());
   });
 })();
+
+// Visão do dia: clicar no número de um SDR mostra só os negócios dele na lista "Negócios do dia"
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("[data-deal-filter]");
+  if (!link) return;
+  const owner = link.dataset.dealFilter;
+  const rows = document.querySelectorAll("[data-deal-owner]");
+  rows.forEach((row) => { row.hidden = owner !== "" && row.dataset.dealOwner !== owner; });
+  const label = document.querySelector("[data-deal-filter-label]");
+  if (label) {
+    const name = owner ? link.closest("tr").querySelector("td").textContent.trim() : "todos os SDRs";
+    label.textContent = name;
+  }
+});

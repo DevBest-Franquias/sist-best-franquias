@@ -39,13 +39,13 @@
         <td class="strong">{{ s.name }}</td>
         <td class="num">{{ s.remaining|num if mt is not none else '—' }}</td>
         <td class="num strong-col">{{ mt|dec if mt is not none else '—' }}</td>
-        <td class="num">{{ s.meetings|num }}</td>
+        <td class="num"><a href="#negocios-dia" data-deal-filter="{{ s.owner_id }}" title="Ver os negócios de {{ s.name }}">{{ s.meetings|num }}</a></td>
         <td>{% if mt is none %}<span class="muted">sem meta</span>
           {% elif mt == 0 %}<span class="badge badge-success">Meta do mês batida</span>
           {% elif s.meetings > mt + 1e-9 %}<span class="over-badge">Acima da meta · {{ s.meeting_pct|pct }}</span>
           {% elif s.meeting_hit %}<span class="badge badge-success">Bateu</span>
           {% else %}<span class="badge badge-warning">{{ s.meeting_pct|pct }} da meta{% if row.day == panel.today %} até agora{% endif %}</span>{% endif %}</td>
-        <td class="num">{{ s.held|num }}</td>
+        <td class="num"><a href="#negocios-dia" data-deal-filter="{{ s.owner_id }}" title="Ver os negócios de {{ s.name }}">{{ s.held|num }}</a></td>
         <td class="num">{{ s.calls|num }}{% if s.target is not none %}<span class="muted"> / {{ s.target|num }}</span>{% endif %}</td>
         <td class="num">{{ s.answered|num }}</td>
         <td class="num col-optional">{{ s.messages|num }}</td>
@@ -55,6 +55,38 @@
   </table>
   </div>
   <p class="hint">A meta do mês é de <strong>reuniões realizadas</strong> pelos closers; a do dia é de <strong>reuniões agendadas</strong>. Meta de agendadas do dia = realizadas que faltavam para a meta do mês no começo do dia ÷ dias úteis que restavam (contando ele) ÷ comparecimento do SDR (realizadas ÷ agendadas). O que não foi feito num dia se espalha pelos seguintes. As ligações são apoio: quantas a meta pedia, pela taxa ligação→reunião realizada.</p>
+</div>
+{% set kinds = {'agendada': 'Agendada', 'realizada': 'Realizada', 'fora': 'Não contou no dia'} %}
+<div class="card" id="negocios-dia">
+  <div class="card-head">
+    <h3>Negócios do dia</h3>
+    <span class="muted"><span data-deal-filter-label>todos os SDRs</span> · <a href="#negocios-dia" data-deal-filter="">mostrar todos</a></span>
+  </div>
+  {% if deals %}
+  <div class="table-wrap">
+  <table class="table compact day-deals">
+    <thead><tr><th>Hora</th><th>Contou como</th><th>Negócio</th><th>Pessoa</th><th>Creditada a</th><th>Dono no Pipedrive</th><th>Etapa agora</th></tr></thead>
+    <tbody>
+      {% for d in deals %}
+      <tr data-deal-owner="{{ d.credited_id or '' }}" class="{{ 'muted-row' if d.kind == 'fora' }}">
+        <td class="nowrap">{{ d.hour }}</td>
+        <td><span class="badge {{ 'badge-success' if d.kind == 'realizada' else ('badge-warning' if d.kind == 'fora' else '') }}">{{ kinds[d.kind] }}</span></td>
+        <td class="strong">{% if d.url %}<a href="{{ d.url }}" target="_blank" rel="noopener" title="Abrir no Pipedrive">{{ d.title }}</a>{% else %}{{ d.title }}{% endif %}
+          {% if not d.exact %}<span class="badge badge-neutral" title="Histórico exato ainda não buscado: a data pode ser a da última mudança de etapa">data aproximada</span>{% endif %}
+          {% if d.note %}<div class="hint">{{ d.note }}</div>{% endif %}</td>
+        <td>{{ d.person or '—' }}</td>
+        <td>{{ d.credited }}</td>
+        <td>{{ d.owner }}</td>
+        <td>{{ d.stage }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Nenhum negócio chegou na etapa de reunião agendada ou realizada neste dia.</p>
+  {% endif %}
+  <p class="hint">"Não contou no dia": o negócio mudou de etapa neste dia (na reunião agendada ou depois dela), mas a reunião agendada ficou registrada em outra data ou não aparece no histórico. Quase sempre é histórico aproximado da importação: rode Integração → Funil → <strong>Buscar histórico dos negócios</strong> até zerar e depois <strong>Recalcular</strong>. Clique no número de um SDR na tabela de cima para ver só os negócios dele.</p>
 </div>
 {% else %}
 <div class="card empty">

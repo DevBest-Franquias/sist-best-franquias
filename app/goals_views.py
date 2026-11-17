@@ -74,7 +74,7 @@ def _day_arg() -> date:
 
 def _day_context(day: date) -> dict:
     """Visão do dia: a linha daquele dia útil (meta x feito por SDR) e as colunas do mês."""
-    from .goals import is_workday
+    from .goals import day_deals, is_workday
 
     panel = _only_own(build_panel(month_start(day)))
     days = daily_view(panel)
@@ -86,6 +86,7 @@ def _day_context(day: date) -> dict:
     while not is_workday(next_day, off):
         next_day += timedelta(days=1)
     return {"panel": panel, "days": days, "day": day, "row": next((d for d in days if d.day == day), None),
+            "deals": day_deals(panel, day, sdr_owner_id()),
             "month_label": month_label(panel.month), "prev_day": prev_day,
             "next_day": next_day if next_day <= panel.today else None, "view": "dia"}
 

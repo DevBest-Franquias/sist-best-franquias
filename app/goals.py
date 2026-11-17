@@ -17,6 +17,8 @@ from .models import (
     DealStatusChange,
     PipedriveActivity,
     PipedriveDeal,
+    PipedrivePerson,
+    PipedrivePipeline,
     PipedriveStage,
     PipedriveUser,
     SalesGoal,
@@ -875,3 +877,108 @@ def daily_view(panel: Panel) -> list[DayRow]:
             rows.append(row)
         day += timedelta(days=1)
     return rows
+
+
+@dataclass
+class DayDeal:
+    kind: str  # agendada | realizada | fora (mudou de etapa no dia, mas não contou no dia)
+    when: datetime | None  # UTC
+    deal_id: int | None
+    title: str
+    person: str
+    credited_id: int | None
+    credited: str
+    owner: str  # dono do negócio no Pipedrive
+    stage: str  # etapa atual
+    exact: bool  # histórico exato buscado no Pipedrive (senão a data é aproximada)
+    note: str = ""
+
+    @property
+    def url(self) -> str | None:
+        return f"https://app.pipedrive.com/deal/{self.deal_id}" if self.deal_id else None
+
+    @property
+    def hour(self) -> str:
+        """Hora no horário de Brasília."""
+        return f"{self.when + BRASILIA_OFFSET:%H:%M}" if self.when else "—"
+
+
+def day_deals(panel: "Panel", day: date, only_owner: int | None = None) -> list[DayDeal]:
+    """Os negócios por trás dos números de um dia: reuniões agendadas e realizadas que contaram (e para
+    quem), e os negócios que mudaram de etapa no dia mas não contaram nele (com o motivo)."""
+    begin, finish = brasilia_day_range_utc(day, day)
+    sdr_ids = {s.owner_id for s in panel.sdrs}
+    names = {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
+    hidden = hidden_owner_ids()
+    scheduled = credited_dates(panel.meeting_stage)
+    held = held_dates()
+    picked: list[tuple[str, object, datetime, int | None]] = []
+    for deal_id, (when, owner) in scheduled.items():
+        if begin <= when < finish:
+            picked.append(("agendada", deal_id, when, owner))
+    for key, (when, owner) in held.items():
+        if begin <= when < finish:
+            picked.append(("realizada", key, when, owner))
+    counted = {key for kind, key, _w, _o in picked if kind == "agendada"}
+    # Mudaram de etapa no dia (no funil da reunião agendada, na etapa dela ou depois) e não contaram no dia
+    if panel.meeting_stage is not None:
+        from .pipeline import closer_pipeline
+
+        closer = closer_pipeline()
+        later = select(PipedriveStage.id).where(
+            (PipedriveStage.pipeline_id == panel.meeting_stage.pipeline_id)
+            & (PipedriveStage.order_nr >= panel.meeting_stage.order_nr)
+            | (PipedriveStage.pipeline_id == (closer.id if closer else -1)))
+        for deal_id, when, owner in db.session.execute(
+                select(PipedriveDeal.id, PipedriveDeal.stage_change_time, PipedriveDeal.owner_id)
+                .where(PipedriveDeal.stage_id.in_(later), PipedriveDeal.status != "deleted",
+                       PipedriveDeal.stage_change_time >= begin, PipedriveDeal.stage_change_time < finish)):
+            if deal_id not in counted and deal_id not in {k for kind, k, _w, _o in picked if kind == "realizada"}:
+                picked.append(("fora", deal_id, when, scheduled.get(deal_id, (None, owner))[1]))
+    deal_ids = [k for _kind, k, _w, _o in picked if isinstance(k, int) and k > 0]
+    activity_ids = [-k for _kind, k, _w, _o in picked if isinstance(k, int) and k < 0]
+    deals = {d.id: d for d in PipedriveDeal.query.filter(PipedriveDeal.id.in_(deal_ids or [0]))}
+    activities = {a.id: a for a in PipedriveActivity.query.filter(PipedriveActivity.id.in_(activity_ids or [0]))}
+    people_ids = {d.person_id for d in deals.values() if d.person_id} | {a.person_id for a in activities.values()
+                                                                          if a.person_id}
+    people = dict(db.session.execute(select(PipedrivePerson.id, PipedrivePerson.name)
+                                     .where(PipedrivePerson.id.in_(list(people_ids) or [0]))).all())
+    stages = {s.id: s for s in PipedriveStage.query.all()}
+    pipelines = {p.id: p.name for p in PipedrivePipeline.query.all()}
+    result = []
+    for kind, key, when, owner in picked:
+        if only_owner is not None and owner != only_owner:
+            continue  # SDR vendo só os próprios números
+        activity = activities.get(-key) if key < 0 else None
+        deal = deals.get(key) if key > 0 else None
+        stage = stages.get(deal.stage_id) if deal else None
+        stage_label = ""
+        if stage:
+            stage_label = stage.name or ""
+            if stage.pipeline_id != (panel.meeting_stage.pipeline_id if panel.meeting_stage else None):
+                stage_label += f" ({pipelines.get(stage.pipeline_id) or 'outro funil'})"
+        if deal and deal.status in ("won", "lost"):
+            stage_label += " · ganho" if deal.status == "won" else " · perdido"
+        note = ""
+        if kind == "fora":
+            recorded = scheduled.get(key)
+            if recorded:
+                note = f"Contou em {(recorded[0] + BRASILIA_OFFSET):%d/%m} (data registrada da reunião agendada)"
+            else:
+                note = ("Não passou pela etapa de reunião agendada no histórico registrado"
+                        " (ex.: foi direto para o funil dos closers)")
+            if deal and deal.history_at is None:
+                note += "; histórico aproximado: rode Buscar histórico dos negócios"
+        elif owner is None or owner in hidden or owner not in sdr_ids:
+            note = "Creditada a quem não está na lista de SDRs"
+        person_id = (deal.person_id if deal else activity.person_id if activity else None)
+        result.append(DayDeal(
+            kind=kind, when=when, deal_id=deal.id if deal else None,
+            title=(deal.title if deal else (activity.subject if activity else "")) or f"Negócio {key}",
+            person=people.get(person_id, "") if person_id else "",
+            credited_id=owner, credited=names.get(owner, "Sem SDR") if owner else "Sem SDR",
+            owner=names.get(deal.owner_id, "—") if deal and deal.owner_id else "—",
+            stage=stage_label or ("Atividade de reunião" if activity else "—"),
+            exact=bool(deal.history_at) if deal else True, note=note))
+    order = {"agendada": 0, "realizada": 1, "fora": 2}
+    return sorted(result, key=lambda d: (order[d.kind], d.credited.lower(), d.when or datetime.min))

@@ -11,6 +11,7 @@ from app.models import (
     DealStageChange,
     PipedriveActivity,
     PipedriveDeal,
+    PipedrivePerson,
     PipedriveStage,
     PipedriveUser,
     SalesGoal,
@@ -449,3 +450,28 @@ def test_goal_is_held_meetings(app, client, scenario):
     assert "reuniões realizadas" in page and "Agendadas/dia" in page and "Comparecimento" in page
     day_page = client.get("/metas?visao=dia&dia=2026-11-12").get_data(as_text=True)
     assert "Meta de agendadas do dia" in day_page and "Realizadas que faltavam" in day_page
+
+
+def test_day_deals_list(app, client, user_client, scenario):
+    with app.app_context():
+        db.session.add(PipedrivePerson(id=555, name="Fulano Cliente"))
+        deal = db.session.get(PipedriveDeal, 4)  # agendada da Ana em 10/11
+        deal.title, deal.person_id, deal.history_at = "Franquia Fulano", 555, datetime(2026, 11, 11)
+        # negócio movido para depois da agendada em 10/11, mas registrado (aproximado) em outra data
+        db.session.add(PipedriveDeal(id=70, title="Escapou", pipeline_id=1, stage_id=6, owner_id=8, status="open",
+                                     stage_change_time=datetime(2026, 11, 10, 18)))
+        db.session.add(DealStageChange(deal_id=70, to_stage_id=6, owner_id=8, changed_at=datetime(2026, 11, 12, 15)))
+        db.session.commit()
+        panel = build_panel(date(2026, 11, 1))
+        deals = goals.day_deals(panel, date(2026, 11, 10))
+        kinds = [(d.kind, d.title) for d in deals]
+        assert ("agendada", "Franquia Fulano") in kinds and ("fora", "Escapou") in kinds
+        ana = next(d for d in deals if d.title == "Franquia Fulano")
+        assert ana.person == "Fulano Cliente" and ana.credited == "Ana SDR" and ana.hour == "12:00"
+        assert ana.url == "https://app.pipedrive.com/deal/4" and ana.exact
+        out = next(d for d in deals if d.title == "Escapou")
+        assert out.note.startswith("Contou em 12/11") and "histórico aproximado" in out.note and not out.exact
+        assert all(d.credited_id == 8 for d in goals.day_deals(panel, date(2026, 11, 10), only_owner=8))
+    page = client.get("/metas?visao=dia&dia=2026-11-10").get_data(as_text=True)
+    assert "Negócios do dia" in page and "Franquia Fulano" in page and "Não contou no dia" in page
+    assert 'data-deal-filter="7"' in page
