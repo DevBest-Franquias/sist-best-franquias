@@ -11,6 +11,7 @@ from .goals import (
     add_holidays,
     funnel_steps,
     held_source,
+    period_deals,
     funnel_table,
     build_panel,
     daily_view,
@@ -25,6 +26,7 @@ from .goals import (
 )
 from .mix import channel_mix, fuel
 from .permissions import sdr_owner_id
+from .pipedrive import milestone_stage
 from .models import CHANNELS, SalesGoal, db
 
 bp = Blueprint("goals", __name__, url_prefix="/metas")
@@ -107,7 +109,9 @@ def index():
     steps = funnel_steps(t.calls, t.answered, t.decisor, t.scheduled, t.meetings)
     return render_template(
         "goals.html", panel=panel, funnel=funnel, funnel_steps=steps, funnel_periods=FUNNEL_PERIODS,
-        default_funnel_days=DEFAULT_FUNNEL_DAYS, held_source=held_source(), month_label=month_label(panel.month),
+        default_funnel_days=DEFAULT_FUNNEL_DAYS, held_source=held_source(),
+        noshow_stage=milestone_stage("noshow"),
+        noshow_list=period_deals(funnel.start, funnel.end, "noshow", own), month_label=month_label(panel.month),
         prev_month=_shift(panel.month, -1), next_month=_shift(panel.month, 1),
         candidates=goal_candidates() if current_user.is_admin else [],
         editing=current_user.is_admin and request.args.get("editar") == "1",

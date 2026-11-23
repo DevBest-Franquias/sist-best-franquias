@@ -164,6 +164,7 @@ class DayActivity:
     messages: int = 0
     meetings: int = 0  # reuniões agendadas
     held: int = 0  # reuniões realizadas (a meta)
+    noshow: int = 0  # no-shows (caiu em "Reagendar")
 
     @property
     def rate(self) -> float | None:
@@ -173,7 +174,7 @@ class DayActivity:
 def daily_activity(start: date, end: date, owner_ids=None) -> list[DayActivity]:
     """Atividade de cada SDR em cada dia do período (dia mais recente primeiro): ligações, atendidas,
     tempo falado, mensagens de WhatsApp e reuniões agendadas."""
-    from .goals import credited_dates, held_dates, hidden_owner_ids
+    from .goals import credited_dates, held_dates, hidden_owner_ids, noshow_dates
     from .message_metrics import messages_by_owner_day
     from .pipedrive import milestone_stage
 
@@ -205,4 +206,7 @@ def daily_activity(start: date, end: date, owner_ids=None) -> list[DayActivity]:
     for when, owner in held_dates().values():
         if begin <= when < finish and (not owner_ids or owner in owner_ids) and owner not in hidden:
             row(owner, to_brasilia(when).date()).held += 1
+    for when, owner in noshow_dates().values():
+        if begin <= when < finish and (not owner_ids or owner in owner_ids) and owner not in hidden:
+            row(owner, to_brasilia(when).date()).noshow += 1
     return sorted(rows.values(), key=lambda r: (-r.day.toordinal(), r.name.lower()))

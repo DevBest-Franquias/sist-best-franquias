@@ -1282,3 +1282,4 @@ details.card > summary { cursor: pointer; }
 .how-item.is-goal { border-color: var(--purple-500); background: var(--tint-1); }
 .how-item.is-day { border-color: var(--tint-3); }
 .how-we-count .hint { margin-bottom: 0; }
+.badge-danger { background: var(--danger-soft); color: var(--danger); }

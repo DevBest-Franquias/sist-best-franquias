@@ -433,8 +433,16 @@ ANSWERED_SECONDS_KEY = "ligacao.atendida_segundos"
 DEFAULT_ANSWERED_SECONDS = 60
 
 
+def _seconds_label(seconds: int) -> str:
+    minutes, rest = divmod(int(seconds), 60)
+    if minutes and not rest:
+        return f"{minutes} min"
+    return f"{minutes}min {rest}s" if minutes else f"{rest}s"
+
+
 def answered_seconds() -> int:
-    """Ligação com pelo menos esse tempo falado conta como atendida, diga o título o que disser (0 = desliga)."""
+    """Limite de atendida (0 = vale só o título): com a duração conhecida, ligação com pelo menos esse tempo
+    falado conta como atendida, e "atendida" com menos que isso conta como não atendida."""
     try:
         return max(int(AppSetting.get(ANSWERED_SECONDS_KEY, DEFAULT_ANSWERED_SECONDS)), 0)
     except (TypeError, ValueError):
@@ -479,9 +487,17 @@ def resolve(activity: PipedriveActivity, rules=None, prefix: str | None = None, 
         activity.result = result or "sem_classificacao"
         activity.reason = reason
         limit = answered_seconds() if threshold is None else threshold
-        if limit and (activity.duration_seconds or 0) >= limit and activity.result != "atendida":
-            # falou com alguém: a telefonia só marca atendida a partir de 2 min, mas conversa curta é real
-            activity.result, activity.reason = "atendida", None
+        seconds = activity.duration_seconds
+        # "00:00" no campo do Pipedrive costuma ser "não preenchido": só vale zero quando veio da nota
+        known = seconds is not None and (seconds > 0 or (activity.duration_raw or "").startswith("nota:"))
+        if limit and known:
+            if seconds >= limit and activity.result != "atendida":
+                # falou com alguém: a telefonia só marca atendida a partir de 2 min, mas conversa curta é real
+                activity.result, activity.reason = "atendida", None
+            elif seconds < limit and activity.result == "atendida":
+                # "atendida" de poucos segundos (caixa postal, desligou na cara): não é conversa
+                activity.result = "nao_atendida"
+                activity.reason = f"Atendida por menos de {_seconds_label(limit)} ({_seconds_label(seconds)})"
     else:
         activity.result = None
         activity.reason = None
@@ -739,6 +755,8 @@ MILESTONES = {
     "reuniao": ("Reunião agendada", lambda name: "reuni" in name and "agend" in name),
     # meta dos SDRs: reunião que o closer realizou (etapa no funil dos closers)
     "realizada": ("Reunião realizada", lambda name: "realiz" in name),
+    # cliente não apareceu: o negócio volta para "Reagendar" no funil de pré-vendas
+    "noshow": ("No-show (reagendar)", lambda name: "reagend" in name or "no show" in name or "noshow" in name),
 }
 
 

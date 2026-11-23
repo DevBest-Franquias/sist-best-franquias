@@ -44,6 +44,7 @@ def funnel(app):
         # Nestes testes a reunião realizada é a própria etapa de agendada (comparecimento de 100%);
         # test_goal_is_held_meetings cobre realizadas diferentes das agendadas
         AppSetting.put("funil.realizada", "5")
+        AppSetting.put("funil.noshow", "0")  # no-show: test_noshow
         db.session.commit()
 
 
@@ -475,3 +476,31 @@ def test_day_deals_list(app, client, user_client, scenario):
     page = client.get("/metas?visao=dia&dia=2026-11-10").get_data(as_text=True)
     assert "Negócios do dia" in page and "Franquia Fulano" in page and "Não contou no dia" in page
     assert 'data-deal-filter="7"' in page
+
+
+def test_noshow(app, client, scenario):
+    """Cair em "Reagendar" conta como no-show para o SDR que agendou e entra no comparecimento."""
+    with app.app_context():
+        AppSetting.put("funil.noshow", None)  # reconhece "Reagendar" pelo nome
+        db.session.add(PipedriveUser(id=99, name="Carla Closer", role="closer"))
+        db.session.get(PipedriveDeal, 4).title = "Franquia que faltou"
+        # negócio 4 (agendado pela Ana em 10/11) voltou para Reagendar em 12/11, já com o closer de dono
+        db.session.add(DealStageChange(deal_id=4, from_stage_id=5, to_stage_id=6, owner_id=99,
+                                       changed_at=datetime(2026, 11, 12, 18)))
+        db.session.commit()
+        assert milestone_stage("noshow").name == "Reagendar"
+        nos = goals.noshow_dates()
+        assert nos[4][1] == 7 and nos[2][1] == 7  # Ana agendou os dois
+        panel = build_panel(date(2026, 11, 1))
+        ana = panel.sdrs[0]
+        assert ana.funnel.noshow == 2
+        # comparecimento = realizadas ÷ (realizadas + no-shows); aqui realizada = etapa de agendada
+        assert panel.team_show == pytest.approx(goals.show_rate_of(panel.team, True))
+        assert panel.team_show == pytest.approx(panel.team.meetings / (panel.team.meetings + 2))
+        rows = goals.period_deals(date(2026, 11, 1), date(2026, 11, 17))
+        assert [r.title for r in rows] == ["Franquia que faltou"] and rows[0].credited == "Ana SDR"
+        day = goals.day_deals(panel, date(2026, 11, 12))
+        assert any(d.kind == "noshow" and d.deal_id == 4 for d in day)
+    page = client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
+    assert "Comparecimento e no-show" in page and "Franquia que faltou" in page
+    assert "No-show" in client.get("/metas?visao=dia&dia=2026-11-12").get_data(as_text=True)

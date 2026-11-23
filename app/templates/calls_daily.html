@@ -23,12 +23,13 @@
   <div class="stat"><span>{{ totals.messages|num }}</span>mensagens de WhatsApp</div>
   <div class="stat"><span>{{ totals.meetings|num }}</span>reuniões agendadas</div>
   <div class="stat"><span>{{ totals.held|num }}</span>reuniões realizadas</div>
+  <div class="stat"><span>{{ totals.noshow|num }}</span>no-shows</div>
 </div>
 
 <div class="card">
   <div class="table-wrap">
   <table class="table compact daily-table">
-    <thead><tr><th>Dia</th><th>SDR</th><th class="num">Ligações</th><th class="num">Atendidas</th><th class="num">Tempo falado</th><th class="num">WhatsApp</th><th class="num">Agendadas</th><th class="num">Realizadas</th></tr></thead>
+    <thead><tr><th>Dia</th><th>SDR</th><th class="num">Ligações</th><th class="num">Atendidas</th><th class="num">Tempo falado</th><th class="num">WhatsApp</th><th class="num">Agendadas</th><th class="num">Realizadas</th><th class="num" title="Caiu em Reagendar: o cliente não apareceu">No-show</th></tr></thead>
     <tbody>
       {% for r in rows %}
       {% set first = loop.first or loop.previtem.day != r.day %}
@@ -41,9 +42,10 @@
         <td class="num">{{ r.messages|num }}</td>
         <td class="num">{% if r.meetings %}<strong>{{ r.meetings|num }}</strong>{% else %}0{% endif %}</td>
         <td class="num">{% if r.held %}<strong>{{ r.held|num }}</strong>{% else %}0{% endif %}</td>
+        <td class="num">{{ r.noshow|num }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="8" class="muted">Nenhuma atividade no período.</td></tr>
+      <tr><td colspan="9" class="muted">Nenhuma atividade no período.</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -260,6 +260,22 @@ def test_answered_by_duration(app, client):
     assert "Conta como atendida a partir de" in client.get("/integracao").get_data(as_text=True)
 
 
+def test_short_answered_call_is_not_answered(app, client):
+    hook = app.test_client()
+    post(hook, v1_activity(811, subject="Ligação atendida", duration="00:00", note="<p>Duração: 00:00:05</p>"))
+    post(hook, v1_activity(812, subject="Ligação atendida", duration="00:02"))  # 2 min
+    post(hook, v1_activity(813, subject="Ligação atendida", duration=""))  # sem duração: vale o título
+    with app.app_context():
+        short = db.session.get(PipedriveActivity, 811)
+        assert (short.duration_seconds, short.result) == (5, "nao_atendida")
+        assert short.reason == "Atendida por menos de 1 min (5s)"
+        assert db.session.get(PipedriveActivity, 812).result == "atendida"
+        assert db.session.get(PipedriveActivity, 813).result == "atendida"
+    client.post("/integracao/atendida", data={"segundos": "0"})  # desligado: vale só o título
+    with app.app_context():
+        assert db.session.get(PipedriveActivity, 811).result == "atendida"
+
+
 def test_title_models(app, client):
     from app.integrations import title_table, unclassified_breakdown
     from app.pipedrive import model_label, title_model
