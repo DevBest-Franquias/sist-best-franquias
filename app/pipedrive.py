@@ -186,8 +186,13 @@ def read_duration(raw: str | None, fmt: str | None = None) -> int | None:
     if not raw:
         return None
     if raw.startswith("nota:"):
-        parts = [int(p) for p in raw[5:].split(":")]
-        return parts[0] * 3600 + parts[1] * 60 + parts[2] if len(parts) == 3 else parts[0] * 60 + parts[1]
+        try:
+            parts = [int(p) for p in raw[5:].split(":")]
+        except ValueError:
+            return None  # valor estranho guardado: sem duração, mas a tela não pode cair
+        if len(parts) == 3:
+            return parts[0] * 3600 + parts[1] * 60 + parts[2]
+        return parts[0] * 60 + parts[1] if len(parts) == 2 else None
     fmt = fmt or duration_format()
     match = re.fullmatch(r"(\d+):(\d{1,2})", raw.strip())
     if match and fmt == "mmss":

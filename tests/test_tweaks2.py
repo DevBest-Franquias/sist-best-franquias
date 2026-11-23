@@ -331,3 +331,9 @@ def test_webhook_refused_is_shown(app, client, webhook_env):
     assert "chegou uma senha de 6 caractere(s)" in page and "errada" not in page
     from .test_pipedrive import SECRET
     assert send("qualquer", f"{SECRET} ").status_code == 200  # espaço sobrando na senha não derruba
+
+
+def test_bad_duration_does_not_break_page(app, client):
+    from app.pipedrive import read_duration
+    assert read_duration("nota:x") is None and read_duration("nota:5") is None
+    assert read_duration("nota:01:23") == 83

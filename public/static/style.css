@@ -1283,3 +1283,31 @@ details.card > summary { cursor: pointer; }
 .how-item.is-day { border-color: var(--tint-3); }
 .how-we-count .hint { margin-bottom: 0; }
 .badge-danger { background: var(--danger-soft); color: var(--danger); }
+
+/* Revisão visual (23/11) */
+/* Cabeçalhos de tabela quebram linha (os números continuam sem quebra): a tabela cabe no card */
+.table th.num { white-space: normal; }
+.goals-table td.strong, .goals-table td:first-child { min-width: 120px; }
+/* Abas Ligações | WhatsApp | Por dia: ícone e texto na mesma linha */
+.view-toggle a { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 720px) {
+  /* indicadores 2 por linha no celular */
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .stat { padding: var(--space-4); font-size: var(--fs-body-s); }
+  .stat span { font-size: 24px; overflow-wrap: anywhere; }
+  /* título do card em cima, explicação embaixo */
+  .card-head { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+  /* datas do gráfico por dia: só uma a cada 5 no celular */
+  .day-label.is-minor { display: none; }
+  /* funil: nomes das etapas inteiros */
+  .funnel-bar { min-width: 86%; }
+}
+@media (max-width: 720px) {
+  /* seletores e botões longos dentro de cards não passam da largura */
+  .card select, .inline-forms select { max-width: 100%; min-width: 0; }
+  .inline-forms, .inline-forms form { flex-wrap: wrap; }
+  .card .btn { max-width: 100%; white-space: normal; height: auto; min-height: var(--control-h-s); text-align: left; }
+  /* dia a dia: colunas largas o bastante para o toque; o gráfico rola de lado dentro do card */
+  .dg-chart { grid-template-columns: repeat(var(--cols), minmax(30px, 1fr)); overflow-x: auto; }
+}
+[data-deal-filter] { display: inline-block; min-width: 32px; padding: 6px 0; text-align: right; }

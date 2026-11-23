@@ -57,7 +57,7 @@
         {% if n %}<span class="seg seg-missed" style="flex-grow: {{ n }}"></span>{% endif %}
         {% if a %}<span class="seg seg-answered" style="flex-grow: {{ a }}"></span>{% endif %}
       </div>
-      {% if stats.by_day|length <= 31 or loop.index0 % 7 == 0 %}<span class="day-label">{{ day.strftime('%d/%m') }}</span>{% endif %}
+      {% if stats.by_day|length <= 31 or loop.index0 % 7 == 0 %}<span class="day-label {{ 'is-minor' if stats.by_day|length > 10 and loop.index0 % 5 != 0 }}">{{ day.strftime('%d/%m') }}</span>{% endif %}
     </div>
     {% endfor %}
   </div>
