@@ -28,7 +28,7 @@
         <td class="strong">{{ person.name if person and person.name else ('Pessoa ' ~ call.person_id if call.person_id else '—') }}</td>
         <td class="nowrap">{% if phones %}<a href="tel:+55{{ phones[0] }}">{{ phones[0]|phone }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
         <td>{% if call.result == 'atendida' %}<span class="badge badge-success">Atendida</span>{% elif call.result == 'nao_atendida' %}<span class="badge badge-neutral">Não atendida</span>{% else %}<span class="badge badge-warning">Sem classificação</span>{% endif %}</td>
-        <td>{{ call.reason or '' }}</td>
+        <td>{{ call.reason|clean_reason or '' }}</td>
         <td class="num">{{ call.duration_seconds|duration if call.duration_seconds else '—' }}</td>
         <td class="nowrap">{{ names.get(call.owner_id, 'Sem dono') }}</td>
         <td class="muted history-title" title="{{ call.subject }}">{{ call.subject }}</td>

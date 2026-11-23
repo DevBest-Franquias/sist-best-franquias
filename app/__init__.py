@@ -164,6 +164,8 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.globals["icon"] = icon
     from .permissions import sdr_owner_id
     app.jinja_env.globals["sdr_owner_id"] = sdr_owner_id
+    from .pipedrive import clean_reason
+    app.jinja_env.filters["clean_reason"] = clean_reason
     app.jinja_env.globals["max_description"] = MAX_DESCRIPTION_LENGTH
 
     @app.errorhandler(413)

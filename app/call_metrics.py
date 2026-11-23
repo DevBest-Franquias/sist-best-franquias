@@ -17,6 +17,9 @@ def reason_label(reason: str | None) -> str:
     """Motivo para o relatório: "Atendida por menos de 1 min (5s)" (gravado antes) vira um motivo só."""
     if not reason:
         return NO_REASON
+    from .pipedrive import clean_reason
+
+    reason = clean_reason(reason) or NO_REASON
     if reason.startswith("Atendida por menos de") and reason.endswith(")") and " (" in reason:
         return reason.rsplit(" (", 1)[0]
     return reason

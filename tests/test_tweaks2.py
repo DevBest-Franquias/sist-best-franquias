@@ -343,5 +343,17 @@ def test_short_call_reasons_grouped():
     from app.call_metrics import NO_REASON, reason_label
     assert reason_label("Atendida por menos de 1 min (5s)") == "Atendida por menos de 1 min"
     assert reason_label("Atendida por menos de 1 min (17s)") == "Atendida por menos de 1 min"
-    assert reason_label("Pelo seguinte motivo: Cancelada") == "Pelo seguinte motivo: Cancelada"
+    assert reason_label("Pelo seguinte motivo: Cancelada") == "Cancelada"
     assert reason_label(None) == NO_REASON
+
+
+def test_reason_prefix_removed(app):
+    from app.call_metrics import reason_label
+    from app.pipedrive import classify_title, clean_reason
+    from app.models import CallTitleRule
+    assert clean_reason("Pelo seguinte motivo: Cancelada") == "Cancelada"
+    assert clean_reason("pelo seguinte motivo - número inválido") == "Número inválido"
+    assert clean_reason("Ocupado") == "Ocupado"
+    assert reason_label("Pelo seguinte motivo: Cancelada") == "Cancelada"
+    rules = [CallTitleRule(contains="não atendida", result="nao_atendida", priority=10)]
+    assert classify_title("Ligação não atendida. Pelo seguinte motivo: Cancelada", rules) == ("nao_atendida", "Cancelada")

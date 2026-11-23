@@ -327,6 +327,20 @@ def _normalize(text: str) -> tuple[str, list[int]]:
 
 
 NEGATIONS = ("nao", "sem", "nunca")
+REASON_PREFIXES = ("pelo seguinte motivo", "motivo")
+
+
+def clean_reason(text: str | None) -> str | None:
+    """Tira o texto fixo da telefonia antes do motivo: "Pelo seguinte motivo: Cancelada" -> "Cancelada"."""
+    if not text:
+        return text
+    folded = _normalize(text)[0].strip()
+    for prefix in REASON_PREFIXES:
+        if folded.startswith(prefix + " ") or folded == prefix:
+            rest = text.split(":", 1)[1] if ":" in text else text[len(prefix):]
+            rest = rest.strip(" -–—:|,.").strip()
+            return (rest[:1].upper() + rest[1:]) if rest else None
+    return text
 NAME_STOPWORDS = {"da", "de", "do", "das", "dos", "e"}
 
 
@@ -386,7 +400,7 @@ def classify_title(subject: str, rules, person_name: str | None = None) -> tuple
             # o motivo é o que vem depois do texto da regra: "Não atendida - Ocupado" -> "Ocupado"
             end = position + len(needle)
             tail = subject[positions[end]:] if end < len(positions) else ""
-            tail = tail.strip(" -–—:|,.()[]").strip()
+            tail = clean_reason(tail.strip(" -–—:|,.()[]").strip())
             reason = (tail[:1].upper() + tail[1:])[:200] if tail else None
         return result, reason
     return None, None
