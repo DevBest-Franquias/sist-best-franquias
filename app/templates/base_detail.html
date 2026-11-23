@@ -150,7 +150,7 @@
   </form>
 
   <div class="table-wrap">
-  <table class="table">
+  <table class="table contacts-table">
     <thead>
       <tr>
         <th>Nome completo</th>
@@ -167,18 +167,18 @@
       {% for row in rows %}
       {% set c = row.Contact %}
       <tr>
-        <td class="strong">{{ c.full_name }}</td>
+        <td class="strong c-name">{{ c.full_name }}</td>
         {% set tier = tiers_by_contact.get(c.id) %}
-        <td>{% if tier %}<span class="tier tier-{{ tier.key }}" title="{{ tier.reason }}" data-tip="{{ tier.reason }}">{{ tier.label }}</span>{% endif %}</td>
-        <td class="col-optional">{{ c.phone[:2] }}</td>
-        <td><button type="button" class="link phone-link" data-history-url="{{ url_for('main.contact_history_json', contact_id=c.id) }}" title="Ver histórico de contatos">{{ c.phone|phone }}</button></td>
-        <td class="cell-clip" title="{{ c.email or '' }}">{{ c.email or "" }}</td>
+        <td class="c-tier">{% if tier %}<span class="tier tier-{{ tier.key }}" title="{{ tier.reason }}" data-tip="{{ tier.reason }}">{{ tier.label }}</span>{% endif %}</td>
+        <td class="col-optional c-ddd">{{ c.phone[:2] }}</td>
+        <td class="c-phone"><button type="button" class="link phone-link" data-history-url="{{ url_for('main.contact_history_json', contact_id=c.id) }}" title="Ver histórico de contatos">{{ c.phone|phone }}</button></td>
+        <td class="cell-clip c-email" title="{{ c.email or '' }}">{{ c.email or "" }}</td>
         {% for key in base.channel_list %}
           {% set n = row._mapping[key] %}
-          <td class="num"><span class="count {{ 'count-zero' if not n }}">{{ n }}</span></td>
+          <td class="num c-ch {{ 'is-zero' if not n }}"><span class="count {{ 'count-zero' if not n }}">{{ n }}</span></td>
         {% endfor %}
-        <td>{{ row.last_contact|br_date }}</td>
-        <td class="delete-col">
+        <td class="c-last {{ 'is-zero' if not row.last_contact }}">{{ row.last_contact|br_date }}</td>
+        <td class="delete-col c-actions">
           <span class="row-icons">
             <button type="button" class="icon-btn icon-btn-quiet" title="Editar contato" aria-label="Editar {{ c.full_name }}"
                     data-edit-contact data-action="{{ url_for('main.contact_edit', contact_id=c.id, next=request.full_path) }}"

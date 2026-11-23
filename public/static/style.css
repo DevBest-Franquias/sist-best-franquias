@@ -1311,3 +1311,27 @@ details.card > summary { cursor: pointer; }
   .dg-chart { grid-template-columns: repeat(var(--cols), minmax(30px, 1fr)); overflow-x: auto; }
 }
 [data-deal-filter] { display: inline-block; min-width: 32px; padding: 6px 0; text-align: right; }
+
+/* Contatos da base no celular: cartão compacto (nome e prioridade, telefone e último contato, canais
+   com contagem numa linha só, sem os zerados) em vez de uma linha por coluna */
+@media (max-width: 720px) {
+  .table.is-stacked.contacts-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: var(--space-3) 0; }
+  .table.is-stacked.contacts-table td { display: block; width: auto; padding: 0; min-height: 0; text-align: left; }
+  .table.is-stacked.contacts-table td::before { display: none; }
+  .table.is-stacked.contacts-table td > * { max-width: none; }
+  .contacts-table .c-name { order: 1; flex: 1 1 calc(100% - 150px); min-width: 0; font-size: var(--fs-body); }
+  .contacts-table .c-tier { order: 2; }
+  .contacts-table .c-actions { order: 3; }
+  .contacts-table .c-actions .icon-btn { width: 36px; height: 36px; }
+  .contacts-table .c-phone { order: 4; flex: 0 1 auto; margin-right: auto; }
+  .contacts-table .c-phone .phone-link { padding: 6px 0; }
+  .contacts-table .c-last { order: 5; color: var(--text-muted); font-size: var(--fs-caption); }
+  .table.is-stacked.contacts-table .c-last::before { display: inline; content: "Último contato: "; float: none; margin: 0;
+    font-size: inherit; font-weight: normal; text-transform: none; letter-spacing: 0; color: inherit; }
+  .table.is-stacked.contacts-table .c-email { order: 6; flex: 1 1 100%; max-width: 100%; color: var(--text-muted); font-size: var(--fs-body-s); }
+  .contacts-table .c-ddd, .contacts-table .c-ch.is-zero, .contacts-table .c-last.is-zero, .contacts-table td:empty { display: none !important; }
+  .contacts-table .c-ch { order: 7; }
+  .table.is-stacked.contacts-table .c-ch::before { display: inline; content: attr(data-label) " "; float: none; margin: 0;
+    font-size: var(--fs-caption); font-weight: var(--weight-semibold); text-transform: none; letter-spacing: 0; color: var(--text-muted); }
+  .contacts-table .c-ch { padding: 2px 10px !important; border-radius: var(--radius-pill); background: var(--tint-1); }
+}
