@@ -98,6 +98,14 @@ def index():
     if request.args.get("visao") == "dia":
         return render_template("goals_day.html", **_day_context(_day_arg()))
     month = _month_arg(request.args.get("mes"))
+    if request.args.get("equipe") == "closers" and sdr_owner_id() is None:
+        from .closers import build_closers_panel
+
+        closers = build_closers_panel(month)
+        return render_template(
+            "goals_closers.html", panel=closers, month_label=month_label(closers.month),
+            prev_month=_shift(closers.month, -1), next_month=_shift(closers.month, 1),
+            editing=current_user.is_admin and request.args.get("editar") == "1")
     panel = _only_own(build_panel(month))
     own = sdr_owner_id()
     funnel_days = request.args.get("funil_dias", type=int)
@@ -214,4 +222,6 @@ def save():
             return redirect(url_for("goals.index", mes=f"{month:%Y-%m}", editar=1))
     db.session.commit()
     flash(f"Metas de {month_label(month)} salvas.", "success")
+    if request.form.get("equipe") == "closers":
+        return redirect(url_for("goals.index", mes=f"{month:%Y-%m}", equipe="closers"))
     return redirect(url_for("goals.index", mes=f"{month:%Y-%m}"))

@@ -27,12 +27,16 @@
 </div>
 {% else %}
 
+{% if presales_id and closer %}
+{% with sdrs_url=url_for('pipeline.index', funil=presales_id, dias=days), closers_url=url_for('pipeline.index', funil=closer.id, dias=days) %}{% include "_team_switch.html" %}{% endwith %}
+{% endif %}
+{% set others = options|rejectattr('0.id', 'in', [presales_id, closer.id if closer else none])|list %}
 {% from "_filter_dock.html" import filter_dock %}
 {% call filter_dock(1 if days != 30 else 0) %}
-  {% if options|length > 1 %}
-  <div class="filter-group"><span class="filter-label">Funil</span>
+  {% if (not presales_id or not closer) and options|length > 1 or others %}
+  <div class="filter-group"><span class="filter-label">{{ 'Outros funis' if presales_id and closer else 'Funil' }}</span>
     <div class="channel-picker pipeline-picker" role="tablist" aria-label="Funil">
-      {% for p, count in options %}
+      {% for p, count in (others if presales_id and closer else options) %}
       <a class="channel-option" href="{{ url_for('pipeline.index', funil=p.id, dias=days) }}" role="tab" aria-selected="{{ 'true' if p.id == pipeline.id else 'false' }}">
         <span class="{{ 'is-selected' if p.id == pipeline.id }}">{{ p.name or ('Funil ' ~ p.id) }} · {{ count|num }}</span>
       </a>
@@ -86,14 +90,14 @@
 {% endif %}
 
 {% set week = stats.current_week %}
-{% if prospect %}
+{% if prospect and team != 'closers' %}
 <div class="card" id="funil-prospeccao">
   <div class="card-head">
     <h3>Conversão do funil de prospecção</h3>
     <span class="muted">{{ prospect.table.start|br_date }} a {{ prospect.table.end|br_date }} · SDRs</span>
   </div>
   {% with steps=prospect.steps %}{% include "_funnel_viz.html" %}{% endwith %}
-  <p class="hint">Cada percentual é sobre a etapa de cima. Reuniões realizadas são as atividades do tipo Reunião concluídas no Pipedrive, das pessoas com reunião agendada pelos SDRs. Por SDR, veja em Metas.</p>
+  <p class="hint">Cada percentual é sobre a etapa de cima. Reuniões realizadas: {{ prospect.held_source }}, creditadas ao SDR que agendou. Por SDR, veja em Metas.</p>
 </div>
 {% endif %}
 

@@ -22,6 +22,10 @@
   </div>
 </div>
 
+{% if sdr_owner_id() is none %}
+{% with team='sdrs', sdrs_url=url_for('goals.index', mes=panel.month.strftime('%Y-%m')), closers_url=url_for('goals.index', mes=panel.month.strftime('%Y-%m'), equipe='closers') %}{% include "_team_switch.html" %}{% endwith %}
+{% endif %}
+
 {% from "_filter_dock.html" import filter_dock %}
 {% call filter_dock(1 if funnel.days != default_funnel_days else 0) %}
   <div class="filter-group"><span class="filter-label">Visão</span>{% with view='mes', day=None %}{% include "_goals_view_toggle.html" %}{% endwith %}</div>

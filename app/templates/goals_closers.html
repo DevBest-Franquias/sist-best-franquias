@@ -1,0 +1,161 @@
+{% extends "layout.html" %}
+{% block title %}Metas dos closers{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script>{% endblock %}
+{% macro rate(part, whole) %}{% if whole %}{{ (100.0 * part / whole)|pct }}{% else %}—{% endif %}{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="overline">Painel do gestor</span>
+    <h1>Metas de vendas</h1>
+    <p class="muted">Vendas (negócios ganhos) de cada closer no mês e quantas reuniões realizadas isso pede.</p>
+    {% include "_sync_status.html" %}
+  </div>
+  <div class="actions">
+    {% if current_user.is_admin and not editing %}
+    <a class="btn btn-primary" href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), equipe='closers', editar=1) }}">{{ icon('pencil', 16) }}Editar metas</a>
+    {% endif %}
+  </div>
+</div>
+
+{% with team='closers', sdrs_url=url_for('goals.index', mes=panel.month.strftime('%Y-%m')), closers_url=url_for('goals.index', mes=panel.month.strftime('%Y-%m'), equipe='closers') %}{% include "_team_switch.html" %}{% endwith %}
+
+{% from "_filter_dock.html" import filter_dock %}
+{% call filter_dock() %}
+  <div class="filter-group"><span class="filter-label">Mês</span>
+    <nav class="month-nav" aria-label="Mês">
+      <a class="icon-btn" href="{{ url_for('goals.index', mes=prev_month.strftime('%Y-%m'), equipe='closers') }}" data-keep-scroll aria-label="Mês anterior">{{ icon('chevron-left', 16) }}</a>
+      <span class="month-label">{{ month_label|capitalize }}</span>
+      <a class="icon-btn" href="{{ url_for('goals.index', mes=next_month.strftime('%Y-%m'), equipe='closers') }}" data-keep-scroll aria-label="Próximo mês">{{ icon('chevron-right', 16) }}</a>
+    </nav>
+  </div>
+{% endcall %}
+
+{% if not panel.pipeline %}
+<div class="card notice-card">
+  <h3>{{ icon('target', 18) }} Falta escolher o funil dos closers</h3>
+  <p class="muted">As vendas são os negócios ganhos no funil dos closers.</p>
+  {% if current_user.is_admin %}<a class="btn btn-primary" href="{{ url_for('integration_admin.index') }}#funil">{{ icon('plug', 16) }}Escolher o funil</a>{% endif %}
+</div>
+{% elif not panel.rows %}
+<div class="card notice-card">
+  <h3>{{ icon('users', 18) }} Nenhum closer marcado</h3>
+  <p class="muted">Marque o papel "Closer" das pessoas em Usuários → Pessoas do Pipedrive.</p>
+  {% if current_user.is_admin %}<a class="btn btn-primary" href="{{ url_for('users.index') }}#pipedrive">{{ icon('users', 16) }}Marcar closers</a>{% endif %}
+</div>
+{% else %}
+
+{% if editing %}
+<form class="card" method="post" action="{{ url_for('goals.save') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="mes" value="{{ panel.month.strftime('%Y-%m') }}">
+  <input type="hidden" name="equipe" value="closers">
+  <div class="card-head"><h3>Metas de vendas de {{ month_label }}</h3></div>
+  <div class="table-wrap">
+  <table class="table compact goals-edit">
+    <thead><tr><th>Closer</th><th class="num">Vendas no mês</th></tr></thead>
+    <tbody>
+      {% for r in panel.rows %}
+      <tr>
+        <td class="strong">{{ r.name }}</td>
+        <td class="num"><input type="number" name="meta_{{ r.owner_id }}" min="0" max="10000" inputmode="numeric"
+          value="{{ r.goal if r.goal is not none else '' }}" placeholder="Sem meta" aria-label="Meta de {{ r.name }}"></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">Deixe em branco para quem não tem meta neste mês.</p>
+  <div class="form-actions">
+    <a class="btn" href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), equipe='closers') }}">Cancelar</a>
+    <button class="btn btn-primary" type="submit">Salvar metas</button>
+  </div>
+</form>
+{% endif %}
+
+<div class="card how-we-count">
+  <div class="how-grid">
+    <div class="how-item is-goal">
+      <span class="overline">Meta do mês</span>
+      <strong>Vendas</strong>
+      <span>Negócios ganhos no funil "{{ panel.pipeline.name }}", pelo closer dono do negócio no momento do ganho.</span>
+    </div>
+    <div class="how-item is-day">
+      <span class="overline">O que a meta pede</span>
+      <strong>Reuniões realizadas por dia</strong>
+      <span>Vendas que faltam ÷ dias úteis ÷ conversão (vendas ÷ reuniões realizadas nos últimos 90 dias).</span>
+    </div>
+  </div>
+</div>
+
+<h2 class="section-title">Meta do mês</h2>
+<div class="stats goals-stats">
+  <div class="stat stat-brand"><span>{{ panel.won_total|num }}{% if panel.goal_total %}<small> / {{ panel.goal_total|num }}</small>{% endif %}</span>vendas{% if panel.goal_total %} · {{ panel.progress_raw|pct }} da meta{% else %} · sem meta definida{% endif %}</div>
+  <div class="stat"><span>{{ panel.won_value_total|money }}</span>em vendas no mês</div>
+  {% if panel.is_current or panel.is_future %}
+  <div class="stat"><span>{{ panel.remaining_total|num }}</span>vendas faltando</div>
+  <div class="stat"><span>{{ panel.workdays_left|num }}</span>dias úteis restantes de {{ panel.workdays_total|num }}</div>
+  {% endif %}
+  <div class="stat"><span>{{ panel.held_total|num }}</span>reuniões realizadas no mês</div>
+</div>
+
+{% if panel.conformity is not none %}
+{% set level = panel.conformity_level %}
+<div class="card conformity-card is-{{ level }}">
+  <div class="conformity-main">
+    <div>
+      <span class="overline">Conformidade {{ 'até agora' if panel.is_current else 'do mês' }}</span>
+      <div class="conformity-value">{{ panel.conformity|pct }}</div>
+      <span class="conformity-badge">{% if level == 'ok' %}No ritmo da meta{% elif level == 'atencao' %}Atenção: um pouco atrás{% else %}Fora do ritmo{% endif %}</span>
+    </div>
+    <p class="muted">{% if panel.is_current %}Até agora os closers deveriam ter <strong>{{ panel.expected_done_total|dec }}</strong> vendas (meta × dias úteis passados) e têm <strong>{{ panel.won_total|num }}</strong>.{% else %}O mês fechou com {{ panel.won_total|num }} de {{ panel.goal_total|num }} vendas.{% endif %}</p>
+  </div>
+  <div class="goal-track" role="progressbar" aria-label="Vendas" aria-valuenow="{{ (panel.progress or 0)|round(1) }}" aria-valuemin="0" aria-valuemax="100">
+    <div class="goal-fill" style="width: {{ (panel.progress or 0)|round(1) }}%"></div>
+    {% if panel.is_current and panel.expected_progress is not none %}<span class="goal-marker" style="left: {{ panel.expected_progress|round(1) }}%"></span>{% endif %}
+  </div>
+  <ul class="conformity-list">
+    {% for r in panel.rows if r.conformity is not none %}
+    <li class="is-{{ r.conformity_level }}"><span class="strong">{{ r.name }}</span><span class="conformity-pct">{{ r.conformity|pct }}</span><span class="muted">{{ r.won|num }} de {{ r.expected_done|dec }} esperadas</span></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <h3>{% if panel.is_current or panel.is_future %}Meta reversa por closer{% else %}Resultado por closer{% endif %}</h3>
+    <span class="muted">vendas que faltam e quantas reuniões realizadas isso pede por dia</span>
+  </div>
+  <div class="table-wrap">
+  <table class="table goals-table">
+    <thead><tr>
+      <th>Closer</th><th class="num">Meta</th><th class="num">Vendas</th><th class="goal-col">Progresso</th>
+      <th class="num">Valor vendido</th><th class="num">Realizadas no mês</th>
+      {% if panel.is_current or panel.is_future %}<th class="num">Faltam</th><th class="num">Vendas/dia</th>{% endif %}
+      <th class="num" title="Vendas ÷ reuniões realizadas nos últimos 90 dias, misturado com a do time">Conversão</th>
+      {% if panel.is_current or panel.is_future %}<th class="num strong-col" title="Vendas por dia ÷ conversão">Realizadas/dia</th>{% endif %}
+    </tr></thead>
+    <tbody>
+      {% for r in panel.rows %}
+      <tr>
+        <td class="strong">{{ r.name }}</td>
+        <td class="num">{{ r.goal|num if r.goal is not none else '—' }}</td>
+        <td class="num">{{ r.won|num }}</td>
+        <td class="goal-col">{% if r.progress is not none %}<div class="goal-cell {{ 'is-over' if r.over }}"><div class="goal-track goal-track-sm {{ 'is-over' if r.over }}"><div class="goal-fill" style="width: {{ r.progress|round(1) }}%"></div></div><span class="goal-pct">{{ r.progress_raw|pct }}</span></div>{% else %}<span class="muted">sem meta</span>{% endif %}</td>
+        <td class="num">{{ r.won_value|money }}</td>
+        <td class="num">{{ r.held|num }}</td>
+        {% if panel.is_current or panel.is_future %}
+        <td class="num">{{ r.remaining|num if r.goal is not none else '—' }}</td>
+        <td class="num">{{ r.won_per_day|dec if r.won_per_day is not none else '—' }}</td>
+        {% endif %}
+        <td class="num">{{ (r.conversion * 100)|pct if r.conversion is not none else '—' }}</td>
+        {% if panel.is_current or panel.is_future %}<td class="num strong-col">{{ r.held_per_day|dec if r.held_per_day is not none else '—' }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">Vendas contam para o closer dono do negócio no momento do ganho. Reuniões realizadas contam para quem fez a reunião (o dono do negócio ao chegar na etapa de realizada, ou o dono da atividade de reunião). Negócio sem valor no Pipedrive entra com o valor padrão do Pipeline.</p>
+</div>
+{% endif %}
+{% endblock %}

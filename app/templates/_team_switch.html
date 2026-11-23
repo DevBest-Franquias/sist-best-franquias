@@ -1,0 +1,5 @@
+{# Switch SDRs (pré-vendas) | Closers, igual em Metas e Pipeline: fica fora do painel de filtros #}
+<nav class="team-switch" aria-label="Equipe">
+  <a class="{{ 'is-active' if team == 'sdrs' }}" href="{{ sdrs_url }}" {{ 'aria-current=page' if team == 'sdrs' }}>{{ icon('phone', 14) }} SDRs <span class="muted">· pré-vendas</span></a>
+  <a class="{{ 'is-active' if team == 'closers' }}" href="{{ closers_url }}" {{ 'aria-current=page' if team == 'closers' }}>{{ icon('target', 14) }} Closers <span class="muted">· vendas</span></a>
+</nav>

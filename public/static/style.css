@@ -1335,3 +1335,13 @@ details.card > summary { cursor: pointer; }
     font-size: var(--fs-caption); font-weight: var(--weight-semibold); text-transform: none; letter-spacing: 0; color: var(--text-muted); }
   .contacts-table .c-ch { padding: 2px 10px !important; border-radius: var(--radius-pill); background: var(--tint-1); }
 }
+
+/* Switch SDRs | Closers (Metas e Pipeline) */
+.team-switch { display: inline-flex; padding: 4px; gap: 4px; border-radius: var(--radius-pill); background: var(--tint-1);
+  margin: 0 0 var(--space-6); max-width: 100%; }
+.team-switch a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px; border-radius: var(--radius-pill);
+  text-decoration: none; color: var(--text-body); font-weight: var(--weight-semibold); white-space: nowrap; }
+.team-switch a .muted { font-weight: var(--weight-medium); }
+.team-switch a.is-active { background: var(--btn-primary-bg); color: #fff; }
+.team-switch a.is-active .muted { color: rgba(255,255,255,.75); }
+@media (max-width: 480px) { .team-switch a { padding: 8px 12px; } .team-switch a .muted { display: none; } }

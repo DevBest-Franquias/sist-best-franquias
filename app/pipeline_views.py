@@ -17,6 +17,7 @@ from .pipeline import (
     default_deal_value,
     closer_pipeline,
     handoff_stats,
+    presales_pipeline_id,
     DEFAULT_PERIOD,
     PERIODS,
     open_deals,
@@ -43,7 +44,11 @@ def index():
     stats = pipeline_stats(pipeline, days=days) if pipeline else None
     closer = closer_pipeline()
     handoff = handoff_stats(pipeline, days) if pipeline and closer and closer.id == pipeline.id else None
+    presales_id = presales_pipeline_id()
+    team = ("closers" if closer and pipeline and pipeline.id == closer.id
+            else "sdrs" if pipeline and pipeline.id == presales_id else None)
     return render_template("pipeline.html", goal_kinds=GOAL_KINDS, pipeline=pipeline, stats=stats, options=pipelines_with_deals(),
+                           team=team, presales_id=presales_id, closer=closer,
                            handoff=handoff, periods=PERIODS, days=days, prospect=_prospect_funnel(days) if stats else None,
                            editing=current_user.is_admin and request.args.get("editar") == "1",
                            month=today_br().replace(day=1))
@@ -51,12 +56,13 @@ def index():
 
 def _prospect_funnel(days: int):
     """Funil de prospecção do time (SDRs) no período: ligações, atendidas, agendadas e realizadas."""
-    from .goals import build_panel, funnel_steps, funnel_table
+    from .goals import build_panel, funnel_steps, funnel_table, held_source
 
     panel = build_panel(today_br())
     table = funnel_table(panel, days)
     t = table.team
-    return {"table": table, "steps": funnel_steps(t.calls, t.answered, t.decisor, t.scheduled, t.meetings)}
+    return {"table": table, "steps": funnel_steps(t.calls, t.answered, t.decisor, t.scheduled, t.meetings),
+            "held_source": held_source()}
 
 
 def _number(raw: str) -> float | None:

@@ -533,3 +533,46 @@ def test_lost_after_scheduling_counts_in_presence(app, client, scenario):
         assert any(d.kind == "perdido" for d in goals.day_deals(panel, date(2026, 11, 9)))
     page = client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
     assert "Perdidos" in page and "Desistiu antes" in page and "Motivo da perda: Sem orçamento" in page
+
+
+def test_closers_goals_and_team_switch(app, client, user_client, scenario):
+    from app.closers import build_closers_panel
+    from app.models import DealStatusChange
+    with app.app_context():
+        AppSetting.put("funil.closer", "2")
+        upsert_stage({"id": 21, "pipeline_id": 2, "name": "Reunião realizada", "order_nr": 2})
+        AppSetting.put("funil.realizada", None)  # etapa reconhecida pelo nome
+        db.session.add(PipedriveUser(id=99, name="Carla Closer", role="closer"))
+        db.session.add(SalesGoal(owner_id=99, month=date(2026, 11, 1), meetings=4))
+        for i, (won_day, value) in enumerate([(9, 30000), (16, None)]):
+            deal_id = 90 + i
+            db.session.add(PipedriveDeal(id=deal_id, title=f"Venda {i}", pipeline_id=2, stage_id=21, owner_id=99,
+                                         status="won", value=value))
+            db.session.add(DealStageChange(deal_id=deal_id, to_stage_id=21, owner_id=99,
+                                           changed_at=datetime(2026, 11, won_day - 2, 15)))
+            db.session.add(DealStatusChange(deal_id=deal_id, status="won", pipeline_id=2, stage_id=21, owner_id=99,
+                                            changed_at=datetime(2026, 11, won_day, 15)))
+        db.session.commit()
+        panel = build_closers_panel(date(2026, 11, 1))
+        carla = panel.rows[0]
+        assert (carla.name, carla.goal, carla.won, carla.held) == ("Carla Closer", 4, 2, 2)
+        assert carla.won_value == 30000 + 19000  # sem valor: o valor padrão do Pipeline
+        assert carla.remaining == 2 and carla.conversion == pytest.approx(1.0)
+        assert carla.won_per_day == pytest.approx(2 / panel.workdays_left)
+        # a meta da closer não entra no painel dos SDRs
+        assert all(s.owner_id != 99 for s in build_panel(date(2026, 11, 1)).sdrs)
+    page = client.get("/metas?mes=2026-11&equipe=closers").get_data(as_text=True)
+    assert "Metas de vendas" in page and "Carla Closer" in page and "team-switch" in page
+    client.post("/metas/salvar", data={"mes": "2026-11", "equipe": "closers", "meta_99": "6"})
+    with app.app_context():
+        assert SalesGoal.query.filter_by(owner_id=99).one().meetings == 6
+    assert "team-switch" in client.get("/metas?mes=2026-11").get_data(as_text=True)
+    pipeline = client.get("/pipeline?funil=2").get_data(as_text=True)
+    assert "team-switch" in pipeline and 'href="/pipeline?funil=1' in pipeline
+    # SDR restrito não vê o switch nem a tela dos closers
+    with app.app_context():
+        from app.models import User
+        User.query.filter_by(username="comum").one().pd_user_id = 8
+        db.session.commit()
+    sdr = login(app, "comum").get("/metas?mes=2026-11&equipe=closers").get_data(as_text=True)
+    assert "Metas de vendas" not in sdr and "team-switch" not in sdr
