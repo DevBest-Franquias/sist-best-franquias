@@ -13,6 +13,15 @@ from .pipedrive import brasilia_day_range_utc, to_brasilia
 NO_REASON = "Sem motivo no título"
 
 
+def reason_label(reason: str | None) -> str:
+    """Motivo para o relatório: "Atendida por menos de 1 min (5s)" (gravado antes) vira um motivo só."""
+    if not reason:
+        return NO_REASON
+    if reason.startswith("Atendida por menos de") and reason.endswith(")") and " (" in reason:
+        return reason.rsplit(" (", 1)[0]
+    return reason
+
+
 @dataclass
 class SdrRow:
     owner_id: int | None
@@ -133,7 +142,7 @@ def call_stats(start: date, end: date, owner_ids=None) -> CallStats:
         elif call.result == "nao_atendida":
             stats.not_answered += 1
             days[local.date()][1] += 1
-            reasons[call.reason or NO_REASON] += 1
+            reasons[reason_label(call.reason)] += 1
         else:
             stats.unclassified += 1
             days[local.date()][2] += 1

@@ -502,7 +502,8 @@ def resolve(activity: PipedriveActivity, rules=None, prefix: str | None = None, 
             elif seconds < limit and activity.result == "atendida":
                 # "atendida" de poucos segundos (caixa postal, desligou na cara): não é conversa
                 activity.result = "nao_atendida"
-                activity.reason = f"Atendida por menos de {_seconds_label(limit)} ({_seconds_label(seconds)})"
+                # um motivo só para o relatório (a duração de cada uma fica na coluna Duração)
+                activity.reason = f"Atendida por menos de {_seconds_label(limit)}"
     else:
         activity.result = None
         activity.reason = None

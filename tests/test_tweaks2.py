@@ -268,7 +268,7 @@ def test_short_answered_call_is_not_answered(app, client):
     with app.app_context():
         short = db.session.get(PipedriveActivity, 811)
         assert (short.duration_seconds, short.result) == (5, "nao_atendida")
-        assert short.reason == "Atendida por menos de 1 min (5s)"
+        assert short.reason == "Atendida por menos de 1 min"  # sem os segundos: um motivo só no relatório
         assert db.session.get(PipedriveActivity, 812).result == "atendida"
         assert db.session.get(PipedriveActivity, 813).result == "atendida"
     client.post("/integracao/atendida", data={"segundos": "0"})  # desligado: vale só o título
@@ -337,3 +337,11 @@ def test_bad_duration_does_not_break_page(app, client):
     from app.pipedrive import read_duration
     assert read_duration("nota:x") is None and read_duration("nota:5") is None
     assert read_duration("nota:01:23") == 83
+
+
+def test_short_call_reasons_grouped():
+    from app.call_metrics import NO_REASON, reason_label
+    assert reason_label("Atendida por menos de 1 min (5s)") == "Atendida por menos de 1 min"
+    assert reason_label("Atendida por menos de 1 min (17s)") == "Atendida por menos de 1 min"
+    assert reason_label("Pelo seguinte motivo: Cancelada") == "Pelo seguinte motivo: Cancelada"
+    assert reason_label(None) == NO_REASON
