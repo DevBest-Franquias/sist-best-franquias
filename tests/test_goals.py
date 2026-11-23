@@ -502,5 +502,34 @@ def test_noshow(app, client, scenario):
         day = goals.day_deals(panel, date(2026, 11, 12))
         assert any(d.kind == "noshow" and d.deal_id == 4 for d in day)
     page = client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
-    assert "Comparecimento e no-show" in page and "Franquia que faltou" in page
+    assert "Comparecimento, no-show e perdidos" in page and "Franquia que faltou" in page
     assert "No-show" in client.get("/metas?visao=dia&dia=2026-11-12").get_data(as_text=True)
+
+
+def test_lost_after_scheduling_counts_in_presence(app, client, scenario):
+    from app.models import DealStatusChange
+    with app.app_context():
+        AppSetting.put("funil.noshow", None)  # "Reagendar" = no-show
+        AppSetting.put("funil.realizada", "0")  # realizadas pelas atividades de reunião (nenhuma aqui)
+        deal = db.session.get(PipedriveDeal, 3)  # agendado pela Ana em 06/11
+        deal.status, deal.title, deal.lost_reason = "lost", "Desistiu antes", "Sem orçamento"
+        db.session.add(DealStatusChange(deal_id=3, status="lost", pipeline_id=1, stage_id=5, owner_id=7,
+                                        changed_at=datetime(2026, 11, 9, 14)))
+        # perdido sem nunca ter agendado não conta
+        db.session.add(PipedriveDeal(id=71, pipeline_id=1, stage_id=1, owner_id=7, status="lost"))
+        db.session.add(DealStatusChange(deal_id=71, status="lost", pipeline_id=1, stage_id=1, owner_id=7,
+                                        changed_at=datetime(2026, 11, 9, 15)))
+        db.session.commit()
+        lost = goals.lost_dates()
+        assert set(lost) == {3} and lost[3][1] == 7
+        panel = build_panel(date(2026, 11, 1))
+        ana = panel.sdrs[0]
+        assert ana.funnel.lost == 1 and ana.funnel.noshow == 1  # negócio 2 está em Reagendar
+        assert (panel.team.noshow, panel.team.lost) == (1, 1)
+        assert panel.team_show == pytest.approx(goals.show_rate_of(panel.team, True))
+        rows = goals.period_deals(date(2026, 10, 1), date(2026, 11, 17), "ausencias")
+        assert {(r.kind, r.title) for r in rows} >= {("perdido", "Desistiu antes")}
+        assert next(r for r in rows if r.kind == "perdido").note == "Sem orçamento"
+        assert any(d.kind == "perdido" for d in goals.day_deals(panel, date(2026, 11, 9)))
+    page = client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
+    assert "Perdidos" in page and "Desistiu antes" in page and "Motivo da perda: Sem orçamento" in page

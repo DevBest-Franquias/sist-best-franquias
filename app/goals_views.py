@@ -111,7 +111,7 @@ def index():
         "goals.html", panel=panel, funnel=funnel, funnel_steps=steps, funnel_periods=FUNNEL_PERIODS,
         default_funnel_days=DEFAULT_FUNNEL_DAYS, held_source=held_source(),
         noshow_stage=milestone_stage("noshow"),
-        noshow_list=period_deals(funnel.start, funnel.end, "noshow", own), month_label=month_label(panel.month),
+        noshow_list=period_deals(funnel.start, funnel.end, "ausencias", own), month_label=month_label(panel.month),
         prev_month=_shift(panel.month, -1), next_month=_shift(panel.month, 1),
         candidates=goal_candidates() if current_user.is_admin else [],
         editing=current_user.is_admin and request.args.get("editar") == "1",

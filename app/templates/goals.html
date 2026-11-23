@@ -172,7 +172,7 @@
         {% if panel.is_current or panel.is_future %}
         <th class="num">Faltam</th>
         <th class="num" title="Realizadas que faltam ÷ dias úteis restantes">Realizadas/dia</th>
-        <th class="num" title="Comparecimento: realizadas ÷ (realizadas + no-shows) nos últimos 90 dias, misturado com o do time">Comparecimento</th>
+        <th class="num" title="Comparecimento: realizadas ÷ (realizadas + no-shows + perdidos) nos últimos 90 dias, misturado com o do time">Comparecimento</th>
         <th class="num strong-col" title="Realizadas por dia ÷ comparecimento: a meta do dia">Agendadas/dia</th>
         <th class="num" title="Quantas ligações, em média, geraram uma reunião realizada nos últimos 90 dias">Ligações por realizada</th>
         <th class="num" title="Realizadas por dia × ligações por realizada">Ligações/dia</th>
@@ -320,7 +320,7 @@
 
 <div class="card" id="no-show">
   <div class="card-head">
-    <h3>Comparecimento e no-show · últimos {{ funnel.days }} dias</h3>
+    <h3>Comparecimento, no-show e perdidos · últimos {{ funnel.days }} dias</h3>
     <span class="muted">{% if noshow_stage %}no-show = caiu em "{{ noshow_stage.name }}"{% else %}sem etapa de no-show escolhida{% endif %}</span>
   </div>
   {% if not noshow_stage %}
@@ -328,40 +328,43 @@
   {% endif %}
   <div class="table-wrap">
   <table class="table compact">
-    <thead><tr><th>SDR</th><th class="num">Agendadas</th><th class="num">Realizadas</th><th class="num">No-show</th><th class="num" title="Realizadas ÷ (realizadas + no-shows): reuniões que já tiveram desfecho">Comparecimento</th></tr></thead>
+    <thead><tr><th>SDR</th><th class="num">Agendadas</th><th class="num">Realizadas</th><th class="num">No-show</th><th class="num" title="Tinham reunião agendada e foram marcados como perdidos no pré-vendas">Perdidos</th><th class="num" title="Realizadas ÷ (realizadas + no-shows + perdidos): reuniões que já tiveram desfecho">Comparecimento</th></tr></thead>
     <tbody>
       {% for name, f in funnel.rows %}
-      {% set base = (f.meetings + f.noshow) if noshow_stage else f.scheduled %}
+      {% set base = (f.meetings + f.noshow + f.lost) if noshow_stage else f.scheduled %}
       <tr>
         <td class="strong">{{ name }}</td>
         <td class="num">{{ f.scheduled|num }}</td>
         <td class="num">{{ f.meetings|num }}</td>
         <td class="num">{% if f.noshow %}<strong>{{ f.noshow|num }}</strong>{% else %}0{% endif %}</td>
+        <td class="num">{% if f.lost %}<strong>{{ f.lost|num }}</strong>{% else %}0{% endif %}</td>
         <td class="num">{{ rate(f.meetings, base) }}</td>
       </tr>
       {% endfor %}
       {% set t = funnel.team %}
-      {% set base = (t.meetings + t.noshow) if noshow_stage else t.scheduled %}
+      {% set base = (t.meetings + t.noshow + t.lost) if noshow_stage else t.scheduled %}
       <tr class="total-row">
         <td class="strong">Time</td>
         <td class="num">{{ t.scheduled|num }}</td>
         <td class="num">{{ t.meetings|num }}</td>
         <td class="num">{{ t.noshow|num }}</td>
+        <td class="num">{{ t.lost|num }}</td>
         <td class="num strong">{{ rate(t.meetings, base) }}</td>
       </tr>
     </tbody>
   </table>
   </div>
   {% if noshow_list %}
-  <h4 class="subhead">Negócios que deram no-show</h4>
+  <h4 class="subhead">Negócios que deram no-show ou foram perdidos depois de agendar</h4>
   <div class="table-wrap">
   <table class="table compact">
-    <thead><tr><th>Quando</th><th>Negócio</th><th>Pessoa</th><th>SDR que agendou</th><th>Etapa agora</th></tr></thead>
+    <thead><tr><th>Quando</th><th>O que houve</th><th>Negócio</th><th>Pessoa</th><th>SDR que agendou</th><th>Etapa agora</th></tr></thead>
     <tbody>
       {% for d in noshow_list[:50] %}
       <tr>
         <td class="nowrap">{{ d.date_label }}</td>
-        <td class="strong"><a href="{{ d.url }}" target="_blank" rel="noopener" title="Abrir no Pipedrive">{{ d.title }}</a>{% if not d.exact %} <span class="badge badge-neutral" title="Histórico exato ainda não buscado">data aproximada</span>{% endif %}</td>
+        <td><span class="badge badge-danger">{{ 'No-show' if d.kind == 'noshow' else 'Perdido' }}</span></td>
+        <td class="strong"><a href="{{ d.url }}" target="_blank" rel="noopener" title="Abrir no Pipedrive">{{ d.title }}</a>{% if not d.exact %} <span class="badge badge-neutral" title="Histórico exato ainda não buscado">data aproximada</span>{% endif %}{% if d.note %}<div class="hint">Motivo da perda: {{ d.note }}</div>{% endif %}</td>
         <td>{{ d.person or '—' }}</td>
         <td>{{ d.credited }}</td>
         <td>{{ d.stage }}</td>
@@ -372,7 +375,7 @@
   </div>
   {% if noshow_list|length > 50 %}<p class="hint">Mostrando os 50 mais recentes de {{ noshow_list|length }}.</p>{% endif %}
   {% endif %}
-  <p class="hint">No-show: o negócio caiu na etapa de reagendamento do pré-vendas, ou seja, o cliente não apareceu. Conta para o SDR que agendou. O comparecimento usado na meta do dia é este (realizadas ÷ realizadas + no-shows, nos últimos 90 dias), misturado com o do time para quem tem pouco volume.</p>
+  <p class="hint">No-show: o negócio caiu na etapa de reagendamento do pré-vendas (o cliente não apareceu). Perdido: o negócio tinha reunião agendada e foi marcado como perdido no pré-vendas antes da reunião. Os dois contam para o SDR que agendou. O comparecimento usado na meta do dia é este (realizadas ÷ realizadas + no-shows + perdidos, nos últimos 90 dias), misturado com o do time para quem tem pouco volume.</p>
 </div>
 
 {% if days %}
@@ -466,7 +469,7 @@
   <ol class="steps">
     <li><strong>Meta do mês = reuniões realizadas</strong> pelos closers ({{ held_source }}), dentro do mês. A reunião vai para o SDR que agendou com aquela pessoa; sem agendamento registrado, para o SDR da última ligação para ela. Negócio excluído no Pipedrive não conta.</li>
     <li><strong>Realizadas por dia</strong> = realizadas que faltam ÷ dias úteis restantes (segunda a sexta, sem feriados, contando hoje).</li>
-    <li><strong>Comparecimento</strong> = realizadas ÷ (realizadas + no-shows) nos últimos 90 dias, misturado com o do time (peso de 20 reuniões): nem toda reunião agendada acontece. No-show é o negócio que caiu em "Reagendar". Sem essa etapa escolhida, vale realizadas ÷ agendadas.</li>
+    <li><strong>Comparecimento</strong> = realizadas ÷ (realizadas + no-shows + perdidos depois de agendar) nos últimos 90 dias, misturado com o do time (peso de 20 reuniões): nem toda reunião agendada acontece. No-show é o negócio que caiu em "Reagendar". Sem essa etapa escolhida, vale realizadas ÷ agendadas.</li>
     <li><strong>Agendadas por dia (meta do dia)</strong> = realizadas por dia ÷ comparecimento. Batendo essa meta todo dia, a soma chega na meta de realizadas do mês.</li>
     <li><strong>Ligações por realizada</strong> = a taxa do SDR nos últimos 90 dias misturada com a do time, com peso de 300 ligações para o time: quem tem pouco volume fica perto da média do time (marcado "time"). Passe o mouse no número para ver a mistura.</li>
     <li><strong>Ligações por dia</strong> = realizadas por dia × ligações por realizada, arredondado para cima.</li>

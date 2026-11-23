@@ -56,7 +56,7 @@
   </div>
   <p class="hint">A meta do mês é de <strong>reuniões realizadas</strong> pelos closers; a do dia é de <strong>reuniões agendadas</strong>. Meta de agendadas do dia = realizadas que faltavam para a meta do mês no começo do dia ÷ dias úteis que restavam (contando ele) ÷ comparecimento do SDR (realizadas ÷ agendadas). O que não foi feito num dia se espalha pelos seguintes. As ligações são apoio: quantas a meta pedia, pela taxa ligação→reunião realizada.</p>
 </div>
-{% set kinds = {'agendada': 'Agendada', 'realizada': 'Realizada', 'noshow': 'No-show', 'fora': 'Não contou no dia'} %}
+{% set kinds = {'agendada': 'Agendada', 'realizada': 'Realizada', 'noshow': 'No-show', 'perdido': 'Perdido', 'fora': 'Não contou no dia'} %}
 <div class="card" id="negocios-dia">
   <div class="card-head">
     <h3>Negócios do dia</h3>
@@ -70,7 +70,7 @@
       {% for d in deals %}
       <tr data-deal-owner="{{ d.credited_id or '' }}" class="{{ 'muted-row' if d.kind == 'fora' }}">
         <td class="nowrap">{{ d.hour }}</td>
-        <td><span class="badge {{ 'badge-success' if d.kind == 'realizada' else ('badge-danger' if d.kind == 'noshow' else ('badge-warning' if d.kind == 'fora' else '')) }}">{{ kinds[d.kind] }}</span></td>
+        <td><span class="badge {{ 'badge-success' if d.kind == 'realizada' else ('badge-danger' if d.kind in ('noshow', 'perdido') else ('badge-warning' if d.kind == 'fora' else '')) }}">{{ kinds[d.kind] }}</span></td>
         <td class="strong">{% if d.url %}<a href="{{ d.url }}" target="_blank" rel="noopener" title="Abrir no Pipedrive">{{ d.title }}</a>{% else %}{{ d.title }}{% endif %}
           {% if not d.exact %}<span class="badge badge-neutral" title="Histórico exato ainda não buscado: a data pode ser a da última mudança de etapa">data aproximada</span>{% endif %}
           {% if d.note %}<div class="hint">{{ d.note }}</div>{% endif %}</td>
