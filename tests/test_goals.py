@@ -576,3 +576,26 @@ def test_closers_goals_and_team_switch(app, client, user_client, scenario):
         db.session.commit()
     sdr = login(app, "comum").get("/metas?mes=2026-11&equipe=closers").get_data(as_text=True)
     assert "Metas de vendas" not in sdr and "team-switch" not in sdr
+
+
+def test_funnel_matches_goal_by_default(app, client, scenario):
+    """No período padrão (mês da meta), o funil bate com a meta: realizadas, agendadas e ligações."""
+    with app.app_context():
+        AppSetting.put("funil.realizada", "0")  # realizadas pelas atividades de reunião
+        db.session.get(PipedriveDeal, 3).person_id = 777
+        db.session.get(PipedriveDeal, 1).person_id = 776  # agendada em setembro, realizada em 2/11
+        for i, (person, day) in enumerate([(777, datetime(2026, 11, 9, 15)), (776, datetime(2026, 11, 2, 15)),
+                                           (777, datetime(2026, 10, 25, 15))]):  # a de outubro não é do mês
+            db.session.add(PipedriveActivity(id=9300 + i, subject="Reunião", type="meeting", owner_id=7,
+                                             person_id=person, done=True, channel="reuniao", occurred_at=day))
+        db.session.commit()
+        panel = build_panel(date(2026, 11, 1))
+        month = goals.funnel_table(panel, goals.DEFAULT_FUNNEL_DAYS)
+        assert (month.start, month.end) == (date(2026, 11, 1), date(2026, 11, 18))
+        assert month.team.meetings == panel.done_total == 2
+        assert month.team.scheduled == panel.month_scheduled_total
+        assert month.team.calls == sum(s.month_calls for s in panel.sdrs)
+        assert goals.funnel_table(panel, 30).team.meetings == 3  # janela móvel pega o fim de outubro
+    page = client.get("/metas?mes=2026-11").get_data(as_text=True)
+    assert "Funil do time · no mês da meta" in page and "Período diferente do mês da meta" not in page
+    assert "Período diferente do mês da meta" in client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)

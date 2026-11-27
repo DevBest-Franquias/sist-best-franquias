@@ -108,7 +108,8 @@ def index():
             editing=current_user.is_admin and request.args.get("editar") == "1")
     panel = _only_own(build_panel(month))
     own = sdr_owner_id()
-    funnel_days = request.args.get("funil_dias", type=int)
+    raw_days = request.args.get("funil_dias", "")
+    funnel_days = int(raw_days) if raw_days.isdigit() else raw_days
     funnel_days = funnel_days if funnel_days in FUNNEL_PERIODS else DEFAULT_FUNNEL_DAYS
     funnel = funnel_table(panel, funnel_days)
     if own is not None:

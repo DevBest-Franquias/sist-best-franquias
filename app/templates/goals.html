@@ -36,9 +36,9 @@
       <a class="icon-btn" href="{{ url_for('goals.index', mes=next_month.strftime('%Y-%m'), funil_dias=funnel.days) }}" data-keep-scroll aria-label="Próximo mês">{{ icon('chevron-right', 16) }}</a>
     </nav>
   </div>
-  <div class="filter-group"><span class="filter-label">Período do funil</span>
+  <div class="filter-group"><span class="filter-label">Período do funil e do comparecimento</span>
     <nav class="segmented-links" aria-label="Período do funil">
-      {% for d in funnel_periods %}<a href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), funil_dias=d) }}" data-keep-scroll class="{{ 'is-active' if d == funnel.days }}">{{ d }} dias</a>{% endfor %}
+      {% for d in funnel_periods %}<a href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), funil_dias=d) }}" data-keep-scroll class="{{ 'is-active' if d == funnel.days }}">{{ 'Mês da meta' if d == 'mes' else d ~ ' dias' }}</a>{% endfor %}
     </nav>
   </div>
 {% endcall %}
@@ -266,7 +266,7 @@
 
 <div class="card" id="funil">
   <div class="card-head">
-    <h3>{{ 'Seu funil' if sdr_owner_id() is not none else 'Funil do time' }} · últimos {{ funnel.days }} dias</h3>
+    <h3>{{ 'Seu funil' if sdr_owner_id() is not none else 'Funil do time' }} · {{ funnel.label }}</h3>
     <span class="muted">{{ funnel.start|br_date }} a {{ funnel.end|br_date }}</span>
   </div>
   {% with steps=funnel_steps %}{% include "_funnel_viz.html" %}{% endwith %}
@@ -319,12 +319,13 @@
     </tbody>
   </table>
   </div>
-  <p class="hint">Percentual de cada etapa sobre a anterior, até ontem. A meta de ligações usa sempre os últimos 90 dias. Conversas e reuniões vão para o dono do negócio quando ele mudou de etapa; se esse dono não é SDR (ex.: o closer, depois que o negócio passou de funil), vão para o SDR que fez a última ligação para a pessoa antes.{% if funnel.others %} As linhas em cinza são de quem não está na lista de SDRs.{% endif %}</p>
+  {% if funnel.days != 'mes' %}<p class="alert alert-warn">{{ icon('alert-triangle', 16) }}<span>Período diferente do mês da meta ({{ funnel.start|br_date }} a {{ funnel.end|br_date }}): estes números não precisam bater com os da meta. Escolha "Mês da meta" no filtro para comparar.</span></p>{% endif %}
+  <p class="hint">Percentual de cada etapa sobre a anterior. No "Mês da meta", as reuniões realizadas e as agendadas são as mesmas que contam na meta e nos indicadores. A meta de ligações usa sempre os últimos 90 dias. Conversas e agendadas vão para o dono do negócio quando ele mudou de etapa (se não é SDR, para o SDR da última ligação para a pessoa); realizadas, no-shows e perdidos vão para o SDR que agendou.{% if funnel.others %} As linhas em cinza são de quem não está na lista de SDRs e não entram nos totais.{% endif %}</p>
 </div>
 
 <div class="card" id="no-show">
   <div class="card-head">
-    <h3>Comparecimento, no-show e perdidos · últimos {{ funnel.days }} dias</h3>
+    <h3>Comparecimento, no-show e perdidos · {{ funnel.label }}</h3>
     <span class="muted">{% if noshow_stage %}no-show = caiu em "{{ noshow_stage.name }}"{% else %}sem etapa de no-show escolhida{% endif %}</span>
   </div>
   {% if not noshow_stage %}

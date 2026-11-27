@@ -234,8 +234,8 @@ def _local_date(value: datetime | None) -> date | None:
     return to_brasilia(value).date() if value else None
 
 
-PERIODS = (30, 60, 90, 180, 365)
-DEFAULT_PERIOD = 30
+PERIODS = ("mes", 30, 60, 90, 180, 365)
+DEFAULT_PERIOD = "mes"  # o mesmo período da meta, para os números baterem com a tela Metas
 
 
 def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None, days: int = RATE_DAYS) -> PipelineStats:

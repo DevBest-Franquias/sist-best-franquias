@@ -167,6 +167,7 @@ def test_period_filter(app, client, sales):
     with app.app_context():
         assert pipeline_stats(db.session.get(PipedrivePipeline, 2), days=30).rate_days == 30
     page = client.get("/pipeline?funil=2&dias=30").get_data(as_text=True)
-    assert "taxa de ganho (30 dias)" in page and "últimos 30 dias" in page
+    assert "taxa de ganho (nos últimos 30 dias)" in page and "nos últimos 30 dias" in page
     assert "Conversão do funil de prospecção" in page and "Reuniões realizadas" in page
-    assert "taxa de ganho (30 dias)" in client.get("/pipeline?funil=2&dias=7").get_data(as_text=True)  # inválido: padrão
+    default = client.get("/pipeline?funil=2&dias=7").get_data(as_text=True)  # inválido: padrão = mês da meta
+    assert "taxa de ganho (no mês)" in default and "no mês da meta" in default

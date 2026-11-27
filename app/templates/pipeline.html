@@ -32,7 +32,7 @@
 {% endif %}
 {% set others = options|rejectattr('0.id', 'in', [presales_id, closer.id if closer else none])|list %}
 {% from "_filter_dock.html" import filter_dock %}
-{% call filter_dock(1 if days != 30 else 0) %}
+{% call filter_dock(1 if days != default_period else 0) %}
   {% if (not presales_id or not closer) and options|length > 1 or others %}
   <div class="filter-group"><span class="filter-label">{{ 'Outros funis' if presales_id and closer else 'Funil' }}</span>
     <div class="channel-picker pipeline-picker" role="tablist" aria-label="Funil">
@@ -46,7 +46,7 @@
   {% endif %}
   <div class="filter-group"><span class="filter-label">Período</span>
     <nav class="segmented-links" aria-label="Período">
-      {% for d in periods %}<a href="{{ url_for('pipeline.index', funil=pipeline.id, dias=d) }}" data-keep-scroll class="{{ 'is-active' if d == days }}">{{ d }} dias</a>{% endfor %}
+      {% for d in periods %}<a href="{{ url_for('pipeline.index', funil=pipeline.id, dias=d) }}" data-keep-scroll class="{{ 'is-active' if d == days }}">{{ 'Mês da meta' if d == 'mes' else d ~ ' dias' }}</a>{% endfor %}
     </nav>
     <span class="hint">Vale para a conversão do funil, taxa de ganho, motivos de perda e passagem aos closers.</span>
   </div>
@@ -93,7 +93,7 @@
 {% if prospect and team != 'closers' %}
 <div class="card" id="funil-prospeccao">
   <div class="card-head">
-    <h3>Conversão do funil de prospecção</h3>
+    <h3>Conversão do funil de prospecção · {{ prospect.table.label }}</h3>
     <span class="muted">{{ prospect.table.start|br_date }} a {{ prospect.table.end|br_date }} · SDRs</span>
   </div>
   {% with steps=prospect.steps %}{% include "_funnel_viz.html" %}{% endwith %}
@@ -111,7 +111,7 @@
     <span>{{ '%+d'|format(stats.balance_total) }}</span>saldo de reposição em {{ stats.full_weeks|length }} semanas
   </div>
   <div class="stat"><span>{{ '%+d'|format(week.balance) }}</span>esta semana · {{ week.entered|num }} entraram, {{ week.left|num }} saíram</div>
-  <div class="stat"><span>{{ stats.win_rate|pct if stats.win_rate is not none else '—' }}</span>taxa de ganho ({{ days }} dias){% if stats.avg_ticket %} · ticket {{ stats.avg_ticket|money }}{% endif %}</div>
+  <div class="stat"><span>{{ stats.win_rate|pct if stats.win_rate is not none else '—' }}</span>taxa de ganho ({{ period_label }}){% if stats.avg_ticket %} · ticket {{ stats.avg_ticket|money }}{% endif %}</div>
 </div>
 
 {% if stats.negative_streak >= 2 or stats.coverage_ok is false or stats.stale_total %}
@@ -191,7 +191,7 @@
   </div>
   <p class="hint">"Chegaram" conta o negócio que entrou neste funil vindo do pré-vendas, seja movido pela automação ou criado para a mesma pessoa. O SDR é o dono do negócio no pré-vendas. Reuniões marcadas bem acima de "chegaram" indicam reunião que não foi passada.{% if current_user.is_admin %} "Sem origem" diminui depois de <a href="{{ url_for('integration_admin.index') }}#funil">buscar o histórico dos negócios</a>.{% endif %}</p>
   {% else %}
-  <p class="muted">Nenhuma reunião marcada ou passada aos closers nos últimos {{ days }} dias.</p>
+  <p class="muted">Nenhuma reunião marcada ou passada aos closers {{ period_label }}.</p>
   {% endif %}
 </div>
 {% endif %}
@@ -217,7 +217,7 @@
     </div>
   </div>
   <div class="card">
-    <div class="card-head"><h3>Motivos de perda</h3><span class="muted">últimos {{ days }} dias</span></div>
+    <div class="card-head"><h3>Motivos de perda</h3><span class="muted">{{ period_label }}</span></div>
     {% if stats.reasons %}
     {% set top_reason = stats.reasons[0][1] %}
     <ul class="rank-list">
@@ -229,9 +229,9 @@
       </li>
       {% endfor %}
     </ul>
-    <p class="hint">{{ stats.won_90|num }} ganho(s) e {{ stats.lost_90|num }} perdido(s) nos últimos {{ days }} dias.</p>
+    <p class="hint">{{ stats.won_90|num }} ganho(s) e {{ stats.lost_90|num }} perdido(s) {{ period_label }}.</p>
     {% else %}
-    <p class="muted">Nenhum negócio perdido nos últimos {{ days }} dias.</p>
+    <p class="muted">Nenhum negócio perdido {{ period_label }}.</p>
     {% endif %}
   </div>
 </div>

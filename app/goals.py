@@ -742,27 +742,38 @@ def build_panel(month: date) -> Panel:
     )
 
 
-FUNNEL_PERIODS = (7, 30, 90, 180, 365)
-DEFAULT_FUNNEL_DAYS = 30  # padrão das telas (a taxa da meta de ligações continua em 90 dias)
+FUNNEL_PERIODS = ("mes", 7, 30, 90, 180, 365)
+# padrão: o mês da meta, para o funil bater com os números da meta (a taxa da meta de ligações continua em 90 dias)
+DEFAULT_FUNNEL_DAYS = "mes"
 
 
 @dataclass
 class FunnelTable:
-    days: int
+    days: object  # "mes" (o mês da meta) ou um número de dias até ontem
     start: date
     end: date
     rows: list  # (nome, Funnel) por SDR
     team: Funnel
     others: list
 
+    @property
+    def label(self) -> str:
+        if self.days == "mes":
+            return "no mês da meta"
+        return f"últimos {self.days} dias"
 
-def funnel_table(panel: "Panel", days: int = RATE_DAYS) -> FunnelTable:
-    """Funil por SDR num período (até ontem). 90 dias = o mesmo período da taxa da meta."""
+
+def funnel_table(panel: "Panel", days=RATE_DAYS) -> FunnelTable:
+    """Funil por SDR num período. "mes" = o mesmo período da meta (do dia 1 até hoje), para os números
+    baterem com os da meta; um número = os últimos N dias até ontem (90 = o período da taxa da meta)."""
     if days == RATE_DAYS:
         return FunnelTable(days, panel.rate_start, panel.rate_end, [(s.name, s.funnel) for s in panel.sdrs],
                            panel.team, panel.others)
-    end = panel.today - timedelta(days=1)
-    start = end - timedelta(days=days - 1)
+    if days == "mes":
+        start, end = panel.month, min(month_end(panel.month), panel.today)
+    else:
+        end = panel.today - timedelta(days=1)
+        start = end - timedelta(days=days - 1)
     calls = calls_by_owner(start, end)
     decisors = count_by_owner(credited_dates(panel.decisor_stage), start, end)
     meetings = count_by_owner(held_dates(), start, end)

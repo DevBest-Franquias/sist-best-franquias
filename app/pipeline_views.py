@@ -39,22 +39,30 @@ def require_login():
 @bp.route("")
 def index():
     pipeline = choose_pipeline(request.args.get("funil", type=int))
-    days = request.args.get("dias", type=int)
+    raw = request.args.get("dias", "")
+    days = int(raw) if raw.isdigit() else raw
     days = days if days in PERIODS else DEFAULT_PERIOD
-    stats = pipeline_stats(pipeline, days=days) if pipeline else None
+    today = today_br()
+    # "mes": do dia 1 até hoje (o período da meta)
+    since_month = (today - today.replace(day=1)).days
+    stats_days = since_month if days == "mes" else days
+    stats = pipeline_stats(pipeline, days=stats_days) if pipeline else None
     closer = closer_pipeline()
-    handoff = handoff_stats(pipeline, days) if pipeline and closer and closer.id == pipeline.id else None
+    handoff = (handoff_stats(pipeline, since_month + 1 if days == "mes" else days)
+               if pipeline and closer and closer.id == pipeline.id else None)
     presales_id = presales_pipeline_id()
     team = ("closers" if closer and pipeline and pipeline.id == closer.id
             else "sdrs" if pipeline and pipeline.id == presales_id else None)
     return render_template("pipeline.html", goal_kinds=GOAL_KINDS, pipeline=pipeline, stats=stats, options=pipelines_with_deals(),
                            team=team, presales_id=presales_id, closer=closer,
                            handoff=handoff, periods=PERIODS, days=days, prospect=_prospect_funnel(days) if stats else None,
+                           period_label="no mês" if days == "mes" else f"nos últimos {days} dias",
+                           default_period=DEFAULT_PERIOD,
                            editing=current_user.is_admin and request.args.get("editar") == "1",
                            month=today_br().replace(day=1))
 
 
-def _prospect_funnel(days: int):
+def _prospect_funnel(days):
     """Funil de prospecção do time (SDRs) no período: ligações, atendidas, agendadas e realizadas."""
     from .goals import build_panel, funnel_steps, funnel_table, held_source
 
