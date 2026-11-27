@@ -11,7 +11,16 @@ from .permissions import sdr_owner_id
 from sqlalchemy import func, or_, select
 
 from .call_metrics import call_stats, calls_query, owner_names
-from .models import CALL_RESULTS, PipedriveActivity, PipedrivePerson, PipedriveUser, db, sdr_users, utcnow
+from .models import (
+    CALL_RESULTS,
+    PipedriveActivity,
+    PipedrivePerson,
+    PipedriveUser,
+    db,
+    hidden_owner_ids,
+    sdr_users,
+    utcnow,
+)
 from .normalize import BRASILIA_OFFSET, format_phone
 from .pipedrive import to_brasilia, touch_prefix
 from .touches import touch_stats
@@ -60,15 +69,31 @@ def _filters():
     return period, start, end, owners
 
 
+def _scope(owners: list) -> list | None:
+    """De quem são as ligações nas telas: os escolhidos no filtro; sem escolha, só os SDRs (como em Metas),
+    a não ser que o filtro "Incluir closers e outros" esteja marcado."""
+    if owners:
+        return owners
+    if request.args.get("todos") == "1":
+        return None
+    hidden = hidden_owner_ids()
+    if not hidden:
+        return None  # ninguém marcado como closer/outro/desligado: são todos SDRs
+    # todo mundo que tem atividade, menos quem é closer, não prospecta ou está desligado (como em Metas)
+    owners = set(db.session.scalars(select(PipedriveActivity.owner_id).where(
+        PipedriveActivity.owner_id.isnot(None)).distinct())) - hidden
+    return sorted(owners) or [0]
+
+
 @bp.route("")
 def index():
     period, start, end, owners = _filters()
-    stats = call_stats(start, end, owners)
+    stats = call_stats(start, end, _scope(owners))
     sdr_options = _sdr_options(owners)
     has_data = db.session.query(PipedriveActivity.id).first() is not None
     return render_template("calls.html", stats=stats, period=period, periods=PERIODS, owners=owners,
                            sdr_options=sdr_options, has_data=has_data, start=start, end=end,
-                           touches=touch_stats(start, end, owners), touch_prefix=touch_prefix(),
+                           touches=touch_stats(start, end, _scope(owners)), touch_prefix=touch_prefix(),
                            today=(utcnow() + BRASILIA_OFFSET).date())
 
 
@@ -109,7 +134,7 @@ def history():
     result = request.args.get("resultado", "")
     search = request.args.get("q", "")
     page = max(request.args.get("pagina", 1, type=int), 1)
-    query = _history_query(start, end, owners, result, search)
+    query = _history_query(start, end, _scope(owners), result, search)
     total = db.session.scalar(select(func.count()).select_from(query.subquery()))
     rows = db.session.execute(query.limit(HISTORY_PAGE).offset((page - 1) * HISTORY_PAGE)).all()
     return render_template(
@@ -128,7 +153,7 @@ def export():
     writer = csv.writer(buffer, delimiter=";")
     writer.writerow(["Data", "Hora", "SDR", "Pessoa", "Telefone", "Título", "Resultado", "Motivo", "Duração (s)",
                      "ID atividade", "ID pessoa", "ID negócio"])
-    query = _history_query(start, end, owners, request.args.get("resultado", ""), request.args.get("q", ""))
+    query = _history_query(start, end, _scope(owners), request.args.get("resultado", ""), request.args.get("q", ""))
     for call, person in db.session.execute(query):
         local = to_brasilia(call.occurred_at)
         phones = person.phone_list if person else []
@@ -151,7 +176,7 @@ def whatsapp():
     from .message_metrics import message_stats
 
     period, start, end, owners = _filters()
-    return render_template("whatsapp.html", stats=message_stats(start, end, owners), period=period, periods=PERIODS,
+    return render_template("whatsapp.html", stats=message_stats(start, end, _scope(owners)), period=period, periods=PERIODS,
                            owners=owners, sdr_options=_sdr_options(owners), start=start, end=end,
                            today=(utcnow() + BRASILIA_OFFSET).date())
 
@@ -162,7 +187,7 @@ def daily():
     from .call_metrics import daily_activity
 
     period, start, end, owners = _filters()
-    rows = daily_activity(start, end, owners)
+    rows = daily_activity(start, end, _scope(owners))
     totals = {"calls": sum(r.calls for r in rows), "answered": sum(r.answered for r in rows),
               "talk": sum(r.talk_seconds for r in rows), "messages": sum(r.messages for r in rows),
               "meetings": sum(r.meetings for r in rows),
@@ -181,7 +206,7 @@ def daily_export():
     writer = csv.writer(buffer, delimiter=";")
     writer.writerow(["Data", "SDR", "Ligações", "Atendidas", "Tempo falado (s)", "WhatsApp", "Reuniões agendadas",
                      "Reuniões realizadas", "No-shows"])
-    for r in daily_activity(start, end, owners):
+    for r in daily_activity(start, end, _scope(owners)):
         writer.writerow([r.day.strftime("%d/%m/%Y"), r.name, r.calls, r.answered, r.talk_seconds, r.messages,
                          r.meetings, r.held, r.noshow])
     filename = f"atividade-por-dia-{start:%Y-%m-%d}-a-{end:%Y-%m-%d}.csv"
@@ -198,7 +223,7 @@ def whatsapp_export():
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";")
     writer.writerow(["Data", "Hora", "SDR", "Pessoa (id Pipedrive) ou telefone", "Origem"])
-    for message in sorted(messages(start, end, owners), key=lambda m: (m.day, m.when or datetime.min)):
+    for message in sorted(messages(start, end, _scope(owners)), key=lambda m: (m.day, m.when or datetime.min)):
         writer.writerow([message.day.strftime("%d/%m/%Y"), message.when.strftime("%H:%M") if message.when else "",
                          names.get(message.owner_id, ""), message.person or "",
                          "Registro manual na Fila" if message.manual else "Pipedrive"])

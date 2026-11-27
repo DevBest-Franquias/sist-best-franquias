@@ -357,3 +357,20 @@ def test_reason_prefix_removed(app):
     assert reason_label("Pelo seguinte motivo: Cancelada") == "Cancelada"
     rules = [CallTitleRule(contains="não atendida", result="nao_atendida", priority=10)]
     assert classify_title("Ligação não atendida. Pelo seguinte motivo: Cancelada", rules) == ("nao_atendida", "Cancelada")
+
+
+def test_calls_screen_shows_only_sdrs_by_default(app, client):
+    hook = app.test_client()
+    post(hook, v1_activity(960, subject="Ligação atendida", user_id=7))
+    post(hook, v1_activity(961, subject="Ligação atendida", user_id=99))
+    with app.app_context():
+        db.session.merge(PipedriveUser(id=7, name="Ana SDR"))
+        db.session.merge(PipedriveUser(id=99, name="Carla Closer", role="closer"))
+        db.session.commit()
+    period = "periodo=custom&de=2026-11-01&ate=2026-11-05"
+    page = client.get(f"/ligacoes?{period}").get_data(as_text=True)
+    assert "Ana SDR" in page and "Carla Closer" not in page and "Incluir closers e outros" in page
+    everyone = client.get(f"/ligacoes?{period}&todos=1").get_data(as_text=True)
+    assert "Carla Closer" in everyone
+    csv = client.get(f"/ligacoes/exportar.csv?{period}").get_data(as_text=True)
+    assert "Carla Closer" not in csv

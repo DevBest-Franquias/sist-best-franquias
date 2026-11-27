@@ -1,5 +1,5 @@
 {# Filtros de período e SDR das telas de ligação: painel flutuante que acompanha a rolagem #}
-{% set active_filters = (1 if period != '7' else 0) + (1 if owners and sdr_options else 0) + (1 if result else 0) + (1 if search else 0) %}
+{% set active_filters = (1 if period != '7' else 0) + (1 if owners and sdr_options else 0) + (1 if request.args.get('todos') == '1' else 0) + (1 if result else 0) + (1 if search else 0) %}
 {% from "_filter_dock.html" import filter_dock %}
 {% call filter_dock(active_filters) %}
 <form class="filters calls-filters" method="get" data-calls-filter>
@@ -18,9 +18,10 @@
     <input type="date" name="ate" value="{{ end.isoformat() }}" aria-label="Até" {{ 'disabled' if period != 'custom' }}>
   </span>
   {% if sdr_options %}
+  <label class="check include-others" title="Sem esta opção, as telas mostram só os SDRs, como em Metas"><input type="checkbox" name="todos" value="1" {{ 'checked' if request.args.get('todos') == '1' }}> Incluir closers e outros</label>
   <details class="multiselect">
     <summary class="multiselect-toggle">
-      <span>{% if owners %}{{ sdr_options|selectattr('id', 'in', owners)|map(attribute='name')|join(', ') }}{% else %}Todos os SDRs{% endif %}</span>
+      <span>{% if owners %}{{ sdr_options|selectattr('id', 'in', owners)|map(attribute='name')|join(', ') }}{% elif request.args.get('todos') == '1' %}Todos (com closers e outros){% else %}Todos os SDRs{% endif %}</span>
       {{ icon('chevron-right', 14) }}
     </summary>
     <div class="multiselect-menu">

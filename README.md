@@ -133,6 +133,7 @@ Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pyt
 
 ## Novidades (novembro de 2026)
 
+- **Ligações só com os SDRs:** Ligações, Histórico, WhatsApp, Por dia e as exportações mostram por padrão só os SDRs, como em Metas (ficam de fora quem está marcado como closer, não prospecta ou desligado em Usuários). "Incluir closers e outros" no painel de filtros mostra todo mundo.
 - **Switch SDRs | Closers (Metas e Pipeline):** fora do painel de filtros. Em Metas, o lado Closers mostra a meta de **vendas** (negócios ganhos no funil dos closers, pelo closer dono no momento do ganho): meta, vendas, valor vendido, conformidade, reuniões realizadas recebidas, conversão (vendas ÷ realizadas em 90 dias, misturada com o time) e quantas realizadas por dia a meta pede; as metas dos closers ficam no mesmo "Editar metas". No Pipeline, o switch alterna entre o funil de pré-vendas e o dos closers; outros funis ficam no painel de filtros. Closers = papel "Closer" em Usuários.
 - **Perdidos depois de agendar:** negócio com reunião agendada que é marcado como perdido no pré-vendas conta como perdido para o SDR que agendou e entra no comparecimento (realizadas ÷ realizadas + no-shows + perdidos) e no relatório de presença, com o motivo da perda.
 - **Motivos sem prefixo:** "Pelo seguinte motivo: Cancelada" vira "Cancelada"; "Atendida por menos de 1 min" é um motivo só.
