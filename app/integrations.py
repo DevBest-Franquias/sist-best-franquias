@@ -635,8 +635,9 @@ def check_sdr_today(owner_id):
     """Busca no Pipedrive as atividades do dia do usuário e traz o que faltar no espelho."""
     today = _chosen_day()
     try:
+        # a data final não entra na busca do Pipedrive: até o dia seguinte para trazer o dia escolhido
         body = _api_get("/activities", {"user_id": owner_id, "start_date": today.isoformat(),
-                                        "end_date": today.isoformat(), "limit": 500})
+                                        "end_date": (today + timedelta(days=1)).isoformat(), "limit": 500})
     except PipedriveAPIError as exc:
         flash(str(exc), "error")
         return redirect(url_for("integration_admin.index") + "#sdr-hoje")

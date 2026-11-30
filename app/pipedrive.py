@@ -1321,7 +1321,8 @@ def import_activities(start_date: date, end_date: date, start: int = 0, budget_s
     next_start = start
     while True:
         body = _api_get("/activities", {
-            "user_id": 0, "start_date": start_date.isoformat(), "end_date": end_date.isoformat(),
+            # no Pipedrive a data final não entra (de 30/11 até 30/11 devolve nada): pede até o dia seguinte
+            "user_id": 0, "start_date": start_date.isoformat(), "end_date": (end_date + timedelta(days=1)).isoformat(),
             "start": next_start, "limit": 500,
         })
         for data in body.get("data") or []:

@@ -56,7 +56,7 @@ def test_import_history_modes(app, client, monkeypatch):
 
     monkeypatch.setattr(pd, "_api_get", fake_get)
     client.post("/integracao/importar", data={"modo": "periodo", "de": "2026-10-20", "ate": "2026-10-01"})
-    assert seen[-1] == ("2026-10-01", "2026-10-20")
+    assert seen[-1] == ("2026-10-01", "2026-10-21")  # no Pipedrive a data final não entra
     response = client.post("/integracao/importar", data={"modo": "tudo"}, follow_redirects=True)
     assert seen[-1][0] == "2000-01-01" and "todo o histórico" in response.get_data(as_text=True)
     client.post("/integracao/importar", data={"modo": "dias", "days": "7"})
