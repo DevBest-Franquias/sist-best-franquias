@@ -23,6 +23,7 @@ from .models import (
     PipedriveUser,
     SalesGoal,
     db,
+    hidden_at,
     hidden_owner_ids,
     request_cache,
     utcnow,
@@ -221,8 +222,8 @@ def credited_dates(stage: PipedriveStage | None) -> dict[int, tuple[datetime, in
     if key in cache:
         return cache[key]
     reached = milestone_dates(stage)
-    hidden = hidden_owner_ids()
-    loose = {deal_id for deal_id, (_when, owner) in reached.items() if owner is None or owner in hidden}
+    # o papel que a pessoa tinha no dia do marco (quem virou closer depois mantém o que fez como SDR)
+    loose = {deal_id for deal_id, (when, owner) in reached.items() if hidden_at(owner, when)}
     result = dict(reached)
     if loose:
         person_of = dict(db.session.execute(select(PipedriveDeal.id, PipedriveDeal.person_id)
@@ -234,7 +235,7 @@ def credited_dates(stage: PipedriveStage | None) -> dict[int, tuple[datetime, in
                     select(PipedriveActivity.person_id, PipedriveActivity.owner_id, PipedriveActivity.occurred_at)
                     .where(PipedriveActivity.person_id.in_(list(people)), PipedriveActivity.channel == "ligacao",
                            PipedriveActivity.done.is_(True), PipedriveActivity.occurred_at.isnot(None))):
-                if owner and owner not in hidden:
+                if owner and not hidden_at(owner, occurred):
                     calls.setdefault(person, []).append((occurred, owner))
         for deal_id in loose:
             when = reached[deal_id][0]
@@ -270,8 +271,7 @@ def held_dates() -> dict:
                 .where(PipedriveActivity.channel == "reuniao", PipedriveActivity.done.is_(True),
                        PipedriveActivity.occurred_at.isnot(None))):
             items[-activity_id] = (when, owner, person)  # chave negativa: atividade, não negócio
-    hidden = hidden_owner_ids()
-    loose = {k for k, (_when, owner, _person) in items.items() if owner is None or owner in hidden}
+    loose = {k for k, (when, owner, _person) in items.items() if hidden_at(owner, when)}
     result = {k: (when, owner) for k, (when, owner, _person) in items.items()}
     people = {items[k][2] for k in loose if items[k][2]}
     if people:
@@ -281,14 +281,14 @@ def held_dates() -> dict:
                                                .where(PipedriveDeal.id.in_(list(sched) or [0]))).all())
         for deal_id, (when, owner) in sched.items():
             person = sched_people.get(deal_id)
-            if person in people and owner and owner not in hidden:
+            if person in people and owner and not hidden_at(owner, when):
                 scheduled.setdefault(person, []).append((when, owner))
         calls: dict[int, list] = {}
         for person, owner, occurred in db.session.execute(
                 select(PipedriveActivity.person_id, PipedriveActivity.owner_id, PipedriveActivity.occurred_at)
                 .where(PipedriveActivity.person_id.in_(list(people)), PipedriveActivity.channel == "ligacao",
                        PipedriveActivity.done.is_(True), PipedriveActivity.occurred_at.isnot(None))):
-            if owner and owner not in hidden:
+            if owner and not hidden_at(owner, occurred):
                 calls.setdefault(person, []).append((occurred, owner))
         for k in loose:
             when, _owner, person = items[k]
@@ -321,13 +321,12 @@ def noshow_dates() -> dict:
             if deal_id in alive and deal_id not in first:
                 first[deal_id] = (when, owner or alive[deal_id][0])
         scheduled = credited_dates(milestone_stage("reuniao"))
-        hidden = hidden_owner_ids()
         loose_people = {}
         for deal_id, (when, owner) in first.items():
             sdr = scheduled.get(deal_id, (None, None))[1]
-            if sdr and sdr not in hidden:
+            if sdr and not hidden_at(sdr, when):
                 result[deal_id] = (when, sdr)
-            elif owner and owner not in hidden:
+            elif owner and not hidden_at(owner, when):
                 result[deal_id] = (when, owner)
             else:
                 result[deal_id] = (when, owner)
@@ -340,7 +339,7 @@ def noshow_dates() -> dict:
                     .where(PipedriveActivity.person_id.in_(list(set(loose_people.values()))),
                            PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
                            PipedriveActivity.occurred_at.isnot(None))):
-                if owner and owner not in hidden:
+                if owner and not hidden_at(owner, occurred):
                     calls.setdefault(person, []).append((occurred, owner))
             for deal_id, person in loose_people.items():
                 when = result[deal_id][0]
@@ -419,6 +418,7 @@ def calls_by_owner(start: date, end: date) -> dict[int | None, list[int]]:
         select(PipedriveActivity.owner_id, func.count(),
                func.sum(db.case((PipedriveActivity.result == "atendida", 1), else_=0)))
         .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
+               PipedriveActivity.redial.is_(False),
                PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish)
         .group_by(PipedriveActivity.owner_id))
     return {owner: [int(total or 0), int(answered or 0)] for owner, total, answered in rows}
@@ -660,7 +660,8 @@ def build_panel(month: date) -> Panel:
 
     owners = set(goals) | {o for o in calls if o} | {o for o in month_meetings if o} | {o for o in month_calls if o}
     # Só SDRs: closer, quem não prospecta e desligados saem (desligado fica se teve meta ou reunião no mês)
-    hidden = hidden_owner_ids()
+    # quem não foi SDR em nenhum dia do mês (o papel de cada época vale para aquela época)
+    hidden = hidden_owner_ids(month, last_day)
     roles = dict(db.session.query(PipedriveUser.id, PipedriveUser.role).filter(PipedriveUser.id.in_(hidden or {0})))
     owners = {o for o in owners if o not in hidden
               or (roles.get(o) == "desligado" and (o in goals or month_meetings.get(o)))}
@@ -835,6 +836,20 @@ def funnel_steps(calls: int, answered: int, decisor: int, scheduled: int, held: 
     return steps
 
 
+def suggested_goals(month: date, owner_ids) -> tuple[dict, date | None]:
+    """Mês sem nenhuma meta para essas pessoas: as metas do último mês que teve, para o admin conferir e salvar
+    (as metas não passam sozinhas de um mês para o outro)."""
+    owner_ids = [o for o in owner_ids if o] or [0]
+    if SalesGoal.query.filter(SalesGoal.month == month, SalesGoal.owner_id.in_(owner_ids)).first():
+        return {}, None
+    last = db.session.scalar(select(func.max(SalesGoal.month)).where(SalesGoal.month < month,
+                                                                     SalesGoal.owner_id.in_(owner_ids)))
+    if last is None:
+        return {}, None
+    goals = SalesGoal.query.filter(SalesGoal.month == last, SalesGoal.owner_id.in_(owner_ids))
+    return {g.owner_id: g.meetings for g in goals}, last
+
+
 def goal_candidates() -> list[PipedriveUser]:
     """SDRs que podem receber meta: quem fez ligação nos últimos 90 dias, é dono de negócio ou já tem meta."""
     since = utcnow() - timedelta(days=RATE_DAYS)
@@ -953,6 +968,7 @@ def daily_view(panel: Panel) -> list[DayRow]:
     for owner, occurred, result in db.session.execute(
             select(PipedriveActivity.owner_id, PipedriveActivity.occurred_at, PipedriveActivity.result)
             .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
+                   PipedriveActivity.redial.is_(False),
                    PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish,
                    PipedriveActivity.owner_id.in_(list(owners) or [0]))):
         key = (owner, (occurred + BRASILIA_OFFSET).date())
@@ -1034,7 +1050,7 @@ def day_deals(panel: "Panel", day: date, only_owner: int | None = None) -> list[
     begin, finish = brasilia_day_range_utc(day, day)
     sdr_ids = {s.owner_id for s in panel.sdrs}
     names = {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
-    hidden = hidden_owner_ids()
+    hidden = hidden_owner_ids(day, day)
     scheduled = credited_dates(panel.meeting_stage)
     held = held_dates()
     picked: list[tuple[str, object, datetime, int | None]] = []

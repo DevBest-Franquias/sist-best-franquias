@@ -17,6 +17,7 @@ from .goals import (
     daily_view,
     goal_candidates,
     holiday_name,
+    suggested_goals,
     holidays,
     month_end,
     month_start,
@@ -102,10 +103,14 @@ def index():
         from .closers import build_closers_panel
 
         closers = build_closers_panel(month)
+        suggested, suggested_from = suggested_goals(closers.month, [r.owner_id for r in closers.rows]) \
+            if current_user.is_admin and (closers.is_current or closers.is_future) else ({}, None)
         return render_template(
             "goals_closers.html", panel=closers, month_label=month_label(closers.month),
             prev_month=_shift(closers.month, -1), next_month=_shift(closers.month, 1),
-            editing=current_user.is_admin and request.args.get("editar") == "1")
+            editing=current_user.is_admin and request.args.get("editar") == "1",
+            suggested=suggested, suggested_from=suggested_from,
+            suggested_label=month_label(suggested_from) if suggested_from else None)
     panel = _only_own(build_panel(month))
     own = sdr_owner_id()
     raw_days = request.args.get("funil_dias", "")
@@ -116,13 +121,19 @@ def index():
         funnel.others = []  # SDR vê só o próprio funil
     t = funnel.team
     steps = funnel_steps(t.calls, t.answered, t.decisor, t.scheduled, t.meetings)
+    candidates = goal_candidates() if current_user.is_admin else []
+    suggested, suggested_from = ({}, None)
+    if current_user.is_admin and panel.month >= month_start(today_br()):
+        suggested, suggested_from = suggested_goals(panel.month, [u.id for u in candidates])
     return render_template(
         "goals.html", panel=panel, funnel=funnel, funnel_steps=steps, funnel_periods=FUNNEL_PERIODS,
         default_funnel_days=DEFAULT_FUNNEL_DAYS, held_source=held_source(),
         noshow_stage=milestone_stage("noshow"),
         noshow_list=period_deals(funnel.start, funnel.end, "ausencias", own), month_label=month_label(panel.month),
         prev_month=_shift(panel.month, -1), next_month=_shift(panel.month, 1),
-        candidates=goal_candidates() if current_user.is_admin else [],
+        candidates=candidates,
+        suggested=suggested, suggested_from=suggested_from,
+        suggested_label=month_label(suggested_from) if suggested_from else None,
         editing=current_user.is_admin and request.args.get("editar") == "1",
         all_holidays=sorted(holidays()) if current_user.is_admin else [],
         mix=channel_mix() if own is None else None,

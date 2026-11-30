@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
@@ -243,12 +243,121 @@ class PipedriveUser(db.Model):
         return self.role not in HIDDEN_ROLES
 
 
-def hidden_owner_ids() -> set[int]:
-    """Usuários do Pipedrive que não são SDR (closer, não prospecta, desligado)."""
+class PipedriveRoleChange(db.Model):
+    """Histórico de papéis: desde quando cada pessoa do Pipedrive tem cada papel. Sem histórico, vale o papel
+    atual para todas as datas. Ao trocar o papel pela primeira vez, o papel anterior fica valendo até a véspera."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    pd_user_id = db.Column(db.Integer, nullable=False, index=True)
+    role = db.Column(db.String(12))  # PD_ROLES; vazio = SDR (não definido)
+    since = db.Column(db.Date, nullable=False)  # dia (Brasília) a partir do qual vale
+    changed_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    changed_by_id = db.Column(db.Integer)
+
+
+ROLE_HISTORY_START = date(2000, 1, 1)  # papel de antes da primeira troca registrada
+
+
+def role_timeline() -> dict[int, list]:
+    """{pessoa: [(desde, papel), ...]} em ordem (calculado uma vez por requisição)."""
     cache = request_cache("roles")
-    if "hidden" not in cache:
-        cache["hidden"] = {i for (i,) in db.session.query(PipedriveUser.id).filter(PipedriveUser.role.in_(HIDDEN_ROLES))}
-    return cache["hidden"]
+    if "timeline" not in cache:
+        timeline: dict[int, list] = {}
+        for user_id, since, role in db.session.query(PipedriveRoleChange.pd_user_id, PipedriveRoleChange.since,
+                                                     PipedriveRoleChange.role).order_by(PipedriveRoleChange.since,
+                                                                                        PipedriveRoleChange.id):
+            timeline.setdefault(user_id, []).append((since, role))
+        cache["timeline"] = timeline
+    return cache["timeline"]
+
+
+def _current_roles() -> dict[int, str | None]:
+    cache = request_cache("roles")
+    if "current" not in cache:
+        cache["current"] = dict(db.session.query(PipedriveUser.id, PipedriveUser.role))
+    return cache["current"]
+
+
+def role_on(user_id: int | None, day: date) -> str | None:
+    """Papel da pessoa num dia (horário de Brasília)."""
+    changes = role_timeline().get(user_id)
+    if not changes:
+        return _current_roles().get(user_id)
+    role = changes[0][1]
+    for since, changed in changes:
+        if since > day:
+            break
+        role = changed
+    return role
+
+
+def hidden_owner_ids(start: date | None = None, end: date | None = None) -> set[int]:
+    """Usuários do Pipedrive que não são SDR (closer, não prospecta, desligado).
+
+    Sem datas: pelo papel atual. Com um período: quem não foi SDR em nenhum dia dele (o papel de cada
+    época vale para os números daquela época; quem virou closer no meio do mês ainda conta naquele mês)."""
+    cache = request_cache("roles")
+    key = ("hidden", start, end)
+    if key in cache:
+        return cache[key]
+    if start is None:
+        result = {i for i, role in _current_roles().items() if role in HIDDEN_ROLES}
+    else:
+        end = end or start
+        timeline = role_timeline()
+        result = set()
+        for user_id in set(_current_roles()) | set(timeline):
+            roles = [role_on(user_id, start)] + [r for since, r in timeline.get(user_id, []) if start < since <= end]
+            if all(r in HIDDEN_ROLES for r in roles):
+                result.add(user_id)
+    cache[key] = result
+    return result
+
+
+def hidden_at(owner_id: int | None, when: datetime | None) -> bool:
+    """A pessoa não era SDR naquele momento (UTC)? Sem dono conta como não SDR."""
+    if not owner_id:
+        return True
+    if when is None:
+        return owner_id in hidden_owner_ids()
+    return role_on(owner_id, (when - timedelta(hours=3)).date()) in HIDDEN_ROLES
+
+
+def record_role_change(user: "PipedriveUser", role: str | None, since: date | None,
+                       changed_by_id: int | None = None) -> None:
+    """Troca o papel a partir de um dia, guardando o histórico. Sem dia: o papel vale para todo o histórico
+    (correção de cadastro, como marcar quem sempre foi closer)."""
+    history = PipedriveRoleChange.query.filter_by(pd_user_id=user.id)
+    if since is None:
+        history.delete()
+        user.role = role
+        clear_request_cache("roles")
+        return
+    if not history.first():
+        # primeira troca: o papel de até agora vale para todo o passado
+        db.session.add(PipedriveRoleChange(pd_user_id=user.id, role=user.role, since=ROLE_HISTORY_START,
+                                           changed_by_id=changed_by_id))
+    # a troca nova substitui o que estava marcado a partir do mesmo dia
+    history.filter(PipedriveRoleChange.since >= max(since, ROLE_HISTORY_START + timedelta(days=1))).delete()
+    db.session.add(PipedriveRoleChange(pd_user_id=user.id, role=role, since=since, changed_by_id=changed_by_id))
+    user.role = role
+    clear_request_cache("roles")
+
+
+def role_history_label(user_id: int) -> str | None:
+    """"SDR até 14/11/2026 · Closer desde 15/11/2026" (só quem já trocou de papel)."""
+    changes = role_timeline().get(user_id) or []
+    if len(changes) < 2:
+        return None
+    parts = []
+    for index, (since, role) in enumerate(changes):
+        label = PD_ROLES.get(role, "SDR")
+        following = changes[index + 1][0] if index + 1 < len(changes) else None
+        if since == ROLE_HISTORY_START:
+            parts.append(f"{label} até {following - timedelta(days=1):%d/%m/%Y}" if following else label)
+        else:
+            parts.append(f"{label} desde {since:%d/%m/%Y}")
+    return " · ".join(parts)
 
 
 def sdr_users() -> list:
@@ -312,6 +421,9 @@ class PipedriveActivity(db.Model):
     channel = db.Column(db.String(20), index=True)  # canal resolvido pelo tipo/título
     result = db.Column(db.String(20), index=True)  # CALL_RESULTS (só para ligações)
     reason = db.Column(db.String(200))  # motivo de não atendimento lido do título
+    # Tentativa não atendida seguida, em até 2 min, de outra ligação do mesmo SDR para a mesma pessoa
+    # (rediscagem): as duas viram uma tentativa só, e esta não conta nas ligações
+    redial = db.Column(db.Boolean, nullable=False, default=False)
     synced_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
 

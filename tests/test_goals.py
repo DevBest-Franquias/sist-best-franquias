@@ -599,3 +599,25 @@ def test_funnel_matches_goal_by_default(app, client, scenario):
     page = client.get("/metas?mes=2026-11").get_data(as_text=True)
     assert "Funil do time · no mês da meta" in page and "Período diferente do mês da meta" not in page
     assert "Período diferente do mês da meta" in client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
+
+
+def test_new_month_suggests_last_month_goals(app, client):
+    """Na virada do mês as metas não passam sozinhas: o formulário vem com as do mês anterior."""
+    from app.goals import month_start, suggested_goals, today_br
+    from app.models import PipedriveUser, SalesGoal
+    this_month = month_start(today_br())
+    last_month = month_start(this_month - timedelta(days=1))
+    with app.app_context():
+        db.session.add(PipedriveUser(id=7, name="Ana SDR"))
+        db.session.add(SalesGoal(owner_id=7, month=last_month, meetings=12))
+        db.session.commit()
+        assert suggested_goals(this_month, [7]) == ({7: 12}, last_month)
+    page = client.get("/metas").get_data(as_text=True)
+    assert "Ainda não há metas de" in page
+    edit = client.get(f"/metas?mes={this_month:%Y-%m}&editar=1").get_data(as_text=True)
+    assert 'name="meta_7"' in edit and 'value="12"' in edit and "Valores sugeridos" in edit
+    with app.app_context():
+        assert SalesGoal.query.filter_by(month=this_month).count() == 0  # nada gravado sem salvar
+        db.session.add(SalesGoal(owner_id=7, month=this_month, meetings=15))
+        db.session.commit()
+        assert suggested_goals(this_month, [7]) == ({}, None)

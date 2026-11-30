@@ -207,16 +207,18 @@
     <tbody>
       {% for p in pd_users %}
       <tr class="{{ 'is-inactive' if p.role == 'desligado' }}">
-        <td class="strong">{{ p.name or ('Usuário ' ~ p.id) }}</td>
+        <td class="strong">{{ p.name or ('Usuário ' ~ p.id) }}{% if role_history.get(p.id) %}<div class="muted small">{{ role_history[p.id] }}</div>{% endif %}</td>
         <td class="muted">{{ p.email or '—' }}</td>
         <td>{{ linked.get(p.id, '—') }}</td>
         <td>
-          <form method="post" action="{{ url_for('users.set_pd_role', pd_id=p.id) }}" class="inline-fix">
+          <form method="post" action="{{ url_for('users.set_pd_role', pd_id=p.id) }}" class="inline-fix role-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <select name="papel" onchange="this.form.submit()" aria-label="Papel de {{ p.name }}">
+            <select name="papel" aria-label="Papel de {{ p.name }}">
               <option value="" {{ 'selected' if not p.role }}>Não definido (conta como SDR)</option>
               {% for key, label in pd_roles.items() %}<option value="{{ key }}" {{ 'selected' if p.role == key }}>{{ label }}</option>{% endfor %}
             </select>
+            <label class="role-since" title="Vazio: o papel vale para todo o histórico (correção de cadastro). Com uma data: a troca vale a partir dela e os números de antes continuam com o papel anterior.">desde <input type="date" name="desde" max="{{ today.isoformat() }}" aria-label="Papel vale desde (vazio = sempre)"></label>
+            <button class="btn btn-ghost btn-sm" type="submit">Salvar</button>
           </form>
         </td>
       </tr>
@@ -224,7 +226,7 @@
     </tbody>
   </table>
   </div>
-  <p class="hint">Closer, "não prospecta" e desligado saem das listas de SDR (metas, Hoje por SDR, filtros, envio de leads e alertas de ritmo). Os números antigos continuam no histórico. Para tirar o acesso de alguém ao sistema, use "Desativar" na tabela de cima.</p>
+  <p class="hint">Closer, "não prospecta" e desligado saem das listas de SDR (metas, Hoje por SDR, filtros, envio de leads e alertas de ritmo). Para uma troca de função, preencha "desde": antes dessa data os números seguem o papel que a pessoa tinha, e quem virou closer no meio do mês ainda aparece como SDR naquele mês. Com "desde" vazio, o papel vale para todo o histórico (correção de cadastro). Para tirar o acesso de alguém ao sistema, use "Desativar" na tabela de cima.</p>
 </div>
 {% endif %}
 {% endblock %}

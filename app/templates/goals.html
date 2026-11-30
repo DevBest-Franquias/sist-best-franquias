@@ -22,6 +22,10 @@
   </div>
 </div>
 
+{% if suggested_from and not editing and not panel.goal_total %}
+<p class="alert alert-info">{{ icon('target', 16) }}<span>Ainda não há metas de {{ month_label }}: sem elas, o ritmo, a conta reversa e a meta do dia na Fila ficam em branco. <a href="{{ url_for('goals.index', mes=panel.month.strftime('%Y-%m'), editar=1) }}">Cadastrar metas</a> (o formulário já vem com as de {{ suggested_label }}).</span></p>
+{% endif %}
+
 {% if sdr_owner_id() is none %}
 {% with team='sdrs', sdrs_url=url_for('goals.index', mes=panel.month.strftime('%Y-%m')), closers_url=url_for('goals.index', mes=panel.month.strftime('%Y-%m'), equipe='closers') %}{% include "_team_switch.html" %}{% endwith %}
 {% endif %}
@@ -62,6 +66,7 @@
   <input type="hidden" name="mes" value="{{ panel.month.strftime('%Y-%m') }}">
   <div class="card-head"><h3>Metas de {{ month_label }}</h3></div>
   {% if candidates %}
+  {% if suggested_from %}<p class="alert alert-info">{{ icon('help-circle', 16) }}<span>Valores sugeridos a partir das metas de {{ suggested_label }}. Confira e clique em Salvar metas: nada fica gravado antes disso.</span></p>{% endif %}
   <div class="table-wrap">
   <table class="table compact goals-edit">
     <thead><tr><th>SDR</th><th class="num">Reuniões no mês</th></tr></thead>
@@ -71,7 +76,7 @@
       <tr>
         <td class="strong">{{ user.name or ('Usuário ' ~ user.id) }}</td>
         <td class="num"><input type="number" name="meta_{{ user.id }}" min="0" max="10000" inputmode="numeric"
-          value="{{ plan.goal if plan and plan.goal is not none else '' }}" placeholder="Sem meta" aria-label="Meta de {{ user.name }}"></td>
+          value="{{ plan.goal if plan and plan.goal is not none else suggested.get(user.id, '') }}" placeholder="Sem meta" aria-label="Meta de {{ user.name }}"></td>
       </tr>
       {% endfor %}
     </tbody>

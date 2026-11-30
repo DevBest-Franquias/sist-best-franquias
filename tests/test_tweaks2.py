@@ -245,18 +245,27 @@ def test_unclassified_breakdown_and_tabs(app, client):
 
 def test_answered_by_duration(app, client):
     hook = app.test_client()
-    post(hook, v1_activity(801, subject="Ligação não atendida - Ocupado", duration="00:01"))  # 1 min
-    post(hook, v1_activity(802, subject="Ligação não atendida - Ocupado", duration=""))
+    # motivo explícito no título vale mais que a duração (caixa postal longa não é conversa)
+    post(hook, v1_activity(801, subject="Ligação não atendida - Ocupado", duration="00:01"))
+    post(hook, v1_activity(802, subject="Ligação não atendida - Caixa postal", note="Duração: 00:01:15"))
+    # sem motivo no título: a duração com segundos decide
+    post(hook, v1_activity(803, subject="Ligação não atendida", note="Duração: 00:01:30"))
+    # campo do Pipedrive em minutos inteiros: "00:01" pode ser poucos segundos arredondados, não promove
+    post(hook, v1_activity(804, subject="Ligação não atendida", duration="00:01"))
+    post(hook, v1_activity(805, subject="Ligação não atendida", duration="00:03"))
     with app.app_context():
-        assert db.session.get(PipedriveActivity, 801).result == "atendida"
-        assert db.session.get(PipedriveActivity, 802).result == "nao_atendida"
-    client.post("/integracao/atendida", data={"segundos": "0"})
+        get = lambda i: db.session.get(PipedriveActivity, i)  # noqa: E731
+        assert (get(801).result, get(801).reason) == ("nao_atendida", "Ocupado")
+        assert (get(802).result, get(802).reason) == ("nao_atendida", "Caixa postal")
+        assert get(803).result == "atendida"
+        assert get(804).result == "nao_atendida"
+        assert get(805).result == "atendida"
+    client.post("/integracao/atendida", data={"segundos": "0"})  # desligado: vale só o título
     with app.app_context():
-        assert db.session.get(PipedriveActivity, 801).result == "nao_atendida"
-        assert db.session.get(PipedriveActivity, 801).reason == "Ocupado"
+        assert db.session.get(PipedriveActivity, 803).result == "nao_atendida"
     client.post("/integracao/atendida", data={"segundos": "60"})
     with app.app_context():
-        assert db.session.get(PipedriveActivity, 801).result == "atendida"
+        assert db.session.get(PipedriveActivity, 803).result == "atendida"
     assert "Conta como atendida a partir de" in client.get("/integracao").get_data(as_text=True)
 
 

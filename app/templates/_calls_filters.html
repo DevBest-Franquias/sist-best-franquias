@@ -5,7 +5,7 @@
 <form class="filters calls-filters" method="get" data-calls-filter>
   <div class="channel-picker period-picker">
     {% for key, label in periods %}
-    <label class="channel-option"><input type="radio" name="periodo" value="{{ key }}" {{ 'checked' if period == key }}><span>{{ label }}</span></label>
+    <label class="channel-option" title="{{ label }}"><input type="radio" name="periodo" value="{{ key }}" {{ 'checked' if period == key }}><span>{{ label.replace('Últimos ', '') }}</span></label>
     {% endfor %}
     <label class="channel-option"><input type="radio" name="periodo" value="dia" {{ 'checked' if period == 'dia' }}><span>Um dia</span></label>
     <label class="channel-option"><input type="radio" name="periodo" value="custom" {{ 'checked' if period == 'custom' }}><span>Período</span></label>

@@ -130,6 +130,7 @@ def progress():
     pd_user = pd_user_of(current_user)
     begin, finish = brasilia_day_range_utc(today_br(), today_br())
     query = PipedriveActivity.query.filter(PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
+                                           PipedriveActivity.redial.is_(False),
                                            PipedriveActivity.occurred_at >= begin,
                                            PipedriveActivity.occurred_at < finish)
     if pd_user:

@@ -226,6 +226,11 @@ def _occurred_at(data: dict) -> datetime | None:
     if due_date and due_time:
         parsed = parse_datetime(f"{due_date} {str(due_time)[:8]}")
         if parsed:
+            # Tarefa concluída em outro dia (atrasada ou adiantada): vale o dia em que foi feita, não o
+            # agendado. Assim concluir tarefas antigas não muda dias e meses que já passaram.
+            done_at = parse_datetime(data.get("marked_as_done_time")) if _bool(data.get("done")) else None
+            if done_at and to_brasilia(done_at).date() != to_brasilia(parsed).date():
+                return done_at
             return parsed
     for key in ("marked_as_done_time", "add_time"):
         parsed = parse_datetime(data.get(key))
@@ -402,6 +407,10 @@ def classify_title(subject: str, rules, person_name: str | None = None) -> tuple
             tail = subject[positions[end]:] if end < len(positions) else ""
             tail = clean_reason(tail.strip(" -–—:|,.()[]").strip())
             reason = (tail[:1].upper() + tail[1:])[:200] if tail else None
+            if not reason and "atendida" not in needle:
+                # regra específica ("caixa postal", "fora de serviço") sem texto depois: a própria regra é o motivo
+                label = rule.contains.strip()
+                reason = (label[:1].upper() + label[1:].lower())[:200]
         return result, reason
     return None, None
 
@@ -507,11 +516,18 @@ def resolve(activity: PipedriveActivity, rules=None, prefix: str | None = None, 
         activity.reason = reason
         limit = answered_seconds() if threshold is None else threshold
         seconds = activity.duration_seconds
+        from_note = (activity.duration_raw or "").startswith("nota:")
         # "00:00" no campo do Pipedrive costuma ser "não preenchido": só vale zero quando veio da nota
-        known = seconds is not None and (seconds > 0 or (activity.duration_raw or "").startswith("nota:"))
+        known = seconds is not None and (seconds > 0 or from_note)
+        # A nota (e o campo lido como MM:SS) traz os segundos. O campo em HH:MM vem em minutos inteiros,
+        # possivelmente arredondados para cima: "00:01" pode ser 5 segundos. Só promove com folga de 1 min.
+        precise = from_note or duration_format() == "mmss"
+        enough = known and seconds >= (limit if precise else limit + 59)
         if limit and known:
-            if seconds >= limit and activity.result != "atendida":
-                # falou com alguém: a telefonia só marca atendida a partir de 2 min, mas conversa curta é real
+            if enough and activity.result != "atendida" and not activity.reason:
+                # Falou com alguém e o título não diz o contrário ("Ligação não atendida" sem motivo, ou título
+                # desconhecido). Motivo explícito (caixa postal, ocupado, cancelada…) vale mais que a duração:
+                # caixa postal longa não é conversa.
                 activity.result, activity.reason = "atendida", None
             elif seconds < limit and activity.result == "atendida":
                 # "atendida" de poucos segundos (caixa postal, desligou na cara): não é conversa
@@ -541,7 +557,91 @@ def reclassify_all(subjects=None) -> int:
             changed += 1
             if activity.channel != before[0]:
                 sync_base_activity(activity)
+            if subjects is not None:
+                mark_redials(activity.owner_id, activity.person_id, activity.occurred_at)
+    if subjects is None:
+        changed += mark_redials_range()
     db.session.commit()
+    return changed
+
+
+# -------------------------------------------------------------- rediscagem
+
+REDIAL_WINDOW = timedelta(minutes=2)
+
+
+def _flag_redials(calls: list, only=None) -> list:
+    """Recebe as ligações de um SDR para uma pessoa, em ordem, e marca as rediscagens: tentativa não
+    atendida seguida de outra ligação em até 2 min. Devolve as que mudaram."""
+    changed = []
+    for index, call in enumerate(calls):
+        if only is not None and not only(call):
+            continue
+        following = calls[index + 1] if index + 1 < len(calls) else None
+        flag = bool(following and call.result != "atendida"
+                    and following.occurred_at - call.occurred_at <= REDIAL_WINDOW)
+        if bool(call.redial) != flag:
+            call.redial = flag
+            changed.append(call)
+    return changed
+
+
+def _calls_of(owner_id: int, person_id: int):
+    return PipedriveActivity.query.filter(
+        PipedriveActivity.owner_id == owner_id, PipedriveActivity.person_id == person_id,
+        PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
+        PipedriveActivity.occurred_at.isnot(None))
+
+
+def mark_redials(owner_id: int | None, person_id: int | None, around: datetime | None) -> None:
+    """Refaz a marcação de rediscagem das ligações do SDR para a pessoa perto de um horário
+    (chamado a cada atividade recebida: a ligação seguinte pode chegar antes ou depois)."""
+    if not (owner_id and person_id and around):
+        return
+    margin = timedelta(hours=1)
+    calls = (_calls_of(owner_id, person_id)
+             .filter(PipedriveActivity.occurred_at >= around - margin, PipedriveActivity.occurred_at <= around + margin)
+             .order_by(PipedriveActivity.occurred_at, PipedriveActivity.id).all())
+    for call in _flag_redials(calls, lambda c: abs(c.occurred_at - around) <= timedelta(minutes=10)):
+        sync_base_activity(call)
+
+
+def mark_redials_range(begin: datetime | None = None, finish: datetime | None = None) -> int:
+    """Refaz a marcação de rediscagem de todas as ligações (ou das do intervalo, em UTC)."""
+    changed = 0
+    # o que deixou de ser ligação concluída não é rediscagem
+    stale = PipedriveActivity.query.filter(PipedriveActivity.redial.is_(True), db.or_(
+        PipedriveActivity.channel.is_(None), PipedriveActivity.channel != "ligacao",
+        PipedriveActivity.done.is_(False), PipedriveActivity.person_id.is_(None),
+        PipedriveActivity.owner_id.is_(None), PipedriveActivity.occurred_at.is_(None)))
+    for activity in stale:
+        activity.redial = False
+        changed += 1
+    query = select(PipedriveActivity).where(
+        PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
+        PipedriveActivity.owner_id.isnot(None), PipedriveActivity.person_id.isnot(None),
+        PipedriveActivity.occurred_at.isnot(None))
+    if begin is not None:
+        query = query.where(PipedriveActivity.occurred_at >= begin - REDIAL_WINDOW)
+    if finish is not None:
+        query = query.where(PipedriveActivity.occurred_at < finish + REDIAL_WINDOW)
+    query = query.order_by(PipedriveActivity.owner_id, PipedriveActivity.person_id,
+                           PipedriveActivity.occurred_at, PipedriveActivity.id)
+
+    def inside(call) -> bool:
+        return (begin is None or call.occurred_at >= begin) and (finish is None or call.occurred_at < finish)
+
+    group, key = [], None
+    for call in db.session.scalars(query):
+        if (call.owner_id, call.person_id) != key:
+            for item in _flag_redials(group, inside):
+                sync_base_activity(item)
+                changed += 1
+            group, key = [], (call.owner_id, call.person_id)
+        group.append(call)
+    for item in _flag_redials(group, inside):
+        sync_base_activity(item)
+        changed += 1
     return changed
 
 
@@ -604,7 +704,7 @@ def upsert_person(data: dict) -> PipedrivePerson | None:
     return person
 
 
-def upsert_activity(data: dict, rules=None) -> PipedriveActivity | None:
+def upsert_activity(data: dict, rules=None, redials: bool = True) -> PipedriveActivity | None:
     activity_id = _int(data.get("id"))
     if not activity_id:
         return None
@@ -637,8 +737,12 @@ def upsert_activity(data: dict, rules=None) -> PipedriveActivity | None:
         if type_name and activity_type.name == activity_type.key:
             activity_type.name = str(type_name)[:120]
     resolve(activity, rules)
+    if activity.redial and not (activity.channel == "ligacao" and activity.done):
+        activity.redial = False
     db.session.add(activity)
     db.session.flush()
+    if redials:  # na importação em lote, a marcação é feita uma vez no fim (mark_redials_range)
+        mark_redials(activity.owner_id, activity.person_id, activity.occurred_at)
     sync_base_activity(activity)
     return activity
 
@@ -649,7 +753,10 @@ def delete_activity(activity_id: int | None) -> None:
     Activity.query.filter_by(pd_activity_id=activity_id).delete()
     activity = db.session.get(PipedriveActivity, activity_id)
     if activity:
+        neighbors = (activity.owner_id, activity.person_id, activity.occurred_at)
         db.session.delete(activity)
+        db.session.flush()
+        mark_redials(*neighbors)  # a ligação anterior pode ter deixado de ser rediscagem
 
 
 # ------------------------------------------------------------------ negócios
@@ -1000,7 +1107,8 @@ def _pipedrive_upload(channel: str) -> ActivityUpload:
 def sync_base_activity(activity: PipedriveActivity) -> None:
     """Mantém a cópia da atividade na tabela das bases (cruzada pelo telefone/e-mail)."""
     Activity.query.filter_by(pd_activity_id=activity.id).delete()
-    if not activity.done or activity.channel not in CHANNELS or not activity.person_id or not activity.occurred_at:
+    if (not activity.done or activity.channel not in CHANNELS or not activity.person_id or not activity.occurred_at
+            or activity.redial):
         return
     person = db.session.get(PipedrivePerson, activity.person_id)
     if person is None:
@@ -1203,15 +1311,18 @@ def import_activities(start_date: date, end_date: date, start: int = 0, budget_s
             "start": next_start, "limit": 500,
         })
         for data in body.get("data") or []:
-            upsert_activity(data, rules)
+            upsert_activity(data, rules, redials=False)
             imported += 1
         db.session.commit()
         pagination = (body.get("additional_data") or {}).get("pagination") or {}
-        if not pagination.get("more_items_in_collection"):
-            return {"imported": imported, "next_start": None}
+        more = pagination.get("more_items_in_collection")
         next_start = pagination.get("next_start") or next_start + 500
-        if time.monotonic() > deadline:
-            return {"imported": imported, "next_start": next_start}
+        if not more or time.monotonic() > deadline:
+            # as atividades vêm por data agendada; a ligação pode cair um dia antes ou depois no horário real
+            begin, finish = brasilia_day_range_utc(start_date - timedelta(days=1), end_date + timedelta(days=1))
+            mark_redials_range(begin, finish)
+            db.session.commit()
+            return {"imported": imported, "next_start": next_start if more else None}
 
 
 def fetch_missing_persons(limit: int = 150, budget_seconds: float = 40) -> dict:

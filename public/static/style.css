@@ -876,6 +876,10 @@ td .tier { cursor: help; }
 .help-pop-body .steps { margin-bottom: 0; }
 .inline-fix { margin: 0; }
 .inline-fix select { height: var(--control-h-s); padding-top: 0; padding-bottom: 0; font-size: var(--fs-body-s); }
+.role-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.role-since { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--fs-body-s); color: var(--text-muted); font-weight: var(--weight-regular); }
+.role-form .role-since input[type=date] { display: inline-block; width: auto; margin: 0; height: var(--control-h-s); padding-top: 0; padding-bottom: 0; font-size: var(--fs-body-s); }
+.muted.small { font-size: var(--fs-caption); font-weight: var(--weight-regular); }
 .import-form [hidden] { display: none; }
 
 /* Selo de atualização do Pipedrive */
@@ -1188,13 +1192,18 @@ details.card > summary { cursor: pointer; }
 .filter-dock .multiselect, .filter-dock .multiselect-toggle { width: 100%; }
 .filter-dock .multiselect-menu { position: static; width: 100%; box-shadow: none; margin-top: 6px; }
 .filter-dock .reset-filters { align-self: flex-start; }
+/* No painel, os campos ficam em coluna: a base flexível de 220px da busca virava altura (lupa lá embaixo) */
+.filter-dock .search-field, .filter-dock .calls-search { flex: none; min-width: 0; }
+.filter-dock .check { margin: 0; }
+.filter-dock .period-picker .channel-option span { justify-content: center; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; padding: 0 var(--space-2); }
 .filter-dock [hidden] { display: none !important; }
 .filter-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--space-4); }
 .filter-group:last-child { margin-bottom: 0; }
 .filter-group > .filter-label { font-size: var(--fs-caption); font-weight: var(--weight-semibold); color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
 .filter-dock .segmented-links, .filter-dock .view-toggle { margin: 0; }
-.filter-dock .segmented-links { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 14px; }
-.filter-dock .segmented-links a { text-align: center; padding: 6px 4px; }
+.filter-dock .segmented-links { display: grid; grid-template-columns: repeat(2, 1fr); border-radius: 14px; }
+.filter-dock .segmented-links a { text-align: center; padding: 6px 4px; white-space: nowrap; }
 .filter-dock .month-nav, .filter-dock .day-nav { justify-content: space-between; width: 100%; }
 .filter-dock .day-nav input[type=date] { flex: 1; min-width: 0; }
 .filter-dock .pipeline-picker { display: flex; flex-direction: column; gap: 4px; margin: 0; }

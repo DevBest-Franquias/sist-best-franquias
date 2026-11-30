@@ -235,7 +235,7 @@ def test_import_history_and_phones_via_api(app, client, monkeypatch):
     import app.pipedrive as pd
     monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "token-falso")
     pages = {
-        0: {"data": [v1_activity(301)["current"], v1_activity(302, subject="Ligação atendida")["current"]],
+        0: {"data": [v1_activity(301)["current"], v1_activity(302, subject="Ligação atendida", due_time="15:00")["current"]],
             "additional_data": {"pagination": {"more_items_in_collection": True, "next_start": 2}}},
         2: {"data": [v1_activity(303, person_id=777)["current"]],
             "additional_data": {"pagination": {"more_items_in_collection": False}}},

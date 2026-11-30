@@ -35,6 +35,8 @@ class SdrRow:
     days: set = field(default_factory=set)
     last_call: object = None
     overall_avg: float | None = None  # média geral: ligações ÷ dias em que ligou, em todo o histórico
+    canceled: int = 0  # o próprio SDR desligou antes de atenderem ("Cancelada" no título da telefonia)
+    person_days: set = field(default_factory=set)  # (dia, pessoa): pessoas diferentes trabalhadas por dia
 
     @property
     def rate(self) -> float:
@@ -43,6 +45,14 @@ class SdrRow:
     @property
     def per_day(self) -> float:
         return self.total / len(self.days) if self.days else 0.0
+
+    @property
+    def people_per_day(self) -> float:
+        return len(self.person_days) / len(self.days) if self.days else 0.0
+
+    @property
+    def canceled_rate(self) -> float:
+        return 100.0 * self.canceled / self.total if self.total else 0.0
 
 
 @dataclass
@@ -55,6 +65,8 @@ class CallStats:
     unclassified: int = 0
     talk_seconds: int = 0
     people: int = 0
+    canceled: int = 0
+    redials: int = 0  # rediscagens em até 2 min, que não entram nas ligações
     by_sdr: list = field(default_factory=list)
     by_day: list = field(default_factory=list)  # (dia, atendidas, não atendidas, sem classificação)
     by_hour: list = field(default_factory=list)  # (hora, total, atendidas, taxa)
@@ -83,11 +95,23 @@ def calls_query(start: date, end: date, owner_ids=None):
     begin, finish = brasilia_day_range_utc(start, end)
     query = (select(PipedriveActivity)
              .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
+                    PipedriveActivity.redial.is_(False),
                     PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish)
              .order_by(PipedriveActivity.occurred_at))
     if owner_ids:
         query = query.where(PipedriveActivity.owner_id.in_(owner_ids))
     return query
+
+
+def redial_count(start: date, end: date, owner_ids=None) -> int:
+    """Rediscagens no período: tentativas que não entram nas ligações (a seguinte, em até 2 min, conta)."""
+    begin, finish = brasilia_day_range_utc(start, end)
+    query = select(func.count()).where(
+        PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True), PipedriveActivity.redial.is_(True),
+        PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish)
+    if owner_ids:
+        query = query.where(PipedriveActivity.owner_id.in_(owner_ids))
+    return db.session.scalar(query) or 0
 
 
 def owner_names() -> dict[int, str]:
@@ -108,6 +132,7 @@ def overall_daily_average(owner_ids) -> dict:
     rows = db.session.execute(
         select(PipedriveActivity.owner_id, func.count(), func.count(func.distinct(day)))
         .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
+               PipedriveActivity.redial.is_(False),
                PipedriveActivity.occurred_at.isnot(None), PipedriveActivity.owner_id.in_(owner_ids))
         .group_by(PipedriveActivity.owner_id))
     return {owner: total / days for owner, total, days in rows if days}
@@ -134,6 +159,7 @@ def call_stats(start: date, end: date, owner_ids=None) -> CallStats:
         hours[local.hour][0] += 1
         if call.person_id:
             people.add(call.person_id)
+            sdr.person_days.add((local.date(), call.person_id))
         if call.result == "atendida":
             stats.answered += 1
             sdr.answered += 1
@@ -145,12 +171,17 @@ def call_stats(start: date, end: date, owner_ids=None) -> CallStats:
         elif call.result == "nao_atendida":
             stats.not_answered += 1
             days[local.date()][1] += 1
-            reasons[reason_label(call.reason)] += 1
+            label = reason_label(call.reason)
+            reasons[label] += 1
+            if label.lower().startswith("cancelad"):
+                stats.canceled += 1
+                sdr.canceled += 1
         else:
             stats.unclassified += 1
             days[local.date()][2] += 1
 
     stats.people = len(people)
+    stats.redials = redial_count(start, end, owner_ids)
     stats.by_sdr = sorted(sdrs.values(), key=lambda s: (-s.total, s.name))
     averages = overall_daily_average(list(sdrs))
     for sdr in stats.by_sdr:
@@ -190,7 +221,7 @@ def daily_activity(start: date, end: date, owner_ids=None) -> list[DayActivity]:
     from .message_metrics import messages_by_owner_day
     from .pipedrive import milestone_stage
 
-    hidden = hidden_owner_ids()
+    hidden = hidden_owner_ids(start, end)
     rows: dict[tuple, DayActivity] = {}
     names = owner_names()
 

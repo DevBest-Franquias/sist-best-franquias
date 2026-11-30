@@ -593,17 +593,20 @@ def sdr_today(day: date | None = None) -> list[dict]:
     begin = datetime.combine(day, datetime.min.time()) - BRASILIA_OFFSET
     finish = begin + timedelta(days=1)
     rows = {}
-    for owner_id, done, channel, result, count, last in db.session.execute(
+    for owner_id, done, channel, result, redial, count, last in db.session.execute(
             select(PipedriveActivity.owner_id, PipedriveActivity.done, PipedriveActivity.channel,
-                   PipedriveActivity.result, func.count(), func.max(PipedriveActivity.update_time))
+                   PipedriveActivity.result, PipedriveActivity.redial, func.count(),
+                   func.max(PipedriveActivity.update_time))
             .where(PipedriveActivity.occurred_at >= begin, PipedriveActivity.occurred_at < finish)
             .group_by(PipedriveActivity.owner_id, PipedriveActivity.done, PipedriveActivity.channel,
-                      PipedriveActivity.result)):
+                      PipedriveActivity.result, PipedriveActivity.redial)):
         row = rows.setdefault(owner_id, {"owner_id": owner_id, "total": 0, "calls": 0, "open": 0, "ignored": 0,
-                                         "unclassified": 0, "last": None})
+                                         "unclassified": 0, "redials": 0, "last": None})
         row["total"] += count
         if not done:
             row["open"] += count
+        elif channel == "ligacao" and redial:
+            row["redials"] += count  # rediscagem em até 2 min: não conta como ligação
         elif channel == "ligacao":
             row["calls"] += count
             if result == "sem_classificacao":
@@ -618,7 +621,7 @@ def sdr_today(day: date | None = None) -> list[dict]:
         if not user.is_sdr and user.id not in rows:
             continue  # quem não é SDR só aparece se teve atividade no dia
         row = rows.pop(user.id, {"owner_id": user.id, "total": 0, "calls": 0, "open": 0, "ignored": 0,
-                                 "unclassified": 0, "last": None})
+                                 "unclassified": 0, "redials": 0, "last": None})
         row["name"] = user.name or f"Usuário {user.id}"
         result.append(row)
     for row in rows.values():

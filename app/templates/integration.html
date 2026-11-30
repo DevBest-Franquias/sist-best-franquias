@@ -62,13 +62,14 @@
   </div>
   <div class="table-wrap">
   <table class="table compact">
-    <thead><tr><th>SDR</th><th class="num">Atividades</th><th class="num" title="Concluídas e lidas como ligação">Ligações</th><th class="num" title="Ainda não concluídas no Pipedrive: não contam">Em aberto</th><th class="num" title="Concluídas, mas de um tipo marcado como Ignorar">Tipo ignorado</th><th class="num">Sem classificação</th><th>Última</th><th></th></tr></thead>
+    <thead><tr><th>SDR</th><th class="num">Atividades</th><th class="num" title="Concluídas e lidas como ligação">Ligações</th><th class="num" title="Tentativa não atendida seguida de outra ligação para a mesma pessoa em até 2 min: as duas contam como uma ligação só">Rediscagens</th><th class="num" title="Ainda não concluídas no Pipedrive: não contam">Em aberto</th><th class="num" title="Concluídas, mas de um tipo marcado como Ignorar">Tipo ignorado</th><th class="num">Sem classificação</th><th>Última</th><th></th></tr></thead>
     <tbody>
       {% for r in sdr_today %}
       <tr>
         <td class="strong">{% if r.owner_id %}<a href="{{ url_for('calls.history', periodo='dia', dia=sdr_day.isoformat(), sdr=r.owner_id) }}" title="Ver as ligações do dia">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
         <td class="num">{{ r.total|num }}</td>
         <td class="num">{% if r.calls %}{{ r.calls|num }}{% else %}<span class="badge badge-warning">0</span>{% endif %}</td>
+        <td class="num">{{ r.redials|num }}</td>
         <td class="num">{{ r.open|num }}</td>
         <td class="num">{{ r.ignored|num }}</td>
         <td class="num">{{ r.unclassified|num }}</td>

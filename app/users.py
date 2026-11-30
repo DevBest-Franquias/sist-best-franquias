@@ -14,6 +14,8 @@ from .models import (
     User,
     db,
     find_user_by_email,
+    record_role_change,
+    role_history_label,
 )
 from .normalize import normalize_email
 from .permissions import admin_required
@@ -75,6 +77,7 @@ def index():
     users = User.query.order_by(User.active.desc(), func.lower(func.coalesce(User.email, User.username))).all()
     missing_email = [u for u in users if u.active and not u.email]
     from .fila_views import pd_user_of
+    from .goals import today_br
 
     pd_users = PipedriveUser.query.order_by(PipedriveUser.name).all()
     pd_matches = {u.id: pd_user_of(u) for u in users} if pd_users else {}
@@ -85,17 +88,36 @@ def index():
             linked.setdefault(match.id, u.display_name)
     return render_template("users.html", users=users, form=form, min_password=MIN_PASSWORD_LENGTH,
                            missing_email=missing_email, with_history=_users_with_history(),
-                           pd_users=pd_users, pd_matches=pd_matches, linked=linked, pd_roles=PD_ROLES)
+                           pd_users=pd_users, pd_matches=pd_matches, linked=linked, pd_roles=PD_ROLES,
+                           role_history={p.id: role_history_label(p.id) for p in pd_users}, today=today_br())
 
 
 @bp.route("/pipedrive/<int:pd_id>/papel", methods=["POST"])
 def set_pd_role(pd_id):
-    """Papel da pessoa no Pipedrive: SDR, closer, não prospecta ou desligado."""
+    """Papel da pessoa no Pipedrive (SDR, closer, não prospecta ou desligado) a partir de um dia: os números
+    de antes continuam com o papel que ela tinha na época."""
+    from datetime import datetime
+
+    from .goals import today_br
+
     person = db.session.get(PipedriveUser, pd_id) or abort(404)
     role = request.form.get("papel", "")
-    person.role = role if role in PD_ROLES else None
+    role = role if role in PD_ROLES else None
+    try:  # vazio = vale para todo o histórico
+        since = min(datetime.strptime(request.form.get("desde", ""), "%Y-%m-%d").date(), today_br())
+    except ValueError:
+        since = None
+    if role == person.role and since is not None:
+        flash(f"{person.name} já está como {PD_ROLES.get(role, 'SDR (não definido)').lower()}.", "info")
+        return redirect(url_for("users.index") + "#pipedrive")
+    record_role_change(person, role, since, current_user.id)
     db.session.commit()
-    flash(f"{person.name}: {PD_ROLES.get(person.role, 'papel não definido (conta como SDR)')}.", "success")
+    label = PD_ROLES.get(role, "papel não definido (conta como SDR)")
+    if since:
+        flash(f"{person.name}: {label} desde {since:%d/%m/%Y}. Os números de antes dessa data continuam com o "
+              "papel anterior.", "success")
+    else:
+        flash(f"{person.name}: {label}, em todo o histórico.", "success")
     return redirect(url_for("users.index") + "#pipedrive")
 
 

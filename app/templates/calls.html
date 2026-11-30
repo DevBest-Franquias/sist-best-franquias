@@ -33,6 +33,12 @@
   <div class="stat"><span>{{ stats.talk_seconds|duration }}</span>falando · média {{ stats.avg_talk|duration }}</div>
   <div class="stat"><span>{{ stats.people|num }}</span>pessoas diferentes</div>
 </div>
+{% if stats.redials or stats.canceled %}
+<p class="hint">{{ icon('phone', 14) }}
+  {% if stats.canceled %}{{ stats.canceled|num }} ligação(ões) canceladas pelo próprio SDR antes de atenderem ({{ (100.0 * stats.canceled / stats.total)|pct if stats.total else '0%' }} das ligações).{% endif %}
+  {% if stats.redials %}{{ stats.redials|num }} rediscagem(ns) em até 2 minutos não entram nas ligações: a tentativa seguinte para a mesma pessoa é a que conta.{% endif %}
+</p>
+{% endif %}
 {% if stats.unclassified %}
 <p class="hint calls-warning">{{ icon('activity', 14) }} {{ stats.unclassified|num }} ligação(ões) com título que o sistema ainda não sabe traduzir.{% if current_user.is_admin %} <a href="{{ url_for('integration_admin.index') }}#titulos">Criar regra</a>.{% endif %}</p>
 {% endif %}
@@ -135,20 +141,22 @@
   <h3>Por SDR</h3>
   <div class="table-wrap">
   <table class="table">
-    <thead><tr><th>SDR</th><th class="num">Ligações</th><th class="num" title="Média geral do SDR: ligações ÷ dias em que ligou, em todo o histórico (não muda com o filtro)">Média por dia (geral)</th><th class="num">Atendidas</th><th>Taxa de atendimento</th><th class="num">Tempo falado</th><th>Última ligação</th></tr></thead>
+    <thead><tr><th>SDR</th><th class="num">Ligações</th><th class="num" title="Média geral do SDR: ligações ÷ dias em que ligou, em todo o histórico (não muda com o filtro)">Média por dia (geral)</th><th class="num" title="Pessoas diferentes por dia em que ligou, no período">Pessoas por dia</th><th class="num">Atendidas</th><th>Taxa de atendimento</th><th class="num" title="O próprio SDR desligou antes de atenderem (&quot;Cancelada&quot; no título da telefonia)">Canceladas</th><th class="num">Tempo falado</th><th>Última ligação</th></tr></thead>
     <tbody>
       {% for s in stats.by_sdr %}
       <tr>
         <td class="strong"><a href="{{ url_for('calls.history', periodo=period, dia=request.args.get('dia'), de=request.args.get('de'), ate=request.args.get('ate'), sdr=s.owner_id) }}" title="Ver o histórico de ligações de {{ s.name }}">{{ s.name }}</a></td>
         <td class="num">{{ s.total|num }}</td>
         <td class="num">{{ '%.0f'|format(s.overall_avg) if s.overall_avg is not none else '—' }}</td>
+        <td class="num">{{ '%.0f'|format(s.people_per_day) if s.days else '—' }}</td>
         <td class="num">{{ s.answered|num }}</td>
         <td><span class="meter-row"><span class="meter"><span style="width: {{ s.rate|round(1) }}%"></span></span>{{ s.rate|pct }}</span></td>
+        <td class="num">{{ s.canceled|num }}{% if s.canceled %} <span class="muted">· {{ s.canceled_rate|pct }}</span>{% endif %}</td>
         <td class="num">{{ s.talk_seconds|duration }}</td>
         <td class="nowrap">{{ s.last_call|br_datetime_local }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="7" class="muted">Nenhuma ligação no período.</td></tr>
+      <tr><td colspan="9" class="muted">Nenhuma ligação no período.</td></tr>
       {% endfor %}
     </tbody>
   </table>
