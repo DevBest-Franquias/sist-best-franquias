@@ -2,15 +2,19 @@
 
 ## Git
 
-- Autor de todos os commits: **Matheus Sant <matheus_santana@id.uff.br>**. Antes de commitar, rode
-  `git config user.name "Matheus Sant" && git config user.email "matheus_santana@id.uff.br"`.
-  Nunca use outro e-mail (nem `saant6@gmail.com`, nem o padrão do ambiente): a Vercel (plano Hobby)
-  bloqueia o deploy quando o e-mail do autor não está ligado à conta do GitHub.
-- Trabalhe direto na `main`, sem pull request, salvo pedido em contrário.
+- Autor de todos os commits: **devBestFranquias <contato@bestfranquias.com.br>** (e-mail da conta da empresa).
+  Antes de commitar, rode
+  `git config user.name "devBestFranquias" && git config user.email "contato@bestfranquias.com.br"`.
+  Nunca use outro e-mail (nem os pessoais antigos, nem o padrão do ambiente): a Vercel (plano Hobby)
+  bloqueia o deploy quando o autor não é o dono da conta. Claude entra só como coautor (`Co-Authored-By`).
+- Trabalhe direto na `main`, sem pull request, salvo pedido em contrário. Nunca reescreva o histórico.
+- Repositório: `DevBest-Franquias/base-prospect-management`.
 
 ## Projeto
 
-- Flask + SQLAlchemy; produção na Vercel (região `gru1`) com Postgres no Neon. Detalhes no README.
+- Flask + SQLAlchemy; produção na Vercel (time Best Franquias, região `gru1`, https://prospeccaobestfranquias.vercel.app/)
+  com Postgres no Neon (projeto Prospect DB, conta da empresa). Detalhes e variáveis no README.
+- Segredos nunca vão para o código nem para o chat.
 - Rode os testes antes de enviar: `pytest`. Mudanças em consultas ou modelos também contra Postgres:
   `TEST_DATABASE_URL=postgresql://... pytest`.
 - Coluna nova em modelo existente: adicione em `NEW_COLUMNS` (`app/__init__.py`); o `create_all` não altera tabelas que já existem.

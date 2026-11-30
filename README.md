@@ -90,6 +90,13 @@ pytest                                 # testes
 
 O sistema roda na Vercel (app) com o banco Postgres no Neon, os dois em São Paulo (`vercel.json` fixa a região `gru1`).
 
+**Onde está hoje (desde 30/11/2026):** tudo nas contas da empresa.
+
+- Repositório: `DevBest-Franquias/base-prospect-management`.
+- Vercel: time **Best Franquias** (plano Hobby), endereço https://prospeccaobestfranquias.vercel.app/. Cada push na `main` publica sozinho.
+- Neon: projeto **Prospect DB** (São Paulo, Postgres 18). A branch padrão é a que recebeu a importação (`import-2026-11-30T16:58:14.438Z`); a `DATABASE_URL` aponta para ela.
+- O projeto antigo no Neon (conta pessoal) ficou parado como reserva; pode ser apagado depois de alguns dias de uso normal.
+
 1. **Neon**: crie o projeto na região São Paulo e copie a connection string **com pooling** (endereço com `-pooler`).
 2. **Vercel**: importe este repositório (*Add New → Project*). Ela detecta o Flask sozinha (`index.py`); não mexa em build nem output.
 3. Em *Environment Variables*, antes do primeiro deploy:
@@ -98,6 +105,11 @@ O sistema roda na Vercel (app) com o banco Postgres no Neon, os dois em São Pau
 |---|---|
 | `DATABASE_URL` | connection string do Neon com pooling |
 | `SECRET_KEY` | texto aleatório longo (ex.: `python -c "import secrets; print(secrets.token_hex(32))"`) |
+| `CRON_SECRET` | texto aleatório longo; a Vercel usa sozinha para chamar a conferência diária |
+| `PIPEDRIVE_WEBHOOK_SECRET` | texto aleatório longo; vai no campo *Senha autent. HTTP* do webhook no Pipedrive |
+| `PIPEDRIVE_API_TOKEN` | chave da API de um usuário admin do Pipedrive (Preferências pessoais → API) |
+
+Nenhum desses valores precisa ser igual ao de um projeto anterior: trocar a `SECRET_KEY` só faz todo mundo entrar de novo, e o segredo do webhook novo é digitado de novo no Pipedrive.
 
 4. Deploy. No primeiro acesso as tabelas são criadas e, como ainda não há usuários, a tela de entrada vira a **configuração inicial**: a primeira pessoa informa nome, e-mail e senha e entra como administradora. Cada push na `main` publica de novo.
 
@@ -112,6 +124,17 @@ flask --app wsgi set-password matheus
 ```
 
 **Limite de upload.** A Vercel aceita no máximo 4,5 MB por requisição; o sistema avisa antes de enviar planilhas acima de 4 MB. Um .xlsx desse tamanho tem dezenas de milhares de linhas; acima disso, divida o arquivo.
+
+### Migrar para outra conta (como foi feito em 30/11/2026)
+
+1. **Vercel nova**: importe o repositório e cadastre as variáveis, com a `DATABASE_URL` ainda do banco **antigo**. Confira no endereço provisório.
+2. **Domínio**: remova o `*.vercel.app` do projeto antigo e adicione no novo, em seguida (ele só fica em um projeto por vez).
+3. **Pipedrive**: crie um webhook novo (ou edite o antigo) com a URL `/webhooks/pipedrive` e a senha HTTP = `PIPEDRIVE_WEBHOOK_SECRET` novo; apague o que der 401.
+4. **Banco**, num horário sem uso: no Neon novo, *Import data* com a string **direta** (sem `-pooler`) do antigo. A importação cria uma **branch nova** com os dados: marque-a como padrão e use a string dela.
+5. Confira as contagens nos dois bancos (`user`, `base`, `contact`, `activity`, `base_file`); só então troque a `DATABASE_URL` e faça o redeploy.
+6. Rode a conferência na tela de integração do Pipedrive para trazer o que chegou durante a troca.
+
+Cuidado: a `DATABASE_URL` nunca deve apontar para um banco novo vazio antes da importação. O app cria as tabelas e abre a configuração inicial, e a importação depois dá conflito (foi preciso limpar com `DROP SCHEMA public CASCADE` e importar de novo).
 
 ### Outros servidores
 
