@@ -445,6 +445,7 @@ class Funnel:
         return self.meetings / self.calls if self.calls else None
 
 
+REACH_FACTOR = 2  # ritmo acima do dobro da média do SDR = meta do mês fora de alcance
 CONFORMITY_WARNING = 80.0  # abaixo disso o SDR (ou o time) está fora do ritmo
 
 
@@ -471,6 +472,11 @@ class SdrPlan:
     remaining: int = 0
     meetings_per_day: float | None = None
     calls_per_day: int | None = None
+    # A conta pede mais que o dobro da média diária do SDR (ex.: muitas reuniões faltando e poucos dias):
+    # a meta do mês ficou fora de alcance. O ritmo do dia passa a ser a média dele, e a conta fica só de aviso.
+    out_of_reach: bool = False
+    needed_calls: int | None = None  # ligações por dia que a conta pediria
+    usual_calls: float | None = None  # média do SDR: ligações ÷ dias em que ligou
     today_calls: int = 0
     expected_now: int | None = None
     month_calls: int = 0
@@ -674,6 +680,8 @@ def build_panel(month: date) -> Panel:
                   noshow=sum(noshows.get(o, 0) for o in owners), lost=sum(losts.get(o, 0) for o in owners))
     team_rate = team.meetings_per_call
     team_show = show_rate_of(team, has_noshow)
+    from .call_metrics import overall_daily_average
+    usual = overall_daily_average(list(owners))
     sdrs = []
     for owner in owners:
         own = calls.get(owner, [0, 0])
@@ -708,6 +716,14 @@ def build_panel(month: date) -> Panel:
                 plan.scheduled_per_day = plan.meetings_per_day / (plan.show_rate or 1.0)
                 if plan.rate:
                     plan.calls_per_day = math.ceil(plan.meetings_per_day / plan.rate - 1e-9)
+                    plan.usual_calls = usual.get(owner)
+                    if plan.usual_calls and plan.calls_per_day > REACH_FACTOR * plan.usual_calls:
+                        plan.out_of_reach = True
+                        plan.needed_calls = plan.calls_per_day
+                        plan.calls_per_day = math.ceil(plan.usual_calls - 1e-9)
+                        # o que dá para fazer no ritmo normal dele (não os números impossíveis da conta)
+                        plan.meetings_per_day = plan.calls_per_day * plan.rate
+                        plan.scheduled_per_day = plan.meetings_per_day / (plan.show_rate or 1.0)
             elif left:
                 plan.meetings_per_day = plan.scheduled_per_day = 0.0
                 plan.calls_per_day = 0

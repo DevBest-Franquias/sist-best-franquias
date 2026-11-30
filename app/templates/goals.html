@@ -206,12 +206,12 @@
         <td class="num">{{ s.remaining|num if s.goal is not none else '—' }}</td>
         <td class="num">{{ '%.1f'|format(s.meetings_per_day)|replace('.', ',') if s.meetings_per_day is not none else '—' }}</td>
         <td class="num">{{ (s.show_rate * 100)|pct if s.show_rate is not none else '—' }}</td>
-        <td class="num strong-col">{{ s.scheduled_per_day|dec if s.scheduled_per_day is not none else '—' }}</td>
+        <td class="num strong-col"{% if s.out_of_reach %} title="No ritmo normal do SDR ({{ s.calls_per_day|num }} ligações por dia): a meta do mês ficou fora de alcance"{% endif %}>{{ s.scheduled_per_day|dec if s.scheduled_per_day is not none else '—' }}</td>
         <td class="num">
           {% if s.calls_per_meeting %}<span title="Taxa usada: {{ (s.own_weight * 100)|round|int }}% do próprio SDR ({{ ((1 / s.own_rate)|round|int ~ ' ligações por reunião') if s.own_rate else 'sem reuniões creditadas' }} em 90 dias) e {{ ((1 - s.own_weight) * 100)|round|int }}% da taxa do time ({{ (1 / panel.team_rate)|round|int if panel.team_rate else '—' }})">{{ s.calls_per_meeting|num }}</span>{% if s.team_rate_used %}<span class="badge badge-neutral" title="Pouco volume deste SDR nos 90 dias: a taxa do time pesa mais">time</span>{% endif %}
           {% else %}—{% endif %}
         </td>
-        <td class="num strong-col">{{ s.calls_per_day|num if s.calls_per_day is not none else '—' }}</td>
+        <td class="num strong-col">{% if s.out_of_reach %}<span title="Para fechar a meta do mês seriam {{ s.needed_calls|num }} ligações por dia, mais que o dobro da média de {{ s.name }} ({{ s.usual_calls|round|int }} por dia). A meta do dia passa a ser a média.">{{ s.calls_per_day|num }}</span> <span class="badge badge-warning" title="Seriam {{ s.needed_calls|num }} ligações por dia">fora de alcance</span>{% else %}{{ s.calls_per_day|num if s.calls_per_day is not none else '—' }}{% endif %}</td>
         {% endif %}
       </tr>
       {% endfor %}
@@ -253,7 +253,7 @@
         <td class="num">{{ s.today_calls|num }}{% if s.expected_now is not none %}<span class="muted"> / {{ s.expected_now|num }}</span>{% endif %}</td>
         <td>
           {% if s.pace == 'ok' %}<span class="badge badge-success">No ritmo</span>
-          {% elif s.pace == 'atras' %}<span class="badge badge-warning" title="Deveria ter feito {{ s.expected_now }} ligações até agora">Atrás · faltam {{ (s.expected_now - s.today_calls)|num }}</span>
+          {% elif s.pace == 'atras' %}<span class="badge badge-warning" title="Deveria ter feito {{ s.expected_now }} ligações até agora{{ ' (média dele: a meta do mês ficou fora de alcance)' if s.out_of_reach }}">Atrás · faltam {{ (s.expected_now - s.today_calls)|num }}</span>
           {% elif s.goal is not none and s.remaining == 0 %}<span class="badge badge-success">Meta batida</span>
           {% else %}<span class="muted">—</span>{% endif %}
         </td>
@@ -479,6 +479,7 @@
   <ol class="steps">
     <li><strong>Meta do mês = reuniões realizadas</strong> pelos closers ({{ held_source }}), dentro do mês. A reunião vai para o SDR que agendou com aquela pessoa; sem agendamento registrado, para o SDR da última ligação para ela. Negócio excluído no Pipedrive não conta.</li>
     <li><strong>Realizadas por dia</strong> = realizadas que faltam ÷ dias úteis restantes (segunda a sexta, sem feriados, contando hoje).</li>
+    <li><strong>Fora de alcance</strong>: se a conta pedir mais que o dobro da média de ligações por dia do SDR (comum no fim do mês, com muitas reuniões faltando), a meta do dia passa a ser a média dele e a conta aparece só como aviso.</li>
     <li><strong>Comparecimento</strong> = realizadas ÷ (realizadas + no-shows + perdidos depois de agendar) nos últimos 90 dias, misturado com o do time (peso de 20 reuniões): nem toda reunião agendada acontece. No-show é o negócio que caiu em "Reagendar". Sem essa etapa escolhida, vale realizadas ÷ agendadas.</li>
     <li><strong>Agendadas por dia (meta do dia)</strong> = realizadas por dia ÷ comparecimento. Batendo essa meta todo dia, a soma chega na meta de realizadas do mês.</li>
     <li><strong>Ligações por realizada</strong> = a taxa do SDR nos últimos 90 dias misturada com a do time, com peso de 300 ligações para o time: quem tem pouco volume fica perto da média do time (marcado "time"). Passe o mouse no número para ver a mistura.</li>

@@ -621,3 +621,17 @@ def test_new_month_suggests_last_month_goals(app, client):
         db.session.add(SalesGoal(owner_id=7, month=this_month, meetings=15))
         db.session.commit()
         assert suggested_goals(this_month, [7]) == ({}, None)
+
+
+def test_out_of_reach_goal_uses_usual_pace(app, scenario, client):
+    """Meta que pede mais que o dobro da média do SDR (fim de mês) vira aviso; o ritmo do dia é a média dele."""
+    with app.app_context():
+        SalesGoal.query.filter_by(owner_id=7).one().meetings = 40  # faltam 38 em 8 dias úteis
+        db.session.commit()
+        ana = build_panel(date(2026, 11, 1)).sdrs[0]
+        # média dela: 130 ligações em 3 dias = 43,3; a conta pediria ~159 por dia
+        assert ana.out_of_reach and ana.needed_calls > 2 * ana.usual_calls
+        assert ana.meetings_per_day < 2 and ana.scheduled_per_day < 3
+        assert ana.calls_per_day == 44 and ana.expected_now == round(44 * goals.day_fraction(goals.now_br()))
+    page = client.get("/metas?mes=2026-11").get_data(as_text=True)
+    assert "fora de alcance" in page

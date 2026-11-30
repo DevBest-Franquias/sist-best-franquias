@@ -22,7 +22,7 @@
       {% set pct = (100.0 * plan.today_calls / plan.calls_per_day) if plan.calls_per_day else 100 %}
       <div class="goal-track {{ 'is-over' if pct > 100 }}"><div class="goal-fill" style="width: {{ [pct, 100]|min|round(1) }}%"></div></div>
       {% if pct > 100 %}<p class="over-line"><span class="over-badge">Over meta · {{ pct|pct }}</span> {{ (plan.today_calls - plan.calls_per_day)|num }} ligação(ões) acima da meta de hoje</p>{% endif %}
-      <p class="hint">{% if plan.pace == 'ok' %}No ritmo.{% elif plan.pace == 'atras' %}Para estar no ritmo agora: {{ plan.expected_now|num }} ligações.{% endif %}
+      <p class="hint">{% if plan.pace == 'ok' %}No ritmo.{% elif plan.pace == 'atras' %}Para estar no ritmo agora: {{ plan.expected_now|num }} ligações.{% endif %}{% if plan.out_of_reach %} A meta do mês ficou fora de alcance com os dias que restam: a meta de hoje é a sua média ({{ plan.calls_per_day|num }} ligações).{% endif %}
         Faltam {{ plan.remaining|num }} reunião(ões) no mês · 1 reunião a cada {{ plan.calls_per_meeting|num if plan.calls_per_meeting else '—' }} ligações.</p>
     {% elif panel.calls_per_day_total is not none %}
       <div class="fila-goal-main"><strong data-calls-today>{{ panel.today_calls_total|num }}</strong><span>/ {{ panel.calls_per_day_total|num }} ligações do time</span></div>
