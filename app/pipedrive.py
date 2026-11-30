@@ -346,6 +346,18 @@ def clean_reason(text: str | None) -> str | None:
             rest = rest.strip(" -–—:|,.").strip()
             return (rest[:1].upper() + rest[1:]) if rest else None
     return text
+TITLE_REASON = re.compile(r"motivo\s*[:\-–—]\s*(.+?)\s*$", re.IGNORECASE)
+
+
+def title_reason(subject: str | None) -> str | None:
+    """Motivo escrito pela telefonia no título ("... pelo seguinte motivo: Cancelada" -> "Cancelada")."""
+    match = TITLE_REASON.search(subject or "")
+    if not match:
+        return None
+    text = match.group(1).strip(" -–—:|,.()[]").strip()
+    return (text[:1].upper() + text[1:])[:200] if text else None
+
+
 NAME_STOPWORDS = {"da", "de", "do", "das", "dos", "e"}
 
 
@@ -385,7 +397,8 @@ def classify_title(subject: str, rules, person_name: str | None = None) -> tuple
                 model = title_model(subject, person_name)
             wanted = rule.contains if "{" in rule.contains else _normalize(rule.contains)[0].strip()
             if wanted and (text.strip() == wanted or model == wanted):
-                return rule.result, None
+                # a correção define o resultado; o motivo escrito no título continua valendo
+                return rule.result, title_reason(subject) if rule.result == "nao_atendida" else None
             continue
         needle = _normalize(rule.contains)[0].strip()
         if not needle:
@@ -407,6 +420,7 @@ def classify_title(subject: str, rules, person_name: str | None = None) -> tuple
             tail = subject[positions[end]:] if end < len(positions) else ""
             tail = clean_reason(tail.strip(" -–—:|,.()[]").strip())
             reason = (tail[:1].upper() + tail[1:])[:200] if tail else None
+            reason = reason or title_reason(subject)
             if not reason and "atendida" not in needle:
                 # regra específica ("caixa postal", "fora de serviço") sem texto depois: a própria regra é o motivo
                 label = rule.contains.strip()

@@ -114,3 +114,20 @@ def test_specific_rule_is_the_reason(app):
     with app.app_context():
         assert [(a.result, a.reason) for a in PipedriveActivity.query.order_by(PipedriveActivity.id)] == [
             ("nao_atendida", "Caixa postal"), ("nao_atendida", "Caixa postal")]
+
+
+def test_title_correction_keeps_the_reason(app):
+    """Correção de título feita à mão define o resultado, mas o motivo escrito no título continua valendo."""
+    from app.models import CallTitleRule
+    from app.pipedrive import title_model, title_reason
+    subject = "Ligação para (21) 97969-1225 não foi atendida pelo seguinte motivo: Cancelada"
+    assert title_reason(subject) == "Cancelada"
+    assert title_reason("Ligação não atendida") is None
+    with app.app_context():
+        ensure_defaults()
+        db.session.add(CallTitleRule(contains=title_model(subject), result="nao_atendida", priority=1, exact=True))
+        db.session.add(CallTitleRule(contains="foi atendida", result="nao_atendida", priority=5))
+        db.session.commit()
+    seed(app, call(1, subject=subject), call(2, subject=subject.replace("21) 97969", "85) 98171"), time="15:00"))
+    with app.app_context():
+        assert [a.reason for a in PipedriveActivity.query.order_by(PipedriveActivity.id)] == ["Cancelada", "Cancelada"]
