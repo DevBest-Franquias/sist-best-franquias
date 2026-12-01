@@ -45,9 +45,12 @@ class ChannelMix:
         return None
 
 
-def channel_mix(days: int = DEFAULT_DAYS) -> ChannelMix:
-    end = today_br()
-    start = end - timedelta(days=days - 1)
+def channel_mix(days: int = DEFAULT_DAYS, start: date | None = None, end: date | None = None) -> ChannelMix:
+    """Toques por canal e canal do último toque antes de cada reunião. Com start/end, o período do painel (o mês
+    selecionado); sem eles, os últimos `days` dias até hoje (alertas)."""
+    if start is None or end is None:
+        end = today_br()
+        start = end - timedelta(days=days - 1)
     mix = ChannelMix(start=start, end=end, touches={c: 0 for c in CHANNELS}, meetings={c: 0 for c in CHANNELS})
     for channel, count in db.session.execute(
             select(Activity.channel, func.count()).where(Activity.contact_date >= start, Activity.contact_date <= end)

@@ -21,6 +21,7 @@ from .models import (
     utcnow,
 )
 from .goals import milestone_dates
+from .lost_reasons import group_of
 from .normalize import BRASILIA_OFFSET
 from .pipedrive import _fold, milestone_stage, to_brasilia
 
@@ -295,7 +296,7 @@ def pipeline_stats(pipeline: PipedrivePipeline, month: date | None = None, days:
                 week.lost += 1
             if recent:
                 stats.lost_90 += 1
-                reasons[deal.lost_reason or NO_REASON] += 1
+                reasons[group_of(deal.lost_reason) if deal.lost_reason else NO_REASON] += 1
 
     with_status = set(db.session.scalars(select(DealStatusChange.deal_id).distinct()))
     for change in DealStatusChange.query.filter(DealStatusChange.pipeline_id == pipeline.id,

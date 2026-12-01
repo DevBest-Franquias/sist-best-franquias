@@ -1,0 +1,104 @@
+{% extends "layout.html" %}
+{% block title %}Conferência com o Pipedrive{% endblock %}
+{% macro deal_table(rows, empty, who='SDR') %}
+  {% if rows %}
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Data</th><th>Negócio</th><th>Pessoa</th><th>{{ who }}</th><th>Etapa no funil de vendas</th><th>Etapa no pré-vendas</th></tr></thead>
+    <tbody>
+      {% for d in rows %}
+      <tr>
+        <td class="nowrap">{{ d.date_label }}</td>
+        <td class="strong"><a href="{{ d.url }}" target="_blank" rel="noopener" title="Abrir no Pipedrive">{{ d.title }}</a>{% if d.note %}<div class="hint">{{ d.note }}</div>{% endif %}</td>
+        <td>{{ d.person }}</td>
+        <td>{{ d.sdr }}</td>
+        <td>{{ d.sales_stage }}</td>
+        <td>{{ d.pre_stage }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">{{ empty }}</p>{% endif %}
+{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="overline">Painel do gestor</span>
+    <h1>Conferência com o Pipedrive</h1>
+    <p class="muted">{{ conf.start|br_date }} a {{ conf.end|br_date }} · cada número do painel de Metas ao lado do equivalente no Insights do Pipedrive, com o motivo da diferença.</p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('goals.conference_view', mes=prev_month.strftime('%Y-%m')) }}">{{ icon('chevron-left', 14) }}Mês anterior</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('goals.conference_view', mes=next_month.strftime('%Y-%m')) }}">Próximo mês{{ icon('chevron-right', 14) }}</a>
+    <a class="btn btn-sm" href="{{ url_for('goals.index', mes=month.strftime('%Y-%m')) }}">Voltar para Metas</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+  <table class="table conference-table">
+    <thead><tr><th>Indicador</th><th class="num">Sistema</th><th class="num">Pipedrive</th><th class="num">Diferença</th><th>Motivo da diferença</th></tr></thead>
+    <tbody>
+      {% for c in conf.checks %}
+      <tr>
+        <td class="strong"><a href="#{{ c.anchor }}">{{ c.indicator }}</a>
+          {% for name, sys, pd in c.by_sdr %}<div class="muted small">{{ name }}: {{ sys|num }}{% if pd is not none %} · {{ pd|num }}{% endif %}</div>{% endfor %}</td>
+        <td class="num">{{ c.system|num }}</td>
+        <td class="num">{{ c.pipedrive|num if c.pipedrive is not none else '—' }}</td>
+        <td class="num">{% if c.diff is none %}—{% elif c.diff == 0 %}<span class="badge badge-success">bate</span>{% else %}<strong>{{ '+' if c.diff > 0 }}{{ c.diff|num }}</strong>{% endif %}</td>
+        <td class="small">{{ c.reason }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">"Pipedrive" é calculado pelo sistema com a definição do Insights: realizadas = negócio ganho no pré-vendas; agendadas = negócios únicos que entraram em reunião agendada, pelo dono e pelo funil de hoje; perdidas = marcadas como perdidas nas etapas de reunião agendada e reagendar; ligações = atividades da telefonia concluídas, com rediscagens. Por SDR: sistema · Pipedrive.</p>
+</div>
+
+<div class="card" id="realizadas">
+  <div class="card-head"><h3>Realizadas: conferência das duas fontes</h3></div>
+  <h4 class="subhead">(a) Em reunião realizada, sem ganho no pré-vendas no mês</h4>
+  {{ deal_table(conf.held_without_win, "Nenhuma: toda realizada do mês tem o ganho no pré-vendas.") }}
+  <h4 class="subhead">(b) Ganho no pré-vendas no mês, sem reunião realizada</h4>
+  {{ deal_table(conf.win_without_held, "Nenhum: todo ganho no pré-vendas tem a reunião realizada.", 'Dono') }}
+  <p class="hint">Para o SDR corrigir no Pipedrive: em (a), marcar o ganho no pré-vendas; em (b), mover o negócio de vendas para a etapa de realizada ou reabrir o ganho, se a reunião não aconteceu.</p>
+</div>
+
+<div class="card" id="agendadas">
+  <div class="card-head"><h3>Agendadas: negócios contados só de um lado</h3></div>
+  {{ deal_table(conf.scheduled_diff, "Nenhum: os negócios únicos agendados batem com o Insights.") }}
+  <h4 class="subhead">Agendadas creditadas pela última ligação</h4>
+  {{ deal_table(conf.by_call, "Nenhuma: toda agendada foi para quem moveu o negócio ou para o dono.") }}
+</div>
+
+<div class="card" id="leads">
+  <div class="card-head"><h3>Leads no pré-vendas sem SDR responsável</h3><span class="muted">{{ conf.leads_without_sdr|length|num }} negócio(s) aberto(s)</span></div>
+  {% if conf.leads_without_sdr %}
+  <p>{% for owner, rows in conf.leads_without_sdr|groupby('sdr') %}<span class="badge badge-warning">{{ owner }}: {{ rows|length|num }}</span> {% endfor %}</p>
+  <details class="conference-details">
+    <summary>Ver a lista ({{ conf.leads_without_sdr|length|num }} negócio(s){{ ', os 200 mais recentes' if conf.leads_without_sdr|length > 200 }})</summary>
+    {{ deal_table(conf.leads_without_sdr[:200], "", 'Dono atual') }}
+  </details>
+  {% else %}<p class="muted">Nenhum: todo lead aberto no pré-vendas tem um SDR como dono.</p>{% endif %}
+</div>
+
+<div class="card" id="motivos">
+  <div class="card-head"><h3>Motivos de perda fora do padrão</h3><span class="muted">para limpar no Pipedrive; na exibição já aparecem agrupados</span></div>
+  {% if conf.reasons %}
+  <details class="conference-details" open>
+  <summary>{{ conf.reasons|length|num }} texto(s) fora do padrão</summary>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Como está no Pipedrive</th><th class="num">Negócios</th><th>Aparece no sistema como</th></tr></thead>
+    <tbody>
+      {% for raw, count, group in conf.reasons %}
+      <tr><td>{{ raw }}</td><td class="num">{{ count|num }}</td><td>{{ group }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  </details>
+  {% else %}<p class="muted">Todos os motivos estão no padrão.</p>{% endif %}
+</div>
+{% endblock %}

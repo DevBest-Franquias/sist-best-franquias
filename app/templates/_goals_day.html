@@ -65,7 +65,7 @@
   {% if deals %}
   <div class="table-wrap">
   <table class="table compact day-deals">
-    <thead><tr><th>Hora</th><th>Contou como</th><th>Negócio</th><th>Pessoa</th><th>Creditada a</th><th>Dono no Pipedrive</th><th>Etapa agora</th></tr></thead>
+    <thead><tr><th>Hora</th><th>Contou como</th><th>Negócio</th><th>Pessoa</th><th>Creditada a</th><th title="Por que a agendada foi para este SDR">Motivo da atribuição</th><th>Dono no Pipedrive</th><th>Etapa agora</th></tr></thead>
     <tbody>
       {% for d in deals %}
       <tr data-deal-owner="{{ d.credited_id or '' }}" class="{{ 'muted-row' if d.kind == 'fora' }}">
@@ -76,6 +76,7 @@
           {% if d.note %}<div class="hint">{{ d.note }}</div>{% endif %}</td>
         <td>{{ d.person or '—' }}</td>
         <td>{{ d.credited }}</td>
+        <td class="muted">{{ d.attribution or '—' }}</td>
         <td>{{ d.owner }}</td>
         <td>{{ d.stage }}</td>
       </tr>

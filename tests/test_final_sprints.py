@@ -62,7 +62,11 @@ def test_channel_mix_meetings_and_fuel(app, client):
         gas = fuel()
         assert gas.fresh == 2 and gas.new_per_day > 0 and gas.days is not None
     page = client.get("/metas").get_data(as_text=True)
-    assert "Mix de canais" in page and "Combustível das bases" in page and "dependendo de um canal só" in page
+    assert "Mix de canais" in page and "Combustível das bases" in page
+    # o mix segue o mês selecionado: o mês dos toques mostra a dependência de um canal
+    touched = date.today() - timedelta(days=3)
+    page = client.get(f"/metas?mes={touched:%Y-%m}").get_data(as_text=True)
+    assert "dependendo de um canal só" in page and "o mês selecionado" in page
 
 
 def test_alerts_page_settings_and_bell(app, client, user_client):

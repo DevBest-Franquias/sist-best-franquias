@@ -342,7 +342,10 @@ def test_funnel_period(app, client, scenario):
         # últimos 30 dias até ontem (19/10 a 17/11): 60 ligações de 05/11 e as reuniões de 06 e 10/11
         assert (table.start, table.end) == (date(2026, 10, 19), date(2026, 11, 17))
         assert (ana.calls, ana.meetings) == (60, 2)
-        assert goals.funnel_table(panel).rows[0][1] is panel.sdrs[0].funnel
+        ninety = goals.funnel_table(panel).rows[0][1]
+        assert (ninety.calls, ninety.meetings, ninety.scheduled) == (panel.sdrs[0].funnel.calls,
+                                                                     panel.sdrs[0].funnel.meetings,
+                                                                     panel.sdrs[0].funnel.scheduled)
     page = client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
     assert "Funil do time · últimos 30 dias" in page and "Reuniões realizadas" in page
 
@@ -403,13 +406,15 @@ def test_sdr_sees_only_goals_calls_and_own_numbers(app, scenario):
 
 
 def test_funnel_steps_and_meetings_held(app, client, scenario):
-    steps = goals.funnel_steps(3000, 900, 90, 45, 30)
-    assert [s.value for s in steps] == [3000, 900, 90, 45, 30]
-    assert steps[1].rate == 30 and steps[2].rate == 10 and steps[3].rate == 50 and round(steps[4].rate, 1) == 66.7
+    funnel = goals.Funnel(calls=2000, answered=900, decisor=90, meetings=30, scheduled=45, noshow=10, lost=5,
+                          messages=1000)
+    steps = goals.funnel_steps(funnel)
+    assert [s.value for s in steps] == [3000, 90, 45, 30]
+    assert steps[1].rate == 3 and steps[2].rate == 50 and round(steps[3].rate, 1) == 66.7  # 30 ÷ (30+10+5)
     assert steps[0].width == 100 and all(a.width > b.width for a, b in zip(steps, steps[1:]))
-    assert goals.funnel_steps(0, 0, 0, 0, 0)[1].rate is None
+    assert goals.funnel_steps(goals.Funnel())[1].rate is None
     page = client.get("/metas?mes=2026-11&funil_dias=30").get_data(as_text=True)
-    assert "Ligações realizadas" in page and "Reuniões agendadas" in page and "das conversas" in page
+    assert "Toques (ligações + WhatsApp)" in page and "Reuniões agendadas" in page and "das conversas" in page
 
 
 def test_goal_is_held_meetings(app, client, scenario):
@@ -429,9 +434,10 @@ def test_goal_is_held_meetings(app, client, scenario):
         panel = build_panel(date(2026, 11, 1))
         ana = panel.sdrs[0]
         assert ana.done == 2 and ana.month_scheduled == 2  # 2 realizadas (creditadas a ela), 2 agendadas no mês
-        assert (ana.funnel.scheduled, ana.funnel.meetings) == (4, 2)  # 90 dias: 4 agendadas, 2 realizadas
-        assert panel.team_show == 0.5
-        assert ana.show_rate == pytest.approx((2 + 20 * 0.5) / (4 + 20))
+        # 90 dias: 3 agendadas (o negócio 2 foi direto para "Reagendar", sem entrar em "Reunião agendada"), 2 realizadas
+        assert (ana.funnel.scheduled, ana.funnel.meetings) == (3, 2)
+        assert panel.team_show == pytest.approx(2 / 3)
+        assert ana.show_rate == pytest.approx((2 + 20 * 2 / 3) / (3 + 20))
         assert ana.scheduled_per_day == pytest.approx(ana.meetings_per_day / ana.show_rate)
         day = next(d for d in goals.daily_view(panel) if d.day == date(2026, 11, 12))
         item = next(s for s in day.sdrs if s.owner_id == 7)
@@ -471,7 +477,9 @@ def test_day_deals_list(app, client, user_client, scenario):
         assert ana.person == "Fulano Cliente" and ana.credited == "Ana SDR" and ana.hour == "12:00"
         assert ana.url == "https://app.pipedrive.com/deal/4" and ana.exact
         out = next(d for d in deals if d.title == "Escapou")
-        assert out.note.startswith("Contou em 12/11") and "histórico aproximado" in out.note and not out.exact
+        # foi para "Reagendar" sem entrar em "Reunião agendada": não é agendamento (regra do Pipedrive)
+        assert out.note.startswith("Não passou pela etapa") and "histórico aproximado" in out.note and not out.exact
+        assert ana.attribution == "Dono do negócio"
         assert all(d.credited_id == 8 for d in goals.day_deals(panel, date(2026, 11, 10), only_owner=8))
     page = client.get("/metas?visao=dia&dia=2026-11-10").get_data(as_text=True)
     assert "Negócios do dia" in page and "Franquia Fulano" in page and "Não contou no dia" in page

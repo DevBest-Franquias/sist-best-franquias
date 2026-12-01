@@ -28,6 +28,7 @@ from .models import (
     request_cache,
     utcnow,
 )
+from .lost_reasons import group_of
 from .normalize import BRASILIA_OFFSET
 from .pipedrive import brasilia_day_range_utc, milestone_stage
 
@@ -276,13 +277,9 @@ def held_dates() -> dict:
     people = {items[k][2] for k in loose if items[k][2]}
     if people:
         scheduled: dict[int, list] = {}
-        sched = credited_dates(milestone_stage("reuniao"))
-        sched_people = dict(db.session.execute(select(PipedriveDeal.id, PipedriveDeal.person_id)
-                                               .where(PipedriveDeal.id.in_(list(sched) or [0]))).all())
-        for deal_id, (when, owner) in sched.items():
-            person = sched_people.get(deal_id)
-            if person in people and owner and not hidden_at(owner, when):
-                scheduled.setdefault(person, []).append((when, owner))
+        for booking in bookings():
+            if booking.person_id in people and booking.sdr:
+                scheduled.setdefault(booking.person_id, []).append((booking.when, booking.sdr))
         calls: dict[int, list] = {}
         for person, owner, occurred in db.session.execute(
                 select(PipedriveActivity.person_id, PipedriveActivity.owner_id, PipedriveActivity.occurred_at)
@@ -301,90 +298,275 @@ def held_dates() -> dict:
     return result
 
 
-def noshow_dates() -> dict:
-    """No-shows: negócios que caíram na etapa "Reagendar" (o cliente não apareceu), cada um com a data
-    (a primeira vez na etapa) e o SDR creditado: quem agendou a reunião daquele negócio; sem
-    agendamento registrado, o dono do negócio, se for SDR, ou o SDR da última ligação para a pessoa."""
+# ------------------------------------------------- agendamentos e desfechos
+
+ATTRIBUTION = {
+    "moveu": "Moveu o negócio para a etapa",
+    "dono": "Dono do negócio",
+    "ligacao": "Última ligação para a pessoa",
+    "sem_sdr": "Sem SDR",
+}
+
+
+@dataclass
+class Booking:
+    """Uma entrada do negócio na etapa "Reunião agendada" e o SDR creditado."""
+    deal_id: int
+    when: datetime  # UTC
+    from_stage_id: int | None
+    person_id: int | None
+    sdr: int | None  # SDR creditado (None: ninguém que fosse SDR naquele momento)
+    reason: str  # chave de ATTRIBUTION
+    deal_owner: int | None  # dono do negócio no momento
+    moved_by: int | None
+
+    @property
+    def reschedule(self) -> bool:
+        noshow = milestone_stage("noshow")
+        return bool(noshow and self.from_stage_id == noshow.id)
+
+
+def bookings() -> list[Booking]:
+    """Todas as entradas na etapa de reunião agendada, em ordem. Crédito: quem moveu o negócio para a etapa
+    (se era SDR naquele dia); senão o dono do negócio (se SDR); senão o SDR da última ligação para a pessoa
+    até 1 h depois; senão ninguém."""
     cache = request_cache("milestones")
-    if "noshow" in cache:
-        return cache["noshow"]
+    if "bookings" in cache:
+        return cache["bookings"]
+    stage = milestone_stage("reuniao")
+    result: list[Booking] = []
+    if stage is not None:
+        alive = {d: person for d, person in db.session.execute(
+            select(PipedriveDeal.id, PipedriveDeal.person_id).where(PipedriveDeal.status != "deleted"))}
+        rows = [r for r in db.session.execute(
+            select(DealStageChange.deal_id, DealStageChange.changed_at, DealStageChange.from_stage_id,
+                   DealStageChange.owner_id, DealStageChange.moved_by)
+            .where(DealStageChange.to_stage_id == stage.id).order_by(DealStageChange.changed_at, DealStageChange.id))
+            if r[0] in alive]
+        rows = [r for r in rows if r[2] is not None or r[0] not in _automation_copies(stage)]
+        people = {alive[r[0]] for r in rows if alive[r[0]]}
+        calls: dict[int, list] = {}
+        if people:
+            for person, owner, occurred in db.session.execute(
+                    select(PipedriveActivity.person_id, PipedriveActivity.owner_id, PipedriveActivity.occurred_at)
+                    .where(PipedriveActivity.person_id.in_(list(people)), PipedriveActivity.channel == "ligacao",
+                           PipedriveActivity.done.is_(True), PipedriveActivity.occurred_at.isnot(None))):
+                if owner and not hidden_at(owner, occurred):
+                    calls.setdefault(person, []).append((occurred, owner))
+        for deal_id, when, from_stage, owner, mover in rows:
+            person = alive[deal_id]
+            if mover and not hidden_at(mover, when):
+                sdr, reason = mover, "moveu"
+            elif owner and not hidden_at(owner, when):
+                sdr, reason = owner, "dono"
+            else:
+                before = [c for c in calls.get(person, []) if c[0] <= when + timedelta(hours=1)]
+                sdr, reason = (max(before)[1], "ligacao") if before else (None, "sem_sdr")
+            result.append(Booking(deal_id, when, from_stage, person, sdr, reason, owner, mover))
+    cache["bookings"] = result
+    return result
+
+
+def _automation_copies(stage: PipedriveStage) -> set[int]:
+    """Negócios que nasceram na etapa de reunião agendada por automação: quando o pré-vendas é ganho, o Pipedrive
+    cria uma cópia no funil de vendas que nasce nesta etapa e muda de funil em seguida. Essa criação não é
+    agendamento (o agendamento foi o do negócio original). Sem a origem gravada, reconhece pela mudança para
+    outro funil em até 10 minutos."""
+    cache = request_cache("milestones")
+    if "copies" in cache:
+        return cache["copies"]
+    copies = {d for (d,) in db.session.execute(select(PipedriveDeal.id).where(
+        PipedriveDeal.origin.in_(("Automation", "automation"))))}
+    other = {s for (s,) in db.session.execute(select(PipedriveStage.id).where(
+        PipedriveStage.pipeline_id != stage.pipeline_id))}
+    born = dict(db.session.execute(select(DealStageChange.deal_id, DealStageChange.changed_at).where(
+        DealStageChange.to_stage_id == stage.id, DealStageChange.from_stage_id.is_(None))).all())
+    for deal_id, to_stage, when in db.session.execute(
+            select(DealStageChange.deal_id, DealStageChange.to_stage_id, DealStageChange.changed_at).where(
+                DealStageChange.deal_id.in_(list(born) or [0]), DealStageChange.from_stage_id == stage.id)):
+        if to_stage in other and when - born[deal_id] <= timedelta(minutes=10):
+            copies.add(deal_id)
+    cache["copies"] = copies
+    return copies
+
+
+def scheduled_in(start: date, end: date) -> dict[int, Booking]:
+    """Negócios únicos agendados no período: a primeira entrada de cada negócio na etapa dentro do período, vinda
+    de uma etapa anterior (como o "progrediu para" do Insights). Voltas de "Reagendar" são reagendamentos e ficam
+    à parte; reentradas no mesmo período não contam de novo. É o que a meta do dia de agendadas cobra."""
+    begin, finish = brasilia_day_range_utc(start, end)
+    result: dict[int, Booking] = {}
+    for booking in bookings():
+        if begin <= booking.when < finish and not booking.reschedule:
+            result.setdefault(booking.deal_id, booking)
+    return result
+
+
+def bookings_in(start: date, end: date) -> list[Booking]:
+    begin, finish = brasilia_day_range_utc(start, end)
+    return [b for b in bookings() if begin <= b.when < finish]
+
+
+def scheduled_dates(start: date, end: date) -> dict[int, tuple[datetime, int | None]]:
+    """Agendadas únicas do período no formato dos outros marcos ({negócio: (quando, SDR)})."""
+    return {deal_id: (b.when, b.sdr) for deal_id, b in scheduled_in(start, end).items()}
+
+
+def conversation_dates(start: date, end: date) -> dict[int, tuple[datetime, int | None]]:
+    """Conversaram com o cliente no período: negócios que chegaram na etapa de conversa (ou depois) no período,
+    mais os agendados no período (todo agendado conversou). Assim a etapa nunca fica menor que a de agendadas."""
+    begin, finish = brasilia_day_range_utc(start, end)
+    result = {k: v for k, v in credited_dates(milestone_stage("decisor")).items() if begin <= v[0] < finish}
+    for deal_id, value in scheduled_dates(start, end).items():
+        result[deal_id] = value  # o mesmo SDR da agendada: a etapa por SDR também nunca passa de 100%
+    return result
+
+
+def _cutoff_utc(cutoff: date | None) -> datetime:
+    """Fim do dia de corte (horário de Brasília) em UTC; sem corte, agora."""
+    if cutoff is None:
+        return utcnow()
+    return min(brasilia_day_range_utc(cutoff, cutoff)[1], utcnow())
+
+
+def _state_at(moment: datetime) -> tuple[dict, dict]:
+    """Etapa e status de cada negócio num momento (UTC), pelo histórico."""
+    cache = request_cache("milestones")
+    key = ("state", moment)
+    if key in cache:
+        return cache[key]
+    stage_at: dict = {}
+    for deal_id, to_stage in db.session.execute(
+            select(DealStageChange.deal_id, DealStageChange.to_stage_id).where(DealStageChange.changed_at <= moment)
+            .order_by(DealStageChange.changed_at, DealStageChange.id)):
+        stage_at[deal_id] = to_stage
+    status_at: dict = {}
+    for deal_id, status in db.session.execute(
+            select(DealStatusChange.deal_id, DealStatusChange.status).where(DealStatusChange.changed_at <= moment)
+            .order_by(DealStatusChange.changed_at, DealStatusChange.id)):
+        status_at[deal_id] = status
+    # negócios sem registro de status (importados antes): vale o status atual com a data dele
+    for deal_id, status, won, lost in db.session.execute(
+            select(PipedriveDeal.id, PipedriveDeal.status, PipedriveDeal.won_time, PipedriveDeal.lost_time)
+            .where(PipedriveDeal.status.in_(("won", "lost")), PipedriveDeal.id.notin_(select(DealStatusChange.deal_id)))):
+        when = won if status == "won" else lost
+        if when and when <= moment:
+            status_at[deal_id] = status
+    cache[key] = (stage_at, status_at)
+    return cache[key]
+
+
+def _held_people_after(moment: datetime) -> dict[int, list]:
+    """{pessoa: [datas de reuniões realizadas até o momento]}."""
+    held = held_dates()
+    deal_ids = [k for k in held if k > 0]
+    person_of = dict(db.session.execute(select(PipedriveDeal.id, PipedriveDeal.person_id)
+                                        .where(PipedriveDeal.id.in_(deal_ids or [0]))).all())
+    activity_people = dict(db.session.execute(select(PipedriveActivity.id, PipedriveActivity.person_id).where(
+        PipedriveActivity.id.in_([-k for k in held if k < 0] or [0]))).all())
+    result: dict[int, list] = {}
+    for key, (when, _owner) in held.items():
+        person = person_of.get(key) if key > 0 else activity_people.get(-key)
+        if person and when <= moment:
+            result.setdefault(person, []).append(when)
+    return result
+
+
+def _last_booking_before(deal_id: int, moment: datetime) -> Booking | None:
+    found = None
+    for booking in bookings():
+        if booking.deal_id == deal_id and booking.when <= moment:
+            found = booking
+    return found
+
+
+def noshow_dates(cutoff: date | None = None) -> dict:
+    """No-shows pelo desfecho final: negócios que caíram em "Reagendar" e, no dia de corte (fim do período;
+    sem corte, agora), continuam lá, sem ganho nem perda, e sem reunião realizada com a pessoa depois.
+    Data = a última entrada em "Reagendar"; crédito = o SDR do agendamento anterior."""
+    cache = request_cache("milestones")
+    key = ("noshow", cutoff)
+    if key in cache:
+        return cache[key]
     stage = milestone_stage("noshow")
     result: dict = {}
     if stage is not None:
+        moment = _cutoff_utc(cutoff)
+        stage_at, status_at = _state_at(moment)
+        held_people = _held_people_after(moment)
         alive = {d: (owner, person) for d, owner, person in db.session.execute(
             select(PipedriveDeal.id, PipedriveDeal.owner_id, PipedriveDeal.person_id)
             .where(PipedriveDeal.status != "deleted"))}
-        first: dict = {}
+        last: dict = {}
         for deal_id, when, owner in db.session.execute(
                 select(DealStageChange.deal_id, DealStageChange.changed_at, DealStageChange.owner_id)
-                .where(DealStageChange.to_stage_id == stage.id).order_by(DealStageChange.changed_at)):
-            if deal_id in alive and deal_id not in first:
-                first[deal_id] = (when, owner or alive[deal_id][0])
-        scheduled = credited_dates(milestone_stage("reuniao"))
-        loose_people = {}
-        for deal_id, (when, owner) in first.items():
-            sdr = scheduled.get(deal_id, (None, None))[1]
-            if sdr and not hidden_at(sdr, when):
-                result[deal_id] = (when, sdr)
+                .where(DealStageChange.to_stage_id == stage.id, DealStageChange.changed_at <= moment)
+                .order_by(DealStageChange.changed_at)):
+            if deal_id in alive:
+                last[deal_id] = (when, owner)
+        for deal_id, (when, owner) in last.items():
+            if stage_at.get(deal_id) != stage.id or status_at.get(deal_id, "open") != "open":
+                continue  # voltou a ser agendado, foi ganho ou perdido: o desfecho final é outro
+            person = alive[deal_id][1]
+            if person and any(h >= when - timedelta(days=1) for h in held_people.get(person, [])):
+                continue  # a reunião aconteceu depois (o negócio é que ficou parado em "Reagendar")
+            booking = _last_booking_before(deal_id, when)
+            if booking and booking.sdr:
+                result[deal_id] = (when, booking.sdr)
             elif owner and not hidden_at(owner, when):
                 result[deal_id] = (when, owner)
             else:
-                result[deal_id] = (when, owner)
-                if alive[deal_id][1]:
-                    loose_people[deal_id] = alive[deal_id][1]
-        if loose_people:
-            calls: dict[int, list] = {}
-            for person, owner, occurred in db.session.execute(
-                    select(PipedriveActivity.person_id, PipedriveActivity.owner_id, PipedriveActivity.occurred_at)
-                    .where(PipedriveActivity.person_id.in_(list(set(loose_people.values()))),
-                           PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(True),
-                           PipedriveActivity.occurred_at.isnot(None))):
-                if owner and not hidden_at(owner, occurred):
-                    calls.setdefault(person, []).append((occurred, owner))
-            for deal_id, person in loose_people.items():
-                when = result[deal_id][0]
-                before = [c for c in calls.get(person, []) if c[0] <= when + timedelta(hours=1)]
-                if before:
-                    result[deal_id] = (when, max(before)[1])
-    cache["noshow"] = result
+                result[deal_id] = (when, booking.sdr if booking else owner)
+    cache[key] = result
     return result
 
 
-def lost_dates() -> dict:
-    """Perdidos depois de agendar: negócios do funil de pré-vendas que tiveram reunião agendada e depois
-    foram marcados como perdidos (o cliente desistiu antes da reunião). Data = a da perda; crédito = o SDR
-    que agendou. Quem já caiu em "Reagendar" conta só como no-show."""
+def lost_dates(cutoff: date | None = None) -> dict:
+    """Perdidos depois de agendar, pelo desfecho final: negócios do funil de pré-vendas que tiveram reunião
+    agendada, foram perdidos e continuam perdidos no dia de corte, sem reunião realizada com a pessoa depois do
+    agendamento. Data = a da perda; crédito = o SDR do agendamento. Um negócio é realizada, no-show ou
+    perdido, nunca dois ao mesmo tempo."""
     cache = request_cache("milestones")
-    if "lost" in cache:
-        return cache["lost"]
+    key = ("lost", cutoff)
+    if key in cache:
+        return cache[key]
     stage = milestone_stage("reuniao")
     result: dict = {}
     if stage is not None:
-        scheduled = credited_dates(stage)
-        skip = set(noshow_dates()) | {k for k in held_dates() if k > 0}
+        moment = _cutoff_utc(cutoff)
+        _stage_at, status_at = _state_at(moment)
+        held_people = _held_people_after(moment)
         lost_at: dict = {}
         for deal_id, when in db.session.execute(
                 select(DealStatusChange.deal_id, DealStatusChange.changed_at)
-                .where(DealStatusChange.status == "lost", DealStatusChange.pipeline_id == stage.pipeline_id)
+                .where(DealStatusChange.status == "lost", DealStatusChange.pipeline_id == stage.pipeline_id,
+                       DealStatusChange.changed_at <= moment)
                 .order_by(DealStatusChange.changed_at)):
-            lost_at.setdefault(deal_id, when)
-        # negócios importados antes de existir o registro de perdas: vale a data de perda atual
+            lost_at[deal_id] = when  # a última perda até o corte
         for deal_id, when in db.session.execute(
                 select(PipedriveDeal.id, PipedriveDeal.lost_time)
                 .where(PipedriveDeal.pipeline_id == stage.pipeline_id, PipedriveDeal.status == "lost",
-                       PipedriveDeal.lost_time.isnot(None),
+                       PipedriveDeal.lost_time.isnot(None), PipedriveDeal.lost_time <= moment,
                        PipedriveDeal.id.notin_(select(DealStatusChange.deal_id)))):
             lost_at.setdefault(deal_id, when)
-        status = dict(db.session.execute(select(PipedriveDeal.id, PipedriveDeal.status)
-                                         .where(PipedriveDeal.id.in_(list(lost_at) or [0]))).all())
+        person_of = dict(db.session.execute(select(PipedriveDeal.id, PipedriveDeal.person_id)
+                                            .where(PipedriveDeal.id.in_(list(lost_at) or [0]))).all())
         for deal_id, when in lost_at.items():
-            if deal_id in skip or status.get(deal_id) not in ("lost",) or deal_id not in scheduled:
-                continue  # reaberto, sem agendamento, ou já contado como no-show/realizada
-            sched_when, owner = scheduled[deal_id]
-            if sched_when <= when + timedelta(hours=1):
-                result[deal_id] = (when, owner)
-    cache["lost"] = result
+            if status_at.get(deal_id) != "lost":
+                continue  # reaberto ou ganho depois
+            booking = _last_booking_before(deal_id, when + timedelta(hours=1))
+            if booking is None:
+                continue  # perdido sem nunca ter agendado
+            person = person_of.get(deal_id)
+            if person and any(h >= booking.when for h in held_people.get(person, [])):
+                continue  # a reunião aconteceu: conta como realizada
+            result[deal_id] = (when, booking.sdr)
+    cache[key] = result
     return result
+
+
+def _ratio(part: int, whole: int) -> float | None:
+    return part / whole if whole else None
 
 
 def show_rate_of(funnel: "Funnel", has_noshow: bool | None = None) -> float | None:
@@ -435,6 +617,19 @@ class Funnel:
     scheduled: int = 0  # reuniões agendadas (etapa do funil)
     noshow: int = 0  # no-shows (caiu em "Reagendar")
     lost: int = 0  # perdidos no pré-vendas depois de agendar
+    messages: int = 0  # mensagens de WhatsApp
+    reschedules: int = 0  # reentradas em "Reunião agendada" vindas de "Reagendar"
+    bookings: int = 0  # todas as entradas em "Reunião agendada" no período
+    by_call: int = 0  # agendadas creditadas pela regra da última ligação
+
+    @property
+    def touches(self) -> int:
+        return self.calls + self.messages
+
+    @property
+    def show_rate(self) -> float | None:
+        base = self.meetings + self.noshow + self.lost
+        return self.meetings / base if base else None
 
     @staticmethod
     def pct(part: int, whole: int) -> float | None:
@@ -481,6 +676,10 @@ class SdrPlan:
     expected_now: int | None = None
     month_calls: int = 0
     month_messages: int = 0  # mensagens de WhatsApp no mês
+    month_show: float | None = None  # comparecimento só do mês selecionado (sem misturar com o time)
+    message_rate: float | None = None  # reuniões realizadas por mensagem de WhatsApp (90 dias, misturada com o time)
+    messages_per_day: int | None = None  # WhatsApp por dia: mesma conta das ligações
+    open_calls: int = 0  # ligações vencidas no mês e não concluídas (não contam)
     expected_done: float | None = None  # reuniões que já deveriam estar feitas, pelos dias úteis passados
     month_scheduled: int = 0  # reuniões agendadas no mês (etapa do funil, não é a meta)
     show_rate: float | None = None  # comparecimento usado na conta: realizadas ÷ agendadas (misturado com o time)
@@ -544,6 +743,7 @@ class Panel:
     others: list = field(default_factory=list)
     held_stage: PipedriveStage | None = None  # reunião realizada (a meta); sem ela, atividades do tipo Reunião
     team_show: float | None = None  # comparecimento do time (realizadas ÷ agendadas, 90 dias)
+    month_show: float | None = None  # comparecimento do time só no mês selecionado
 
     @property
     def scheduled_per_day_total(self) -> float | None:
@@ -644,24 +844,35 @@ def build_panel(month: date) -> Panel:
 
     decisor_stage = milestone_stage("decisor")
     meeting_stage = milestone_stage("reuniao")
-    decisor_dates = credited_dates(decisor_stage)
     meeting_dates = held_dates()  # a meta é de reuniões realizadas
-    scheduled_dates = credited_dates(meeting_stage)
 
     # Taxas: últimos 90 dias até ontem (dia de hoje ainda incompleto)
     rate_end = today - timedelta(days=1)
     rate_start = rate_end - timedelta(days=RATE_DAYS - 1)
     calls = calls_by_owner(rate_start, rate_end)
-    decisors = count_by_owner(decisor_dates, rate_start, rate_end)
+    decisors = count_by_owner(conversation_dates(rate_start, rate_end), rate_start, rate_end)
     meetings = count_by_owner(meeting_dates, rate_start, rate_end)
-    scheduled = count_by_owner(scheduled_dates, rate_start, rate_end)
-    noshows = count_by_owner(noshow_dates(), rate_start, rate_end)
-    losts = count_by_owner(lost_dates(), rate_start, rate_end)
+    scheduled = count_by_owner(scheduled_dates(rate_start, rate_end), rate_start, rate_end)
+    noshows = count_by_owner(noshow_dates(rate_end), rate_start, rate_end)
+    losts = count_by_owner(lost_dates(rate_end), rate_start, rate_end)
     has_noshow = milestone_stage("noshow") is not None
-    month_scheduled = count_by_owner(scheduled_dates, month, min(last_day, today) if not is_future else month)
+    month_until = min(last_day, today) if not is_future else month
+    month_scheduled = count_by_owner(scheduled_dates(month, month_until), month, month_until)
     month_meetings = count_by_owner(meeting_dates, month, min(last_day, today) if not is_future else month)
     month_calls = calls_by_owner(month, last_day)
     today_calls = calls_by_owner(today, today) if is_current else {}
+    month_noshows = count_by_owner(noshow_dates(month_until), month, month_until)
+    month_losts = count_by_owner(lost_dates(month_until), month, month_until)
+    from .message_metrics import messages_by_owner_day
+    rate_messages: dict = {}
+    for (owner, _day), count in messages_by_owner_day(rate_start, rate_end).items():
+        rate_messages[owner] = rate_messages.get(owner, 0) + count
+    open_calls = dict(db.session.execute(  # vencidas no mês e não concluídas: não entram nas ligações
+        select(PipedriveActivity.owner_id, func.count())
+        .where(PipedriveActivity.channel == "ligacao", PipedriveActivity.done.is_(False),
+               PipedriveActivity.occurred_at >= brasilia_day_range_utc(month, last_day)[0],
+               PipedriveActivity.occurred_at < min(brasilia_day_range_utc(month, last_day)[1], utcnow()))
+        .group_by(PipedriveActivity.owner_id)).all())
     goals = {g.owner_id: g.meetings for g in SalesGoal.query.filter_by(month=month)}
 
     owners = set(goals) | {o for o in calls if o} | {o for o in month_meetings if o} | {o for o in month_calls if o}
@@ -680,6 +891,8 @@ def build_panel(month: date) -> Panel:
                   noshow=sum(noshows.get(o, 0) for o in owners), lost=sum(losts.get(o, 0) for o in owners))
     team_rate = team.meetings_per_call
     team_show = show_rate_of(team, has_noshow)
+    team_messages = sum(rate_messages.get(o, 0) for o in owners)
+    team_message_rate = team.meetings / team_messages if team_messages else None
     from .call_metrics import overall_daily_average
     usual = overall_daily_average(list(owners))
     sdrs = []
@@ -693,6 +906,13 @@ def build_panel(month: date) -> Panel:
                        today_calls=today_calls.get(owner, [0, 0])[0],
                        month_calls=month_calls.get(owner, [0, 0])[0])
         plan.own_rate = plan.funnel.meetings_per_call
+        plan.funnel.messages = rate_messages.get(owner, 0)
+        plan.open_calls = open_calls.get(owner, 0)
+        month_base = month_meetings.get(owner, 0) + month_noshows.get(owner, 0) + month_losts.get(owner, 0)
+        plan.month_show = month_meetings.get(owner, 0) / month_base if month_base else None
+        if team_message_rate:
+            plan.message_rate = ((plan.funnel.meetings + PRIOR_CALLS * team_message_rate)
+                                 / (plan.funnel.messages + PRIOR_CALLS))
         if team_rate:
             plan.rate = (plan.funnel.meetings + PRIOR_CALLS * team_rate) / (plan.funnel.calls + PRIOR_CALLS)
             plan.own_weight = plan.funnel.calls / (plan.funnel.calls + PRIOR_CALLS)
@@ -727,6 +947,8 @@ def build_panel(month: date) -> Panel:
             elif left:
                 plan.meetings_per_day = plan.scheduled_per_day = 0.0
                 plan.calls_per_day = 0
+            if plan.meetings_per_day is not None and plan.message_rate:
+                plan.messages_per_day = math.ceil(plan.meetings_per_day / plan.message_rate - 1e-9)
             if is_current and plan.calls_per_day is not None and is_workday(today, off):
                 plan.expected_now = round(plan.calls_per_day * day_fraction(now))
         sdrs.append(plan)
@@ -752,6 +974,9 @@ def build_panel(month: date) -> Panel:
         decisor_stage=decisor_stage, meeting_stage=meeting_stage, held_stage=milestone_stage("realizada"),
         workdays_total=total_days, workdays_left=left, workdays_passed=passed_frac,
         team=team, team_rate=team_rate, team_show=team_show, sdrs=sdrs, rate_start=rate_start, rate_end=rate_end,
+        month_show=_ratio(sum(month_meetings.get(o, 0) for o in owners),
+                          sum(month_meetings.get(o, 0) + month_noshows.get(o, 0) + month_losts.get(o, 0)
+                              for o in owners)),
         holidays=sorted(d for d in off if month <= d <= last_day),
         has_deals=db.session.query(PipedriveDeal.id).first() is not None,
         has_calls=db.session.query(PipedriveActivity.id).first() is not None,
@@ -783,36 +1008,45 @@ class FunnelTable:
 def funnel_table(panel: "Panel", days=RATE_DAYS) -> FunnelTable:
     """Funil por SDR num período. "mes" = o mesmo período da meta (do dia 1 até hoje), para os números
     baterem com os da meta; um número = os últimos N dias até ontem (90 = o período da taxa da meta)."""
-    if days == RATE_DAYS:
-        return FunnelTable(days, panel.rate_start, panel.rate_end, [(s.name, s.funnel) for s in panel.sdrs],
-                           panel.team, panel.others)
     if days == "mes":
         start, end = panel.month, min(month_end(panel.month), panel.today)
     else:
         end = panel.today - timedelta(days=1)
         start = end - timedelta(days=days - 1)
     calls = calls_by_owner(start, end)
-    decisors = count_by_owner(credited_dates(panel.decisor_stage), start, end)
+    decisors = count_by_owner(conversation_dates(start, end), start, end)
     meetings = count_by_owner(held_dates(), start, end)
-    scheduled = count_by_owner(credited_dates(panel.meeting_stage), start, end)
-    noshows = count_by_owner(noshow_dates(), start, end)
-    losts = count_by_owner(lost_dates(), start, end)
+    unique = scheduled_in(start, end)
+    scheduled = count_by_owner({k: (b.when, b.sdr) for k, b in unique.items()}, start, end)
+    noshows = count_by_owner(noshow_dates(end), start, end)
+    losts = count_by_owner(lost_dates(end), start, end)
+    from .message_metrics import messages_by_owner_day
+    messages: dict = {}
+    for (owner, _day), count in messages_by_owner_day(start, end).items():
+        messages[owner] = messages.get(owner, 0) + count
+    extra: dict = {}  # SDR -> [total de agendamentos, reagendamentos, pela última ligação]
+    for booking in bookings_in(start, end):
+        if booking.reschedule:
+            item = extra.setdefault(booking.sdr, [0, 0, 0])
+            item[0] += 1
+            item[1] += 1
+    for booking in unique.values():
+        item = extra.setdefault(booking.sdr, [0, 0, 0])
+        item[0] += 1
+        item[2] += booking.reason == "ligacao"
     rows = []
     team = Funnel()
     owners = {s.owner_id for s in panel.sdrs}
     for plan in panel.sdrs:
         own = calls.get(plan.owner_id, [0, 0])
+        more = extra.get(plan.owner_id, [0, 0, 0])
         funnel = Funnel(own[0], own[1], decisors.get(plan.owner_id, 0), meetings.get(plan.owner_id, 0),
                         scheduled.get(plan.owner_id, 0), noshows.get(plan.owner_id, 0),
-                        losts.get(plan.owner_id, 0))
+                        losts.get(plan.owner_id, 0), messages.get(plan.owner_id, 0), more[1], more[0], more[2])
         rows.append((plan.name, funnel))
-        team.calls += funnel.calls
-        team.answered += funnel.answered
-        team.decisor += funnel.decisor
-        team.meetings += funnel.meetings
-        team.scheduled += funnel.scheduled
-        team.noshow += funnel.noshow
-        team.lost += funnel.lost
+        for attr in ("calls", "answered", "decisor", "meetings", "scheduled", "noshow", "lost", "messages",
+                     "reschedules", "bookings", "by_call"):
+            setattr(team, attr, getattr(team, attr) + getattr(funnel, attr))
     names = {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
     roles = dict(db.session.query(PipedriveUser.id, PipedriveUser.role))
     other_ids = ({o for o in decisors} | {o for o in meetings} | {o for o in scheduled}) - owners
@@ -833,20 +1067,25 @@ class FunnelStep:
     hint: str = ""
 
 
-def funnel_steps(calls: int, answered: int, decisor: int, scheduled: int, held: int) -> list[FunnelStep]:
-    """Funil de prospecção (Ligações -> Atendidas -> Conversaram com o cliente -> Reuniões agendadas ->
-    Reuniões realizadas, que é a meta), com a conversão de cada etapa sobre a anterior. A largura usa
-    escala logarítmica para as etapas de baixo continuarem legíveis, sempre afunilando."""
-    values = [("Ligações realizadas", calls, ""), ("Atendidas", answered, "das ligações"),
-              ("Conversaram com o cliente", decisor, "das atendidas"),
-              ("Reuniões agendadas", scheduled, "das conversas"), ("Reuniões realizadas", held, "das agendadas")]
-    top = math.log10(max(calls, answered, decisor, scheduled, held, 1) + 1)
+def funnel_steps(funnel: "Funnel") -> list[FunnelStep]:
+    """Funil de prospecção com toques de todos os canais: Toques (ligações + WhatsApp) -> Conversaram com o
+    cliente -> Reuniões agendadas (negócios únicos) -> Reuniões realizadas (a meta). Nenhuma etapa passa de 100%:
+    toda conversa veio de um toque, todo agendado conversou, e as realizadas são medidas pelo comparecimento
+    (realizadas ÷ realizadas + no-shows + perdidos), porque podem vir de agendamentos de meses anteriores."""
+    values = [("Toques (ligações + WhatsApp)", funnel.touches, "", None),
+              ("Conversaram com o cliente", funnel.decisor, "dos toques", None),
+              ("Reuniões agendadas", funnel.scheduled, "das conversas", None),
+              ("Reuniões realizadas", funnel.meetings, "de comparecimento", funnel.show_rate)]
+    top = math.log10(max(funnel.touches, funnel.decisor, funnel.scheduled, funnel.meetings, 1) + 1)
     steps: list[FunnelStep] = []
     previous_width = 100.0
-    for index, (label, value, hint) in enumerate(values):
+    for index, (label, value, hint, fixed_rate) in enumerate(values):
         width = 100.0 if index == 0 else 34 + 66 * math.log10(value + 1) / top
         width = min(width, previous_width - (7 if index else 0))
-        rate = None if index == 0 or not steps[-1].value else 100.0 * value / steps[-1].value
+        if fixed_rate is not None or index == len(values) - 1:
+            rate = None if fixed_rate is None else 100.0 * fixed_rate
+        else:
+            rate = None if index == 0 or not steps[-1].value else 100.0 * value / steps[-1].value
         steps.append(FunnelStep(label, value, rate, max(width, 26), hint))
         previous_width = steps[-1].width
     return steps
@@ -999,7 +1238,7 @@ def daily_view(panel: Panel) -> list[DayRow]:
         if month <= day <= last_day and owner in owners:
             held_on.setdefault(owner, []).append(day)
     scheduled_on: dict[int, list[date]] = {}
-    for when, owner in credited_dates(panel.meeting_stage).values():
+    for when, owner in scheduled_dates(month, last_day).values():  # negócios únicos: a meta do dia cobra estes
         day = (when + BRASILIA_OFFSET).date()
         if month <= day <= last_day and owner in owners:
             scheduled_on.setdefault(owner, []).append(day)
@@ -1045,6 +1284,7 @@ class DayDeal:
     stage: str  # etapa atual
     exact: bool  # histórico exato buscado no Pipedrive (senão a data é aproximada)
     note: str = ""
+    attribution: str = ""  # motivo do crédito (agendadas): quem moveu, dono do negócio ou última ligação
 
     @property
     def url(self) -> str | None:
@@ -1067,7 +1307,11 @@ def day_deals(panel: "Panel", day: date, only_owner: int | None = None) -> list[
     sdr_ids = {s.owner_id for s in panel.sdrs}
     names = {u.id: (u.name or f"Usuário {u.id}") for u in PipedriveUser.query.all()}
     hidden = hidden_owner_ids(day, day)
-    scheduled = credited_dates(panel.meeting_stage)
+    day_bookings = scheduled_in(day, day)
+    scheduled = {k: (b.when, b.sdr) for k, b in day_bookings.items()}
+    first_booking: dict = {}
+    for booking in bookings():
+        first_booking.setdefault(booking.deal_id, (booking.when, booking.sdr))
     held = held_dates()
     picked: list[tuple[str, object, datetime, int | None]] = []
     for deal_id, (when, owner) in scheduled.items():
@@ -1076,7 +1320,7 @@ def day_deals(panel: "Panel", day: date, only_owner: int | None = None) -> list[
     for key, (when, owner) in held.items():
         if begin <= when < finish:
             picked.append(("realizada", key, when, owner))
-    for key, (when, owner) in noshow_dates().items():
+    for key, (when, owner) in noshow_dates().items():  # desfecho final até agora
         if begin <= when < finish:
             picked.append(("noshow", key, when, owner))
     for key, (when, owner) in lost_dates().items():
@@ -1098,7 +1342,7 @@ def day_deals(panel: "Panel", day: date, only_owner: int | None = None) -> list[
                        PipedriveDeal.stage_change_time >= begin, PipedriveDeal.stage_change_time < finish)):
             if deal_id not in counted and deal_id not in {k for kind, k, _w, _o in picked
                                                           if kind in ("realizada", "noshow", "perdido")}:
-                picked.append(("fora", deal_id, when, scheduled.get(deal_id, (None, owner))[1]))
+                picked.append(("fora", deal_id, when, first_booking.get(deal_id, (None, owner))[1]))
     deal_ids = [k for _kind, k, _w, _o in picked if isinstance(k, int) and k > 0]
     activity_ids = [-k for _kind, k, _w, _o in picked if isinstance(k, int) and k < 0]
     deals = {d.id: d for d in PipedriveDeal.query.filter(PipedriveDeal.id.in_(deal_ids or [0]))}
@@ -1125,7 +1369,7 @@ def day_deals(panel: "Panel", day: date, only_owner: int | None = None) -> list[
             stage_label += " · ganho" if deal.status == "won" else " · perdido"
         note = ""
         if kind == "fora":
-            recorded = scheduled.get(key)
+            recorded = first_booking.get(key)
             if recorded:
                 note = f"Contou em {(recorded[0] + BRASILIA_OFFSET):%d/%m} (data registrada da reunião agendada)"
             else:
@@ -1136,7 +1380,7 @@ def day_deals(panel: "Panel", day: date, only_owner: int | None = None) -> list[
         elif owner is None or owner in hidden or owner not in sdr_ids:
             note = "Creditada a quem não está na lista de SDRs"
         if kind == "perdido" and deal and deal.lost_reason:
-            note = (note + "; " if note else "") + f"Motivo da perda: {deal.lost_reason}"
+            note = (note + "; " if note else "") + f"Motivo da perda: {group_of(deal.lost_reason)}"
         person_id = (deal.person_id if deal else activity.person_id if activity else None)
         result.append(DayDeal(
             kind=kind, when=when, deal_id=deal.id if deal else None,
@@ -1145,7 +1389,8 @@ def day_deals(panel: "Panel", day: date, only_owner: int | None = None) -> list[
             credited_id=owner, credited=names.get(owner, "Sem SDR") if owner else "Sem SDR",
             owner=names.get(deal.owner_id, "—") if deal and deal.owner_id else "—",
             stage=stage_label or ("Atividade de reunião" if activity else "—"),
-            exact=bool(deal.history_at) if deal else True, note=note))
+            exact=bool(deal.history_at) if deal else True, note=note,
+            attribution=ATTRIBUTION[day_bookings[key].reason] if kind == "agendada" and key in day_bookings else ""))
     order = {"agendada": 0, "realizada": 1, "noshow": 2, "perdido": 3, "fora": 4}
     return sorted(result, key=lambda d: (order[d.kind], d.credited.lower(), d.when or datetime.min))
 
@@ -1153,7 +1398,7 @@ def day_deals(panel: "Panel", day: date, only_owner: int | None = None) -> list[
 def period_deals(start: date, end: date, kind: str = "noshow", only_owner: int | None = None) -> list[DayDeal]:
     """Negócios de um tipo (no-show) no período, mais recentes primeiro, para o relatório."""
     begin, finish = brasilia_day_range_utc(start, end)
-    sources = {"noshow": noshow_dates(), "perdido": lost_dates()}
+    sources = {"noshow": noshow_dates(end), "perdido": lost_dates(end)}  # desfecho no fim do período
     kinds = ("noshow", "perdido") if kind == "ausencias" else (kind,)
     picked = [(k, when, owner, source_kind) for source_kind in kinds
               for k, (when, owner) in sources.get(source_kind, {}).items()
@@ -1176,5 +1421,5 @@ def period_deals(start: date, end: date, kind: str = "noshow", only_owner: int |
                             credited=names.get(owner, "Sem SDR") if owner else "Sem SDR",
                             owner=names.get(deal.owner_id, "—") if deal.owner_id else "—",
                             stage=stage, exact=bool(deal.history_at),
-                            note=(deal.lost_reason or "") if source_kind == "perdido" else ""))
+                            note=group_of(deal.lost_reason) if source_kind == "perdido" and deal.lost_reason else ""))
     return sorted(rows, key=lambda d: d.when or datetime.min, reverse=True)

@@ -144,6 +144,20 @@ def compute() -> list[Alert]:
         alerts.append(_mk(f"combustivel:{today.isocalendar()[1]}", "warn", f"Leads novos para só {gas.days:.0f} dia(s) útil(eis)",
                             f"{gas.fresh} telefone(s) nunca trabalhados no ritmo atual: importe ou envie novas bases.",
                             url_for("goals.index") + "#combustivel"))
+    # 9. Leads no pré-vendas sem SDR responsável
+    from .reconcile import leads_without_sdr
+    orphans = leads_without_sdr()
+    if orphans:
+        from collections import Counter
+
+        from .models import PipedriveUser
+        owners = Counter(o.owner_id for o in orphans)
+        names = {u.id: u.name for u in PipedriveUser.query.filter(PipedriveUser.id.in_([o for o in owners if o] or [0]))}
+        who = ", ".join(f"{names.get(o, 'sem dono')} ({n})" for o, n in owners.most_common(4))
+        alerts.append(_mk(f"sem_sdr:{len(orphans)}:{today.isoformat()}", "warn",
+                          f"{len(orphans)} lead(s) no pré-vendas sem SDR responsável",
+                          f"Negócios abertos cujo dono não é SDR: {who}.",
+                          url_for("goals.conference_view") + "#leads"))
     return alerts
 
 

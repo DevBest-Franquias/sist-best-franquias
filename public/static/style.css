@@ -1354,3 +1354,7 @@ details.card > summary { cursor: pointer; }
 .team-switch a.is-active { background: var(--btn-primary-bg); color: #fff; }
 .team-switch a.is-active .muted { color: rgba(255,255,255,.75); }
 @media (max-width: 480px) { .team-switch a { padding: 8px 12px; } .team-switch a .muted { display: none; } }
+
+/* Conferência com o Pipedrive */
+.conference-details summary { cursor: pointer; font-weight: var(--weight-semibold); color: var(--text-brand); margin: var(--space-2) 0; }
+.conference-table td.small { font-size: var(--fs-body-s); max-width: 520px; }

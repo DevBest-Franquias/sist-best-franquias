@@ -120,7 +120,7 @@ def index():
     if own is not None:
         funnel.others = []  # SDR vê só o próprio funil
     t = funnel.team
-    steps = funnel_steps(t.calls, t.answered, t.decisor, t.scheduled, t.meetings)
+    steps = funnel_steps(t)
     candidates = goal_candidates() if current_user.is_admin else []
     suggested, suggested_from = ({}, None)
     if current_user.is_admin and panel.month >= month_start(today_br()):
@@ -136,7 +136,7 @@ def index():
         suggested_label=month_label(suggested_from) if suggested_from else None,
         editing=current_user.is_admin and request.args.get("editar") == "1",
         all_holidays=sorted(holidays()) if current_user.is_admin else [],
-        mix=channel_mix() if own is None else None,
+        mix=channel_mix(start=panel.month, end=min(month_end(panel.month), panel.today)) if own is None else None,
         days=daily_view(panel),
         month_holidays=[(d, holiday_name(d)) for d in sorted(holidays())
                         if panel.month <= d <= month_end(panel.month)],
@@ -144,6 +144,19 @@ def index():
         fuel=fuel() if panel.is_current and own is None else None,
         channels=CHANNELS,
     )
+
+
+@bp.route("/conferencia")
+def conference_view():
+    """Conferência com o Pipedrive: cada número do painel ao lado do equivalente no Insights (admin)."""
+    if not current_user.is_admin:
+        abort(403)
+    from .reconcile import conference
+
+    month = _month_arg(request.args.get("mes"))
+    end = min(month_end(month), today_br())
+    return render_template("goals_conference.html", conf=conference(month, end), month=month,
+                           month_label=month_label(month), prev_month=_shift(month, -1), next_month=_shift(month, 1))
 
 
 @bp.route("/dia")

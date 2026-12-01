@@ -326,6 +326,8 @@ NEW_COLUMNS = [
     ("pipedrive_user", "role", "VARCHAR(12)"),
     ("call_title_rule", "exact", "BOOLEAN NOT NULL DEFAULT false"),
     ("pipedrive_activity", "redial", "BOOLEAN NOT NULL DEFAULT false"),
+    ("deal_stage_change", "moved_by", "INTEGER"),
+    ("pipedrive_deal", "origin", "VARCHAR(40)"),
 ]
 
 

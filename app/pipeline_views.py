@@ -69,7 +69,7 @@ def _prospect_funnel(days):
     panel = build_panel(today_br())
     table = funnel_table(panel, days)
     t = table.team
-    return {"table": table, "steps": funnel_steps(t.calls, t.answered, t.decisor, t.scheduled, t.meetings),
+    return {"table": table, "steps": funnel_steps(t),
             "held_source": held_source()}
 
 

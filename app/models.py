@@ -498,6 +498,7 @@ class PipedriveDeal(db.Model):
     stage_id = db.Column(db.Integer, index=True)
     owner_id = db.Column(db.Integer, index=True)  # SDR dono do negócio
     person_id = db.Column(db.Integer)
+    origin = db.Column(db.String(40))  # como o negócio nasceu no Pipedrive (ManuallyCreated, Automation, Import…)
     status = db.Column(db.String(20))  # open | won | lost | deleted
     add_time = db.Column(db.DateTime)
     update_time = db.Column(db.DateTime)
@@ -521,6 +522,18 @@ class DealStageChange(db.Model):
     to_stage_id = db.Column(db.Integer, nullable=False)
     changed_at = db.Column(db.DateTime, nullable=False, index=True)  # UTC
     owner_id = db.Column(db.Integer)  # dono do negócio no momento da mudança
+    moved_by = db.Column(db.Integer)  # usuário do Pipedrive que fez a mudança (histórico ou webhook)
+
+
+class DealOwnerChange(db.Model):
+    """Troca de dono do negócio (ex.: lead passado ao SDR). Criação já com dono conta como troca de ninguém."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    deal_id = db.Column(db.Integer, index=True, nullable=False)
+    from_owner_id = db.Column(db.Integer)
+    to_owner_id = db.Column(db.Integer, index=True)
+    pipeline_id = db.Column(db.Integer)  # funil do negócio naquele momento
+    changed_at = db.Column(db.DateTime, nullable=False, index=True)  # UTC
 
 
 class DealStatusChange(db.Model):
