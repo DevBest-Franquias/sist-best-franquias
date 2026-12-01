@@ -321,9 +321,16 @@ def last_by_entity() -> list[dict]:
         select(PipedriveEvent.entity, func.max(PipedriveEvent.received_at),
                func.sum(case((PipedriveEvent.received_at >= since, 1), else_=0)))
         .group_by(PipedriveEvent.entity))}
+    from .pipedrive import SEEN_KEY
     rows = []
     for key, label in ENTITY_LABELS.items():
         last, total = found.get(key, (None, 0))
+        seen = AppSetting.get(SEEN_KEY + key)  # alterações sem efeito também mostram que o webhook está vivo
+        if seen:
+            try:
+                last = max(filter(None, (last, datetime.fromisoformat(seen))))
+            except ValueError:
+                pass
         hours = (utcnow() - last).total_seconds() / 3600 if last else None
         rows.append({"key": key, "label": label, "last": last, "today": int(total or 0),
                      "stale": key in ("activity", "deal") and (hours is None or hours > 4)})

@@ -1180,8 +1180,70 @@ def sync_base_activity(activity: PipedriveActivity) -> None:
 
 # ------------------------------------------------------------------ webhook
 
+# Campos que o sistema usa de cada objeto: o log guarda só estes (o JSON inteiro do Pipedrive chega a vários KB, e
+# uma edição em massa manda centenas de milhares de mensagens). Os de RELEVANT decidem se uma alteração importa.
+KEPT_FIELDS = {
+    "activity": {"id", "subject", "type", "type_name", "owner_id", "user_id", "assigned_to_user_id", "owner_name",
+                 "user_name", "person_id", "deal_id", "org_id", "done", "due_date", "due_time",
+                 "marked_as_done_time", "add_time", "update_time", "duration", "note"},
+    "deal": {"id", "title", "pipeline_id", "stage_id", "owner_id", "user_id", "owner_name", "person_id", "status",
+             "add_time", "update_time", "stage_change_time", "won_time", "lost_time", "lost_reason", "value",
+             "currency", "origin"},
+    "person": {"id", "name", "phone", "phones", "email", "emails"},
+    "user": {"id", "name", "email"},
+    "stage": {"id", "pipeline_id", "name", "order_nr"},
+    "pipeline": {"id", "name"},
+}
+IGNORED_FOR_CHANGE = {"update_time", "add_time", "owner_name", "user_name", "type_name"}
+NOTE_LIMIT = 2000  # a nota só serve para achar a duração escrita pela telefonia
+SEEN_KEY = "webhook.visto."  # última mensagem de cada objeto, inclusive as descartadas
+
+
+def _slim(entity: str, data):
+    if not isinstance(data, dict):
+        return data
+    keep = KEPT_FIELDS.get(entity)
+    slim = {k: v for k, v in data.items() if keep is None or k in keep}
+    if isinstance(slim.get("note"), str):
+        slim["note"] = slim["note"][:NOTE_LIMIT]
+    if isinstance(slim.get("person_id"), dict):  # v1 manda a pessoa inteira dentro do negócio
+        slim["person_id"] = {k: slim["person_id"].get(k) for k in ("value", "name")}
+    for key in ("owner_id", "user_id"):
+        if isinstance(slim.get(key), dict):
+            slim[key] = {k: slim[key].get(k) for k in ("id", "value", "name")}
+    return slim
+
+
+def compact_payload(payload: dict, entity: str) -> dict:
+    """A mensagem só com o que o sistema usa, no mesmo formato (dá para reprocessar)."""
+    meta = payload.get("meta") or {}
+    keep_meta = ("action", "entity", "entity_id", "id", "object", "user_id", "version", "v", "timestamp")
+    slim = {"meta": {k: meta[k] for k in keep_meta if k in meta}}
+    for key in ("v", "event"):
+        if key in payload:
+            slim[key] = payload[key]
+    for key in ("data", "current", "previous"):
+        if key in payload:
+            slim[key] = _slim(entity, payload[key])
+    return slim
+
+
+def relevant_change(parsed: ParsedEvent) -> bool:
+    """Uma alteração mexeu em algum campo que o sistema usa? Sem "previous" para comparar, considera que sim."""
+    if parsed.action != "change" or not parsed.previous or not parsed.data:
+        return True
+    keep = KEPT_FIELDS.get(parsed.entity)
+    if keep is None:
+        return True
+    for key in keep - IGNORED_FOR_CHANGE:
+        if key in parsed.previous and _scalar(parsed.previous.get(key)) != _scalar(parsed.data.get(key)):
+            return True
+    return False
+
+
 def handle_webhook(raw: bytes) -> PipedriveEvent:
-    """Guarda a mensagem crua e aplica no espelho. Erros ficam registrados no evento."""
+    """Guarda a mensagem (só os campos usados) e aplica no espelho. Erros ficam registrados no evento.
+    Alteração sem efeito (só campos que o sistema não usa) é descartada sem gravar nada."""
     try:
         payload = json.loads(raw.decode("utf-8") or "{}")
         if not isinstance(payload, dict):
@@ -1197,10 +1259,16 @@ def handle_webhook(raw: bytes) -> PipedriveEvent:
         db.session.commit()
         return event
 
+    if not relevant_change(parsed):
+        # ex.: edição em massa de um campo personalizado: nada a aplicar, nada a guardar
+        AppSetting.put(SEEN_KEY + parsed.entity, utcnow().isoformat(timespec="seconds"))
+        db.session.commit()
+        return PipedriveEvent(uid=parsed.uid, entity=parsed.entity, action=parsed.action, processed=True)
     existing = PipedriveEvent.query.filter_by(uid=parsed.uid).first()
     if existing and existing.processed:
         return existing  # mensagem repetida: já aplicada
-    event = existing or PipedriveEvent(uid=parsed.uid, payload=raw.decode("utf-8", "replace"))
+    stored = json.dumps(compact_payload(payload, parsed.entity), ensure_ascii=False, separators=(",", ":"))
+    event = existing or PipedriveEvent(uid=parsed.uid, payload=stored)
     event.entity, event.action, event.entity_id = parsed.entity, parsed.action, parsed.entity_id
     db.session.add(event)
     db.session.commit()
