@@ -6,7 +6,7 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import current_user, login_required
 from sqlalchemy import func
 
-from . import cadence
+from . import cadence, power_hours
 from .call_metrics import call_stats
 from .fila import build_queue
 from .goals import build_panel, month_start, today_br
@@ -19,6 +19,7 @@ from .models import (
     ContactOutcome,
     PipedriveActivity,
     PipedriveUser,
+    PowerHour,
     db,
     utcnow,
 )
@@ -61,8 +62,30 @@ def index():
     return render_template(
         "fila.html", queue=queue, items=queue.items[:shown], shown=shown, pd_user=pd_user, plan=plan,
         panel=panel, golden=golden_hours(pd_user.id if pd_user else None), outcomes=OUTCOMES,
+        power=power_hours.summary([pd_user.id] if pd_user else None), running=_running(),
         channels=CHANNELS, cadence_steps=cadence.steps(), today=queue.today,
     )
+
+
+def _running():
+    """Bloco do usuário rodando agora (para o cronômetro continuar em outro aparelho)."""
+    block = (PowerHour.query.filter(PowerHour.user_id == current_user.id, PowerHour.ended_at.is_(None),
+                                    PowerHour.started_at > utcnow() - PowerHour.BLOCK)
+             .order_by(PowerHour.started_at.desc()).first())
+    return block.started_at.isoformat() + "Z" if block else ""
+
+
+@bp.route("/power-hour/iniciar", methods=["POST"])
+def power_hour_start():
+    pd_user = pd_user_of(current_user)
+    block = power_hours.start(current_user.id, pd_user.id if pd_user else None)
+    return jsonify(id=block.id, started_at=block.started_at.isoformat() + "Z")
+
+
+@bp.route("/power-hour/encerrar", methods=["POST"])
+def power_hour_stop():
+    block = power_hours.stop(current_user.id)
+    return jsonify(ok=True, id=block.id if block else None)
 
 
 def _back():

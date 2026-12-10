@@ -21,6 +21,14 @@
   let timer = null;
   let poller = null;
 
+  const csrf = document.querySelector("meta[name=csrf-token]");
+  function post(url) {
+    return fetch(url, { method: "POST", credentials: "same-origin",
+      headers: { "X-CSRFToken": csrf ? csrf.content : "" } }).then((r) => r.json());
+  }
+  // bloco rodando no servidor (iniciado em outro aparelho) vale mais que o deste navegador
+  if (box.dataset.running) { try { localStorage.setItem(KEY, box.dataset.running); } catch (e) {} }
+
   function read() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function write(value) { try { value ? localStorage.setItem(KEY, value) : localStorage.removeItem(KEY); } catch (e) {} }
 
@@ -60,8 +68,14 @@
     poller = setInterval(() => refresh(read()), 60000);
   }
 
-  start.addEventListener("click", () => { write(new Date().toISOString()); run(); });
+  start.addEventListener("click", () => {
+    write(new Date().toISOString());
+    run();
+    // o servidor guarda o bloco (e o horário oficial de início) para medir o desempenho depois
+    post(box.dataset.startUrl).then((data) => { if (data.started_at) write(data.started_at); }).catch(() => {});
+  });
   stop.addEventListener("click", () => {
+    post(box.dataset.stopUrl).catch(() => {});
     const begin = read();
     clearInterval(timer); clearInterval(poller);
     write(null);

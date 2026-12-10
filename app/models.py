@@ -563,6 +563,25 @@ OUTCOMES = {
 DISCARD_OUTCOMES = {"sem_perfil", "numero_invalido"}
 
 
+class PowerHour(db.Model):
+    """Bloco de Power Hour iniciado na Fila: 60 minutos só para ligar. O resultado do bloco vem das ligações do
+    Pipedrive do SDR dentro do intervalo."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    owner_id = db.Column(db.Integer, index=True)  # usuário do Pipedrive do SDR (None: sem vínculo)
+    started_at = db.Column(db.DateTime, nullable=False, index=True)  # UTC
+    ended_at = db.Column(db.DateTime)  # UTC; vazio: em andamento (ou fechado sozinho aos 60 min)
+
+    BLOCK = timedelta(minutes=60)
+
+    @property
+    def end(self) -> datetime:
+        """Fim do bloco: o encerramento, ou 60 minutos depois do início."""
+        limit = self.started_at + self.BLOCK
+        return min(self.ended_at, limit) if self.ended_at else limit
+
+
 class ContactOutcome(db.Model):
     """Resultado registrado para um contato (vale para o telefone em todas as bases)."""
 

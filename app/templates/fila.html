@@ -33,7 +33,9 @@
     {% endif %}
   </div>
 
-  <div class="card power-hour" data-power-hour data-progress-url="{{ url_for('fila.progress') }}">
+  <div class="card power-hour" data-power-hour data-progress-url="{{ url_for('fila.progress') }}"
+       data-start-url="{{ url_for('fila.power_hour_start') }}" data-stop-url="{{ url_for('fila.power_hour_stop') }}"
+       data-running="{{ running }}">
     <span class="overline">Power Hour</span>
     <div class="power-clock" data-clock>60:00</div>
     <p class="hint" data-block-status>Bloco protegido de 60 minutos só para ligar. As ligações do bloco são contadas sozinhas.</p>
@@ -44,14 +46,32 @@
   </div>
 
   <div class="card fila-golden">
+    {% set slot = power.best %}
+    {% if power.done %}
+    <span class="overline">Golden hour {{ 'dos seus Power Hours' if pd_user else 'dos Power Hours do time' }} · últimos 30 dias</span>
+    <p class="chart-sub">{{ power.done|length|num }} bloco(s) · média de <strong>{{ '%.0f'|format(power.calls_per_block) }}</strong> ligações e <strong>{{ '%.1f'|format(power.answered_per_block)|replace('.', ',') }}</strong> conversas por bloco · {{ power.rate|pct }} de atendimento</p>
+    {% set top = (power.slots|map(attribute='answered_per_block')|max) or 1 %}
+    <div class="hour-chart is-golden">
+      {% for s in power.slots %}
+      <div class="hour-col {{ 'is-best' if slot and s.hour == slot.hour }}" data-tip="Blocos começados às {{ '%02d'|format(s.hour) }}h: {{ s.blocks }} bloco(s), {{ '%.0f'|format(s.calls_per_block) }} ligações e {{ '%.1f'|format(s.answered_per_block)|replace('.', ',') }} conversas por bloco ({{ s.rate|pct }} de atendimento)">
+        <span class="hour-value">{{ '%.1f'|format(s.answered_per_block)|replace('.', ',') }}</span>
+        <div class="hour-track"><div class="hour-bar" style="height: {{ (100.0 * s.answered_per_block / top)|round(1) }}%"></div></div>
+        <span class="hour-label">{{ '%02d'|format(s.hour) }}h</span>
+        <span class="hour-n">{{ s.blocks }} bl.</span>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="hint">Desempenho de cada Power Hour pela hora em que começou: barra = conversas (ligações atendidas) por bloco, que junta eficácia e eficiência. Em dourado, a faixa que rende mais: marque o próximo bloco nela. Blocos com menos de {{ 15 }} minutos não entram.</p>
+    {% else %}
     <span class="overline">Golden hours{{ '' if pd_user else ' do time' }} · últimos 30 dias</span>
     {% set best = golden.best_hour %}
     {% if golden.by_hour %}
     {% if best %}<p class="chart-sub">Melhor faixa: <strong class="gold-cell">{{ '%02d'|format(best[0]) }}h–{{ '%02d'|format(best[0] + 1) }}h</strong>, com {{ best[3]|pct }} de atendimento.</p>{% endif %}
     {% with hours=golden.by_hour %}{% include "_hour_chart.html" %}{% endwith %}
-    <p class="hint">Atendimento por hora: marque o Power Hour na faixa dourada. Quando houver histórico de Power Hours, este quadro passa a medir o desempenho de cada bloco.</p>
+    <p class="hint">Ainda sem Power Hours registrados: este é o atendimento por hora de todas as ligações. A partir do primeiro bloco iniciado aqui, o quadro passa a mostrar o desempenho dos seus Power Hours.</p>
     {% else %}
     <p class="muted">Ainda sem ligações nos últimos 30 dias.</p>
+    {% endif %}
     {% endif %}
   </div>
 </div>
