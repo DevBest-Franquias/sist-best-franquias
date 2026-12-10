@@ -1,5 +1,6 @@
 {% extends "layout.html" %}
 {% block title %}Metas{% endblock %}
+{% block main_class %}container-wide{% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script>{% endblock %}
 {% macro rate(part, whole) %}{% if whole %}{{ (100.0 * part / whole)|pct }}{% else %}—{% endif %}{% endmacro %}
 {% block content %}
@@ -172,7 +173,7 @@
   </div>
   {% if panel.sdrs %}
   <div class="table-wrap">
-  <table class="table goals-table">
+  <table class="table goals-table compact">
     <thead>
       <tr>
         <th>SDR</th>
@@ -182,9 +183,9 @@
         {% if panel.is_current or panel.is_future %}
         <th class="num">Faltam</th>
         <th class="num" title="Realizadas que faltam ÷ dias úteis restantes">Realizadas/dia</th>
-        <th class="num" title="Realizadas ÷ (realizadas + no-shows + perdidos), pelo desfecho final. Primeiro: o usado na conta (últimos 90 dias até ontem, misturado com o time). Embaixo: só o mês selecionado.">Comparecimento</th>
+        <th class="num" title="Realizadas ÷ (realizadas + no-shows + perdidos), pelo desfecho final. Em destaque: o mês selecionado. Embaixo: a referência usada na conta (últimos 90 dias até ontem, misturada com o time).">Compare&shy;cimento</th>
         <th class="num strong-col" title="Realizadas por dia ÷ comparecimento: a meta do dia">Agendadas/dia</th>
-        <th class="num" title="Quantas ligações, em média, geraram uma reunião realizada nos últimos 90 dias">Ligações por realizada</th>
+        <th class="num" title="Quantas ligações, em média, geraram uma reunião realizada nos últimos 90 dias">Lig. por realizada</th>
         <th class="num" title="Realizadas por dia × ligações por realizada">Ligações/dia</th>
         <th class="num" title="Mesma conta com WhatsApp: realizadas por dia ÷ realizadas por mensagem (últimos 90 dias, misturado com o time)">WhatsApp/dia</th>
         {% endif %}
@@ -207,7 +208,7 @@
         {% if panel.is_current or panel.is_future %}
         <td class="num">{{ s.remaining|num if s.goal is not none else '—' }}</td>
         <td class="num">{{ '%.1f'|format(s.meetings_per_day)|replace('.', ',') if s.meetings_per_day is not none else '—' }}</td>
-        <td class="num">{{ (s.show_rate * 100)|pct if s.show_rate is not none else '—' }}<div class="muted small">mês: {{ (s.month_show * 100)|pct if s.month_show is not none else '—' }}</div></td>
+        <td class="num"><strong>{{ (s.month_show * 100)|pct if s.month_show is not none else '—' }}</strong><div class="muted small" title="Referência usada na conta das agendadas por dia">ref. {{ (s.show_rate * 100)|pct if s.show_rate is not none else '—' }}</div></td>
         <td class="num strong-col"{% if s.out_of_reach %} title="No ritmo normal do SDR ({{ s.calls_per_day|num }} ligações por dia): a meta do mês ficou fora de alcance"{% endif %}>{{ s.scheduled_per_day|dec if s.scheduled_per_day is not none else '—' }}</td>
         <td class="num">
           {% if s.calls_per_meeting %}<span title="Taxa usada: {{ (s.own_weight * 100)|round|int }}% do próprio SDR ({{ ((1 / s.own_rate)|round|int ~ ' ligações por reunião') if s.own_rate else 'sem reuniões creditadas' }} em 90 dias) e {{ ((1 - s.own_weight) * 100)|round|int }}% da taxa do time ({{ (1 / panel.team_rate)|round|int if panel.team_rate else '—' }})">{{ s.calls_per_meeting|num }}</span>{% if s.team_rate_used %}<span class="badge badge-neutral" title="Pouco volume deste SDR nos 90 dias: a taxa do time pesa mais">time</span>{% endif %}
@@ -300,6 +301,9 @@
       </tr>
     </thead>
     <tbody>
+      {% set many = funnel.rows|length > 1 %}
+      {% set best_sched = funnel.rows|map(attribute=1)|map(attribute='scheduled')|max if funnel.rows else 0 %}
+      {% set best_held = funnel.rows|map(attribute=1)|map(attribute='meetings')|max if funnel.rows else 0 %}
       {% for name, f in funnel.rows %}
       <tr>
         <td class="strong">{{ name }}</td>
@@ -308,11 +312,11 @@
         <td class="num">{{ f.messages|num }}</td>
         <td class="num">{{ f.touches|num }}</td>
         <td class="num">{{ f.decisor|num }} <span class="muted">{{ rate(f.decisor, f.touches) }}</span></td>
-        <td class="num strong">{{ f.scheduled|num }} <span class="muted">{{ rate(f.scheduled, f.decisor) }}</span></td>
+        <td class="num strong {{ 'gold-cell' if many and best_sched and f.scheduled == best_sched }}">{{ f.scheduled|num }} <span class="muted">{{ rate(f.scheduled, f.decisor) }}</span></td>
         <td class="num">{{ f.reschedules|num }}</td>
         <td class="num">{{ f.bookings|num }}</td>
         <td class="num">{{ f.by_call|num }}</td>
-        <td class="num">{{ f.meetings|num }} <span class="muted">{{ (f.show_rate * 100)|pct if f.show_rate is not none else '—' }}</span></td>
+        <td class="num {{ 'gold-cell' if many and best_held and f.meetings == best_held }}">{{ f.meetings|num }} <span class="muted">{{ (f.show_rate * 100)|pct if f.show_rate is not none else '—' }}</span></td>
       </tr>
       {% endfor %}
       {% for o in funnel.others %}
@@ -355,34 +359,51 @@
   {% if not noshow_stage %}
   <p class="muted">Escolha a etapa de no-show (ex.: "Reagendar") em Integração → Funil. Sem ela, o comparecimento é calculado como realizadas ÷ agendadas.</p>
   {% endif %}
+  {% set reference = {} %}
+  {% for plan in panel.sdrs %}{% set _ = reference.update({plan.name: plan.show_rate}) %}{% endfor %}
   <div class="table-wrap">
-  <table class="table compact">
-    <thead><tr><th>SDR</th><th class="num">Agendadas</th><th class="num">Realizadas</th><th class="num">No-show</th><th class="num" title="Tinham reunião agendada e foram marcados como perdidos no pré-vendas">Perdidos</th><th class="num" title="Realizadas ÷ (realizadas + no-shows + perdidos): reuniões que já tiveram desfecho">Comparecimento</th></tr></thead>
+  <table class="table compact show-table">
+    <thead><tr>
+      <th>SDR</th>
+      <th class="num" title="Reuniões que já tiveram desfecho no período: realizadas + no-shows + perdidos">Reuniões com desfecho</th>
+      <th class="num">Realizadas</th>
+      <th class="num" title="Caíram em &quot;{{ noshow_stage.name if noshow_stage else 'Reagendar' }}&quot; e continuam lá no fim do período">No-show</th>
+      <th class="num" title="Tinham reunião agendada e continuam perdidos no fim do período">Perdidos</th>
+      <th class="num show-main">Comparecimento <span class="muted">({{ funnel.start|br_date }} a {{ funnel.end|br_date }})</span></th>
+      <th class="num" title="Últimos 90 dias até ontem, misturado com o do time: o valor usado na conta das agendadas por dia">Referência <span class="muted">(90 dias)</span></th>
+    </tr></thead>
     <tbody>
       {% for name, f in funnel.rows %}
       {% set base = (f.meetings + f.noshow + f.lost) if noshow_stage else f.scheduled %}
+      {% set ref = reference.get(name) %}
+      {% set month = (f.meetings / base) if base else none %}
       <tr>
         <td class="strong">{{ name }}</td>
-        <td class="num">{{ f.scheduled|num }}</td>
+        <td class="num">{{ base|num }}</td>
         <td class="num">{{ f.meetings|num }}</td>
-        <td class="num">{% if f.noshow %}<strong>{{ f.noshow|num }}</strong>{% else %}0{% endif %}</td>
-        <td class="num">{% if f.lost %}<strong>{{ f.lost|num }}</strong>{% else %}0{% endif %}</td>
-        <td class="num">{{ rate(f.meetings, base) }}</td>
+        <td class="num">{{ f.noshow|num }}</td>
+        <td class="num">{{ f.lost|num }}</td>
+        <td class="num show-main"><strong class="{{ 'gold-cell' if month is not none and ref is not none and month > ref }}">{{ (month * 100)|pct if month is not none else '—' }}</strong>
+          {% if month is not none and ref is not none %}<span class="muted small">{{ '▲' if month > ref else ('▼' if month < ref else '=') }} {{ ((month - ref) * 100)|abs|round|int }} p.p.</span>{% endif %}</td>
+        <td class="num muted">{{ (ref * 100)|pct if ref is not none else '—' }}</td>
       </tr>
       {% endfor %}
       {% set t = funnel.team %}
       {% set base = (t.meetings + t.noshow + t.lost) if noshow_stage else t.scheduled %}
+      {% set month = (t.meetings / base) if base else none %}
       <tr class="total-row">
         <td class="strong">Time</td>
-        <td class="num">{{ t.scheduled|num }}</td>
+        <td class="num">{{ base|num }}</td>
         <td class="num">{{ t.meetings|num }}</td>
         <td class="num">{{ t.noshow|num }}</td>
         <td class="num">{{ t.lost|num }}</td>
-        <td class="num strong">{{ rate(t.meetings, base) }}</td>
+        <td class="num show-main"><strong>{{ (month * 100)|pct if month is not none else '—' }}</strong></td>
+        <td class="num muted">{{ (panel.team_show * 100)|pct if panel.team_show is not none else '—' }}</td>
       </tr>
     </tbody>
   </table>
   </div>
+  <p class="hint"><strong>Como ler:</strong> de cada 100 reuniões que tiveram desfecho no período, quantas aconteceram. <strong>Comparecimento</strong> = realizadas ÷ (realizadas + no-shows + perdidos), contando cada negócio uma vez pelo desfecho final em {{ funnel.end|br_date }}: quem voltou a ser agendado, foi ganho ou teve a reunião realizada sai de no-show e perdidos. As realizadas podem vir de agendamentos de meses anteriores, por isso a base é "reuniões com desfecho", e não as agendadas do período. A <strong>referência</strong> são os últimos 90 dias até ontem ({{ panel.rate_start|br_date }} a {{ panel.rate_end|br_date }}), misturada com o comparecimento do time para quem tem pouco volume: é o valor que a meta reversa usa para calcular as agendadas por dia. ▲ e ▼ mostram o período contra a referência, em pontos percentuais.</p>
   {% if noshow_list %}
   <h4 class="subhead">Negócios que deram no-show ou foram perdidos depois de agendar</h4>
   <div class="table-wrap">
@@ -404,7 +425,7 @@
   </div>
   {% if noshow_list|length > 50 %}<p class="hint">Mostrando os 50 mais recentes de {{ noshow_list|length }}.</p>{% endif %}
   {% endif %}
-  <p class="hint">Vale o <strong>desfecho final</strong> no fim do período ({{ funnel.end|br_date }}): no-show é o negócio que caiu em "{{ noshow_stage.name if noshow_stage else 'Reagendar' }}" e continua lá; perdido é o que tinha reunião agendada e continua perdido. Quem voltou para reunião agendada, foi ganho ou teve a reunião realizada sai da lista, e um negócio nunca conta em dois desfechos. Os dois contam para o SDR que agendou. Comparecimento = realizadas ÷ (realizadas + no-shows + perdidos) neste período.</p>
+
 </div>
 
 {% if days %}

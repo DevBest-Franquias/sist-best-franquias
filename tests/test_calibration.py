@@ -225,3 +225,39 @@ def test_whatsapp_daily_goal_uses_the_same_math(app, setup, client):
         plan = next(s for s in goals.build_panel(date(2026, 12, 1)).sdrs if s.owner_id == MIKAEL)
         assert plan.message_rate and plan.messages_per_day == -(-plan.meetings_per_day // plan.message_rate)
     assert "WhatsApp/dia" in client.get("/metas?mes=2026-12").get_data(as_text=True)
+
+
+def test_stage_progression_never_over_100(app, setup, client):
+    from app.models import PipedrivePipeline
+    from app.pipeline import stage_progression
+    with app.app_context():
+        paulo_gilberto()
+        paulo_rogerio()
+        deal(60, 960, PAULO, PRE, NO_ANSWER)
+        move(60, LEAD, NO_ANSWER, at(5), PAULO, PAULO)
+        db.session.commit()
+        steps = stage_progression(db.session.get(PipedrivePipeline, PRE), date(2026, 11, 1), date(2026, 11, 30))
+        labels = [s.label for s in steps]
+        assert labels[0] == "Lead Novo" and labels[-1] == "Ganho"
+        values = [s.value for s in steps]
+        assert values == sorted(values, reverse=True)  # cada etapa ≤ a anterior
+        assert all(s.rate is None or s.rate <= 100 for s in steps)
+        assert values[labels.index("Reunião Agendada")] == 2 and values[-1] == 2  # os dois ganhos
+
+
+def test_golden_hours_and_top_performer(app, setup, client):
+    from app.call_metrics import call_stats
+    with app.app_context():
+        for i in range(10):  # Mikael: 10 ligações, 5 atendidas; Paulo: 10 ligações, 1 atendida
+            for owner, answered in ((MIKAEL, i < 5), (PAULO, i < 1)):
+                db.session.add(PipedriveActivity(id=3000 + i + owner * 100, subject="Ligação para (11) 9", type="call",
+                                                 owner_id=owner, person_id=990 + i, done=True, channel="ligacao",
+                                                 result="atendida" if answered else "nao_atendida",
+                                                 occurred_at=datetime(2026, 11, 25, 13 + i % 2)))
+        db.session.commit()
+        stats = call_stats(date(2026, 11, 25), date(2026, 11, 25))
+        best = max(stats.by_sdr, key=lambda s: s.performance)
+        assert best.owner_id == MIKAEL and best.performance == 5
+    page = client.get("/ligacoes?periodo=custom&de=2026-11-25&ate=2026-11-25&todos=1").get_data(as_text=True)
+    assert "hour-chart is-golden" in page and "gold-badge" in page and "Desempenho" in page
+    assert "hour-chart is-golden" in client.get("/fila").get_data(as_text=True)

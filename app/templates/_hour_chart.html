@@ -1,0 +1,15 @@
+{# Golden hours: taxa de atendimento por hora (horário de Brasília), em dourado; a melhor faixa em destaque.
+   Recebe hours (lista de (hora, ligações, atendidas, taxa)) e best (a melhor, ou None). #}
+{# a escala ignora horas com menos de 5 ligações (1 ligação atendida = 100% esmagaria o resto) #}
+{% set solid = hours|selectattr(1, 'ge', 5)|list or hours %}
+{% set top_rate = ((solid|map(attribute=3)|max if solid else 0) / 10)|round(0, 'ceil') * 10 or 10 %}
+<div class="hour-chart is-golden">
+  {% for hour, total, answered, rate in hours %}
+  <div class="hour-col {{ 'is-best' if best and hour == best[0] }} {{ 'is-few' if total < 5 }}" data-tip="{{ '%02d'|format(hour) }}h: {{ answered|num }} de {{ total|num }} atendidas ({{ rate|pct }})">
+    <span class="hour-value">{{ rate|pct }}</span>
+    <div class="hour-track"><div class="hour-bar" style="height: {{ [100.0 * rate / top_rate, 100]|min|round(1) }}%"></div></div>
+    <span class="hour-label">{{ '%02d'|format(hour) }}h</span>
+    <span class="hour-n">{{ total|num }}</span>
+  </div>
+  {% endfor %}
+</div>

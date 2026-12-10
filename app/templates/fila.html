@@ -44,16 +44,14 @@
   </div>
 
   <div class="card fila-golden">
-    <span class="overline">Golden hours{{ '' if pd_user else ' do time' }}</span>
-    {% if golden %}
-    <ul class="plain-list">
-      {% for hour, total, answered, rate in golden %}
-      <li><strong>{{ '%02d'|format(hour) }}h–{{ '%02d'|format(hour + 1) }}h</strong> · {{ rate|pct }} atendem <span class="muted">({{ total|num }} ligações)</span></li>
-      {% endfor %}
-    </ul>
-    <p class="hint">Faixas com mais atendimento nos últimos 30 dias: marque o Power Hour nelas.</p>
+    <span class="overline">Golden hours{{ '' if pd_user else ' do time' }} · últimos 30 dias</span>
+    {% set best = golden.best_hour %}
+    {% if golden.by_hour %}
+    {% if best %}<p class="chart-sub">Melhor faixa: <strong class="gold-cell">{{ '%02d'|format(best[0]) }}h–{{ '%02d'|format(best[0] + 1) }}h</strong>, com {{ best[3]|pct }} de atendimento.</p>{% endif %}
+    {% with hours=golden.by_hour %}{% include "_hour_chart.html" %}{% endwith %}
+    <p class="hint">Atendimento por hora: marque o Power Hour na faixa dourada. Quando houver histórico de Power Hours, este quadro passa a medir o desempenho de cada bloco.</p>
     {% else %}
-    <p class="muted">Ainda sem ligações suficientes nos últimos 30 dias.</p>
+    <p class="muted">Ainda sem ligações nos últimos 30 dias.</p>
     {% endif %}
   </div>
 </div>

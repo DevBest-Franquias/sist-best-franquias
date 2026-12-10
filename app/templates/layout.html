@@ -77,7 +77,7 @@
       </form>
     </nav>
   </header>
-  <main class="container">
+  <main class="container {% block main_class %}{% endblock %}">
     {% include "_flash.html" %}
     {% block content %}{% endblock %}
   </main>

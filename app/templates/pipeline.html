@@ -89,6 +89,17 @@
 </form>
 {% endif %}
 
+{% if progression %}
+<div class="card" id="progressao">
+  <div class="card-head">
+    <h3>Progressão do negócio · {{ pipeline.name }}</h3>
+    <span class="muted">{{ progression_start|br_date }} a {{ today|br_date }} · {{ 'closers' if team == 'closers' else ('pré-vendas dos SDRs' if team == 'sdrs' else 'todas as etapas') }}</span>
+  </div>
+  {% with steps=progression, no_goal=True %}{% include "_funnel_viz.html" %}{% endwith %}
+  <p class="hint">Quantos negócios chegaram em cada etapa no período (ou numa etapa depois dela) e quantos foram ganhos. Cada negócio conta uma vez, pela etapa mais avançada que alcançou; o percentual é sobre a etapa de cima, então nenhuma passa de 100%. Negócios que já estavam numa etapa antes do período e não mudaram não entram.</p>
+</div>
+{% endif %}
+
 {% set week = stats.current_week %}
 {% if prospect and team != 'closers' %}
 <div class="card" id="funil-prospeccao">

@@ -475,3 +475,60 @@ def handoff_stats(closer: PipedrivePipeline, days: int = RATE_DAYS) -> Handoff |
             setattr(total, attr, getattr(total, attr) + getattr(r, attr))
     result.total = total
     return result
+
+
+# ------------------------------------------------- funil de progressão das etapas
+
+@dataclass
+class StageStep:
+    label: str
+    value: int
+    rate: float | None  # % sobre a etapa anterior
+    width: float
+    hint: str = "da etapa anterior"
+
+
+def stage_progression(pipeline: PipedrivePipeline, start: date, end: date) -> list[StageStep]:
+    """Funil de progressão do negócio: quantos negócios chegaram em cada etapa do funil (ou numa etapa depois
+    dela) no período, e por fim quantos foram ganhos. Cada negócio conta uma vez, pela etapa mais avançada que
+    alcançou no período; ganho conta como tendo passado por todas. Assim nenhuma etapa passa de 100%."""
+    import math
+
+    stages = (PipedriveStage.query.filter_by(pipeline_id=pipeline.id)
+              .order_by(PipedriveStage.order_nr, PipedriveStage.id).all())
+    if not stages:
+        return []
+    position = {stage.id: index for index, stage in enumerate(stages)}
+    begin = datetime.combine(start, datetime.min.time()) - BRASILIA_OFFSET
+    finish = datetime.combine(end + timedelta(days=1), datetime.min.time()) - BRASILIA_OFFSET
+    alive = {d for (d,) in db.session.query(PipedriveDeal.id).filter(PipedriveDeal.status != "deleted")}
+    from .goals import _automation_copies
+
+    meeting = milestone_stage("reuniao")
+    copies = _automation_copies(meeting) if meeting else set()  # cópia criada pela automação ao ganhar o pré-vendas
+    reached: dict[int, int] = {}
+    for deal_id, to_stage, from_stage in db.session.execute(
+            select(DealStageChange.deal_id, DealStageChange.to_stage_id, DealStageChange.from_stage_id)
+            .where(DealStageChange.to_stage_id.in_(list(position)), DealStageChange.changed_at >= begin,
+                   DealStageChange.changed_at < finish)):
+        if deal_id in alive and not (from_stage is None and deal_id in copies):
+            reached[deal_id] = max(reached.get(deal_id, -1), position[to_stage])
+    won = {deal_id for (deal_id,) in db.session.execute(
+        select(DealStatusChange.deal_id).where(DealStatusChange.status == "won",
+                                               DealStatusChange.pipeline_id == pipeline.id,
+                                               DealStatusChange.changed_at >= begin, DealStatusChange.changed_at < finish))
+        if deal_id in alive}
+    for deal_id in won:
+        reached[deal_id] = len(stages) - 1
+    values = [(stage.name, sum(1 for level in reached.values() if level >= index)) for index, stage in enumerate(stages)]
+    values.append(("Ganho", len(won)))
+    top = math.log10(max([v for _l, v in values] + [1]) + 1)
+    steps: list[StageStep] = []
+    previous_width = 100.0
+    for index, (label, value) in enumerate(values):
+        width = 100.0 if index == 0 else 34 + 66 * math.log10(value + 1) / top
+        width = max(min(width, previous_width - (4 if index else 0)), 22)
+        rate = None if index == 0 or not steps[-1].value else 100.0 * value / steps[-1].value
+        steps.append(StageStep(label, value, rate, width))
+        previous_width = width
+    return steps

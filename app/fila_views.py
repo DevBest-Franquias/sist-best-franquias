@@ -44,12 +44,11 @@ def pd_user_of(user) -> PipedriveUser | None:
     return None
 
 
-def golden_hours(owner_id: int | None, days: int = 30) -> list:
-    """As 3 faixas horárias com melhor taxa de atendimento (mínimo de 5 ligações) do SDR, ou do time."""
+def golden_hours(owner_id: int | None, days: int = 30):
+    """Atendimento por hora do SDR (ou do time) nos últimos `days` dias: o mesmo gráfico de golden hours da tela
+    de Ligações. Enquanto não há registro de desempenho por Power Hour, é a melhor referência para escolher a faixa."""
     today = today_br()
-    stats = call_stats(today - timedelta(days=days), today, [owner_id] if owner_id else None)
-    hours = [h for h in stats.by_hour if h[1] >= 5]
-    return sorted(hours, key=lambda h: (-h[3], -h[1]))[:3]
+    return call_stats(today - timedelta(days=days - 1), today, [owner_id] if owner_id else None)
 
 
 @bp.route("")

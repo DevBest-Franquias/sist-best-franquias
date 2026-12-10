@@ -51,6 +51,12 @@ class SdrRow:
         return len(self.person_days) / len(self.days) if self.days else 0.0
 
     @property
+    def performance(self) -> float:
+        """Desempenho = eficácia × eficiência: taxa de atendimento × ligações por dia, ou seja, conversas
+        (atendidas) por dia em que ligou."""
+        return self.answered / len(self.days) if self.days else 0.0
+
+    @property
     def canceled_rate(self) -> float:
         return 100.0 * self.canceled / self.total if self.total else 0.0
 

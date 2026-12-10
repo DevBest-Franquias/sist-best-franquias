@@ -24,6 +24,7 @@ from .pipeline import (
     pipeline_stats,
     pipelines_with_deals,
     revenue_goal_key,
+    stage_progression,
     today_br,
 )
 
@@ -53,7 +54,11 @@ def index():
     presales_id = presales_pipeline_id()
     team = ("closers" if closer and pipeline and pipeline.id == closer.id
             else "sdrs" if pipeline and pipeline.id == presales_id else None)
-    return render_template("pipeline.html", goal_kinds=GOAL_KINDS, pipeline=pipeline, stats=stats, options=pipelines_with_deals(),
+    from datetime import timedelta
+    start = today.replace(day=1) if days == "mes" else today - timedelta(days=days - 1)
+    progression = stage_progression(pipeline, start, today) if pipeline else []
+    return render_template("pipeline.html", progression=progression, progression_start=start, today=today,
+                           goal_kinds=GOAL_KINDS, pipeline=pipeline, stats=stats, options=pipelines_with_deals(),
                            team=team, presales_id=presales_id, closer=closer,
                            handoff=handoff, periods=PERIODS, days=days, prospect=_prospect_funnel(days) if stats else None,
                            period_label="no mês" if days == "mes" else f"nos últimos {days} dias",

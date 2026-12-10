@@ -1358,3 +1358,26 @@ details.card > summary { cursor: pointer; }
 /* Conferência com o Pipedrive */
 .conference-details summary { cursor: pointer; font-weight: var(--weight-semibold); color: var(--text-brand); margin: var(--space-2) 0; }
 .conference-table td.small { font-size: var(--fs-body-s); max-width: 520px; }
+
+/* Golden hours em dourado */
+.hour-chart.is-golden .hour-bar { background: linear-gradient(180deg, var(--gold-1), var(--gold-2)); opacity: .55; }
+.hour-chart.is-golden .hour-col.is-best .hour-bar { opacity: 1; background: linear-gradient(180deg, var(--gold-1), var(--gold-3));
+  box-shadow: 0 0 12px var(--gold-glow); }
+.hour-chart.is-golden .hour-col.is-best .hour-label, .hour-chart.is-golden .hour-col.is-best .hour-value { color: var(--gold-text); font-weight: var(--weight-bold); }
+.hour-chart.is-golden .hour-col.is-few .hour-bar { opacity: .25; }
+/* Destaque de desempenho */
+.gold-cell { color: var(--gold-text); font-weight: var(--weight-bold); }
+.gold-badge { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); font-size: var(--fs-caption);
+  font-weight: var(--weight-bold); color: #4A3200; background: linear-gradient(100deg, var(--gold-2), var(--gold-1) 50%, var(--gold-2));
+  box-shadow: 0 0 8px var(--gold-glow); white-space: nowrap; }
+tr.is-top td:first-child { box-shadow: inset 3px 0 0 var(--gold-2); }
+
+/* Metas: página mais larga, para a meta reversa caber sem rolagem lateral */
+.container.container-wide { max-width: 1480px; }
+.goals-table.compact th { font-size: 11px; letter-spacing: .02em; }
+.goals-table.compact .goal-col { min-width: 110px; }
+.goals-table.compact .goal-cell { min-width: 120px; }
+.show-table .show-main { font-size: var(--fs-body-l); }
+.show-table .show-main .small { display: block; font-size: var(--fs-caption); }
+.fila-golden .overline { display: block; margin-bottom: var(--space-2); }
+.fila-golden .chart-sub { margin: 0 0 var(--space-3); }

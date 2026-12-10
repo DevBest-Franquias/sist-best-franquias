@@ -7,7 +7,7 @@
   {% endif %}
   <div class="funnel-step" role="listitem" aria-label="{{ step.label }}: {{ step.value }}{% if step.rate is not none %}, {{ step.rate|pct }} {{ step.hint }}{% endif %}">
     <div class="funnel-bar" style="width: {{ step.width|round(1) }}%">
-      <span class="funnel-label">{{ step.label }}{% if loop.last %} · meta{% endif %}</span>
+      <span class="funnel-label">{{ step.label }}{% if loop.last and not no_goal %} · meta{% endif %}</span>
       <strong class="funnel-value">{{ step.value|num }}</strong>
     </div>
   </div>

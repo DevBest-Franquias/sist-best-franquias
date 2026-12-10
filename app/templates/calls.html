@@ -104,18 +104,8 @@
     </div>
     {% set best = stats.best_hour %}
     {% if best %}<p class="muted chart-sub">Melhor faixa: <strong>{{ '%02d'|format(best[0]) }}h</strong>, com {{ best[3]|pct }} de atendimento em {{ best[1]|num }} ligações.</p>{% endif %}
-    {% set top_rate = ((stats.by_hour|map(attribute=3)|max if stats.by_hour else 0) / 10)|round(0, 'ceil') * 10 or 10 %}
-    <div class="hour-chart">
-      {% for hour, total, answered, rate in stats.by_hour %}
-      <div class="hour-col {{ 'is-best' if best and hour == best[0] }}" data-tip="{{ '%02d'|format(hour) }}h: {{ answered|num }} de {{ total|num }} atendidas ({{ rate|pct }})">
-        <span class="hour-value">{{ rate|pct }}</span>
-        <div class="hour-track"><div class="hour-bar" style="height: {{ (100.0 * rate / top_rate)|round(1) }}%"></div></div>
-        <span class="hour-label">{{ '%02d'|format(hour) }}h</span>
-        <span class="hour-n">{{ total|num }}</span>
-      </div>
-      {% endfor %}
-    </div>
-    <p class="hint">Barra = taxa de atendimento na hora (horário de Brasília); o topo do gráfico é {{ top_rate|int }}%. Número embaixo = ligações feitas. Horas com menos de 5 ligações não concorrem a melhor faixa.</p>
+    {% with hours=stats.by_hour %}{% include "_hour_chart.html" %}{% endwith %}
+    <p class="hint">Barra = taxa de atendimento na hora (horário de Brasília). Número embaixo = ligações feitas. A barra cheia em dourado é a golden hour; horas com menos de 5 ligações aparecem apagadas e não concorrem.</p>
   </div>
 
   <div class="card">
@@ -141,22 +131,28 @@
   <h3>Por SDR</h3>
   <div class="table-wrap">
   <table class="table">
-    <thead><tr><th>SDR</th><th class="num">Ligações</th><th class="num" title="Média geral do SDR: ligações ÷ dias em que ligou, em todo o histórico (não muda com o filtro)">Média por dia (geral)</th><th class="num" title="Pessoas diferentes por dia em que ligou, no período">Pessoas por dia</th><th class="num">Atendidas</th><th>Taxa de atendimento</th><th class="num" title="O próprio SDR desligou antes de atenderem (&quot;Cancelada&quot; no título da telefonia)">Canceladas</th><th class="num">Tempo falado</th><th>Última ligação</th></tr></thead>
+    <thead><tr><th>SDR</th><th class="num">Ligações</th><th class="num" title="Média geral do SDR: ligações ÷ dias em que ligou, em todo o histórico (não muda com o filtro)">Média por dia (geral)</th><th class="num" title="Pessoas diferentes por dia em que ligou, no período">Pessoas por dia</th><th class="num">Atendidas</th><th title="Eficácia: atendidas ÷ ligações">Taxa de atendimento</th><th class="num" title="Desempenho = eficácia × eficiência: taxa de atendimento × ligações por dia = conversas por dia em que ligou. Em dourado, o melhor de cada indicador.">Desempenho</th><th class="num" title="O próprio SDR desligou antes de atenderem (&quot;Cancelada&quot; no título da telefonia)">Canceladas</th><th class="num">Tempo falado</th><th>Última ligação</th></tr></thead>
     <tbody>
+      {% set many = stats.by_sdr|length > 1 %}
+      {% set best_perf = stats.by_sdr|map(attribute='performance')|max if stats.by_sdr else 0 %}
+      {% set best_rate = stats.by_sdr|map(attribute='rate')|max if stats.by_sdr else 0 %}
+      {% set best_people = stats.by_sdr|map(attribute='people_per_day')|max if stats.by_sdr else 0 %}
       {% for s in stats.by_sdr %}
-      <tr>
+      {% set top = many and best_perf and s.performance == best_perf %}
+      <tr class="{{ 'is-top' if top }}">
         <td class="strong"><a href="{{ url_for('calls.history', periodo=period, dia=request.args.get('dia'), de=request.args.get('de'), ate=request.args.get('ate'), sdr=s.owner_id) }}" title="Ver o histórico de ligações de {{ s.name }}">{{ s.name }}</a></td>
         <td class="num">{{ s.total|num }}</td>
         <td class="num">{{ '%.0f'|format(s.overall_avg) if s.overall_avg is not none else '—' }}</td>
-        <td class="num">{{ '%.0f'|format(s.people_per_day) if s.days else '—' }}</td>
+        <td class="num {{ 'gold-cell' if many and s.days and s.people_per_day == best_people }}">{{ '%.0f'|format(s.people_per_day) if s.days else '—' }}</td>
         <td class="num">{{ s.answered|num }}</td>
-        <td><span class="meter-row"><span class="meter"><span style="width: {{ s.rate|round(1) }}%"></span></span>{{ s.rate|pct }}</span></td>
+        <td class="{{ 'gold-cell' if many and best_rate and s.rate == best_rate }}"><span class="meter-row"><span class="meter"><span style="width: {{ s.rate|round(1) }}%"></span></span>{{ s.rate|pct }}</span></td>
+        <td class="num {{ 'gold-cell' if top }}">{{ '%.1f'|format(s.performance)|replace('.', ',') }}<span class="muted"> /dia</span>{% if top %} <span class="gold-badge">Destaque</span>{% endif %}</td>
         <td class="num">{{ s.canceled|num }}{% if s.canceled %} <span class="muted">· {{ s.canceled_rate|pct }}</span>{% endif %}</td>
         <td class="num">{{ s.talk_seconds|duration }}</td>
         <td class="nowrap">{{ s.last_call|br_datetime_local }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="9" class="muted">Nenhuma ligação no período.</td></tr>
+      <tr><td colspan="10" class="muted">Nenhuma ligação no período.</td></tr>
       {% endfor %}
     </tbody>
   </table>
