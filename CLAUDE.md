@@ -23,7 +23,7 @@
 - Push feito por sessão do Claude na nuvem não dispara o workflow, e a sessão não acessa as rotas de Actions da API.
   Depois do push, mande o sinal de deploy e confira a publicação:
   1. `gh api -X POST repos/DevBest-Franquias/sist-best-franquias/dispatches -f event_type=deploy` (responde 204);
-  2. espere o `commit` de https://prospeccaobestfranquias.vercel.app/versao.json ficar igual ao `git rev-parse HEAD`
+  2. espere o `commit` de https://sist-bestpipe.vercel.app/versao.json ficar igual ao `git rev-parse HEAD`
      (testes + deploy levam alguns minutos);
   3. se não publicar em uns 15 minutos, peça para a pessoa olhar o Actions (o deploy falhou ou nem começou).
 - Depois de mudar variável de ambiente na Vercel, rode o workflow de novo (não há "Redeploy" útil no painel).
@@ -32,7 +32,7 @@
 ## Projeto
 
 - Flask + SQLAlchemy; produção na Vercel (time `best-franquias`, projeto `sist-best-franquias`, região `gru1`,
-  https://prospeccaobestfranquias.vercel.app/)
+  https://sist-bestpipe.vercel.app/, antes prospeccaobestfranquias.vercel.app)
   com Postgres no Neon (projeto Prospect DB, conta da empresa). Detalhes e variáveis no README.
 - Segredos nunca vão para o código nem para o chat.
 - Rode os testes antes de enviar: `pytest -n auto` (em paralelo). Mudanças em consultas ou modelos também contra
