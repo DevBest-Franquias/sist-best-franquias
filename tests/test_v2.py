@@ -431,3 +431,58 @@ def test_legacy_untouched_by_v2(app, client):
         after = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
                  for t in db.metadata.sorted_tables if not t.name.startswith("v2_")}
     assert before == after
+
+
+def test_version_tags_skip_workflow_refusal(tmp_path):
+    """O GitHub recusa ao token do Actions uma marca num commit com outra versão do workflow: essa fica para criar à
+    mão (o log mostra o comando), as outras são enviadas e o job não falha."""
+    import os
+    import pathlib
+    import re
+    import shutil
+    import subprocess
+    import sys
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    origin, work = tmp_path / "origin.git", tmp_path / "work"
+    env = dict(os.environ, GIT_AUTHOR_NAME="Teste", GIT_AUTHOR_EMAIL="teste@exemplo.com",
+               GIT_COMMITTER_NAME="Teste", GIT_COMMITTER_EMAIL="teste@exemplo.com")
+
+    def git(*args, cwd=work):
+        return subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q", "--bare", str(origin), cwd=tmp_path)
+    hook = origin / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\nwhile read old new ref; do\n  if [ \"$ref\" = refs/tags/v1.0.1 ]; then\n"
+                    "    echo 'refusing to allow a GitHub App to create or update workflow "
+                    "`.github/workflows/deploy-vercel.yml` without `workflows` permission' >&2; exit 1\n"
+                    "  fi\ndone\n")
+    hook.chmod(0o755)
+    git("init", "-q", "-b", "main", str(work), cwd=tmp_path)
+    git("remote", "add", "origin", str(origin))
+    (work / "app").mkdir()
+    (work / ".github" / "scripts").mkdir(parents=True)
+    shutil.copy(root / ".github" / "scripts" / "marcar_versoes.py", work / ".github" / "scripts")
+    source = (root / "app" / "version.py").read_text()
+    source = re.sub(r'^LEGACY = ".*"$', 'LEGACY = "1.0.2"', source, flags=re.M)
+    (work / "app" / "version.py").write_text(re.sub(r'^NEXT = ".*"$', 'NEXT = "2.0.0-alfa.2"', source, flags=re.M))
+    (work / "CHANGELOG.md").write_text("# Versões\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "antigo")
+    old = git("rev-parse", "HEAD")
+    (work / "CHANGELOG.md").write_text(
+        "# Versões\n\n## [2.0.0-alfa.2] — 19/12/2026 · Segunda alfa\n- item\n\n"
+        "## [1.0.2] — 19/12/2026 · Marcas automáticas\n- item\n\n"
+        f"## [1.0.1] — 18/12/2026 · Deploy pelo GitHub Actions\nCommit: `{old}`\n- item\n")
+    git("commit", "-q", "-am", "atual")
+    current = git("rev-parse", "HEAD")
+    git("push", "-q", "origin", "main")
+    result = subprocess.run([sys.executable, ".github/scripts/marcar_versoes.py"], cwd=work, capture_output=True,
+                            text=True, env=dict(env, GITHUB_SHA=current))
+    assert result.returncode == 0, result.stdout + result.stderr
+    tags = {line.split("refs/tags/")[1] for line in git("ls-remote", "--tags", str(origin)).splitlines()
+            if line.endswith("^{}")}
+    assert tags == {"v2.0.0-alfa.2^{}", "v1.0.2^{}"}
+    assert "::warning::v1.0.1 não foi criada" in result.stdout and f"git tag -a v1.0.1 {old}" in result.stdout
+    assert "Ficaram para criar à mão: v1.0.1" in result.stdout
+    assert "v1.0.1" not in git("tag", "-l")  # a marca local recusada sai, para a próxima execução tentar de novo

@@ -6,6 +6,11 @@ CHANGELOG.md que ainda não tem marca no GitHub:
 - se é a versão atual de uma das linhas (LEGACY ou NEXT em app/version.py), vai no commit que acabou de ser publicado;
 - senão, fica sem marca e o log avisa.
 Marca que já existe nunca é mexida.
+
+Cada marca é enviada sozinha. O token do Actions não pode criar uma referência para um commit cujo arquivo de workflow
+é diferente do atual (o GitHub recusa: "refusing to allow a GitHub App to create or update workflow"). Nesse caso
+a marca fica para alguém criar com o próprio acesso, o log mostra o comando, e o job não falha: as outras marcas e
+o deploy já valeram.
 """
 
 import importlib.util
@@ -66,11 +71,28 @@ def main() -> int:
         git("tag", "-a", tag, commit, "-m", title)
         created.append(tag)
         print(f"Marca {tag} → {git('rev-parse', '--short', tag + '^{commit}')} ({title})")
-    if created:
-        git("push", "origin", *[f"refs/tags/{tag}" for tag in created])
-        print("Marcas enviadas:", ", ".join(created))
-    else:
+    if not created:
         print("Nenhuma marca nova: as versões do CHANGELOG já estão marcadas.")
+        return 0
+    sent, blocked = [], []
+    for tag in created:
+        try:
+            git("push", "origin", f"refs/tags/{tag}")
+            sent.append(tag)
+        except GitError as error:
+            if "workflow" not in str(error) or "permission" not in str(error):
+                raise
+            commit = git("rev-parse", tag + "^{commit}")
+            message = git("tag", "-l", "--format=%(contents:subject)", tag)
+            git("tag", "-d", tag)
+            blocked.append(tag)
+            print(f"::warning::{tag} não foi criada: o commit {commit[:7]} tem outra versão do arquivo de workflow e o "
+                  "token do Actions não pode publicar mudanças de workflow. Crie com o seu acesso: "
+                  f"git tag -a {tag} {commit} -m \"{message}\" && git push origin refs/tags/{tag}")
+    if sent:
+        print("Marcas enviadas:", ", ".join(sent))
+    if blocked:
+        print("Ficaram para criar à mão:", ", ".join(blocked))
     return 0
 
 
