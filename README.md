@@ -93,7 +93,7 @@ O sistema roda na Vercel (app) com o banco Postgres no Neon, os dois em São Pau
 **Onde está hoje (desde 30/11/2026):** tudo nas contas da empresa.
 
 - Repositório: `DevBest-Franquias/base-prospect-management`.
-- Vercel: time **Best Franquias** (plano Hobby), endereço https://prospeccaobestfranquias.vercel.app/. Desde 18/12/2026 quem publica é o **GitHub Actions** (a cada push na `main`, depois dos testes); a integração Git da Vercel fica desligada. Ver *Deploy pelo GitHub Actions* abaixo.
+- Vercel: time **Best Franquias** (`best-franquias`, plano Hobby), projeto `sist-best-franquias`, endereço https://prospeccaobestfranquias.vercel.app/. Desde 18/12/2026 quem publica é o **GitHub Actions** (a cada push na `main`, depois dos testes); a integração Git da Vercel fica desligada. Ver *Deploy pelo GitHub Actions* abaixo.
 - Neon: projeto **Prospect DB** (São Paulo, Postgres 18). A branch padrão é a que recebeu a importação (`import-2026-11-30T16:58:14.438Z`); a `DATABASE_URL` aponta para ela.
 - O projeto antigo no Neon (conta pessoal) ficou parado como reserva; pode ser apagado depois de alguns dias de uso normal.
 
@@ -139,9 +139,9 @@ o autor do commit.
    **Best Franquias**. Copie o token (ele só aparece uma vez).
 2. **GitHub** (`DevBest-Franquias/base-prospect-management` → *Settings → Secrets and variables → Actions*):
    - aba *Secrets* → *New repository secret* (não "Environment secret"): `VERCEL_TOKEN` = o token;
-   - aba *Variables* → *New repository variable*: `VERCEL_PROJECT` = nome do projeto na Vercel
-     (*Project → Settings → General → Project Name*) e `VERCEL_SCOPE` = o identificador do time (o trecho
-     depois de `vercel.com/` no endereço do painel).
+   - aba *Variables* → *New repository variable*: `VERCEL_PROJECT` = `sist-best-franquias` (nome do projeto,
+     em *Project → Settings → General → Project Name*) e `VERCEL_SCOPE` = `best-franquias` (o trecho depois de
+     `vercel.com/` no endereço do painel).
 3. **Vercel**: *Project → Settings → Git → Disconnect* (já feito em 18/12/2026).
 4. **GitHub → Actions → Testes e deploy na Vercel → Run workflow** (branch `main`). Confira os dois jobs verdes
    e o rodapé do sistema no ar mostrando o commit publicado (ex.: "Versão 1.0.1 · 1a2b3c4").

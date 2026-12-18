@@ -29,7 +29,8 @@
 
 ## Projeto
 
-- Flask + SQLAlchemy; produção na Vercel (time Best Franquias, região `gru1`, https://prospeccaobestfranquias.vercel.app/)
+- Flask + SQLAlchemy; produção na Vercel (time `best-franquias`, projeto `sist-best-franquias`, região `gru1`,
+  https://prospeccaobestfranquias.vercel.app/)
   com Postgres no Neon (projeto Prospect DB, conta da empresa). Detalhes e variáveis no README.
 - Segredos nunca vão para o código nem para o chat.
 - Rode os testes antes de enviar: `pytest`. Mudanças em consultas ou modelos também contra Postgres:
