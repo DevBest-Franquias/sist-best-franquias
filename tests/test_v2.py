@@ -183,6 +183,18 @@ def test_versioning(app):
     assert f"Versão {version.LEGACY}" in login(app, "comum").get("/ligacoes").get_data(as_text=True)
 
 
+def test_build_number_from_deploy_file(tmp_path, monkeypatch):
+    """O deploy pelo GitHub Actions grava o commit em app/build.txt (fora do repositório não há .git)."""
+    build_file = tmp_path / "build.txt"
+    build_file.write_text("9f9aab805827de809ac0b4e13d742d5a1e97b577\n")
+    monkeypatch.setattr(version, "BUILD_FILE", str(build_file))
+    version.build.cache_clear()
+    try:
+        assert version.build() == "9f9aab8"
+    finally:
+        version.build.cache_clear()
+
+
 def test_legacy_untouched_by_v2(app, client):
     """A nova versão só lê: abrir as telas dela não grava nada nas tabelas do sistema atual."""
     make_master(app)

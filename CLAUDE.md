@@ -2,13 +2,30 @@
 
 ## Git
 
-- Autor de todos os commits: **devBestFranquias <contato@bestfranquias.com.br>** (e-mail da conta da empresa).
-  Antes de commitar, rode
-  `git config user.name "devBestFranquias" && git config user.email "contato@bestfranquias.com.br"`.
-  Nunca use outro e-mail (nem os pessoais antigos, nem o padrão do ambiente): a Vercel (plano Hobby)
-  bloqueia o deploy quando o autor não é o dono da conta. Claude entra só como coautor (`Co-Authored-By`).
+- **Cada commit sai no nome de quem pediu o trabalho**: o nome e o e-mail da conta da pessoa no GitHub.
+  Configure antes do primeiro commit em cada ambiente novo (a configuração não vai junto com o código):
+  `git config user.name "..." && git config user.email "..."`.
+  - Trabalhando com o Matheus: `Matheus Sant` / `matheus_santana@id.uff.br`.
+  - Trabalhando com outra pessoa: os dados dela. Os do Matheus valem só para o trabalho dele.
+  - Se não souber com quem está trabalhando, pergunte antes de commitar (não deduza pelo histórico do git).
+  - Nunca use o e-mail padrão do ambiente. Claude entra só como coautor (`Co-Authored-By`).
+  - A conta da empresa (devBestFranquias) deixou de ser obrigatória em 18/12/2026, quando o deploy passou
+    para o GitHub Actions: a Vercel não vê mais o autor do commit.
 - Trabalhe direto na `main`, sem pull request, salvo pedido em contrário. Nunca reescreva o histórico.
 - Repositório: `DevBest-Franquias/base-prospect-management`.
+
+## Deploy
+
+- `.github/workflows/deploy-vercel.yml`: a cada push na `main`, roda os testes (SQLite e Postgres) e publica
+  na Vercel com a CLI e o segredo `VERCEL_TOKEN`. Pull request roda só os testes.
+- A integração Git da Vercel fica **desligada**; não religue (no plano Hobby ela barra commits de quem não é
+  dono da conta). Configuração e problemas comuns: README → *Deploy pelo GitHub Actions*.
+- Push feito por sessão do Claude na nuvem não dispara o workflow: depois do push, rode à mão
+  (*Actions → Testes e deploy na Vercel → Run workflow*, ou
+  `gh api -X POST repos/DevBest-Franquias/base-prospect-management/actions/workflows/deploy-vercel.yml/dispatches -f ref=main`)
+  e confira até ficar verde. Sem acesso à API, peça para a pessoa rodar.
+- Depois de mudar variável de ambiente na Vercel, rode o workflow de novo (não há "Redeploy" útil no painel).
+- Actions de terceiros fixadas pelo hash do commit; ao atualizar, troque o hash e o comentário da versão.
 
 ## Projeto
 

@@ -1,0 +1,114 @@
+# Testes a cada push e pull request; publicação na Vercel a cada push na main (depois dos testes).
+#
+# O repositório NÃO fica ligado ao Git da Vercel: no plano Hobby ela barra o deploy quando o autor do
+# commit não é o dono da conta. Aqui quem publica é a Vercel CLI com um token, a partir de uma cópia
+# fora do repositório (sem a pasta .git, a Vercel não vê o autor). Assim cada pessoa commita no
+# próprio nome. Configuração (uma vez): README → Deploy pelo GitHub Actions.
+#
+# Push feito por sessão do Claude na nuvem não dispara este workflow: rode à mão (Actions → Run workflow).
+
+name: Testes e deploy na Vercel
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: prospeccao_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app -d prospeccao_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12" # a mesma da Vercel
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Instalar dependências
+        run: pip install -r requirements-dev.txt
+      - name: Testes (SQLite)
+        run: pytest -q
+      - name: Testes (Postgres, como o Neon)
+        run: pytest -q
+        env:
+          TEST_DATABASE_URL: postgresql://app:app@localhost:5432/prospeccao_test
+
+  deploy:
+    needs: testes
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-vercel
+      cancel-in-progress: false
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      PROJETO: ${{ vars.VERCEL_PROJECT }}
+      ESCOPO: ${{ vars.VERCEL_SCOPE }}
+      VERCEL_TELEMETRY_DISABLED: 1
+    steps:
+      - name: Conferir a configuração
+        run: |
+          faltam=""
+          [ -n "$VERCEL_TOKEN" ] || faltam="$faltam segredo VERCEL_TOKEN;"
+          [ -n "$PROJETO" ] || faltam="$faltam variável VERCEL_PROJECT;"
+          if [ -n "$faltam" ]; then
+            echo "::error::Falta configurar no GitHub (Settings → Secrets and variables → Actions):$faltam veja README → Deploy pelo GitHub Actions."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Instalar a Vercel CLI
+        run: npm install -g vercel@68.6.0
+      - name: Ligar a pasta ao projeto que já existe na Vercel
+        run: |
+          escopo=()
+          if [ -n "$ESCOPO" ]; then escopo=(--scope "$ESCOPO"); fi
+          # Não cria projeto: um nome errado não pode virar um projeto novo, sem as variáveis do banco.
+          if ! vercel project inspect "$PROJETO" --token "$VERCEL_TOKEN" "${escopo[@]}"; then
+            echo "::error::Projeto '$PROJETO' não encontrado ou token sem acesso. Confira VERCEL_PROJECT, VERCEL_SCOPE e o VERCEL_TOKEN."
+            exit 1
+          fi
+          vercel link --yes --project "$PROJETO" --token "$VERCEL_TOKEN" "${escopo[@]}"
+      - name: Baixar a configuração de produção
+        run: vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
+      - name: Preparar o pacote
+        run: |
+          # número do build no rodapé (fora do repositório a Vercel não informa o commit)
+          echo "$GITHUB_SHA" > app/build.txt
+          # o build local da CLI não aplica o .vercelignore
+          rm -rf tests docs instance
+      - name: Build
+        run: vercel build --prod --token "$VERCEL_TOKEN"
+      - name: Publicar
+        # Fora do repositório: sem a pasta .git a CLI não envia o autor do commit.
+        run: |
+          pasta="$RUNNER_TEMP/publicar"
+          mkdir -p "$pasta"
+          cp -R .vercel "$pasta/"
+          cd "$pasta"
+          url=$(vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN")
+          echo "Deploy: $url"
+          vercel inspect "$url" --token "$VERCEL_TOKEN" 2>&1 | sed -n '/Aliases/,/^$/p'

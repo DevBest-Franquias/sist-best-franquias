@@ -18,6 +18,11 @@ Cada versão tem uma tag no git (`v1.0.0`, `v2.0.0-alfa.1`…), para dar para vo
 - Versionamento: número da versão na tela, este histórico e migrações de banco numeradas para as tabelas da nova versão.
 - Plano do revamp (sistemas, blocos, perfis, fases até o fim de janeiro e decisões em aberto) em docs/revamp-v2.md; documentos do BestPipe em docs/bestpipe/.
 
+## [1.0.1] — 18/12/2026 · Deploy pelo GitHub Actions
+- Publicação na Vercel pelo GitHub Actions, só depois dos testes passarem (SQLite e Postgres); pull request roda os testes.
+- Cada pessoa commita no próprio nome: a integração Git da Vercel foi desligada e o deploy não envia o autor do commit.
+- Rodapé mostra o commit publicado também no deploy pelo Actions.
+
 ## [1.0.0] — 18/12/2026 · Sistema atual (Prospecção ativa)
 - Foto do sistema antes do revamp: bases, ligações, WhatsApp, metas de reuniões realizadas com conformidade e meta reversa, pipeline, integração com o Pipedrive (webhook e conferência diária), fila e alertas.
 - Daqui para frente, correções no sistema atual sobem para 1.0.1, 1.0.2…

@@ -15,17 +15,23 @@ import re
 import subprocess
 from functools import lru_cache
 
-LEGACY = "1.0.0"
+LEGACY = "1.0.1"
 NEXT = "2.0.0-alfa.1"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHANGELOG = os.path.join(ROOT, "CHANGELOG.md")
+BUILD_FILE = os.path.join(ROOT, "app", "build.txt")  # gravado pelo deploy (GitHub Actions), fora do git
 
 
 @lru_cache(maxsize=1)
 def build() -> str:
-    """Commit publicado (a Vercel informa em VERCEL_GIT_COMMIT_SHA; localmente, o git)."""
-    sha = os.environ.get("VERCEL_GIT_COMMIT_SHA", "").strip()
+    """Commit publicado: o arquivo gravado pelo deploy, VERCEL_GIT_COMMIT_SHA ou, localmente, o git."""
+    try:
+        with open(BUILD_FILE, encoding="utf-8") as fh:
+            sha = fh.read().strip()
+    except OSError:
+        sha = ""
+    sha = sha or os.environ.get("VERCEL_GIT_COMMIT_SHA", "").strip()
     if not sha:
         try:
             sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,

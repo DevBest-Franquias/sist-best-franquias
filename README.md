@@ -93,12 +93,12 @@ O sistema roda na Vercel (app) com o banco Postgres no Neon, os dois em São Pau
 **Onde está hoje (desde 30/11/2026):** tudo nas contas da empresa.
 
 - Repositório: `DevBest-Franquias/base-prospect-management`.
-- Vercel: time **Best Franquias** (plano Hobby), endereço https://prospeccaobestfranquias.vercel.app/. Cada push na `main` publica sozinho.
+- Vercel: time **Best Franquias** (plano Hobby), endereço https://prospeccaobestfranquias.vercel.app/. Desde 18/12/2026 quem publica é o **GitHub Actions** (a cada push na `main`, depois dos testes); a integração Git da Vercel fica desligada. Ver *Deploy pelo GitHub Actions* abaixo.
 - Neon: projeto **Prospect DB** (São Paulo, Postgres 18). A branch padrão é a que recebeu a importação (`import-2026-11-30T16:58:14.438Z`); a `DATABASE_URL` aponta para ela.
 - O projeto antigo no Neon (conta pessoal) ficou parado como reserva; pode ser apagado depois de alguns dias de uso normal.
 
 1. **Neon**: crie o projeto na região São Paulo e copie a connection string **com pooling** (endereço com `-pooler`).
-2. **Vercel**: importe este repositório (*Add New → Project*). Ela detecta o Flask sozinha (`index.py`); não mexa em build nem output.
+2. **Vercel**: crie o projeto (*Add New → Project*; se importar o repositório, desligue depois em *Settings → Git → Disconnect*). Ela detecta o Flask sozinha (`index.py`); não mexa em build nem output.
 3. Em *Environment Variables*, antes do primeiro deploy:
 
 | Variável | Valor |
@@ -111,7 +111,7 @@ O sistema roda na Vercel (app) com o banco Postgres no Neon, os dois em São Pau
 
 Nenhum desses valores precisa ser igual ao de um projeto anterior: trocar a `SECRET_KEY` só faz todo mundo entrar de novo, e o segredo do webhook novo é digitado de novo no Pipedrive.
 
-4. Deploy. No primeiro acesso as tabelas são criadas e, como ainda não há usuários, a tela de entrada vira a **configuração inicial**: a primeira pessoa informa nome, e-mail e senha e entra como administradora. Cada push na `main` publica de novo.
+4. Deploy. No primeiro acesso as tabelas são criadas e, como ainda não há usuários, a tela de entrada vira a **configuração inicial**: a primeira pessoa informa nome, e-mail e senha e entra como administradora. Daí em diante, cada push na `main` publica pelo GitHub Actions.
 
 **Administrador é um cargo, não uma conta.** Não existe usuário "admin" próprio: o cargo é dado a pessoas na tela *Usuários*. A configuração inicial só aparece com o banco vazio. Ao atualizar de uma versão sem perfis, as colunas novas são criadas sozinhas e, se não houver nenhum administrador ativo, o usuário mais antigo recebe o cargo. As variáveis `ADMIN_USER`/`ADMIN_PASSWORD` de versões anteriores não têm mais efeito e podem ser apagadas da Vercel.
 
@@ -125,13 +125,48 @@ flask --app wsgi set-password matheus
 
 **Limite de upload.** A Vercel aceita no máximo 4,5 MB por requisição; o sistema avisa antes de enviar planilhas acima de 4 MB. Um .xlsx desse tamanho tem dezenas de milhares de linhas; acima disso, divida o arquivo.
 
+### Deploy pelo GitHub Actions (desde 18/12/2026)
+
+O workflow `.github/workflows/deploy-vercel.yml` roda os testes (SQLite e Postgres 18) em todo push e pull
+request e, num push na `main`, publica na Vercel com a CLI. O repositório **não** fica ligado ao Git da Vercel:
+no plano Hobby ela barra o deploy de commits de quem não é dono da conta, e assim cada pessoa commita no
+próprio nome. A publicação sai de uma cópia fora do repositório, sem a pasta `.git`, para a Vercel não receber
+o autor do commit.
+
+**Ativar (uma vez):**
+
+1. **Vercel** (conta da empresa): *Account Settings → Tokens → Create*, nome `github-actions`, escopo no time
+   **Best Franquias**. Copie o token (ele só aparece uma vez).
+2. **GitHub** (`DevBest-Franquias/base-prospect-management` → *Settings → Secrets and variables → Actions*):
+   - aba *Secrets* → *New repository secret* (não "Environment secret"): `VERCEL_TOKEN` = o token;
+   - aba *Variables* → *New repository variable*: `VERCEL_PROJECT` = nome do projeto na Vercel
+     (*Project → Settings → General → Project Name*) e `VERCEL_SCOPE` = o identificador do time (o trecho
+     depois de `vercel.com/` no endereço do painel).
+3. **Vercel**: *Project → Settings → Git → Disconnect* (já feito em 18/12/2026).
+4. **GitHub → Actions → Testes e deploy na Vercel → Run workflow** (branch `main`). Confira os dois jobs verdes
+   e o rodapé do sistema no ar mostrando o commit publicado (ex.: "Versão 1.0.1 · 1a2b3c4").
+
+As variáveis do app (`DATABASE_URL`, `SECRET_KEY`, `CRON_SECRET`, Pipedrive…) continuam só na Vercel: o
+workflow baixa a configuração de produção com `vercel pull`. As tabelas são criadas e atualizadas quando o app
+sobe, então não há passo de migração no workflow.
+
+**Pegadinhas:**
+
+- Push feito por sessão do Claude na nuvem não dispara o workflow: rode à mão (*Run workflow*).
+- Depois de mudar uma variável na Vercel, rode o workflow (o "Redeploy" do painel não serve sem o Git ligado).
+- "Falta configurar…" no primeiro passo = segredo ou variável do item 2 ausente (ou criado como Environment secret).
+- "Projeto não encontrado ou token sem acesso" = nome em `VERCEL_PROJECT` errado, `VERCEL_SCOPE` faltando ou
+  token de outro time. O workflow nunca cria projeto novo.
+- Token com validade: quando vencer, o deploy falha no passo *Ligar a pasta…*; gere outro e troque o segredo.
+- Com o deploy fora do Git, a Vercel não mostra status no commit: confira pelo Actions e abrindo o sistema.
+
 ### Migrar para outra conta (como foi feito em 30/11/2026)
 
-1. **Vercel nova**: importe o repositório e cadastre as variáveis, com a `DATABASE_URL` ainda do banco **antigo**. Confira no endereço provisório.
+1. **Vercel nova**: crie o projeto, cadastre as variáveis e aponte `VERCEL_PROJECT`/`VERCEL_SCOPE` (e um `VERCEL_TOKEN` da conta nova) no GitHub, com a `DATABASE_URL` ainda do banco **antigo**. Confira no endereço provisório.
 2. **Domínio**: remova o `*.vercel.app` do projeto antigo e adicione no novo, em seguida (ele só fica em um projeto por vez).
 3. **Pipedrive**: crie um webhook novo (ou edite o antigo) com a URL `/webhooks/pipedrive` e a senha HTTP = `PIPEDRIVE_WEBHOOK_SECRET` novo; apague o que der 401.
 4. **Banco**, num horário sem uso: no Neon novo, *Import data* com a string **direta** (sem `-pooler`) do antigo. A importação cria uma **branch nova** com os dados: marque-a como padrão e use a string dela.
-5. Confira as contagens nos dois bancos (`user`, `base`, `contact`, `activity`, `base_file`); só então troque a `DATABASE_URL` e faça o redeploy.
+5. Confira as contagens nos dois bancos (`user`, `base`, `contact`, `activity`, `base_file`); só então troque a `DATABASE_URL` e rode o workflow de deploy de novo.
 6. Rode a conferência na tela de integração do Pipedrive para trazer o que chegou durante a troca.
 
 Cuidado: a `DATABASE_URL` nunca deve apontar para um banco novo vazio antes da importação. O app cria as tabelas e abre a configuração inicial, e a importação depois dá conflito (foi preciso limpar com `DROP SCHEMA public CASCADE` e importar de novo).
@@ -217,7 +252,7 @@ O sistema espelha as atividades do Pipedrive, onde a extensão da API4COM regist
 - **Passagem SDR → closer:** no funil dos closers (escolhido na Integração; sem escolha, o que tem "franquia" ou "vend" no nome), por SDR de origem nos últimos 90 dias: reuniões marcadas, quantas chegaram aos closers (negócio movido pela automação ou criado para a mesma pessoa), em andamento, ganhas, perdidas, taxa de ganho e valor ganho. O SDR de origem é o dono do negócio no pré-vendas. Ganho no pré-vendas conta como reunião nas metas mesmo depois de o negócio ir para outro funil.
 
 **Configurar (uma vez):**
-1. Vercel → Environment Variables: `PIPEDRIVE_WEBHOOK_SECRET` (senha inventada), `PIPEDRIVE_API_TOKEN` (Pipedrive → Configurações pessoais → API) e, opcional, `CRON_SECRET` (habilita a conferência diária). Redeploy.
+1. Vercel → Environment Variables: `PIPEDRIVE_WEBHOOK_SECRET` (senha inventada), `PIPEDRIVE_API_TOKEN` (Pipedrive → Configurações pessoais → API) e, opcional, `CRON_SECRET` (habilita a conferência diária). Rode o workflow de deploy de novo.
 2. No sistema, *Integração*: copie o endereço do webhook.
 3. No Pipedrive, *Configurações → Ferramentas e aplicativos → Webhooks*: ação *Tudo*, objetos **Atividade**, **Pessoa**, **Negócio** e **Usuário** (um webhook por objeto), esse endereço, usuário HTTP qualquer e **senha HTTP = `PIPEDRIVE_WEBHOOK_SECRET`**.
 4. *Integração → Importar histórico* e depois *Buscar telefones*.
