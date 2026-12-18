@@ -173,6 +173,12 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.globals["version_info"] = {"legacy": app_version.LEGACY, "next": app_version.NEXT,
                                              "build": app_version.build}
 
+    @app.route("/versao.json")
+    def published_version():
+        """Versão e commit no ar, sem login: o deploy (e a sessão do Claude, que não lê o Actions) confere por aqui
+        se o último commit já foi publicado. Não mostra nada além do número e do commit."""
+        return {"versao": app_version.LEGACY, "nova_versao": app_version.NEXT, "commit": app_version.build()}
+
     @app.errorhandler(413)
     def upload_too_large(_error):
         flash(f"Arquivo maior que o limite de {app.config['UPLOAD_LIMIT_MB']:g} MB. "

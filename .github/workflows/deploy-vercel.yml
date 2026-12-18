@@ -7,7 +7,8 @@
 #
 # Depois de publicar, o job marcar-versao cria as marcas de versão (tags vX.Y.Z) que faltam: .github/scripts/marcar_versoes.py.
 #
-# Push feito por sessão do Claude na nuvem não dispara este workflow: rode à mão (Actions → Run workflow).
+# Push feito por sessão do Claude na nuvem não dispara este workflow: a sessão manda o sinal repository_dispatch
+# "deploy" (ver abaixo) e confere em /versao.json se o commit foi publicado. Pessoas podem rodar à mão (Run workflow).
 
 name: Testes e deploy na Vercel
 
@@ -17,6 +18,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Sinal da sessão do Claude depois de cada push (o push dela não dispara o workflow e ela não acessa as rotas de
+  # Actions): gh api -X POST repos/DevBest-Franquias/sist-best-franquias/dispatches -f event_type=deploy
+  repository_dispatch:
+    types: [deploy]
 
 permissions:
   contents: read

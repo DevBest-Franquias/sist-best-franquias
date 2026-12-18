@@ -20,10 +20,12 @@
   na Vercel com a CLI e o segredo `VERCEL_TOKEN`. Pull request roda só os testes.
 - A integração Git da Vercel fica **desligada**; não religue (no plano Hobby ela barra commits de quem não é
   dono da conta). Configuração e problemas comuns: README → *Deploy pelo GitHub Actions*.
-- Push feito por sessão do Claude na nuvem não dispara o workflow: depois do push, rode à mão
-  (*Actions → Testes e deploy na Vercel → Run workflow*, ou
-  `gh api -X POST repos/DevBest-Franquias/sist-best-franquias/actions/workflows/deploy-vercel.yml/dispatches -f ref=main`)
-  e confira até ficar verde. Sem acesso à API, peça para a pessoa rodar.
+- Push feito por sessão do Claude na nuvem não dispara o workflow, e a sessão não acessa as rotas de Actions da API.
+  Depois do push, mande o sinal de deploy e confira a publicação:
+  1. `gh api -X POST repos/DevBest-Franquias/sist-best-franquias/dispatches -f event_type=deploy` (responde 204);
+  2. espere o `commit` de https://prospeccaobestfranquias.vercel.app/versao.json ficar igual ao `git rev-parse HEAD`
+     (testes + deploy levam alguns minutos);
+  3. se não publicar em uns 15 minutos, peça para a pessoa olhar o Actions (o deploy falhou ou nem começou).
 - Depois de mudar variável de ambiente na Vercel, rode o workflow de novo (não há "Redeploy" útil no painel).
 - Actions de terceiros fixadas pelo hash do commit; ao atualizar, troque o hash e o comentário da versão.
 

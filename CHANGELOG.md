@@ -44,6 +44,8 @@ Commit: `9f9aab805827de809ac0b4e13d742d5a1e97b577`
   verdade, scrypt, tomava metade do tempo). O sistema no ar continua com o scrypt.
 - Repositório renomeado para `DevBest-Franquias/sist-best-franquias`.
 - O job das marcas de versão não falha mais quando o GitHub recusa uma marca por causa do arquivo de workflow.
+- Deploy disparado pela própria sessão do Claude depois de cada push (sinal `repository_dispatch` "deploy") e conferido
+  em `/versao.json`, que mostra, sem login, só a versão e o commit no ar.
 
 ## [1.0.2] — 18/12/2026 · Marcas de versão automáticas
 - Depois de cada deploy, o workflow cria no Git a marca (tag) de cada versão nova do CHANGELOG, sem passo manual.

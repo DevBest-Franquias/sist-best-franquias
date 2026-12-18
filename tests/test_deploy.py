@@ -59,3 +59,11 @@ def test_long_values_fit_database_columns(app, client):
     response = client.post("/bases/nova", data={"name": "B" * 201, "file": (io.BytesIO(xlsx([
         ["Nome", "Telefone"], ["Ana", "11999990001"]])), "b.xlsx")}, content_type="multipart/form-data")
     assert response.status_code == 400
+
+
+def test_published_version_is_public(app):
+    """/versao.json responde sem login, só com a versão e o commit (a sessão do Claude confere o deploy por aqui)."""
+    from app import version
+
+    data = app.test_client().get("/versao.json").get_json()
+    assert data == {"versao": version.LEGACY, "nova_versao": version.NEXT, "commit": version.build()}
