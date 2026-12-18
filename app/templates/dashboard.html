@@ -10,8 +10,14 @@
       {% with extra_class='on-hero' %}{% include "_sync_status.html" %}{% endwith %}
     </div>
     <div class="actions">
+      {% if g.v2_shell %}{# nova versão: Envios saiu do menu e mora aqui, junto com criar e importar base #}
+      <a class="btn btn-glass" href="{{ url_for('main.activity_uploads') }}">{{ icon('history', 16) }}Envios</a>
+      <a class="btn btn-glass" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>
+      <a class="btn btn-inverse" href="{{ url_for('main.new_base') }}">{{ icon('plus', 16) }}Nova base ou importar</a>
+      {% else %}
       <a class="btn btn-glass" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>
       <a class="btn btn-inverse" href="{{ url_for('main.new_base') }}">{{ icon('plus', 16) }}Adicionar</a>
+      {% endif %}
     </div>
   </div>
   <div class="hero-stats">

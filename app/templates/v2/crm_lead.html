@@ -1,0 +1,209 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import person, meeting_badge, result_form with context %}
+{% block title %}{{ lead.name }}{% endblock %}
+{% block content %}
+<div class="v2-head v2-lead-head">
+  <span class="overline">{{ icon('user', 14) }} Lead #{{ lead.id }} · {{ categories[lead.category] }}{% if lead.origin %} · {{ lead.origin }}{% endif %}</span>
+  <h1>{{ lead.name }}</h1>
+  <p class="muted">SDR: <b>{{ person(people, lead.sdr_id, 'sem SDR') }}</b>{% if lead.closer_id %} · Closer: <b>{{ person(people, lead.closer_id) }}</b>{% endif %} · desde {{ lead.created_at.strftime('%d/%m/%Y') }}</p>
+</div>
+
+{#- etapas: só a atual tem destaque -#}
+<section class="card v2-funnels">
+  <div class="v2-steps-row">
+    <span class="v2-steps-title">{{ icon('funnel', 14) }} Funil de prospecção</span>
+    <ol class="v2-steps">
+      {% for k, v in sdr_stages %}<li class="{{ 'is-current' if lead.sdr_stage == k }} {{ 'is-win' if k == 'reuniao' }} {{ 'is-lost' if k == 'perdido' }}" {{ 'aria-current=step' if lead.sdr_stage == k }}>{{ v }}{% if k == 'reuniao' %}<small>ganho do SDR</small>{% endif %}</li>{% endfor %}
+    </ol>
+  </div>
+  <div class="v2-steps-row">
+    <span class="v2-steps-title">{{ icon('kanban', 14) }} Funil de vendas</span>
+    {% if lead.sales_stage %}
+    <ol class="v2-steps">
+      {% for k, v in sales_stages %}<li class="{{ 'is-current' if lead.sales_stage == k }} {{ 'is-win' if k == 'ganho' }} {{ 'is-lost' if k == 'perda' }}" {{ 'aria-current=step' if lead.sales_stage == k }}>{{ v }}</li>{% endfor %}
+    </ol>
+    {% else %}<p class="muted v2-steps-empty">Entra quando a reunião for agendada.</p>{% endif %}
+  </div>
+  {% if lead.sdr_stage == 'perdido' and lead.lost_reason %}<p class="hint">Perdido na prospecção: {{ lead.lost_reason }}</p>{% endif %}
+  {% if lead.sales_stage == 'perda' and lead.sales_lost_reason %}<p class="hint">Perda no funil de vendas: {{ lead.sales_lost_reason }}</p>{% endif %}
+</section>
+
+<div class="v2-lead-grid">
+  <div class="v2-lead-main">
+    {#- reunião em aberto: resultado (closer, depois do horário) -#}
+    {% if open_meeting %}
+    {% set m = open_meeting %}
+    <section class="card v2-meeting-now {{ 'is-due' if m.starts_at <= now }}">
+      <div class="card-head">
+        <h3>{{ icon('calendar', 18) }} Reunião {{ 'reagendada' if m.rescheduled }} {{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</h3>
+        {{ meeting_badge(m) }}
+      </div>
+      <p class="muted">Com {{ person(people, m.closer_id) }} · {{ modes[m.mode] }}{% if m.link %} · <a href="{{ m.link }}" target="_blank" rel="noopener">link da sala {{ icon('external-link', 12) }}</a>{% endif %}</p>
+      {% if m.starts_at <= now %}
+        {% if can_record(m) %}
+        <p><b>A reunião já começou.</b> Registre o que aconteceu:</p>
+        {{ result_form(m) }}
+        {% else %}
+        <p class="muted">A reunião já começou: só o closer dela registra o resultado.</p>
+        {% endif %}
+      {% else %}
+      <p class="hint">Até o horário, o SDR pode mandar para Reagendar ou Perdido (a reunião é cancelada). Depois, só o closer registra Compareceu ou No-show.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if show.sdr and (sdr_targets or lead.sdr_stage in ('tentativa', 'retorno', 'reagendar')) %}
+    <section class="card">
+      <h3>{{ icon('funnel', 18) }} Funil de prospecção</h3>
+      {% if sdr_targets %}
+      <form method="post" action="{{ url_for('v2.crm_move_sdr', lead_id=lead.id) }}" class="v2-form-grid" data-move>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">Mover para<select name="etapa" required data-move-stage>{% for k, v in sdr_targets %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <label class="field" data-lost hidden>Motivo da perda <span class="req">*</span><select name="motivo"><option value="">Escolha</option>{% for r in sdr_lost %}<option>{{ r }}</option>{% endfor %}</select></label>
+        <label class="field v2-span-2">Observação<input name="obs" maxlength="2000" placeholder="Opcional"></label>
+        <div class="form-actions"><button class="btn btn-sm" type="submit">{{ icon('arrow-right', 14) }}Mover</button></div>
+      </form>
+      {% endif %}
+      {% if lead.sdr_stage in ('tentativa', 'retorno', 'reagendar') and not open_meeting %}
+      <details class="v2-schedule" id="agendar" {{ 'open' if lead.sdr_stage == 'reagendar' }}>
+        <summary class="btn btn-primary btn-sm">{{ icon('calendar', 14) }}{{ 'Reagendar reunião' if meetings else 'Agendar reunião' }} · ganho do SDR</summary>
+        <form method="post" action="{{ url_for('v2.crm_schedule', lead_id=lead.id) }}" class="v2-form-grid" data-schedule>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="field">Data e hora <span class="req">*</span><input type="datetime-local" name="quando" required min="{{ now.strftime('%Y-%m-%dT%H:%M') }}"></label>
+          <label class="field">Closer <span class="req">*</span><select name="closer" required><option value="">Escolha</option>{% for u in closers %}<option value="{{ u.id }}" {{ 'selected' if lead.closer_id == u.id }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+          <label class="field">Tipo de reunião <span class="req">*</span><select name="tipo" required data-mode>{% for k, v in modes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+          <label class="field" data-link>Link da sala <span class="req">*</span><input type="url" name="link" placeholder="https://" maxlength="500"></label>
+          {% if not lead.email %}<label class="field v2-span-2">E-mail do potencial franqueado <span class="req">*</span><input type="email" name="email" required maxlength="255"></label>{% endif %}
+          <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if lead.sales_stage and show.sales %}
+    <section class="card">
+      <h3>{{ icon('kanban', 18) }} Funil de vendas</h3>
+      {% if sales_targets %}
+      <form method="post" action="{{ url_for('v2.crm_move_sales', lead_id=lead.id) }}" class="v2-form-grid" data-move>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">Mover para<select name="etapa" required data-move-stage>{% for k, v in sales_targets %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <label class="field" data-lost hidden>Motivo da perda <span class="req">*</span><select name="motivo"><option value="">Escolha</option>{% for r in sales_lost %}<option>{{ r }}</option>{% endfor %}</select></label>
+        <label class="field v2-span-2">Observação<input name="obs" maxlength="2000" placeholder="Opcional"></label>
+        <div class="form-actions"><button class="btn btn-sm" type="submit">{{ icon('arrow-right', 14) }}Mover</button></div>
+      </form>
+      {% else %}
+      <p class="muted">O closer avança no funil de vendas depois de registrar que o potencial franqueado compareceu à reunião.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="card" id="registros">
+      <div class="card-head"><h3>{{ icon('history', 18) }} Registros</h3><span class="muted">{{ events|length }}</span></div>
+      {% if show.sdr or show.sales %}
+      <form method="post" action="{{ url_for('v2.crm_note', lead_id=lead.id) }}" class="v2-note-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input name="texto" maxlength="2000" required placeholder="Escrever uma anotação" aria-label="Anotação">
+        <button class="btn btn-sm" type="submit">{{ icon('plus', 14) }}Anotar</button>
+      </form>
+      {% endif %}
+      <ol class="v2-timeline">
+        {% for e in events %}
+        <li class="is-{{ e.kind }} {{ 'is-lost' if e.to_stage in ('perdido', 'perda') or (e.text and 'No-show' in e.text) }}">
+          <span class="v2-timeline-dot" aria-hidden="true"></span>
+          <div>
+            <p>
+              {% if e.kind == 'etapa' %}
+                <b>{{ 'Prospecção' if e.funnel == 'sdr' else 'Vendas' }}:</b>
+                {% set labels = sdr_label if e.funnel == 'sdr' else sales_label %}
+                {{ labels.get(e.from_stage, '—') if e.from_stage else 'fora do funil' }} → <b>{{ labels.get(e.to_stage, '') if e.to_stage else 'fora do funil' }}</b>
+                {% if e.text %}<span class="muted"> · {{ e.text }}</span>{% endif %}
+              {% elif e.kind == 'criado' %}<b>Lead criado</b> em {{ sdr_label[e.to_stage] }}{% if e.text %}<span class="muted"> · {{ e.text }}</span>{% endif %}
+              {% elif e.kind == 'nota' %}<b>Anotação:</b> {{ e.text }}
+              {% elif e.kind == 'responsavel' %}<b>Responsável</b> · {{ e.text }}
+              {% elif e.kind == 'dados' %}<b>Dados</b> · {{ e.text }}
+              {% else %}<b>{{ 'Reunião' if e.kind == 'reuniao' else 'Resultado' }}:</b> {{ e.text }}{% endif %}
+            </p>
+            <small class="muted">{{ e.at.strftime('%d/%m/%Y %H:%M') }} · {{ person(people, e.user_id, 'BestPipe (automático)') }}</small>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+
+  <aside class="v2-lead-side">
+    <section class="card">
+      <h3>{{ icon('user', 18) }} Dados do potencial franqueado</h3>
+      {% if show.sdr %}
+      <form method="post" action="{{ url_for('v2.crm_edit', lead_id=lead.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">Nome do potencial franqueado<input name="nome" value="{{ lead.name }}" required maxlength="255"></label>
+        <label class="field">Telefone<input name="telefone" value="{{ lead.phone|phone }}" required inputmode="tel"></label>
+        <label class="field">E-mail<input name="email" type="email" value="{{ lead.email or '' }}" maxlength="255"></label>
+        <label class="field">Categoria<select name="categoria">{% for k, v in categories.items() %}<option value="{{ k }}" {{ 'selected' if lead.category == k }}>{{ v }}</option>{% endfor %}</select></label>
+        <label class="field">Origem<input name="origem" value="{{ lead.origin or '' }}" maxlength="120"></label>
+        <div class="form-actions"><button class="btn btn-sm" type="submit">Salvar dados</button></div>
+      </form>
+      {% else %}
+      <dl class="v2-dl"><dt>Telefone</dt><dd>{{ lead.phone|phone }}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd><dt>Origem</dt><dd>{{ lead.origin or '—' }}</dd></dl>
+      {% endif %}
+    </section>
+
+    {% if team %}
+    <section class="card">
+      <h3>{{ icon('users', 18) }} Responsáveis</h3>
+      {% for role, label, current, options in [('sdr', 'SDR', lead.sdr_id, sdrs), ('closer', 'Closer', lead.closer_id, closers)] %}
+      <form method="post" action="{{ url_for('v2.crm_owner', lead_id=lead.id) }}" class="v2-owner-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="papel" value="{{ role }}">
+        <label class="field">{{ label }}<select name="pessoa"><option value="">Ninguém</option>{% for u in options %}<option value="{{ u.id }}" {{ 'selected' if current == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if current and current not in options|map(attribute='id') %}<option value="{{ current }}" selected>{{ person(people, current) }}</option>{% endif %}</select></label>
+        <button class="btn btn-sm" type="submit">Trocar</button>
+      </form>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <h3>{{ icon('calendar', 18) }} Reuniões</h3>
+      {% if meetings %}
+      <ul class="v2-meetings">
+        {% for m in meetings %}
+        <li>
+          <div><b>{{ m.starts_at.strftime('%d/%m/%Y %H:%M') }}</b>{% if m.rescheduled %} <small class="muted">reagendada</small>{% endif %}<br><small class="muted">{{ person(people, m.closer_id) }} · {{ modes[m.mode] }} · agendada por {{ person(people, m.created_by) }}</small>{% if m.note %}<br><small>“{{ m.note }}”</small>{% endif %}</div>
+          {{ meeting_badge(m) }}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted">Nenhuma reunião ainda. Cada agendamento fica registrado separado, com o resultado.</p>{% endif %}
+    </section>
+
+    {% if times %}
+    <section class="card">
+      <h3>{{ icon('clock', 18) }} Tempo em cada etapa</h3>
+      {% for funnel, label in [('sdr', 'Prospecção'), ('vendas', 'Vendas')] if times[funnel] %}
+      <p class="overline">{{ label }}</p>
+      <ul class="v2-times">
+        {% for t in times[funnel] %}<li class="{{ 'is-current' if t.current }}"><span>{{ t.stage }}</span><b>{{ (t.days ~ ' d') if t.days else (t.hours ~ ' h') }}</b></li>{% endfor %}
+      </ul>
+      {% endfor %}
+      <p class="hint">Só líder e admin veem este quadro.</p>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // motivo da perda aparece quando o destino é Perdido/Perda; link da sala só na reunião online
+  document.querySelectorAll("[data-move]").forEach(function (form) {
+    var stage = form.querySelector("[data-move-stage]"), lost = form.querySelector("[data-lost]");
+    var sync = function () { var on = stage.value === "perdido" || stage.value === "perda"; lost.hidden = !on; lost.querySelector("select").required = on; };
+    stage.addEventListener("change", sync); sync();
+  });
+  document.querySelectorAll("[data-schedule]").forEach(function (form) {
+    var mode = form.querySelector("[data-mode]"), link = form.querySelector("[data-link]");
+    var sync = function () { var on = mode.value === "online"; link.hidden = !on; link.querySelector("input").required = on; };
+    mode.addEventListener("change", sync); sync();
+  });
+</script>
+{% endblock %}

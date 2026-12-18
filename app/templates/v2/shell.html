@@ -44,24 +44,36 @@
         <img class="v2-brand-mini" src="{{ url_for('static', filename='brand/favicon.png') }}" alt="Best Franquias">
         <span class="v2-brand-name">BestPipe</span>
       </a>
-      <button type="button" class="icon-btn v2-side-toggle" data-side-toggle aria-label="Recolher o menu" title="Recolher o menu">{{ icon('panel-left', 16) }}</button>
       <button type="button" class="icon-btn v2-menu-close" data-menu-close aria-label="Fechar o menu">{{ icon('x', 16) }}</button>
     </div>
     <nav class="v2-nav" aria-label="Seções">
       {% for s in nav.sections %}
-      <section class="v2-sec {{ 'is-active' if s.active }} {{ 'is-progress' if s.status }}" aria-labelledby="v2-sec-{{ s.id }}">
-        <h2 class="v2-sec-head" id="v2-sec-{{ s.id }}" title="{{ s.label }}{{ ' · ' ~ s.status_label if s.status }}">
+      {#- Cada seção recolhe e abre (a escolha fica salva no navegador); a seção da tela aberta vem sempre aberta -#}
+      <details class="v2-sec {{ 'is-active' if s.active }} {{ 'is-progress' if s.status }}" data-sec="{{ s.id }}" open>
+        <summary class="v2-sec-head" title="{{ s.label }}{{ ' · ' ~ s.status_label if s.status }}">
           <span class="v2-sec-icon">{{ icon(s.icon, 16) }}</span><span class="v2-sec-name">{{ s.label }}</span>
           {% if s.status %}<em class="v2-sec-badge">{{ s.status_label }}</em>{% endif %}
-        </h2>
+          <span class="v2-sec-chevron">{{ icon('chevron-right', 14) }}</span>
+        </summary>
         <ul class="v2-sec-items">
           {% for i in s['items'] %}
           <li><a class="v2-item {{ 'is-active' if i.active }}" href="{{ i.url }}" title="{{ s.label }} · {{ i.label }}" {{ 'aria-current=page' if i.active }}>{{ icon(i.icon, 16) }}<span>{{ i.label }}</span></a></li>
           {% endfor %}
         </ul>
-      </section>
+      </details>
       {% endfor %}
     </nav>
+    <script>
+      // seções recolhidas pela pessoa (antes de desenhar, para não piscar); a da tela aberta fica aberta
+      (function () {
+        var closed = [];
+        try { closed = JSON.parse(localStorage.getItem("v2-secoes-fechadas") || "[]"); } catch (e) {}
+        if (document.documentElement.dataset.side === "mini" || !Array.isArray(closed)) return;
+        document.querySelectorAll(".v2-nav details[data-sec]").forEach(function (d) {
+          if (closed.indexOf(d.dataset.sec) >= 0 && !d.classList.contains("is-active")) d.open = false;
+        });
+      })();
+    </script>
     <div class="v2-side-foot">
       {% if nav.config %}
       <details class="v2-sec v2-sec-config {{ 'is-active' if nav.config_open }}" {{ 'open' if nav.config_open }}>
@@ -82,6 +94,8 @@
       </a>
     </div>
   </aside>
+  {#- recolher/abrir o menu: alça na borda do menu, fora da lista (não ocupa espaço do menu) -#}
+  <button type="button" class="v2-side-toggle" data-side-toggle aria-controls="v2-menu" aria-label="Recolher o menu" title="Recolher o menu">{{ icon('chevron-left', 14) }}</button>
   <div class="v2-scrim" data-menu-close hidden></div>
 
   <div class="v2-col-main">
@@ -103,9 +117,6 @@
             {{ icon('sparkles', 16) }}<span class="v2-progress-text"><small>Versão 2.0</small><b>{{ nav.progress.percent }}%</b></span>
             <span class="v2-progress-track" aria-hidden="true"><span style="width: {{ nav.progress.percent }}%"></span></span>
           </a>
-          {% endif %}
-          {% if nav.can_upload %}
-          <a class="btn btn-primary btn-sm" href="{{ url_for('main.upload_activity') }}" aria-label="Subir atividade">{{ icon('upload', 16) }}<span class="label">Subir atividade</span></a>
           {% endif %}
           {% if nav.can_alerts %}
           {% set n_alerts = alert_count() %}

@@ -69,8 +69,8 @@
     <tbody>
       {% for s in systems %}
       <tr>
-        <td class="strong"><a href="{{ url_for('v2.block_tab', block=s.block, tab=s.tab) }}">{{ s.name }}</a></td>
-        <td>{{ block_by_key[s.block].label }}</td>
+        <td class="strong"><a href="{{ url_for(s.endpoint) if s.endpoint else url_for('v2.block_tab', block=s.block, tab=s.tab) }}">{{ s.name }}</a></td>
+        <td>{{ s.where or block_by_key[s.block].label }}</td>
         <td><span class="badge nowrap {{ 'badge-success' if s.status == 'no-ar' else ('badge-neutral' if s.status == 'em-breve' else 'badge-warning') }}">{{ status_label[s.status] }}</span></td>
         <td class="muted">{{ s.note }}</td>
       </tr>

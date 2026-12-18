@@ -30,8 +30,8 @@ PROTOTYPES = os.path.join(HERE, "prototipos")
 
 BLOCKS = [
     {"key": "comercial", "label": "Comercial", "icon": "briefcase",
-     "summary": "CRM, prospecção ativa, gestão de base, COF e comissões.",
-     "tabs": [("painel", "Painel"), ("bestpipe", "CRM"), ("prospeccao", "Resumo do mês"),
+     "summary": "Prospecção ativa com as bases do sistema e a conferência com os dados do Pipedrive.",
+     "tabs": [("painel", "Painel do mês"), ("bestpipe", "Quadro de negócios"), ("prospeccao", "Resumo do mês"),
               ("cof", "COF"), ("base", "Gestão de base"), ("comissoes", "Comissões")]},
     {"key": "gestao", "label": "Gestão à Vista", "icon": "gauge",
      "summary": "Gestão de rendimento: simulador de funil, capacidade do time e metas.",
@@ -57,9 +57,14 @@ SYSTEMS = [
      "note": "Fila, bases, ligações, metas, funil e envios do sistema atual, com os mesmos dados, dentro do BestPipe."},
     {"name": "Gestão de base", "block": "comercial", "tab": "base", "status": "no-ar",
      "note": "Bases de contatos com o % trabalhado por canal e o tempo para abordar a base inteira."},
-    {"name": "CRM (BestPipe)", "block": "comercial", "tab": "bestpipe", "status": "andamento",
-     "note": "Conferência com os dados do Pipedrive no ar; o CRM próprio, alimentado pelas bases do sistema, em "
-             "construção."},
+    {"name": "CRM próprio (BestPipe)", "block": "crm", "tab": "", "endpoint": "v2.crm_painel", "where": "CRM",
+     "status": "andamento",
+     "note": "Leads (das bases do sistema ou criados à mão), funil de prospecção, funil de vendas e reuniões com "
+             "no-show no ar; cadências, atividades e metas do CRM em construção."},
+    {"name": "Dados do Pipedrive", "block": "comercial", "tab": "bestpipe", "where": "Dados do Pipedrive",
+     "status": "no-ar",
+     "note": "Painel do mês, quadro de negócios, funil, metas e resumo do mês com os dados que ainda chegam do "
+             "Pipedrive, para conferência."},
     {"name": "Gestão de rendimento (simulador de funil)", "block": "gestao", "tab": "simulador", "status": "no-ar",
      "note": "Simulador com as taxas reais do time e metas mensais por time e colaborador, salvas no sistema."},
     {"name": "COF", "block": "comercial", "tab": "cof", "status": "andamento",
@@ -259,12 +264,9 @@ def _board_context(pipeline_id: int | None) -> dict:
 
 
 def _comercial_bestpipe() -> dict:
-    """CRM: o próprio (onde o time vai atuar, alimentado pelas bases do sistema) e a conferência com o Pipedrive."""
-    part = request.args.get("parte")
-    if part != "pipedrive":
-        return {"part": "proprio", "own": espelho.own_crm()}
+    """Quadro de negócios do Pipedrive (conferência; o CRM próprio fica em /v2/crm, ver crm_views.py)."""
     chosen = request.args.get("funil", type=int) or espelho.default_pipeline_id()
-    return dict(_board_context(chosen), part="pipedrive")
+    return _board_context(chosen)
 
 
 def _gestao_painel() -> dict:
@@ -470,3 +472,6 @@ def legacy_switch():
     flash("Sistema atual religado nos endereços de sempre." if on
           else "Sistema atual desligado: os endereços dele abrem a nova versão.", "success")
     return redirect(url_for("v2.versions"))
+
+
+from . import crm_views  # noqa: E402,F401 (rotas do CRM próprio, no mesmo blueprint)

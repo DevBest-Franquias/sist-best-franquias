@@ -80,10 +80,17 @@ def _team_profiles(conn) -> None:
                      {"u": login["id"], "p": profiles.pop(), "s": json.dumps([])})
 
 
+def _crm(conn) -> None:
+    """2.0.0-alfa.6: CRM próprio (v2_lead, v2_lead_event, v2_meeting, criadas pelo create_all). O menu volta ao
+    padrão novo (seção CRM, seção Dados do Pipedrive, Envios dentro de Bases): apaga só o documento do menu."""
+    conn.execute(text("DELETE FROM v2_document WHERE space = 'menu'"))
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
     (3, "2.0.0-alfa.4 · perfil inicial de cada pessoa do time (SDR, closer, gestor, usuário)", _team_profiles),
+    (4, "2.0.0-alfa.6 · CRM próprio (leads, funis, reuniões) e menu novo", _crm),
 ]
 
 

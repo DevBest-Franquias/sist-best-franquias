@@ -1,0 +1,32 @@
+{#- Pedaços das telas do CRM próprio -#}
+{% macro person(people, user_id, empty='—') -%}
+{%- set u = people.get(user_id) -%}{{ u.display_name if u else empty }}
+{%- endmacro %}
+
+{% macro month_nav(endpoint, month, prev_month, next_month) -%}
+<nav class="month-nav v2-month" aria-label="Mês">
+  <a class="icon-btn" href="{{ url_for(endpoint, mes=prev_month.strftime('%Y-%m')) }}" aria-label="Mês anterior">{{ icon('chevron-left', 16) }}</a>
+  <strong class="month-label">{{ month_label(month)|capitalize }}</strong>
+  {% if next_month %}<a class="icon-btn" href="{{ url_for(endpoint, mes=next_month.strftime('%Y-%m')) }}" aria-label="Próximo mês">{{ icon('chevron-right', 16) }}</a>{% else %}<span class="icon-btn" aria-hidden="true" style="visibility:hidden"></span>{% endif %}
+</nav>
+{%- endmacro %}
+
+{% macro rate(value) -%}{{ (value * 100)|pct if value is not none else '—' }}{%- endmacro %}
+
+{% macro meeting_badge(m) -%}
+<span class="badge nowrap {{ 'badge-success' if m.status == 'compareceu' else ('badge-danger' if m.status in ('noshow_lead', 'noshow_closer') else ('badge-neutral' if m.status == 'cancelada' else 'badge-warning')) }}">{{ meeting_status[m.status] }}</span>
+{%- endmacro %}
+
+{% macro result_form(m, back='') -%}
+<form method="post" action="{{ url_for('v2.crm_meeting_result', meeting_id=m.id) }}" class="v2-result">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if back %}<input type="hidden" name="voltar" value="{{ back }}">{% endif %}
+  <div class="v2-result-options" role="radiogroup" aria-label="Resultado da reunião">
+    <label class="v2-choice is-ok"><input type="radio" name="resultado" value="compareceu" required><span>{{ icon('check', 14) }}Compareceu</span></label>
+    <label class="v2-choice is-bad"><input type="radio" name="resultado" value="noshow_lead"><span>{{ icon('x', 14) }}Não compareceu</span></label>
+    <label class="v2-choice is-bad"><input type="radio" name="resultado" value="noshow_closer"><span>{{ icon('alert-triangle', 14) }}No-show do closer</span></label>
+  </div>
+  <input type="text" name="obs" maxlength="2000" placeholder="Observação (opcional)" aria-label="Observação">
+  <button class="btn btn-primary btn-sm" type="submit">Registrar</button>
+</form>
+{%- endmacro %}

@@ -176,5 +176,5 @@ def nav() -> dict:
     can_progress = secoes.can("andamento")
     return {"sections": side["sections"], "config": config, "config_open": config_open, "header": header,
             "progress": andamento.progress() if can_progress else None,
-            "can_upload": secoes.can("envios"), "can_alerts": secoes.can("alertas"),
+            "can_alerts": secoes.can("alertas"),
             "can_versions": secoes.can("versoes"), "legacy_on": legacy_on()}

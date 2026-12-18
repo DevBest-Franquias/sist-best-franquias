@@ -29,14 +29,18 @@ DEFAULT = [
     ("COF integrado como sistema próprio", PHASES[1], "andamento"),
     ("Comissões integradas como sistema próprio", PHASES[1], "andamento"),
     ("Guia de copy e contratos dentro do sistema", PHASES[1], "fazer"),
-    ("CRM próprio: leads das bases do sistema entrando no funil do CRM", PHASES[2], "andamento"),
-    ("CRM próprio: eventos, atividades e permissões no servidor", PHASES[2], "fazer"),
+    ("CRM próprio: base de leads (das bases do sistema e cadastro à mão)", PHASES[2], "feito"),
+    ("CRM próprio: funil de prospecção e funil de vendas, com registro de cada movimento", PHASES[2], "feito"),
     ("Fluxo T1 → T2 → WhatsApp → 2 dias úteis → perdido", PHASES[2], "fazer"),
     ("Contador de capacidade diária (500 leads por SDR na semana, ~200 ligações por dia)", PHASES[2], "fazer"),
     ("Onboarding e Ongoing com etapas próprias", PHASES[2], "fazer"),
     ("WhatsApp oficial (API do Meta Business)", PHASES[2], "fazer"),
     ("Teste com o time e acesso temporário dado pelo master", PHASES[3], "fazer"),
     ("Pipedrive deixa de ser a fonte (depois do CRM validado com o time)", PHASES[3], "fazer"),
+    ("Seção Dados do Pipedrive, para conferência enquanto ele estiver ativo", PHASES[0], "feito"),
+    ("Reuniões no CRM: agendada é o ganho do SDR, comparecimento e no-show", PHASES[2], "feito"),
+    ("CRM próprio: atividades, cadências e metas do lead", PHASES[2], "fazer"),
+    ("Desenho final dos funis com o time", PHASES[2], "andamento"),
 ]
 
 

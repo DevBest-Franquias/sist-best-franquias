@@ -202,8 +202,11 @@ dados atuais nem nos que chegam do Pipedrive**. Plano completo: [`docs/revamp-v2
   /fila…) abrem a mesma tela nela. A chave *Sistema atual* em *Configurações → Versões* religa a 1.x sem deploy. O **perfil de acesso** de cada pessoa decide as seções (*Configurações → Perfis de
   acesso*): Administrador, Gestor (sub-admin, sem configurações), SDR e Closer (só as próprias metas e ligações),
   Usuário (telas de trabalho do comercial) ou Personalizado. Sem perfil salvo, vale o acesso que a pessoa já tinha.
-- **Telas do sistema atual na 2.x:** *Comercial* tem Fila, Bases, Ligações, Metas, Pipeline e Envios; *Configurações*
-  tem Usuários, Integração e Alertas. É o mesmo código, registrado de novo em `/v2/...` (`app/v2/shell.py`), com
+- **CRM próprio (desde a 2.0.0-alfa.6):** leads (das bases do sistema ou cadastrados à mão), funil de prospecção
+  (o ganho do SDR é a reunião agendada), funil de vendas do closer e reuniões com comparecimento e no-show, com o
+  registro de cada movimento do lead (`app/v2/crm.py`).
+- **Telas do sistema atual na 2.x:** *Prospecção ativa* tem Fila, Bases (com Envios) e Ligações; *Dados do
+  Pipedrive* tem Metas, o funil e o resumo do mês; *Configurações* tem Usuários, Integração e Alertas. É o mesmo código, registrado de novo em `/v2/...` (`app/v2/shell.py`), com
   a moldura nova (menu lateral recolhível, seções na horizontal no topo, largura toda da tela).
 - **Admin master:** o nível mais alto. O primeiro se ativa em *Usuários → Admin master · nova versão →
   Tornar-me o primeiro admin master*; depois, só um master promove outro administrador. Opcional: a

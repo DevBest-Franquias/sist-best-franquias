@@ -1,0 +1,82 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import person, month_nav, rate with context %}
+{% block title %}Painel do CRM{% endblock %}
+{% block content %}
+<div class="v2-head">
+  <span class="overline">{{ icon('kanban', 14) }} CRM próprio</span>
+  <h1>Painel do CRM</h1>
+  <p class="muted">Onde o time atua: os leads vêm das bases do sistema (ou são criados à mão), passam pelo funil de prospecção do SDR, cujo ganho é a reunião agendada, e seguem no funil de vendas do closer. Toda mudança de etapa fica registrada no lead.</p>
+</div>
+
+<div class="v2-toolbar">
+  {{ month_nav('v2.crm_painel', month, prev_month, next_month) }}
+  <div class="actions">
+    {% if crm_can('crm') %}<a class="btn btn-sm" href="{{ url_for('v2.crm_leads') }}">{{ icon('users', 14) }}Leads</a>{% endif %}
+    {% if crm_can('reunioes') %}<a class="btn btn-sm" href="{{ url_for('v2.crm_reunioes', mes=month.strftime('%Y-%m')) }}">{{ icon('calendar', 14) }}Reuniões</a>{% endif %}
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat stat-brand"><span>{{ rates.scheduled|num }}</span>reuniões agendadas · ganhos do SDR{% if rates.rescheduled %} (+{{ rates.rescheduled|num }} reagendadas){% endif %}</div>
+  <div class="stat"><span>{{ rates.held|num }}</span>reuniões realizadas</div>
+  <div class="stat {{ 'stat-warn' if rates.noshow }}"><span>{{ rates.noshow|num }}<small> · {{ rate(rates.noshow_rate) }}</small></span>no-show ({{ rates.noshow_lead|num }} do potencial franqueado, {{ rates.noshow_closer|num }} do closer)</div>
+  <div class="stat"><span>{{ rate(rates.show_rate) }}</span>comparecimento</div>
+  <div class="stat"><span>{{ won|num }}</span>contratos (ganho no funil de vendas)</div>
+  <div class="stat"><span>{{ created|num }}</span>leads novos no mês</div>
+</div>
+{% if rates.to_record %}
+<p class="v2-alert">{{ icon('alert-triangle', 16) }}<span><b>{{ rates.to_record|num }}</b> reunião(ões) do mês já passaram do horário sem resultado. O closer registra em <a href="{{ url_for('v2.crm_reunioes') }}">Reuniões</a>.</span></p>
+{% endif %}
+
+<div class="v2-grid-2">
+  {% for title, endpoint, counts, access in [('Funil de prospecção (SDR)', 'v2.crm_sdr', sdr_counts, 'funil_sdr'), ('Funil de vendas (closer)', 'v2.crm_vendas', sales_counts, 'funil_vendas')] %}
+  {% set top = counts|map(attribute=2)|max if counts else 0 %}
+  <section class="card">
+    <div class="card-head">
+      <h3>{{ icon('funnel' if loop.first else 'kanban', 18) }} {{ title }}</h3>
+      {% if crm_can(access) %}<a class="link-more" href="{{ url_for(endpoint) }}">abrir {{ icon('chevron-right', 14) }}</a>{% endif %}
+    </div>
+    <ul class="v2-bars">
+      {% for key, label, n in counts %}
+      <li class="{{ 'is-win' if key in ('reuniao' if loop.first else '', 'ganho') else ('is-lost' if key in ('perdido', 'perda') else '') }}">
+        <span>{{ label }}</span>
+        <span class="v2-bar"><span style="width: {{ (n / top * 100) if top else 0 }}%"></span></span>
+        <b>{{ n|num }}</b>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="hint">Leads em cada etapa agora{{ ' (os seus)' if not team }}.</p>
+  </section>
+  {% endfor %}
+</div>
+
+<div class="v2-grid-2">
+  <section class="card">
+    <h3>{{ icon('users', 18) }} Por SDR · {{ month_label(month) }}</h3>
+    {% if by_sdr %}
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>SDR</th><th class="num">Agendadas</th><th class="num">Reagendadas</th><th class="num">Realizadas</th><th class="num">No-show</th><th class="num">Comparecimento</th></tr></thead>
+      <tbody>
+      {% for uid, r in by_sdr %}
+      <tr><td class="strong">{{ person(people, uid, 'Sem SDR') }}</td><td class="num">{{ r.scheduled|num }}</td><td class="num">{{ r.rescheduled|num }}</td><td class="num">{{ r.held|num }}</td><td class="num">{{ r.noshow|num }}</td><td class="num">{{ rate(r.show_rate) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="muted">Nenhuma reunião neste mês ainda.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h3>{{ icon('briefcase', 18) }} Por closer · {{ month_label(month) }}</h3>
+    {% if by_closer %}
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Closer</th><th class="num">Marcadas</th><th class="num">Realizadas</th><th class="num">No-show do lead</th><th class="num">No-show do closer</th><th class="num">A registrar</th></tr></thead>
+      <tbody>
+      {% for uid, r in by_closer %}
+      <tr><td class="strong">{{ person(people, uid) }}</td><td class="num">{{ r.booked|num }}</td><td class="num">{{ r.held|num }}</td><td class="num">{{ r.noshow_lead|num }}</td><td class="num">{{ r.noshow_closer|num }}</td><td class="num {{ 'text-danger' if r.to_record }}">{{ r.to_record|num }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="muted">Nenhuma reunião marcada para este mês.</p>{% endif %}
+  </section>
+</div>
+<p class="hint">Agendadas e reagendadas contam pelo dia em que a reunião foi criada; realizadas, no-show e comparecimento, pelo dia da reunião (canceladas não contam). Comparecimento = realizadas ÷ (realizadas + no-show).</p>
+{% endblock %}

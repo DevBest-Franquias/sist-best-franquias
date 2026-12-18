@@ -134,29 +134,6 @@ def bases_overview() -> dict:
 # ------------------------------------------------------------------ CRM próprio (V0)
 
 # Etapas do funil de prospecção do CRM próprio (protótipo do BestPipe, docs/bestpipe/)
-OWN_STAGES = [("novo", "Lead novo"), ("tentativa", "Tentativa de contato"), ("retorno", "Retorno de contato"),
-              ("reuniao", "Reunião agendada"), ("reagendar", "Reagendar"), ("ganho", "Ganho"), ("perdido", "Perdido")]
-
-
-def own_crm() -> dict | None:
-    """CRM próprio, V0: o funil de prospecção alimentado pelas bases do sistema (não pelo Pipedrive).
-    Lead novo = contatos da base que ainda não foram tocados; Tentativa de contato = contatos que já tiveram algum
-    toque (ligação, WhatsApp ou e-mail). As outras etapas passam a ter leads quando o CRM próprio registrar os
-    movimentos (fase 2)."""
-    data = bases()
-    if data is None:
-        return None
-    columns = {key: {"key": key, "label": label, "count": 0, "cards": []} for key, label in OWN_STAGES}
-    for summary in data["summaries"]:
-        new = max(summary.total - summary.worked_any, 0)
-        for key, count in (("novo", new), ("tentativa", summary.worked_any)):
-            if count:
-                columns[key]["count"] += count
-                columns[key]["cards"].append({"base": summary.base, "count": count, "total": summary.total})
-    return {"columns": list(columns.values()), "contacts": data["contacts"], "worked": data["worked"],
-            "bases": data["bases"], "percent": data["percent"]}
-
-
 # ------------------------------------------------------------------ funil do Pipedrive (quadro)
 
 @dataclass

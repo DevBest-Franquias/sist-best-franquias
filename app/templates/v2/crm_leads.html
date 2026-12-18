@@ -1,0 +1,76 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import person with context %}
+{% block title %}Leads{% endblock %}
+{% block content %}
+<div class="v2-head">
+  <span class="overline">{{ icon('kanban', 14) }} CRM próprio</span>
+  <h1>Leads</h1>
+  <p class="muted">A base de leads do CRM: os potenciais franqueados que vêm das bases do sistema ou que alguém cadastra à mão. Todo lead começa em Lead novo, no funil de prospecção.</p>
+</div>
+
+<div class="v2-grid-2 v2-lead-add">
+  <details class="card" {{ 'open' if not total }}>
+    <summary class="card-summary">{{ icon('user-plus', 18) }}<b>Novo lead</b><small>cadastro à mão</small></summary>
+    <form method="post" action="{{ url_for('v2.crm_lead_new') }}" class="v2-form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">Nome do potencial franqueado <span class="req">*</span><input name="nome" required maxlength="255" autocomplete="off"></label>
+      <label class="field">Telefone <span class="req">*</span><input name="telefone" required inputmode="tel" placeholder="(11) 98765-4321"></label>
+      <label class="field">E-mail<input name="email" type="email" maxlength="255"></label>
+      <label class="field">Categoria <span class="req">*</span><select name="categoria" required><option value="">Escolha</option>{% for k, v in categories.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="field">Origem<input name="origem" maxlength="120" placeholder="Indicação, evento, site…"></label>
+      {% if team %}<label class="field">SDR responsável<select name="sdr"><option value="">Eu</option>{% for u in sdrs %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
+      <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Criar lead</button></div>
+    </form>
+  </details>
+  {% if team %}
+  <details class="card" {{ 'open' if not total }}>
+    <summary class="card-summary">{{ icon('layers', 18) }}<b>Trazer de uma base</b><small>contatos das bases do sistema</small></summary>
+    <form method="post" action="{{ url_for('v2.crm_import') }}" class="v2-form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">Base <span class="req">*</span><select name="base" required><option value="">Escolha</option>{% for b in bases %}<option value="{{ b.base.id }}" {{ 'disabled' if not b.missing }}>{{ b.base.name }} · {{ b.missing|num }} de {{ b.contacts|num }} fora do CRM</option>{% endfor %}</select></label>
+      <label class="field">SDR responsável<select name="sdr"><option value="">Definir depois</option>{% for u in sdrs %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>
+      <p class="hint">Os contatos que ainda não estão no CRM entram em Lead novo (até {{ max_import|num }} por vez). A base do sistema não muda; o mesmo contato nunca entra duas vezes. Para criar uma base nova ou importar planilha, use <a href="{{ url_for('main.dashboard') }}">Bases</a>.</p>
+      <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('download', 14) }}Trazer para o CRM</button></div>
+    </form>
+  </details>
+  {% endif %}
+</div>
+
+<form class="v2-toolbar v2-filters" method="get" role="search">
+  <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
+  <select name="etapa" aria-label="Etapa"><option value="">Todas as etapas</option>{% for k, v in sdr_stages %}<option value="{{ k }}" {{ 'selected' if stage == k }}>{{ v }}</option>{% endfor %}</select>
+  {% if team %}<select name="pessoa" aria-label="SDR"><option value="">Todos os SDRs</option>{% for u in sdrs %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>{% endif %}
+  <button class="btn btn-sm" type="submit">{{ icon('search', 14) }}Filtrar</button>
+</form>
+
+<section class="card">
+  <div class="card-head"><h3>{{ total|num }} lead(s)</h3></div>
+  {% if rows %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Potencial franqueado</th><th>Telefone</th><th>Funil de prospecção</th><th>Funil de vendas</th><th>SDR</th><th>Origem</th><th>Atualizado</th></tr></thead>
+    <tbody>
+    {% for l in rows %}
+    <tr>
+      <td class="strong"><a href="{{ url_for('v2.crm_lead', lead_id=l.id) }}">{{ l.name }}</a></td>
+      <td class="nowrap">{{ l.phone|phone }}</td>
+      <td><span class="v2-stage is-{{ l.sdr_stage }}">{{ sdr_label[l.sdr_stage] }}</span></td>
+      <td>{% if l.sales_stage %}<span class="v2-stage is-{{ l.sales_stage }}">{{ sales_label[l.sales_stage] }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td>{{ person(people, l.sdr_id) }}</td>
+      <td class="muted">{{ l.origin or '—' }}</td>
+      <td class="nowrap muted">{{ l.updated_at.strftime('%d/%m %H:%M') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if total > per_page %}
+  <nav class="v2-pager" aria-label="Páginas">
+    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('v2.crm_leads', pagina=page - 1, busca=search or none, etapa=stage or none, pessoa=owner) }}">{{ icon('chevron-left', 14) }}Anterior</a>{% endif %}
+    <span class="muted">Página {{ page }} de {{ ((total - 1) // per_page) + 1 }}</span>
+    {% if page * per_page < total %}<a class="btn btn-sm" href="{{ url_for('v2.crm_leads', pagina=page + 1, busca=search or none, etapa=stage or none, pessoa=owner) }}">Próxima{{ icon('chevron-right', 14) }}</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <p class="muted">{{ 'Nenhum lead com esse filtro.' if search or stage or owner else 'Nenhum lead ainda. Cadastre um à mão ou traga os contatos de uma base.' }}</p>
+  {% endif %}
+</section>
+{% endblock %}

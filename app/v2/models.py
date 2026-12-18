@@ -60,3 +60,73 @@ class V2UserAccess(db.Model):
         except ValueError:
             value = []
         return [s for s in value if isinstance(s, str)] if isinstance(value, list) else []
+
+
+# ------------------------------------------------------------------ CRM próprio (2.0.0-alfa.6)
+# Datas e horas do CRM ficam no horário de Brasília (o que o time vê e digita), sem fuso.
+
+class V2Lead(db.Model):
+    """Potencial franqueado no CRM próprio. Vem de uma base do sistema (contato) ou é criado à mão.
+    Está sempre numa etapa do funil de prospecção (SDR); entra no funil de vendas (closer) quando a reunião é
+    agendada. O contato de origem, na tabela do sistema atual, só é lido."""
+
+    __tablename__ = "v2_lead"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(255), nullable=False)
+    phone = db.Column(db.String(11), index=True)
+    email = db.Column(db.String(255))
+    category = db.Column(db.String(12), nullable=False, default="outbound")  # inbound | outbound
+    origin = db.Column(db.String(120))  # "Base Varejo", "Indicação", "Manual"…
+    base_id = db.Column(db.Integer, index=True)  # Base.id de onde veio (sem chave estrangeira: só leitura)
+    contact_id = db.Column(db.Integer, unique=True)  # Contact.id: o mesmo contato não entra duas vezes
+    sdr_id = db.Column(db.Integer, index=True)  # User.id
+    closer_id = db.Column(db.Integer, index=True)  # User.id
+    sdr_stage = db.Column(db.String(20), nullable=False, default="novo", index=True)
+    sdr_stage_at = db.Column(db.DateTime, nullable=False)
+    sales_stage = db.Column(db.String(20), index=True)  # vazio = fora do funil de vendas
+    sales_stage_at = db.Column(db.DateTime)
+    lost_reason = db.Column(db.String(80))  # perda no funil de prospecção
+    sales_lost_reason = db.Column(db.String(80))  # perda no funil de vendas
+    created_at = db.Column(db.DateTime, nullable=False)
+    created_by = db.Column(db.Integer)
+    updated_at = db.Column(db.DateTime, nullable=False)
+
+
+class V2LeadEvent(db.Model):
+    """Registro do lead (nada é sobrescrito): criação, cada mudança de etapa nos dois funis, reuniões, resultados,
+    troca de responsável e anotações. user_id vazio = feito pelo sistema."""
+
+    __tablename__ = "v2_lead_event"
+
+    id = db.Column(db.Integer, primary_key=True)
+    lead_id = db.Column(db.Integer, db.ForeignKey("v2_lead.id"), nullable=False, index=True)
+    at = db.Column(db.DateTime, nullable=False, index=True)
+    user_id = db.Column(db.Integer)
+    kind = db.Column(db.String(20), nullable=False)  # criado | etapa | reuniao | resultado | responsavel | nota
+    funnel = db.Column(db.String(10))  # sdr | vendas
+    from_stage = db.Column(db.String(20))
+    to_stage = db.Column(db.String(20))
+    text = db.Column(db.Text)
+
+
+class V2Meeting(db.Model):
+    """Cada agendamento fica registrado separado (reagendar cria outro): é daqui que saem agendadas, realizadas
+    e no-show."""
+
+    __tablename__ = "v2_meeting"
+
+    id = db.Column(db.Integer, primary_key=True)
+    lead_id = db.Column(db.Integer, db.ForeignKey("v2_lead.id"), nullable=False, index=True)
+    sdr_id = db.Column(db.Integer, index=True)
+    closer_id = db.Column(db.Integer, nullable=False, index=True)
+    starts_at = db.Column(db.DateTime, nullable=False, index=True)
+    mode = db.Column(db.String(12), nullable=False, default="online")  # online | presencial
+    link = db.Column(db.String(500))
+    rescheduled = db.Column(db.Boolean, nullable=False, default=False)  # o lead já tinha tido reunião antes
+    status = db.Column(db.String(20), nullable=False, default="agendada", index=True)
+    note = db.Column(db.Text)  # observação de quem registrou o resultado
+    created_at = db.Column(db.DateTime, nullable=False, index=True)
+    created_by = db.Column(db.Integer)
+    result_at = db.Column(db.DateTime)
+    result_by = db.Column(db.Integer)

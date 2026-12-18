@@ -72,12 +72,14 @@ cai.
 ## 5. Navegação (decidida na reunião)
 
 Menu vertical à esquerda dividido em seções; o nome da seção é o divisor e os botões das telas ficam embaixo
-dela (desde a 2.0.0-alfa.5). O admin master muda seções, ordem e telas em *Configurações → Menu* (`app/v2/menu.py`,
-guardado em `v2_document`); Configurações fica sempre no rodapé do menu.
+dela (desde a 2.0.0-alfa.5); cada seção recolhe e abre. O admin master muda seções, ordem e telas em
+*Configurações → Menu* (`app/v2/menu.py`, guardado em `v2_document`); Configurações fica sempre no rodapé do menu.
 
-| Seção (padrão) | Telas |
+| Seção (padrão, desde a 2.0.0-alfa.6) | Telas |
 |---|---|
-| Comercial | Painel · CRM · Fila · Bases · Ligações · Metas · Funil · Envios · Resumo do mês |
+| CRM | Painel do CRM · Leads · Funil de prospecção · Funil de vendas · Reuniões |
+| Prospecção ativa | Fila · Bases (com Envios dentro) · Ligações |
+| Dados do Pipedrive | Painel do mês · Quadro de negócios · Funil do Pipedrive · Metas de reuniões · Resumo do mês |
 | COF (em andamento) | Painel do COF |
 | Comissões (em andamento) | Painel de comissões |
 | Gestão à Vista | Painel · Simulador de funil · Metas do time |
@@ -85,10 +87,12 @@ guardado em `v2_document`); Configurações fica sempre no rodapé do menu.
 | Onboarding | Painel |
 | Ongoing | Painel |
 
-- **CRM** (o BestPipe; o nome do sistema é BestPipe): duas partes. O *CRM próprio* é onde o time vai atuar,
-  alimentado pelas bases nutridas no sistema; a *Conferência Pipedrive* mostra os dados que ainda chegam do
-  Pipedrive enquanto ele estiver ativo, para não perder nada.
-- **Funil** (antes "Pipeline"): a Lei da Substituição com os dados do Pipedrive.
+- **CRM** (o nome do sistema é BestPipe): o CRM próprio, onde o time atua (`app/v2/crm.py`, tabelas `v2_lead`,
+  `v2_lead_event` e `v2_meeting`). Leads vêm das bases do sistema ou são cadastrados à mão; funil de prospecção
+  (o ganho do SDR é a reunião agendada) e funil de vendas (closer); cada agendamento é uma linha e o resultado
+  (compareceu, no-show do lead ou do closer) sai dali; toda mudança vira um registro do lead.
+- **Dados do Pipedrive**: o que ainda chega do Pipedrive, para conferência enquanto ele estiver ativo. O funil
+  (antes "Pipeline") é a Lei da Substituição com esses dados.
 - **Andamento da 2.0** (Configurações): porcentagem pronta (também no topo das telas), backlog e log de versões.
 
 Onde a tela ainda não existe, ela mostra o que vai entrar e o que falta (template `v2/placeholder.html`).
@@ -101,6 +105,7 @@ Onde a tela ainda não existe, ela mostra o que vai entrar e o que falta (templa
 | V0 · Telas nativas | 18/12/2026 | 2.0.0-alfa.2 | Comercial espelhando o sistema atual (painel, prospecção, base, quadro do Pipedrive), Onboarding/Ongoing com o funil do Pipedrive quando existir, simulador e metas nativos ✅ |
 | V0 · No ar para o time | 18/12/2026 | 2.0.0-alfa.3 | Login cai na 2.x; telas do sistema atual no Comercial e em Configurações; perfis de acesso por seção ✅ |
 | V0 · Tudo na 2.x | 18/12/2026 | 2.0.0-alfa.4 | Endereços do 1.x abrem a 2.x (com chave para religar), perfil de cada pessoa do time ✅ |
+| V0 · CRM próprio | 18/12/2026 | 2.0.0-alfa.5 / .6 | Menu em seções, andamento da 2.0; leads, funil de prospecção, funil de vendas, reuniões com no-show e registro de cada movimento; seção Dados do Pipedrive ✅ |
 | 1 · Sistemas acoplados | ~08/01 | 2.0.0-alfa.3 / .4 | Comissões e Guia de copy dentro da 2.x (assim que chegarem os arquivos); COF e Gestão de base com as primeiras telas |
 | 2 · BestPipe de verdade | ~15/01 | 2.0.0-beta.1 | Leads, eventos e atividades no banco (tabelas `v2_`), permissões no servidor, fluxo T1 → T2 → WhatsApp → 2 dias → perdido, contador de capacidade diária (500 leads/SDR/semana, ~200 ligações/dia) |
 | 3 · Abrir para o time | 31/01 | 2.0.0 | Perfis novos (Lead, SDR, Closer, Implantador, Consultor), acesso temporário dado pelo master, teste com o time; sistema atual continua acessível em paralelo |
@@ -152,6 +157,9 @@ Do BestPipe (`docs/bestpipe/prompt-de-construcao.md`, §10 e §11):
   própria pedem tabela `v2_`.
 - Telas são nativas (Jinja + `public/static/v2-*.js`); não hospede páginas prontas. O protótipo do BestPipe
   (`app/v2/prototipos/bestpipe/`) fica só como referência visual.
+- CRM próprio: regras em `app/v2/crm.py` (o que pode mover para onde, agendamento, resultado da reunião,
+  métricas), telas em `app/v2/crm_views.py` e `templates/v2/crm_*.html`; tudo o que muda num lead passa por
+  `_log` (registro). Testes em `tests/test_v2_crm.py`.
 - Tela do sistema atual nova na 2.x: blueprint em `shell.register` (`app/__init__.py`) com o endereço em
   `shell.PREFIXES`, e a seção em `secoes.SECTIONS`/`BLUEPRINT_SECTION`.
 - Testes em `tests/test_v2.py`: perfis de acesso, telas do sistema atual na moldura nova, páginas com dados do sistema

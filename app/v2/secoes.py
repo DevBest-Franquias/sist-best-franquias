@@ -13,15 +13,21 @@ from flask_login import current_user
 
 # Seções de cada bloco, na ordem das abas. endpoint/args: para onde a aba leva.
 SECTIONS = {
+    "crm": [
+        ("crm", "CRM: painel e leads", "v2.crm_painel", {}),
+        ("funil_sdr", "Funil de prospecção", "v2.crm_sdr", {}),
+        ("funil_vendas", "Funil de vendas", "v2.crm_vendas", {}),
+        ("reunioes", "Reuniões", "v2.crm_reunioes", {}),
+    ],
     "comercial": [
         ("painel", "Painel", "v2.block_tab", {"block": "comercial", "tab": "painel"}),
         ("fila", "Fila", "v2_fila.index", {}),
         ("bases", "Bases", "v2_main.dashboard", {}),
         ("ligacoes", "Ligações", "v2_calls.index", {}),
         ("metas", "Metas", "v2_goals.index", {}),
-        ("pipeline", "Funil", "v2_pipeline.index", {}),
+        ("pipeline", "Funil do Pipedrive", "v2_pipeline.index", {}),
         ("envios", "Envios", "v2_main.activity_uploads", {}),
-        ("bestpipe", "CRM", "v2.block_tab", {"block": "comercial", "tab": "bestpipe"}),
+        ("bestpipe", "Quadro do Pipedrive", "v2.block_tab", {"block": "comercial", "tab": "bestpipe"}),
         ("prospeccao", "Resumo do mês", "v2.block_tab", {"block": "comercial", "tab": "prospeccao"}),
         ("cof", "COF", "v2.block_tab", {"block": "comercial", "tab": "cof"}),
         ("comissoes", "Comissões", "v2.block_tab", {"block": "comercial", "tab": "comissoes"}),
@@ -54,8 +60,10 @@ PROFILES = {
     "admin": ("Administrador", "Tudo, inclusive usuários, integração e configurações.", ALL),
     "gestor": ("Gestor (sub-admin)", "Todos os painéis e telas do comercial e da gestão; sem usuários, "
                "integração nem configurações.", [k for k in ALL if k not in CONFIG]),
-    "sdr": ("SDR", "Só as próprias metas e ligações (como no sistema atual).", ["metas", "ligacoes"]),
-    "closer": ("Closer", "Só as próprias metas e ligações (como no sistema atual).", ["metas", "ligacoes"]),
+    "sdr": ("SDR", "As próprias metas e ligações (como no sistema atual) e, no CRM, o funil de prospecção e as "
+            "reuniões dos próprios leads.", ["metas", "ligacoes", "funil_sdr", "reunioes"]),
+    "closer": ("Closer", "As próprias metas e ligações (como no sistema atual) e, no CRM, o funil de vendas e as "
+               "reuniões dos próprios leads.", ["metas", "ligacoes", "funil_vendas", "reunioes"]),
     "usuario": ("Usuário", "As telas de trabalho do comercial (fila, bases, ligações, metas, funil e envios) "
                 "e os alertas.", ["fila", "bases", "ligacoes", "metas", "pipeline", "envios", "alertas"]),
     "personalizado": ("Personalizado", "Marque seção por seção.", []),
@@ -65,6 +73,9 @@ PROFILES = {
 BLUEPRINT_SECTION = {"v2_fila": "fila", "v2_calls": "ligacoes", "v2_goals": "metas", "v2_pipeline": "pipeline",
                      "v2_users": "usuarios", "v2_integration_admin": "integracao", "v2_alerts": "alertas"}
 ENVIOS_ENDPOINTS = {"activity_uploads", "upload_activity", "activity_upload_delete", "template_download"}
+# Telas do CRM próprio -> seção
+CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_import": "crm", "crm_sdr": "funil_sdr",
+                 "crm_vendas": "funil_vendas", "crm_reunioes": "reunioes"}
 # Endpoints que qualquer pessoa logada usa, de qualquer seção (sino de notificações)
 OPEN_ENDPOINTS = {"v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy"}
 
@@ -102,6 +113,8 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             return "andamento"
         if name.startswith("menu_"):
             return "menu"
+        if name.startswith("crm_"):
+            return CRM_ENDPOINTS.get(name)  # ficha e ações do lead: a tela confere quem vê o lead (crm_views.py)
     return None
 
 
@@ -159,17 +172,18 @@ def can(section: str | None) -> bool:
     return section is None or section in allowed()
 
 
-LANDING = ["painel", "fila", "metas"]
+LANDING = ["crm", "painel", "fila", "metas"]
 
 
 def first_url() -> str | None:
     """Primeira tela que a pessoa pode abrir (entrada da nova versão e para onde vai quem cai numa seção sem
-    acesso): o painel comercial; sem ele, a fila; sem ela, as metas (SDR e closer); senão a primeira aba."""
+    acesso): o painel do CRM; sem ele, o painel comercial; sem ele, a fila; sem ela, as metas (SDR e closer);
+    senão a primeira aba."""
     where = {key: (endpoint, args) for items in SECTIONS.values() for key, _l, endpoint, args in items}
     for key in LANDING:
         if key in allowed():
             return url_for(where[key][0], **where[key][1])
-    for block in ("comercial", "configuracoes"):
+    for block in ("crm", "comercial", "configuracoes"):
         for key, _label, endpoint, args in SECTIONS[block]:
             if key in allowed():
                 return url_for(endpoint, **args)
@@ -200,7 +214,8 @@ def current_section() -> tuple[str | None, str | None]:
 
 def section_groups(keys: list[str]) -> list[tuple[str, list[tuple[str, str]]]]:
     """Seções agrupadas por bloco, para as caixas do perfil personalizado."""
-    groups = [("Comercial", [(k, LABELS[k]) for k, *_ in SECTIONS["comercial"] if k in keys])]
+    groups = [("CRM", [(k, LABELS[k]) for k, *_ in SECTIONS["crm"] if k in keys])]
+    groups.append(("Comercial e dados do Pipedrive", [(k, LABELS[k]) for k, *_ in SECTIONS["comercial"] if k in keys]))
     groups.append(("Outros blocos", [(k, LABELS[k]) for k in WHOLE_BLOCKS if k in keys]))
     groups.append(("Configurações", [(k, LABELS[k]) for k, *_ in SECTIONS["configuracoes"] if k in keys]))
     return [g for g in groups if g[1]]

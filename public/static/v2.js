@@ -1,4 +1,4 @@
-// Nova versão: menu lateral recolhível (no celular, gaveta que abre pelo botão do topo) e o traço da aba ativa.
+// Nova versão: menu lateral recolhível, seções que recolhem (no celular, gaveta que abre pelo botão do topo) e o traço da aba ativa.
 (function () {
   var root = document.documentElement;
 
@@ -17,8 +17,33 @@
       if (mini) root.dataset.side = "mini"; else delete root.dataset.side;
       try { localStorage.setItem("v2-side", mini ? "mini" : "open"); } catch (e) {}
       label();
+      sections(); // recolhido mostra todos os ícones; aberto volta às seções que a pessoa tinha fechado
     });
   }
+
+  // seções do menu que recolhem e abrem (a escolha fica salva no navegador)
+  var SEC_KEY = "v2-secoes-fechadas";
+  var secs = document.querySelectorAll(".v2-nav details[data-sec]");
+  var restoring = false;
+  var closedList = function () {
+    try { var v = JSON.parse(localStorage.getItem(SEC_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  };
+  var sections = function () {
+    restoring = true;
+    var mini = root.dataset.side === "mini", closed = closedList();
+    secs.forEach(function (d) { d.open = mini || d.classList.contains("is-active") || closed.indexOf(d.dataset.sec) < 0; });
+    setTimeout(function () { restoring = false; }, 0);
+  };
+  secs.forEach(function (d) {
+    var head = d.querySelector("summary");
+    if (head) head.addEventListener("click", function (e) { if (root.dataset.side === "mini") e.preventDefault(); });
+    d.addEventListener("toggle", function () {
+      if (restoring || root.dataset.side === "mini") return;
+      var closed = closedList().filter(function (id) { return id !== d.dataset.sec; });
+      if (!d.open) closed.push(d.dataset.sec);
+      try { localStorage.setItem(SEC_KEY, JSON.stringify(closed)); } catch (e) {}
+    });
+  });
 
   // celular: gaveta do menu
   var openBtn = document.querySelector("[data-menu-open]");

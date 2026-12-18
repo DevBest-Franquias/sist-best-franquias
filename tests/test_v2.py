@@ -56,8 +56,8 @@ def test_v0_profiles_limit_sections(app, client, user_client):
     add_user(app, "closer", pd_role="closer")
     anonymous = app.test_client().get("/v2/")
     assert anonymous.status_code == 302 and "/login" in anonymous.headers["Location"]
-    # administrador: entra pelo painel comercial e vê as configurações
-    assert client.get("/v2/").headers["Location"].endswith("/v2/comercial/painel")
+    # administrador: entra pelo painel do CRM e vê as configurações
+    assert client.get("/v2/").headers["Location"].endswith("/v2/crm/")
     page = client.get("/v2/comercial/painel").get_data(as_text=True)
     assert "Administrador" in page and "Configurações" in page and "/v2/comercial/fila" in page
     # usuário comum: fila, bases, ligações, metas, pipeline, envios e alertas; nada de painel, gestão ou usuários
@@ -134,7 +134,7 @@ def test_access_profiles_saved_per_person(app, client, user_client):
     assert "Gestor (sub-admin)" in page and "Personalizado" in page
     # gestor: todos os painéis, sem configurações
     client.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "gestor"})
-    assert user_client.get("/v2/").headers["Location"].endswith("/v2/comercial/painel")
+    assert user_client.get("/v2/").headers["Location"].endswith("/v2/crm/")
     assert user_client.get("/v2/gestao/simulador").status_code == 200
     assert user_client.get("/v2/configuracoes/usuarios").status_code == 302
     assert user_client.get("/v2/configuracoes/acessos").status_code == 302
@@ -247,7 +247,7 @@ def test_team_profiles_migration(app):
             login_user(db.session.get(User, logins["mikael"]))
             assert sdr_owner_id() == 11  # SDR: só os próprios
     leina = login(app, "leina@best.com")
-    assert leina.get("/v2/").headers["Location"].endswith("/v2/comercial/painel")
+    assert leina.get("/v2/").headers["Location"].endswith("/v2/crm/")
     assert leina.get("/v2/gestao/simulador").status_code == 200
     assert leina.get("/v2/configuracoes/usuarios").status_code == 302
 
@@ -401,20 +401,16 @@ def test_native_screens_mirror_legacy_data(app):
     month = master.get("/v2/comercial/prospeccao?mes=2020-01")
     assert month.status_code == 200 and "Janeiro de 2020" in month.get_data(as_text=True)
 
-    # CRM: abre no próprio (alimentado pelas bases do sistema: 4 contatos, 1 já tocado)
-    own = master.get("/v2/comercial/bestpipe").get_data(as_text=True)
-    assert "É aqui que o time vai atuar" in own and "Base Varejo" in own and "Padaria Parada" not in own
-    lanes = own.split('class="v2-board"')[1]
-    assert "3 de 4 contatos" in lanes and "1 de 4 contatos" in lanes
-    # conferência com o Pipedrive (sem escolha: o funil de pré-vendas)
-    board = master.get("/v2/comercial/bestpipe?parte=pipedrive").get_data(as_text=True)
+    # quadro de negócios do Pipedrive, na seção Dados do Pipedrive (sem escolha: o funil de pré-vendas)
+    board = master.get("/v2/comercial/bestpipe").get_data(as_text=True)
+    assert "Quadro de negócios" in board and "Dados do Pipedrive" in board
     assert "Lead novo" in board and "Reunião agendada" in board and "Padaria Parada" in board
     assert "https://app.pipedrive.com/deal/101" in board and "v2-deal is-stale" in board
     assert "Franquia Proposta" not in board
-    assert "funil=2&amp;parte=pipedrive" in board  # trocar de funil continua na conferência
-    closer = master.get("/v2/comercial/bestpipe?parte=pipedrive&funil=2").get_data(as_text=True)
+    assert "funil=2" in board
+    closer = master.get("/v2/comercial/bestpipe?funil=2").get_data(as_text=True)
     assert "Franquia Proposta" in closer and "Ganho" not in closer.split('class="v2-board"')[1]
-    assert master.get("/v2/comercial/bestpipe?parte=pipedrive&funil=999").status_code == 200  # funil que não existe
+    assert master.get("/v2/comercial/bestpipe?funil=999").status_code == 200  # funil que não existe
 
     onboarding = master.get("/v2/onboarding/").get_data(as_text=True)  # funil com "onboarding" no nome
     assert "Cliente Implantando" in onboarding and "Início do onboarding" in onboarding
@@ -693,13 +689,25 @@ def test_version_tags_skip_workflow_refusal(tmp_path):
 
 
 def test_sidebar_sections_configured_by_master(app, client, user_client):
-    """Menu em seções (Comercial, COF, Comissões…) com os botões embaixo; só o admin master muda (Configurações →
-    Menu), e cada pessoa continua vendo só as telas do perfil dela."""
+    """Menu em seções (CRM, Prospecção ativa, Dados do Pipedrive, COF, Comissões…) com os botões embaixo; cada
+    seção recolhe; só o admin master muda (Configurações → Menu), e cada pessoa continua vendo só as telas do perfil
+    dela. Envios sai do menu (mora dentro de Bases) e o botão Subir atividade sai do topo."""
     page = client.get("/v2/comercial/metas").get_data(as_text=True)
-    assert 'id="v2-sec-comercial"' in page and 'id="v2-sec-cof"' in page and 'id="v2-sec-comissoes"' in page
-    assert "Em andamento" in page.split('id="v2-sec-cof"')[1][:400]
+    for sec in ("crm", "comercial", "pipedrive", "cof", "comissoes"):
+        assert f'data-sec="{sec}"' in page
+    assert "Em andamento" in page.split('data-sec="cof"')[1][:400]
     nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
-    assert ">Funil<" in nav and ">CRM<" in nav and ">Pipeline<" not in nav and ">BestPipe<" not in nav
+    assert "<summary" in nav and "v2-sec-chevron" in nav  # seções recolhíveis
+    assert ">Funil do Pipedrive<" in nav and ">Funil de prospecção<" in nav and ">Funil de vendas<" in nav
+    assert ">Dados do Pipedrive<" in nav and ">Leads<" in nav and ">Reuniões<" in nav
+    assert ">Envios<" not in nav and ">Pipeline<" not in nav and ">BestPipe<" not in nav
+    pipedrive = nav.split('data-sec="pipedrive"')[1].split("</details>")[0]
+    assert ">Metas de reuniões<" in pipedrive and ">Quadro de negócios<" in pipedrive and ">Fila<" not in pipedrive
+    assert "Subir atividade" not in page.split('class="v2-top"')[1].split("</header>")[0]
+    assert 'data-side-toggle' in page and "v2-brand" in page
+    # Envios abre por Bases (botão na tela), com o botão Bases do menu aceso
+    bases = client.get("/v2/comercial/bases/").get_data(as_text=True)
+    assert "/v2/comercial/bases/envios" in bases or "Envios" in bases.split('class="hero"')[1][:3000]
     # administrador comum vê o menu, mas não muda
     assert "Só o admin master muda o menu" in client.get("/v2/configuracoes/menu").get_data(as_text=True)
     assert client.post("/v2/configuracoes/menu", data={"secao": ["comercial"]}).status_code in (302, 403)
@@ -715,9 +723,9 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert client.post("/v2/configuracoes/menu", data=form).status_code == 302
     page = client.get("/v2/comercial/metas").get_data(as_text=True)
     nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
-    assert ">Vendas<" in nav and ">Contratos<" in nav and 'id="v2-sec-cof"' not in nav
-    assert nav.index(">Metas<") < nav.index(">Fila<")  # ordem escolhida
-    assert ">Funil<" not in nav and ">Painel do COF<" not in nav  # oculta e seção apagada
+    assert ">Vendas<" in nav and ">Contratos<" in nav and 'data-sec="cof"' not in nav
+    assert nav.index(">Metas de reuniões<") < nav.index(">Fila<")  # ordem escolhida
+    assert ">Funil do Pipedrive<" not in nav and ">Painel do COF<" not in nav  # oculta e seção apagada
     assert ">Gestão à Vista<" in nav  # seção que não veio no formulário continua (tela não some do menu sozinha)
     assert client.get("/v2/comercial/pipeline").status_code == 200  # fora do menu, mas abre pelo endereço
     # o perfil de acesso segue valendo: o usuário comum não vê Contratos (comissões fora do perfil dele)
@@ -725,7 +733,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert ">Contratos<" not in other and ">Fila<" in other
     # voltar ao padrão
     client.post("/v2/configuracoes/menu/padrao")
-    assert 'id="v2-sec-cof"' in client.get("/v2/comercial/metas").get_data(as_text=True)
+    assert 'data-sec="cof"' in client.get("/v2/comercial/metas").get_data(as_text=True)
 
 
 def test_progress_backlog_and_log(app, client, user_client):

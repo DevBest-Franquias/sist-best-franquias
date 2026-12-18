@@ -9,6 +9,30 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.6] — 18/12/2026 · CRM próprio: leads, funis e reuniões
+- CRM próprio, onde o time passa a atuar, em seção própria no menu:
+  - **Leads**: a base de leads do CRM. Os contatos das bases do sistema entram em Lead novo (uma vez só, sem mudar
+    a base) e também dá para cadastrar à mão (nome, telefone, e-mail, inbound ou outbound, origem, SDR).
+  - **Funil de prospecção** (SDR): Lead novo › Tentativa de contato › Retorno de contato › Reagendar › Reunião
+    agendada | Perdido. O ganho do SDR é a reunião agendada (data, hora, closer, online com link ou presencial).
+  - **Funil de vendas** (closer): Reunião agendada › COF enviada › Apto para CFE › Alinhamentos finais ›
+    Assinatura › Ganho | Perda. O lead entra quando a reunião é agendada e o closer só avança depois de registrar
+    que o potencial franqueado compareceu.
+  - **Reuniões**: cada agendamento fica registrado separado. Depois do horário, o closer registra Compareceu,
+    No-show do potencial franqueado ou No-show do closer (no-show volta o lead para Reagendar). Agendadas,
+    reagendadas, realizadas, no-show e comparecimento por mês, por SDR e por closer.
+  - **Painel do CRM** com os dois funis e os números do mês; na ficha do lead, os registros de tudo (mudança de
+    etapa nos dois funis, reuniões, resultados, dados, responsáveis e anotações, com quem fez e quando) e o tempo
+    em cada etapa (líder e admin).
+  - SDR e closer veem só os próprios leads; líder e admin veem todos e trocam os responsáveis. Primeiro desenho
+    dos funis: o desenho final vem com o time.
+- Seção **Dados do Pipedrive** com tudo o que vem dele, para conferência: painel do mês, quadro de negócios, funil
+  do Pipedrive, metas de reuniões e resumo do mês. Fila, Bases e Ligações ficam em *Prospecção ativa*.
+- Envios saiu do menu e mora dentro de Bases, junto com *Nova base ou importar* e *Subir atividade*.
+- Topo: sai o botão *Subir atividade* e a barra do andamento da 2.0 ficou maior.
+- Menu: as seções recolhem e abrem (a escolha fica salva no navegador) e o botão de recolher o menu virou uma alça
+  na borda, sem ocupar espaço. O menu volta ao padrão novo nesta versão (migração 4).
+
 ## [2.0.0-alfa.5] — 18/12/2026 · Menu em seções, CRM e andamento da 2.0
 - Menu lateral em seções: o nome de cada seção (Comercial, COF, Comissões, Gestão à Vista, Marketing, Onboarding,
   Ongoing) divide o menu, e os botões das telas ficam embaixo dela. COF e Comissões ganharam seção própria, com o
