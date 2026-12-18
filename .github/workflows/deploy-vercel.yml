@@ -102,8 +102,11 @@ jobs:
         run: |
           # número do build no rodapé (fora do repositório a Vercel não informa o commit)
           echo "$GITHUB_SHA" > app/build.txt
-          # o build local da CLI não aplica o .vercelignore
-          rm -rf tests docs instance
+          # O build local da CLI não aplica o .vercelignore, mas o envio aplica: uma pasta listada lá que
+          # ficasse aqui entraria na função e faltaria na Vercel (ENOENT). Apaga as pastas que ele lista.
+          for pasta in $(grep -E '^[.A-Za-z0-9_-]+/$' .vercelignore); do
+            case "$pasta" in ./|../) ;; *) rm -rf -- "$pasta" ;; esac
+          done
       - name: Build
         run: vercel build --prod --token "$VERCEL_TOKEN"
       - name: Publicar

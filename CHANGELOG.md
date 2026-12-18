@@ -41,6 +41,8 @@ Commit: `9f9aab805827de809ac0b4e13d742d5a1e97b577`
 ## [1.0.2] — 18/12/2026 · Marcas de versão automáticas
 - Depois de cada deploy, o workflow cria no Git a marca (tag) de cada versão nova do CHANGELOG, sem passo manual.
 - Tela de versões mostra o commit das versões marcadas antes dessa automação.
+- Deploy: o build já deixa de fora as pastas listadas no `.vercelignore` (antes elas entravam na função e o envio,
+  que aplica o `.vercelignore`, não as mandava, e a Vercel parava com ENOENT).
 
 ## [1.0.1] — 18/12/2026 · Deploy pelo GitHub Actions
 Commit: `3d37f6fa82ab6c7d037e00682c26127b5e42bfee`
