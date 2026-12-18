@@ -44,15 +44,21 @@ que existe hoje é desligado ou apagado durante a construção.
 
 | Sistema | Situação | Onde está na nova versão |
 |---|---|---|
-| **Prospecção ativa** (Base Prospect atual) | No ar, dados reais | *Comercial → Prospecção ativa* (atalhos para Metas, Ligações, Pipeline, Bases, Integração) e *Comercial → Painel* (números reais do mês) |
-| **BestPipe** (CRM próprio) | Protótipo clicável hospedado | *Comercial → BestPipe* (dados de teste no navegador de quem abre) |
+| **Prospecção ativa** (Base Prospect atual) | No ar, dados reais | *Comercial → Prospecção ativa* (tela nativa: metas e conformidade por SDR, funil do mês e ligações, com navegação por mês), *Comercial → Gestão de base* (bases, contatos trabalhados e canais) e *Comercial → Painel* (resumo do mês) |
+| **BestPipe** (CRM próprio) | Espelho do Pipedrive + protótipo de referência | *Comercial → BestPipe*: quadro nativo com os negócios abertos de cada funil do Pipedrive (lidos do espelho do sistema atual); o protótipo clicável fica como referência do que vem |
 | **Gestão de comissões** (provisionamento) | Aguardando os arquivos | *Comercial → Comissões* (tela reservada) |
 | **Guia de copy e contratos** | Aguardando os arquivos | *Marketing → Guia de copy e contratos* (tela reservada) |
 
-Também em destaque: **Gestão de rendimento**, com o *Simulador de funil comercial* e as *Metas do time*
-(tela "Metas" do simulador), em *Gestão à Vista*. As metas do simulador ficam salvas no banco do sistema
-(tabela `v2_document`), então todos os administradores veem os mesmos números. Os valores do funil ficam
-no navegador de cada um, como no original.
+Também em destaque: **Gestão de rendimento**, com o *Simulador de funil comercial* e as *Metas do time*,
+em *Gestão à Vista*, ambos telas nativas desde a 2.0.0-alfa.2 (V0). O simulador já abre com as taxas reais do
+time (últimos 90 dias) ao lado de cada campo e guarda o cenário de cada pessoa no banco. As metas do time ficam
+na tabela `v2_document` (espaço `simulador`, coleções `metas` e `equipes`), então todos os administradores veem
+os mesmos números; o cenário de cada um fica na coleção `cenarios`.
+
+**Espelho do sistema atual:** a 2.x lê os dados do sistema atual no mesmo banco, ao vivo e só para leitura
+(`app/v2/espelho.py`). O que entra no sistema atual (ligações, metas, bases, negócios do Pipedrive) aparece na
+2.x na hora, sem cópia nem sincronização. Se uma leitura falhar, a tela da 2.x mostra o que conseguiu e não
+cai.
 
 ## 5. Navegação (decidida na reunião)
 
@@ -73,7 +79,8 @@ Onde a tela ainda não existe, a aba mostra o que vai entrar e o que falta (temp
 | Fase | Até | Versão | Entrega |
 |---|---|---|---|
 | 0 · Fundação | 18/12/2026 | 2.0.0-alfa.1 | Área nova com os 5 blocos, BestPipe e simulador hospedados, admin master, versionamento ✅ |
-| 1 · Sistemas acoplados | ~08/01 | 2.0.0-alfa.2 / .3 | Comissões e Guia de copy dentro da 2.x (assim que chegarem os arquivos); COF e Gestão de base com as primeiras telas |
+| V0 · Telas nativas | 18/12/2026 | 2.0.0-alfa.2 | Comercial espelhando o sistema atual (painel, prospecção, base, quadro do Pipedrive), Onboarding/Ongoing com o funil do Pipedrive quando existir, simulador e metas nativos ✅ |
+| 1 · Sistemas acoplados | ~08/01 | 2.0.0-alfa.3 / .4 | Comissões e Guia de copy dentro da 2.x (assim que chegarem os arquivos); COF e Gestão de base com as primeiras telas |
 | 2 · BestPipe de verdade | ~15/01 | 2.0.0-beta.1 | Leads, eventos e atividades no banco (tabelas `v2_`), permissões no servidor, fluxo T1 → T2 → WhatsApp → 2 dias → perdido, contador de capacidade diária (500 leads/SDR/semana, ~200 ligações/dia) |
 | 3 · Abrir para o time | 31/01 | 2.0.0 | Perfis novos (Lead, SDR, Closer, Implantador, Consultor), acesso temporário dado pelo master, teste com o time; sistema atual continua acessível em paralelo |
 
@@ -116,8 +123,12 @@ Do BestPipe (`docs/bestpipe/prompt-de-construcao.md`, §10 e §11):
   (tokens do design system, modo diurno e noturno).
 - Aba nova: acrescente em `BLOCKS` (`app/v2/__init__.py`) e crie `templates/v2/<bloco>_<aba>.html`.
 - Tabela nova: modelo com prefixo `v2_` em `app/v2/models.py` + migração numerada nova em `migrations.py`.
-- Página trazida de fora (HTML pronto): em `app/v2/prototipos/<nome>/`, servida atrás do login, sem
-  dependências de terceiros que leiam dados; se ela salvar dados, use a API `/v2/api/docs/<espaço>` (ver
-  `v2-db.js` do simulador) e declare o espaço em `DOC_SPACES`.
-- Testes em `tests/test_v2.py`: acesso (admin sim; SDR, closer, comum não), páginas, API e "a 2.x não
-  grava nas tabelas do sistema atual".
+- Dados da aba: escreva uma função em `VIEWS` (`app/v2/__init__.py`) que devolve o contexto da tela.
+- Ler o sistema atual: só por `app/v2/espelho.py`, sempre dentro de `safe()` (se falhar, desfaz a sessão e
+  devolve um valor vazio, para a tela não cair). Nada de gravar nas tabelas do sistema atual.
+- Dados próprios pequenos (metas, cenários): `v2_document` por `app/v2/metas.py`; dados com estrutura
+  própria pedem tabela `v2_`.
+- Telas são nativas (Jinja + `public/static/v2-*.js`); não hospede páginas prontas. O protótipo do BestPipe
+  (`app/v2/prototipos/bestpipe/`) fica só como referência visual.
+- Testes em `tests/test_v2.py`: acesso (admin sim; SDR, closer, comum não), páginas com dados do sistema
+  atual, tela que não cai quando a leitura falha e "a 2.x não grava nas tabelas do sistema atual".

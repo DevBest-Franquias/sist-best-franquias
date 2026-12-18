@@ -204,8 +204,12 @@ dados atuais nem nos que chegam do Pipedrive**. Plano completo: [`docs/revamp-v2
   Tornar-me o primeiro admin master*; depois, só um master promove outro administrador. Opcional: a
   variável `SUPERADMIN_EMAILS` (e-mails separados por vírgula) na Vercel. Pelo terminal:
   `flask --app wsgi set-master EMAIL_OU_USUARIO` (`--remove` tira).
-- **Em destaque:** *Gestão à Vista → Simulador de funil* e *Metas do time* (metas salvas no banco) e
-  *Comercial → BestPipe* (protótipo do CRM, dados de teste no navegador).
+- **Espelho do sistema atual:** as telas da 2.x leem os dados deste sistema no mesmo banco, ao vivo e só para
+  leitura (`app/v2/espelho.py`). *Comercial* mostra metas, conformidade, funil e ligações do mês, as bases e um
+  quadro com os negócios abertos de cada funil do Pipedrive; *Onboarding* e *Ongoing* mostram o funil do
+  Pipedrive com esse nome, quando existir. Nada é copiado nem alterado.
+- **Gestão de rendimento:** *Gestão à Vista → Simulador de funil* (abre com as taxas reais do time e guarda o
+  cenário de cada pessoa) e *Metas do time* (metas mensais do time e de cada colaborador, salvas no banco).
 - **Versões:** 1.x = sistema atual, 2.x = nova versão. Histórico em [`CHANGELOG.md`](CHANGELOG.md) e em
   */v2/versoes*; cada versão ganha uma marca no repositório (`v1.0.0`, `v2.0.0-alfa.1`…), criada sozinha pelo
   workflow de deploy no primeiro deploy que traz o número novo.
@@ -307,7 +311,8 @@ app/
   push.py          envio de leads das bases para o Pipedrive
   permissions.py   regras de permissão
   version.py       versões (1.x atual, 2.x nova) e leitura do CHANGELOG
-  v2/              nova versão (/v2): telas, API de documentos, migrações e prototipos/ (BestPipe, simulador)
+  v2/              nova versão (/v2): telas, espelho do sistema atual (espelho.py), metas e cenários
+                   (metas.py), migrações e prototipos/bestpipe (referência)
   templates/       HTML (Jinja)
   icons.py         ícones Lucide embutidos (SVG)
 public/static/      CSS, JS (histórico, tema, limite de upload) e brand/ (tokens, fonte, logos)

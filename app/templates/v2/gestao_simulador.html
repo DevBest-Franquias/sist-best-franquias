@@ -1,8 +1,153 @@
 {% extends "v2/layout.html" %}
 {% block title %}Simulador de funil{% endblock %}
+{% macro num_input(key, label, hint, unit='', step='1', mode='numeric') -%}
+<div class="sim-field">
+  <label for="sim-{{ key }}">{{ label }}<small>{{ hint }}</small></label>
+  <div class="sim-inp"><input id="sim-{{ key }}" data-field="{{ key }}" type="number" inputmode="{{ mode }}" min="0" step="{{ step }}">{% if unit %}<em>{{ unit }}</em>{% endif %}</div>
+</div>
+{%- endmacro %}
+{% macro rate_input(key, label, hint, who) -%}
+<div class="sim-ctl {{ 'is-last' if key == 'p-ctr' }}">
+  <div class="sim-ctl-text">
+    <label for="sim-{{ key }}">{{ label }} <span class="sim-who sim-who-{{ who|lower }}">{{ who }}</span></label>
+    <span class="sim-ctl-hint">{{ hint }}</span>
+    {% if key in real['values'] %}<span class="sim-real" title="{{ real.notes[key] }}">real do time: {{ '%g'|format(real['values'][key])|replace('.', ',') }}%</span>{% endif %}
+  </div>
+  <div class="sim-inp"><input id="sim-{{ key }}" data-field="{{ key }}" type="number" inputmode="decimal" min="0" max="100" step="0.5"><em>%</em></div>
+</div>
+{%- endmacro %}
 {% block content %}
 {% include "v2/_block_head.html" %}
-{% with embed_title="Simulador de funil comercial",
-        embed_note="Valores do funil ficam no seu navegador; as metas do time ficam salvas no sistema (todos os administradores veem as mesmas).",
-        embed_src=url_for('v2.simulator_page') %}{% include "v2/_embed.html" %}{% endwith %}
+
+<section class="sim-hero" aria-live="polite">
+  <div>
+    <span class="v2-hero-kicker">Prospecção ativa por ligação (base fria)</span>
+    <h2>Contratos assinados no mês</h2>
+    <p id="sim-formula-hero">SDRs × contatos por dia × dias úteis</p>
+  </div>
+  <strong id="sim-hero-ctr">–</strong>
+</section>
+
+<div class="sim-actions">
+  {% if real['values'] %}<button class="btn btn-primary" type="button" id="sim-use-real">{{ icon('refresh', 16) }}Usar os números reais do time</button>{% endif %}
+  <button class="btn" type="button" id="sim-copy">{{ icon('copy', 16) }}Copiar resumo</button>
+  <button class="btn btn-ghost" type="button" id="sim-reset">{{ icon('undo', 16) }}Restaurar exemplo</button>
+  <span class="muted" id="sim-msg" aria-live="polite"></span>
+</div>
+{% if real['values'] %}
+<details class="card card-soft sim-sources">
+  <summary>{{ icon('database', 16) }} De onde vêm os números reais</summary>
+  <ul class="v2-list">
+    {% for key, note in real.notes.items() %}<li><strong>{{ {'dias': 'Dias úteis', 'sdr': 'SDRs', 'cpd': 'Contatos por dia', 'p-atd': 'Atendimento', 'p-agd': 'Agendamento', 'p-rea': 'Comparecimento', 'p-ctr': 'Fechamento', 'clo': 'Closers'}[key] }}:</strong> {{ note }}</li>{% endfor %}
+  </ul>
+  <p class="hint">Lidos do sistema atual (Pipedrive). O botão só preenche os campos; dá para ajustar à vontade depois.</p>
+</details>
+{% endif %}
+
+<section class="sim-board" aria-label="Funil de conversão">
+  <div class="sim-days card">
+    <label for="sim-dias">Dias úteis no mês</label>
+    <div class="sim-inp"><input id="sim-dias" data-field="dias" type="number" inputmode="numeric" min="0" step="1"></div>
+    <p class="muted">Etapas de cada função: <span class="sim-who sim-who-sdr">SDR</span> prospecção e agendamento · <span class="sim-who sim-who-closer">Closer</span> reunião e fechamento</p>
+  </div>
+  <div class="sim-funnel" id="sim-funnel" aria-hidden="true"></div>
+  <div class="sim-ctls">
+    <div class="sim-ctl"><div class="sim-ctl-text"><label>Total de ligações no mês <span class="sim-who sim-who-sdr">SDR</span></label><span class="sim-ctl-hint" id="sim-formula">SDRs × contatos por dia × dias úteis</span></div></div>
+    {{ rate_input('p-atd', 'Ligações atendidas', '% sobre o total de ligações', 'SDR') }}
+    {{ rate_input('p-agd', 'Reuniões agendadas', '% sobre as ligações atendidas', 'SDR') }}
+    <div class="sim-hand">Passagem do SDR para o closer</div>
+    {{ rate_input('p-rea', 'Reuniões realizadas', '% sobre as reuniões agendadas', 'Closer') }}
+    {{ rate_input('p-ctr', 'Contratos assinados', '% sobre as reuniões realizadas', 'Closer') }}
+  </div>
+</section>
+<p class="hint">Todas as quantidades do funil são do time inteiro, por mês. O cenário fica salvo para você (cada administrador tem o seu).</p>
+
+<section class="sim-role" aria-labelledby="sim-h-sdr">
+  <h2 id="sim-h-sdr"><span class="sim-who sim-who-sdr">SDR</span> Produtividade e capacidade do SDR</h2>
+  <p class="muted">O SDR faz as ligações e agenda as reuniões. Ligações atendidas contam o tempo de conversa + registro; as não atendidas, o tempo de tentativa. Follow-up por WhatsApp e tempo ocioso saem das horas do dia.</p>
+  <div class="sim-cap">
+    <div class="sim-fields">
+      {{ num_input('sdr', 'Total de SDRs', 'pessoas no time') }}
+      {{ num_input('cpd', 'Contatos abordados por dia', 'ligações por SDR') }}
+      {{ num_input('jor', 'Jornada diária', 'horas por SDR', 'h', '0.5', 'decimal') }}
+      {{ num_input('tlig', 'Ligação + registro', 'minutos por ligação atendida', 'min', '0.5', 'decimal') }}
+      {{ num_input('ttent', 'Tentativa', 'minutos por ligação não atendida', 'min', '0.5', 'decimal') }}
+      {{ num_input('fu', 'Follow-up por WhatsApp', 'minutos por dia, por SDR', 'min', '5', 'decimal') }}
+      {{ num_input('ocio', 'Tempo ocioso', 'pausas e intervalos, por dia', 'min', '5', 'decimal') }}
+    </div>
+    <div class="card sim-res" aria-live="polite">
+      <div class="sim-verdict"><strong id="sim-c-uso">–</strong><span id="sim-c-tag">–</span><p id="sim-c-txt" class="muted"></p></div>
+      <div class="sim-day" id="sim-c-bar"></div>
+      <ul class="sim-leg">
+        <li><b class="sim-c1"></b>Atendidas + registro</li><li><b class="sim-c2"></b>Tentativas</li>
+        <li><b class="sim-c4"></b>Follow-up</li><li><b class="sim-c5"></b>Ocioso</li><li><b class="sim-free"></b>Livre</li>
+      </ul>
+      <div class="table-wrap">
+      <table class="table compact sim-per">
+        <thead><tr><th>Por SDR</th><th class="num">Meta atual</th><th class="num">Capacidade máxima</th></tr></thead>
+        <tbody>
+          <tr><td>Contatos por dia</td><td class="num" id="sim-a-cpd">–</td><td class="num" id="sim-c-max">–</td></tr>
+          <tr><td>Atendidas por dia</td><td class="num" id="sim-a-atd">–</td><td class="num" id="sim-m-atd">–</td></tr>
+          <tr><td>Ligações no mês</td><td class="num" id="sim-a-lig">–</td><td class="num" id="sim-c-lig">–</td></tr>
+          <tr><td>Atendidas no mês</td><td class="num" id="sim-a-atdm">–</td><td class="num" id="sim-m-atdm">–</td></tr>
+          <tr><td>Reuniões agendadas no mês</td><td class="num" id="sim-a-agd">–</td><td class="num" id="sim-m-agd">–</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <button class="btn btn-sm" type="button" id="sim-apply">Usar a capacidade máxima no funil</button>
+    </div>
+  </div>
+</section>
+
+<section class="sim-role" aria-labelledby="sim-h-clo">
+  <h2 id="sim-h-clo"><span class="sim-who sim-who-closer">Closer</span> Produtividade e capacidade do closer</h2>
+  <p class="muted">O closer recebe as reuniões agendadas pelos SDRs, divididas igualmente. Reuniões realizadas contam preparação + reunião + registro; no-shows contam o tempo perdido. Alinhamentos finais (follow-up de fechamento), WhatsApp e tempo ocioso saem das horas do dia.</p>
+  <div class="sim-cap">
+    <div class="sim-fields">
+      {{ num_input('clo', 'Total de closers', 'pessoas no time') }}
+      {{ num_input('jor2', 'Jornada diária', 'horas por closer', 'h', '0.5', 'decimal') }}
+      {{ num_input('treu', 'Reunião realizada', 'preparação + reunião + registro', 'min', '5', 'decimal') }}
+      {{ num_input('tns', 'No-show', 'minutos perdidos por reunião que não acontece', 'min', '5', 'decimal') }}
+      {{ num_input('aln', 'Alinhamentos finais', 'por dia, por closer', '', '1', 'decimal') }}
+      {{ num_input('tal', 'Duração do alinhamento', 'minutos por reunião', 'min', '5', 'decimal') }}
+      {{ num_input('fu2', 'Follow-up por WhatsApp', 'minutos por dia, por closer', 'min', '5', 'decimal') }}
+      {{ num_input('ocio2', 'Tempo ocioso', 'pausas e intervalos, por dia', 'min', '5', 'decimal') }}
+    </div>
+    <div class="card sim-res" aria-live="polite">
+      <div class="sim-verdict"><strong id="sim-k-uso">–</strong><span id="sim-k-tag">–</span><p id="sim-k-txt" class="muted"></p></div>
+      <div class="sim-day" id="sim-k-bar"></div>
+      <ul class="sim-leg">
+        <li><b class="sim-c1"></b>Realizadas</li><li><b class="sim-c2"></b>No-shows</li><li><b class="sim-c3"></b>Alinhamentos</li>
+        <li><b class="sim-c4"></b>Follow-up</li><li><b class="sim-c5"></b>Ocioso</li><li><b class="sim-free"></b>Livre</li>
+      </ul>
+      <div class="table-wrap">
+      <table class="table compact sim-per">
+        <thead><tr><th>Por closer</th><th class="num">Demanda atual</th><th class="num">Capacidade máxima</th></tr></thead>
+        <tbody>
+          <tr><td>Agendadas por dia</td><td class="num" id="sim-k-agd">–</td><td class="num" id="sim-km-agd">–</td></tr>
+          <tr><td>Realizadas por dia</td><td class="num" id="sim-k-rea">–</td><td class="num" id="sim-km-rea">–</td></tr>
+          <tr><td>Realizadas no mês</td><td class="num" id="sim-k-ream">–</td><td class="num" id="sim-km-ream">–</td></tr>
+          <tr><td>Alinhamentos por dia</td><td class="num" id="sim-k-aln">–</td><td class="num" id="sim-km-aln">–</td></tr>
+          <tr><td>Contratos no mês</td><td class="num" id="sim-k-ctr">–</td><td class="num" id="sim-km-ctr">–</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="sim-need">Closers necessários para a demanda atual: <strong id="sim-k-need">–</strong></p>
+    </div>
+  </div>
+</section>
+
+<section class="sim-sum" aria-label="Resumo">
+  <div class="card"><span class="muted">Conversão geral</span><strong id="sim-s-conv">–</strong><p class="muted">de ligações para contratos</p></div>
+  <div class="card"><span class="muted">Ligações por contrato</span><strong id="sim-s-lpc">–</strong><p class="muted">para fechar 1 contrato</p></div>
+  <div class="card"><span class="muted">Etapa com menor conversão</span><strong id="sim-s-gar">–</strong><p class="muted" id="sim-s-gar2">onde o funil mais perde</p></div>
+  <div class="card sim-goal">
+    <span>Meta reversa</span>
+    <div class="sim-goal-row"><label for="sim-meta">Quero fechar</label><div class="sim-inp"><input id="sim-meta" data-field="meta" type="number" inputmode="numeric" min="0" step="1"></div><span>contratos</span></div>
+    <p>Preciso de <b id="sim-s-meta">–</b> ligações no mês (<b id="sim-s-sdr">–</b> SDRs) e <b id="sim-s-meta2">–</b> reuniões realizadas (<b id="sim-s-clo">–</b> closers).</p>
+  </div>
+</section>
+
+<script type="application/json" id="sim-data">{{ {'defaults': defaults, 'scenario': scenario, 'real': real['values'], 'save': url_for('v2.save_scenario')}|tojson }}</script>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='v2-simulador.js') }}"></script>{% endblock %}

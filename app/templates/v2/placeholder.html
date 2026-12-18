@@ -7,8 +7,8 @@
   ('comercial', 'comissoes'): ('Aguardando material', 'Gestão de comissões (provisionamento)', 'Um dos 4 sistemas da unificação. Para trazer: o código ou o link do sistema, as planilhas que ele usa e quem acessa.'),
   ('marketing', 'painel'): ('Em construção', 'Marketing', 'Painel do marketing: origem dos leads (Instagram, anúncios, site, indicação…) e como cada canal converte no funil. Entra junto com o BestPipe, que registra o canal de origem de cada lead.'),
   ('marketing', 'copy'): ('Aguardando material', 'Guia de copy e contratos', 'Um dos 4 sistemas da unificação. Para trazer: o código ou o link do sistema e os modelos de copy e de contrato.'),
-  ('onboarding', 'painel'): ('Em construção', 'Onboarding', 'Funil do implantador, depois do contrato assinado no Funil Closer: Início do onboarding › Em implantação › Ganho | Perda (etapas provisórias). Já está no protótipo do BestPipe; as etapas definitivas ainda vão ser enviadas.'),
-  ('ongoing', 'painel'): ('Em construção', 'Ongoing', 'Funil do consultor estratégico, depois do onboarding: Início do Ongoing › Em acompanhamento | Perda (acompanhamento contínuo, sem Ganho). Já está no protótipo do BestPipe, com etapas provisórias.'),
+  ('onboarding', 'painel'): ('Em construção', 'Onboarding', 'Funil do implantador, depois do contrato assinado no Funil Closer: Início do onboarding › Em implantação › Ganho | Perda (etapas provisórias). Já está no protótipo do BestPipe; as etapas definitivas ainda vão ser enviadas. Quando existir no Pipedrive um funil com onboarding ou implantação no nome, o quadro dele aparece aqui sozinho.'),
+  ('ongoing', 'painel'): ('Em construção', 'Ongoing', 'Funil do consultor estratégico, depois do onboarding: Início do Ongoing › Em acompanhamento | Perda (acompanhamento contínuo, sem Ganho). Já está no protótipo do BestPipe, com etapas provisórias. Quando existir no Pipedrive um funil com ongoing ou acompanhamento no nome, o quadro dele aparece aqui sozinho.'),
 } %}
 {% include "v2/_block_head.html" %}
 {% set item = PLAN.get((block.key, tab), ('Em construção', tab_label, 'Esta seção ainda está sendo desenhada.')) %}

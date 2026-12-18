@@ -9,6 +9,23 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.2] — 18/12/2026 · V0 nativa da nova versão
+- As áreas da nova versão viraram telas do próprio sistema (nada mais hospedado), lendo os dados do sistema atual
+  ao vivo, no mesmo banco e só para leitura: o que entra na prospecção ativa aparece na 2.x na hora.
+- Comercial → Painel: reuniões realizadas × meta, conformidade, ligações do mês, bases e funis do Pipedrive.
+- Comercial → Prospecção ativa: meta e conformidade por SDR, funil do mês e dos últimos 90 dias, ligações do mês,
+  com navegação entre meses e atalhos para as telas do sistema atual.
+- Comercial → Gestão de base: bases com contatos, trabalhados e prioridade, por canal.
+- Comercial → BestPipe: quadro com os negócios abertos de cada funil do Pipedrive (parados destacados, ganhos e
+  perdidos dos últimos 30 dias); o protótipo clicável fica como referência.
+- Onboarding e Ongoing: mostram sozinhos o funil do Pipedrive com esse nome, quando existir.
+- Simulador de funil nativo: mesmas contas do original, taxas reais do time ao lado de cada campo, botão "Usar os
+  números reais" e cenário de cada pessoa salvo no banco.
+- Metas do time nativas: meta mensal do time e de cada colaborador, totais e diferenças na hora, realizado do
+  sistema atual ao lado; metas salvas na versão anterior continuam lá.
+- Se uma leitura do sistema atual falhar, a tela da 2.x mostra o resto e não cai. O sistema atual e os dados do
+  Pipedrive seguem intocados.
+
 ## [2.0.0-alfa.1] — 18/12/2026 · Começo da nova versão
 Commit: `9f9aab805827de809ac0b4e13d742d5a1e97b577`
 - Nova versão em /v2, só para administradores e admin master (SDR, closer e os outros perfis ainda não), convivendo com o sistema atual sem mexer nele nem nos dados que chegam do Pipedrive.

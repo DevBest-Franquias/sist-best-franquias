@@ -1,0 +1,8 @@
+{# Aviso de espelho: de onde vêm os números e quando o Pipedrive mandou a última mensagem #}
+{% set st = mirror.status if mirror else None %}
+<p class="v2-mirror {{ 'is-stale' if st and st.stale }}">
+  {{ icon('refresh', 14) }}
+  <span>Espelho do sistema atual ({{ legacy_version }}), ao vivo e só leitura.
+  {% if st and st.ago %}Última mensagem do Pipedrive: {{ st.ago }}.{% elif st %}O Pipedrive ainda não mandou mensagens.{% endif %}
+  {% if st and st.stale %}<strong>Confira a integração.</strong>{% endif %}</span>
+</p>

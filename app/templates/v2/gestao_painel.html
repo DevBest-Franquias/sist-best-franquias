@@ -1,13 +1,50 @@
 {% extends "v2/layout.html" %}
 {% block title %}Gestão à Vista{% endblock %}
+{% set LABELS = [('dias', 'Dias úteis no mês', ''), ('sdr', 'SDRs', ''), ('cpd', 'Contatos por dia, por SDR', ''),
+                 ('p-atd', 'Ligações atendidas', '%'), ('p-agd', 'Reuniões agendadas (das atendidas)', '%'),
+                 ('p-rea', 'Comparecimento (realizadas)', '%'), ('p-ctr', 'Contratos (das realizadas)', '%'),
+                 ('clo', 'Closers', '')] %}
 {% block content %}
 {% include "v2/_block_head.html" %}
+{% set p = panel %}
+{% if p %}
+<h2 class="section-title">Realizado em {{ month_label(p.month) }}</h2>
+<div class="stats">
+  <div class="stat stat-brand"><span>{{ p.done_total|num }}{% if p.goal_total %}<small> / {{ p.goal_total|num }}</small>{% endif %}</span>reuniões realizadas{% if p.goal_total %} · {{ p.progress_raw|pct }} da meta{% endif %}</div>
+  <div class="stat {{ 'stat-warn' if p.conformity_level in ('atencao', 'fora') }}"><span>{{ p.conformity|pct if p.conformity is not none else '—' }}</span>conformidade do time</div>
+  <div class="stat"><span>{{ p.month_scheduled_total|num }}</span>reuniões agendadas no mês</div>
+  <div class="stat"><span>{{ estimate|round|int|num if estimate is not none else '—' }}</span>contratos no mês no ritmo real (simulador)</div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head"><h3>{{ icon('gauge', 18) }} Planejado × real</h3><a class="btn btn-sm" href="{{ url_for('v2.block_tab', block='gestao', tab='simulador') }}">{{ icon('calculator', 14) }}Abrir o simulador</a></div>
+  <p class="muted">O seu cenário salvo no simulador comparado com o que o sistema atual mede{% if real.start %} ({{ real.start|br_date }} a {{ real.end|br_date }} para as taxas){% endif %}.</p>
+  <div class="table-wrap">
+  <table class="table compact v2-mini">
+    <thead><tr><th>Indicador</th><th class="num">Planejado</th><th class="num">Real</th><th>De onde vem o real</th></tr></thead>
+    <tbody>
+      {% for key, label, unit in LABELS %}
+      {% set plan = scenario.get(key) %}{% set fact = real['values'].get(key) %}
+      <tr>
+        <td class="strong">{{ label }}</td>
+        <td class="num">{{ goal_num(plan) ~ unit if plan is not none else '—' }}</td>
+        <td class="num {{ 'text-danger' if plan is not none and fact is not none and unit and fact < plan }}">{{ goal_num(fact) ~ unit if fact is not none else '—' }}</td>
+        <td class="muted">{{ real.notes.get(key, 'sem dados suficientes ainda') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if not scenario %}<p class="hint">Você ainda não salvou um cenário: abra o simulador e ajuste os números (eles ficam salvos sozinhos).</p>{% endif %}
+</div>
+
 <a class="v2-hero" href="{{ url_for('v2.block_tab', block='gestao', tab='simulador') }}">
   <div class="v2-hero-icon">{{ icon('calculator', 30) }}</div>
   <div class="v2-hero-text">
     <span class="v2-hero-kicker">Gestão de rendimento</span>
     <strong>Simulador de funil comercial</strong>
-    <span>Do volume de ligações aos contratos do mês, etapa por etapa. Mostra quanto da jornada de cada SDR e closer já está ocupado, a capacidade máxima e quantos profissionais uma meta pede.</span>
+    <span>Do volume de ligações aos contratos do mês, etapa por etapa: quanto da jornada de cada SDR e closer está ocupado, a capacidade máxima e quantas pessoas uma meta pede. Um clique preenche com as taxas reais do time.</span>
   </div>
   <span class="btn btn-light">Abrir simulador {{ icon('chevron-right', 16) }}</span>
 </a>
@@ -16,13 +53,9 @@
     <span class="v2-feature-icon">{{ icon('target', 22) }}</span><strong>Metas do time</strong>
     <span class="muted">Metas por mês do time e de cada colaborador, com a diferença entre a soma das pessoas e a meta do time.</span>
   </a>
-  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial') }}">
-    <span class="v2-feature-icon">{{ icon('activity', 22) }}</span><strong>Realizado do mês</strong>
-    <span class="muted">Reuniões realizadas, conformidade e ligações, com os dados reais (painel do Comercial).</span>
+  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial', tab='prospeccao') }}">
+    <span class="v2-feature-icon">{{ icon('activity', 22) }}</span><strong>Prospecção ativa</strong>
+    <span class="muted">Metas, conformidade, funil e ligações do mês por SDR, com os dados reais.</span>
   </a>
-</div>
-<div class="card card-soft">
-  <h3>Próximo passo da gestão de rendimento</h3>
-  <p class="muted">Hoje o simulador usa números digitados. O próximo passo é preencher sozinho as taxas reais (atendimento, agendamento, comparecimento e fechamento) e o número de SDRs e closers a partir do que o sistema já mede, para comparar o planejado com o realizado.</p>
 </div>
 {% endblock %}

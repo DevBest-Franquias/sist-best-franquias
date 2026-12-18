@@ -1,11 +1,26 @@
-"""Nova versão (v2): só administradores e admin master, convive com o sistema atual, páginas hospedadas
-e versionamento."""
+"""Nova versão (v2): só administradores e admin master, convive com o sistema atual, telas nativas que espelham
+os dados dele, metas do time, simulador e versionamento."""
 
 import json
 import pathlib
+from datetime import datetime, timedelta
 
 from app import version
-from app.models import PipedriveUser, User, db
+from app.models import (
+    Activity,
+    ActivityUpload,
+    Base,
+    Contact,
+    PipedriveActivity,
+    PipedriveDeal,
+    PipedrivePipeline,
+    PipedriveStage,
+    PipedriveUser,
+    SalesGoal,
+    User,
+    db,
+    utcnow,
+)
 from app.v2.migrations import MIGRATIONS, run_migrations
 from app.v2.models import V2Document, V2SchemaMigration
 
@@ -38,7 +53,8 @@ def test_only_admins_see_new_version(app, client, user_client):
     add_user(app, "sdr", pd_role="sdr")
     add_user(app, "closer", pd_role="closer")
     assert app.test_client().get("/v2/").status_code == 302  # sem login: vai para a entrada
-    paths = ["/v2/", "/v2/comercial/", "/v2/prototipos/bestpipe/", "/v2/api/docs/simulador/metas"]
+    paths = ["/v2/", "/v2/comercial/", "/v2/comercial/bestpipe", "/v2/gestao/simulador", "/v2/gestao/metas",
+             "/v2/prototipos/bestpipe/"]
     for path in paths:
         assert user_client.get(path).status_code == 404, path  # para o usuário comum a nova versão nem existe
     sdr, closer = login(app, "sdr"), login(app, "closer")
@@ -127,7 +143,8 @@ def test_pages(app, client):
     assert master.get("/v2/blocoerrado/").status_code == 404
 
 
-def test_hosted_prototypes(app):
+def test_bestpipe_prototype_reference(app):
+    """O protótipo do BestPipe continua como referência de design, atrás do login de administrador."""
     make_master(app)
     master = login(app, "admin")
     bestpipe = master.get("/v2/prototipos/bestpipe/")
@@ -135,37 +152,181 @@ def test_hosted_prototypes(app):
     assert "private" in bestpipe.headers["Cache-Control"]
     assert master.get("/v2/prototipos/bestpipe/assets/logo-best-branco.png").status_code == 200
     assert master.get("/v2/prototipos/bestpipe/../../__init__.py").status_code == 404
-    simulator = master.get("/v2/prototipos/simulador/").get_data(as_text=True)
-    assert "window.__V2_DB" in simulator and "v2-db.js" in simulator
-    assert "self.claude?.hot" not in simulator and "frame-runtime" not in simulator
-    assert master.get("/v2/prototipos/simulador/logo.png").status_code == 200
-    assert master.get("/v2/prototipos/simulador/v2-db.js").status_code == 200
-    # quem não é administrador não alcança os arquivos
     assert login(app, "comum").get("/v2/prototipos/bestpipe/").status_code == 404
+    # o simulador deixou de ser hospedado: virou tela nativa
+    assert master.get("/v2/prototipos/simulador/").status_code == 404
+    assert master.get("/v2/api/docs/simulador/metas").status_code == 404
+    page = master.get("/v2/gestao/simulador").get_data(as_text=True)
+    assert "<iframe" not in page and 'id="sim-data"' in page and "v2-simulador.js" in page
 
 
-def test_shared_documents_api(app):
+def seed_mirror(app):
+    """Um pouco de tudo do sistema atual: funis e negócios do Pipedrive, ligações, meta do mês e uma base."""
+    from app.goals import today_br
+
+    with app.app_context():
+        today = today_br()
+        now = utcnow()
+        db.session.add_all([PipedrivePipeline(id=1, name="Pré-vendas"), PipedrivePipeline(id=2, name="Vendas franquia"),
+                            PipedrivePipeline(id=3, name="Onboarding")])
+        for stage_id, pipeline_id, name, order in [(1, 1, "Lead novo", 1), (2, 1, "Conectado", 2),
+                                                   (3, 1, "Reunião agendada", 3), (20, 2, "Proposta enviada", 1),
+                                                   (30, 3, "Início do onboarding", 1)]:
+            db.session.add(PipedriveStage(id=stage_id, pipeline_id=pipeline_id, name=name, order_nr=order))
+        db.session.add_all([PipedriveUser(id=7, name="Ana SDR"), PipedriveUser(id=9, name="Carla Closer", role="closer")])
+        db.session.add(SalesGoal(owner_id=7, month=today.replace(day=1), meetings=10))
+        db.session.add_all([
+            PipedriveDeal(id=101, title="Padaria Parada", pipeline_id=1, stage_id=1, owner_id=7, status="open",
+                          add_time=now - timedelta(days=40), stage_change_time=now - timedelta(days=30)),
+            PipedriveDeal(id=102, title="Mercado Novo", pipeline_id=1, stage_id=3, owner_id=7, status="open",
+                          add_time=now - timedelta(days=1), stage_change_time=now - timedelta(hours=2), value=1500),
+            PipedriveDeal(id=201, title="Franquia Proposta", pipeline_id=2, stage_id=20, owner_id=9, status="open",
+                          add_time=now - timedelta(days=3)),
+            PipedriveDeal(id=202, title="Ganho", pipeline_id=2, stage_id=20, owner_id=9, status="won",
+                          won_time=now - timedelta(days=5)),
+            PipedriveDeal(id=203, title="Perdido", pipeline_id=2, stage_id=20, owner_id=9, status="lost",
+                          lost_time=now - timedelta(days=3)),
+            PipedriveDeal(id=301, title="Cliente Implantando", pipeline_id=3, stage_id=30, owner_id=9, status="open",
+                          add_time=now - timedelta(days=2)),
+        ])
+        # 4 ligações hoje (mês) e 4 anteontem (taxa dos 90 dias até ontem), 1 atendida em cada dia
+        for index, day in enumerate([today, today - timedelta(days=2)]):
+            for i in range(4):
+                db.session.add(PipedriveActivity(
+                    id=5000 + index * 10 + i, subject="Ligação", type="call", owner_id=7, done=True, channel="ligacao",
+                    result="atendida" if i == 0 else "nao_atendida", duration_seconds=120 if i == 0 else None,
+                    occurred_at=datetime.combine(day, datetime.min.time()) + timedelta(hours=13, minutes=i)))
+        base = Base(name="Base Varejo", priority="A", is_focus=True)
+        db.session.add(base)
+        db.session.flush()
+        db.session.add_all([Contact(base_id=base.id, full_name=f"Pessoa {i}", first_name="Pessoa",
+                                    phone=f"2199999000{i}") for i in range(4)])
+        upload = ActivityUpload(channel="ligacao", filename="a.xlsx", file_hash="x" * 64)
+        db.session.add(upload)
+        db.session.flush()
+        db.session.add(Activity(upload_id=upload.id, channel="ligacao", phone="21999990000", contact_date=today))
+        db.session.commit()
+
+
+def test_native_screens_mirror_legacy_data(app):
+    """As telas da 2.0 são nativas e mostram, ao vivo, o que está no sistema atual."""
+    seed_mirror(app)
     make_master(app)
     master = login(app, "admin")
-    api = "/v2/api/docs/simulador"
-    put = lambda path, body: master.put(api + path, data=json.dumps(body), content_type="application/json")
-    assert put("/metas/2027-sdr-time", {"ano": 2027, "equipe": "sdr", "tipo": "time", "m": [20] * 12}).status_code == 200
-    assert put("/metas/c1", {"ano": 2027, "equipe": "sdr", "tipo": "colab", "nome": "Ana", "m": [10] * 12}).status_code == 200
-    assert put("/metas/c2", {"ano": 2026, "equipe": "sdr", "tipo": "colab", "nome": "Velho", "m": []}).status_code == 200
-    rows = master.get(api + "/metas?ano=2027").get_json()["docs"]
-    assert sorted(r["id"] for r in rows) == ["2027-sdr-time", "c1"]
-    assert put("/metas/c1", {"ano": 2027, "nome": "Ana Souza"}).status_code == 200  # sobrescreve
-    assert [r["data"]["nome"] for r in master.get(api + "/metas?ano=2027").get_json()["docs"] if r["id"] == "c1"] == ["Ana Souza"]
-    assert master.delete(api + "/metas/c1").status_code == 200
-    assert len(master.get(api + "/metas?ano=2027").get_json()["docs"]) == 1
-    assert put("/equipes/sdr", {"indicador": "reuniões realizadas"}).status_code == 200
-    assert put("/outra/x", {}).status_code == 404  # coleção que o simulador não usa
-    assert put("/metas/inválido id", {}).status_code in (400, 404)
-    assert master.put(api + "/metas/x", data="[1,2]", content_type="application/json").status_code == 400
-    assert put("/metas/grande", {"x": "a" * 30_000}).status_code == 413
+    painel = master.get("/v2/comercial/").get_data(as_text=True)
+    assert "Ana SDR" in painel and "Pré-vendas" in painel and "Vendas franquia" in painel and "Espelho do sistema atual" in painel
+    prospect = master.get("/v2/comercial/prospeccao").get_data(as_text=True)
+    assert "Ana SDR" in prospect and "Ligações do mês" in prospect and "Por SDR" in prospect
+    month = master.get("/v2/comercial/prospeccao?mes=2020-01")
+    assert month.status_code == 200 and "Janeiro de 2020" in month.get_data(as_text=True)
+
+    board = master.get("/v2/comercial/bestpipe").get_data(as_text=True)  # sem escolha: o funil de pré-vendas
+    assert "Lead novo" in board and "Reunião agendada" in board and "Padaria Parada" in board
+    assert "https://app.pipedrive.com/deal/101" in board and "v2-deal is-stale" in board
+    assert "Franquia Proposta" not in board
+    closer = master.get("/v2/comercial/bestpipe?funil=2").get_data(as_text=True)
+    assert "Franquia Proposta" in closer and "Ganho" not in closer.split('class="v2-board"')[1]
+    assert master.get("/v2/comercial/bestpipe?funil=999").status_code == 200  # funil que não existe: aviso, sem erro
+
+    onboarding = master.get("/v2/onboarding/").get_data(as_text=True)  # funil com "onboarding" no nome
+    assert "Cliente Implantando" in onboarding and "Início do onboarding" in onboarding
+    assert "Em construção" in master.get("/v2/ongoing/").get_data(as_text=True)  # sem funil de ongoing ainda
+
+    bases = master.get("/v2/comercial/base").get_data(as_text=True)
+    assert "Base Varejo" in bases and "25%" in bases  # 1 de 4 contatos trabalhado
+
+    with app.test_request_context():
+        from app.v2 import espelho
+
+        real = espelho.real_rates()["values"]
+        assert real["p-atd"] == 25.0 and real["sdr"] == 1 and real["cpd"] == 4
+        assert real["p-ctr"] == 50.0 and real["clo"] == 1  # 1 ganho e 1 perdido no funil do closer
+    simulator = master.get("/v2/gestao/simulador").get_data(as_text=True)
+    assert "real do time: 25%" in simulator and "Usar os números reais do time" in simulator
+
+
+def test_native_screens_survive_legacy_errors(app, monkeypatch):
+    """Se uma conta do sistema atual falhar, a tela da 2.0 mostra um aviso em vez de cair."""
+    import app.goals as goals
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("falha simulada")
+
+    monkeypatch.setattr(goals, "build_panel", broken)
+    make_master(app)
+    master = login(app, "admin")
+    for path in ["/v2/comercial/", "/v2/comercial/prospeccao", "/v2/gestao/", "/v2/gestao/simulador",
+                 "/v2/gestao/metas", "/v2/comercial/base", "/v2/comercial/bestpipe"]:
+        assert master.get(path).status_code == 200, path
+
+
+def test_team_goals(app):
+    """Metas do time: meta mensal do time e de cada colaborador, no formato que o simulador hospedado já usava."""
+    make_master(app)
+    master = login(app, "admin")
+    with app.app_context():  # dado salvo pela versão hospedada (2.0.0-alfa.1) continua aparecendo
+        db.session.add(V2Document(space="simulador", collection="metas", doc_id="antigo",
+                                  data=json.dumps({"ano": 2027, "equipe": "closer", "tipo": "colab", "nome": "Bruno",
+                                                   "ordem": 1, "m": [3] * 12})))
+        db.session.commit()
+    page = master.get("/v2/gestao/metas?ano=2027").get_data(as_text=True)
+    assert "Time SDR" in page and "Time closer" in page and "Bruno" in page and 'value="3"' in page
+
+    assert master.post("/v2/gestao/metas/colaborador", data={"ano": 2027, "equipe": "sdr", "nome": "  Ana   Souza "}).status_code == 302
+    assert master.post("/v2/gestao/metas/colaborador", data={"ano": 2027, "equipe": "sdr", "nome": " "}).status_code == 302
     with app.app_context():
-        doc = V2Document.query.filter_by(doc_id="2027-sdr-time").one()
-        assert doc.updated_by == User.query.filter_by(username="admin").one().id
+        people = [d for d in V2Document.query.filter_by(collection="metas") if d.as_dict().get("nome") == "Ana Souza"]
+        assert len(people) == 1
+        ana = people[0].doc_id
+    form = {"ano": 2027, "equipe": "sdr", "indicador": "reuniões agendadas", "m:2027-sdr-time:0": "20",
+            f"m:{ana}:0": "12,5", f"m:{ana}:1": "1.000", "m:antigo:0": "99"}  # linha de outro time: ignorada
+    response = master.post("/v2/gestao/metas/salvar", data=form, follow_redirects=True)
+    page = response.get_data(as_text=True)
+    assert "salvas" in page and 'value="12,5"' in page and 'value="1.000"' in page and "-7,5" in page
+    assert 'value="reuniões agendadas"' in page
+    with app.app_context():
+        team = V2Document.query.filter_by(doc_id="2027-sdr-time").one().as_dict()
+        assert team["m"][0] == 20 and team["tipo"] == "time" and team["equipe"] == "sdr"
+        assert V2Document.query.filter_by(doc_id="antigo").one().as_dict()["m"][0] == 3
+        assert V2Document.query.filter_by(collection="equipes", doc_id="sdr").one().as_dict() == {"indicador": "reuniões agendadas"}
+        assert V2Document.query.filter_by(doc_id="2027-sdr-time").one().updated_by == User.query.filter_by(username="admin").one().id
+
+    wrong = master.post("/v2/gestao/metas/salvar", data={**form, f"m:{ana}:0": "abc", "m:2027-sdr-time:0": "30"},
+                        follow_redirects=True)
+    assert "não são números" in wrong.get_data(as_text=True)
+    with app.app_context():  # nada salvo quando algum valor é inválido
+        assert V2Document.query.filter_by(doc_id="2027-sdr-time").one().as_dict()["m"][0] == 20
+    assert master.post("/v2/gestao/metas/salvar", data={"ano": 2027, "equipe": "sdr", "m:x:12": "1"}).status_code == 400
+    assert master.post("/v2/gestao/metas/salvar", data={"ano": 2027, "equipe": "outro"}).status_code == 400
+    assert master.post("/v2/gestao/metas/salvar", data={"ano": 1, "equipe": "sdr"}).status_code == 400
+
+    assert master.post("/v2/gestao/metas/remover", data={"ano": 2027, "id": "2027-sdr-time"}).status_code == 404
+    assert master.post("/v2/gestao/metas/remover", data={"ano": 2027, "id": ana, "equipe": "sdr"}).status_code == 302
+    page = master.get("/v2/gestao/metas?ano=2027").get_data(as_text=True)
+    assert "Ana Souza removido" in page and 'aria-label="Ana Souza, Jan"' not in page
+    assert "Nenhum colaborador em 2026" in master.get("/v2/gestao/metas?ano=2026").get_data(as_text=True)
+    assert master.get("/v2/gestao/metas?ano=99999").status_code == 404
+
+
+def test_simulator_scenario_saved_per_person(app):
+    make_master(app)
+    master = login(app, "admin")
+    other_id = add_user(app, "outro", admin=True)
+    body = {"sdr": 5, "p-atd": 33.5, "cpd": "50", "meta": -1, "jor": True, "x": 1, "dias": 22}
+    saved = master.post("/v2/gestao/simulador/cenario", json=body).get_json()
+    assert saved["scenario"] == {"sdr": 5.0, "p-atd": 33.5, "dias": 22.0}  # só números conhecidos e válidos
+    page = master.get("/v2/gestao/simulador").get_data(as_text=True)
+    data = json.loads(page.split('id="sim-data">')[1].split("</script>")[0])
+    assert data["scenario"] == {"sdr": 5.0, "p-atd": 33.5, "dias": 22.0} and data["defaults"]["sdr"] == 3
+    other = login(app, "outro").get("/v2/gestao/simulador").get_data(as_text=True)
+    assert json.loads(other.split('id="sim-data">')[1].split("</script>")[0])["scenario"] == {}
+    painel = master.get("/v2/gestao/").get_data(as_text=True)
+    assert "Planejado × real" in painel and "33,5%" in painel
+    assert master.post("/v2/gestao/simulador/cenario", data="x", content_type="text/plain").status_code == 400
+    assert master.post("/v2/gestao/simulador/cenario", json={"a": "b" * 5000}).status_code == 413
+    with app.app_context():
+        assert V2Document.query.filter_by(collection="cenarios").count() == 1
+        assert other_id
 
 
 def test_versioning(app):
@@ -252,14 +413,20 @@ def test_build_number_from_deploy_file(tmp_path, monkeypatch):
 
 
 def test_legacy_untouched_by_v2(app, client):
-    """A nova versão só lê: abrir as telas dela não grava nada nas tabelas do sistema atual."""
+    """A nova versão só lê: abrir as telas dela e salvar metas e cenários não grava nada nas tabelas do sistema
+    atual (o que é dela vai para as tabelas v2_)."""
     make_master(app)
     master = login(app, "admin")
+    seed_mirror(app)
     with app.app_context():
         before = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
                   for t in db.metadata.sorted_tables if not t.name.startswith("v2_")}
-    for path in ["/v2/", "/v2/comercial/", "/v2/comercial/prospeccao", "/v2/gestao/", "/v2/versoes"]:
-        master.get(path)
+    for path in ["/v2/", "/v2/comercial/", "/v2/comercial/prospeccao", "/v2/comercial/base", "/v2/comercial/bestpipe",
+                 "/v2/comercial/bestpipe?funil=2", "/v2/onboarding/", "/v2/gestao/", "/v2/gestao/simulador",
+                 "/v2/gestao/metas", "/v2/versoes"]:
+        assert master.get(path).status_code == 200, path
+    master.post("/v2/gestao/simulador/cenario", json={"sdr": 4})
+    master.post("/v2/gestao/metas/colaborador", data={"ano": 2027, "equipe": "sdr", "nome": "Ana"})
     with app.app_context():
         after = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
                  for t in db.metadata.sorted_tables if not t.name.startswith("v2_")}

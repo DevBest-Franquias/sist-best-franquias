@@ -3,34 +3,30 @@
 Convive com o sistema atual sem mexer nele:
 - só administradores e admin master entram; SDR, closer e os outros perfis ainda não (para eles as rotas
   respondem 404, como se não existissem);
-- lê os dados do sistema atual (metas, ligações, Pipedrive) sem alterar nada;
-- o que é dela fica em tabelas "v2_" (ver models.py e migrations.py).
+- as telas são nativas e espelham, ao vivo e só para leitura, os dados do sistema atual (metas, ligações,
+  funil do Pipedrive e bases): ver espelho.py;
+- o que é dela (metas do time, cenários do simulador) fica em tabelas "v2_" (ver models.py e migrations.py).
 
 Organização (reunião de 18/12/2026): menu vertical com 5 blocos e, dentro de cada bloco, um painel
 inicial e abas no topo.
 """
 
-import json
 import os
-import re
+from datetime import date
 
-from flask import Blueprint, Response, abort, jsonify, redirect, render_template, request, send_from_directory, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_from_directory, url_for
 from flask_login import current_user, login_required
-from flask_wtf.csrf import generate_csrf
 
-from ..models import db
 from ..permissions import v2_required
 from .. import version
+from . import espelho, metas
 from . import models  # noqa: F401 (registra as tabelas v2_ no banco)
-from .models import V2Document
 
 bp = Blueprint("v2", __name__, url_prefix="/v2")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROTOTYPES = os.path.join(HERE, "prototipos")
-BRAND = os.path.join(os.path.dirname(HERE), os.pardir, "public", "static", "brand")
 
-# status: "no-ar" (funcionando), "prototipo" (hospedado para teste), "em-breve" (aguardando material)
 BLOCKS = [
     {"key": "comercial", "label": "Comercial", "icon": "briefcase",
      "summary": "Prospecção ativa, BestPipe, COF, gestão de base e comissões.",
@@ -53,26 +49,23 @@ BLOCKS = [
 MENU_ORDER = ["marketing", "comercial", "onboarding", "ongoing", "gestao"]
 BLOCK = {b["key"]: b for b in BLOCKS}
 
-# Os 4 sistemas que entram aqui (reunião de 18/12/2026) e a gestão de rendimento
+# status: "no-ar" (tela nativa com dados reais), "espelho" (nativa, só leitura do Pipedrive),
+# "em-breve" (aguardando material)
 SYSTEMS = [
     {"name": "Prospecção ativa (Base Prospect)", "block": "comercial", "tab": "prospeccao", "status": "no-ar",
-     "note": "O sistema atual. Continua funcionando igual, recebendo os dados do Pipedrive; a nova versão só lê."},
-    {"name": "BestPipe (CRM)", "block": "comercial", "tab": "bestpipe", "status": "prototipo",
-     "note": "Protótipo clicável hospedado aqui. Próximo passo: virar sistema de verdade, com banco e login."},
-    {"name": "Gestão de rendimento (simulador de funil)", "block": "gestao", "tab": "simulador", "status": "prototipo",
-     "note": "Simulador de funil e metas do time. As metas já ficam salvas no banco do sistema."},
+     "note": "Metas, conformidade, funil e ligações lidos ao vivo do sistema atual, que continua igual para o time."},
+    {"name": "Gestão de base", "block": "comercial", "tab": "base", "status": "no-ar",
+     "note": "Bases de contatos com o % trabalhado por canal e o tempo para abordar a base inteira."},
+    {"name": "BestPipe (CRM)", "block": "comercial", "tab": "bestpipe", "status": "espelho",
+     "note": "Quadro dos negócios do Pipedrive por etapa. O protótipo do CRM próprio segue como referência."},
+    {"name": "Gestão de rendimento (simulador de funil)", "block": "gestao", "tab": "simulador", "status": "no-ar",
+     "note": "Simulador com as taxas reais do time e metas mensais por time e colaborador, salvas no sistema."},
     {"name": "Gestão de comissões (provisionamento)", "block": "comercial", "tab": "comissoes", "status": "em-breve",
      "note": "Aguardando os arquivos do sistema para trazer."},
     {"name": "Guia de copy e contratos", "block": "marketing", "tab": "copy", "status": "em-breve",
      "note": "Aguardando os arquivos do sistema para trazer."},
 ]
-STATUS_LABEL = {"no-ar": "No ar", "prototipo": "Protótipo hospedado", "em-breve": "Aguardando material"}
-
-# Páginas trazidas de fora que salvavam dados por conta própria: onde cada uma pode gravar
-DOC_SPACES = {"simulador": {"metas", "equipes"}}
-DOC_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
-MAX_DOC_BYTES = 20_000
-MAX_DOCS_PER_SPACE = 2_000
+STATUS_LABEL = {"no-ar": "No ar", "espelho": "Espelho do Pipedrive", "em-breve": "Aguardando material"}
 
 
 @bp.before_request
@@ -85,13 +78,94 @@ def only_admins():
 @bp.context_processor
 def v2_context():
     return {"v2_blocks": [BLOCK[k] for k in MENU_ORDER], "app_version": version.NEXT,
-            "legacy_version": version.LEGACY, "build": version.build()}
+            "legacy_version": version.LEGACY, "build": version.build(), "month_label": espelho.month_label,
+            "goal_num": metas.format_number}
 
 
 @bp.route("/")
 def home():
     return render_template("v2/home.html", systems=SYSTEMS, status_label=STATUS_LABEL, blocks=BLOCKS,
                            block_by_key=BLOCK)
+
+
+# ------------------------------------------------------------------ telas de cada aba
+
+def _comercial_painel() -> dict:
+    panel = espelho.panel()
+    return {"panel": panel, "funnel": espelho.month_funnel(panel), "pipelines": espelho.pipelines_overview(),
+            "bases": espelho.bases_overview(), "mirror": espelho.mirror_status()}
+
+
+def _comercial_prospeccao() -> dict:
+    from ..goals import month_end, today_br
+
+    month = espelho.month_arg(request.args.get("mes"))
+    panel = espelho.panel(month)
+    today = today_br()
+    this_month = date(today.year, today.month, 1)
+    return {"panel": panel, "month": month, "prev_month": espelho.shift_month(month, -1),
+            "next_month": espelho.shift_month(month, 1) if month < this_month else None,
+            "funnel": espelho.month_funnel(panel),
+            "calls": espelho.calls(month, min(month_end(month), today)) if month <= this_month else None,
+            "mirror": espelho.mirror_status()}
+
+
+def _comercial_base() -> dict:
+    return {"data": espelho.bases()}
+
+
+def _board_context(pipeline_id: int | None) -> dict:
+    return {"board": espelho.board(pipeline_id), "options": espelho.pipelines()}
+
+
+def _comercial_bestpipe() -> dict:
+    chosen = request.args.get("funil", type=int) or espelho.default_pipeline_id()
+    return _board_context(chosen)
+
+
+def _gestao_painel() -> dict:
+    panel = espelho.panel()
+    real = espelho.real_rates(panel)
+    return {"panel": panel, "real": real, "estimate": espelho.contracts_estimate(real["values"]),
+            "scenario": metas.load_scenario(current_user.id)}
+
+
+def _gestao_simulador() -> dict:
+    return {"real": espelho.real_rates(), "scenario": metas.load_scenario(current_user.id),
+            "defaults": metas.SCENARIO_FIELDS}
+
+
+def _gestao_metas() -> dict:
+    from ..goals import today_br
+
+    today = today_br()
+    default = today.year + 1 if today.month >= 11 else today.year  # em novembro já se planeja o ano seguinte
+    year = request.args.get("ano", type=int) or default
+    if not 2000 <= year <= 2100:
+        abort(404)
+    panel = espelho.panel() if year == today.year else None
+    return {"year": year, "teams": metas.load(year), "months": metas.MONTHS, "hints": metas.INDICATOR_HINT,
+            "panel": panel}
+
+
+def _pipeline_painel(*words: str):
+    def build() -> dict:
+        pipeline = espelho.find_pipeline(*words)
+        return _board_context(pipeline.id) if pipeline else {}
+    return build
+
+
+VIEWS = {
+    ("comercial", "painel"): _comercial_painel,
+    ("comercial", "prospeccao"): _comercial_prospeccao,
+    ("comercial", "base"): _comercial_base,
+    ("comercial", "bestpipe"): _comercial_bestpipe,
+    ("gestao", "painel"): _gestao_painel,
+    ("gestao", "simulador"): _gestao_simulador,
+    ("gestao", "metas"): _gestao_metas,
+    ("onboarding", "painel"): _pipeline_painel("onboard", "implanta"),
+    ("ongoing", "painel"): _pipeline_painel("ongoing", "acompanhamento"),
+}
 
 
 @bp.route("/<block>/")
@@ -102,40 +176,102 @@ def block_tab(block, tab="painel"):
         abort(404)
     context = {"block": info, "tab": tab, "tab_label": dict(info["tabs"])[tab], "systems": SYSTEMS,
                "status_label": STATUS_LABEL}
-    if block == "comercial" and tab == "painel":
-        context["numbers"] = _comercial_numbers()
-    if block == "comercial" and tab == "prospeccao":
-        context["mirror"] = _mirror_numbers()
-    return render_template(f"v2/{block}_{tab}.html" if _has_template(block, tab) else "v2/placeholder.html",
-                           **context)
+    builder = VIEWS.get((block, tab))
+    if builder:
+        context.update(builder())
+    template = f"v2/{block}_{tab}.html"
+    if block in ("onboarding", "ongoing") and context.get("board"):
+        template = "v2/funil_painel.html"
+    elif not _has_template(block, tab):
+        template = "v2/placeholder.html"
+    return render_template(template, **context)
 
 
 def _has_template(block: str, tab: str) -> bool:
     return os.path.exists(os.path.join(os.path.dirname(HERE), "templates", "v2", f"{block}_{tab}.html"))
 
 
-def _comercial_numbers() -> dict:
-    """Números do mês, lidos do sistema atual (mesmas contas da tela Metas, sem alterar nada)."""
-    from ..goals import build_panel, today_br
+# ------------------------------------------------------------------ simulador e metas (gravam em v2_)
 
+@bp.route("/gestao/simulador/cenario", methods=["POST"])
+def save_scenario():
+    """Cenário do simulador de cada pessoa, salvo sozinho enquanto ela mexe."""
+    if len(request.get_data() or b"") > 4_000:
+        return jsonify(ok=False, error="grande demais"), 413
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        abort(400)
+    return jsonify(ok=True, scenario=metas.save_scenario(current_user.id, data))
+
+
+def _back_to_goals(year: int, team: str = ""):
+    anchor = f"#time-{team}" if team in metas.TEAMS else ""
+    return redirect(url_for("v2.block_tab", block="gestao", tab="metas", ano=year) + anchor)
+
+
+def _year_arg() -> int:
+    year = request.form.get("ano", type=int)
+    if not year or not 2000 <= year <= 2100:
+        abort(400)
+    return year
+
+
+@bp.route("/gestao/metas/salvar", methods=["POST"])
+def save_goals():
+    year = _year_arg()
+    team = request.form.get("equipe", "")
+    if team not in metas.TEAMS:
+        abort(400)
+    values: dict[str, list] = {}
+    wrong = 0
+    for key, raw in request.form.items():
+        if not key.startswith("m:"):
+            continue
+        parts = key.split(":")
+        if len(parts) != 3 or not metas.DOC_ID.match(parts[1]) or not parts[2].isdigit() or int(parts[2]) > 11:
+            abort(400)
+        try:
+            value = metas.parse_number(raw)
+        except ValueError:
+            wrong += 1
+            value = None
+        values.setdefault(parts[1], [None] * 12)[int(parts[2])] = value
+    if wrong:
+        flash(f"{wrong} valor(es) não são números válidos e nada foi salvo. Use, por exemplo, 12 ou 12,5.", "error")
+        return _back_to_goals(year, team)
+    changed = metas.save(year, team, request.form.get("indicador", ""), values, current_user.id)
+    label = metas.TEAMS[team]
+    flash(f"Metas do {label[0].lower() + label[1:]} em {year} salvas." if changed else "Nada mudou nas metas.",
+          "success")
+    return _back_to_goals(year, team)
+
+
+@bp.route("/gestao/metas/colaborador", methods=["POST"])
+def add_goal_person():
+    year = _year_arg()
+    team = request.form.get("equipe", "")
     try:
-        panel = build_panel(today_br())
-    except Exception:  # a nova versão nunca pode derrubar nem travar por causa do sistema atual
-        db.session.rollback()
-        return {}
-    return {"panel": panel, "today_calls": panel.today_calls_total,
-            "month_calls": sum(s.month_calls for s in panel.sdrs)}
+        metas.add_person(year, team, request.form.get("nome", ""), current_user.id)
+    except OverflowError:
+        flash(f"Limite de {metas.MAX_PEOPLE} colaboradores por time no ano.", "error")
+    except ValueError:
+        flash("Informe o nome do colaborador.", "error")
+    else:
+        flash("Colaborador adicionado. Preencha as metas e salve.", "success")
+    return _back_to_goals(year, team)
 
 
-def _mirror_numbers() -> dict:
-    """Prova de que o espelho do Pipedrive continua recebendo: última mensagem e volume guardado."""
-    from .. import pipedrive_status
-    from ..models import Activity, Base, PipedriveActivity, PipedriveDeal, PipedriveEvent
+@bp.route("/gestao/metas/remover", methods=["POST"])
+def remove_goal_person():
+    year = _year_arg()
+    name = metas.remove_person(request.form.get("id", ""))
+    if name is None:
+        abort(404)
+    flash(f"{name} removido das metas de {year}.", "success")
+    return _back_to_goals(year, request.form.get("equipe", ""))
 
-    return {"status": pipedrive_status(), "activities": PipedriveActivity.query.count(),
-            "deals": PipedriveDeal.query.count(), "events": PipedriveEvent.query.count(),
-            "bases": Base.query.count(), "touches": Activity.query.count()}
 
+# ------------------------------------------------------------------ versões e protótipo de referência
 
 @bp.route("/versoes")
 def versions():
@@ -148,91 +284,13 @@ def _applied_migrations() -> list:
     return V2SchemaMigration.query.order_by(V2SchemaMigration.version.desc()).all()
 
 
-# ------------------------------------------------------------ páginas hospedadas
-
 @bp.route("/prototipos/bestpipe/")
 @bp.route("/prototipos/bestpipe/<path:path>")
 def bestpipe_files(path="index.html"):
-    """Protótipo do BestPipe (HTML de teste, dados no próprio navegador), atrás do login de administrador."""
-    return _private_file(os.path.join(PROTOTYPES, "bestpipe"), path)
-
-
-@bp.route("/prototipos/simulador/")
-def simulator_page():
-    """Simulador de funil comercial, com as metas salvas no banco do sistema (v2-db.js)."""
-    with open(os.path.join(PROTOTYPES, "simulador", "index.html"), encoding="utf-8") as fh:
-        html = fh.read()
-    setup = ('<script>window.__V2_DB={api:%s,csrf:%s};</script>'
-             '<script src="v2-db.js"></script>') % (
-        json.dumps(url_for("v2.docs", space="simulador", collection="_")[:-2]), json.dumps(generate_csrf()))
-    html = html.replace("</head>", setup + "\n</head>", 1)
-    response = Response(html, mimetype="text/html")
-    response.headers["Cache-Control"] = "private, no-store"
-    return response
-
-
-@bp.route("/prototipos/simulador/<path:path>")
-def simulator_files(path):
-    if path == "logo.png":  # o simulador usa a logo branca da marca
-        return _private_file(os.path.normpath(BRAND), "logo-branco.png")
-    return _private_file(os.path.join(PROTOTYPES, "simulador"), path)
-
-
-def _private_file(folder: str, path: str):
-    response = send_from_directory(folder, path, max_age=0)
+    """Protótipo do BestPipe (referência de design do CRM próprio), atrás do login de administrador."""
+    response = send_from_directory(os.path.join(PROTOTYPES, "bestpipe"), path, max_age=0)
     response.headers["Cache-Control"] = "private, max-age=300"
     return response
-
-
-# ------------------------------------------------------------ dados compartilhados das páginas
-
-def _space(space: str, collection: str) -> None:
-    if collection not in DOC_SPACES.get(space, ()):
-        abort(404)
-
-
-@bp.route("/api/docs/<space>/<collection>", methods=["GET"])
-def docs(space, collection):
-    """Lista os documentos de uma coleção; filtros simples por igualdade (?ano=2027)."""
-    _space(space, collection)
-    filters = {k: v for k, v in request.args.items()}
-    rows = []
-    for doc in V2Document.query.filter_by(space=space, collection=collection).order_by(V2Document.id):
-        data = doc.as_dict()
-        if all(str(data.get(k)) == v for k, v in filters.items()):
-            rows.append({"id": doc.doc_id, "data": data})
-    return jsonify(docs=rows)
-
-
-@bp.route("/api/docs/<space>/<collection>/<doc_id>", methods=["PUT", "DELETE"])
-def doc(space, collection, doc_id):
-    _space(space, collection)
-    if not DOC_ID.match(doc_id):
-        abort(400)
-    item = V2Document.query.filter_by(space=space, collection=collection, doc_id=doc_id).first()
-    if request.method == "DELETE":
-        if item:
-            db.session.delete(item)
-            db.session.commit()
-        return jsonify(ok=True)
-    raw = request.get_data(cache=False) or b""
-    if len(raw) > MAX_DOC_BYTES:
-        return jsonify(error="quota_exceeded"), 413
-    try:
-        data = json.loads(raw.decode("utf-8") or "{}")
-    except (ValueError, UnicodeDecodeError):
-        abort(400)
-    if not isinstance(data, dict):
-        abort(400)
-    if item is None:
-        if V2Document.query.filter_by(space=space).count() >= MAX_DOCS_PER_SPACE:
-            return jsonify(error="quota_exceeded"), 413
-        item = V2Document(space=space, collection=collection, doc_id=doc_id)
-        db.session.add(item)
-    item.data = json.dumps(data, ensure_ascii=False)
-    item.updated_by = current_user.id
-    db.session.commit()
-    return jsonify(ok=True)
 
 
 @bp.route("/sair")

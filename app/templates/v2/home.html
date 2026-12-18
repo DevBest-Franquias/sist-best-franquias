@@ -4,30 +4,36 @@
 <div class="v2-head">
   <span class="overline">Nova versão · {{ app_version }}</span>
   <h1>Sistema comercial unificado</h1>
-  <p class="muted">Os sistemas da Best num lugar só, em 5 blocos. Enquanto é construída, esta versão convive com a atual: tudo o que chega do Pipedrive continua sendo guardado como antes.</p>
+  <p class="muted">Os sistemas da Best num lugar só, em 5 blocos. Esta é a V0: as telas já são do próprio sistema e espelham ao vivo o que acontece na prospecção ativa, que continua no ar para o time recebendo os dados do Pipedrive.</p>
 </div>
 
 <a class="v2-hero" href="{{ url_for('v2.block_tab', block='gestao', tab='simulador') }}">
   <div class="v2-hero-icon">{{ icon('calculator', 30) }}</div>
   <div class="v2-hero-text">
-    <span class="v2-hero-kicker">Gestão de rendimento · novo</span>
+    <span class="v2-hero-kicker">Gestão de rendimento</span>
     <strong>Simulador de funil comercial</strong>
-    <span>Quantos contratos o time gera com a capacidade atual de SDRs e closers, quanto cada um ainda aguenta por dia e a meta reversa: quantas ligações e reuniões uma meta de contratos pede. Com as metas do time por mês.</span>
+    <span>Quantos contratos o time gera com a capacidade atual de SDRs e closers, quanto cada um ainda aguenta por dia e a meta reversa. Um clique preenche com as taxas reais do time.</span>
   </div>
   <span class="btn btn-light">Abrir simulador {{ icon('chevron-right', 16) }}</span>
 </a>
 
 <div class="v2-grid">
-  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial', tab='bestpipe') }}">
-    <span class="v2-feature-icon">{{ icon('kanban', 22) }}</span>
-    <strong>BestPipe (CRM)</strong>
-    <span class="muted">Protótipo clicável dos 4 funis: prospecção, closer, onboarding e ongoing.</span>
-    <span class="badge">Protótipo hospedado</span>
-  </a>
   <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial') }}">
     <span class="v2-feature-icon">{{ icon('briefcase', 22) }}</span>
-    <strong>Painel comercial</strong>
-    <span class="muted">Reuniões realizadas, conformidade e ligações do mês, com os dados reais.</span>
+    <strong>Comercial</strong>
+    <span class="muted">Reuniões, conformidade, funil do mês e ligações por SDR, lidos ao vivo do sistema atual.</span>
+    <span class="badge badge-success">Dados reais</span>
+  </a>
+  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial', tab='bestpipe') }}">
+    <span class="v2-feature-icon">{{ icon('kanban', 22) }}</span>
+    <strong>BestPipe</strong>
+    <span class="muted">Os negócios do Pipedrive em quadro, etapa por etapa, com os parados em destaque.</span>
+    <span class="badge">Espelho do Pipedrive</span>
+  </a>
+  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial', tab='base') }}">
+    <span class="v2-feature-icon">{{ icon('layers', 22) }}</span>
+    <strong>Gestão de base</strong>
+    <span class="muted">Quanto de cada base de contatos já foi trabalhado, por canal.</span>
     <span class="badge badge-success">Dados reais</span>
   </a>
   <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='gestao', tab='metas') }}">
@@ -48,7 +54,7 @@
       <tr>
         <td class="strong"><a href="{{ url_for('v2.block_tab', block=s.block, tab=s.tab) }}">{{ s.name }}</a></td>
         <td>{{ block_by_key[s.block].label }}</td>
-        <td><span class="badge {{ 'badge-success' if s.status == 'no-ar' else ('badge-neutral' if s.status == 'em-breve' else '') }}">{{ status_label[s.status] }}</span></td>
+        <td><span class="badge nowrap {{ 'badge-success' if s.status == 'no-ar' else ('badge-neutral' if s.status == 'em-breve' else '') }}">{{ status_label[s.status] }}</span></td>
         <td class="muted">{{ s.note }}</td>
       </tr>
       {% endfor %}
@@ -71,7 +77,7 @@
   <h3>{{ icon('database', 18) }} Como os dados do sistema atual ficam protegidos</h3>
   <ul class="v2-list">
     <li>O webhook e a conferência diária do Pipedrive não mudaram: continuam gravando nas mesmas tabelas.</li>
-    <li>A nova versão só <strong>lê</strong> os dados do sistema atual. O que é dela fica em tabelas próprias, com nome começando por <code>v2_</code>.</li>
+    <li>A nova versão lê os dados do sistema atual direto do mesmo banco, ao vivo, sem copiar nem alterar nada. O que é dela (metas do time, cenários do simulador) fica em tabelas próprias, com nome começando por <code>v2_</code>.</li>
     <li>Cada mudança no banco da nova versão é uma migração numerada, registrada com data (veja em <a href="{{ url_for('v2.versions') }}">Versões</a>).</li>
     <li>O sistema atual foi marcado como versão {{ legacy_version }}: dá para voltar exatamente a ele a qualquer momento.</li>
   </ul>

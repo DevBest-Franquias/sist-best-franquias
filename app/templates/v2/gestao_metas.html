@@ -1,8 +1,92 @@
 {% extends "v2/layout.html" %}
 {% block title %}Metas do time{% endblock %}
+{% set fmt = goal_num %}
 {% block content %}
 {% include "v2/_block_head.html" %}
-{% with embed_title="Metas do time comercial",
-        embed_note="Metas mensais por time e por colaborador (SDRs e closers). Salvas no banco do sistema.",
-        embed_src=url_for('v2.simulator_page') ~ '#metas' %}{% include "v2/_embed.html" %}{% endwith %}
+<div class="v2-toolbar">
+  <p class="muted">Meta mensal de cada time e de cada colaborador. Todos os administradores veem e editam os mesmos números.</p>
+  <nav class="month-nav" aria-label="Ano">
+    <a class="icon-btn" href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ano=year - 1) }}" aria-label="Ano anterior">{{ icon('chevron-left', 16) }}</a>
+    <strong class="month-label">{{ year }}</strong>
+    <a class="icon-btn" href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ano=year + 1) }}" aria-label="Próximo ano">{{ icon('chevron-right', 16) }}</a>
+  </nav>
+</div>
+
+{% for team in teams %}
+<section class="card v2-goals" id="time-{{ team.key }}">
+  <form method="post" action="{{ url_for('v2.save_goals') }}" class="v2-goals-form" data-goals>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="ano" value="{{ year }}">
+    <input type="hidden" name="equipe" value="{{ team.key }}">
+    <div class="v2-goals-head">
+      <h2>{{ team.label }}</h2>
+      <label class="v2-goals-ind">Indicador <input name="indicador" value="{{ team.indicator }}" placeholder="{{ hints[team.key] }}" maxlength="80" autocomplete="off"></label>
+      <span class="v2-goals-total">Meta do time no ano: <strong data-year-total>{{ fmt(team.team_row.total) if team.team_row.total else '–' }}</strong>{% if team.indicator %} {{ team.indicator }}{% endif %}</span>
+    </div>
+    <div class="v2-scroll">
+    <table class="v2-goals-table">
+      <thead><tr><th>Colaborador</th>{% for m in months %}<th class="num">{{ m }}</th>{% endfor %}<th class="num">Ano</th></tr></thead>
+      <tbody>
+        {% for row in [team.team_row] + team.people %}
+        <tr class="{{ 'is-team' if row.is_team }}" data-row="{{ 'team' if row.is_team else 'person' }}">
+          <th scope="row">{{ row.name }}</th>
+          {% for v in row.months %}
+          <td><input class="v2-goal-input" name="m:{{ row.doc_id }}:{{ loop.index0 }}" value="{{ fmt(v) }}" inputmode="decimal" autocomplete="off" aria-label="{{ row.name }}, {{ months[loop.index0] }}" data-month="{{ loop.index0 }}"></td>
+          {% endfor %}
+          <td class="num strong" data-row-total>{{ fmt(row.total) if row.total else '–' }}</td>
+        </tr>
+        {% endfor %}
+        {% if not team.people %}
+        <tr><td class="muted" colspan="14">Nenhum colaborador em {{ year }}. Adicione abaixo.</td></tr>
+        {% endif %}
+      </tbody>
+      <tfoot>
+        <tr><th scope="row">Soma dos colaboradores</th>{% for s in team.sums %}<td class="num" data-sum="{{ loop.index0 }}">{{ fmt(s) if s else '–' }}</td>{% endfor %}<td class="num strong" data-sum="a">{{ fmt(team.sum_total) if team.sum_total else '–' }}</td></tr>
+        <tr><th scope="row">Diferença para a meta do time</th>{% for d in team.diffs %}{% set t = team.team_row.months[loop.index0] %}<td class="num {{ 'text-danger' if d < 0 else ('v2-ok' if t or team.sums[loop.index0] else '') }}" data-diff="{{ loop.index0 }}">{% if t or team.sums[loop.index0] %}{{ '+' if d > 0 }}{{ fmt(d) }}{% else %}–{% endif %}</td>{% endfor %}{% set da = team.sum_total - team.team_row.total %}<td class="num strong {{ 'text-danger' if da < 0 else ('v2-ok' if team.team_row.total or team.sum_total else '') }}" data-diff="a">{% if team.team_row.total or team.sum_total %}{{ '+' if da > 0 }}{{ fmt(da) }}{% else %}–{% endif %}</td></tr>
+      </tfoot>
+    </table>
+    </div>
+    <div class="v2-goals-actions">
+      <button class="btn btn-primary" type="submit">{{ icon('check-circle', 16) }}Salvar metas</button>
+      <span class="muted" data-dirty hidden>Alterações não salvas</span>
+    </div>
+  </form>
+  <div class="v2-goals-people">
+    <form method="post" action="{{ url_for('v2.add_goal_person') }}" class="v2-goals-add">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="ano" value="{{ year }}">
+      <input type="hidden" name="equipe" value="{{ team.key }}">
+      <input name="nome" placeholder="Nome do colaborador" aria-label="Nome do novo colaborador ({{ team.label }})" maxlength="80" autocomplete="off" required>
+      <button class="btn" type="submit">{{ icon('user-plus', 16) }}Adicionar colaborador</button>
+    </form>
+    {% if team.people %}
+    <div class="v2-goals-remove">
+      {% for row in team.people %}
+      <form method="post" action="{{ url_for('v2.remove_goal_person') }}" class="inline" data-confirm="Remover {{ row.name }} das metas de {{ year }}?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="ano" value="{{ year }}">
+        <input type="hidden" name="equipe" value="{{ team.key }}">
+        <input type="hidden" name="id" value="{{ row.doc_id }}">
+        <button class="chip" type="submit" title="Remover {{ row.name }}">{{ row.name }} {{ icon('x', 12) }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+
+{% if panel and panel.sdrs %}
+<div class="card card-soft">
+  <div class="card-head"><h3>{{ icon('refresh', 18) }} Realizado no sistema atual · {{ month_label(panel.month) }}</h3><a class="muted" href="{{ url_for('goals.index') }}">tela Metas {{ icon('external-link', 12) }}</a></div>
+  <p class="muted">Meta de reuniões realizadas de cada SDR no sistema atual (definida lá) e quanto já foi feito, para comparar com o planejado acima.</p>
+  <div class="table-wrap">
+  <table class="table compact v2-mini">
+    <thead><tr><th>SDR</th><th class="num">Meta de realizadas</th><th class="num">Feitas</th><th class="num">Conformidade</th></tr></thead>
+    <tbody>{% for s in panel.sdrs %}<tr><td>{{ s.name }}</td><td class="num">{{ s.goal|num if s.goal is not none else '—' }}</td><td class="num">{{ s.done|num }}</td><td class="num">{{ s.conformity|pct if s.conformity is not none else '—' }}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='v2-metas.js') }}"></script>{% endblock %}

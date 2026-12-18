@@ -2,11 +2,13 @@
 {% block title %}BestPipe{% endblock %}
 {% block content %}
 {% include "v2/_block_head.html" %}
-{% with embed_title="BestPipe · protótipo de 18/12/2026",
-        embed_note="Protótipo clicável: os dados são de exemplo e ficam só no seu navegador. Troque de perfil no próprio protótipo para testar SDR, closer, implantador, consultor e líder.",
-        embed_src=url_for('v2.bestpipe_files') %}{% include "v2/_embed.html" %}{% endwith %}
-<div class="card card-soft">
-  <h3>{{ icon('file-text', 18) }} Do protótipo ao sistema</h3>
-  <p class="muted">As regras do BestPipe (funis, T1 → T2 → WhatsApp, no-show, passagens entre funis, intensidade de WhatsApp, horário de operação) estão em <code>docs/bestpipe/</code> no repositório e são a fonte da verdade da construção. O plano por etapas está em <code>docs/revamp-v2.md</code>.</p>
+<p class="v2-mirror">{{ icon('refresh', 14) }}<span>Negócios do Pipedrive por etapa, espelhados ao vivo (só leitura). Enquanto o BestPipe não substitui o Pipedrive, as mudanças continuam sendo feitas lá.</span></p>
+{% with board_endpoint='v2.block_tab' %}{% include "v2/_board.html" %}{% endwith %}
+<div class="card card-soft v2-proto">
+  <div>
+    <h3>{{ icon('sparkles', 18) }} Protótipo do CRM próprio</h3>
+    <p class="muted">O desenho do BestPipe (4 funis: prospecção, closer, onboarding e ongoing; perfis; regras de cadência e no-show) segue como referência da construção. As regras estão em <code>docs/bestpipe/</code>.</p>
+  </div>
+  <a class="btn btn-sm" href="{{ url_for('v2.bestpipe_files') }}" target="_blank" rel="noopener">{{ icon('external-link', 14) }}Abrir o protótipo</a>
 </div>
 {% endblock %}

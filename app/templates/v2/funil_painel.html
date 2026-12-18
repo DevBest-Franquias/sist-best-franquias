@@ -1,0 +1,7 @@
+{% extends "v2/layout.html" %}
+{% block title %}{{ block.label }}{% endblock %}
+{% block content %}
+{% include "v2/_block_head.html" %}
+<p class="v2-mirror">{{ icon('refresh', 14) }}<span>Funil {{ board.pipeline.name }} do Pipedrive, espelhado ao vivo (só leitura).</span></p>
+{% with board_endpoint=None %}{% include "v2/_board.html" %}{% endwith %}
+{% endblock %}

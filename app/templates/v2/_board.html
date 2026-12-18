@@ -1,0 +1,53 @@
+{# Quadro (kanban) de um funil do Pipedrive. Variáveis: board, options, board_endpoint (para trocar de funil) #}
+{% if options and board_endpoint %}
+<nav class="v2-pills" aria-label="Funis do Pipedrive">
+  {% for p, count in options if count or (board and p.id == board.pipeline.id) %}
+  <a class="{{ 'is-active' if board and p.id == board.pipeline.id }}" href="{{ url_for(board_endpoint, block=block.key, tab=tab, funil=p.id) }}">{{ p.name }} <span>{{ count|num }}</span></a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% if board %}
+<div class="stats">
+  <div class="stat stat-brand"><span>{{ board.open_count|num }}</span>negócios abertos em {{ board.pipeline.name }}</div>
+  <div class="stat {{ 'stat-warn' if board.stale }}"><span>{{ board.stale|num }}</span>parados há mais de {{ board.stale_limit }} dias na etapa</div>
+  <div class="stat"><span>{{ board.won_30|num }} <small>/ {{ board.lost_30|num }}</small></span>ganhos / perdidos nos últimos 30 dias</div>
+  {% if board.has_values %}<div class="stat"><span>{{ board.open_value|money }}</span>em aberto (valor no Pipedrive)</div>{% endif %}
+</div>
+{% if board.columns %}
+<div class="v2-board" role="list" aria-label="Etapas do funil {{ board.pipeline.name }}">
+  {% for col in board.columns %}
+  <section class="v2-col" role="listitem" aria-label="{{ col.stage.name }}: {{ col.count }} negócios">
+    <header class="v2-col-head">
+      <strong>{{ col.stage.name }}</strong>
+      <span class="v2-col-count">{{ col.count|num }}</span>
+      {% if col.stale %}<span class="v2-col-stale" title="Parados há mais de {{ board.stale_limit }} dias">{{ icon('clock', 12) }}{{ col.stale|num }}</span>{% endif %}
+    </header>
+    <div class="v2-col-body">
+      {% for card in col.cards %}
+      <a class="v2-deal {{ 'is-stale' if card.stale }}" href="{{ card.url }}" target="_blank" rel="noopener" title="Abrir no Pipedrive">
+        <strong>{{ card.deal.title or ('Negócio ' ~ card.deal.id) }}</strong>
+        <span class="v2-deal-meta">
+          <span>{{ icon('user', 12) }}{{ card.owner }}</span>
+          <span class="{{ 'text-danger' if card.stale }}">{{ icon('clock', 12) }}{{ 'hoje' if card.days == 0 else (card.days ~ (' dia' if card.days == 1 else ' dias')) }}</span>
+        </span>
+        {% if card.deal.value %}<span class="v2-deal-value">{{ card.deal.value|money(card.deal.currency) }}</span>{% endif %}
+      </a>
+      {% else %}
+      <p class="v2-col-empty">Nenhum negócio aberto</p>
+      {% endfor %}
+      {% if col.hidden %}<p class="v2-col-more">+{{ col.hidden|num }} negócio(s) nesta etapa</p>{% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+<p class="hint">Do negócio mais parado para o mais novo em cada etapa. Clique num negócio para abrir no Pipedrive: as mudanças continuam sendo feitas lá e chegam aqui pelo webhook.{% if board.owners %} Donos com mais negócios abertos: {% for name, count in board.owners[:5] %}{{ name }} ({{ count }}){{ ', ' if not loop.last else '.' }}{% endfor %}{% endif %}</p>
+{% else %}
+<div class="card"><p class="muted">As etapas deste funil ainda não foram importadas. Importe os funis na Integração do sistema atual.</p></div>
+{% endif %}
+{% else %}
+<div class="card v2-placeholder">
+  <span class="badge badge-neutral">Sem dados ainda</span>
+  <h3>Nenhum funil do Pipedrive espelhado</h3>
+  <p class="muted">O quadro aparece aqui assim que os funis e negócios do Pipedrive chegarem ao sistema atual (Integração → importar funis).</p>
+</div>
+{% endif %}
