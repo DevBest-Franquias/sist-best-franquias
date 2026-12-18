@@ -1,14 +1,71 @@
 {% extends "v2/layout.html" %}
-{% block title %}BestPipe{% endblock %}
+{% block title %}CRM{% endblock %}
 {% block content %}
-{% include "v2/_block_head.html" %}
-<p class="v2-mirror">{{ icon('refresh', 14) }}<span>Negócios do Pipedrive por etapa, espelhados ao vivo (só leitura). Enquanto o BestPipe não substitui o Pipedrive, as mudanças continuam sendo feitas lá.</span></p>
-{% with board_endpoint='v2.block_tab' %}{% include "v2/_board.html" %}{% endwith %}
+<div class="v2-head">
+  <span class="overline">{{ icon('kanban', 14) }} Comercial · BestPipe</span>
+  <h1>CRM</h1>
+  <p class="muted">O CRM próprio é onde o time vai atuar: os leads vêm das bases nutridas aqui no sistema. Enquanto o Pipedrive estiver ativo, os dados dele seguem chegando e ficam na conferência, sem perder nada.</p>
+</div>
+
+<nav class="v2-parts" aria-label="Partes do CRM">
+  <a class="v2-part {{ 'is-active' if part == 'proprio' }}" href="{{ url_for('v2.block_tab', block='comercial', tab='bestpipe') }}" {{ 'aria-current=page' if part == 'proprio' }}>
+    <span class="v2-part-icon">{{ icon('sparkles', 18) }}</span>
+    <span><b>CRM próprio</b><small>Onde o time atua · alimentado pelas bases do sistema</small></span>
+  </a>
+  <a class="v2-part {{ 'is-active' if part == 'pipedrive' }}" href="{{ url_for('v2.block_tab', block='comercial', tab='bestpipe', parte='pipedrive') }}" {{ 'aria-current=page' if part == 'pipedrive' }}>
+    <span class="v2-part-icon">{{ icon('refresh', 18) }}</span>
+    <span><b>Conferência Pipedrive</b><small>Dados que ainda chegam do Pipedrive · só leitura</small></span>
+  </a>
+</nav>
+
+{% if part == 'pipedrive' %}
+<p class="v2-mirror">{{ icon('refresh', 14) }}<span>Negócios do Pipedrive por etapa, espelhados ao vivo (só leitura), para conferir com o CRM próprio. Enquanto o Pipedrive estiver ativo, as mudanças dele continuam sendo feitas lá.</span></p>
+{% with board_endpoint='v2.block_tab', board_part='pipedrive' %}{% include "v2/_board.html" %}{% endwith %}
+{% else %}
+<div class="card v2-own-callout">
+  <span class="v2-own-callout-icon">{{ icon('target', 22) }}</span>
+  <div>
+    <h3>É aqui que o time vai atuar</h3>
+    <p class="muted">As bases que a gente nutre no sistema alimentam o funil de prospecção do CRM próprio: cada contato entra como lead novo. Hoje o quadro já mostra os leads de cada base (ainda sem contato e já tocados); as outras etapas ganham os leads quando o CRM registrar os movimentos (fase 2 do <a href="{{ url_for('v2.overview') }}#backlog">backlog</a>).</p>
+  </div>
+  <span class="badge badge-warning nowrap">Em construção</span>
+</div>
+{% if own %}
+<div class="stats">
+  <div class="stat stat-brand"><span>{{ own.contacts|num }}</span>leads nas bases do sistema</div>
+  <div class="stat"><span>{{ (own.contacts - own.worked)|num }}</span>ainda sem contato</div>
+  <div class="stat"><span>{{ own.worked|num }}</span>já tocados ({{ own.percent|round|int }}%)</div>
+  <div class="stat"><span>{{ own.bases|num }}</span>bases alimentando o CRM</div>
+</div>
+<div class="v2-board" role="list" aria-label="Funil de prospecção do CRM próprio">
+  {% for col in own.columns %}
+  <section class="v2-col {{ 'is-future' if not col['cards'] }}" role="listitem" aria-label="{{ col.label }}: {{ col.count }} leads">
+    <header class="v2-col-head"><strong>{{ col.label }}</strong><span class="v2-col-count">{{ col.count|num }}</span></header>
+    <div class="v2-col-body">
+      {% for card in col['cards'] %}
+      <a class="v2-deal" href="{{ url_for('main.base_detail', base_id=card.base.id) }}" title="Abrir a base">
+        <strong>{{ card.base.name }}</strong>
+        <span class="v2-deal-meta">
+          <span>{{ icon('layers', 12) }}{{ card.count|num }} de {{ card.total|num }} contatos</span>
+          <span>prioridade {{ card.base.priority }}{% if card.base.is_focus %} · foco{% endif %}</span>
+        </span>
+      </a>
+      {% else %}
+      <p class="v2-col-empty">{{ 'Entra com o CRM próprio (fase 2)' if col.key not in ('novo', 'tentativa') else 'Nenhum lead' }}</p>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p class="muted">Não deu para ler as bases agora. Tente de novo em instantes.</p></div>
+{% endif %}
 <div class="card card-soft v2-proto">
   <div>
-    <h3>{{ icon('sparkles', 18) }} Protótipo do CRM próprio</h3>
-    <p class="muted">O desenho do BestPipe (4 funis: prospecção, closer, onboarding e ongoing; perfis; regras de cadência e no-show) segue como referência da construção. As regras estão em <code>docs/bestpipe/</code>.</p>
+    <h3>{{ icon('sparkles', 18) }} Como o CRM próprio vai ficar</h3>
+    <p class="muted">O desenho do BestPipe (4 funis: prospecção, closer, onboarding e ongoing; perfis; regras de cadência e no-show) é a referência da construção. As regras estão em <code>docs/bestpipe/</code>.</p>
   </div>
   <a class="btn btn-sm" href="{{ url_for('v2.bestpipe_files') }}" target="_blank" rel="noopener">{{ icon('external-link', 14) }}Abrir o protótipo</a>
 </div>
+{% endif %}
 {% endblock %}

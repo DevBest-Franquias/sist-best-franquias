@@ -9,6 +9,20 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.5] — 18/12/2026 · Menu em seções, CRM e andamento da 2.0
+- Menu lateral em seções: o nome de cada seção (Comercial, COF, Comissões, Gestão à Vista, Marketing, Onboarding,
+  Ongoing) divide o menu, e os botões das telas ficam embaixo dela. COF e Comissões ganharam seção própria, com o
+  selo "Em andamento" (sistemas próprios que vão ser integrados). No celular, o menu abre numa gaveta.
+- Configurações → Menu: o admin master escolhe as seções (nome, ícone, ordem, situação), cria e apaga seções e
+  decide em qual seção fica cada tela, ou se ela sai do menu. Cada pessoa continua vendo só as telas do perfil dela.
+- CRM (antes BestPipe) em duas partes: o CRM próprio, onde o time vai atuar, alimentado pelas bases do sistema (lead
+  novo e tentativa de contato já vêm das bases), e a conferência com os dados que ainda chegam do Pipedrive.
+- Pipeline passa a se chamar Funil na nova versão (dados do Pipedrive).
+- Andamento da 2.0: porcentagem pronta em destaque no topo de todas as telas (para administradores), backlog por
+  fase que o administrador atualiza, sistemas em integração e o log das versões da 2.0.
+- Login com o nome BestPipe, botão de olho para conferir a senha (em todos os campos de senha) e a vinheta do
+  BestPipe logo depois de entrar, uma vez por sessão (com "Pular").
+
 ## [2.0.0-alfa.4] — 18/12/2026 · O sistema atual mora na nova versão
 - Os endereços do sistema atual (/metas, /fila, /ligacoes, /usuarios…) abrem a mesma tela na nova versão, com os
   mesmos filtros; links antigos, favoritos e notificações continuam funcionando. Webhook e tarefa diária do

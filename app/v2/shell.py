@@ -151,39 +151,30 @@ def _keep_in_shell(response):
     return response
 
 
-def nav() -> dict:
-    """Menu lateral e abas do topo da moldura, com o que a pessoa logada pode abrir."""
-    from . import BLOCK, MENU_ORDER
+CONFIG_ICONS = {"usuarios": "users", "acessos": "shield", "integracao": "plug", "alertas": "bell",
+                "versoes": "tag", "andamento": "sparkles", "menu": "sliders"}
 
-    current_block, current_tab = secoes.current_section()
-    if request.endpoint == "v2.block_tab" and request.view_args:
-        current_block = request.view_args.get("block")
-        current_tab = request.view_args.get("tab", "painel")
-        if current_block == "comercial" and current_tab == "base":
-            current_tab = "bases"
-    if request.endpoint == "v2.account":
-        current_block = None
-    blocks = []
-    order = ["comercial"] + [key for key in MENU_ORDER if key != "comercial"]
-    for key in order:
-        info = BLOCK[key]
-        if key == "comercial":
-            tabs = secoes.tabs("comercial")
-            url = tabs[0]["url"] if tabs else None
-        else:
-            tabs = ([{"key": t, "label": label, "url": url_for("v2.block_tab", block=key, tab=t)}
-                     for t, label in info["tabs"]] if secoes.can(key) else [])
-            url = url_for("v2.block_tab", block=key) if tabs else None
-        if url:
-            blocks.append({"key": key, "label": info["label"], "icon": info["icon"], "summary": info["summary"],
-                           "url": url, "tabs": tabs, "focus": key == "comercial"})
-    config_tabs = secoes.tabs("configuracoes")
-    config = None
-    if config_tabs:
-        config = dict(secoes.CONFIG_BLOCK, url=config_tabs[0]["url"], tabs=config_tabs, focus=False)
-    everything = blocks + ([config] if config else [])
-    current = next((b for b in everything if b["key"] == current_block), None)
-    return {"blocks": blocks, "config": config, "current": current,
-            "tab": current_tab if current else None,
+
+def nav() -> dict:
+    """Menu lateral (seções com os botões de cada tela), o cabeçalho de onde a pessoa está e o andamento da 2.0."""
+    from . import andamento, menu
+
+    side = menu.sidebar()
+    here = side["here"]
+    config = [dict(t, icon=CONFIG_ICONS.get(t["key"], "settings"), active=t["key"] == here)
+              for t in secoes.tabs("configuracoes")]
+    config_open = any(t["active"] for t in config)
+    if side["section"]:
+        header = {"icon": side["section"]["icon"], "section": side["section"]["label"],
+                  "page": side["page"]["label"], "status": side["section"]["status_label"]
+                  if side["section"]["status"] else ""}
+    elif config_open:
+        page = next(t for t in config if t["active"])
+        header = {"icon": page["icon"], "section": "Configurações", "page": page["label"], "status": ""}
+    else:
+        header = None
+    can_progress = secoes.can("andamento")
+    return {"sections": side["sections"], "config": config, "config_open": config_open, "header": header,
+            "progress": andamento.progress() if can_progress else None,
             "can_upload": secoes.can("envios"), "can_alerts": secoes.can("alertas"),
             "can_versions": secoes.can("versoes"), "legacy_on": legacy_on()}

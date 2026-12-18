@@ -1,10 +1,10 @@
 {% extends "layout.html" %}
-{% block title %}Pipeline{% endblock %}
+{% block title %}{{ "Funil" if g.get("v2_shell") else "Pipeline" }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <span class="overline">Lei da Substituição</span>
-    <h1>Pipeline</h1>
+    <span class="overline">Lei da Substituição{% if g.get("v2_shell") %} · dados do Pipedrive{% endif %}</span>
+    <h1>{{ "Funil" if g.get("v2_shell") else "Pipeline" }}</h1>
     <p class="muted">Todo negócio que sai do funil, ganho ou perdido, precisa ser reposto. Aqui você vê se está sendo.</p>
     {% include "_sync_status.html" %}
   </div>

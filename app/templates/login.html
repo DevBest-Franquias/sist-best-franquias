@@ -1,13 +1,13 @@
 {% extends "layout.html" %}
-{% block title %}Entrar{% endblock %}
+{% block title %}Entrar no BestPipe{% endblock %}
 {% block body %}
 <div class="login-page">
   <section class="login-brand">
     {% include "_glass_layers.html" %}
     <img src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias">
     <div>
-      <h2>Prospecção ativa</h2>
-      <p>Acompanhe suas bases de contatos e quanto já foi trabalhado em ligação, WhatsApp e e-mail.</p>
+      <h2>BestPipe</h2>
+      <p>O sistema comercial da Best: CRM, prospecção ativa, bases de contatos, metas e gestão à vista num lugar só.</p>
     </div>
   </section>
   <section class="login-form">
@@ -17,7 +17,7 @@
       <h1>Entre na sua conta</h1>
       <p class="muted">Use o e-mail e a senha fornecidos pela equipe.</p>
       {% include "_flash.html" %}
-      <form method="post">
+      <form method="post" data-intro-login>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label>E-mail <input name="username" type="text" inputmode="email" autocomplete="username" placeholder="nome@empresa.com.br" required autofocus></label>
         <label>Senha <input name="password" type="password" autocomplete="current-password" required></label>
@@ -28,4 +28,7 @@
     </div>
   </section>
 </div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vinheta.js') }}" data-intro-desktop="{{ url_for('static', filename='intro/vinheta-bestpipe-desktop.mp4') }}" data-intro-mobile="{{ url_for('static', filename='intro/vinheta-bestpipe-mobile.mp4') }}" data-poster-desktop="{{ url_for('static', filename='intro/vinheta-bestpipe-desktop-poster.png') }}" data-poster-mobile="{{ url_for('static', filename='intro/vinheta-bestpipe-mobile-poster.png') }}"></script>
 {% endblock %}

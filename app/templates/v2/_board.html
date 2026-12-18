@@ -2,7 +2,7 @@
 {% if options and board_endpoint %}
 <nav class="v2-pills" aria-label="Funis do Pipedrive">
   {% for p, count in options if count or (board and p.id == board.pipeline.id) %}
-  <a class="{{ 'is-active' if board and p.id == board.pipeline.id }}" href="{{ url_for(board_endpoint, block=block.key, tab=tab, funil=p.id) }}">{{ p.name }} <span>{{ count|num }}</span></a>
+  <a class="{{ 'is-active' if board and p.id == board.pipeline.id }}" href="{{ url_for(board_endpoint, block=block.key, tab=tab, funil=p.id, parte=board_part|default(none)) }}">{{ p.name }} <span>{{ count|num }}</span></a>
   {% endfor %}
 </nav>
 {% endif %}

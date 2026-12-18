@@ -1387,3 +1387,11 @@ tr.is-top td:first-child { box-shadow: inset 3px 0 0 var(--gold-2); }
 .app-version a { color: inherit; }
 .nav-link.nav-v2 { background: var(--tint-1); color: var(--text-brand); }
 .master-card .card-head h3 { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Campo de senha com o botão de olho (senha.js): mostra o que foi digitado para conferir */
+.pw-field { position: relative; display: block; }
+.pw-field > input { width: 100%; padding-right: 46px; }
+.pw-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; display: grid; place-items: center;
+  border: 0; border-radius: 10px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.pw-toggle:hover { background: var(--tint-1); color: var(--text-brand); }
+.pw-toggle:focus-visible { outline: 2px solid var(--text-brand); outline-offset: 1px; }

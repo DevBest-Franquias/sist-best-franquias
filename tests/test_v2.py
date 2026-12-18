@@ -98,7 +98,7 @@ def test_legacy_screens_inside_new_version(app, client):
     seed_mirror(app)
     for path, text in [("/v2/comercial/fila", "Fila"), ("/v2/comercial/bases/", "Base Varejo"),
                        ("/v2/comercial/ligacoes", "Ligações"), ("/v2/comercial/ligacoes/whatsapp", "WhatsApp"),
-                       ("/v2/comercial/metas", "Metas"), ("/v2/comercial/pipeline", "Pipeline"),
+                       ("/v2/comercial/metas", "Metas"), ("/v2/comercial/pipeline", "Funil"),
                        ("/v2/comercial/bases/atividades", "Envios"), ("/v2/configuracoes/usuarios", "Usuários"),
                        ("/v2/configuracoes/integracao", "Pipedrive"), ("/v2/configuracoes/alertas", "Alertas"),
                        ("/v2/configuracoes/acessos", "Perfis de acesso"), ("/v2/conta", "Minha conta")]:
@@ -111,7 +111,7 @@ def test_legacy_screens_inside_new_version(app, client):
         assert 'href="/metas' not in page and 'href="/fila' not in page and 'href="/usuarios' not in page, path
     # aba ativa e área destacada
     metas = client.get("/v2/comercial/metas").get_data(as_text=True)
-    assert 'class="is-active" href="/v2/comercial/metas"' in metas
+    assert 'class="v2-item is-active" href="/v2/comercial/metas"' in metas
     # redirecionamento de uma tela do sistema atual continua na nova versão
     saved = client.post("/v2/comercial/fila/cadencia", data={"canal": [""], "espera": ["0"]})
     assert saved.status_code == 302 and saved.headers["Location"].startswith("/v2/comercial/fila")
@@ -401,13 +401,20 @@ def test_native_screens_mirror_legacy_data(app):
     month = master.get("/v2/comercial/prospeccao?mes=2020-01")
     assert month.status_code == 200 and "Janeiro de 2020" in month.get_data(as_text=True)
 
-    board = master.get("/v2/comercial/bestpipe").get_data(as_text=True)  # sem escolha: o funil de pré-vendas
+    # CRM: abre no próprio (alimentado pelas bases do sistema: 4 contatos, 1 já tocado)
+    own = master.get("/v2/comercial/bestpipe").get_data(as_text=True)
+    assert "É aqui que o time vai atuar" in own and "Base Varejo" in own and "Padaria Parada" not in own
+    lanes = own.split('class="v2-board"')[1]
+    assert "3 de 4 contatos" in lanes and "1 de 4 contatos" in lanes
+    # conferência com o Pipedrive (sem escolha: o funil de pré-vendas)
+    board = master.get("/v2/comercial/bestpipe?parte=pipedrive").get_data(as_text=True)
     assert "Lead novo" in board and "Reunião agendada" in board and "Padaria Parada" in board
     assert "https://app.pipedrive.com/deal/101" in board and "v2-deal is-stale" in board
     assert "Franquia Proposta" not in board
-    closer = master.get("/v2/comercial/bestpipe?funil=2").get_data(as_text=True)
+    assert "funil=2&amp;parte=pipedrive" in board  # trocar de funil continua na conferência
+    closer = master.get("/v2/comercial/bestpipe?parte=pipedrive&funil=2").get_data(as_text=True)
     assert "Franquia Proposta" in closer and "Ganho" not in closer.split('class="v2-board"')[1]
-    assert master.get("/v2/comercial/bestpipe?funil=999").status_code == 200  # funil que não existe: aviso, sem erro
+    assert master.get("/v2/comercial/bestpipe?parte=pipedrive&funil=999").status_code == 200  # funil que não existe
 
     onboarding = master.get("/v2/onboarding/").get_data(as_text=True)  # funil com "onboarding" no nome
     assert "Cliente Implantando" in onboarding and "Início do onboarding" in onboarding
@@ -683,3 +690,76 @@ def test_version_tags_skip_workflow_refusal(tmp_path):
     assert "::warning::v1.0.1 não foi criada" in result.stdout and f"git tag -a v1.0.1 {old}" in result.stdout
     assert "Ficaram para criar à mão: v1.0.1" in result.stdout
     assert "v1.0.1" not in git("tag", "-l")  # a marca local recusada sai, para a próxima execução tentar de novo
+
+
+def test_sidebar_sections_configured_by_master(app, client, user_client):
+    """Menu em seções (Comercial, COF, Comissões…) com os botões embaixo; só o admin master muda (Configurações →
+    Menu), e cada pessoa continua vendo só as telas do perfil dela."""
+    page = client.get("/v2/comercial/metas").get_data(as_text=True)
+    assert 'id="v2-sec-comercial"' in page and 'id="v2-sec-cof"' in page and 'id="v2-sec-comissoes"' in page
+    assert "Em andamento" in page.split('id="v2-sec-cof"')[1][:400]
+    nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert ">Funil<" in nav and ">CRM<" in nav and ">Pipeline<" not in nav and ">BestPipe<" not in nav
+    # administrador comum vê o menu, mas não muda
+    assert "Só o admin master muda o menu" in client.get("/v2/configuracoes/menu").get_data(as_text=True)
+    assert client.post("/v2/configuracoes/menu", data={"secao": ["comercial"]}).status_code in (302, 403)
+    with app.app_context():
+        from app.v2 import menu
+        assert not menu.is_custom()
+    make_master(app)
+    form = {"secao": ["comercial", "cof", "novo-1"], "nome:comercial": "Vendas", "icone:comercial": "briefcase",
+            "ordem:comercial": "2", "nome:cof": "COF", "ordem:cof": "1", "apagar:cof": "1",
+            "nome:novo-1": "Contratos", "icone:novo-1": "file-text", "situacao:novo-1": "andamento", "ordem:novo-1": "3",
+            "tela:metas": "comercial", "pos:metas": "1", "tela:fila": "comercial", "pos:fila": "2",
+            "tela:cof": "cof", "tela:comissoes": "novo-1", "tela:pipeline": ""}
+    assert client.post("/v2/configuracoes/menu", data=form).status_code == 302
+    page = client.get("/v2/comercial/metas").get_data(as_text=True)
+    nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert ">Vendas<" in nav and ">Contratos<" in nav and 'id="v2-sec-cof"' not in nav
+    assert nav.index(">Metas<") < nav.index(">Fila<")  # ordem escolhida
+    assert ">Funil<" not in nav and ">Painel do COF<" not in nav  # oculta e seção apagada
+    assert ">Gestão à Vista<" in nav  # seção que não veio no formulário continua (tela não some do menu sozinha)
+    assert client.get("/v2/comercial/pipeline").status_code == 200  # fora do menu, mas abre pelo endereço
+    # o perfil de acesso segue valendo: o usuário comum não vê Contratos (comissões fora do perfil dele)
+    other = user_client.get("/v2/comercial/fila").get_data(as_text=True)
+    assert ">Contratos<" not in other and ">Fila<" in other
+    # voltar ao padrão
+    client.post("/v2/configuracoes/menu/padrao")
+    assert 'id="v2-sec-cof"' in client.get("/v2/comercial/metas").get_data(as_text=True)
+
+
+def test_progress_backlog_and_log(app, client, user_client):
+    """Andamento da 2.0: porcentagem no topo, backlog que o administrador edita e o log das versões da 2.x."""
+    page = client.get("/v2/andamento").get_data(as_text=True)
+    assert "Backlog" in page and "Log de versões da 2.0" in page and version.NEXT in page
+    assert 'class="v2-progress-pill' in client.get("/v2/comercial/painel").get_data(as_text=True)
+    assert 'class="v2-progress-pill' not in user_client.get("/v2/comercial/fila").get_data(as_text=True)
+    from app.v2 import andamento
+
+    with app.app_context():
+        before = andamento.progress()
+        doing = next(i for i in andamento.load() if i["status"] == "andamento")
+    client.post("/v2/andamento/backlog", data={f"situacao:{doing['id']}": "feito"})
+    with app.app_context():
+        after = andamento.progress()
+        assert after.done == before.done + 1 and after.percent > before.percent
+    client.post("/v2/andamento/backlog/novo", data={"titulo": "Contratos pelo sistema", "fase": andamento.PHASES[1]})
+    with app.app_context():
+        new = next(i for i in andamento.load() if i["title"] == "Contratos pelo sistema")
+        assert new["status"] == "fazer" and andamento.progress().total == after.total + 1
+    assert client.post("/v2/andamento/backlog/remover", data={"id": new["id"]}).status_code == 302
+    assert client.post("/v2/andamento/backlog/remover", data={"id": "nao-existe"}).status_code == 404
+    assert user_client.post("/v2/andamento/backlog", data={}).status_code in (302, 403, 404)
+
+
+def test_login_bestpipe_password_eye_and_intro(app):
+    """Tela de login com o nome BestPipe, olho para mostrar a senha e a vinheta depois de entrar."""
+    anonymous = app.test_client()
+    page = anonymous.get("/login").get_data(as_text=True)
+    assert "BestPipe" in page and "Prospecção ativa" not in page
+    assert "senha.js" in page and "data-intro-login" in page and "vinheta-bestpipe-desktop.mp4" in page
+    assert anonymous.get("/static/intro/vinheta-bestpipe-desktop.mp4").status_code == 200
+    master = login(app, "admin")
+    assert "vinheta.js" in master.get("/v2/comercial/painel").get_data(as_text=True)
+    old = master.get("/v2/prototipos/bestpipe/intro/vinheta-bestpipe-desktop.mp4")
+    assert old.status_code == 302 and old.headers["Location"].endswith("/static/intro/vinheta-bestpipe-desktop.mp4")

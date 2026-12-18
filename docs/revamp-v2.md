@@ -71,17 +71,27 @@ cai.
 
 ## 5. Navegação (decidida na reunião)
 
-Menu vertical à esquerda com 5 blocos; cada bloco abre num painel inicial e tem abas no topo.
+Menu vertical à esquerda dividido em seções; o nome da seção é o divisor e os botões das telas ficam embaixo
+dela (desde a 2.0.0-alfa.5). O admin master muda seções, ordem e telas em *Configurações → Menu* (`app/v2/menu.py`,
+guardado em `v2_document`); Configurações fica sempre no rodapé do menu.
 
-| Bloco | Abas hoje |
+| Seção (padrão) | Telas |
 |---|---|
+| Comercial | Painel · CRM · Fila · Bases · Ligações · Metas · Funil · Envios · Resumo do mês |
+| COF (em andamento) | Painel do COF |
+| Comissões (em andamento) | Painel de comissões |
+| Gestão à Vista | Painel · Simulador de funil · Metas do time |
 | Marketing | Painel · Guia de copy e contratos |
-| Comercial | Painel · BestPipe · Prospecção ativa · COF · Gestão de base · Comissões |
 | Onboarding | Painel |
 | Ongoing | Painel |
-| Gestão à Vista | Painel · Simulador de funil · Metas do time |
 
-Onde a tela ainda não existe, a aba mostra o que vai entrar e o que falta (template `v2/placeholder.html`).
+- **CRM** (o BestPipe; o nome do sistema é BestPipe): duas partes. O *CRM próprio* é onde o time vai atuar,
+  alimentado pelas bases nutridas no sistema; a *Conferência Pipedrive* mostra os dados que ainda chegam do
+  Pipedrive enquanto ele estiver ativo, para não perder nada.
+- **Funil** (antes "Pipeline"): a Lei da Substituição com os dados do Pipedrive.
+- **Andamento da 2.0** (Configurações): porcentagem pronta (também no topo das telas), backlog e log de versões.
+
+Onde a tela ainda não existe, ela mostra o que vai entrar e o que falta (template `v2/placeholder.html`).
 
 ## 6. Fases (proposta até o fim de janeiro de 2027)
 
@@ -132,7 +142,8 @@ Do BestPipe (`docs/bestpipe/prompt-de-construcao.md`, §10 e §11):
 
 - Código novo em `app/v2/` (blueprint `/v2`), telas em `app/templates/v2/`, estilo em `public/static/v2.css`
   (tokens do design system, modo diurno e noturno).
-- Aba nova: acrescente em `BLOCKS` (`app/v2/__init__.py`) e crie `templates/v2/<bloco>_<aba>.html`.
+- Aba nova: acrescente em `BLOCKS` (`app/v2/__init__.py`), crie `templates/v2/<bloco>_<aba>.html` e registre a
+  tela em `menu.PAGES` (com a seção padrão); ela aparece sozinha no menu, mesmo com o menu já configurado.
 - Tabela nova: modelo com prefixo `v2_` em `app/v2/models.py` + migração numerada nova em `migrations.py`.
 - Dados da aba: escreva uma função em `VIEWS` (`app/v2/__init__.py`) que devolve o contexto da tela.
 - Ler o sistema atual: só por `app/v2/espelho.py`, sempre dentro de `safe()` (se falhar, desfaz a sessão e

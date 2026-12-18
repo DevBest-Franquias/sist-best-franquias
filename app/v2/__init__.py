@@ -20,7 +20,7 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import current_user, login_required
 
 from .. import version
-from . import espelho, metas, secoes
+from . import andamento, espelho, menu, metas, secoes
 from . import models  # noqa: F401 (registra as tabelas v2_ no banco)
 
 bp = Blueprint("v2", __name__, url_prefix="/v2")
@@ -30,8 +30,8 @@ PROTOTYPES = os.path.join(HERE, "prototipos")
 
 BLOCKS = [
     {"key": "comercial", "label": "Comercial", "icon": "briefcase",
-     "summary": "Prospecção ativa, BestPipe, COF, gestão de base e comissões.",
-     "tabs": [("painel", "Painel"), ("bestpipe", "BestPipe"), ("prospeccao", "Prospecção ativa"),
+     "summary": "CRM, prospecção ativa, gestão de base, COF e comissões.",
+     "tabs": [("painel", "Painel"), ("bestpipe", "CRM"), ("prospeccao", "Resumo do mês"),
               ("cof", "COF"), ("base", "Gestão de base"), ("comissoes", "Comissões")]},
     {"key": "gestao", "label": "Gestão à Vista", "icon": "gauge",
      "summary": "Gestão de rendimento: simulador de funil, capacidade do time e metas.",
@@ -50,23 +50,26 @@ BLOCKS = [
 MENU_ORDER = ["marketing", "comercial", "onboarding", "ongoing", "gestao"]
 BLOCK = {b["key"]: b for b in BLOCKS}
 
-# status: "no-ar" (tela nativa com dados reais), "espelho" (nativa, só leitura do Pipedrive),
+# status: "no-ar" (tela nativa com dados reais), "andamento" (sistema próprio sendo integrado),
 # "em-breve" (aguardando material)
 SYSTEMS = [
     {"name": "Prospecção ativa (Base Prospect)", "block": "comercial", "tab": "prospeccao", "status": "no-ar",
-     "note": "Metas, conformidade, funil e ligações lidos ao vivo do sistema atual, que continua igual para o time."},
+     "note": "Fila, bases, ligações, metas, funil e envios do sistema atual, com os mesmos dados, dentro do BestPipe."},
     {"name": "Gestão de base", "block": "comercial", "tab": "base", "status": "no-ar",
      "note": "Bases de contatos com o % trabalhado por canal e o tempo para abordar a base inteira."},
-    {"name": "BestPipe (CRM)", "block": "comercial", "tab": "bestpipe", "status": "espelho",
-     "note": "Quadro dos negócios do Pipedrive por etapa. O protótipo do CRM próprio segue como referência."},
+    {"name": "CRM (BestPipe)", "block": "comercial", "tab": "bestpipe", "status": "andamento",
+     "note": "Conferência com os dados do Pipedrive no ar; o CRM próprio, alimentado pelas bases do sistema, em "
+             "construção."},
     {"name": "Gestão de rendimento (simulador de funil)", "block": "gestao", "tab": "simulador", "status": "no-ar",
      "note": "Simulador com as taxas reais do time e metas mensais por time e colaborador, salvas no sistema."},
-    {"name": "Gestão de comissões (provisionamento)", "block": "comercial", "tab": "comissoes", "status": "em-breve",
-     "note": "Aguardando os arquivos do sistema para trazer."},
+    {"name": "COF", "block": "comercial", "tab": "cof", "status": "andamento",
+     "note": "Sistema próprio, com seção no menu; integração em andamento."},
+    {"name": "Gestão de comissões (provisionamento)", "block": "comercial", "tab": "comissoes", "status": "andamento",
+     "note": "Sistema próprio, com seção no menu; integração em andamento."},
     {"name": "Guia de copy e contratos", "block": "marketing", "tab": "copy", "status": "em-breve",
      "note": "Aguardando os arquivos do sistema para trazer."},
 ]
-STATUS_LABEL = {"no-ar": "No ar", "espelho": "Espelho do Pipedrive", "em-breve": "Aguardando material"}
+STATUS_LABEL = {"no-ar": "No ar", "andamento": "Em andamento", "em-breve": "Aguardando material"}
 
 
 @bp.before_request
@@ -92,9 +95,86 @@ def home():
 
 @bp.route("/andamento")
 def overview():
-    """Andamento da construção da 2.0 (o que já está no ar e o que falta), para os administradores."""
+    """Andamento da construção da 2.0: porcentagem pronta, backlog, sistemas e o log das versões da 2.x."""
+    items = andamento.load()
+    log = [e for e in version.changelog() if e.get("line") == "v2"]
     return render_template("v2/home.html", systems=SYSTEMS, status_label=STATUS_LABEL, blocks=BLOCKS,
-                           block_by_key=BLOCK)
+                           block_by_key=BLOCK, items=items, phases=andamento.by_phase(items),
+                           progress=andamento.progress(items), statuses=andamento.STATUSES,
+                           phase_names=andamento.PHASES, goal=andamento.GOAL, log=log,
+                           can_edit=current_user.is_admin or current_user.is_master)
+
+
+def _only_admins():
+    if not (current_user.is_admin or current_user.is_master):
+        abort(403)
+
+
+@bp.route("/andamento/backlog", methods=["POST"])
+def backlog_save():
+    _only_admins()
+    changed = andamento.update_statuses(request.form, current_user.id)
+    flash(f"Backlog salvo: {changed} item(ns) mudaram." if changed else "Nada mudou no backlog.", "success")
+    return redirect(url_for("v2.overview") + "#backlog")
+
+
+@bp.route("/andamento/backlog/novo", methods=["POST"])
+def backlog_add():
+    _only_admins()
+    try:
+        andamento.add(request.form.get("titulo", ""), request.form.get("fase", ""), request.form.get("situacao", ""),
+                      current_user.id)
+    except OverflowError:
+        flash(f"Limite de {andamento.MAX_ITEMS} itens no backlog.", "error")
+    except ValueError:
+        flash("Escreva o que entra no backlog.", "error")
+    else:
+        flash("Item adicionado ao backlog.", "success")
+    return redirect(url_for("v2.overview") + "#backlog")
+
+
+@bp.route("/andamento/backlog/remover", methods=["POST"])
+def backlog_remove():
+    _only_admins()
+    title = andamento.remove(request.form.get("id", ""), current_user.id)
+    if title is None:
+        abort(404)
+    flash(f"Removido do backlog: {title}", "success")
+    return redirect(url_for("v2.overview") + "#backlog")
+
+
+# ------------------------------------------------------------------ menu (Configurações → Menu)
+
+@bp.route("/configuracoes/menu")
+def menu_config():
+    sections, hidden = menu.load()
+    where = {key: s["id"] for s in sections for key in s["pages"]}
+    position = {key: i + 1 for s in sections for i, key in enumerate(s["pages"])}
+    return render_template("v2/menu_config.html", sections=sections, hidden=hidden, pages=menu.PAGES, where=where,
+                           position=position, icons=menu.SECTION_ICONS, statuses=menu.STATUSES,
+                           can_edit=bool(current_user.is_master), custom=menu.is_custom(),
+                           access_labels=secoes.LABELS)
+
+
+@bp.route("/configuracoes/menu", methods=["POST"])
+def menu_save():
+    if not current_user.is_master:
+        abort(403)
+    sections, hidden = menu.from_form(request.form)
+    if not sections:
+        flash("O menu precisa de pelo menos uma seção com nome.", "error")
+        return redirect(url_for("v2.menu_config"))
+    menu.save(sections, hidden, current_user.id)
+    flash("Menu salvo. Ele já vale para todo mundo (cada pessoa vê só as telas do seu perfil de acesso).", "success")
+    return redirect(url_for("v2.menu_config"))
+
+
+@bp.route("/configuracoes/menu/padrao", methods=["POST"])
+def menu_reset():
+    if not current_user.is_master:
+        abort(403)
+    flash("Menu de volta ao padrão." if menu.reset() else "O menu já estava no padrão.", "success")
+    return redirect(url_for("v2.menu_config"))
 
 
 @bp.route("/conta", methods=["GET", "POST"])
@@ -179,8 +259,12 @@ def _board_context(pipeline_id: int | None) -> dict:
 
 
 def _comercial_bestpipe() -> dict:
+    """CRM: o próprio (onde o time vai atuar, alimentado pelas bases do sistema) e a conferência com o Pipedrive."""
+    part = request.args.get("parte")
+    if part != "pipedrive":
+        return {"part": "proprio", "own": espelho.own_crm()}
     chosen = request.args.get("funil", type=int) or espelho.default_pipeline_id()
-    return _board_context(chosen)
+    return dict(_board_context(chosen), part="pipedrive")
 
 
 def _gestao_painel() -> dict:
@@ -354,6 +438,8 @@ def _applied_migrations() -> list:
 @bp.route("/prototipos/bestpipe/<path:path>")
 def bestpipe_files(path="index.html"):
     """Protótipo do BestPipe (referência de design do CRM próprio), atrás do login de administrador."""
+    if path.startswith("intro/"):  # a vinheta mora nos arquivos públicos (toca depois do login, para todos)
+        return redirect(url_for("static", filename=path))
     response = send_from_directory(os.path.join(PROTOTYPES, "bestpipe"), path, max_age=0)
     response.headers["Cache-Control"] = "private, max-age=300"
     return response

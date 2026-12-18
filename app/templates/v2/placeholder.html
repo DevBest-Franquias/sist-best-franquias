@@ -3,8 +3,8 @@
 
 {% block content %}
 {% set PLAN = {
-  ('comercial', 'cof'): ('Reservado', 'COF', 'Tela reservada no BestPipe para o sistema de COF que já existe (Admin, Líder e Closer). Ele entra aqui assim que os arquivos forem enviados.'),
-  ('comercial', 'comissoes'): ('Aguardando material', 'Gestão de comissões (provisionamento)', 'Um dos 4 sistemas da unificação. Para trazer: o código ou o link do sistema, as planilhas que ele usa e quem acessa.'),
+  ('comercial', 'cof'): ('Em andamento', 'COF', 'Sistema próprio de COF (Admin, Líder e Closer), com seção própria no menu. A integração com o BestPipe está em andamento: ele entra aqui assim que os arquivos forem enviados. Acompanhe em Andamento da 2.0.'),
+  ('comercial', 'comissoes'): ('Em andamento', 'Gestão de comissões (provisionamento)', 'Sistema próprio de comissões, com seção própria no menu. A integração está em andamento; para trazer: o código ou o link do sistema, as planilhas que ele usa e quem acessa. Acompanhe em Andamento da 2.0.'),
   ('marketing', 'painel'): ('Em construção', 'Marketing', 'Painel do marketing: origem dos leads (Instagram, anúncios, site, indicação…) e como cada canal converte no funil. Entra junto com o BestPipe, que registra o canal de origem de cada lead.'),
   ('marketing', 'copy'): ('Aguardando material', 'Guia de copy e contratos', 'Um dos 4 sistemas da unificação. Para trazer: o código ou o link do sistema e os modelos de copy e de contrato.'),
   ('onboarding', 'painel'): ('Em construção', 'Onboarding', 'Funil do implantador, depois do contrato assinado no Funil Closer: Início do onboarding › Em implantação › Ganho | Perda (etapas provisórias). Já está no protótipo do BestPipe; as etapas definitivas ainda vão ser enviadas. Quando existir no Pipedrive um funil com onboarding ou implantação no nome, o quadro dele aparece aqui sozinho.'),
@@ -13,11 +13,14 @@
 {% include "v2/_block_head.html" %}
 {% set item = PLAN.get((block.key, tab), ('Em construção', tab_label, 'Esta seção ainda está sendo desenhada.')) %}
 <div class="card v2-placeholder">
-  <span class="badge badge-neutral">{{ item[0] }}</span>
+  <span class="badge {{ 'badge-warning' if item[0] == 'Em andamento' else 'badge-neutral' }}">{{ item[0] }}</span>
   <h3>{{ item[1] }}</h3>
   <p class="muted">{{ item[2] }}</p>
+  {% if item[0] == 'Em andamento' and current_user.is_admin %}
+  <a class="btn" href="{{ url_for('v2.overview') }}#backlog">{{ icon('sparkles', 16) }}Ver no andamento da 2.0</a>
+  {% endif %}
   {% if block.key in ('onboarding', 'ongoing') %}
-  <a class="btn" href="{{ url_for('v2.block_tab', block='comercial', tab='bestpipe') }}">{{ icon('kanban', 16) }}Ver no protótipo do BestPipe</a>
+  <a class="btn" href="{{ url_for('v2.block_tab', block='comercial', tab='bestpipe') }}">{{ icon('kanban', 16) }}Ver no CRM</a>
   {% endif %}
 </div>
 {% endblock %}

@@ -1,0 +1,261 @@
+"""Menu lateral da nova versão: seções (Comercial, COF, Comissões, Gestão à Vista…) e, embaixo de cada uma, os
+botões das telas.
+
+O admin master decide quais seções existem, o nome, o ícone, a ordem e quais telas ficam em cada uma
+(Configurações → Menu). Fica num documento de v2_document (space "menu"); sem nada salvo vale DEFAULT.
+O menu só decide onde cada tela aparece: quem pode abrir cada tela continua sendo o perfil de acesso (secoes.py).
+Configurações fica sempre no rodapé do menu (não entra aqui, para ninguém se trancar fora).
+"""
+
+import json
+import re
+import secrets
+from dataclasses import dataclass, field
+
+from flask import request, url_for
+
+from ..models import db
+from . import secoes
+from .models import V2Document
+
+SPACE, COLLECTION, DOC = "menu", "config", "principal"
+
+
+@dataclass(frozen=True)
+class Page:
+    key: str
+    label: str
+    icon: str
+    endpoint: str
+    args: dict = field(default_factory=dict, hash=False)
+    access: str = ""  # chave do perfil de acesso (secoes.py)
+    home: str = ""  # seção padrão
+    hint: str = ""  # descrição curta (tela de configuração do menu)
+
+
+def _block(block: str, tab: str = "painel") -> dict:
+    return {"block": block, "tab": tab}
+
+
+_PAGES = [
+    Page("painel", "Painel", "layout-dashboard", "v2.block_tab", _block("comercial"), "painel", "comercial",
+         "Resumo do mês do comercial"),
+    Page("bestpipe", "CRM", "kanban", "v2.block_tab", _block("comercial", "bestpipe"), "bestpipe", "comercial",
+         "CRM próprio e conferência com o Pipedrive"),
+    Page("fila", "Fila", "list-checks", "v2_fila.index", {}, "fila", "comercial", "Fila de contatos do dia"),
+    Page("bases", "Bases", "layers", "v2_main.dashboard", {}, "bases", "comercial", "Bases de contatos"),
+    Page("ligacoes", "Ligações", "phone", "v2_calls.index", {}, "ligacoes", "comercial", "Ligações e WhatsApp"),
+    Page("metas", "Metas", "target", "v2_goals.index", {}, "metas", "comercial", "Metas de reuniões"),
+    Page("pipeline", "Funil", "funnel", "v2_pipeline.index", {}, "pipeline", "comercial",
+         "Funil do Pipedrive (Lei da Substituição)"),
+    Page("envios", "Envios", "upload", "v2_main.activity_uploads", {}, "envios", "comercial",
+         "Planilhas de atividades enviadas"),
+    Page("prospeccao", "Resumo do mês", "calendar-range", "v2.block_tab", _block("comercial", "prospeccao"),
+         "prospeccao", "comercial", "Metas, funil e ligações por mês"),
+    Page("cof", "Painel do COF", "clipboard-check", "v2.block_tab", _block("comercial", "cof"), "cof", "cof",
+         "Sistema próprio, em integração"),
+    Page("comissoes", "Painel de comissões", "coins", "v2.block_tab", _block("comercial", "comissoes"),
+         "comissoes", "comissoes", "Sistema próprio, em integração"),
+    Page("gestao.painel", "Painel", "gauge", "v2.block_tab", _block("gestao"), "gestao", "gestao",
+         "Planejado × real"),
+    Page("gestao.simulador", "Simulador de funil", "calculator", "v2.block_tab", _block("gestao", "simulador"),
+         "gestao", "gestao", "Gestão de rendimento"),
+    Page("gestao.metas", "Metas do time", "target", "v2.block_tab", _block("gestao", "metas"), "gestao", "gestao",
+         "Metas mensais por time e colaborador"),
+    Page("marketing.painel", "Painel", "megaphone", "v2.block_tab", _block("marketing"), "marketing", "marketing"),
+    Page("marketing.copy", "Guia de copy e contratos", "file-text", "v2.block_tab", _block("marketing", "copy"),
+         "marketing", "marketing", "Sistema próprio, em integração"),
+    Page("onboarding.painel", "Painel", "rocket", "v2.block_tab", _block("onboarding"), "onboarding", "onboarding"),
+    Page("ongoing.painel", "Painel", "repeat", "v2.block_tab", _block("ongoing"), "ongoing", "ongoing"),
+]
+PAGES = {p.key: p for p in _PAGES}
+
+# Ícones que o master pode escolher para uma seção
+SECTION_ICONS = {"briefcase": "Maleta", "kanban": "Quadro", "clipboard-check": "Prancheta", "coins": "Moedas",
+                 "gauge": "Velocímetro", "megaphone": "Megafone", "rocket": "Foguete", "repeat": "Ciclo",
+                 "target": "Alvo", "layers": "Camadas", "funnel": "Funil", "phone": "Telefone",
+                 "calculator": "Calculadora", "file-text": "Documento", "users": "Pessoas", "inbox": "Caixa de entrada",
+                 "sparkles": "Brilho", "layout-dashboard": "Painel", "database": "Banco de dados",
+                 "calendar": "Calendário"}
+# "andamento": sistema próprio que ainda está sendo integrado (selo no menu e no andamento da 2.0)
+STATUSES = {"": "No ar", "andamento": "Em andamento"}
+
+DEFAULT = [
+    {"id": "comercial", "label": "Comercial", "icon": "briefcase", "status": "",
+     "pages": ["painel", "bestpipe", "fila", "bases", "ligacoes", "metas", "pipeline", "envios", "prospeccao"]},
+    {"id": "cof", "label": "COF", "icon": "clipboard-check", "status": "andamento", "pages": ["cof"]},
+    {"id": "comissoes", "label": "Comissões", "icon": "coins", "status": "andamento", "pages": ["comissoes"]},
+    {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
+     "pages": ["gestao.painel", "gestao.simulador", "gestao.metas"]},
+    {"id": "marketing", "label": "Marketing", "icon": "megaphone", "status": "",
+     "pages": ["marketing.painel", "marketing.copy"]},
+    {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "", "pages": ["onboarding.painel"]},
+    {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel"]},
+]
+MAX_SECTIONS = 20
+MAX_LABEL = 40
+SECTION_ID = re.compile(r"^[a-z0-9-]{1,24}$")
+
+
+def _doc():
+    return V2Document.query.filter_by(space=SPACE, collection=COLLECTION, doc_id=DOC).first()
+
+
+def _clean(sections, hidden) -> tuple[list[dict], list[str]]:
+    """Valida o que veio do banco ou do formulário. Tela desconhecida some; tela que não está em nenhuma seção nem
+    oculta (uma tela nova, criada depois da última configuração) entra na seção padrão dela."""
+    clean, used, ids = [], set(), set()
+    for raw in sections if isinstance(sections, list) else []:
+        if not isinstance(raw, dict) or len(clean) >= MAX_SECTIONS:
+            continue
+        sid = str(raw.get("id") or "")
+        label = " ".join(str(raw.get("label") or "").split())[:MAX_LABEL]
+        if not SECTION_ID.match(sid) or sid in ids or not label:
+            continue
+        pages = [k for k in raw.get("pages") or [] if isinstance(k, str) and k in PAGES and k not in used]
+        used.update(pages)
+        ids.add(sid)
+        icon = raw.get("icon") if raw.get("icon") in SECTION_ICONS else "layers"
+        status = raw.get("status") if raw.get("status") in STATUSES else ""
+        clean.append({"id": sid, "label": label, "icon": icon, "status": status, "pages": pages})
+    hidden_clean = [k for k in hidden if isinstance(k, str) and k in PAGES and k not in used] \
+        if isinstance(hidden, list) else []
+    used.update(hidden_clean)
+    by_id = {s["id"]: s for s in clean}
+    for page in _PAGES:
+        if page.key in used:
+            continue
+        target = by_id.get(page.home)
+        if target is None:
+            default = next(s for s in DEFAULT if s["id"] == page.home)
+            target = dict(default, pages=[])
+            clean.append(target)
+            by_id[target["id"]] = target
+        target["pages"].append(page.key)
+    return clean, hidden_clean
+
+
+def _default() -> tuple[list[dict], list[str]]:
+    return _clean([dict(s, pages=list(s["pages"])) for s in DEFAULT], [])
+
+
+def _load() -> tuple[list[dict], list[str]]:
+    item = _doc()
+    data = item.as_dict() if item else {}
+    return _clean(data.get("sections"), data.get("hidden")) if data else _default()
+
+
+def load() -> tuple[list[dict], list[str]]:
+    """(seções, telas ocultas) em vigor. Se a leitura falhar, o menu padrão (a tela não cai)."""
+    from .espelho import safe
+
+    return safe(_load, None) or _default()
+
+
+def is_custom() -> bool:
+    return _doc() is not None
+
+
+def save(sections: list[dict], hidden: list[str], user_id: int | None) -> None:
+    clean, hidden_clean = _clean(sections, hidden)
+    item = _doc()
+    if item is None:
+        item = V2Document(space=SPACE, collection=COLLECTION, doc_id=DOC)
+        db.session.add(item)
+    item.data = json.dumps({"sections": clean, "hidden": hidden_clean}, ensure_ascii=False)
+    item.updated_by = user_id
+    db.session.commit()
+
+
+def reset() -> bool:
+    item = _doc()
+    if item is None:
+        return False
+    db.session.delete(item)
+    db.session.commit()
+    return True
+
+
+def from_form(form) -> tuple[list[dict], list[str]]:
+    """Formulário de Configurações → Menu: cada seção (nome, ícone, situação, ordem, apagar) e, para cada tela,
+    a seção onde ela fica ("" = oculta) e a ordem dentro da seção. Seções novas vêm como novo-1, novo-2…
+    Tela de uma seção apagada sai do menu; tela mandada para uma seção nova sem nome volta para a seção padrão."""
+    rows, dropped = [], set()
+    for sid in form.getlist("secao"):
+        if not (SECTION_ID.match(sid) or sid.startswith("novo-")):
+            continue
+        label = form.get(f"nome:{sid}", "")
+        if form.get(f"apagar:{sid}") or not label.strip():
+            dropped.add(sid)  # seção apagada: as telas dela saem do menu
+            continue
+        real_id = sid if not sid.startswith("novo-") else "s" + secrets.token_hex(4)
+        rows.append({"form_id": sid, "id": real_id, "label": label, "icon": form.get(f"icone:{sid}", ""),
+                     "status": form.get(f"situacao:{sid}", ""), "order": _number(form.get(f"ordem:{sid}")),
+                     "pages": []})
+    rows.sort(key=lambda r: r["order"])
+    by_form = {r["form_id"]: r for r in rows}
+    placed, hidden = [], []
+    for key in PAGES:
+        where = form.get(f"tela:{key}")
+        if where is None:
+            continue
+        if where == "" or (where in dropped and not where.startswith("novo-")):
+            hidden.append(key)
+        elif where in by_form:
+            placed.append((by_form[where], _number(form.get(f"pos:{key}")), key))
+    for row, _pos, key in sorted(placed, key=lambda t: t[1]):
+        row["pages"].append(key)
+    return [{k: r[k] for k in ("id", "label", "icon", "status", "pages")} for r in rows], hidden
+
+
+def _number(value) -> float:
+    try:
+        return float(str(value).replace(",", "."))
+    except (TypeError, ValueError):
+        return 999.0
+
+
+# ------------------------------------------------------------------ menu da pessoa logada
+
+def current_key() -> str | None:
+    """Tela aberta (chave de PAGES ou da seção de configurações)."""
+    endpoint, args = request.endpoint, request.view_args or {}
+    if endpoint == "v2.block_tab":
+        block, tab = args.get("block"), args.get("tab", "painel")
+        if block == "comercial":
+            return "bases" if tab == "base" else tab
+        return f"{block}.{tab}"
+    return secoes.section_of(endpoint, args)
+
+
+def sidebar() -> dict:
+    """Seções com os botões que a pessoa pode abrir, a seção e a tela abertas."""
+    sections, _hidden = load()
+    here = current_key()
+    out, current_section, current_page = [], None, None
+    for section in sections:
+        items = []
+        for key in section["pages"]:
+            page = PAGES[key]
+            if not secoes.can(page.access):
+                continue
+            item = {"key": key, "label": page.label, "icon": page.icon, "url": url_for(page.endpoint, **page.args),
+                    "active": key == here}
+            items.append(item)
+            if item["active"]:
+                current_page = item
+        if not items:
+            continue
+        entry = dict(section, items=items, active=any(i["active"] for i in items),
+                     status_label=STATUSES.get(section["status"], ""))
+        if entry["active"]:
+            current_section = entry
+        out.append(entry)
+    return {"sections": out, "section": current_section, "page": current_page, "here": here}
+
+
+def first_url() -> str | None:
+    """Primeira tela do menu que a pessoa pode abrir."""
+    for section in sidebar()["sections"]:
+        return section["items"][0]["url"]
+    return None

@@ -1,0 +1,97 @@
+{% extends "v2/layout.html" %}
+{% block title %}Menu{% endblock %}
+{% macro page_row(key, sid) %}
+{% set p = pages[key] %}
+<li class="v2-menu-page">
+  <span class="v2-menu-page-icon">{{ icon(p.icon, 16) }}</span>
+  <span class="v2-menu-page-text"><b>{{ p.label }}</b><small class="muted">{{ p.hint or ('acesso: ' ~ access_labels.get(p.access, p.access)) }}</small></span>
+  <label class="v2-menu-mini">Seção
+    <select name="tela:{{ key }}" aria-label="Seção de {{ p.label }}">
+      {% for s in sections %}<option value="{{ s.id }}" {{ 'selected' if s.id == sid }}>{{ s.label }}</option>{% endfor %}
+      <option value="novo-1">Nova seção 1</option>
+      <option value="novo-2">Nova seção 2</option>
+      <option value="" {{ 'selected' if not sid }}>Oculta (fora do menu)</option>
+    </select>
+  </label>
+  <label class="v2-menu-mini v2-menu-num">Ordem <input name="pos:{{ key }}" type="number" min="1" max="99" value="{{ position.get(key, 99) }}" inputmode="numeric"></label>
+</li>
+{% endmacro %}
+{% macro section_fields(sid, label, icon_name, status, order) %}
+<input type="hidden" name="secao" value="{{ sid }}">
+<div class="v2-menu-sec-fields">
+  <label class="v2-menu-num">Ordem <input name="ordem:{{ sid }}" type="number" min="1" max="99" value="{{ order }}" inputmode="numeric"></label>
+  <label class="v2-menu-name">Nome da seção <input name="nome:{{ sid }}" value="{{ label }}" maxlength="40" {{ 'placeholder="Ex.: Contratos"'|safe if not label }}></label>
+  <label>Ícone
+    <select name="icone:{{ sid }}">{% for i, text in icons.items() %}<option value="{{ i }}" {{ 'selected' if i == icon_name }}>{{ text }}</option>{% endfor %}</select>
+  </label>
+  <label>Situação
+    <select name="situacao:{{ sid }}">{% for key, text in statuses.items() %}<option value="{{ key }}" {{ 'selected' if key == status }}>{{ text }}</option>{% endfor %}</select>
+  </label>
+</div>
+{% endmacro %}
+{% block content %}
+<div class="v2-head">
+  <span class="overline">{{ icon('sliders', 14) }} Configurações</span>
+  <h1>Menu</h1>
+  <p class="muted">As seções do menu lateral e as telas (botões) de cada uma. O menu é o mesmo para todo mundo; cada pessoa só vê as telas que o perfil de acesso dela abre (Perfis de acesso). Configurações fica sempre no rodapé do menu.</p>
+</div>
+
+{% if not can_edit %}
+<div class="card card-soft"><p>{{ icon('lock', 16) }} Só o admin master muda o menu. Você está vendo como ele está hoje.</p></div>
+{% endif %}
+
+<form method="post" action="{{ url_for('v2.menu_save') }}" class="v2-menu-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <fieldset {{ 'disabled' if not can_edit }}>
+  {% for s in sections %}
+  <section class="card v2-menu-sec" aria-label="Seção {{ s.label }}">
+    <div class="v2-menu-sec-head">
+      <span class="v2-sec-icon">{{ icon(s.icon, 16) }}</span>
+      <strong>{{ s.label }}</strong>
+      {% if s.status %}<em class="v2-sec-badge">{{ statuses[s.status] }}</em>{% endif %}
+      <label class="check v2-menu-del"><input type="checkbox" name="apagar:{{ s.id }}" value="1"> Apagar seção (as telas dela saem do menu)</label>
+    </div>
+    {{ section_fields(s.id, s.label, s.icon, s.status, loop.index) }}
+    {% if s.pages %}
+    <ul class="v2-menu-pages">{% for key in s.pages %}{{ page_row(key, s.id) }}{% endfor %}</ul>
+    {% else %}<p class="muted">Sem telas: escolha esta seção em alguma tela para ela aparecer no menu.</p>{% endif %}
+  </section>
+  {% endfor %}
+
+  {% if hidden %}
+  <section class="card v2-menu-sec is-hidden" aria-label="Telas ocultas">
+    <div class="v2-menu-sec-head"><span class="v2-sec-icon">{{ icon('eye-off', 16) }}</span><strong>Telas fora do menu</strong></div>
+    <p class="muted">Continuam abrindo pelo endereço para quem tem acesso; só não aparecem no menu.</p>
+    <ul class="v2-menu-pages">{% for key in hidden %}{{ page_row(key, '') }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  <section class="card v2-menu-sec is-new" aria-label="Seções novas">
+    <div class="v2-menu-sec-head"><span class="v2-sec-icon">{{ icon('plus', 16) }}</span><strong>Seções novas</strong></div>
+    <p class="muted">Dê um nome e escolha "Nova seção 1" ou "Nova seção 2" nas telas que vão para ela. Sem nome, é ignorada.</p>
+    {% for n in [1, 2] %}
+    <div class="v2-menu-new"><b class="muted">Nova seção {{ n }}</b>{{ section_fields('novo-' ~ n, '', 'layers', '', sections|length + n) }}</div>
+    {% endfor %}
+  </section>
+
+  {% if can_edit %}
+  <div class="actions v2-menu-actions">
+    <button class="btn btn-primary" type="submit">{{ icon('check', 16) }}Salvar menu</button>
+  </div>
+  {% endif %}
+  </fieldset>
+</form>
+{% if can_edit and custom %}
+<form method="post" action="{{ url_for('v2.menu_reset') }}" class="v2-menu-reset">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn btn-sm" type="submit" data-confirm="Voltar o menu para o padrão? As seções criadas somem e as telas voltam para as seções de origem.">{{ icon('undo', 16) }}Voltar ao menu padrão</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  document.querySelectorAll("[data-confirm]").forEach(function (b) {
+    b.addEventListener("click", function (e) { if (!confirm(b.dataset.confirm)) e.preventDefault(); });
+  });
+</script>
+{% endblock %}

@@ -1,51 +1,68 @@
 {% extends "v2/layout.html" %}
-{% block title %}Início{% endblock %}
+{% block title %}Andamento da 2.0{% endblock %}
 {% block content %}
 <div class="v2-head">
-  <span class="overline">Nova versão · {{ app_version }}</span>
-  <h1>Sistema comercial unificado</h1>
-  <p class="muted">Os sistemas da Best num lugar só, em 5 blocos. Esta é a V0: as telas já são do próprio sistema e espelham ao vivo o que acontece na prospecção ativa, que continua no ar para o time recebendo os dados do Pipedrive.</p>
+  <span class="overline">{{ icon('sparkles', 14) }} Andamento da versão 2.0 · {{ app_version }}</span>
+  <h1>BestPipe 2.0: {{ progress.percent }}% pronto</h1>
+  <p class="muted">Os sistemas da Best num lugar só. A porcentagem sai do backlog abaixo: cada item feito conta inteiro e cada item em andamento conta pela metade. Meta: {{ goal }}.</p>
 </div>
 
-<a class="v2-hero" href="{{ url_for('v2.block_tab', block='gestao', tab='simulador') }}">
-  <div class="v2-hero-icon">{{ icon('calculator', 30) }}</div>
-  <div class="v2-hero-text">
-    <span class="v2-hero-kicker">Gestão de rendimento</span>
-    <strong>Simulador de funil comercial</strong>
-    <span>Quantos contratos o time gera com a capacidade atual de SDRs e closers, quanto cada um ainda aguenta por dia e a meta reversa. Um clique preenche com as taxas reais do time.</span>
+<section class="card v2-progress-card" aria-label="Quanto da versão 2.0 está pronto">
+  <div class="v2-progress-big">
+    <strong>{{ progress.percent }}<small>%</small></strong>
+    <span class="muted">da versão 2.0 pronta</span>
   </div>
-  <span class="btn btn-light">Abrir simulador {{ icon('chevron-right', 16) }}</span>
-</a>
+  <div class="v2-progress-detail">
+    <div class="v2-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress.percent }}" aria-label="{{ progress.percent }}% pronto">
+      <span class="is-done" style="width: {{ (100 * progress.done / progress.total)|round(1) if progress.total else 0 }}%"></span><span class="is-doing" style="width: {{ (100 * progress.doing / progress.total)|round(1) if progress.total else 0 }}%"></span>
+    </div>
+    <ul class="v2-progress-legend">
+      <li><i class="is-done"></i><b>{{ progress.done }}</b> feito{{ 's' if progress.done != 1 }}</li>
+      <li><i class="is-doing"></i><b>{{ progress.doing }}</b> em andamento</li>
+      <li><i class="is-todo"></i><b>{{ progress.todo }}</b> a fazer</li>
+    </ul>
+  </div>
+</section>
 
-<div class="v2-grid">
-  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial') }}">
-    <span class="v2-feature-icon">{{ icon('briefcase', 22) }}</span>
-    <strong>Comercial</strong>
-    <span class="muted">Reuniões, conformidade, funil do mês e ligações por SDR, lidos ao vivo do sistema atual.</span>
-    <span class="badge badge-success">Dados reais</span>
-  </a>
-  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial', tab='bestpipe') }}">
-    <span class="v2-feature-icon">{{ icon('kanban', 22) }}</span>
-    <strong>BestPipe</strong>
-    <span class="muted">Os negócios do Pipedrive em quadro, etapa por etapa, com os parados em destaque.</span>
-    <span class="badge">Espelho do Pipedrive</span>
-  </a>
-  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial', tab='base') }}">
-    <span class="v2-feature-icon">{{ icon('layers', 22) }}</span>
-    <strong>Gestão de base</strong>
-    <span class="muted">Quanto de cada base de contatos já foi trabalhado, por canal.</span>
-    <span class="badge badge-success">Dados reais</span>
-  </a>
-  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='gestao', tab='metas') }}">
-    <span class="v2-feature-icon">{{ icon('target', 22) }}</span>
-    <strong>Metas do time</strong>
-    <span class="muted">Metas mensais de SDRs e closers, por pessoa e do time, salvas no sistema.</span>
-    <span class="badge">Gestão de rendimento</span>
-  </a>
-</div>
+<section class="card" id="backlog">
+  <div class="card-head"><h3>{{ icon('list-checks', 18) }} Backlog</h3><span class="muted">{{ progress.total }} itens · {{ 'mude a situação e salve' if can_edit else 'só administradores mudam' }}</span></div>
+  <form method="post" action="{{ url_for('v2.backlog_save') }}" id="backlog-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for phase, rows in phases %}
+    <h4 class="v2-backlog-phase">{{ phase }}</h4>
+    <ul class="v2-backlog">
+      {% for i in rows %}
+      <li class="v2-backlog-item is-{{ i.status }}">
+        <span class="v2-backlog-dot" aria-hidden="true">{{ icon('check' if i.status == 'feito' else ('loader' if i.status == 'andamento' else 'circle-dashed'), 14) }}</span>
+        <span class="v2-backlog-title">{{ i.title }}</span>
+        {% if can_edit %}
+        <select name="situacao:{{ i.id }}" aria-label="Situação: {{ i.title }}">
+          {% for key, label in statuses.items() %}<option value="{{ key }}" {{ 'selected' if key == i.status }}>{{ label }}</option>{% endfor %}
+        </select>
+        <button class="icon-btn" type="submit" form="backlog-remove" name="id" value="{{ i.id }}" title="Tirar do backlog" aria-label="Tirar do backlog: {{ i.title }}" data-confirm="Tirar do backlog: {{ i.title }}?">{{ icon('trash', 14) }}</button>
+        {% else %}
+        <span class="badge nowrap {{ 'badge-success' if i.status == 'feito' else ('badge-neutral' if i.status == 'fazer' else '') }}">{{ statuses[i.status] }}</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endfor %}
+    {% if can_edit %}<div class="actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }}Salvar backlog</button></div>{% endif %}
+  </form>
+  {% if can_edit %}
+  <form method="post" action="{{ url_for('v2.backlog_remove') }}" id="backlog-remove" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
+  <form method="post" action="{{ url_for('v2.backlog_add') }}" class="v2-backlog-add">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Novo item <input name="titulo" maxlength="140" placeholder="Ex.: Contratos assinados pelo sistema" required></label>
+    <label>Fase <select name="fase">{% for p in phase_names %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select></label>
+    <label>Situação <select name="situacao">{% for key, label in statuses.items() %}<option value="{{ key }}" {{ 'selected' if key == 'fazer' }}>{{ label }}</option>{% endfor %}</select></label>
+    <button class="btn" type="submit">{{ icon('plus', 16) }}Adicionar</button>
+  </form>
+  {% endif %}
+</section>
 
 <div class="card">
-  <div class="card-head"><h3>O que está entrando aqui</h3><span class="muted">reunião de 18/12/2026 · meta: meados de janeiro</span></div>
+  <div class="card-head"><h3>{{ icon('layers', 18) }} Sistemas que entram no BestPipe</h3><span class="muted">COF e comissões já têm seção própria no menu</span></div>
   <div class="table-wrap">
   <table class="table">
     <thead><tr><th>Sistema</th><th>Onde fica</th><th>Situação</th><th>Observação</th></tr></thead>
@@ -54,7 +71,7 @@
       <tr>
         <td class="strong"><a href="{{ url_for('v2.block_tab', block=s.block, tab=s.tab) }}">{{ s.name }}</a></td>
         <td>{{ block_by_key[s.block].label }}</td>
-        <td><span class="badge nowrap {{ 'badge-success' if s.status == 'no-ar' else ('badge-neutral' if s.status == 'em-breve' else '') }}">{{ status_label[s.status] }}</span></td>
+        <td><span class="badge nowrap {{ 'badge-success' if s.status == 'no-ar' else ('badge-neutral' if s.status == 'em-breve' else 'badge-warning') }}">{{ status_label[s.status] }}</span></td>
         <td class="muted">{{ s.note }}</td>
       </tr>
       {% endfor %}
@@ -63,23 +80,36 @@
   </div>
 </div>
 
-<div class="v2-grid">
-  {% for b in v2_blocks %}
-  <a class="card v2-block-card" href="{{ url_for('v2.block_tab', block=b.key) }}">
-    <span class="v2-feature-icon">{{ icon(b.icon, 22) }}</span>
-    <strong>{{ b.label }}</strong>
-    <span class="muted">{{ b.summary }}</span>
-  </a>
-  {% endfor %}
-</div>
+<section class="card" id="log">
+  <div class="card-head"><h3>{{ icon('history', 18) }} Log de versões da 2.0</h3><a href="{{ url_for('v2.versions') }}">Todas as versões {{ icon('chevron-right', 14) }}</a></div>
+  <ol class="v2-log">
+    {% for e in log %}
+    <li>
+      <details {{ 'open' if loop.first }}>
+        <summary><b>{{ e.version }}</b><span>{{ e.title }}</span><small class="muted">{{ e.date }}</small></summary>
+        <ul class="v2-list">{% for item in e['items'] %}<li>{{ item }}</li>{% endfor %}</ul>
+      </details>
+    </li>
+    {% else %}
+    <li class="muted">Nenhuma versão da 2.0 ainda.</li>
+    {% endfor %}
+  </ol>
+</section>
 
 <div class="card card-soft">
   <h3>{{ icon('database', 18) }} Como os dados do sistema atual ficam protegidos</h3>
   <ul class="v2-list">
     <li>O webhook e a conferência diária do Pipedrive não mudaram: continuam gravando nas mesmas tabelas.</li>
-    <li>A nova versão lê os dados do sistema atual direto do mesmo banco, ao vivo, sem copiar nem alterar nada. O que é dela (metas do time, cenários do simulador) fica em tabelas próprias, com nome começando por <code>v2_</code>.</li>
+    <li>A nova versão lê os dados do sistema atual direto do mesmo banco, ao vivo, sem copiar nem alterar nada. O que é dela (menu, backlog, metas do time, cenários do simulador, perfis de acesso) fica em tabelas próprias, com nome começando por <code>v2_</code>.</li>
     <li>Cada mudança no banco da nova versão é uma migração numerada, registrada com data (veja em <a href="{{ url_for('v2.versions') }}">Versões</a>).</li>
     <li>O sistema atual foi marcado como versão {{ legacy_version }}: dá para voltar exatamente a ele a qualquer momento.</li>
   </ul>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.querySelectorAll("[data-confirm]").forEach(function (b) {
+    b.addEventListener("click", function (e) { if (!confirm(b.dataset.confirm)) e.preventDefault(); });
+  });
+</script>
 {% endblock %}

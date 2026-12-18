@@ -19,9 +19,9 @@ SECTIONS = {
         ("bases", "Bases", "v2_main.dashboard", {}),
         ("ligacoes", "Ligações", "v2_calls.index", {}),
         ("metas", "Metas", "v2_goals.index", {}),
-        ("pipeline", "Pipeline", "v2_pipeline.index", {}),
+        ("pipeline", "Funil", "v2_pipeline.index", {}),
         ("envios", "Envios", "v2_main.activity_uploads", {}),
-        ("bestpipe", "BestPipe", "v2.block_tab", {"block": "comercial", "tab": "bestpipe"}),
+        ("bestpipe", "CRM", "v2.block_tab", {"block": "comercial", "tab": "bestpipe"}),
         ("prospeccao", "Resumo do mês", "v2.block_tab", {"block": "comercial", "tab": "prospeccao"}),
         ("cof", "COF", "v2.block_tab", {"block": "comercial", "tab": "cof"}),
         ("comissoes", "Comissões", "v2.block_tab", {"block": "comercial", "tab": "comissoes"}),
@@ -33,10 +33,11 @@ SECTIONS = {
         ("alertas", "Alertas", "v2_alerts.index", {}),
         ("versoes", "Versões", "v2.versions", {}),
         ("andamento", "Andamento da 2.0", "v2.overview", {}),
+        ("menu", "Menu", "v2.menu_config", {}),
     ],
 }
 CONFIG_BLOCK = {"key": "configuracoes", "label": "Configurações", "icon": "settings",
-                "summary": "Usuários, perfis de acesso, integração com o Pipedrive, alertas e versões."}
+                "summary": "Usuários, perfis de acesso, integração com o Pipedrive, alertas, versões e menu."}
 
 # Blocos que, por enquanto, são uma seção só (todas as abas juntas)
 WHOLE_BLOCKS = ["gestao", "marketing", "onboarding", "ongoing"]
@@ -55,7 +56,7 @@ PROFILES = {
                "integração nem configurações.", [k for k in ALL if k not in CONFIG]),
     "sdr": ("SDR", "Só as próprias metas e ligações (como no sistema atual).", ["metas", "ligacoes"]),
     "closer": ("Closer", "Só as próprias metas e ligações (como no sistema atual).", ["metas", "ligacoes"]),
-    "usuario": ("Usuário", "As telas de trabalho do comercial (fila, bases, ligações, metas, pipeline e envios) "
+    "usuario": ("Usuário", "As telas de trabalho do comercial (fila, bases, ligações, metas, funil e envios) "
                 "e os alertas.", ["fila", "bases", "ligacoes", "metas", "pipeline", "envios", "alertas"]),
     "personalizado": ("Personalizado", "Marque seção por seção.", []),
 }
@@ -97,8 +98,10 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             return "acessos"
         if name in ("versions", "legacy_switch"):
             return "versoes"
-        if name == "overview":
+        if name in ("overview", "backlog_save", "backlog_add", "backlog_remove"):
             return "andamento"
+        if name.startswith("menu_"):
+            return "menu"
     return None
 
 
