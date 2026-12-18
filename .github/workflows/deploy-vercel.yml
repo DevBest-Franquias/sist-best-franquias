@@ -104,11 +104,22 @@ jobs:
         run: vercel build --prod --token "$VERCEL_TOKEN"
       - name: Publicar
         # Fora do repositório: sem a pasta .git a CLI não envia o autor do commit.
+        # Copia o projeto inteiro (menos o .git): as funções Python do build apontam para os arquivos do
+        # app por caminho relativo à pasta de onde se publica; só a pasta .vercel não basta.
         run: |
           pasta="$RUNNER_TEMP/publicar"
-          mkdir -p "$pasta"
-          cp -R .vercel "$pasta/"
+          cp -a . "$pasta"
+          rm -rf "$pasta/.git"
           cd "$pasta"
+          python3 - <<'PY'
+          import glob, json, os, sys
+          configs = glob.glob(".vercel/output/functions/**/.vc-config.json", recursive=True)
+          faltam = [p for c in configs for p in json.load(open(c)).get("filePathMap", {}).values() if not os.path.exists(p)]
+          if not configs or faltam:
+              print(f"::error::Pacote incompleto para publicar: {len(configs)} função(ões), arquivos faltando: {faltam[:5]}")
+              sys.exit(1)
+          print(f"Pacote conferido: {len(configs)} função(ões), todos os arquivos presentes.")
+          PY
           url=$(vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN")
           echo "Deploy: $url"
           vercel inspect "$url" --token "$VERCEL_TOKEN" 2>&1 | sed -n '/Aliases/,/^$/p'
