@@ -2,6 +2,7 @@
 e versionamento."""
 
 import json
+import pathlib
 
 from app import version
 from app.models import PipedriveUser, User, db
@@ -170,6 +171,8 @@ def test_shared_documents_api(app):
 def test_versioning(app):
     entries = version.changelog()
     assert entries[0]["version"] == version.NEXT and entries[0]["line"] == "v2"
+    # versões de antes da marcação automática trazem o commit da marca
+    assert all(e["commit"] and len(e["commit"]) == 40 for e in entries if e["version"] in ("1.0.0", "2.0.0-alfa.1"))
     assert any(e["version"] == version.LEGACY and e["line"] == "v1" for e in entries)
     assert all(e["items"] for e in entries)
     with app.app_context():
@@ -181,6 +184,59 @@ def test_versioning(app):
     page = login(app, "admin").get("/v2/versoes").get_data(as_text=True)
     assert version.NEXT in page and version.LEGACY in page and "Migrações do banco" in page
     assert f"Versão {version.LEGACY}" in login(app, "comum").get("/ligacoes").get_data(as_text=True)
+
+
+def test_tagging_script_creates_missing_version_tags(tmp_path):
+    """O job marcar-versao do deploy: marca cada versão do CHANGELOG no commit da linha "Commit:" ou, se for a versão
+    atual, no commit publicado; não mexe em marca que já existe e não refaz nada na segunda vez."""
+    import os
+    import re
+    import shutil
+    import subprocess
+    import sys
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    origin, work = tmp_path / "origin.git", tmp_path / "work"
+    env = dict(os.environ, GIT_AUTHOR_NAME="Teste", GIT_AUTHOR_EMAIL="teste@exemplo.com",
+               GIT_COMMITTER_NAME="Teste", GIT_COMMITTER_EMAIL="teste@exemplo.com")
+
+    def git(*args, cwd=work):
+        return subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q", "--bare", str(origin), cwd=tmp_path)
+    git("init", "-q", "-b", "main", str(work), cwd=tmp_path)
+    git("remote", "add", "origin", str(origin))
+    (work / "app").mkdir()
+    (work / ".github" / "scripts").mkdir(parents=True)
+    shutil.copy(root / ".github" / "scripts" / "marcar_versoes.py", work / ".github" / "scripts")
+    source = (root / "app" / "version.py").read_text()
+    source = re.sub(r'^LEGACY = ".*"$', 'LEGACY = "1.0.1"', source, flags=re.M)
+    (work / "app" / "version.py").write_text(re.sub(r'^NEXT = ".*"$', 'NEXT = "2.0.0-alfa.2"', source, flags=re.M))
+    (work / "CHANGELOG.md").write_text("# Versões\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "antigo")
+    old = git("rev-parse", "HEAD")
+    git("tag", "-a", "v1.0.1", "-m", "já existia")  # marca que já existe: não pode mudar de lugar
+    (work / "CHANGELOG.md").write_text(
+        "# Versões\n\n## [2.0.0-alfa.2] — 19/12/2026 · Segunda alfa\n- item\n\n"
+        f"## [2.0.0-alfa.1] — 18/12/2026 · Primeira alfa\nCommit: `{old}`\n- item\n\n"
+        "## [1.0.1] — 18/12/2026 · Correção\n- item\n\n## [1.0.0] — 01/12/2026 · Sem commit\n- item\n")
+    git("commit", "-q", "-am", "atual")
+    current = git("rev-parse", "HEAD")
+    git("push", "-q", "origin", "main", "refs/tags/v1.0.1")
+
+    def run():
+        result = subprocess.run([sys.executable, ".github/scripts/marcar_versoes.py"], cwd=work, capture_output=True,
+                                text=True, env=dict(env, GITHUB_SHA=current))
+        assert result.returncode == 0, result.stdout + result.stderr
+        return result.stdout
+
+    out = run()
+    tags = {line.split("refs/tags/")[1]: line.split()[0]
+            for line in git("ls-remote", "--tags", str(origin)).splitlines() if line.endswith("^{}")}
+    assert tags == {"v2.0.0-alfa.2^{}": current, "v2.0.0-alfa.1^{}": old, "v1.0.1^{}": old}
+    assert "v1.0.0 fica sem marca" in out
+    assert "Nenhuma marca nova" in run()
 
 
 def test_build_number_from_deploy_file(tmp_path, monkeypatch):

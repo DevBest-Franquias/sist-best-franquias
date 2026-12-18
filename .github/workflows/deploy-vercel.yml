@@ -5,6 +5,8 @@
 # fora do repositório (sem a pasta .git, a Vercel não vê o autor). Assim cada pessoa commita no
 # próprio nome. Configuração (uma vez): README → Deploy pelo GitHub Actions.
 #
+# Depois de publicar, o job marcar-versao cria as marcas de versão (tags vX.Y.Z) que faltam: .github/scripts/marcar_versoes.py.
+#
 # Push feito por sessão do Claude na nuvem não dispara este workflow: rode à mão (Actions → Run workflow).
 
 name: Testes e deploy na Vercel
@@ -125,3 +127,19 @@ jobs:
           url=$(vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN")
           echo "Deploy: $url"
           vercel inspect "$url" --token "$VERCEL_TOKEN" 2>&1 | sed -n '/Aliases/,/^$/p'
+
+  marcar-versao:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # só este job escreve no repositório: cria as marcas de versão (tags)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # histórico inteiro: versões antigas apontam para commits anteriores
+      - name: Criar as marcas de versão que faltam
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 .github/scripts/marcar_versoes.py

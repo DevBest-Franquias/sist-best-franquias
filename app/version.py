@@ -7,7 +7,8 @@ Duas linhas convivem enquanto o revamp é construído:
 - 2.x: a nova versão (v2), só para administradores e admin master. Enquanto estiver em construção é "alfa"
   (2.0.0-alfa.1, alfa.2…); quando for liberada para todos, vira 2.0.0.
 
-Toda versão nova ganha uma entrada no CHANGELOG.md (a tela de versões lê de lá) e uma tag no git.
+Toda versão nova ganha uma entrada no CHANGELOG.md (a tela de versões lê de lá). A marca no git (tag vX.Y.Z) é
+criada pelo workflow de deploy (.github/scripts/marcar_versoes.py) no primeiro deploy que traz o número novo.
 """
 
 import os
@@ -15,7 +16,7 @@ import re
 import subprocess
 from functools import lru_cache
 
-LEGACY = "1.0.1"
+LEGACY = "1.0.2"
 NEXT = "2.0.0-alfa.1"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,6 +42,7 @@ def build() -> str:
     return sha[:7]
 
 
+COMMIT = re.compile(r"^Commit:\s*`?(?P<sha>[0-9a-f]{7,40})`?\s*$")  # versões de antes da marcação automática
 HEADING = re.compile(r"^## \[(?P<version>[^\]]+)\]\s*[—-]\s*(?P<date>[^·]+?)\s*(?:·\s*(?P<title>.+))?$")
 
 
@@ -57,8 +59,10 @@ def changelog() -> list[dict]:
         match = HEADING.match(line.strip())
         if match:
             entries.append({"version": match["version"], "date": match["date"].strip(),
-                            "title": (match["title"] or "").strip(), "items": [], "line": "v2" if
+                            "title": (match["title"] or "").strip(), "items": [], "commit": None, "line": "v2" if
                             match["version"].startswith("2") else "v1"})
+        elif entries and COMMIT.match(line.strip()):
+            entries[-1]["commit"] = COMMIT.match(line.strip())["sha"]
         elif entries and line.startswith("- "):
             entries[-1]["items"].append(line[2:].strip())
         elif entries and line.startswith("  ") and entries[-1]["items"]:

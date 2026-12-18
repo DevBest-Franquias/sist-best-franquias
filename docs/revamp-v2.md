@@ -84,11 +84,12 @@ Pipedrive segue intacto.
 
 - **1.x = sistema atual**, **2.x = nova versão**. Versões em `app/version.py`; histórico em `CHANGELOG.md`
   (aparece em */v2/versoes*); rodapé das telas mostra a versão e o build (commit).
-- **Marcas no repositório:** `v1.0.0` (o sistema antes do revamp) e `v2.0.0-alfa.1` (a fundação). Para
-  ver ou voltar a uma versão: `git checkout v1.0.0`.
+- **Marcas no repositório (tags):** `v1.0.0` (o sistema antes do revamp), `v2.0.0-alfa.1` (a fundação) e
+  `v1.0.1` (deploy pelo GitHub Actions). Para ver ou voltar a uma versão: `git checkout v1.0.0`.
 - **Sufixos:** `-alfa.N` em construção, `-beta.N` em teste com o time, sem sufixo = liberada.
-- **A cada entrega:** subir o número em `app/version.py`, escrever a entrada no topo do `CHANGELOG.md`,
-  commitar e criar a marca (`git tag vX.Y.Z && git push origin vX.Y.Z`).
+- **A cada entrega:** subir o número em `app/version.py`, escrever a entrada no topo do `CHANGELOG.md` e
+  commitar. A marca é criada sozinha pelo job `marcar-versao` do workflow, no primeiro deploy que traz o
+  número novo (`.github/scripts/marcar_versoes.py`); ninguém precisa rodar `git tag`.
 - **Banco da 2.x:** migrações numeradas em `app/v2/migrations.py`, aplicadas uma vez no `init_db` e
   registradas em `v2_schema_migration` (lista em */v2/versoes*). Só se acrescenta; nunca se edita uma
   migração já publicada.

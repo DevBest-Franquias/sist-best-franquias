@@ -159,6 +159,9 @@ sobe, então não há passo de migração no workflow.
   token de outro time. O workflow nunca cria projeto novo.
 - Token com validade: quando vencer, o deploy falha no passo *Ligar a pasta…*; gere outro e troque o segredo.
 - Com o deploy fora do Git, a Vercel não mostra status no commit: confira pelo Actions e abrindo o sistema.
+- Depois do deploy, o job *marcar-versao* cria as marcas de versão (tags) que faltam; é o único job com permissão
+  de escrita no repositório. Se ele falhar com 403, confira em *Settings → Actions → General → Workflow permissions*
+  e nas regras de tags do repositório se o GitHub Actions pode criar tags.
 
 ### Migrar para outra conta (como foi feito em 30/11/2026)
 
@@ -204,7 +207,8 @@ dados atuais nem nos que chegam do Pipedrive**. Plano completo: [`docs/revamp-v2
 - **Em destaque:** *Gestão à Vista → Simulador de funil* e *Metas do time* (metas salvas no banco) e
   *Comercial → BestPipe* (protótipo do CRM, dados de teste no navegador).
 - **Versões:** 1.x = sistema atual, 2.x = nova versão. Histórico em [`CHANGELOG.md`](CHANGELOG.md) e em
-  */v2/versoes*; cada versão tem uma marca no repositório (`v1.0.0`, `v2.0.0-alfa.1`…).
+  */v2/versoes*; cada versão ganha uma marca no repositório (`v1.0.0`, `v2.0.0-alfa.1`…), criada sozinha pelo
+  workflow de deploy no primeiro deploy que traz o número novo.
 
 ## Novidades (novembro de 2026)
 

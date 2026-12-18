@@ -16,7 +16,7 @@
 <div class="card v2-version {{ 'is-next' if e.line == 'v2' }}">
   <div class="card-head">
     <h3>{{ e.version }}{% if e.title %} · {{ e.title }}{% endif %}</h3>
-    <span class="badge {{ '' if e.line == 'v2' else 'badge-neutral' }}">{{ 'Nova versão' if e.line == 'v2' else 'Sistema atual' }} · {{ e.date }}</span>
+    <span class="badge {{ '' if e.line == 'v2' else 'badge-neutral' }}">{{ 'Nova versão' if e.line == 'v2' else 'Sistema atual' }} · {{ e.date }}{% if e.commit %} · {{ e.commit[:7] }}{% endif %}</span>
   </div>
   <ul class="v2-list">{% for item in e['items'] %}<li>{{ item }}</li>{% endfor %}</ul>
 </div>
