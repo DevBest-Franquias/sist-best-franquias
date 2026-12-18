@@ -86,12 +86,18 @@ class User(UserMixin, db.Model):
 
     @property
     def can_use_v2(self) -> bool:
-        """Nova versão (v2): por enquanto só administradores e admin master. SDR, closer e os outros perfis ainda não."""
-        return self.active and (self.is_admin or self.is_master)
+        """Nova versão (v2): desde a V0 (2.0.0-alfa.3) todo usuário ativo entra; o perfil de acesso de cada pessoa
+        (v2/secoes.py) decide quais seções ela vê."""
+        return bool(self.active)
 
     @property
     def v2_level(self) -> str:
-        return "Admin master" if self.is_master else "Administrador"
+        """Nome do perfil de acesso na nova versão (aparece embaixo do nome, no menu)."""
+        if self.is_master:
+            return "Admin master"
+        from .v2 import secoes
+
+        return secoes.PROFILES[secoes.profile_of(self)[0]][0]
 
     def get_id(self) -> str:
         # Inclui um pedaço do hash da senha: trocar a senha encerra as sessões abertas

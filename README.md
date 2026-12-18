@@ -198,8 +198,13 @@ O sistema está ganhando uma nova versão que junta os outros sistemas da Best (
 copy e contratos) com a prospecção ativa. Ela fica em **/v2**, convive com o sistema atual e **não mexe nos
 dados atuais nem nos que chegam do Pipedrive**. Plano completo: [`docs/revamp-v2.md`](docs/revamp-v2.md).
 
-- **Quem entra:** só administradores e admin master (botão *Nova versão* no topo). SDR, closer e os outros
-  perfis ainda não veem.
+- **Quem entra (V0, 2.0.0-alfa.3):** todos; o login já cai na nova versão e o link *Sistema atual* no menu leva à
+  1.x, que continua igual. O **perfil de acesso** de cada pessoa decide as seções (*Configurações → Perfis de
+  acesso*): Administrador, Gestor (sub-admin, sem configurações), SDR e Closer (só as próprias metas e ligações),
+  Usuário (telas de trabalho do comercial) ou Personalizado. Sem perfil salvo, vale o acesso que a pessoa já tinha.
+- **Telas do sistema atual na 2.x:** *Comercial* tem Fila, Bases, Ligações, Metas, Pipeline e Envios; *Configurações*
+  tem Usuários, Integração e Alertas. É o mesmo código, registrado de novo em `/v2/...` (`app/v2/shell.py`), com
+  a moldura nova (menu lateral recolhível, seções na horizontal no topo, largura toda da tela).
 - **Admin master:** o nível mais alto. O primeiro se ativa em *Usuários → Admin master · nova versão →
   Tornar-me o primeiro admin master*; depois, só um master promove outro administrador. Opcional: a
   variável `SUPERADMIN_EMAILS` (e-mails separados por vírgula) na Vercel. Pelo terminal:

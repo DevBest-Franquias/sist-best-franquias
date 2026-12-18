@@ -1,0 +1,78 @@
+{% extends "v2/layout.html" %}
+{% block title %}Perfis de acesso{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="overline">Configurações</span>
+    <h1>Perfis de acesso</h1>
+    <p class="muted">O que cada pessoa vê na nova versão. Administrador e admin master veem tudo e mudam em <a href="{{ url_for('users.index') }}">Usuários</a>. Quem não tem perfil salvo segue o padrão: ligado a um usuário do Pipedrive entra como SDR ou closer (só as próprias metas e ligações, como no sistema atual); os outros, como usuário.</p>
+  </div>
+</div>
+
+<div class="v2-profiles">
+  {% for key, (label, summary, sections) in profiles.items() %}
+  <div class="card">
+    <strong>{{ label }}</strong>
+    <p class="muted" style="margin: 4px 0 0">{{ summary }}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="v2-access">
+  {% for row in rows %}
+  {% set person = row.user %}
+  <div class="card v2-access-row" id="u{{ person.id }}">
+    <div class="v2-access-who">
+      <span class="v2-avatar" aria-hidden="true">{{ (person.display_name or '?')[:1]|upper }}</span>
+      <div>
+        <strong>{{ person.display_name }}{% if not person.active %} <span class="badge">desativado</span>{% endif %}</strong>
+        <small>{{ person.email or person.username }}</small>
+      </div>
+    </div>
+    {% if row.fixed %}
+    <div class="v2-access-top">
+      <span class="badge badge-success">{{ 'Admin master' if person.is_master else 'Administrador' }}</span>
+      <span class="muted">Vê tudo, inclusive as configurações.</span>
+    </div>
+    {% else %}
+    <form method="post" action="{{ url_for('v2.access_save', user_id=person.id) }}" data-access-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="v2-access-top">
+        <label class="visually-hidden" for="perfil-{{ person.id }}">Perfil de {{ person.display_name }}</label>
+        <select id="perfil-{{ person.id }}" name="perfil" data-profile>
+          {% for key, (label, summary, sections) in profiles.items() if key != 'admin' %}
+          <option value="{{ key }}" {{ 'selected' if key == row.profile }}>{{ label }}</option>
+          {% endfor %}
+          {% if row.saved %}<option value="padrao">Voltar ao padrão ({{ profiles[row.default][0] }})</option>{% endif %}
+        </select>
+        <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button>
+        {% if not row.saved %}<span class="muted">padrão</span>{% endif %}
+      </div>
+      <div class="v2-chips" aria-label="Seções que vê">
+        {% for key in labels if key in row.sections %}<span class="v2-chip">{{ labels[key] }}</span>{% else %}<span class="muted">Nenhuma seção.</span>{% endfor %}
+      </div>
+      <div class="v2-custom" data-custom {{ 'hidden' if row.profile != 'personalizado' }}>
+        {% for group, items in groups %}
+        <fieldset>
+          <legend>{{ group }}</legend>
+          {% for key, label in items %}
+          <label><input type="checkbox" name="secao" value="{{ key }}" {{ 'checked' if key in row.sections }}> {{ label }}</label>
+          {% endfor %}
+        </fieldset>
+        {% endfor %}
+      </div>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.querySelectorAll("[data-access-form]").forEach(function (form) {
+    var select = form.querySelector("[data-profile]");
+    var custom = form.querySelector("[data-custom]");
+    select.addEventListener("change", function () { custom.hidden = select.value !== "personalizado"; });
+  });
+</script>
+{% endblock %}

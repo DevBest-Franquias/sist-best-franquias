@@ -1,6 +1,7 @@
 {# Abas da tela de atividades: Ligações | WhatsApp | Por dia (mantêm os filtros) #}
+{% set here = (request.endpoint or '')|replace('v2_', '', 1) %}
 <nav class="view-toggle" aria-label="Canal">
-  <a class="{{ 'is-active' if request.endpoint in ('calls.index', 'calls.history') }}" href="{{ url_for('calls.index', **request.args.to_dict(flat=False)) }}">{{ icon('phone', 14) }} Ligações</a>
-  <a class="{{ 'is-active' if request.endpoint.startswith('calls.whatsapp') }}" href="{{ url_for('calls.whatsapp', **request.args.to_dict(flat=False)) }}">{{ icon('message-circle', 14) }} WhatsApp</a>
-  <a class="{{ 'is-active' if request.endpoint.startswith('calls.daily') }}" href="{{ url_for('calls.daily', **request.args.to_dict(flat=False)) }}">{{ icon('calendar', 14) }} Por dia</a>
+  <a class="{{ 'is-active' if here in ('calls.index', 'calls.history') }}" href="{{ url_for('calls.index', **request.args.to_dict(flat=False)) }}">{{ icon('phone', 14) }} Ligações</a>
+  <a class="{{ 'is-active' if here.startswith('calls.whatsapp') }}" href="{{ url_for('calls.whatsapp', **request.args.to_dict(flat=False)) }}">{{ icon('message-circle', 14) }} WhatsApp</a>
+  <a class="{{ 'is-active' if here.startswith('calls.daily') }}" href="{{ url_for('calls.daily', **request.args.to_dict(flat=False)) }}">{{ icon('calendar', 14) }} Por dia</a>
 </nav>

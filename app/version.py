@@ -4,7 +4,8 @@ Duas linhas convivem enquanto o revamp é construído:
 
 - 1.x: o sistema atual (Prospecção ativa). A 1.0.0 é a foto dele antes do revamp (tag git v1.0.0):
   dá para voltar a ela a qualquer momento. Correções nele sobem o último número (1.0.1, 1.0.2…).
-- 2.x: a nova versão (v2), só para administradores e admin master. Enquanto estiver em construção é "alfa"
+- 2.x: a nova versão (v2). Desde a V0 (2.0.0-alfa.3) todos entram, cada um com o seu perfil de acesso. Enquanto
+  estiver em construção é "alfa"
   (2.0.0-alfa.1, alfa.2…); quando for liberada para todos, vira 2.0.0.
 
 Toda versão nova ganha uma entrada no CHANGELOG.md (a tela de versões lê de lá). A marca no git (tag vX.Y.Z) é
@@ -17,7 +18,7 @@ import subprocess
 from functools import lru_cache
 
 LEGACY = "1.0.3"
-NEXT = "2.0.0-alfa.2"
+NEXT = "2.0.0-alfa.3"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHANGELOG = os.path.join(ROOT, "CHANGELOG.md")

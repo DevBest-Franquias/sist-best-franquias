@@ -1,4 +1,5 @@
-"""Nova versão (v2): só administradores e admin master, convive com o sistema atual, telas nativas que espelham
+"""Nova versão (v2): perfis de acesso por seção (V0), telas do sistema atual dentro da moldura nova, convive com
+o sistema atual, telas nativas que espelham
 os dados dele, metas do time, simulador e versionamento."""
 
 import json
@@ -48,38 +49,128 @@ def add_user(app, username, admin=False, pd_role=None):
         return user.id
 
 
-def test_only_admins_see_new_version(app, client, user_client):
-    """Por enquanto a nova versão é só de administradores e admin master; SDR, closer e os outros não."""
+def test_v0_profiles_limit_sections(app, client, user_client):
+    """V0: todo usuário entra na nova versão e o perfil de acesso decide as seções. SDR e closer, como no sistema
+    atual, só as próprias metas e ligações; o usuário comum, as telas de trabalho; o administrador, tudo."""
     add_user(app, "sdr", pd_role="sdr")
     add_user(app, "closer", pd_role="closer")
-    assert app.test_client().get("/v2/").status_code == 302  # sem login: vai para a entrada
-    paths = ["/v2/", "/v2/comercial/", "/v2/comercial/bestpipe", "/v2/gestao/simulador", "/v2/gestao/metas",
-             "/v2/prototipos/bestpipe/"]
-    for path in paths:
-        assert user_client.get(path).status_code == 404, path  # para o usuário comum a nova versão nem existe
+    anonymous = app.test_client().get("/v2/")
+    assert anonymous.status_code == 302 and "/login" in anonymous.headers["Location"]
+    # administrador: entra pelo painel comercial e vê as configurações
+    assert client.get("/v2/").headers["Location"].endswith("/v2/comercial/painel")
+    page = client.get("/v2/comercial/painel").get_data(as_text=True)
+    assert "Administrador" in page and "Configurações" in page and "/v2/comercial/fila" in page
+    # usuário comum: fila, bases, ligações, metas, pipeline, envios e alertas; nada de painel, gestão ou usuários
+    assert user_client.get("/v2/").headers["Location"].endswith("/v2/comercial/fila")
+    for path in ["/v2/comercial/fila", "/v2/comercial/bases/", "/v2/comercial/ligacoes", "/v2/comercial/metas",
+                 "/v2/comercial/pipeline", "/v2/comercial/bases/atividades", "/v2/configuracoes/alertas"]:
+        assert user_client.get(path).status_code == 200, path
+    for path in ["/v2/comercial/painel", "/v2/comercial/bestpipe", "/v2/gestao/simulador", "/v2/gestao/metas",
+                 "/v2/configuracoes/usuarios", "/v2/configuracoes/integracao", "/v2/configuracoes/acessos",
+                 "/v2/versoes", "/v2/prototipos/bestpipe/"]:
+        response = user_client.get(path)
+        assert response.status_code == 302 and response.headers["Location"].endswith("/v2/comercial/fila"), path
+    assert user_client.post("/v2/gestao/simulador/cenario", json={"sdr": 4}).status_code == 404
+    comum = user_client.get("/v2/comercial/fila").get_data(as_text=True)
+    assert "Usuário" in comum and "/v2/comercial/painel" not in comum and "/v2/configuracoes/usuarios" not in comum
+    # SDR e closer: só metas e ligações (com os próprios números, pelo mesmo código do sistema atual)
     sdr, closer = login(app, "sdr"), login(app, "closer")
-    for restricted in [sdr, closer]:  # como em qualquer tela fora de Metas e Ligações, voltam para as próprias metas
-        for path in paths:
+    for restricted in [sdr, closer]:
+        assert restricted.get("/v2/").headers["Location"].endswith("/v2/comercial/metas")
+        assert restricted.get("/v2/comercial/metas").status_code == 200
+        assert restricted.get("/v2/comercial/ligacoes").status_code == 200
+        for path in ["/v2/comercial/fila", "/v2/comercial/bases/", "/v2/comercial/painel", "/v2/gestao/",
+                     "/v2/configuracoes/alertas"]:
             response = restricted.get(path)
-            assert response.status_code == 302 and response.headers["Location"].endswith("/metas"), path
-    for other in [user_client, sdr, closer]:
-        assert "Nova versão" not in other.get("/metas", follow_redirects=True).get_data(as_text=True)
-    assert client.get("/v2/").status_code == 200  # administrador já entra
-    page = client.get("/").get_data(as_text=True)
-    assert "Nova versão" in page and "/v2/" in page
-    assert "Administrador" in client.get("/v2/").get_data(as_text=True)
+            assert response.headers["Location"].endswith("/v2/comercial/metas"), path
+        # no sistema atual continua igual
+        assert restricted.get("/fila").headers["Location"].endswith("/metas")
+    assert "SDR" in sdr.get("/v2/comercial/metas").get_data(as_text=True)
+    # o link para a nova versão aparece para todos no sistema atual
+    for other in [user_client, sdr, closer, client]:
+        assert "Nova versão" in other.get("/metas", follow_redirects=True).get_data(as_text=True)
     make_master(app)
-    assert "Admin master" in login(app, "admin").get("/v2/").get_data(as_text=True)
+    assert "Admin master" in login(app, "admin").get("/v2/comercial/painel").get_data(as_text=True)
+
+
+def test_legacy_screens_inside_new_version(app, client):
+    """As telas do sistema atual abertas em /v2 usam a moldura nova, e links e redirecionamentos ficam em /v2."""
+    seed_mirror(app)
+    for path, text in [("/v2/comercial/fila", "Fila"), ("/v2/comercial/bases/", "Base Varejo"),
+                       ("/v2/comercial/ligacoes", "Ligações"), ("/v2/comercial/ligacoes/whatsapp", "WhatsApp"),
+                       ("/v2/comercial/metas", "Metas"), ("/v2/comercial/pipeline", "Pipeline"),
+                       ("/v2/comercial/bases/atividades", "Envios"), ("/v2/configuracoes/usuarios", "Usuários"),
+                       ("/v2/configuracoes/integracao", "Pipedrive"), ("/v2/configuracoes/alertas", "Alertas"),
+                       ("/v2/configuracoes/acessos", "Perfis de acesso"), ("/v2/conta", "Minha conta")]:
+        response = client.get(path)
+        assert response.status_code == 200, path
+        page = response.get_data(as_text=True)
+        assert 'class="v2-shell"' in page and 'class="topbar"' not in page, path
+        assert text in page, path
+        # os links internos das telas do sistema atual apontam para a nova versão
+        assert 'href="/metas' not in page and 'href="/fila' not in page and 'href="/usuarios' not in page, path
+    # aba ativa e área destacada
+    metas = client.get("/v2/comercial/metas").get_data(as_text=True)
+    assert 'class="is-active" href="/v2/comercial/metas"' in metas
+    # redirecionamento de uma tela do sistema atual continua na nova versão
+    saved = client.post("/v2/comercial/fila/cadencia", data={"canal": [""], "espera": ["0"]})
+    assert saved.status_code == 302 and saved.headers["Location"].startswith("/v2/comercial/fila")
+    # o sistema atual segue no endereço e na moldura de sempre
+    legacy = client.get("/metas").get_data(as_text=True)
+    assert 'class="topbar"' in legacy and 'class="v2-shell"' not in legacy
+    # "Sistema atual" sai da moldura
+    assert client.get("/v2/sair").headers["Location"] == "/"
+    assert client.get("/v2/configuracoes/").headers["Location"].endswith("/v2/configuracoes/usuarios")
+
+
+def test_access_profiles_saved_per_person(app, client, user_client):
+    """O administrador escolhe o perfil de cada pessoa (ou marca seção por seção); só a tabela v2_user_access muda."""
+    from app.v2.models import V2UserAccess
+
+    with app.app_context():
+        comum_id = User.query.filter_by(username="comum").one().id
+        admin_id = User.query.filter_by(username="admin").one().id
+    page = client.get("/v2/configuracoes/acessos").get_data(as_text=True)
+    assert "Gestor (sub-admin)" in page and "Personalizado" in page
+    # gestor: todos os painéis, sem configurações
+    client.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "gestor"})
+    assert user_client.get("/v2/").headers["Location"].endswith("/v2/comercial/painel")
+    assert user_client.get("/v2/gestao/simulador").status_code == 200
+    assert user_client.get("/v2/configuracoes/usuarios").status_code == 302
+    assert user_client.get("/v2/configuracoes/acessos").status_code == 302
+    # o próprio gestor não muda acessos
+    assert user_client.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "personalizado"}).status_code \
+        in (302, 403, 404)
+    # personalizado: só o que foi marcado (configurações nunca, mesmo se vierem no formulário)
+    client.post(f"/v2/configuracoes/acessos/{comum_id}",
+                data={"perfil": "personalizado", "secao": ["pipeline", "bestpipe", "usuarios", "xyz"]})
+    with app.app_context():
+        row = db.session.get(V2UserAccess, comum_id)
+        assert row.profile == "personalizado" and row.section_list == ["pipeline", "bestpipe"]
+    assert user_client.get("/v2/").headers["Location"].endswith("/v2/comercial/pipeline")
+    assert user_client.get("/v2/comercial/bestpipe").status_code == 200
+    assert user_client.get("/v2/comercial/fila").status_code == 302
+    # admin não ganha linha (vê tudo pelo cadastro); perfil inválido é recusado
+    client.post(f"/v2/configuracoes/acessos/{admin_id}", data={"perfil": "sdr"})
+    assert client.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "admin"}).status_code == 400
+    with app.app_context():
+        assert db.session.get(V2UserAccess, admin_id) is None
+    # voltar ao padrão apaga a linha
+    client.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "padrao"})
+    with app.app_context():
+        assert db.session.get(V2UserAccess, comum_id) is None
+    assert user_client.get("/v2/").headers["Location"].endswith("/v2/comercial/fila")
 
 
 def test_admin_loses_access_when_demoted(app):
     other_id = add_user(app, "outro", admin=True)
     outro = login(app, "outro")
-    assert outro.get("/v2/").status_code == 200
+    assert outro.get("/v2/configuracoes/usuarios").status_code == 200
     with app.app_context():
         db.session.get(User, other_id).is_admin = False
         db.session.commit()
-    assert outro.get("/v2/").status_code == 404
+    assert outro.get("/v2/configuracoes/usuarios").status_code == 302
+    assert outro.get("/v2/comercial/painel").status_code == 302
 
 
 def test_first_master_and_granting(app, client, user_client):
@@ -101,7 +192,7 @@ def test_first_master_and_granting(app, client, user_client):
     client.post(f"/usuarios/{comum_id}/master", data={"master": "1"})
     with app.app_context():
         assert not db.session.get(User, comum_id).is_master
-    assert user_client.get("/v2/").status_code == 404
+    assert user_client.get("/v2/configuracoes/usuarios").status_code == 302
     assert "Admin master" in client.get("/usuarios").get_data(as_text=True)
 
 
@@ -114,7 +205,7 @@ def test_master_by_environment(app, monkeypatch):
     with app.app_context():
         assert User.query.filter_by(username="admin").one().is_master
     # quem tem e-mail entra pelo e-mail
-    assert "Admin master" in login(app, "dono@best.com").get("/v2/").get_data(as_text=True)
+    assert "Admin master" in login(app, "dono@best.com").get("/v2/comercial/painel").get_data(as_text=True)
 
 
 def test_set_master_command(app):
@@ -130,12 +221,12 @@ def test_set_master_command(app):
 def test_pages(app, client):
     make_master(app)
     master = login(app, "admin")
-    for path in ["/v2/", "/v2/comercial/", "/v2/comercial/bestpipe", "/v2/comercial/prospeccao", "/v2/comercial/cof",
+    for path in ["/v2/andamento", "/v2/comercial/", "/v2/comercial/bestpipe", "/v2/comercial/prospeccao", "/v2/comercial/cof",
                  "/v2/comercial/base", "/v2/comercial/comissoes", "/v2/gestao/", "/v2/gestao/simulador",
                  "/v2/gestao/metas", "/v2/marketing/", "/v2/marketing/copy", "/v2/onboarding/", "/v2/ongoing/",
                  "/v2/versoes"]:
         assert master.get(path).status_code == 200, path
-    home = master.get("/v2/").get_data(as_text=True)
+    home = master.get("/v2/andamento").get_data(as_text=True)
     for block in ["Marketing", "Comercial", "Onboarding", "Ongoing", "Gestão à Vista"]:
         assert block in home
     assert "Simulador de funil comercial" in home and "Gestão de comissões" in home
@@ -152,7 +243,7 @@ def test_bestpipe_prototype_reference(app):
     assert "private" in bestpipe.headers["Cache-Control"]
     assert master.get("/v2/prototipos/bestpipe/assets/logo-best-branco.png").status_code == 200
     assert master.get("/v2/prototipos/bestpipe/../../__init__.py").status_code == 404
-    assert login(app, "comum").get("/v2/prototipos/bestpipe/").status_code == 404
+    assert login(app, "comum").get("/v2/prototipos/bestpipe/").status_code == 302  # fora do perfil
     # o simulador deixou de ser hospedado: virou tela nativa
     assert master.get("/v2/prototipos/simulador/").status_code == 404
     assert master.get("/v2/api/docs/simulador/metas").status_code == 404
@@ -421,16 +512,32 @@ def test_legacy_untouched_by_v2(app, client):
     with app.app_context():
         before = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
                   for t in db.metadata.sorted_tables if not t.name.startswith("v2_")}
-    for path in ["/v2/", "/v2/comercial/", "/v2/comercial/prospeccao", "/v2/comercial/base", "/v2/comercial/bestpipe",
-                 "/v2/comercial/bestpipe?funil=2", "/v2/onboarding/", "/v2/gestao/", "/v2/gestao/simulador",
-                 "/v2/gestao/metas", "/v2/versoes"]:
+    for path in ["/v2/andamento", "/v2/comercial/", "/v2/comercial/prospeccao", "/v2/comercial/base",
+                 "/v2/comercial/bestpipe", "/v2/comercial/bestpipe?funil=2", "/v2/onboarding/", "/v2/gestao/",
+                 "/v2/gestao/simulador", "/v2/gestao/metas", "/v2/versoes", "/v2/configuracoes/acessos"]:
         assert master.get(path).status_code == 200, path
     master.post("/v2/gestao/simulador/cenario", json={"sdr": 4})
+    with app.app_context():
+        comum_id = User.query.filter_by(username="comum").one().id
+    master.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "gestor"})
     master.post("/v2/gestao/metas/colaborador", data={"ano": 2027, "equipe": "sdr", "nome": "Ana"})
     with app.app_context():
         after = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
                  for t in db.metadata.sorted_tables if not t.name.startswith("v2_")}
     assert before == after
+    # As telas do sistema atual dentro da nova versão são o mesmo código: fazem o que já faziam (as de alertas e
+    # ligações, por exemplo, guardam o que a pessoa já viu), mas nada nos dados que vêm do Pipedrive.
+    with app.app_context():
+        mirrored = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
+                    for t in db.metadata.sorted_tables if t.name.startswith(("pipedrive_", "deal_"))}
+    for path in ["/v2/comercial/fila", "/v2/comercial/bases/", "/v2/comercial/ligacoes",
+                 "/v2/comercial/ligacoes/whatsapp", "/v2/comercial/ligacoes/por-dia", "/v2/comercial/metas",
+                 "/v2/comercial/pipeline", "/v2/comercial/bases/atividades", "/v2/configuracoes/usuarios",
+                 "/v2/configuracoes/integracao", "/v2/configuracoes/alertas"]:
+        assert master.get(path).status_code == 200, path
+    with app.app_context():
+        assert mirrored == {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
+                            for t in db.metadata.sorted_tables if t.name.startswith(("pipedrive_", "deal_"))}
 
 
 def test_version_tags_skip_workflow_refusal(tmp_path):

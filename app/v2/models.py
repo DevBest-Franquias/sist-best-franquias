@@ -39,3 +39,24 @@ class V2SchemaMigration(db.Model):
     version = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(200), nullable=False)
     applied_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+
+class V2UserAccess(db.Model):
+    """Perfil de acesso de cada pessoa na nova versão (V0): um perfil pronto ou seções marcadas uma a uma.
+    Admin e admin master não precisam de linha aqui (veem tudo, pelo cadastro do usuário)."""
+
+    __tablename__ = "v2_user_access"
+
+    user_id = db.Column(db.Integer, primary_key=True)  # User.id
+    profile = db.Column(db.String(20), nullable=False)  # chave de secoes.PROFILES
+    sections = db.Column(db.Text, nullable=False, default="[]")  # JSON, só no perfil personalizado
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    updated_by = db.Column(db.Integer)
+
+    @property
+    def section_list(self) -> list:
+        try:
+            value = json.loads(self.sections or "[]")
+        except ValueError:
+            value = []
+        return [s for s in value if isinstance(s, str)] if isinstance(value, list) else []

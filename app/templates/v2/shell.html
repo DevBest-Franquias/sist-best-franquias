@@ -1,0 +1,133 @@
+<!doctype html>
+{#- Moldura da nova versão (V0): menu lateral com as áreas (Comercial em foco) e, no topo, as seções da área na
+    horizontal. Serve as telas nativas (v2/*.html) e as do sistema atual abertas em /v2 (layout.html). -#}
+{% set nav = v2_nav() %}
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Nova versão{% endblock %} · Best Franquias</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='brand/favicon.png') }}">
+  <link rel="preload" href="{{ url_for('static', filename='brand/ZalandoSans-Variable.ttf') }}" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='v2.css') }}">
+  <script>
+    (function () {
+      var root = document.documentElement, saved = null, side = null;
+      try { saved = localStorage.getItem("theme"); side = localStorage.getItem("v2-side"); } catch (e) {}
+      var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+      root.dataset.theme = saved || (media && media.matches ? "dark" : "light");
+      if (side === "mini") root.dataset.side = "mini";
+      if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+        root.classList.add("motion");
+      }
+      if (!saved && media && media.addEventListener) {
+        media.addEventListener("change", function (e) {
+          try { if (localStorage.getItem("theme")) return; } catch (err) {}
+          root.dataset.theme = e.matches ? "dark" : "light";
+        });
+      }
+    })();
+  </script>
+</head>
+<body class="v2">
+{% block body %}
+<div class="v2-shell">
+  <aside class="v2-side" aria-label="Áreas do sistema">
+    <div class="v2-brand">
+      <a href="{{ url_for('v2.home') }}" title="Início">
+        <img class="only-light" src="{{ url_for('static', filename='brand/logo-roxoescuro.png') }}" alt="Best Franquias">
+        <img class="only-dark" src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias">
+        <img class="v2-brand-mini" src="{{ url_for('static', filename='brand/favicon.png') }}" alt="Best Franquias">
+      </a>
+      <button type="button" class="icon-btn v2-side-toggle" data-side-toggle aria-label="Recolher o menu" title="Recolher o menu">{{ icon('panel-left', 16) }}</button>
+    </div>
+    <nav class="v2-nav">
+      {% for b in nav.blocks %}
+      <a class="v2-nav-link {{ 'is-focus' if b.focus }} {{ 'is-active' if nav.current and nav.current.key == b.key }}" href="{{ b.url }}" title="{{ b.label }}" {{ 'aria-current=page' if nav.current and nav.current.key == b.key }}>
+        {{ icon(b.icon, 18) }}<span>{{ b.label }}</span>
+      </a>
+      {% if b.focus %}<span class="v2-nav-sep" aria-hidden="true"></span>{% endif %}
+      {% endfor %}
+    </nav>
+    <div class="v2-side-foot">
+      {% if nav.config %}
+      <a class="v2-nav-link {{ 'is-active' if nav.current and nav.current.key == 'configuracoes' }}" href="{{ nav.config.url }}" title="Configurações">{{ icon('settings', 18) }}<span>Configurações</span></a>
+      {% endif %}
+      <a class="v2-nav-link small" href="{{ url_for('v2.back_to_legacy') }}" title="Abrir o sistema atual ({{ legacy_version }})">{{ icon('arrow-left', 16) }}<span>Sistema atual</span></a>
+      <a class="v2-user {{ 'is-active' if request.endpoint == 'v2.account' }}" href="{{ url_for('v2.account') }}" title="Minha conta">
+        <span class="v2-avatar" aria-hidden="true">{{ (current_user.display_name or '?')[:1]|upper }}</span>
+        <span class="v2-user-name">{{ current_user.display_name }}<small>{{ current_user.v2_level }}</small></span>
+      </a>
+    </div>
+  </aside>
+
+  <div class="v2-col-main">
+    <header class="v2-top">
+      <div class="v2-top-row">
+        <div class="v2-where">
+          {% if nav.current %}
+          <span class="v2-where-icon">{{ icon(nav.current.icon, 18) }}</span>
+          <div><strong>{{ nav.current.label }}</strong><small>{{ nav.current.summary }}</small></div>
+          {% else %}
+          <span class="v2-where-icon">{{ icon('user', 18) }}</span>
+          <div><strong>{{ self.title() }}</strong></div>
+          {% endif %}
+        </div>
+        <div class="v2-actions">
+          {% if nav.can_upload %}
+          <a class="btn btn-primary btn-sm" href="{{ url_for('main.upload_activity') }}" aria-label="Subir atividade">{{ icon('upload', 16) }}<span class="label">Subir atividade</span></a>
+          {% endif %}
+          {% if nav.can_alerts %}
+          {% set n_alerts = alert_count() %}
+          <details class="bell" data-bell data-url="{{ url_for('alerts.new_alerts') }}" data-seen-url="{{ url_for('alerts.seen') }}">
+            <summary class="icon-btn" title="Notificações" aria-label="Notificações{{ ' (' ~ n_alerts ~ ' novas)' if n_alerts }}">{{ icon('bell', 16) }}{% if n_alerts %}<span class="nav-badge" data-bell-count>{{ n_alerts }}</span>{% endif %}</summary>
+            <div class="bell-menu" role="dialog" aria-label="Notificações">
+              <div class="bell-head"><strong>Notificações</strong><a href="{{ url_for('alerts.index') }}">Ver todas{{ ' e limites' if current_user.is_admin }}</a></div>
+              <div class="bell-body" data-bell-body><p class="muted">Carregando…</p></div>
+            </div>
+          </details>
+          {% endif %}
+          {% include "_theme_toggle.html" %}
+          <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="icon-btn" type="submit" title="Sair ({{ current_user.display_name }})" aria-label="Sair">{{ icon('log-out', 16) }}</button>
+          </form>
+        </div>
+      </div>
+      {% if nav.current and nav.current.tabs|length > 1 %}
+      <nav class="v2-tabs" aria-label="Seções de {{ nav.current.label }}" data-tabs>
+        {% for t in nav.current.tabs %}
+        <a class="{{ 'is-active' if t.key == nav.tab }}" href="{{ t.url }}" {{ 'aria-current=page' if t.key == nav.tab }}>{{ t.label }}</a>
+        {% endfor %}
+        <span class="v2-tabs-ink" data-tabs-ink aria-hidden="true"></span>
+      </nav>
+      {% endif %}
+    </header>
+
+    <main class="container v2-page {% block main_class %}{% endblock %}">
+      {% include "_flash.html" %}
+      {% block content %}{% endblock %}
+      <footer class="app-version">Nova versão {{ app_version }}{% if build %} · {{ build }}{% endif %}{% if nav.can_versions %} · <a href="{{ url_for('v2.versions') }}">ver versões</a>{% endif %}</footer>
+    </main>
+  </div>
+</div>
+{% endblock %}
+<div class="nav-progress" data-nav-progress hidden></div>
+<div class="wait-overlay" data-wait-overlay hidden role="alertdialog" aria-live="assertive" aria-label="Processando">
+  <div class="wait-box">
+    <div class="wait-bar"><span></span></div>
+    <strong data-wait-title>Aguarde enquanto processamos sua solicitação…</strong>
+    <p class="muted" data-wait-detail>Isso pode levar alguns segundos. Não feche nem recarregue a página.</p>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+<script src="{{ url_for('static', filename='table.js') }}"></script>
+<script src="{{ url_for('static', filename='motion.js') }}"></script>
+<script src="{{ url_for('static', filename='bell.js') }}"></script>
+<script src="{{ url_for('static', filename='v2.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,9 +1,11 @@
 """Nova versão do sistema (v2, revamp), em /v2.
 
 Convive com o sistema atual sem mexer nele:
-- só administradores e admin master entram; SDR, closer e os outros perfis ainda não (para eles as rotas
-  respondem 404, como se não existissem);
-- as telas são nativas e espelham, ao vivo e só para leitura, os dados do sistema atual (metas, ligações,
+- V0 (2.0.0-alfa.3): todo usuário logado entra, e o perfil de acesso de cada pessoa (secoes.py, tabela
+  v2_user_access) decide quais seções ela vê; o login já cai aqui;
+- as telas do sistema atual (Fila, Bases, Ligações, Metas, Pipeline, Envios, Usuários, Integração, Alertas)
+  aparecem dentro da moldura da nova versão com o mesmo código e os mesmos dados (shell.py);
+- as telas nativas e espelham, ao vivo e só para leitura, os dados do sistema atual (metas, ligações,
   funil do Pipedrive e bases): ver espelho.py;
 - o que é dela (metas do time, cenários do simulador) fica em tabelas "v2_" (ver models.py e migrations.py).
 
@@ -17,9 +19,8 @@ from datetime import date
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_from_directory, url_for
 from flask_login import current_user, login_required
 
-from ..permissions import v2_required
 from .. import version
-from . import espelho, metas
+from . import espelho, metas, secoes
 from . import models  # noqa: F401 (registra as tabelas v2_ no banco)
 
 bp = Blueprint("v2", __name__, url_prefix="/v2")
@@ -70,22 +71,81 @@ STATUS_LABEL = {"no-ar": "No ar", "espelho": "Espelho do Pipedrive", "em-breve":
 
 @bp.before_request
 @login_required
-@v2_required
-def only_admins():
-    """Nova versão: só administradores e admin master (os outros recebem 404)."""
+def logged_in():
+    """Qualquer pessoa logada; o que cada uma vê é decidido pelo perfil de acesso (shell.py e secoes.py)."""
 
 
 @bp.context_processor
 def v2_context():
-    return {"v2_blocks": [BLOCK[k] for k in MENU_ORDER], "app_version": version.NEXT,
-            "legacy_version": version.LEGACY, "build": version.build(), "month_label": espelho.month_label,
-            "goal_num": metas.format_number}
+    return {"month_label": espelho.month_label, "goal_num": metas.format_number}
 
 
 @bp.route("/")
 def home():
+    """Entrada da nova versão (o login cai aqui): a primeira seção que a pessoa pode abrir, começando pelo
+    comercial."""
+    target = secoes.first_url()
+    if target is None:
+        return render_template("v2/sem_acesso.html")
+    return redirect(target)
+
+
+@bp.route("/andamento")
+def overview():
+    """Andamento da construção da 2.0 (o que já está no ar e o que falta), para os administradores."""
     return render_template("v2/home.html", systems=SYSTEMS, status_label=STATUS_LABEL, blocks=BLOCKS,
                            block_by_key=BLOCK)
+
+
+@bp.route("/conta", methods=["GET", "POST"])
+def account():
+    """Minha conta (nome e senha), a mesma tela do sistema atual dentro da nova versão."""
+    from ..auth import account as legacy_account
+
+    return legacy_account()
+
+
+# ------------------------------------------------------------------ perfis de acesso (Configurações)
+
+@bp.route("/configuracoes/acessos")
+def access():
+    from ..models import User
+
+    people = User.query.order_by(User.active.desc(), User.name, User.username).all()
+    rows = []
+    for person in people:
+        profile, sections = secoes.profile_of(person)
+        rows.append({"user": person, "profile": profile, "sections": set(sections),
+                     "fixed": bool(person.is_admin or person.is_master),
+                     "saved": secoes.saved_access(person) is not None,
+                     "default": secoes.default_profile(person)})
+    choosable = [key for key in secoes.ALL if key not in secoes.CONFIG]
+    groups = secoes.section_groups(choosable)
+    return render_template("v2/acessos.html", rows=rows, profiles=secoes.PROFILES, groups=groups,
+                           labels=secoes.LABELS)
+
+
+@bp.route("/configuracoes/acessos/<int:user_id>", methods=["POST"])
+def access_save(user_id):
+    from ..models import User, db
+
+    if not (current_user.is_admin or current_user.is_master):
+        abort(403)
+    person = db.session.get(User, user_id) or abort(404)
+    if person.is_admin or person.is_master:
+        flash("Administradores e admin master veem tudo; o perfil deles muda em Usuários.", "info")
+        return redirect(url_for("v2.access"))
+    profile = request.form.get("perfil", "")
+    if profile == "padrao":
+        changed = secoes.reset_access(person)
+        flash(f"{person.display_name} voltou ao perfil padrão." if changed else "Nada mudou.", "success")
+        return redirect(url_for("v2.access") + f"#u{person.id}")
+    if profile not in secoes.PROFILES or profile == "admin":
+        abort(400)
+    chosen = request.form.getlist("secao") if profile == "personalizado" else []
+    secoes.save_access(person, profile, chosen, current_user.id)
+    flash(f"Acesso de {person.display_name} salvo: {secoes.PROFILES[profile][0]}.", "success")
+    return redirect(url_for("v2.access") + f"#u{person.id}")
 
 
 # ------------------------------------------------------------------ telas de cada aba
@@ -171,6 +231,9 @@ VIEWS = {
 @bp.route("/<block>/")
 @bp.route("/<block>/<tab>")
 def block_tab(block, tab="painel"):
+    if block == "configuracoes":
+        target = next((t["url"] for t in secoes.tabs("configuracoes")), None)
+        return redirect(target) if target else abort(404)
     info = BLOCK.get(block)
     if info is None or tab not in dict(info["tabs"]):
         abort(404)
@@ -295,4 +358,7 @@ def bestpipe_files(path="index.html"):
 
 @bp.route("/sair")
 def back_to_legacy():
+    from flask import g
+
+    g.v2_shell = False  # sai da moldura: o link e o redirecionamento vão para o sistema atual
     return redirect(url_for("main.dashboard"))

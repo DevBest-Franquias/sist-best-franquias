@@ -7,7 +7,8 @@ do BestPipe (`docs/bestpipe/`). Este documento diz **onde cada coisa mora**, **o
 ## 1. A ideia em uma frase
 
 O Base Prospect vira o sistema central da Best Franquias. Os outros sistemas entram nele aos poucos,
-**em paralelo** ao sistema atual, numa nova versão (2.x) que por enquanto só administradores veem. Nada do
+**em paralelo** ao sistema atual, numa nova versão (2.x). Desde a V0 (2.0.0-alfa.3) o login cai nela e cada pessoa vê o que o perfil
+de acesso libera. Nada do
 que existe hoje é desligado ou apagado durante a construção.
 
 ## 2. Regras de convivência (o que não pode quebrar)
@@ -17,23 +18,28 @@ que existe hoje é desligado ou apagado durante a construção.
    gravando nas mesmas tabelas. A nova versão só **lê** essas tabelas (há teste garantindo isso).
 3. **O que é da nova versão fica em tabelas `v2_`**, criadas por migrações numeradas
    (`app/v2/migrations.py`). Nunca se altera ou apaga coluna de tabela do sistema atual por causa da 2.x.
-4. **Acesso, por enquanto:** só **administrador** e **admin master** entram em `/v2`. SDR, closer e os
-   outros perfis não veem nem o botão; para o usuário comum a área responde 404 e quem é SDR ou closer
-   volta para as próprias metas, como já acontece com qualquer tela fora de Metas e Ligações.
+4. **Acesso (V0):** todo usuário ativo entra em `/v2` e o **perfil de acesso** (`app/v2/secoes.py`, tabela
+   `v2_user_access`) decide as seções. Seção fora do perfil leva à primeira que a pessoa pode abrir. As telas do
+   sistema atual dentro da 2.x são o mesmo código registrado de novo em `/v2/...` (`app/v2/shell.py`): os
+   links e redirecionamentos delas ficam em `/v2`, e o sistema atual segue respondendo nos endereços de sempre.
 5. **Mesmo banco (Neon), mesmo deploy (Vercel), mesmo login.** Nada de projeto novo para configurar.
 6. **Cada entrega vira uma versão** (ver §7), com marca no repositório para dar para voltar a ela.
 
 ## 3. Quem acessa
 
-| Nível | Sistema atual (1.x) | Nova versão (2.x) hoje | Depois que a 2.x abrir |
+| Perfil (V0) | Sistema atual (1.x) | Nova versão (2.x) hoje | Depois |
 |---|---|---|---|
 | Admin master | Tudo | Tudo; decide quem mais é master | Libera perfis e acessos temporários |
-| Administrador ("admin normal") | Tudo | Tudo | Tudo, menos o que for só do master |
-| Lead (líder) | Como hoje | Sem acesso | Painéis e funis do time |
-| SDR | Só Metas e Ligações | Sem acesso | Funil de prospecção, atividades, metas |
-| Closer | Só Metas e Ligações | Sem acesso | Funil closer, atividades, metas, COF |
-| Implantador | — | Sem acesso | Onboarding |
-| Consultor estratégico | — | Sem acesso | Ongoing |
+| Administrador ("admin normal") | Tudo | Tudo, inclusive Configurações | Tudo, menos o que for só do master |
+| Gestor (sub-admin) | Como hoje | Todas as áreas e seções, sem Configurações (só Alertas) | Painéis e funis do time |
+| SDR | Só Metas e Ligações | Só as próprias Metas e Ligações | Funil de prospecção, atividades, metas |
+| Closer | Só Metas e Ligações | Só as próprias Metas e Ligações | Funil closer, atividades, metas, COF |
+| Usuário | Tudo menos Usuários e Integração | Fila, Bases, Ligações, Metas, Pipeline, Envios e Alertas | — |
+| Personalizado | — | Seção por seção, marcadas em Configurações → Perfis de acesso | — |
+| Implantador / Consultor | — | Ainda não (Personalizado com Onboarding ou Ongoing) | Onboarding / Ongoing |
+
+- **Perfil padrão**, sem nada salvo: ligado a um usuário do Pipedrive → SDR ou Closer (pelo papel dele); os outros
+  → Usuário. Administradores mudam o perfil em *Configurações → Perfis de acesso*; "Voltar ao padrão" apaga o salvo.
 
 - **Admin master** é marcado em *Usuários → Admin master · nova versão* (o primeiro se ativa sozinho:
   "Tornar-me o primeiro admin master") ou pela variável opcional `SUPERADMIN_EMAILS` na Vercel.
@@ -80,6 +86,7 @@ Onde a tela ainda não existe, a aba mostra o que vai entrar e o que falta (temp
 |---|---|---|---|
 | 0 · Fundação | 18/12/2026 | 2.0.0-alfa.1 | Área nova com os 5 blocos, BestPipe e simulador hospedados, admin master, versionamento ✅ |
 | V0 · Telas nativas | 18/12/2026 | 2.0.0-alfa.2 | Comercial espelhando o sistema atual (painel, prospecção, base, quadro do Pipedrive), Onboarding/Ongoing com o funil do Pipedrive quando existir, simulador e metas nativos ✅ |
+| V0 · No ar para o time | 18/12/2026 | 2.0.0-alfa.3 | Login cai na 2.x; telas do sistema atual no Comercial e em Configurações; perfis de acesso por seção ✅ |
 | 1 · Sistemas acoplados | ~08/01 | 2.0.0-alfa.3 / .4 | Comissões e Guia de copy dentro da 2.x (assim que chegarem os arquivos); COF e Gestão de base com as primeiras telas |
 | 2 · BestPipe de verdade | ~15/01 | 2.0.0-beta.1 | Leads, eventos e atividades no banco (tabelas `v2_`), permissões no servidor, fluxo T1 → T2 → WhatsApp → 2 dias → perdido, contador de capacidade diária (500 leads/SDR/semana, ~200 ligações/dia) |
 | 3 · Abrir para o time | 31/01 | 2.0.0 | Perfis novos (Lead, SDR, Closer, Implantador, Consultor), acesso temporário dado pelo master, teste com o time; sistema atual continua acessível em paralelo |
@@ -130,5 +137,7 @@ Do BestPipe (`docs/bestpipe/prompt-de-construcao.md`, §10 e §11):
   própria pedem tabela `v2_`.
 - Telas são nativas (Jinja + `public/static/v2-*.js`); não hospede páginas prontas. O protótipo do BestPipe
   (`app/v2/prototipos/bestpipe/`) fica só como referência visual.
-- Testes em `tests/test_v2.py`: acesso (admin sim; SDR, closer, comum não), páginas com dados do sistema
+- Tela do sistema atual nova na 2.x: blueprint em `shell.register` (`app/__init__.py`) com o endereço em
+  `shell.PREFIXES`, e a seção em `secoes.SECTIONS`/`BLUEPRINT_SECTION`.
+- Testes em `tests/test_v2.py`: perfis de acesso, telas do sistema atual na moldura nova, páginas com dados do sistema
   atual, tela que não cai quando a leitura falha e "a 2.x não grava nas tabelas do sistema atual".

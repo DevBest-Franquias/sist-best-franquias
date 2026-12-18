@@ -45,7 +45,9 @@
 ## Nova versão (2.x, em /v2)
 
 - Plano e decisões: `docs/revamp-v2.md`. O sistema atual (1.x) e os dados do Pipedrive não podem ser afetados.
-- Acesso só para administradores e admin master (`User.can_use_v2`); SDR, closer e outros perfis não entram.
+- Desde a V0 (2.0.0-alfa.3) todos entram e o login cai em `/v2`; o perfil de acesso (`app/v2/secoes.py`, tabela
+  `v2_user_access`) decide as seções. As telas do sistema atual aparecem lá pelo mesmo código, registrado de novo
+  em `/v2/...` (`app/v2/shell.py`); o sistema atual continua nos endereços de sempre.
 - Código novo em `app/v2/`, telas em `app/templates/v2/`, estilo em `public/static/v2.css`.
 - Tabelas novas com prefixo `v2_` e migração numerada em `app/v2/migrations.py` (só acrescentar). Nunca alterar
   nem apagar tabela ou coluna do sistema atual por causa da 2.x; ela só lê esses dados.

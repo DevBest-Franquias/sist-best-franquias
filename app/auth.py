@@ -15,7 +15,7 @@ bp = Blueprint("auth", __name__)
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for("main.dashboard"))
+        return redirect(url_for("v2.home"))
     if request.method == "POST":
         login_text = request.form.get("username", "").strip()
         password = request.form.get("password", "")
@@ -37,9 +37,8 @@ def login():
             next_url = request.args.get("next", "")
             # Só redireciona para caminhos internos
             if not next_url.startswith("/") or next_url.startswith("//") or urlsplit(next_url).netloc:
-                # SDR (ligado a um usuário do Pipedrive, sem ser admin) começa pelas metas dele
-                from .permissions import sdr_owner_id
-                next_url = url_for("goals.index") if sdr_owner_id() is not None else url_for("main.dashboard")
+                # Nova versão (V0): começa pela primeira seção que o perfil da pessoa abre (SDR: as metas dele)
+                next_url = url_for("v2.home")
             return redirect(next_url)
         flash("E-mail ou senha inválidos.", "error")
     return render_template("login.html")
@@ -118,7 +117,7 @@ def first_password():
             if needs_password:
                 login_user(current_user._get_current_object())
             flash(f"Tudo pronto, {name.split(' ')[0]}. Boas-vindas!", "success")
-            return redirect(url_for("main.dashboard"))
+            return redirect(url_for("v2.home"))
     return render_template("first_password.html", min_password=MIN_PASSWORD_LENGTH,
                            needs_password=needs_password, name=name)
 
@@ -155,5 +154,5 @@ def setup():
                 return redirect(url_for("auth.login"))
             login_user(user)
             flash(f"Sistema configurado. Boas-vindas, {form['name'].split(' ')[0]}!", "success")
-            return redirect(url_for("main.dashboard"))
+            return redirect(url_for("v2.home"))
     return render_template("setup.html", form=form, min_password=MIN_PASSWORD_LENGTH)

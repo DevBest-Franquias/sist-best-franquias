@@ -1,0 +1,155 @@
+"""As telas do sistema atual dentro da nova versão (V0).
+
+Cada blueprint do sistema atual é registrado uma segunda vez, com o nome "v2_<nome>" e um endereço /v2/...: mesmas
+funções, mesmas consultas, mesmos dados. Numa rota "v2_*":
+- a página é desenhada com a moldura da nova versão (layout.html escolhe v2/shell.html);
+- os links das páginas (url_for nos templates) e os redirecionamentos apontam para o endereço /v2 equivalente,
+  para ninguém cair no sistema atual sem querer;
+- o perfil de acesso da pessoa decide se ela vê a seção (secoes.py).
+O sistema atual continua respondendo nos endereços de sempre, igual.
+"""
+
+from urllib.parse import urlsplit, urlunsplit
+
+from flask import abort, flash, g, has_request_context, redirect, request, url_for
+from flask_login import current_user
+from werkzeug.exceptions import HTTPException
+from werkzeug.routing import RequestRedirect
+
+from . import secoes
+
+# blueprint do sistema atual -> endereço dele na nova versão
+PREFIXES = {
+    "main": "/v2/comercial/bases",
+    "fila": "/v2/comercial/fila",
+    "calls": "/v2/comercial/ligacoes",
+    "goals": "/v2/comercial/metas",
+    "pipeline": "/v2/comercial/pipeline",
+    "users": "/v2/configuracoes/usuarios",
+    "integration_admin": "/v2/configuracoes/integracao",
+    "alerts": "/v2/configuracoes/alertas",
+}
+
+
+def register(app, blueprints) -> None:
+    for blueprint in blueprints:
+        app.register_blueprint(blueprint, name=f"v2_{blueprint.name}", url_prefix=PREFIXES[blueprint.name])
+    app.before_request_funcs.setdefault(None, []).insert(0, _enter_shell)  # antes das outras regras de acesso
+    app.after_request(_keep_in_shell)
+    plain_url_for = app.url_for
+
+    def shell_url_for(endpoint, *args, **values):
+        # Dentro da nova versão, url_for("goals.index") (templates e views) leva ao endereço /v2 da mesma tela
+        if has_request_context() and g.get("v2_shell"):
+            endpoint = alias(endpoint)
+        return plain_url_for(endpoint, *args, **values)
+
+    app.url_for = shell_url_for
+    app.jinja_env.globals["url_for"] = shell_url_for
+
+    @app.context_processor
+    def shell_context():
+        if not g.get("v2_shell"):
+            return {}
+        from .. import version
+
+        return {"v2_nav": nav, "app_version": version.NEXT, "legacy_version": version.LEGACY,
+                "build": version.build()}
+
+
+# telas avulsas do sistema atual que a nova versão serve com outro endpoint
+ENDPOINTS = {"auth.account": "v2.account"}
+
+
+def alias(endpoint: str) -> str:
+    """Endpoint do sistema atual -> o mesmo na nova versão (se ele mora lá)."""
+    if endpoint in ENDPOINTS:
+        return ENDPOINTS[endpoint]
+    blueprint, dot, name = endpoint.partition(".")
+    if dot and blueprint in PREFIXES:
+        return f"v2_{blueprint}.{name}"
+    return endpoint
+
+
+def in_shell() -> bool:
+    return bool(request.blueprint) and (request.blueprint.startswith("v2_") or request.blueprint == "v2")
+
+
+def _enter_shell():
+    if not in_shell():
+        return None
+    g.v2_shell = True
+    if not current_user.is_authenticated:
+        return None  # o login_required de cada tela manda para o login
+    if not secoes.can(secoes.section_of(request.endpoint, request.view_args)):
+        target = secoes.first_url()
+        if target is None or request.method != "GET":
+            abort(404)
+        flash("Seu perfil de acesso não inclui essa tela.", "info")
+        return redirect(target)
+    return None
+
+
+def _keep_in_shell(response):
+    """Redirecionamento de uma tela do sistema atual, aberta na nova versão, continua na nova versão."""
+    if not g.get("v2_shell") or response.status_code not in (301, 302, 303, 307, 308):
+        return response
+    location = response.headers.get("Location", "")
+    parts = urlsplit(location)
+    if parts.netloc and parts.netloc != request.host:
+        return response
+    if parts.path.startswith("/v2/") or parts.path == "/v2":
+        return response
+    from flask import current_app
+
+    adapter = current_app.url_map.bind(request.host)
+    try:
+        endpoint, args = adapter.match(parts.path, method="GET")
+    except RequestRedirect as moved:
+        endpoint, args = adapter.match(urlsplit(moved.new_url).path, method="GET")
+    except HTTPException:
+        return response
+    target = alias(endpoint)
+    if target == endpoint:
+        return response
+    new_path = url_for(target, **args)
+    response.headers["Location"] = urlunsplit(("", "", new_path, parts.query, parts.fragment))
+    return response
+
+
+def nav() -> dict:
+    """Menu lateral e abas do topo da moldura, com o que a pessoa logada pode abrir."""
+    from . import BLOCK, MENU_ORDER
+
+    current_block, current_tab = secoes.current_section()
+    if request.endpoint == "v2.block_tab" and request.view_args:
+        current_block = request.view_args.get("block")
+        current_tab = request.view_args.get("tab", "painel")
+        if current_block == "comercial" and current_tab == "base":
+            current_tab = "bases"
+    if request.endpoint == "v2.account":
+        current_block = None
+    blocks = []
+    order = ["comercial"] + [key for key in MENU_ORDER if key != "comercial"]
+    for key in order:
+        info = BLOCK[key]
+        if key == "comercial":
+            tabs = secoes.tabs("comercial")
+            url = tabs[0]["url"] if tabs else None
+        else:
+            tabs = ([{"key": t, "label": label, "url": url_for("v2.block_tab", block=key, tab=t)}
+                     for t, label in info["tabs"]] if secoes.can(key) else [])
+            url = url_for("v2.block_tab", block=key) if tabs else None
+        if url:
+            blocks.append({"key": key, "label": info["label"], "icon": info["icon"], "summary": info["summary"],
+                           "url": url, "tabs": tabs, "focus": key == "comercial"})
+    config_tabs = secoes.tabs("configuracoes")
+    config = None
+    if config_tabs:
+        config = dict(secoes.CONFIG_BLOCK, url=config_tabs[0]["url"], tabs=config_tabs, focus=False)
+    everything = blocks + ([config] if config else [])
+    current = next((b for b in everything if b["key"] == current_block), None)
+    return {"blocks": blocks, "config": config, "current": current,
+            "tab": current_tab if current else None,
+            "can_upload": secoes.can("envios"), "can_alerts": secoes.can("alertas"),
+            "can_versions": secoes.can("versoes")}

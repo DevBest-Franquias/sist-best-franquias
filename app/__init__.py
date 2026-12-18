@@ -3,7 +3,7 @@ import secrets
 from datetime import datetime, timedelta
 
 import click
-from flask import Flask, flash, redirect, request, url_for
+from flask import Flask, flash, g, redirect, request, url_for
 from flask_login import LoginManager, current_user
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -145,7 +145,12 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(pipeline_bp)
     app.register_blueprint(integration_admin_bp)
     app.register_blueprint(integrations_bp)
-    app.register_blueprint(v2_bp)  # nova versão (revamp), só administradores e admin master
+    app.register_blueprint(v2_bp)  # nova versão (revamp); o perfil de acesso decide o que cada pessoa vê
+    from .v2 import shell as v2_shell
+
+    # As mesmas telas do sistema atual também em /v2/... (moldura da nova versão), sem mudar nada nelas
+    v2_shell.register(app, [main_bp, fila_bp, calls_bp, goals_bp, pipeline_bp, users_bp, integration_admin_bp,
+                            alerts_bp])
     csrf.exempt(integrations_bp)  # webhook e agendador: chamados por fora, sem formulário
 
     app.jinja_env.filters["phone"] = format_phone
@@ -197,9 +202,12 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.before_request
     def limit_sdr_access():
-        """SDR só abre Metas e Ligações (com os próprios números)."""
+        """SDR só abre Metas e Ligações (com os próprios números). Na nova versão quem decide é o perfil de acesso
+        (v2/secoes.py), que para o SDR é o mesmo: metas e ligações."""
         from .permissions import SDR_BLUEPRINTS, sdr_owner_id
 
+        if g.get("v2_shell"):
+            return None
         if request.endpoint and request.blueprint not in SDR_BLUEPRINTS and request.endpoint != "static" \
                 and sdr_owner_id() is not None:
             return redirect(url_for("goals.index"))

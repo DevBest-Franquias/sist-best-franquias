@@ -3,11 +3,25 @@
 Histórico do que muda em cada versão. A tela **Nova versão → Versões** lê este arquivo.
 
 - **1.x** é o sistema atual (Prospecção ativa), usado por todos. A 1.0.0 é a foto dele antes do revamp.
-- **2.x** é a nova versão (revamp), só para administradores e admin master até ser liberada para o time. "alfa" = em construção.
+- **2.x** é a nova versão (revamp). Desde a 2.0.0-alfa.3 todos entram, e o perfil de acesso de cada pessoa decide o que ela vê. "alfa" = em construção.
 
 Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar para voltar exatamente a ela. Quem cria é o
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
+
+## [2.0.0-alfa.3] — 18/12/2026 · V0 no ar para o time
+- O login agora cai na nova versão. O sistema atual continua no ar, igual, no endereço de sempre (link "Sistema
+  atual" no menu).
+- Comercial traz todas as telas do sistema atual: Fila, Bases, Ligações, Metas, Pipeline e Envios, ao lado do
+  Painel, BestPipe, Resumo do mês, COF e Comissões. É o mesmo código e os mesmos dados, só dentro da moldura nova;
+  nada muda no que chega do Pipedrive.
+- Configurações reúne Usuários, Perfis de acesso, Integração, Alertas, Versões e o andamento da 2.0.
+- Perfis de acesso: Administrador (tudo), Gestor (sub-admin: tudo menos configurações), SDR e Closer (só as
+  próprias metas e ligações, como hoje), Usuário (telas de trabalho do comercial) e Personalizado (seção por
+  seção). Sem perfil salvo, cada pessoa recebe o mesmo acesso que já tinha no sistema atual.
+- Moldura no estilo do BestPipe: menu lateral claro com o Comercial em destaque e as seções na horizontal no topo,
+  conteúdo na largura toda da tela, menu recolhível (só ícones) e animações leves na troca de aba e na entrada da
+  página (desligadas para quem pede menos movimento).
 
 ## [2.0.0-alfa.2] — 18/12/2026 · V0 nativa da nova versão
 - As áreas da nova versão viraram telas do próprio sistema (nada mais hospedado), lendo os dados do sistema atual

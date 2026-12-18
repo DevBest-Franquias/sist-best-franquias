@@ -16,8 +16,13 @@ def _initial(conn) -> None:
     """2.0.0-alfa.1: tabelas v2_document e v2_schema_migration (criadas pelo create_all)."""
 
 
+def _user_access(conn) -> None:
+    """2.0.0-alfa.3: tabela v2_user_access (perfis de acesso da V0), criada pelo create_all."""
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
+    (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
 ]
 
 
