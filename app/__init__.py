@@ -133,6 +133,7 @@ def create_app(config: dict | None = None) -> Flask:
     from .integrations import bp as integrations_bp
     from .users import bp as users_bp
     from .views import bp as main_bp
+    from .v2 import bp as v2_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -144,6 +145,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(pipeline_bp)
     app.register_blueprint(integration_admin_bp)
     app.register_blueprint(integrations_bp)
+    app.register_blueprint(v2_bp)  # nova versão (revamp), só administradores e admin master
     csrf.exempt(integrations_bp)  # webhook e agendador: chamados por fora, sem formulário
 
     app.jinja_env.filters["phone"] = format_phone
@@ -167,6 +169,9 @@ def create_app(config: dict | None = None) -> Flask:
     from .pipedrive import clean_reason
     app.jinja_env.filters["clean_reason"] = clean_reason
     app.jinja_env.globals["max_description"] = MAX_DESCRIPTION_LENGTH
+    from . import version as app_version
+    app.jinja_env.globals["version_info"] = {"legacy": app_version.LEGACY, "next": app_version.NEXT,
+                                             "build": app_version.build}
 
     @app.errorhandler(413)
     def upload_too_large(_error):
@@ -233,6 +238,8 @@ def init_db() -> None:
                 conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": ADVISORY_LOCK_ID})
             db.metadata.create_all(bind=conn)
             _add_missing_columns(conn)
+            from .v2.migrations import run_migrations
+            run_migrations(conn)  # migrações numeradas da nova versão (tabelas v2_)
             for name, table, column in EXTRA_INDEXES:
                 conn.execute(text(f"CREATE INDEX IF NOT EXISTS {name} ON {table} ({column})"))
             # Usuários antigos: o nome de login vira o nome de exibição
@@ -328,6 +335,7 @@ NEW_COLUMNS = [
     ("pipedrive_activity", "redial", "BOOLEAN NOT NULL DEFAULT false"),
     ("deal_stage_change", "moved_by", "INTEGER"),
     ("pipedrive_deal", "origin", "VARCHAR(40)"),
+    ("user", "is_superadmin", "BOOLEAN NOT NULL DEFAULT false"),
 ]
 
 
@@ -347,7 +355,9 @@ def schema_version() -> str:
     import hashlib
 
     parts = sorted(f"{t.name}:{','.join(sorted(c.name for c in t.columns))}" for t in db.metadata.sorted_tables)
-    parts += [repr(NEW_COLUMNS), repr(EXTRA_INDEXES)]
+    from .v2.migrations import migration_ids
+
+    parts += [repr(NEW_COLUMNS), repr(EXTRA_INDEXES), repr(migration_ids())]
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
 
 
@@ -401,6 +411,20 @@ def register_cli(app: Flask) -> None:
         db.session.add(user)
         db.session.commit()
         click.echo(f"{user.role_label} '{email}' criado.")
+
+    @app.cli.command("set-master")
+    @click.argument("login")
+    @click.option("--remove", is_flag=True, help="Tira o nível admin master.")
+    def set_master(login, remove):
+        """Dá (ou tira, com --remove) o nível admin master (o mais alto da nova versão). Aceita e-mail ou usuário."""
+        user = find_user_by_email(normalize_email(login) or login) or User.query.filter_by(username=login).first()
+        if not user:
+            raise click.ClickException(f"Usuário '{login}' não encontrado.")
+        user.is_superadmin = not remove
+        if not remove:
+            user.is_admin = True  # admin master também é administrador do sistema atual
+        db.session.commit()
+        click.echo(f"'{user.display_name}' {'não é mais' if remove else 'agora é'} admin master.")
 
     @app.cli.command("set-password")
     @click.argument("username")

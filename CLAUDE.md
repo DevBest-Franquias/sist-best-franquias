@@ -20,3 +20,13 @@
 - Coluna nova em modelo existente: adicione em `NEW_COLUMNS` (`app/__init__.py`); o `create_all` não altera tabelas que já existem.
 - Visual: design system Best Franquias (tokens em `public/static/brand/`), modos diurno e noturno.
 - Textos da interface em português, com só a primeira letra maiúscula.
+
+## Nova versão (2.x, em /v2)
+
+- Plano e decisões: `docs/revamp-v2.md`. O sistema atual (1.x) e os dados do Pipedrive não podem ser afetados.
+- Acesso só para administradores e admin master (`User.can_use_v2`); SDR, closer e outros perfis não entram.
+- Código novo em `app/v2/`, telas em `app/templates/v2/`, estilo em `public/static/v2.css`.
+- Tabelas novas com prefixo `v2_` e migração numerada em `app/v2/migrations.py` (só acrescentar). Nunca alterar
+  nem apagar tabela ou coluna do sistema atual por causa da 2.x; ela só lê esses dados.
+- Versionamento: a cada entrega, suba o número em `app/version.py`, escreva no topo do `CHANGELOG.md`, commite e
+  crie a marca (`git tag vX.Y.Z` e `git push origin vX.Y.Z`). 1.x = sistema atual, 2.x = nova versão.

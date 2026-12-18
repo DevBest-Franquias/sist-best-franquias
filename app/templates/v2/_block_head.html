@@ -1,0 +1,11 @@
+{# Cabeçalho de um bloco: título e abas na horizontal (reunião de 18/12/2026) #}
+<div class="v2-head">
+  <span class="overline">{{ icon(block.icon, 14) }} {{ block.label }}</span>
+  <h1>{{ tab_label if tab != 'painel' else block.label }}</h1>
+  <p class="muted">{{ block.summary }}</p>
+</div>
+<nav class="v2-tabs" aria-label="Seções de {{ block.label }}">
+  {% for key, label in block.tabs %}
+  <a class="{{ 'is-active' if key == tab }}" href="{{ url_for('v2.block_tab', block=block.key, tab=key) }}" {{ 'aria-current=page' if key == tab }}>{{ label }}</a>
+  {% endfor %}
+</nav>

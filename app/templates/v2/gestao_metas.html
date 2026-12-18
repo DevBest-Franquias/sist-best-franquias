@@ -1,0 +1,8 @@
+{% extends "v2/layout.html" %}
+{% block title %}Metas do time{% endblock %}
+{% block content %}
+{% include "v2/_block_head.html" %}
+{% with embed_title="Metas do time comercial",
+        embed_note="Metas mensais por time e por colaborador (SDRs e closers). Salvas no banco do sistema.",
+        embed_src=url_for('v2.simulator_page') ~ '#metas' %}{% include "v2/_embed.html" %}{% endwith %}
+{% endblock %}

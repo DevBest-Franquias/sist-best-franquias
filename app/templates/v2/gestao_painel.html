@@ -1,0 +1,28 @@
+{% extends "v2/layout.html" %}
+{% block title %}Gestão à Vista{% endblock %}
+{% block content %}
+{% include "v2/_block_head.html" %}
+<a class="v2-hero" href="{{ url_for('v2.block_tab', block='gestao', tab='simulador') }}">
+  <div class="v2-hero-icon">{{ icon('calculator', 30) }}</div>
+  <div class="v2-hero-text">
+    <span class="v2-hero-kicker">Gestão de rendimento</span>
+    <strong>Simulador de funil comercial</strong>
+    <span>Do volume de ligações aos contratos do mês, etapa por etapa. Mostra quanto da jornada de cada SDR e closer já está ocupado, a capacidade máxima e quantos profissionais uma meta pede.</span>
+  </div>
+  <span class="btn btn-light">Abrir simulador {{ icon('chevron-right', 16) }}</span>
+</a>
+<div class="v2-grid">
+  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='gestao', tab='metas') }}">
+    <span class="v2-feature-icon">{{ icon('target', 22) }}</span><strong>Metas do time</strong>
+    <span class="muted">Metas por mês do time e de cada colaborador, com a diferença entre a soma das pessoas e a meta do time.</span>
+  </a>
+  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial') }}">
+    <span class="v2-feature-icon">{{ icon('activity', 22) }}</span><strong>Realizado do mês</strong>
+    <span class="muted">Reuniões realizadas, conformidade e ligações, com os dados reais (painel do Comercial).</span>
+  </a>
+</div>
+<div class="card card-soft">
+  <h3>Próximo passo da gestão de rendimento</h3>
+  <p class="muted">Hoje o simulador usa números digitados. O próximo passo é preencher sozinho as taxas reais (atendimento, agendamento, comparecimento e fechamento) e o número de SDRs e closers a partir do que o sistema já mede, para comparar o planejado com o realizado.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{# Página hospedada dentro da nova versão (protótipo ou ferramenta trazida de outro lugar) #}
+<div class="v2-embed-bar">
+  <div>
+    <strong>{{ embed_title }}</strong>
+    <span class="muted">{{ embed_note }}</span>
+  </div>
+  <a class="btn btn-sm" href="{{ embed_src }}" target="_blank" rel="noopener">{{ icon('maximize', 14) }}Abrir em tela cheia</a>
+</div>
+<iframe class="v2-embed" src="{{ embed_src }}" title="{{ embed_title }}" loading="lazy"></iframe>

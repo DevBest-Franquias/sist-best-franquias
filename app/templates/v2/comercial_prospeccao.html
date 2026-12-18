@@ -1,0 +1,29 @@
+{% extends "v2/layout.html" %}
+{% block title %}Prospecção ativa{% endblock %}
+{% block content %}
+{% include "v2/_block_head.html" %}
+{% set st = mirror.status %}
+<div class="stats">
+  <div class="stat {{ 'stat-warn' if st and st.stale else 'stat-brand' }}"><span>{{ st.ago if st and st.ago else '—' }}</span>última mensagem do Pipedrive</div>
+  <div class="stat"><span>{{ mirror.activities|num }}</span>atividades espelhadas</div>
+  <div class="stat"><span>{{ mirror.deals|num }}</span>negócios espelhados</div>
+  <div class="stat"><span>{{ mirror.bases|num }}</span>bases · {{ mirror.touches|num }} contatos trabalhados</div>
+</div>
+<div class="card card-soft">
+  <h3>{{ icon('check-circle', 18) }} O sistema atual continua o mesmo</h3>
+  <p class="muted">A prospecção ativa (versão {{ legacy_version }}) segue no ar para todo o time, recebendo os dados do Pipedrive. Enquanto a nova versão é construída, as telas dela abrem direto no sistema atual.</p>
+</div>
+<div class="v2-grid">
+  {% for endpoint, label, ic, note in [
+      ('goals.index', 'Metas', 'target', 'Reuniões realizadas, conformidade, meta reversa e funil.'),
+      ('calls.index', 'Ligações', 'phone', 'Ligações, WhatsApp, por dia, golden hours e histórico.'),
+      ('pipeline.index', 'Pipeline', 'funnel', 'Saúde do funil, Lei da Substituição e passagem aos closers.'),
+      ('main.dashboard', 'Bases', 'layers', 'Gestão das bases de contatos e a pirâmide de prioridade.'),
+      ('integration_admin.index', 'Integração', 'plug', 'Webhook, conferência e regras de leitura do Pipedrive.')] %}
+  <a class="card v2-feature" href="{{ url_for(endpoint) }}">
+    <span class="v2-feature-icon">{{ icon(ic, 22) }}</span><strong>{{ label }} {{ icon('external-link', 14) }}</strong>
+    <span class="muted">{{ note }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

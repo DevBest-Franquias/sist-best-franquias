@@ -1,5 +1,9 @@
 """Regras de permissão.
 
+- Admin master: tudo do administrador e o nível mais alto da nova versão (v2): decide quem mais é admin master
+  e, quando a v2 abrir para o time, vai liberar os outros perfis e acessos temporários.
+- Nova versão (v2), enquanto é construída: só administradores e admin master. SDR, closer e os outros
+  perfis não veem nem o botão; para eles as rotas respondem 404.
 - Administrador: tudo, inclusive o que apaga ou desfaz dados e a gestão de usuários.
 - SDR (usuário que não é admin e está ligado a um usuário do Pipedrive): só Metas e Ligações,
   e só com os próprios números.
@@ -19,6 +23,17 @@ def admin_required(view):
     def wrapper(*args, **kwargs):
         if not current_user.is_authenticated or not current_user.is_admin:
             abort(403)
+        return view(*args, **kwargs)
+
+    return wrapper
+
+
+def v2_required(view):
+    """Nova versão: só administradores e admin master. Para os outros a rota nem existe (404)."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if not current_user.is_authenticated or not current_user.can_use_v2:
+            abort(404)
         return view(*args, **kwargs)
 
     return wrapper

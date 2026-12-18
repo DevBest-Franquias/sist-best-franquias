@@ -1,0 +1,36 @@
+{% extends "v2/layout.html" %}
+{% block title %}Versões{% endblock %}
+{% block content %}
+<div class="v2-head">
+  <span class="overline">{{ icon('tag', 14) }} Versionamento</span>
+  <h1>Versões</h1>
+  <p class="muted">O sistema atual é a linha 1.x (todo o time usa); a nova versão é a 2.x (só administradores e admin master, "alfa" enquanto é construída). Cada versão tem uma marca no repositório, para dar para voltar exatamente a ela.</p>
+</div>
+<div class="stats">
+  <div class="stat stat-brand"><span>{{ app_version }}</span>nova versão (em construção)</div>
+  <div class="stat"><span>{{ legacy_version }}</span>sistema atual</div>
+  <div class="stat"><span>{{ build or '—' }}</span>código publicado (commit)</div>
+  <div class="stat"><span>{{ migrations|length }}</span>migração(ões) do banco da nova versão</div>
+</div>
+{% for e in entries %}
+<div class="card v2-version {{ 'is-next' if e.line == 'v2' }}">
+  <div class="card-head">
+    <h3>{{ e.version }}{% if e.title %} · {{ e.title }}{% endif %}</h3>
+    <span class="badge {{ '' if e.line == 'v2' else 'badge-neutral' }}">{{ 'Nova versão' if e.line == 'v2' else 'Sistema atual' }} · {{ e.date }}</span>
+  </div>
+  <ul class="v2-list">{% for item in e['items'] %}<li>{{ item }}</li>{% endfor %}</ul>
+</div>
+{% endfor %}
+<div class="card">
+  <div class="card-head"><h3>{{ icon('database', 18) }} Migrações do banco da nova versão</h3><span class="muted">aplicadas neste banco</span></div>
+  {% if migrations %}
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th class="num">Nº</th><th>O que faz</th><th>Aplicada em</th></tr></thead>
+    <tbody>{% for m in migrations %}<tr><td class="num">{{ m.version }}</td><td>{{ m.name }}</td><td class="nowrap">{{ m.applied_at|br_datetime }}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">Nenhuma ainda.</p>{% endif %}
+  <p class="hint">Migração publicada não muda mais: correção vira migração nova. Elas só mexem em tabelas da nova versão (<code>v2_</code>); o sistema atual só ganha colunas novas, nunca perde dados.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,122 @@
+# Nova versão (2.x): plano do revamp
+
+Base: reunião "Unificação de sistemas CRM e pipeline com arquitetura integrada" (18/12/2026) e os arquivos
+do BestPipe (`docs/bestpipe/`). Este documento diz **onde cada coisa mora**, **o que não pode quebrar** e
+**o que falta decidir**. Atualize-o a cada versão.
+
+## 1. A ideia em uma frase
+
+O Base Prospect vira o sistema central da Best Franquias. Os outros sistemas entram nele aos poucos,
+**em paralelo** ao sistema atual, numa nova versão (2.x) que por enquanto só administradores veem. Nada do
+que existe hoje é desligado ou apagado durante a construção.
+
+## 2. Regras de convivência (o que não pode quebrar)
+
+1. **O sistema atual (1.x) continua igual para todo mundo**, no mesmo endereço, com os mesmos dados.
+2. **Os dados que chegam do Pipedrive não mudam de lugar.** Webhook, tarefa diária e API continuam
+   gravando nas mesmas tabelas. A nova versão só **lê** essas tabelas (há teste garantindo isso).
+3. **O que é da nova versão fica em tabelas `v2_`**, criadas por migrações numeradas
+   (`app/v2/migrations.py`). Nunca se altera ou apaga coluna de tabela do sistema atual por causa da 2.x.
+4. **Acesso, por enquanto:** só **administrador** e **admin master** entram em `/v2`. SDR, closer e os
+   outros perfis não veem nem o botão; para o usuário comum a área responde 404 e quem é SDR ou closer
+   volta para as próprias metas, como já acontece com qualquer tela fora de Metas e Ligações.
+5. **Mesmo banco (Neon), mesmo deploy (Vercel), mesmo login.** Nada de projeto novo para configurar.
+6. **Cada entrega vira uma versão** (ver §7), com marca no repositório para dar para voltar a ela.
+
+## 3. Quem acessa
+
+| Nível | Sistema atual (1.x) | Nova versão (2.x) hoje | Depois que a 2.x abrir |
+|---|---|---|---|
+| Admin master | Tudo | Tudo; decide quem mais é master | Libera perfis e acessos temporários |
+| Administrador ("admin normal") | Tudo | Tudo | Tudo, menos o que for só do master |
+| Lead (líder) | Como hoje | Sem acesso | Painéis e funis do time |
+| SDR | Só Metas e Ligações | Sem acesso | Funil de prospecção, atividades, metas |
+| Closer | Só Metas e Ligações | Sem acesso | Funil closer, atividades, metas, COF |
+| Implantador | — | Sem acesso | Onboarding |
+| Consultor estratégico | — | Sem acesso | Ongoing |
+
+- **Admin master** é marcado em *Usuários → Admin master · nova versão* (o primeiro se ativa sozinho:
+  "Tornar-me o primeiro admin master") ou pela variável opcional `SUPERADMIN_EMAILS` na Vercel.
+- Os níveis Lead, Implantador e Consultor ainda não existem no sistema; entram quando a 2.x abrir. O
+  quadro de perfis do BestPipe (`docs/bestpipe/prompt-de-construcao.md`, §3) é a referência.
+
+## 4. Os 4 sistemas e onde cada um mora
+
+| Sistema | Situação | Onde está na nova versão |
+|---|---|---|
+| **Prospecção ativa** (Base Prospect atual) | No ar, dados reais | *Comercial → Prospecção ativa* (atalhos para Metas, Ligações, Pipeline, Bases, Integração) e *Comercial → Painel* (números reais do mês) |
+| **BestPipe** (CRM próprio) | Protótipo clicável hospedado | *Comercial → BestPipe* (dados de teste no navegador de quem abre) |
+| **Gestão de comissões** (provisionamento) | Aguardando os arquivos | *Comercial → Comissões* (tela reservada) |
+| **Guia de copy e contratos** | Aguardando os arquivos | *Marketing → Guia de copy e contratos* (tela reservada) |
+
+Também em destaque: **Gestão de rendimento**, com o *Simulador de funil comercial* e as *Metas do time*
+(tela "Metas" do simulador), em *Gestão à Vista*. As metas do simulador ficam salvas no banco do sistema
+(tabela `v2_document`), então todos os administradores veem os mesmos números. Os valores do funil ficam
+no navegador de cada um, como no original.
+
+## 5. Navegação (decidida na reunião)
+
+Menu vertical à esquerda com 5 blocos; cada bloco abre num painel inicial e tem abas no topo.
+
+| Bloco | Abas hoje |
+|---|---|
+| Marketing | Painel · Guia de copy e contratos |
+| Comercial | Painel · BestPipe · Prospecção ativa · COF · Gestão de base · Comissões |
+| Onboarding | Painel |
+| Ongoing | Painel |
+| Gestão à Vista | Painel · Simulador de funil · Metas do time |
+
+Onde a tela ainda não existe, a aba mostra o que vai entrar e o que falta (template `v2/placeholder.html`).
+
+## 6. Fases (proposta até o fim de janeiro de 2027)
+
+| Fase | Até | Versão | Entrega |
+|---|---|---|---|
+| 0 · Fundação | 18/12/2026 | 2.0.0-alfa.1 | Área nova com os 5 blocos, BestPipe e simulador hospedados, admin master, versionamento ✅ |
+| 1 · Sistemas acoplados | ~08/01 | 2.0.0-alfa.2 / .3 | Comissões e Guia de copy dentro da 2.x (assim que chegarem os arquivos); COF e Gestão de base com as primeiras telas |
+| 2 · BestPipe de verdade | ~15/01 | 2.0.0-beta.1 | Leads, eventos e atividades no banco (tabelas `v2_`), permissões no servidor, fluxo T1 → T2 → WhatsApp → 2 dias → perdido, contador de capacidade diária (500 leads/SDR/semana, ~200 ligações/dia) |
+| 3 · Abrir para o time | 31/01 | 2.0.0 | Perfis novos (Lead, SDR, Closer, Implantador, Consultor), acesso temporário dado pelo master, teste com o time; sistema atual continua acessível em paralelo |
+
+O Pipedrive só deixa de ser a fonte quando o BestPipe estiver validado com o time. Até lá, o espelho do
+Pipedrive segue intacto.
+
+## 7. Versionamento
+
+- **1.x = sistema atual**, **2.x = nova versão**. Versões em `app/version.py`; histórico em `CHANGELOG.md`
+  (aparece em */v2/versoes*); rodapé das telas mostra a versão e o build (commit).
+- **Marcas no repositório:** `v1.0.0` (o sistema antes do revamp) e `v2.0.0-alfa.1` (a fundação). Para
+  ver ou voltar a uma versão: `git checkout v1.0.0`.
+- **Sufixos:** `-alfa.N` em construção, `-beta.N` em teste com o time, sem sufixo = liberada.
+- **A cada entrega:** subir o número em `app/version.py`, escrever a entrada no topo do `CHANGELOG.md`,
+  commitar e criar a marca (`git tag vX.Y.Z && git push origin vX.Y.Z`).
+- **Banco da 2.x:** migrações numeradas em `app/v2/migrations.py`, aplicadas uma vez no `init_db` e
+  registradas em `v2_schema_migration` (lista em */v2/versoes*). Só se acrescenta; nunca se edita uma
+  migração já publicada.
+
+## 8. Decisões em aberto
+
+Da reunião:
+- Arquivos de **Gestão de comissões** e do **Guia de copy e contratos** (para acoplar).
+- Prompt original do **simulador de funil comercial** (para manter as regras alinhadas).
+- Acesso à **API do Meta Business** (WhatsApp oficial) — responsável: Matheus.
+- Quando o Pipedrive deixa de ser a fonte dos dados.
+
+Do BestPipe (`docs/bestpipe/prompt-de-construcao.md`, §10 e §11):
+- Etapas e campos do **Onboarding** e do **Ongoing** (provisórios); Ongoing sem "Ganho"?
+- **Feriados** contam como dia não útil para os prazos (2 dias úteis, D-1)?
+- Metas do implantador e do consultor; SLA de lead parado (hoje 7 dias); reativação de leads antigos.
+- Para produção: tarefas agendadas no servidor (prazo do WhatsApp, avisos), fuso America/Sao_Paulo,
+  LGPD (CPF/RG: base legal, log de acesso, retenção), validações no servidor, controle de versão no card
+  espelhado, ícones empacotados localmente (hoje vêm do unpkg).
+
+## 9. Para quem for programar a 2.x
+
+- Código novo em `app/v2/` (blueprint `/v2`), telas em `app/templates/v2/`, estilo em `public/static/v2.css`
+  (tokens do design system, modo diurno e noturno).
+- Aba nova: acrescente em `BLOCKS` (`app/v2/__init__.py`) e crie `templates/v2/<bloco>_<aba>.html`.
+- Tabela nova: modelo com prefixo `v2_` em `app/v2/models.py` + migração numerada nova em `migrations.py`.
+- Página trazida de fora (HTML pronto): em `app/v2/prototipos/<nome>/`, servida atrás do login, sem
+  dependências de terceiros que leiam dados; se ela salvar dados, use a API `/v2/api/docs/<espaço>` (ver
+  `v2-db.js` do simulador) e declare o espaço em `DOC_SPACES`.
+- Testes em `tests/test_v2.py`: acesso (admin sim; SDR, closer, comum não), páginas, API e "a 2.x não
+  grava nas tabelas do sistema atual".

@@ -1,0 +1,10 @@
+{% extends "v2/layout.html" %}
+{% block title %}Gestão de base{% endblock %}
+{% block content %}
+{% include "v2/_block_head.html" %}
+<div class="card">
+  <h3>{{ icon('layers', 18) }} Gestão de base</h3>
+  <p class="muted">A gestão das bases de contatos (importação, prioridade A/B/C, pirâmide e envio de leads ao Pipedrive) já existe no sistema atual. No BestPipe ela é a tela "Base de leads", reservada para este sistema.</p>
+  <a class="btn btn-primary" href="{{ url_for('main.dashboard') }}">{{ icon('external-link', 16) }}Abrir as bases no sistema atual</a>
+</div>
+{% endblock %}

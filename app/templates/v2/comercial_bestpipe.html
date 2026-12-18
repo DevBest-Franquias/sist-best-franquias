@@ -1,0 +1,12 @@
+{% extends "v2/layout.html" %}
+{% block title %}BestPipe{% endblock %}
+{% block content %}
+{% include "v2/_block_head.html" %}
+{% with embed_title="BestPipe · protótipo de 18/12/2026",
+        embed_note="Protótipo clicável: os dados são de exemplo e ficam só no seu navegador. Troque de perfil no próprio protótipo para testar SDR, closer, implantador, consultor e líder.",
+        embed_src=url_for('v2.bestpipe_files') %}{% include "v2/_embed.html" %}{% endwith %}
+<div class="card card-soft">
+  <h3>{{ icon('file-text', 18) }} Do protótipo ao sistema</h3>
+  <p class="muted">As regras do BestPipe (funis, T1 → T2 → WhatsApp, no-show, passagens entre funis, intensidade de WhatsApp, horário de operação) estão em <code>docs/bestpipe/</code> no repositório e são a fonte da verdade da construção. O plano por etapas está em <code>docs/revamp-v2.md</code>.</p>
+</div>
+{% endblock %}

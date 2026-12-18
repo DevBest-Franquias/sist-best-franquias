@@ -57,6 +57,9 @@
       <a class="nav-link nav-compact {{ 'active' if endpoint.startswith('integration_admin.') }}" href="{{ url_for('integration_admin.index') }}" title="Integração com o Pipedrive">{{ icon('plug') }}<span class="label">Integração</span></a>
       {% endif %}
       {% endif %}
+      {% if current_user.is_authenticated and current_user.can_use_v2 %}
+      <a class="nav-link nav-v2" href="{{ url_for('v2.home') }}" title="Nova versão do sistema (só administradores)">{{ icon('sparkles') }}<span class="label">Nova versão</span></a>
+      {% endif %}
       <span class="nav-sep"></span>
       {% if not sdr_view %}
       <a class="btn btn-primary btn-sm" href="{{ url_for('main.upload_activity') }}" aria-label="Subir atividade">{{ icon('upload', 16) }}<span class="label">Subir atividade</span></a>
@@ -80,6 +83,7 @@
   <main class="container {% block main_class %}{% endblock %}">
     {% include "_flash.html" %}
     {% block content %}{% endblock %}
+    <footer class="app-version">Versão {{ version_info.legacy }}{% if version_info.build() %} · {{ version_info.build() }}{% endif %}{% if current_user.is_authenticated and current_user.can_use_v2 %} · <a href="{{ url_for('v2.versions') }}">nova versão {{ version_info.next }}</a>{% endif %}</footer>
   </main>
 {% endblock %}
   <div class="nav-progress" data-nav-progress hidden></div>

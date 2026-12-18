@@ -1,0 +1,42 @@
+{% extends "v2/layout.html" %}
+{% block title %}Comercial{% endblock %}
+{% block content %}
+{% include "v2/_block_head.html" %}
+{% set p = numbers.panel if numbers else None %}
+{% if p %}
+<div class="stats">
+  <div class="stat stat-brand"><span>{{ p.done_total|num }}{% if p.goal_total %}<small> / {{ p.goal_total|num }}</small>{% endif %}</span>reuniões realizadas no mês{% if p.goal_total %} · {{ p.progress_raw|pct }} da meta{% endif %}</div>
+  <div class="stat"><span>{{ p.conformity|pct if p.conformity is not none else '—' }}</span>conformidade (ritmo da meta)</div>
+  <div class="stat"><span>{{ p.month_scheduled_total|num }}</span>reuniões agendadas no mês</div>
+  <div class="stat"><span>{{ numbers.today_calls|num }}</span>ligações hoje · {{ numbers.month_calls|num }} no mês</div>
+</div>
+<p class="hint">Números lidos do sistema atual, com as mesmas contas da tela Metas. A nova versão não altera nada.</p>
+{% else %}
+<div class="card"><p class="muted">Os números do mês aparecem aqui assim que houver metas e dados do Pipedrive no sistema.</p></div>
+{% endif %}
+
+<a class="v2-hero" href="{{ url_for('v2.block_tab', block='gestao', tab='simulador') }}">
+  <div class="v2-hero-icon">{{ icon('calculator', 30) }}</div>
+  <div class="v2-hero-text">
+    <span class="v2-hero-kicker">Gestão de rendimento</span>
+    <strong>Simulador de funil comercial</strong>
+    <span>Capacidade de SDRs e closers, contratos do mês e meta reversa. Fica em Gestão à Vista.</span>
+  </div>
+  <span class="btn btn-light">Abrir {{ icon('chevron-right', 16) }}</span>
+</a>
+
+<div class="v2-grid">
+  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial', tab='bestpipe') }}">
+    <span class="v2-feature-icon">{{ icon('kanban', 22) }}</span><strong>BestPipe</strong>
+    <span class="muted">O CRM próprio, no protótipo: funil de prospecção, closer, onboarding e ongoing.</span>
+  </a>
+  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial', tab='prospeccao') }}">
+    <span class="v2-feature-icon">{{ icon('phone', 22) }}</span><strong>Prospecção ativa</strong>
+    <span class="muted">O sistema atual: metas, ligações, pipeline e bases, recebendo do Pipedrive.</span>
+  </a>
+  <a class="card v2-feature" href="{{ url_for('v2.block_tab', block='comercial', tab='comissoes') }}">
+    <span class="v2-feature-icon">{{ icon('coins', 22) }}</span><strong>Comissões</strong>
+    <span class="muted">Gestão de comissões (provisionamento). Aguardando os arquivos do sistema.</span>
+  </a>
+</div>
+{% endblock %}

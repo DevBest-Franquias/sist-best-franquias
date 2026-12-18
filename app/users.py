@@ -14,6 +14,7 @@ from .models import (
     User,
     db,
     find_user_by_email,
+    master_emails,
     record_role_change,
     role_history_label,
 )
@@ -89,7 +90,8 @@ def index():
     return render_template("users.html", users=users, form=form, min_password=MIN_PASSWORD_LENGTH,
                            missing_email=missing_email, with_history=_users_with_history(),
                            pd_users=pd_users, pd_matches=pd_matches, linked=linked, pd_roles=PD_ROLES,
-                           role_history={p.id: role_history_label(p.id) for p in pd_users}, today=today_br())
+                           role_history={p.id: role_history_label(p.id) for p in pd_users}, today=today_br(),
+                           has_master=any_master(), env_masters=master_emails())
 
 
 @bp.route("/pipedrive/<int:pd_id>/papel", methods=["POST"])
@@ -146,6 +148,46 @@ def set_role(user_id):
             db.session.commit()
             flash(f"'{user.display_name}' agora é {user.role_label.lower()}.", "success")
     return redirect(url_for("users.index"))
+
+
+@bp.route("/<int:user_id>/master", methods=["POST"])
+def set_master(user_id):
+    """Dá ou tira o acesso de admin master (só outro admin master pode)."""
+    if not current_user.is_master:
+        abort(403)
+    user = _target(user_id)
+    if user:
+        make = request.form.get("master") == "1"
+        if make and not (user.active and user.is_admin):
+            flash("Só um administrador ativo pode virar admin master.", "error")
+        elif not make and user.email and user.email.lower() in master_emails():
+            flash(f"'{user.display_name}' é admin master pela variável SUPERADMIN_EMAILS da Vercel: "
+                  "tire o e-mail de lá para retirar o acesso.", "error")
+        else:
+            user.is_superadmin = make
+            db.session.commit()
+            flash(f"'{user.display_name}' {'agora é admin master' if make else 'não é mais admin master'}.",
+                  "success")
+    return redirect(url_for("users.index") + "#master")
+
+
+@bp.route("/master/ativar", methods=["POST"])
+def claim_master():
+    """Primeiro admin master: enquanto não existe nenhum, o administrador que ativar vira o primeiro."""
+    if any_master():
+        flash("Já existe admin master: peça a ele para liberar o nível.", "error")
+        return redirect(url_for("users.index") + "#master")
+    current_user.is_superadmin = True
+    db.session.commit()
+    flash("Você é o primeiro admin master. A partir de agora, só admin master decide quem mais é master.", "success")
+    return redirect(url_for("users.index") + "#master")
+
+
+def any_master() -> bool:
+    if User.query.filter_by(is_superadmin=True, active=True).first():
+        return True
+    emails = master_emails()
+    return bool(emails) and User.query.filter(func.lower(User.email).in_(emails), User.active.is_(True)).first() is not None
 
 
 @bp.route("/<int:user_id>/status", methods=["POST"])

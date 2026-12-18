@@ -1381,3 +1381,9 @@ tr.is-top td:first-child { box-shadow: inset 3px 0 0 var(--gold-2); }
 .show-table .show-main .small { display: block; font-size: var(--fs-caption); }
 .fila-golden .overline { display: block; margin-bottom: var(--space-2); }
 .fila-golden .chart-sub { margin: 0 0 var(--space-3); }
+
+/* Versão do sistema no rodapé e atalho para a nova versão (só admin master vê) */
+.app-version { margin-top: 40px; text-align: center; font-size: var(--fs-caption); color: var(--text-muted); }
+.app-version a { color: inherit; }
+.nav-link.nav-v2 { background: var(--tint-1); color: var(--text-brand); }
+.master-card .card-head h3 { display: inline-flex; align-items: center; gap: 8px; }

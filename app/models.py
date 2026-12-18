@@ -27,6 +27,14 @@ UNDO_WINDOW = timedelta(hours=24)
 MIN_PASSWORD_LENGTH = 8
 
 
+def master_emails() -> set[str]:
+    """E-mails de admin master definidos na variável SUPERADMIN_EMAILS (separados por vírgula)."""
+    import os
+
+    raw = os.environ.get("SUPERADMIN_EMAILS", "")
+    return {e.strip().lower() for e in raw.split(",") if e.strip()}
+
+
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     # Identificador interno (legado). Usuários novos recebem o próprio e-mail aqui.
@@ -46,6 +54,8 @@ class User(UserMixin, db.Model):
     must_change_password = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     # Usuário do Pipedrive desta pessoa (SDR): liga a fila, a meta do dia e as ligações dela
     pd_user_id = db.Column(db.Integer)
+    # Admin master: único perfil que entra na nova versão (v2) enquanto ela é construída
+    is_superadmin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
 
     @property
     def is_active(self) -> bool:
@@ -64,6 +74,24 @@ class User(UserMixin, db.Model):
     @property
     def role_label(self) -> str:
         return "Administrador" if self.is_admin else "Usuário"
+
+    @property
+    def is_master(self) -> bool:
+        """Admin master: marcado no banco ou com o e-mail em SUPERADMIN_EMAILS (variável opcional)."""
+        if not self.active:
+            return False
+        if self.is_superadmin:
+            return True
+        return bool(self.email) and self.email.lower() in master_emails()
+
+    @property
+    def can_use_v2(self) -> bool:
+        """Nova versão (v2): por enquanto só administradores e admin master. SDR, closer e os outros perfis ainda não."""
+        return self.active and (self.is_admin or self.is_master)
+
+    @property
+    def v2_level(self) -> str:
+        return "Admin master" if self.is_master else "Administrador"
 
     def get_id(self) -> str:
         # Inclui um pedaço do hash da senha: trocar a senha encerra as sessões abertas

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Nova versão{% endblock %} · Best Franquias</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='brand/favicon.png') }}">
+  <link rel="preload" href="{{ url_for('static', filename='brand/ZalandoSans-Variable.ttf') }}" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='v2.css') }}">
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("theme"); } catch (e) {}
+      var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+      document.documentElement.dataset.theme = saved || (media && media.matches ? "dark" : "light");
+    })();
+  </script>
+</head>
+<body class="v2">
+<div class="v2-shell">
+  <aside class="v2-side" aria-label="Menu da nova versão">
+    <a class="v2-brand" href="{{ url_for('v2.home') }}">
+      <img src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias">
+      <span class="v2-badge" title="Versão {{ app_version }}{% if build %} · {{ build }}{% endif %}">2.0 alfa</span>
+    </a>
+    <nav class="v2-nav">
+      {% set current = request.view_args.get('block') if request.view_args else None %}
+      <a class="v2-nav-link {{ 'is-active' if request.endpoint == 'v2.home' }}" href="{{ url_for('v2.home') }}">{{ icon('layout-dashboard', 18) }}<span>Início</span></a>
+      {% for b in v2_blocks %}
+      <a class="v2-nav-link {{ 'is-active' if current == b.key }}" href="{{ url_for('v2.block_tab', block=b.key) }}">{{ icon(b.icon, 18) }}<span>{{ b.label }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="v2-side-foot">
+      <a class="v2-nav-link small {{ 'is-active' if request.endpoint == 'v2.versions' }}" href="{{ url_for('v2.versions') }}">{{ icon('tag', 16) }}<span>Versões</span></a>
+      <a class="v2-nav-link small" href="{{ url_for('main.dashboard') }}">{{ icon('arrow-left', 16) }}<span>Sistema atual ({{ legacy_version }})</span></a>
+      <div class="v2-user">
+        <span class="v2-user-name" title="{{ current_user.display_name }} · {{ current_user.v2_level }}">{{ current_user.display_name }}<small>{{ current_user.v2_level }}</small></span>
+        {% include "_theme_toggle.html" %}
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="icon-btn" type="submit" title="Sair" aria-label="Sair">{{ icon('log-out', 16) }}</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+  <main class="v2-main">
+    <div class="v2-ribbon">{{ icon('sparkles', 14) }} Nova versão em construção · só administradores veem esta área (SDR e closer ainda não) · o sistema atual e os dados do Pipedrive continuam iguais</div>
+    {% include "_flash.html" %}
+    {% block content %}{% endblock %}
+    <footer class="app-version">Nova versão {{ app_version }}{% if build %} · {{ build }}{% endif %} · <a href="{{ url_for('v2.versions') }}">ver versões</a></footer>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+<script src="{{ url_for('static', filename='table.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

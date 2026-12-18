@@ -1,0 +1,8 @@
+{% extends "v2/layout.html" %}
+{% block title %}Simulador de funil{% endblock %}
+{% block content %}
+{% include "v2/_block_head.html" %}
+{% with embed_title="Simulador de funil comercial",
+        embed_note="Valores do funil ficam no seu navegador; as metas do time ficam salvas no sistema (todos os administradores veem as mesmas).",
+        embed_src=url_for('v2.simulator_page') %}{% include "v2/_embed.html" %}{% endwith %}
+{% endblock %}

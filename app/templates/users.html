@@ -135,6 +135,45 @@
   <p class="hint"><strong>SDR</strong> = usuário que não é administrador e está ligado a um usuário do Pipedrive: entra direto nas metas e vê só <strong>Metas</strong> e <strong>Ligações</strong>, com os próprios números (sem bases, pipeline, fila nem integração). Quem não é admin e está como "Não é SDR" continua vendo o sistema inteiro.</p>
 </div>
 
+<div class="card master-card" id="master">
+  <div class="card-head">
+    <h3>{{ icon('shield', 18) }} Admin master · nova versão</h3>
+    <span class="badge">2.0 alfa</span>
+  </div>
+  <p class="muted">A nova versão do sistema (os 5 blocos: Marketing, Comercial, Onboarding, Ongoing e Gestão à Vista) está em construção e, por enquanto, só <strong>administradores</strong> e <strong>admin master</strong> entram nela (botão Nova versão no topo). SDR, closer e os outros perfis ainda não veem. O sistema atual continua igual para todo mundo, com os mesmos dados.</p>
+  <p class="muted">O <strong>admin master</strong> é o nível mais alto: decide quem mais é master e, quando a nova versão abrir para o time, vai liberar os outros perfis e acessos temporários.</p>
+  {% if not has_master %}
+  <form method="post" action="{{ url_for('users.claim_master') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary" type="submit">{{ icon('shield', 16) }}Tornar-me o primeiro admin master</button>
+    <span class="hint">Ainda não há admin master. O primeiro administrador que ativar passa a decidir quem mais é master.</span>
+  </form>
+  {% elif current_user.is_master %}
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Administrador</th><th>Admin master</th><th></th></tr></thead>
+    <tbody>
+      {% for u in users if u.active and u.is_admin %}
+      <tr>
+        <td class="strong">{{ u.display_name }}{% if u.id == current_user.id %} <span class="muted">(você)</span>{% endif %}</td>
+        <td>{% if u.is_master %}<span class="badge badge-success">Sim</span>{% if u.email and u.email.lower() in env_masters %} <span class="muted" title="Definido na variável SUPERADMIN_EMAILS">pela Vercel</span>{% endif %}{% else %}<span class="muted">Não</span>{% endif %}</td>
+        <td class="action-cell">{% if u.id != current_user.id %}
+          <form method="post" action="{{ url_for('users.set_master', user_id=u.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="master" value="{{ '0' if u.is_master else '1' }}">
+            <button class="btn btn-ghost btn-sm" type="submit">{{ 'Tirar admin master' if u.is_master else 'Tornar admin master' }}</button>
+          </form>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">Só administradores podem virar admin master. Para tirar o seu próprio acesso, peça a outro admin master.</p>
+  {% else %}
+  <p class="hint">Você já entra na nova versão como administrador. Para virar admin master, peça a um admin master.</p>
+  {% endif %}
+</div>
+
 <div class="card card-soft help">
   <h3>O que cada perfil pode fazer</h3>
   <ul>
