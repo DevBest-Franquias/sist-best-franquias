@@ -131,9 +131,6 @@ def bases_overview() -> dict:
     return safe(run, {})
 
 
-# ------------------------------------------------------------------ CRM próprio (V0)
-
-# Etapas do funil de prospecção do CRM próprio (protótipo do BestPipe, docs/bestpipe/)
 # ------------------------------------------------------------------ funil do Pipedrive (quadro)
 
 @dataclass

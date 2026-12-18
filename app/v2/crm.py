@@ -20,10 +20,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from flask_login import current_user
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_
 
 from ..goals import month_end, now_br
-from ..models import Base, Contact, User, db
+from ..models import Base, User, db
 from ..normalize import normalize_email, normalize_name, normalize_phone
 from . import secoes
 from .models import V2Lead, V2LeadEvent, V2Meeting
@@ -51,7 +51,6 @@ SDR_LOST = ["Sem interesse no momento", "Não atende / sem retorno", "Contato in
 SALES_LOST = ["Sem capital para investir", "Desistiu do negócio", "Escolheu outra franquia", "Sem fit com o perfil",
               "Sem retorno do potencial franqueado", "Outro"]
 
-MAX_IMPORT = 2000  # contatos trazidos de uma base por vez
 MAX_NOTE = 2000
 
 
@@ -188,52 +187,9 @@ def _user_id(value) -> int | None:
     return user.id if user is not None and user.active else None
 
 
-@dataclass
-class BaseOption:
-    base: Base
-    contacts: int
-    in_crm: int
-
-    @property
-    def missing(self) -> int:
-        return max(self.contacts - self.in_crm, 0)
-
-
-def base_options() -> list[BaseOption]:
-    """Bases do sistema e quantos contatos de cada uma já estão no CRM."""
-    totals = dict(db.session.query(Contact.base_id, func.count(Contact.id)).group_by(Contact.base_id).all())
-    in_crm = dict(db.session.query(V2Lead.base_id, func.count(V2Lead.id))
-                  .filter(V2Lead.contact_id.isnot(None)).group_by(V2Lead.base_id).all())
-    return [BaseOption(b, totals.get(b.id, 0), in_crm.get(b.id, 0)) for b in Base.query.order_by(Base.name).all()]
-
-
-def import_base(base_id, sdr_value, user_id: int) -> tuple[int, int]:
-    """Traz para o CRM, em Lead novo, os contatos da base que ainda não estão nele. Devolve (trazidos, faltando).
-    Lê a tabela de contatos do sistema atual; não muda nada nela."""
-    try:
-        base = db.session.get(Base, int(base_id))
-    except (TypeError, ValueError):
-        base = None
-    if base is None:
-        raise Refused("Escolha a base.")
-    sdr_id = _user_id(sdr_value) if sdr_value else None
-    taken = select(V2Lead.contact_id).where(V2Lead.contact_id.isnot(None))
-    pending = Contact.query.filter(Contact.base_id == base.id, Contact.id.notin_(taken)).order_by(Contact.id)
-    total = pending.count()
-    now = now_br()
-    origin = (base.name if base.name.lower().startswith("base") else f"Base {base.name}")[:120]
-    leads = []
-    for contact in pending.limit(MAX_IMPORT).all():
-        leads.append(V2Lead(name=contact.full_name[:255], phone=contact.phone, email=contact.email,
-                            category="outbound", origin=origin, base_id=base.id,
-                            contact_id=contact.id, sdr_id=sdr_id, sdr_stage="novo", sdr_stage_at=now,
-                            created_at=now, created_by=user_id, updated_at=now))
-    db.session.add_all(leads)
-    db.session.flush()
-    for lead in leads:
-        _log(lead, "criado", funnel="sdr", to_stage="novo", text=f"Veio da base {base.name}", user_id=user_id, at=now)
-    db.session.commit()
-    return len(leads), total - len(leads)
+def base_choices() -> list[Base]:
+    """Bases do sistema, para filtrar os leads pela base de onde vieram."""
+    return Base.query.order_by(Base.name).all()
 
 
 def update_data(lead: V2Lead, form, user_id: int) -> list[str]:
@@ -316,6 +272,9 @@ def sdr_targets(lead: V2Lead) -> list[tuple[str, str]]:
         return [("tentativa", SDR_LABEL["tentativa"])]
     if stage == "reuniao":
         meeting = open_meeting(lead)
+        if meeting is None and last_meeting(lead) is None:
+            # Reunião marcada no Pipedrive (crm_sync): o CRM não tem a reunião, então o SDR ainda mexe no lead
+            return [(k, v) for k, v in SDR_STAGES if k not in ("novo", "reuniao")]
         if meeting is None or meeting.starts_at <= now_br():
             return []  # reunião já começou (só o closer registra) ou já teve resultado (ganho do SDR)
         return [("reagendar", SDR_LABEL["reagendar"]), ("perdido", SDR_LABEL["perdido"])]
@@ -341,8 +300,8 @@ def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = 
     if note.strip():
         text = f"{text} · {note.strip()[:MAX_NOTE]}" if text else note.strip()[:MAX_NOTE]
     now = now_br()
-    if lead.sdr_stage == "reuniao":
-        meeting = open_meeting(lead)
+    meeting = open_meeting(lead) if lead.sdr_stage == "reuniao" else None
+    if meeting is not None:
         meeting.status, meeting.result_at, meeting.result_by = "cancelada", now, user_id
         _log(lead, "resultado", funnel="vendas", text=f"Reunião de {meeting.starts_at:%d/%m %H:%M} cancelada "
                                                      f"pelo SDR ({SDR_LABEL[to]})", user_id=user_id, at=now)
@@ -522,10 +481,23 @@ def search_filter(query, search: str):
     return query.filter(or_(*terms))
 
 
-def leads_page(stage: str = "", owner_id: int | None = None, search: str = "", page: int = 1, per_page: int = 50):
+PD_FILTERS = {"aberto": "Negócio aberto", "reuniao": "Reunião no Pipedrive", "ganho": "Ganho no Pipedrive",
+              "perdido": "Perdido no Pipedrive", "sem": "Sem negócio no Pipedrive", "sem_contato": "Nunca contatado"}
+
+
+def leads_page(stage: str = "", owner_id: int | None = None, search: str = "", page: int = 1, per_page: int = 50,
+               base_id: int | None = None, pd: str = ""):
     query = visible()
     if stage in SDR_LABEL:
         query = query.filter(V2Lead.sdr_stage == stage)
+    if base_id:
+        query = query.filter(V2Lead.base_id == base_id)
+    if pd == "sem":
+        query = query.filter(V2Lead.pd_status.is_(None))
+    elif pd == "sem_contato":
+        query = query.filter(V2Lead.touch_count == 0)
+    elif pd in PD_FILTERS:
+        query = query.filter(V2Lead.pd_status == pd)
     if owner_id:
         query = query.filter(V2Lead.sdr_id == owner_id)
     query = search_filter(query, search)

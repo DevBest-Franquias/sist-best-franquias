@@ -6,6 +6,7 @@
   <span class="overline">{{ icon('user', 14) }} Lead #{{ lead.id }} · {{ categories[lead.category] }}{% if lead.origin %} · {{ lead.origin }}{% endif %}</span>
   <h1>{{ lead.name }}</h1>
   <p class="muted">SDR: <b>{{ person(people, lead.sdr_id, 'sem SDR') }}</b>{% if lead.closer_id %} · Closer: <b>{{ person(people, lead.closer_id) }}</b>{% endif %} · desde {{ lead.created_at.strftime('%d/%m/%Y') }}</p>
+  <p class="muted">{{ icon('phone', 14) }} {% if lead.touch_count %}{{ lead.touch_count|num }} {{ 'contato registrado' if lead.touch_count == 1 else 'contatos registrados' }} nas bases e no Pipedrive{% if lead.last_contact_on %}, o último em {{ lead.last_contact_on.strftime('%d/%m/%Y') }}{% endif %}{% else %}Nenhum contato registrado nas bases nem no Pipedrive{% endif %}{% if lead.pd_status %} · <span class="badge nowrap v2-pd is-{{ lead.pd_status }}">{{ pd_status[lead.pd_status] }}</span>{% if lead.pd_deal_id %} <small>(negócio {{ lead.pd_deal_id }})</small>{% endif %}{% endif %}</p>
 </div>
 
 {#- etapas: só a atual tem destaque -#}

@@ -7,7 +7,7 @@ from flask_login import current_user
 
 from ..goals import today_br
 from ..models import db
-from . import bp, crm, espelho
+from . import bp, crm, crm_sync, espelho
 from .models import V2Lead, V2Meeting
 
 
@@ -35,7 +35,8 @@ def _owner_arg() -> int | None:
 def _common() -> dict:
     return {"sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL, "meeting_status": crm.MEETING_STATUS,
             "modes": crm.MODES, "categories": crm.CATEGORIES, "people": crm.people(), "team": crm.is_team(),
-            "now": crm.now_br(), "crm_can": crm.secoes.can}
+            "now": crm.now_br(), "crm_can": crm.secoes.can,
+            "pd_status": crm_sync.PD_STATUS}
 
 
 def _by_person(per: dict) -> list:
@@ -45,8 +46,15 @@ def _by_person(per: dict) -> list:
                                                                    if item[0] in names else "")))
 
 
+def _fresh() -> None:
+    """Bases e Pipedrive em dia ao abrir as telas do CRM (no máximo a cada crm_sync.INTERVAL)."""
+    if crm.can_open():
+        crm_sync.maybe_sync()
+
+
 @bp.route("/crm/")
 def crm_painel():
+    _fresh()
     month = _month()
     total, by_sdr = crm.rates(month, "sdr_id")
     _total, by_closer = crm.rates(month, "closer_id")
@@ -60,15 +68,20 @@ def crm_painel():
 
 @bp.route("/crm/leads")
 def crm_leads():
+    _fresh()
     page = max(request.args.get("pagina", type=int) or 1, 1)
     stage = request.args.get("etapa", "")
     search = request.args.get("busca", "")
+    base_id = request.args.get("base", type=int)
+    pd = request.args.get("pipedrive", "")
     owner = _owner_arg()
-    rows, total = crm.leads_page(stage, owner, search, page)
+    rows, total = crm.leads_page(stage, owner, search, page, base_id=base_id, pd=pd)
+    bases = crm.base_choices()
     return render_template("v2/crm_leads.html", rows=rows, total=total, page=page, per_page=50, stage=stage,
-                           search=search, owner=owner, sdr_stages=crm.SDR_STAGES, sdrs=crm.sdr_choices(),
-                           bases=crm.base_options() if crm.is_team() else [], max_import=crm.MAX_IMPORT,
-                           **_common())
+                           search=search, owner=owner, base_id=base_id, pd=pd, pd_filters=crm.PD_FILTERS,
+                           sdr_stages=crm.SDR_STAGES, sdrs=crm.sdr_choices(),
+                           bases=bases, base_names={b.id: b.name for b in bases}, sync=crm_sync.last_run(),
+                           sync_text=crm_sync.describe(crm_sync.last_run().get("result")), **_common())
 
 
 @bp.route("/crm/leads/novo", methods=["POST"])
@@ -84,21 +97,22 @@ def crm_lead_new():
     return _back(lead)
 
 
-@bp.route("/crm/leads/importar", methods=["POST"])
-def crm_import():
+@bp.route("/crm/atualizar", methods=["POST"])
+def crm_sync_now():
+    """Botão "Atualizar com o Pipedrive" (time): traz contatos novos das bases e o que mudou no Pipedrive."""
     if not crm.is_team():
         abort(403)
     try:
-        added, missing = crm.import_base(request.form.get("base"), request.form.get("sdr"), current_user.id)
-    except crm.Refused as refused:
-        flash(str(refused), "error")
+        result = crm_sync.sync(current_user.id)
+    except Exception:  # noqa: BLE001 - a pessoa vê o aviso; o detalhe fica no log
+        db.session.rollback()
+        import logging
+
+        logging.getLogger(__name__).exception("Atualização do CRM falhou")
+        flash("Não deu para atualizar agora. Tente de novo em alguns minutos.", "error")
     else:
-        if not added:
-            flash("Todos os contatos dessa base já estão no CRM.", "info")
-        else:
-            rest = f" Faltam {missing}: importe de novo para trazer o resto." if missing else ""
-            flash(f"{added} contato(s) da base entraram no CRM em Lead novo.{rest}", "success")
-    return redirect(url_for("v2.crm_leads"))
+        flash(f"CRM atualizado com as bases e o Pipedrive: {crm_sync.describe(result)}.", "success")
+    return redirect(request.referrer or url_for("v2.crm_leads"))
 
 
 @bp.route("/crm/leads/<int:lead_id>")
@@ -214,6 +228,7 @@ def crm_note(lead_id):
 
 
 def _board(funnel: str, template: str):
+    _fresh()
     owner = _owner_arg()
     search = request.args.get("busca", "")
     columns = crm.board(funnel, owner, search)

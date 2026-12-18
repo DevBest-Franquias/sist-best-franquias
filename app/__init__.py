@@ -350,6 +350,11 @@ NEW_COLUMNS = [
     ("deal_stage_change", "moved_by", "INTEGER"),
     ("pipedrive_deal", "origin", "VARCHAR(40)"),
     ("user", "is_superadmin", "BOOLEAN NOT NULL DEFAULT false"),
+    ("v2_lead", "touch_count", "INTEGER NOT NULL DEFAULT 0"),
+    ("v2_lead", "last_contact_on", "DATE"),
+    ("v2_lead", "pd_deal_id", "INTEGER"),
+    ("v2_lead", "pd_status", "VARCHAR(20)"),
+    ("v2_lead", "pd_mark", "VARCHAR(40)"),
 ]
 
 

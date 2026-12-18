@@ -693,14 +693,17 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     seção recolhe; só o admin master muda (Configurações → Menu), e cada pessoa continua vendo só as telas do perfil
     dela. Envios sai do menu (mora dentro de Bases) e o botão Subir atividade sai do topo."""
     page = client.get("/v2/comercial/metas").get_data(as_text=True)
-    for sec in ("crm", "comercial", "pipedrive", "cof", "comissoes"):
+    for sec in ("crm", "pipedrive", "cof", "comissoes"):
         assert f'data-sec="{sec}"' in page
+    assert 'data-sec="comercial"' not in page  # a prospecção ativa entrou no CRM (2.0.0-alfa.7)
     assert "Em andamento" in page.split('data-sec="cof"')[1][:400]
     nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
     assert "<summary" in nav and "v2-sec-chevron" in nav  # seções recolhíveis
     assert ">Funil do Pipedrive<" in nav and ">Funil de prospecção<" in nav and ">Funil de vendas<" in nav
     assert ">Dados do Pipedrive<" in nav and ">Leads<" in nav and ">Reuniões<" in nav
     assert ">Envios<" not in nav and ">Pipeline<" not in nav and ">BestPipe<" not in nav
+    crm_sec = nav.split('data-sec="crm"')[1].split("</details>")[0]
+    assert ">Bases<" in crm_sec and ">Fila<" in crm_sec and ">Ligações<" in crm_sec
     pipedrive = nav.split('data-sec="pipedrive"')[1].split("</details>")[0]
     assert ">Metas de reuniões<" in pipedrive and ">Quadro de negócios<" in pipedrive and ">Fila<" not in pipedrive
     assert "Subir atividade" not in page.split('class="v2-top"')[1].split("</header>")[0]

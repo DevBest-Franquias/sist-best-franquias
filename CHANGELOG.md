@@ -9,6 +9,22 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.7] — 18/12/2026 · Bases da prospecção ativa dentro do CRM
+- As bases da prospecção ativa entraram no CRM: todo contato das bases é um lead (um por telefone; o mesmo número
+  em duas bases é um lead só), e quem tem negócio no Pipedrive e não está em base nenhuma também entra (origem
+  "Pipedrive"). Nada muda nas bases nem no Pipedrive: o CRM só lê.
+- O Pipedrive continua alimentando: cada lead mostra quantos contatos já recebeu (atividades das planilhas e do
+  Pipedrive, pela mesma regra das bases), o último contato e a situação do negócio (aberto, reunião, ganho, perdido).
+- A etapa anda sozinha para ninguém abordar de novo quem já foi trabalhado: já contatado sai de Lead novo para
+  Tentativa de contato; negócio que chegou à reunião no Pipedrive vai para Reunião agendada; negócio perdido vai
+  para Perdido, com o motivo de lá. Só para frente, uma vez por negócio e marcado no registro do lead como
+  automático: se o time mexer depois, o sistema não desfaz. Lead sem SDR recebe o dono do negócio no Pipedrive.
+- Atualiza sozinho ao abrir as telas do CRM (no máximo a cada 10 minutos), na conferência diária do Pipedrive e no
+  botão "Atualizar com o Pipedrive" (líder e admin) em Leads. Leads ganhou filtros por base e pela situação no
+  Pipedrive (incluindo "Nunca contatado"); os cartões do funil mostram os contatos de cada lead.
+- Menu: Bases, Fila e Ligações passaram para a seção CRM (a seção Prospecção ativa saiu). O formulário "Trazer de
+  uma base" saiu: as bases entram sozinhas.
+
 ## [2.0.0-alfa.6] — 18/12/2026 · CRM próprio: leads, funis e reuniões
 - CRM próprio, onde o time passa a atuar, em seção própria no menu:
   - **Leads**: a base de leads do CRM. Os contatos das bases do sistema entram em Lead novo (uma vez só, sem mudar

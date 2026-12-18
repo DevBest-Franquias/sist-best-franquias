@@ -86,11 +86,18 @@ def _crm(conn) -> None:
     conn.execute(text("DELETE FROM v2_document WHERE space = 'menu'"))
 
 
+def _bases_no_crm(conn) -> None:
+    """2.0.0-alfa.7: as bases da prospecção ativa entram no CRM (colunas novas de v2_lead pelo NEW_COLUMNS). Bases,
+    Fila e Ligações passam para a seção CRM do menu: apaga só o documento do menu, que volta ao padrão novo."""
+    conn.execute(text("DELETE FROM v2_document WHERE space = 'menu'"))
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
     (3, "2.0.0-alfa.4 · perfil inicial de cada pessoa do time (SDR, closer, gestor, usuário)", _team_profiles),
     (4, "2.0.0-alfa.6 · CRM próprio (leads, funis, reuniões) e menu novo", _crm),
+    (5, "2.0.0-alfa.7 · bases da prospecção ativa dentro do CRM, alimentado pelo Pipedrive", _bases_no_crm),
 ]
 
 

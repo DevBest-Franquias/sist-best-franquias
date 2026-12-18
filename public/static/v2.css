@@ -558,6 +558,13 @@ details.card[open] > .card-summary { margin-bottom: var(--space-2); }
 .v2-stage.is-reuniao, .v2-stage.is-ganho { background: var(--success-soft); color: var(--success); }
 .v2-stage.is-reagendar { background: var(--warning-soft); color: var(--warning-text); }
 .v2-stage.is-perdido, .v2-stage.is-perda { background: var(--danger-soft); color: var(--danger); }
+/* Situação do lead no Pipedrive (crm_sync) */
+.v2-pd.is-aberto { background: var(--border-subtle); color: var(--text-body); }
+.v2-pd.is-reuniao, .v2-pd.is-ganho { background: var(--success-soft); color: var(--success); }
+.v2-pd.is-perdido { background: var(--danger-soft); color: var(--danger); }
+.v2-sync .card-summary { cursor: default; margin-bottom: var(--space-2); }
+.v2-sync .form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.v2-sync .form-actions form { margin: 0; }
 
 /* ficha do lead */
 .v2-funnels { display: flex; flex-direction: column; gap: var(--space-3); }

@@ -41,6 +41,7 @@ DEFAULT = [
     ("Reuniões no CRM: agendada é o ganho do SDR, comparecimento e no-show", PHASES[2], "feito"),
     ("CRM próprio: atividades, cadências e metas do lead", PHASES[2], "fazer"),
     ("Desenho final dos funis com o time", PHASES[2], "andamento"),
+    ("Bases da prospecção ativa dentro do CRM, alimentado pelo Pipedrive", PHASES[2], "feito"),
 ]
 
 

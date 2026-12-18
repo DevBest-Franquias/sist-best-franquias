@@ -91,6 +91,12 @@ class V2Lead(db.Model):
     created_at = db.Column(db.DateTime, nullable=False)
     created_by = db.Column(db.Integer)
     updated_at = db.Column(db.DateTime, nullable=False)
+    # Alimentado pelas bases e pelo Pipedrive (2.0.0-alfa.7, crm_sync): o que já foi feito com o lead fora do CRM
+    touch_count = db.Column(db.Integer, nullable=False, default=0)  # atividades (planilhas e Pipedrive)
+    last_contact_on = db.Column(db.Date)  # dia do último contato registrado
+    pd_deal_id = db.Column(db.Integer)  # negócio do Pipedrive que define pd_status
+    pd_status = db.Column(db.String(20))  # aberto | reuniao | ganho | perdido (vazio = sem negócio)
+    pd_mark = db.Column(db.String(40))  # último movimento automático já aplicado (não repete nem desfaz o do time)
 
 
 class V2LeadEvent(db.Model):
