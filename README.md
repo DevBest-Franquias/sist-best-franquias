@@ -83,7 +83,7 @@ Outros comandos:
 
 ```bash
 flask --app wsgi set-password admin    # trocar a senha
-pytest                                 # testes
+pytest -n auto                         # testes (em paralelo)
 ```
 
 ## Deploy (Vercel + Neon)
@@ -190,7 +190,7 @@ gunicorn -w 2 -b 0.0.0.0:8000 wsgi:app
 | `PIPEDRIVE_API_TOKEN` | — | Chave da API do Pipedrive (histórico, telefones, conferência diária). |
 | `CRON_SECRET` | — | Autoriza a conferência diária agendada da Vercel. |
 
-Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pytest`.
+Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pytest -n auto` (cada processo cria o próprio banco, `<nome>_gw0`, `_gw1`…).
 
 ## Nova versão (2.x, em construção)
 

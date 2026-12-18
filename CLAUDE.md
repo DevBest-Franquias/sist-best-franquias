@@ -33,8 +33,8 @@
   https://prospeccaobestfranquias.vercel.app/)
   com Postgres no Neon (projeto Prospect DB, conta da empresa). Detalhes e variáveis no README.
 - Segredos nunca vão para o código nem para o chat.
-- Rode os testes antes de enviar: `pytest`. Mudanças em consultas ou modelos também contra Postgres:
-  `TEST_DATABASE_URL=postgresql://... pytest`. O Postgres do Actions ordena texto com locale en_US (símbolos
+- Rode os testes antes de enviar: `pytest -n auto` (em paralelo). Mudanças em consultas ou modelos também contra
+  Postgres: `TEST_DATABASE_URL=postgresql://... pytest -n auto` (cada processo cria o próprio banco, `<nome>_gw0`…). O Postgres do Actions ordena texto com locale en_US (símbolos
   em ordem diferente do Python e do locale C): nos testes de ordenação, use nomes só com letras.
 - Coluna nova em modelo existente: adicione em `NEW_COLUMNS` (`app/__init__.py`); o `create_all` não altera tabelas que já existem.
 - Visual: design system Best Franquias (tokens em `public/static/brand/`), modos diurno e noturno.

@@ -38,6 +38,13 @@ Commit: `9f9aab805827de809ac0b4e13d742d5a1e97b577`
 - Versionamento: número da versão na tela, este histórico e migrações de banco numeradas para as tabelas da nova versão.
 - Plano do revamp (sistemas, blocos, perfis, fases até o fim de janeiro e decisões em aberto) em docs/revamp-v2.md; documentos do BestPipe em docs/bestpipe/.
 
+## [1.0.3] — 18/12/2026 · Testes mais rápidos no deploy
+- A suíte de testes ficou cerca de 5 vezes mais rápida: os testes rodam em paralelo (um processo por núcleo; no
+  Postgres, cada processo com um banco próprio) e a senha dos usuários de teste usa um hash rápido (o lento de
+  verdade, scrypt, tomava metade do tempo). O sistema no ar continua com o scrypt.
+- Repositório renomeado para `DevBest-Franquias/sist-best-franquias`.
+- O job das marcas de versão não falha mais quando o GitHub recusa uma marca por causa do arquivo de workflow.
+
 ## [1.0.2] — 18/12/2026 · Marcas de versão automáticas
 - Depois de cada deploy, o workflow cria no Git a marca (tag) de cada versão nova do CHANGELOG, sem passo manual.
 - Tela de versões mostra o commit das versões marcadas antes dessa automação.
