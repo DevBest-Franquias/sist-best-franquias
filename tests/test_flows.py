@@ -277,7 +277,10 @@ def test_base_description(app, client):
 
 def test_contact_filters_combine_and_export_what_is_filtered(app, client):
     from openpyxl import load_workbook
-    rows = [["Nome", "Telefone"]] + [[f"Pessoa {chr(90 - i)}", f"119999900{i:02d}"] for i in range(55)]
+    # Nomes só com letras ("Pessoa CC" … "Pessoa AA", em ordem inversa): a ordem de símbolos depende da
+    # collation do banco (o Postgres com locale en_US põe ":" e "@" antes de "$" e dos números).
+    letters = [chr(65 + k // 26) + chr(65 + k % 26) for k in range(55)]
+    rows = [["Nome", "Telefone"]] + [[f"Pessoa {letters[54 - i]}", f"119999900{i:02d}"] for i in range(55)]
     upload_base(client, "Base A", rows)
     upload_activity(client, "whatsapp", [["Telefone", "Data"], ["11999990000", "01/10/2026"], ["11999990001", "01/10/2026"]])
     upload_activity(client, "ligacao", [["Telefone", "Data"], ["11999990001", "01/10/2026"]])
