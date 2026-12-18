@@ -351,7 +351,7 @@ def test_admin_is_a_role_not_an_account(monkeypatch, tmp_path):
     assert "Crie o primeiro acesso" in c.get("/configuracao-inicial").get_data(as_text=True)
     c.post("/configuracao-inicial", data={"name": "Matheus", "email": "Matheus@Best.com",
                                           "password": "senha-forte", "confirm_password": "senha-forte"})
-    assert c.get("/").status_code == 200
+    assert c.get("/", follow_redirects=True).status_code == 200  # cai na nova versão
     with app.app_context():
         user = User.query.one()
         assert (user.email, user.name, user.is_admin, user.must_change_password) == ("matheus@best.com", "Matheus", True, False)

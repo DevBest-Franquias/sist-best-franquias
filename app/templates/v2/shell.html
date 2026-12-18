@@ -56,7 +56,9 @@
       {% if nav.config %}
       <a class="v2-nav-link {{ 'is-active' if nav.current and nav.current.key == 'configuracoes' }}" href="{{ nav.config.url }}" title="Configurações">{{ icon('settings', 18) }}<span>Configurações</span></a>
       {% endif %}
+      {% if nav.legacy_on %}
       <a class="v2-nav-link small" href="{{ url_for('v2.back_to_legacy') }}" title="Abrir o sistema atual ({{ legacy_version }})">{{ icon('arrow-left', 16) }}<span>Sistema atual</span></a>
+      {% endif %}
       <a class="v2-user {{ 'is-active' if request.endpoint == 'v2.account' }}" href="{{ url_for('v2.account') }}" title="Minha conta">
         <span class="v2-avatar" aria-hidden="true">{{ (current_user.display_name or '?')[:1]|upper }}</span>
         <span class="v2-user-name">{{ current_user.display_name }}<small>{{ current_user.v2_level }}</small></span>

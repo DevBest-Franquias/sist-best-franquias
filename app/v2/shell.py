@@ -6,7 +6,9 @@ funções, mesmas consultas, mesmos dados. Numa rota "v2_*":
 - os links das páginas (url_for nos templates) e os redirecionamentos apontam para o endereço /v2 equivalente,
   para ninguém cair no sistema atual sem querer;
 - o perfil de acesso da pessoa decide se ela vê a seção (secoes.py).
-O sistema atual continua respondendo nos endereços de sempre, igual.
+Desde a 2.0.0-alfa.4 os endereços do sistema atual (/metas, /fila...) abrem a mesma tela na nova versão. A chave
+"Sistema atual" em Configurações → Versões religa o 1.x nos endereços de sempre, sem deploy (volta rápida).
+Webhook e tarefa diária do Pipedrive (blueprint integrations) não passam por aqui.
 """
 
 from urllib.parse import urlsplit, urlunsplit
@@ -35,6 +37,7 @@ def register(app, blueprints) -> None:
     for blueprint in blueprints:
         app.register_blueprint(blueprint, name=f"v2_{blueprint.name}", url_prefix=PREFIXES[blueprint.name])
     app.before_request_funcs.setdefault(None, []).insert(0, _enter_shell)  # antes das outras regras de acesso
+    app.before_request_funcs[None].insert(1, _leave_legacy)
     app.after_request(_keep_in_shell)
     plain_url_for = app.url_for
 
@@ -59,6 +62,22 @@ def register(app, blueprints) -> None:
 
 # telas avulsas do sistema atual que a nova versão serve com outro endpoint
 ENDPOINTS = {"auth.account": "v2.account"}
+
+# app_setting: "ligado" = o sistema atual (1.x) continua respondendo nos endereços de sempre
+LEGACY_KEY = "v2.sistema_atual"
+
+
+def legacy_on() -> bool:
+    from ..models import AppSetting
+
+    return AppSetting.get(LEGACY_KEY) == "ligado"
+
+
+def set_legacy(on: bool) -> None:
+    from ..models import AppSetting, db
+
+    AppSetting.put(LEGACY_KEY, "ligado" if on else "")
+    db.session.commit()
 
 
 def alias(endpoint: str) -> str:
@@ -88,6 +107,21 @@ def _enter_shell():
         flash("Seu perfil de acesso não inclui essa tela.", "info")
         return redirect(target)
     return None
+
+
+def _leave_legacy():
+    """Endereço do sistema atual abre a mesma tela na nova versão (com os mesmos filtros), a não ser que o 1.x esteja
+    religado. A página inicial antiga (/) vai para a entrada da nova versão."""
+    if g.get("v2_shell") or not request.endpoint:
+        return None
+    target = "v2.home" if request.endpoint == "main.dashboard" else alias(request.endpoint)
+    if target == request.endpoint or legacy_on():
+        return None
+    url = url_for(target, **(request.view_args or {}))
+    if request.query_string:
+        url += "?" + request.query_string.decode("latin-1")
+    # formulário enviado de uma página antiga ainda aberta: 307 mantém o método e os dados
+    return redirect(url, 302 if request.method in ("GET", "HEAD") else 307)
 
 
 def _keep_in_shell(response):
@@ -152,4 +186,4 @@ def nav() -> dict:
     return {"blocks": blocks, "config": config, "current": current,
             "tab": current_tab if current else None,
             "can_upload": secoes.can("envios"), "can_alerts": secoes.can("alertas"),
-            "can_versions": secoes.can("versoes")}
+            "can_versions": secoes.can("versoes"), "legacy_on": legacy_on()}

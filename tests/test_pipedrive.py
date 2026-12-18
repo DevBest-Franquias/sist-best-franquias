@@ -285,7 +285,9 @@ def test_webhook_url_uses_https_on_vercel(monkeypatch, tmp_path):
     client = app.test_client()
     headers = {"X-Forwarded-Proto": "https", "X-Forwarded-Host": "prospeccao.vercel.app"}
     client.post("/login", data={"username": "a@x.com", "password": "senha123"}, headers=headers)
-    page = client.get("/integracao", headers=headers).get_data(as_text=True)
+    # o endereço antigo abre a tela na nova versão (sistema atual desligado, como em produção)
+    assert client.get("/integracao", headers=headers).headers["Location"] == "/v2/configuracoes/integracao"
+    page = client.get("/v2/configuracoes/integracao", headers=headers).get_data(as_text=True)
     assert "https://prospeccao.vercel.app/webhooks/pipedrive" in page and SECRET not in page
 
 

@@ -95,7 +95,7 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             return "bestpipe"
         if name.startswith("access"):
             return "acessos"
-        if name == "versions":
+        if name in ("versions", "legacy_switch"):
             return "versoes"
         if name == "overview":
             return "andamento"
@@ -115,6 +115,15 @@ def profile_of(user) -> tuple[str, list[str]]:
         sections = saved.section_list if saved.profile == "personalizado" else PROFILES[saved.profile][2]
         return saved.profile, [s for s in sections if s in ALL and s not in CONFIG]
     return default_profile(user), PROFILES[default_profile(user)][2]
+
+
+# Perfis que veem os números do time inteiro em Metas, Ligações e Fila, mesmo ligados a um usuário do Pipedrive
+TEAM_VIEW = {"gestor"}
+
+
+def sees_team(user) -> bool:
+    saved = saved_access(user)
+    return saved is not None and saved.profile in TEAM_VIEW
 
 
 def default_profile(user) -> str:

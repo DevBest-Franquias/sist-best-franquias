@@ -198,8 +198,8 @@ O sistema está ganhando uma nova versão que junta os outros sistemas da Best (
 copy e contratos) com a prospecção ativa. Ela fica em **/v2**, convive com o sistema atual e **não mexe nos
 dados atuais nem nos que chegam do Pipedrive**. Plano completo: [`docs/revamp-v2.md`](docs/revamp-v2.md).
 
-- **Quem entra (V0, 2.0.0-alfa.3):** todos; o login já cai na nova versão e o link *Sistema atual* no menu leva à
-  1.x, que continua igual. O **perfil de acesso** de cada pessoa decide as seções (*Configurações → Perfis de
+- **Quem entra (V0):** todos; o login já cai na nova versão e, desde a 2.0.0-alfa.4, os endereços antigos (/metas,
+  /fila…) abrem a mesma tela nela. A chave *Sistema atual* em *Configurações → Versões* religa a 1.x sem deploy. O **perfil de acesso** de cada pessoa decide as seções (*Configurações → Perfis de
   acesso*): Administrador, Gestor (sub-admin, sem configurações), SDR e Closer (só as próprias metas e ligações),
   Usuário (telas de trabalho do comercial) ou Personalizado. Sem perfil salvo, vale o acesso que a pessoa já tinha.
 - **Telas do sistema atual na 2.x:** *Comercial* tem Fila, Bases, Ligações, Metas, Pipeline e Envios; *Configurações*

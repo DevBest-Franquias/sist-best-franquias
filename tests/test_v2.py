@@ -162,6 +162,96 @@ def test_access_profiles_saved_per_person(app, client, user_client):
     assert user_client.get("/v2/").headers["Location"].endswith("/v2/comercial/fila")
 
 
+def test_legacy_addresses_open_new_version(app, client, user_client):
+    """Com o sistema atual desligado (padrão em produção), os endereços de sempre abrem a mesma tela na nova versão,
+    com os mesmos filtros; webhook, login e versao.json não mudam. A chave em Versões religa o 1.x sem deploy."""
+    from app.v2 import shell
+
+    client.post("/v2/configuracoes/sistema-atual", data={"ligado": "0"})
+    with app.app_context():
+        assert not shell.legacy_on()
+    for old, new in [("/metas?mes=2026-11", "/v2/comercial/metas?mes=2026-11"), ("/", "/v2/"),
+                     ("/fila", "/v2/comercial/fila"), ("/ligacoes/whatsapp", "/v2/comercial/ligacoes/whatsapp"),
+                     ("/bases/3", "/v2/comercial/bases/bases/3"), ("/atividades", "/v2/comercial/bases/atividades"),
+                     ("/usuarios", "/v2/configuracoes/usuarios"), ("/conta", "/v2/conta"),
+                     ("/alertas", "/v2/configuracoes/alertas")]:
+        response = client.get(old)
+        assert response.status_code == 302 and response.headers["Location"] == new, old
+    anonymous = app.test_client().get("/metas")
+    assert anonymous.headers["Location"] == "/v2/comercial/metas"  # e de lá para o login
+    # formulário de uma página antiga ainda aberta: 307 mantém o método
+    posted = client.post("/fila/cadencia", data={"canal": ["ligacao"], "espera": ["0"]})
+    assert posted.status_code == 307 and posted.headers["Location"] == "/v2/comercial/fila/cadencia"
+    # o que vem de fora continua igual
+    assert client.get("/versao.json").status_code == 200
+    assert app.test_client().get("/login").status_code == 200
+    assert not client.post("/webhooks/pipedrive", json={}).headers.get("Location", "").startswith("/v2/")
+    # sem o 1.x, o menu não mostra o link "Sistema atual" e /v2/sair fica na nova versão
+    page = client.get("/v2/comercial/metas").get_data(as_text=True)
+    assert "/v2/sair" not in page and "Religar o sistema atual" in client.get("/v2/versoes").get_data(as_text=True)
+    assert client.get("/v2/sair").headers["Location"] == "/v2/"
+    # só administrador liga e desliga
+    assert user_client.post("/v2/configuracoes/sistema-atual", data={"ligado": "1"}).status_code in (403, 404)
+    with app.app_context():
+        assert not shell.legacy_on()
+    client.post("/v2/configuracoes/sistema-atual", data={"ligado": "1"})
+    assert client.get("/metas").status_code == 200 and "/v2/sair" in client.get("/v2/comercial/metas").get_data(
+        as_text=True)
+
+
+def test_team_profiles_migration(app):
+    """Migração 3: perfil inicial do time, achando o login pelo vínculo com o Pipedrive, pelo e-mail ou pelo nome.
+    Não mexe em administrador, em quem já tem perfil nem em nome ambíguo; o gestor passa a ver o time."""
+    from flask import g
+    from flask_login import login_user
+
+    from app.permissions import sdr_owner_id
+    from app.v2.migrations import _team_profiles
+    from app.v2.models import V2UserAccess
+
+    with app.app_context():
+        db.session.add_all([
+            PipedriveUser(id=11, name="Mikael Fernandes", role="sdr"),
+            PipedriveUser(id=12, name="Paulo Victor dos Santos Brazilino", role="sdr"),
+            PipedriveUser(id=13, name="Leina Figueiredo", email="leina@best.com"),
+            PipedriveUser(id=14, name="Filipe Figueiredo"),
+            PipedriveUser(id=15, name="Ramon Capone", role="closer"),
+        ])
+        logins = {}
+        for username, name, extra in [("mikael", "Mika", {"pd_user_id": 11}), ("paulo", "Paulo Victor", {}),
+                                      ("leina", "Leina", {"email": "Leina@best.com"}), ("thiago", "Thiago Pereira", {}),
+                                      ("ramon", "Ramon", {}), ("filipe", "Filipe", {"pd_user_id": 14, "is_admin": True}),
+                                      ("capone", "Ramon Capone", {"pd_user_id": 15})]:
+            user = User(username=username, name=name, **extra)
+            user.set_password("senha123")
+            db.session.add(user)
+            db.session.flush()
+            logins[username] = user.id
+        db.session.add(V2UserAccess(user_id=logins["capone"], profile="usuario", sections="[]"))
+        db.session.commit()
+        with db.engine.begin() as conn:
+            _team_profiles(conn)
+        saved = {row.user_id: row.profile for row in V2UserAccess.query}
+        assert saved[logins["mikael"]] == "sdr"  # vínculo com o Pipedrive
+        assert saved[logins["paulo"]] == "sdr"  # nome (cabe no nome completo do Pipedrive)
+        assert saved[logins["leina"]] == "gestor"  # e-mail do usuário do Pipedrive
+        assert saved[logins["thiago"]] == "closer"  # nome
+        assert logins["ramon"] not in saved  # "Ramon" sozinho: ambíguo
+        assert logins["filipe"] not in saved  # administrador vê tudo pelo cadastro
+        assert saved[logins["capone"]] == "usuario"  # já tinha perfil salvo: não muda
+        with app.test_request_context():
+            login_user(db.session.get(User, logins["leina"]))
+            assert sdr_owner_id() is None  # gestor: números do time
+        with app.test_request_context():
+            g.pop("_sdr_owner", None)  # g é do contexto da aplicação, que continua o mesmo aqui
+            login_user(db.session.get(User, logins["mikael"]))
+            assert sdr_owner_id() == 11  # SDR: só os próprios
+    leina = login(app, "leina@best.com")
+    assert leina.get("/v2/").headers["Location"].endswith("/v2/comercial/painel")
+    assert leina.get("/v2/gestao/simulador").status_code == 200
+    assert leina.get("/v2/configuracoes/usuarios").status_code == 302
+
+
 def test_admin_loses_access_when_demoted(app):
     other_id = add_user(app, "outro", admin=True)
     outro = login(app, "outro")

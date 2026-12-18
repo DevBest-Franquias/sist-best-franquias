@@ -112,6 +112,13 @@ body.v2 { background: var(--surface-page); }
   .v2-shell, .v2-nav-link, .v2-tabs-ink { transition: none !important; }
 }
 
+/* ---------- chave do sistema atual (Versões) */
+.v2-legacy { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.v2-legacy > div { max-width: 820px; }
+.v2-legacy strong { display: inline-flex; align-items: center; gap: 8px; color: var(--text-strong); }
+.v2-legacy p { margin: 4px 0 0; }
+.v2-legacy.is-on { border-color: var(--warning-text, var(--purple-400)); }
+
 /* ---------- perfis de acesso */
 .v2-access { display: grid; gap: var(--space-3); }
 .v2-access-row { display: grid; grid-template-columns: minmax(200px, 1.1fr) minmax(0, 3fr); gap: var(--space-4); align-items: start; scroll-margin-top: 140px; }

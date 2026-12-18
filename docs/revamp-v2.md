@@ -13,7 +13,8 @@ que existe hoje é desligado ou apagado durante a construção.
 
 ## 2. Regras de convivência (o que não pode quebrar)
 
-1. **O sistema atual (1.x) continua igual para todo mundo**, no mesmo endereço, com os mesmos dados.
+1. **O código e os dados do sistema atual (1.x) continuam iguais.** Desde a 2.0.0-alfa.4 os endereços dele abrem a
+   mesma tela dentro da 2.x; a chave "Sistema atual" (*Configurações → Versões*) religa o 1.x na hora, sem deploy.
 2. **Os dados que chegam do Pipedrive não mudam de lugar.** Webhook, tarefa diária e API continuam
    gravando nas mesmas tabelas. A nova versão só **lê** essas tabelas (há teste garantindo isso).
 3. **O que é da nova versão fica em tabelas `v2_`**, criadas por migrações numeradas
@@ -21,7 +22,7 @@ que existe hoje é desligado ou apagado durante a construção.
 4. **Acesso (V0):** todo usuário ativo entra em `/v2` e o **perfil de acesso** (`app/v2/secoes.py`, tabela
    `v2_user_access`) decide as seções. Seção fora do perfil leva à primeira que a pessoa pode abrir. As telas do
    sistema atual dentro da 2.x são o mesmo código registrado de novo em `/v2/...` (`app/v2/shell.py`): os
-   links e redirecionamentos delas ficam em `/v2`, e o sistema atual segue respondendo nos endereços de sempre.
+   links e redirecionamentos delas ficam em `/v2`.
 5. **Mesmo banco (Neon), mesmo deploy (Vercel), mesmo login.** Nada de projeto novo para configurar.
 6. **Cada entrega vira uma versão** (ver §7), com marca no repositório para dar para voltar a ela.
 
@@ -38,6 +39,8 @@ que existe hoje é desligado ou apagado durante a construção.
 | Personalizado | — | Seção por seção, marcadas em Configurações → Perfis de acesso | — |
 | Implantador / Consultor | — | Ainda não (Personalizado com Onboarding ou Ongoing) | Onboarding / Ongoing |
 
+- **Time (2.0.0-alfa.4, migração 3):** Mikael Fernandes e Paulo Victor, SDR; Thiago Pereira e Ramon Capone, closer;
+  Leina e Filipe Figueiredo, gestor (vê os números do time inteiro); André Perdomo e Ramon Sereno, usuário.
 - **Perfil padrão**, sem nada salvo: ligado a um usuário do Pipedrive → SDR ou Closer (pelo papel dele); os outros
   → Usuário. Administradores mudam o perfil em *Configurações → Perfis de acesso*; "Voltar ao padrão" apaga o salvo.
 
@@ -87,6 +90,7 @@ Onde a tela ainda não existe, a aba mostra o que vai entrar e o que falta (temp
 | 0 · Fundação | 18/12/2026 | 2.0.0-alfa.1 | Área nova com os 5 blocos, BestPipe e simulador hospedados, admin master, versionamento ✅ |
 | V0 · Telas nativas | 18/12/2026 | 2.0.0-alfa.2 | Comercial espelhando o sistema atual (painel, prospecção, base, quadro do Pipedrive), Onboarding/Ongoing com o funil do Pipedrive quando existir, simulador e metas nativos ✅ |
 | V0 · No ar para o time | 18/12/2026 | 2.0.0-alfa.3 | Login cai na 2.x; telas do sistema atual no Comercial e em Configurações; perfis de acesso por seção ✅ |
+| V0 · Tudo na 2.x | 18/12/2026 | 2.0.0-alfa.4 | Endereços do 1.x abrem a 2.x (com chave para religar), perfil de cada pessoa do time ✅ |
 | 1 · Sistemas acoplados | ~08/01 | 2.0.0-alfa.3 / .4 | Comissões e Guia de copy dentro da 2.x (assim que chegarem os arquivos); COF e Gestão de base com as primeiras telas |
 | 2 · BestPipe de verdade | ~15/01 | 2.0.0-beta.1 | Leads, eventos e atividades no banco (tabelas `v2_`), permissões no servidor, fluxo T1 → T2 → WhatsApp → 2 dias → perdido, contador de capacidade diária (500 leads/SDR/semana, ~200 ligações/dia) |
 | 3 · Abrir para o time | 31/01 | 2.0.0 | Perfis novos (Lead, SDR, Closer, Implantador, Consultor), acesso temporário dado pelo master, teste com o time; sistema atual continua acessível em paralelo |

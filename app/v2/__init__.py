@@ -338,7 +338,10 @@ def remove_goal_person():
 
 @bp.route("/versoes")
 def versions():
-    return render_template("v2/versoes.html", entries=version.changelog(), migrations=_applied_migrations())
+    from . import shell
+
+    return render_template("v2/versoes.html", entries=version.changelog(), migrations=_applied_migrations(),
+                           legacy_on=shell.legacy_on())
 
 
 def _applied_migrations() -> list:
@@ -360,5 +363,24 @@ def bestpipe_files(path="index.html"):
 def back_to_legacy():
     from flask import g
 
+    from . import shell
+
+    if not shell.legacy_on():
+        flash("O sistema atual está desligado: os endereços dele abrem a nova versão.", "info")
+        return redirect(url_for("v2.home"))
     g.v2_shell = False  # sai da moldura: o link e o redirecionamento vão para o sistema atual
     return redirect(url_for("main.dashboard"))
+
+
+@bp.route("/configuracoes/sistema-atual", methods=["POST"])
+def legacy_switch():
+    """Liga ou desliga o sistema atual (1.x) nos endereços de sempre. Desligado, eles abrem a nova versão."""
+    from . import shell
+
+    if not (current_user.is_admin or current_user.is_master):
+        abort(403)
+    on = request.form.get("ligado") == "1"
+    shell.set_legacy(on)
+    flash("Sistema atual religado nos endereços de sempre." if on
+          else "Sistema atual desligado: os endereços dele abrem a nova versão.", "success")
+    return redirect(url_for("v2.versions"))

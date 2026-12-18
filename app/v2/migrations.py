@@ -9,6 +9,10 @@ As tabelas novas nascem pelo create_all (models.py); aqui ficam os passos que o 
 (dados iniciais, índices, ajustes) e o registro de que cada passo já rodou, com data.
 """
 
+import json
+import re
+import unicodedata
+
 from sqlalchemy import text
 
 
@@ -20,9 +24,66 @@ def _user_access(conn) -> None:
     """2.0.0-alfa.3: tabela v2_user_access (perfis de acesso da V0), criada pelo create_all."""
 
 
+# Perfil de cada pessoa do time (combinado em 18/12/2026), pelo nome dela no Pipedrive
+TEAM_PROFILES = [
+    ("Mikael Fernandes", "sdr"),
+    ("Paulo Victor dos Santos Brazilino", "sdr"),
+    ("Thiago Pereira", "closer"),
+    ("Ramon Capone", "closer"),
+    ("Leina Figueiredo", "gestor"),
+    ("Filipe Figueiredo", "gestor"),
+    ("André Perdomo", "usuario"),
+    ("Ramon Sereno", "usuario"),
+]
+
+
+def _tokens(name) -> list[str]:
+    plain = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
+    return re.findall(r"[a-z]+", plain)
+
+
+def _same_person(a, b) -> bool:
+    """Mesmo nome: o mais curto (2 palavras ou mais) cabe, na ordem, no mais longo e o primeiro nome é igual.
+    "Paulo Victor" = "Paulo Victor dos Santos Brazilino"; "Ramon" sozinho não casa com ninguém."""
+    short, long_ = sorted([_tokens(a), _tokens(b)], key=len)
+    if len(short) < 2 or short[0] != long_[0]:
+        return False
+    rest = iter(long_)
+    return all(word in rest for word in short)
+
+
+def _team_profiles(conn) -> None:
+    """2.0.0-alfa.4: perfil de acesso inicial do time. O login de cada pessoa é achado pelo vínculo com o usuário
+    do Pipedrive (como nas Metas), pelo e-mail dele ou pelo nome. Não mexe em administradores, em quem já tem perfil
+    salvo nem em quem casa com mais de uma pessoa; grava só em v2_user_access."""
+    from ..models import PipedriveUser, User
+
+    people = conn.execute(PipedriveUser.__table__.select()).mappings().all()
+    logins = conn.execute(User.__table__.select()).mappings().all()
+    saved = {row[0] for row in conn.execute(text("SELECT user_id FROM v2_user_access"))}
+    chosen: dict[int, set[str]] = {}
+    for name, profile in TEAM_PROFILES:
+        pd_people = [p for p in people if _same_person(p["name"], name)]
+        pd_ids = {p["id"] for p in pd_people}
+        pd_emails = {p["email"].lower() for p in pd_people if p["email"]}
+        for login in logins:
+            linked = login["pd_user_id"] in pd_ids if login["pd_user_id"] else (
+                (login["email"] or "").lower() in pd_emails)
+            if linked or _same_person(login["name"], name):
+                chosen.setdefault(login["id"], set()).add(profile)
+    for login in logins:
+        profiles = chosen.get(login["id"], set())
+        if len(profiles) != 1 or login["id"] in saved or login["is_admin"] or login["is_superadmin"]:
+            continue
+        conn.execute(text("INSERT INTO v2_user_access (user_id, profile, sections, updated_at) "
+                          "VALUES (:u, :p, :s, CURRENT_TIMESTAMP)"),
+                     {"u": login["id"], "p": profiles.pop(), "s": json.dumps([])})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
+    (3, "2.0.0-alfa.4 · perfil inicial de cada pessoa do time (SDR, closer, gestor, usuário)", _team_profiles),
 ]
 
 

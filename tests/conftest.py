@@ -6,7 +6,7 @@ from openpyxl import Workbook
 
 import app.models as models
 from app import create_app
-from app.models import User, db
+from app.models import AppSetting, User, db
 from werkzeug.security import generate_password_hash
 
 # Senha nos testes: hash rápido. O padrão (scrypt) é lento de propósito e tomava metade do tempo da suíte;
@@ -53,6 +53,9 @@ def app(tmp_path):
         comum = User(username="comum", name="Comum")
         comum.set_password("senha123")
         db.session.add_all([admin, comum])
+        # Os testes do sistema atual usam os endereços de sempre (/metas, /fila...): com o 1.x religado eles abrem
+        # a tela antiga. Em produção ele começa desligado (abre a nova versão); test_v2 testa os dois jeitos.
+        db.session.add(AppSetting(key="v2.sistema_atual", value="ligado"))
         db.session.commit()
     yield app
     with app.app_context():

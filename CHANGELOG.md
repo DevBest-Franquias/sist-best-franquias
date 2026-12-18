@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.4] — 18/12/2026 · O sistema atual mora na nova versão
+- Os endereços do sistema atual (/metas, /fila, /ligacoes, /usuarios…) abrem a mesma tela na nova versão, com os
+  mesmos filtros; links antigos, favoritos e notificações continuam funcionando. Webhook e tarefa diária do
+  Pipedrive não mudam.
+- Chave "Sistema atual" em Configurações → Versões: religa o 1.x nos endereços de sempre, na hora e sem deploy, se
+  for preciso voltar.
+- Perfil de cada pessoa do time: Mikael Fernandes e Paulo Victor como SDR; Thiago Pereira e Ramon Capone como
+  closer; Leina e Filipe Figueiredo como gestor; André Perdomo e Ramon Sereno como usuário. O login de cada um é
+  achado pelo vínculo com o Pipedrive, pelo e-mail ou pelo nome; administradores e quem já tinha perfil salvo não
+  mudam.
+- Gestor vê os números do time inteiro em Metas, Ligações e Fila, mesmo ligado a um usuário do Pipedrive.
+
 ## [2.0.0-alfa.3] — 18/12/2026 · V0 no ar para o time
 - O login agora cai na nova versão. O sistema atual continua no ar, igual, no endereço de sempre (link "Sistema
   atual" no menu).

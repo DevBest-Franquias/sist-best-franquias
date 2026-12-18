@@ -8,6 +8,7 @@
 - SDR (usuário que não é admin e está ligado a um usuário do Pipedrive): só Metas e Ligações,
   e só com os próprios números.
 - Demais usuários (gestores sem perfil de admin): veem e usam o sistema inteiro.
+- Gestor na nova versão (perfil de acesso "gestor"): vê os números do time inteiro, mesmo ligado ao Pipedrive.
 """
 
 from functools import wraps
@@ -49,4 +50,9 @@ def sdr_owner_id() -> int | None:
         elif current_user.email:
             owner = PipedriveUser.query.filter(func.lower(PipedriveUser.email) == current_user.email.lower()).first()
         g._sdr_owner = owner.id if owner else None
+        if owner is not None:
+            from .v2.secoes import sees_team
+
+            if sees_team(current_user):
+                g._sdr_owner = None  # gestor (nova versão): vê os números do time, mesmo ligado ao Pipedrive
     return g._sdr_owner
