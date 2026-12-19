@@ -57,7 +57,19 @@ def register(app, blueprints) -> None:
         from .. import version
 
         return {"v2_nav": nav, "app_version": version.NEXT, "legacy_version": version.LEGACY,
-                "build": version.build()}
+                "build": version.build(), "v2_pd_sync": _pd_sync}
+
+
+def _pd_sync():
+    """Indicador do topo: quando o CRM foi sincronizado com o Pipedrive (só para quem usa o CRM)."""
+    from . import crm, crm_sync
+
+    if not crm.can_open():
+        return None
+    try:
+        return crm_sync.status()
+    except Exception:  # noqa: BLE001 - o indicador nunca derruba a tela
+        return None
 
 
 # telas avulsas do sistema atual que a nova versão serve com outro endpoint

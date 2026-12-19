@@ -44,6 +44,7 @@ DEFAULT = [
     ("Bases da prospecção ativa dentro do CRM, alimentado pelo Pipedrive", PHASES[2], "feito"),
     ("Leads e bases numa área só; Lead novo só para o SDR direcionado", PHASES[2], "feito"),
     ("Etapas dos funis do Pipedrive trazidas uma vez; filtros automáticos; tabela por base", PHASES[2], "feito"),
+    ("Sincronizar com o Pipedrive em cada lead e indicador de sincronia no topo", PHASES[2], "feito"),
 ]
 
 

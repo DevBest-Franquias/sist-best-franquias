@@ -2,6 +2,8 @@
 lead. As regras ficam em crm.py; o acesso às telas, no perfil de cada pessoa (secoes.py: crm, funil_sdr,
 funil_vendas, reunioes). A ficha do lead e as ações abrem para quem tem alguma tela do CRM e vê aquele lead."""
 
+from datetime import timedelta
+
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
@@ -182,8 +184,9 @@ def crm_direct_leads():
 
 @bp.route("/crm/atualizar", methods=["POST"])
 def crm_sync_now():
-    """Botão "Atualizar com o Pipedrive" (time): traz contatos novos das bases e o que mudou no Pipedrive."""
-    if not crm.is_team():
+    """Botão "Atualizar com o Pipedrive" (e o indicador do topo): traz contatos novos das bases e o que mudou no
+    Pipedrive. Qualquer pessoa do CRM pode pedir."""
+    if not crm.can_open():
         abort(403)
     try:
         result = crm_sync.sync(current_user.id)
@@ -209,7 +212,34 @@ def crm_lead(lead_id):
                            sales_targets=crm.sales_targets(lead), sdr_stages=crm.SDR_STAGES,
                            sales_stages=crm.SALES_STAGES, sdr_lost=crm.SDR_LOST, sales_lost=crm.SALES_LOST,
                            closers=crm.closer_choices(), sdrs=crm.sdr_choices(), show=show, times=times,
-                           can_record=crm.can_record, results=crm.RESULTS, **_common())
+                           can_record=crm.can_record, results=crm.RESULTS, lead_sync=_lead_sync(lead),
+                           **_common())
+
+
+def _lead_sync(lead: V2Lead) -> dict:
+    """Quando o lead foi conferido com o Pipedrive: no botão da ficha ou na atualização geral (a mais recente)."""
+    general = crm_sync.last_run_at()
+    at = max([t for t in (lead.pd_synced_at, general) if t], default=None)
+    fresh = at is not None and crm.now_br() - at <= timedelta(minutes=30)
+    return {"at": at, "ago": crm_sync.ago_text(at), "level": "ok" if fresh else ("atrasado" if at else "nunca"),
+            "direct": lead.pd_synced_at is not None and lead.pd_synced_at == at}
+
+
+@bp.route("/crm/leads/<int:lead_id>/sincronizar", methods=["POST"])
+def crm_lead_sync(lead_id):
+    """Botão "Sincronizar agora" da ficha: busca no Pipedrive o que há desse lead e atualiza as informações."""
+    lead = _lead(lead_id)
+    try:
+        out = crm_sync.sync_lead(lead.id, current_user.id)
+    except Exception:  # noqa: BLE001 - a pessoa vê o aviso; o detalhe fica no log
+        db.session.rollback()
+        import logging
+
+        logging.getLogger(__name__).exception("Sincronizar lead %s falhou", lead_id)
+        flash("Não deu para sincronizar agora. Tente de novo em alguns minutos.", "error")
+    else:
+        flash(out.text(), "error" if out.error else "success")
+    return _back(lead)
 
 
 def _act(lead_id: int, who: str):

@@ -7,6 +7,11 @@
   <h1>{{ lead.name }}</h1>
   <p class="muted">SDR: <b>{{ person(people, lead.sdr_id, 'sem SDR') }}</b>{% if lead.closer_id %} · Closer: <b>{{ person(people, lead.closer_id) }}</b>{% endif %} · desde {{ lead.created_at.strftime('%d/%m/%Y') }}</p>
   <p class="muted">{{ icon('phone', 14) }} {% if lead.touch_count %}{{ lead.touch_count|num }} {{ 'contato registrado' if lead.touch_count == 1 else 'contatos registrados' }} nas bases e no Pipedrive{% if lead.last_contact_on %}, o último em {{ lead.last_contact_on.strftime('%d/%m/%Y') }}{% endif %}{% else %}Nenhum contato registrado nas bases nem no Pipedrive{% endif %}{% if lead.pd_status %} · <span class="badge nowrap v2-pd is-{{ lead.pd_status }}">{{ pd_status[lead.pd_status] }}</span>{% if lead.pd_stage %} <small>{{ lead.pd_stage }}{% if lead.pd_deal_id %} (negócio {{ lead.pd_deal_id }}){% endif %}</small>{% endif %}{% endif %}</p>
+  <form method="post" action="{{ url_for('v2.crm_lead_sync', lead_id=lead.id) }}" class="v2-pd-sync is-{{ lead_sync.level }}" data-wait="Buscando o lead no Pipedrive…" data-wait-detail="Pessoa, negócios e atividades dele. Leva alguns segundos.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <span class="v2-pd-sync-text"><span class="v2-sync-dot" aria-hidden="true"></span><span>{% if lead_sync.at %}Sincronizado com o Pipedrive <b title="{{ lead_sync.at.strftime('%d/%m/%Y às %H:%M') }}">{{ lead_sync.ago }}</b>{% if lead_sync.direct %} (direto, por este botão){% endif %}{% else %}Ainda não sincronizado com o Pipedrive{% endif %}</span></span>
+    <button class="btn btn-sm" type="submit">{{ icon('refresh', 14) }}Sincronizar agora</button>
+  </form>
 </div>
 
 {#- etapas: só a atual tem destaque -#}
@@ -122,6 +127,7 @@
               {% elif e.kind == 'criado' %}<b>Lead criado</b> em {{ sdr_label[e.to_stage] }}{% if e.text %}<span class="muted"> · {{ e.text }}</span>{% endif %}
               {% elif e.kind == 'nota' %}<b>Anotação:</b> {{ e.text }}
               {% elif e.kind == 'responsavel' %}<b>Responsável</b> · {{ e.text }}
+              {% elif e.kind == 'pipedrive' %}<b>Pipedrive</b> · {{ e.text }}
               {% elif e.kind == 'dados' %}<b>Dados</b> · {{ e.text }}
               {% else %}<b>{{ 'Reunião' if e.kind == 'reuniao' else 'Resultado' }}:</b> {{ e.text }}{% endif %}
             </p>

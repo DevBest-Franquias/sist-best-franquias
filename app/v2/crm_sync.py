@@ -20,17 +20,21 @@ O que faz, sempre só lendo as tabelas do sistema atual e do espelho do Pipedriv
      registrada no CRM.
 Roda sozinho ao abrir as telas do CRM (no máximo a cada INTERVAL), pelo botão "Atualizar com o Pipedrive" e na
 conferência diária do Pipedrive (/tarefas/pipedrive).
+
+sync_lead (2.0.0-alfa.10): o botão "Sincronizar agora" da ficha do lead busca na API do Pipedrive a pessoa, os
+negócios e as atividades dela (o mesmo que o webhook grava no espelho) e atualiza as informações daquele lead.
+status() alimenta o indicador "Sincronizado com o Pipedrive" das telas.
 """
 
 import json
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import case, exists, func, insert, literal, select, update
+from sqlalchemy import case, exists, func, insert, literal, select, true, update
 
 from ..goals import now_br
-from ..models import (Activity, Base, Contact, PipedriveDeal, PipedrivePerson, PipedrivePipeline, PipedriveStage,
-                      User, db)
+from ..models import (Activity, AppSetting, Base, Contact, PipedriveDeal, PipedriveEvent, PipedrivePerson,
+                      PipedrivePipeline, PipedriveStage, User, db)
 from ..pipedrive import _fold
 from .models import V2Document, V2Lead, V2LeadEvent, V2Meeting
 
@@ -249,10 +253,29 @@ class _Persons:
     names: dict  # person_id → (nome, telefone, e-mail)
 
 
-def _person_index() -> _Persons:
+def _matching_persons(phone: str | None, email: str | None):
+    """Pessoas do espelho com esse telefone ou e-mail (para um lead só)."""
+    conds = []
+    if phone:
+        conds.append(PipedrivePerson.phones.contains(phone))
+    if email:
+        conds.append(func.lower(PipedrivePerson.emails).contains(email.lower()))
+    if not conds:
+        return []
+    from sqlalchemy import or_
+
+    rows = PipedrivePerson.query.filter(or_(*conds)).all()
+    return [p for p in rows if (phone and phone in p.phone_list) or
+            (email and email.lower() in [e.lower() for e in p.email_list])]
+
+
+def _person_index(phone: str | None = None, email: str | None = None, only: bool = False) -> _Persons:
+    """Pessoas e negócios do espelho do Pipedrive. only=True: só os do telefone/e-mail de um lead."""
     by_phone, by_email, names = {}, {}, {}
-    rows = db.session.execute(select(PipedrivePerson.id, PipedrivePerson.name, PipedrivePerson.phones,
-                                     PipedrivePerson.emails))
+    query = select(PipedrivePerson.id, PipedrivePerson.name, PipedrivePerson.phones, PipedrivePerson.emails)
+    if only:
+        query = query.where(PipedrivePerson.id.in_([p.id for p in _matching_persons(phone, email)] or [-1]))
+    rows = db.session.execute(query)
     for pid, name, phones, emails in rows:
         phone_list = [p for p in (phones or "").split(",") if p]
         email_list = [e for e in (emails or "").split(",") if e]
@@ -265,7 +288,8 @@ def _person_index() -> _Persons:
     rows = db.session.execute(
         select(PipedriveDeal.id, PipedriveDeal.person_id, PipedriveDeal.status, PipedriveDeal.owner_id,
                PipedriveDeal.lost_reason, PipedriveDeal.add_time, PipedriveDeal.pipeline_id, PipedriveDeal.stage_id)
-        .where(PipedriveDeal.person_id.isnot(None), PipedriveDeal.status != "deleted"))
+        .where(PipedriveDeal.person_id.isnot(None), PipedriveDeal.status != "deleted",
+               PipedriveDeal.person_id.in_(list(names) or [-1]) if only else true()))
     for row in rows:
         deals.setdefault(row.person_id, []).append(row)
     return _Persons(by_phone, by_email, deals, names)
@@ -300,15 +324,19 @@ def _import_pipedrive_persons(now: datetime, persons: _Persons, funnels: _Funnel
     return len(rows)
 
 
-def _touches() -> tuple[dict, dict]:
-    """Atividades por telefone e, as sem telefone, por e-mail: (quantas, último dia). E-mail não conta."""
+def _touches(lead=None) -> tuple[dict, dict]:
+    """Atividades por telefone e, as sem telefone, por e-mail: (quantas, último dia). E-mail não conta.
+    lead: só as do telefone/e-mail desse lead."""
     real = Activity.channel != NO_EMAIL
-    by_phone = {p: (n, d) for p, n, d in db.session.execute(
-        select(Activity.phone, func.count(Activity.id), func.max(Activity.contact_date))
-        .where(Activity.phone.isnot(None), real).group_by(Activity.phone))}
-    by_email = {e.lower(): (n, d) for e, n, d in db.session.execute(
-        select(Activity.email, func.count(Activity.id), func.max(Activity.contact_date))
-        .where(Activity.phone.is_(None), Activity.email.isnot(None), real).group_by(Activity.email))}
+    phone_q = (select(Activity.phone, func.count(Activity.id), func.max(Activity.contact_date))
+               .where(Activity.phone.isnot(None), real))
+    email_q = (select(Activity.email, func.count(Activity.id), func.max(Activity.contact_date))
+               .where(Activity.phone.is_(None), Activity.email.isnot(None), real))
+    if lead is not None:
+        phone_q = phone_q.where(Activity.phone == (lead.phone or ""))
+        email_q = email_q.where(func.lower(Activity.email) == (lead.email or "").lower())
+    by_phone = {p: (n, d) for p, n, d in db.session.execute(phone_q.group_by(Activity.phone))}
+    by_email = {e.lower(): (n, d) for e, n, d in db.session.execute(email_q.group_by(Activity.email))}
     return by_phone, by_email
 
 
@@ -399,10 +427,12 @@ def _human_leads() -> set[int]:
     return touched
 
 
-def _refresh(now: datetime, persons: _Persons, funnels: _Funnels, result: Result, initial: bool = False) -> None:
+def _refresh(now: datetime, persons: _Persons, funnels: _Funnels, result: Result, initial: bool = False,
+             only: V2Lead | None = None) -> None:
     """initial: a carga única dos funis (todos os leads). Fora dela, só os leads que nunca foram colocados
-    (pd_mark vazio: acabaram de entrar) recebem a etapa do Pipedrive; os outros, só as informações."""
-    by_phone, by_email = _touches()
+    (pd_mark vazio: acabaram de entrar) recebem a etapa do Pipedrive; os outros, só as informações.
+    only: atualiza só esse lead (botão "Sincronizar agora" da ficha)."""
+    by_phone, by_email = _touches(only)
     users = {pd: uid for uid, pd in db.session.execute(
         select(User.id, User.pd_user_id).where(User.pd_user_id.isnot(None), User.active.is_(True)))}
     with_meeting = set(db.session.execute(select(V2Meeting.lead_id).distinct()).scalars())
@@ -412,7 +442,8 @@ def _refresh(now: datetime, persons: _Persons, funnels: _Funnels, result: Result
     leads = db.session.execute(select(
         V2Lead.id, V2Lead.phone, V2Lead.email, V2Lead.sdr_stage, V2Lead.sdr_id, V2Lead.closer_id,
         V2Lead.sales_stage, V2Lead.touch_count, V2Lead.last_contact_on, V2Lead.pd_deal_id, V2Lead.pd_status,
-        V2Lead.pd_mark, V2Lead.pd_stage, V2Lead.lost_reason, V2Lead.sales_lost_reason)).all()
+        V2Lead.pd_mark, V2Lead.pd_stage, V2Lead.lost_reason, V2Lead.sales_lost_reason)
+        .where(V2Lead.id == only.id if only is not None else true())).all()
     for lead in leads:
         count, last = 0, None
         for found in (by_phone.get(lead.phone), by_email.get((lead.email or "").lower()) if lead.email else None):
@@ -492,6 +523,138 @@ def _refresh(now: datetime, persons: _Persons, funnels: _Funnels, result: Result
             event.setdefault("funnel", None)
         db.session.execute(insert(V2LeadEvent), events)
     result.updated = len(updates)
+
+
+# ------------------------------------------------------------------ um lead, agora
+
+@dataclass
+class LeadSync:
+    api: bool = False  # buscou direto na API (há chave configurada)
+    persons: int = 0
+    deals: int = 0
+    activities: int = 0
+    changed: list = None
+    error: str | None = None
+
+    def text(self) -> str:
+        if self.error:
+            head = "Não deu para falar com o Pipedrive agora; o lead foi atualizado com o que já tinha chegado"
+        elif not self.api:
+            head = "Lead atualizado com o que já chegou do Pipedrive (sem a chave da API para buscar direto)"
+        elif not self.persons:
+            head = "Nenhuma pessoa com esse telefone ou e-mail no Pipedrive"
+        else:
+            head = (f"Sincronizado com o Pipedrive: {self.persons} {'pessoa' if self.persons == 1 else 'pessoas'}, "
+                    f"{self.deals} {'negócio' if self.deals == 1 else 'negócios'} e {self.activities} "
+                    f"{'atividade' if self.activities == 1 else 'atividades'}")
+        return head + (f" ({', '.join(self.changed)} mudou)" if self.changed else "") + "."
+
+
+def _search_persons(term: str, field: str) -> list[int]:
+    from .. import pipedrive as pd
+
+    body = pd._api_get("/persons/search", {"term": term, "fields": field, "limit": 10}, timeout=10)
+    return [item["item"]["id"] for item in ((body.get("data") or {}).get("items") or [])
+            if (item.get("item") or {}).get("id")]
+
+
+def _fetch_lead(lead: V2Lead, out: LeadSync) -> None:
+    """Busca na API do Pipedrive a pessoa do lead, os negócios e as atividades dela e grava no espelho (como o
+    webhook faria). Pessoa achada pela busca só conta se o telefone/e-mail bater de verdade."""
+    from .. import pipedrive as pd
+
+    pids = [p.id for p in _matching_persons(lead.phone, lead.email)]
+    if not pids:
+        candidates = []
+        if lead.phone:
+            candidates += _search_persons(lead.phone, "phone") or _search_persons(lead.phone[-8:], "phone")
+        if lead.email:
+            candidates += _search_persons(lead.email, "email")
+        pids = list(dict.fromkeys(candidates))
+    pd.ensure_defaults()
+    rules = pd._rules()
+    for pid in pids[:5]:
+        body = pd._api_get(f"/persons/{int(pid)}", timeout=10)
+        person = pd.upsert_person(body.get("data") or {}) if body.get("data") else None
+        if person is None or not ((lead.phone and lead.phone in person.phone_list) or
+                                  (lead.email and lead.email.lower() in [e.lower() for e in person.email_list])):
+            continue  # a busca do Pipedrive é aproximada: só fica quem bate
+        out.persons += 1
+        deals = pd._api_get(f"/persons/{int(pid)}/deals", {"status": "all_not_deleted", "limit": 100}, timeout=10)
+        for data in deals.get("data") or []:
+            if pd.upsert_deal(data):
+                out.deals += 1
+        acts = pd._api_get(f"/persons/{int(pid)}/activities", {"limit": 300}, timeout=10)
+        for data in acts.get("data") or []:
+            if pd.upsert_activity(data, rules):
+                out.activities += 1
+        db.session.flush()
+
+
+SHOWN = {"touch_count": "contatos", "last_contact_on": "último contato", "pd_status": "situação no Pipedrive",
+         "pd_stage": "etapa no Pipedrive", "pd_deal_id": "negócio"}
+
+
+def sync_lead(lead_id: int, user_id: int | None = None) -> LeadSync:
+    """Botão "Sincronizar agora" da ficha: traz do Pipedrive o que há desse lead e atualiza as informações dele.
+    A etapa do lead no CRM não muda (é do CRM desde a carga única)."""
+    from .. import pipedrive as pd
+
+    out = LeadSync(changed=[])
+    lead = db.session.get(V2Lead, lead_id)
+    if pd.api_token():
+        out.api = True
+        try:
+            _fetch_lead(lead, out)
+            db.session.commit()
+        except pd.PipedriveAPIError as exc:
+            db.session.rollback()
+            out.error = str(exc)
+            lead = db.session.get(V2Lead, lead_id)
+    before = {k: getattr(lead, k) for k in SHOWN}
+    now = now_br()
+    _refresh(now, _person_index(lead.phone, lead.email, only=True), _funnels(), Result(), only=lead)
+    db.session.execute(update(V2Lead).where(V2Lead.id == lead.id).values(pd_synced_at=now))
+    db.session.expire(lead)
+    out.changed = [label for k, label in SHOWN.items() if getattr(lead, k) != before[k]]
+    db.session.add(V2LeadEvent(lead_id=lead.id, at=now, kind="pipedrive", user_id=user_id, text=out.text()))
+    db.session.commit()
+    return out
+
+
+# ------------------------------------------------------------------ indicador
+
+def ago_text(at: datetime | None, now: datetime | None = None) -> str:
+    if at is None:
+        return "nunca"
+    seconds = max(((now or now_br()) - at).total_seconds(), 0)
+    if seconds < 60:
+        return "agora"
+    if seconds < 3600:
+        return f"há {int(seconds // 60)} min"
+    if seconds < 86400:
+        return f"há {int(seconds // 3600)} h"
+    days = int(seconds // 86400)
+    return f"há {days} {'dia' if days == 1 else 'dias'}"
+
+
+def status() -> dict:
+    """Situação da sincronia, para o indicador das telas: quando o CRM leu o espelho do Pipedrive pela última vez e
+    quando chegou o último dado do Pipedrive (webhook ou conferência diária). level: ok, atrasado ou nunca."""
+    from ..pipedrive import to_brasilia
+
+    now = now_br()
+    crm_at = last_run_at()
+    arrived = [db.session.query(func.max(PipedriveEvent.received_at)).scalar()]
+    try:
+        arrived.append(datetime.fromisoformat(AppSetting.get("pipedrive.ultima_conferencia") or ""))
+    except ValueError:
+        pass
+    arrived = [to_brasilia(a) for a in arrived if a]
+    pd_at = max(arrived) if arrived else None
+    level = "nunca" if crm_at is None else ("ok" if now - crm_at <= timedelta(minutes=30) else "atrasado")
+    return {"level": level, "crm_at": crm_at, "pd_at": pd_at, "crm_ago": ago_text(crm_at, now),
+            "pd_ago": ago_text(pd_at, now)}
 
 
 def describe(result: Result | dict | None) -> str:

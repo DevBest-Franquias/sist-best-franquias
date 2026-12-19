@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.10] — 19/12/2026 · Sincronizar com o Pipedrive em cada lead
+- **Indicador no topo de todas as telas** (para quem usa o CRM): "Pipedrive · sincronizado há X", com bolinha verde
+  (até 30 min), amarela (mais que isso) ou cinza (nunca). Passando o mouse, mostra também quando chegou o último dado
+  do Pipedrive; clicando, sincroniza na hora. O botão "Atualizar com o Pipedrive" da tela de leads vale para quem
+  tem o CRM.
+- **Ficha do lead**: mostra quando aquele lead foi sincronizado com o Pipedrive e tem o botão *Sincronizar agora*,
+  que busca direto na API do Pipedrive a pessoa (só a que tem o mesmo telefone ou e-mail), os negócios e as
+  atividades dela, grava no espelho como o webhook faria e atualiza contatos, último contato, situação e etapa no
+  Pipedrive. A etapa do lead no CRM não muda (é do CRM desde a carga única). Fica no registro do lead.
+
 ## [2.0.0-alfa.9] — 19/12/2026 · Funis do Pipedrive trazidos uma vez; filtros automáticos
 - **Etapas do Pipedrive trazidas uma vez só**: na primeira atualização depois desta versão, cada lead vai para a etapa
   equivalente à do negócio dele no Pipedrive: funil de pré-vendas de cada SDR (menos a etapa de entrada, que está

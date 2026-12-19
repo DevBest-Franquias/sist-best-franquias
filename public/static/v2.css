@@ -735,3 +735,22 @@ details.card[open] > .card-summary { margin-bottom: var(--space-2); }
 @media (max-width: 600px) {
   .v2-lead-section-head, .v2-lead-section-body { padding-left: var(--space-4); padding-right: var(--space-4); }
 }
+
+/* ---------------------------------------------- sincronia com o Pipedrive */
+.v2-sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); flex: none; }
+.is-ok > .v2-sync-dot, .is-ok .v2-sync-dot { background: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 20%, transparent); }
+.is-atrasado > .v2-sync-dot, .is-atrasado .v2-sync-dot { background: var(--warning, #d97706); }
+.v2-sync-pill { margin: 0; }
+.v2-sync-pill button { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: var(--radius-pill); border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-body); cursor: pointer; font: inherit; }
+.v2-sync-pill button:hover { border-color: var(--tint-3); color: var(--text-brand); }
+.v2-sync-pill .v2-sync-text { display: flex; flex-direction: column; line-height: 1.1; text-align: left; }
+.v2-sync-pill small { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.v2-sync-pill b { font-size: 12px; font-weight: var(--weight-semibold); white-space: nowrap; }
+.v2-sync-pill .icon { color: var(--text-muted); }
+.v2-sync-pill button[disabled] .icon { animation: v2-spin .8s linear infinite; }
+@media (max-width: 900px) { .v2-sync-pill .v2-sync-text { display: none; } .v2-sync-pill button { padding: 0 10px; } }
+.v2-pd-sync-text { display: inline-flex; align-items: baseline; gap: 8px; }
+.v2-pd-sync-text .v2-sync-dot { transform: translateY(-1px); }
+.v2-pd-sync { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: var(--space-2) 0 0; padding: 6px 6px 6px 12px; border-radius: 22px; background: var(--tint-1); font-size: var(--fs-caption); color: var(--text-body); }
+.v2-pd-sync .btn { padding-top: 4px; padding-bottom: 4px; }
+@media (max-width: 600px) { .v2-pd-sync { display: flex; padding: 10px 12px; border-radius: var(--radius-l); } }

@@ -126,6 +126,17 @@
             <span class="v2-progress-track" aria-hidden="true"><span style="width: {{ nav.progress.percent }}%"></span></span>
           </a>
           {% endif %}
+          {% set ps = v2_pd_sync() if v2_pd_sync else none %}
+          {% if ps %}
+          <form method="post" action="{{ url_for('v2.crm_sync_now') }}" class="v2-sync-pill is-{{ ps.level }}" data-wait="Sincronizando com o Pipedrive…" data-wait-detail="Contatos novos das bases e o que mudou no Pipedrive. Leva alguns segundos.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" title="{% if ps.crm_at %}CRM sincronizado com o Pipedrive em {{ ps.crm_at.strftime('%d/%m às %H:%M') }}{% else %}CRM ainda não sincronizado com o Pipedrive{% endif %}{% if ps.pd_at %} · último dado do Pipedrive {{ ps.pd_ago }}{% endif %}. Clique para sincronizar agora." aria-label="Sincronizado com o Pipedrive {{ ps.crm_ago }}. Sincronizar agora">
+              <span class="v2-sync-dot" aria-hidden="true"></span>
+              <span class="v2-sync-text"><small>Pipedrive</small><b>{{ 'sincronizado ' ~ ps.crm_ago if ps.crm_at else 'não sincronizado' }}</b></span>
+              {{ icon('refresh', 14) }}
+            </button>
+          </form>
+          {% endif %}
           {% if nav.can_alerts %}
           {% set n_alerts = alert_count() %}
           <details class="bell" data-bell data-url="{{ url_for('alerts.new_alerts') }}" data-seen-url="{{ url_for('alerts.seen') }}">

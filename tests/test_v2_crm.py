@@ -355,3 +355,56 @@ def test_crm_tables_are_v2_only(app):
     assert any(number == 4 and "CRM" in name for number, name, _fn in MIGRATIONS)
     assert any(number == 5 and "CRM" in name for number, name, _fn in MIGRATIONS)
     assert any(number == 6 and "Leads" in name for number, name, _fn in MIGRATIONS)
+
+
+def test_lead_sync_now_with_pipedrive(app, client, monkeypatch):
+    """Botão "Sincronizar agora" da ficha: busca a pessoa (só a que bate o telefone), os negócios e as atividades dela
+    na API do Pipedrive, grava no espelho e atualiza as informações do lead, sem mexer na etapa do CRM. O topo de
+    todas as telas mostra quando o CRM foi sincronizado."""
+    from app import pipedrive
+
+    sdr_id = add_user(app, "sdr", pd_role="sdr")
+    closer_id = add_user(app, "closer", pd_role="closer")
+    _seed_bases_and_pipedrive(app, sdr_id, closer_id)
+    with app.app_context():
+        sdr_pd = db.session.get(User, sdr_id).pd_user_id
+
+    # sem chave da API: atualiza com o que já chegou
+    page = client.get("/v2/crm/leads?ver=tabela").get_data(as_text=True)
+    assert "v2-sync-pill" in page and "sincronizado agora" in page
+    ana = _lead(app, "Ana")
+    lead_page = client.get(f"/v2/crm/leads/{ana.id}").get_data(as_text=True)
+    assert "Sincronizar agora" in lead_page and "Sincronizado com o Pipedrive" in lead_page
+    client.post(f"/v2/crm/leads/{ana.id}/sincronizar")
+    with app.app_context():
+        assert "sem a chave da API" in V2LeadEvent.query.filter_by(lead_id=ana.id, kind="pipedrive").one().text
+
+    calls = []
+
+    def fake_get(path, params=None, timeout=15):
+        calls.append(path)
+        answers = {
+            "/persons/search": {"data": {"items": [{"item": {"id": 9}}, {"item": {"id": 10}}]}},
+            "/persons/9": {"data": {"id": 9, "name": "Ana", "phone": [{"value": "(11) 98765-4320"}]}},
+            "/persons/10": {"data": {"id": 10, "name": "Outra", "phone": [{"value": "(21) 3333-4444"}]}},
+            "/persons/9/deals": {"data": [{"id": 601, "pipeline_id": 3, "stage_id": 32, "person_id": 9,
+                                           "status": "open", "user_id": sdr_pd, "add_time": "2026-12-10 10:00:00"}]},
+            "/persons/9/activities": {"data": []},
+        }
+        return answers[path]
+
+    monkeypatch.setattr(pipedrive, "api_token", lambda: "chave")
+    monkeypatch.setattr(pipedrive, "_api_get", fake_get)
+    page = client.post(f"/v2/crm/leads/{ana.id}/sincronizar", follow_redirects=True).get_data(as_text=True)
+    assert "Sincronizado com o Pipedrive: 1 pessoa, 1 negócio e 0 atividades" in page
+    assert "/persons/10/deals" not in calls  # a busca trouxe outra pessoa, que não bate o telefone
+    with app.app_context():
+        lead = db.session.get(V2Lead, ana.id)
+        assert (lead.pd_deal_id, lead.pd_status) == (601, "aberto") and "Conectados" in lead.pd_stage
+        assert lead.sdr_stage == ana.sdr_stage and lead.pd_synced_at is not None  # a etapa continua do CRM
+        assert db.session.get(PipedrivePerson, 9) and db.session.get(PipedriveDeal, 601)
+    assert "(direto, por este botão)" in client.get(f"/v2/crm/leads/{ana.id}").get_data(as_text=True)
+
+    # quem não vê o lead não sincroniza
+    other = add_user(app, "sdr2", pd_role="sdr")
+    assert login(app, "sdr2").post(f"/v2/crm/leads/{ana.id}/sincronizar").status_code == 404
