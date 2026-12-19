@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.13] — 19/12/2026 · Funções de implantador e consultor estratégico
+
+- Perfis de acesso: as funções **Implantador** (vê o Onboarding) e **Consultor estratégico** (vê o Ongoing),
+  como no protótipo do BestPipe. Valem como perfil de quem não é admin e como função de quem tem o crachá.
+
 ## [2.0.0-alfa.12] — 19/12/2026 · Datas pelo admin master, voltar, fim da jornada e crachás
 - **Admin master muda datas**: na ficha do lead, cada registro tem *Alterar data* (também para trás), e a anotação
   pode ser lançada com data passada, para atualizar o sistema com dados antigos. As datas que dependem do registro

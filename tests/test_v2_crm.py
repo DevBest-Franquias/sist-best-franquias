@@ -508,3 +508,10 @@ def test_master_dates_steps_and_badges(app, client):
         assert admin_id in [u.id for u in crm.sdr_choices()] and sdr_id in [u.id for u in crm.sdr_choices()]
     shell = client.get("/v2/crm/leads").get_data(as_text=True)
     assert "Implantador" in shell and "v2-badge-mini" in shell and "data-back" in shell
+    # função de implantador (como no protótipo), sem cargo escrito: aparece pelo nome da função
+    client.post(f"/v2/configuracoes/acessos/{admin_id}", data={"funcao": "implantador", "cargo": ""})
+    with app.app_context():
+        admin = db.session.get(User, admin_id)
+        assert secoes.function_of(admin) == "implantador" and admin.v2_level == "Implantador"
+        assert admin_id not in [u.id for u in crm.sdr_choices()]
+    assert 'value="implantador"' in client.get("/v2/configuracoes/acessos").get_data(as_text=True)

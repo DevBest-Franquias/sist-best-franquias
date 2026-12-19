@@ -64,6 +64,8 @@ PROFILES = {
             "reuniões dos próprios leads.", ["metas", "ligacoes", "funil_sdr", "reunioes"]),
     "closer": ("Closer", "As próprias metas e ligações (como no sistema atual) e, no CRM, o funil de vendas e as "
                "reuniões dos próprios leads.", ["metas", "ligacoes", "funil_vendas", "reunioes"]),
+    "implantador": ("Implantador", "O onboarding dos franqueados depois do contrato assinado.", ["onboarding", "alertas"]),
+    "consultor": ("Consultor estratégico", "O acompanhamento dos franqueados no Ongoing.", ["ongoing", "alertas"]),
     "usuario": ("Usuário", "As telas de trabalho do comercial (fila, bases, ligações, metas, funil e envios) "
                 "e os alertas.", ["fila", "bases", "ligacoes", "metas", "pipeline", "envios", "alertas"]),
     "personalizado": ("Personalizado", "Marque seção por seção.", []),
@@ -223,11 +225,11 @@ def section_groups(keys: list[str]) -> list[tuple[str, list[tuple[str, str]]]]:
 
 # Função de cada pessoa no time, que vale também para quem tem o crachá de admin ou admin master: os crachás dão
 # acesso a tudo, mas não mudam o que a pessoa faz (Ramon Capone continua gestor comercial, quem é SDR continua SDR).
-FUNCTIONS = ("sdr", "closer", "gestor", "usuario")
+FUNCTIONS = ("sdr", "closer", "implantador", "consultor", "gestor", "usuario")
 
 
 def function_of(user) -> str:
-    """Função no time (sdr, closer, gestor ou usuario): a salva em Perfis de acesso, senão a padrão."""
+    """Função no time (sdr, closer, implantador, consultor, gestor ou usuario): a salva em Perfis de acesso, senão a padrão."""
     saved = saved_access(user)
     if saved is not None:
         return saved.profile if saved.profile in FUNCTIONS else "usuario"

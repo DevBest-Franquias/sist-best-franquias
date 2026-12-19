@@ -40,7 +40,7 @@
           {% if row.saved %}<option value="padrao">Voltar ao padrão ({{ profiles[row.default][0] }})</option>{% endif %}
         </select>
         <label class="visually-hidden" for="cargo-{{ person.id }}">Cargo de {{ person.display_name }}</label>
-        <input id="cargo-{{ person.id }}" name="cargo" value="{{ row.cargo }}" maxlength="80" placeholder="Cargo (ex.: Implantador)" class="v2-cargo">
+        <input id="cargo-{{ person.id }}" name="cargo" value="{{ row.cargo }}" maxlength="80" placeholder="Cargo (ex.: Gestor comercial)" class="v2-cargo">
         <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button>
       </div>
       <p class="muted" style="margin: 0">Com o crachá, vê tudo, inclusive as configurações. A função decide onde aparece no time (ex.: na lista de SDRs para direcionar leads).</p>
