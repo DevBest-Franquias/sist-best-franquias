@@ -201,13 +201,14 @@ def access():
     for person in people:
         profile, sections = secoes.profile_of(person)
         rows.append({"user": person, "profile": profile, "sections": set(sections),
-                     "fixed": bool(person.is_admin or person.is_master),
+                     "fixed": bool(person.is_admin or person.is_master), "badges": secoes.badges(person),
+                     "function": secoes.function_of(person), "cargo": secoes.cargo_of(person) or "",
                      "saved": secoes.saved_access(person) is not None,
                      "default": secoes.default_profile(person)})
     choosable = [key for key in secoes.ALL if key not in secoes.CONFIG]
     groups = secoes.section_groups(choosable)
     return render_template("v2/acessos.html", rows=rows, profiles=secoes.PROFILES, groups=groups,
-                           labels=secoes.LABELS)
+                           labels=secoes.LABELS, functions=secoes.FUNCTIONS)
 
 
 @bp.route("/configuracoes/acessos/<int:user_id>", methods=["POST"])
@@ -217,10 +218,20 @@ def access_save(user_id):
     if not (current_user.is_admin or current_user.is_master):
         abort(403)
     person = db.session.get(User, user_id) or abort(404)
+    cargo_changed = "cargo" in request.form and secoes.set_cargo(person, request.form.get("cargo", ""), current_user.id)
     if person.is_admin or person.is_master:
-        flash("Administradores e admin master veem tudo; o perfil deles muda em Usuários.", "info")
-        return redirect(url_for("v2.access"))
+        # crachá de admin: vê tudo; aqui só a função no time (SDR, closer, gestor, usuário) e o cargo
+        function = request.form.get("funcao", "")
+        if function == "padrao":
+            secoes.reset_access(person)
+        elif function in secoes.FUNCTIONS:
+            secoes.save_access(person, function, [], current_user.id)
+        flash(f"{person.display_name}: {person.v2_level} · {', '.join(secoes.badges(person))}.", "success")
+        return redirect(url_for("v2.access") + f"#u{person.id}")
     profile = request.form.get("perfil", "")
+    if not profile and cargo_changed:
+        flash(f"Cargo de {person.display_name} salvo.", "success")
+        return redirect(url_for("v2.access") + f"#u{person.id}")
     if profile == "padrao":
         changed = secoes.reset_access(person)
         flash(f"{person.display_name} voltou ao perfil padrão." if changed else "Nada mudou.", "success")

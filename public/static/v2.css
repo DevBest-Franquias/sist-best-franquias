@@ -765,11 +765,41 @@ body *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .v2-journey-step { border-radius: var(--radius-l); padding: var(--space-4) var(--space-4) var(--space-1); border: 1px solid transparent; }
 .v2-journey-step.is-prospeccao { background: var(--surface-brand-soft); }
 .v2-journey-step.is-vendas { background: var(--info-soft); }
-.v2-journey-step.is-onboarding { background: var(--success-soft); }
+.v2-journey-step.is-onboarding { background: var(--surface-subtle); border: 1px dashed var(--border-subtle); }
 .v2-journey-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px var(--space-3); margin-bottom: var(--space-3); }
 .v2-journey-name { display: inline-flex; align-items: center; gap: 6px; font-weight: var(--weight-semibold); color: var(--text-strong); font-size: var(--fs-body-s); }
 .v2-journey-step.is-prospeccao .v2-journey-name .icon { color: var(--text-brand); }
 .v2-journey-step.is-vendas .v2-journey-name .icon { color: var(--info, #3d6bf0); }
-.v2-journey-step.is-onboarding .v2-journey-name .icon { color: var(--success); }
+.v2-journey-step.is-onboarding .v2-journey-name .icon { color: var(--text-strong); }
 .v2-journey-step .v2-timeline-dot { background: var(--surface-card); }
 .v2-journey-empty { margin: 0 0 var(--space-3); font-size: var(--fs-body-s); }
+
+/* Crachás (admin, admin master) e cargo */
+.v2-badge-mini { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--tint-2); color: var(--text-brand); font-size: 10px; font-weight: var(--weight-semibold); line-height: 16px; vertical-align: 1px; }
+.v2-access-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.v2-access-badges .badge { display: inline-flex; align-items: center; gap: 4px; }
+.v2-access-top .v2-cargo { width: auto; flex: 1 1 180px; min-width: 0; max-width: 260px; }
+
+/* Etapas da ficha do mesmo tamanho; a última casa é o fim: ganho (verde) ou perdido (vermelho) */
+.v2-steps.is-even li { flex: 1 1 0; min-width: 118px; white-space: normal; line-height: 1.2; }
+.v2-steps li.is-end.is-win:not(.is-current) { color: var(--success); }
+.v2-steps li.is-current.is-lost small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* No registro: ganho e perda em destaque (fundo próprio e selo), sem depender da cor da fase */
+.v2-timeline li.is-mark > div { flex: 1; min-width: 0; margin: -4px 0 0; padding: 6px 10px; border-radius: var(--radius-md, 10px); background: var(--surface-card); border: 1px solid var(--border-subtle); }
+.v2-timeline li.is-won > div { border-color: var(--success); box-shadow: inset 3px 0 0 var(--success); }
+.v2-timeline li.is-mark.is-lost > div { border-color: var(--danger); box-shadow: inset 3px 0 0 var(--danger); }
+.v2-timeline li.is-won .v2-timeline-dot { border-color: var(--success); background: var(--success); }
+.v2-timeline li.is-mark.is-lost .v2-timeline-dot { background: var(--danger); }
+.v2-mark { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; padding: 1px 8px; border-radius: var(--radius-pill); font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.v2-mark.is-won { background: var(--success-soft); color: var(--success); }
+.v2-mark.is-lost { background: var(--danger-soft); color: var(--danger); }
+.v2-back { flex: none; }
+.v2-back + .v2-where { flex: 1; margin-left: calc(-1 * var(--space-2)); }
+/* Admin master: data dos registros (lançar dados antigos) */
+.v2-note-form .v2-when { flex: 0 1 210px; width: auto; }
+.v2-edit-date { display: inline-block; margin-left: 8px; font-size: var(--fs-caption); }
+.v2-edit-date > summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none; color: var(--text-brand); }
+.v2-edit-date > summary::-webkit-details-marker { display: none; }
+.v2-edit-date form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.v2-edit-date input { width: auto; padding-top: 4px; padding-bottom: 4px; }
+@media (max-width: 600px) { .v2-note-form { flex-wrap: wrap; } .v2-note-form .v2-when { flex: 1 1 100%; } }

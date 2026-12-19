@@ -221,6 +221,65 @@ def section_groups(keys: list[str]) -> list[tuple[str, list[tuple[str, str]]]]:
     return [g for g in groups if g[1]]
 
 
+# Função de cada pessoa no time, que vale também para quem tem o crachá de admin ou admin master: os crachás dão
+# acesso a tudo, mas não mudam o que a pessoa faz (Ramon Capone continua gestor comercial, quem é SDR continua SDR).
+FUNCTIONS = ("sdr", "closer", "gestor", "usuario")
+
+
+def function_of(user) -> str:
+    """Função no time (sdr, closer, gestor ou usuario): a salva em Perfis de acesso, senão a padrão."""
+    saved = saved_access(user)
+    if saved is not None:
+        return saved.profile if saved.profile in FUNCTIONS else "usuario"
+    return default_profile(user)
+
+
+def badges(user) -> list[str]:
+    """Crachás: dão acesso a tudo, sem tirar a função da pessoa."""
+    if getattr(user, "is_master", False):
+        return ["Admin master"]
+    return ["Administrador"] if getattr(user, "is_admin", False) else []
+
+
+CARGO = ("acessos", "cargo")  # v2_document: cargo escrito de cada pessoa ("Implantador", "Gestor comercial")
+
+
+def cargo_of(user) -> str | None:
+    import json
+
+    from .models import V2Document
+
+    if not user or not user.id:
+        return None
+    doc = V2Document.query.filter_by(space=CARGO[0], collection=CARGO[1], doc_id=str(user.id)).first()
+    try:
+        return (json.loads(doc.data or "{}").get("cargo") or None) if doc else None
+    except ValueError:
+        return None
+
+
+def set_cargo(user, cargo: str, editor_id: int | None) -> bool:
+    """Grava o cargo escrito (vazio apaga). Devolve se mudou."""
+    import json
+
+    from ..models import db
+    from .models import V2Document
+
+    cargo = " ".join((cargo or "").split())[:80]
+    doc = V2Document.query.filter_by(space=CARGO[0], collection=CARGO[1], doc_id=str(user.id)).first()
+    if (cargo_of(user) or "") == cargo:
+        return False
+    if not cargo:
+        db.session.delete(doc)
+    else:
+        if doc is None:
+            doc = V2Document(space=CARGO[0], collection=CARGO[1], doc_id=str(user.id))
+            db.session.add(doc)
+        doc.data, doc.updated_by = json.dumps({"cargo": cargo}), editor_id
+    db.session.commit()
+    return True
+
+
 def saved_access(user):
     from ..models import db
     from .models import V2UserAccess

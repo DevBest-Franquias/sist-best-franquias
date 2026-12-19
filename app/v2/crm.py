@@ -103,13 +103,13 @@ def team_choices() -> list[User]:
 def closer_choices() -> list[User]:
     """Closers (perfil de acesso Closer); sem nenhum cadastrado, qualquer pessoa ativa."""
     users = team_choices()
-    closers = [u for u in users if secoes.profile_of(u)[0] == "closer"]
+    closers = [u for u in users if secoes.function_of(u) == "closer"]
     return closers or users
 
 
 def sdr_choices() -> list[User]:
     users = team_choices()
-    sdrs = [u for u in users if secoes.profile_of(u)[0] == "sdr"]
+    sdrs = [u for u in users if secoes.function_of(u) == "sdr"]
     return sdrs or users
 
 
@@ -385,11 +385,29 @@ def direct_leads(ids, sdr_value, user_id: int) -> tuple[dict[int | None, int], i
     return given, len(leads) - len(allowed)
 
 
-def add_note(lead: V2Lead, text: str, user_id: int) -> None:
+def parse_past(value: str | None) -> datetime | None:
+    """Data e hora já passada de um campo datetime-local (horário de Brasília). Vazio = None; inválida ou no
+    futuro = recusa."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    try:
+        when = datetime.fromisoformat(value)
+    except ValueError:
+        raise Refused("Data inválida.") from None
+    if when > now_br() + timedelta(minutes=5):
+        raise Refused("A data não pode ser no futuro.")
+    if when.year < 2000:
+        raise Refused("Data inválida.")
+    return when.replace(second=0, microsecond=0, tzinfo=None)
+
+
+def add_note(lead: V2Lead, text: str, user_id: int, at: datetime | None = None) -> None:
+    """Anotação. at: data passada (só o admin master, para lançar dados antigos)."""
     text = (text or "").strip()[:MAX_NOTE]
     if not text:
         raise Refused("Escreva a anotação.")
-    _log(lead, "nota", text=text, user_id=user_id)
+    _log(lead, "nota", text=text, user_id=user_id, at=at)
     lead.updated_at = now_br()
     db.session.commit()
 
@@ -563,6 +581,29 @@ def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str 
 
 def events(lead: V2Lead) -> list[V2LeadEvent]:
     return V2LeadEvent.query.filter_by(lead_id=lead.id).order_by(V2LeadEvent.at.desc(), V2LeadEvent.id.desc()).all()
+
+
+def change_event_date(lead: V2Lead, event: V2LeadEvent, when: datetime, user_id: int) -> datetime:
+    """Admin master: muda a data de um acontecimento do lead (também para trás, para lançar dados antigos). As
+    datas que dependem dele acompanham (entrada na etapa atual, criação do lead) e a mudança fica no registro."""
+    old = event.at
+    event.at = when
+    db.session.flush()
+    if event.kind == "criado":
+        lead.created_at = when
+    for funnel, attr, stage in (("sdr", "sdr_stage_at", lead.sdr_stage), ("vendas", "sales_stage_at", lead.sales_stage)):
+        if not stage:
+            continue
+        last = (V2LeadEvent.query.filter(V2LeadEvent.lead_id == lead.id, V2LeadEvent.funnel == funnel,
+                                         V2LeadEvent.kind.in_(("criado", "etapa")), V2LeadEvent.to_stage == stage)
+                .order_by(V2LeadEvent.at.desc(), V2LeadEvent.id.desc()).first())
+        if last is not None:
+            setattr(lead, attr, last.at)
+    _log(lead, "dados", user_id=user_id,
+         text=f"Data de um registro alterada pelo admin master: de {old:%d/%m/%Y %H:%M} para {when:%d/%m/%Y %H:%M}")
+    lead.updated_at = now_br()
+    db.session.commit()
+    return old
 
 
 JOURNEY = {

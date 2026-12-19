@@ -9,6 +9,20 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.12] — 19/12/2026 · Datas pelo admin master, voltar, fim da jornada e crachás
+- **Admin master muda datas**: na ficha do lead, cada registro tem *Alterar data* (também para trás), e a anotação
+  pode ser lançada com data passada, para atualizar o sistema com dados antigos. As datas que dependem do registro
+  acompanham (entrada na etapa atual, criação do lead) e cada mudança fica no registro. Data no futuro é recusada.
+- **Seta de voltar** no topo de todas as telas: volta para a tela anterior do sistema; aberta direto, sobe um nível.
+- **Fim da jornada na ficha**: Perdido e Perda saíram como etapas à parte. As etapas têm o mesmo tamanho e a última
+  é o fim: Reunião agendada (ganho do SDR) ou Ganho (contrato) em verde; se o lead foi perdido, a mesma casa vira
+  Perdido ou Perda, em vermelho, com o motivo.
+- **Registro**: ganho e perda ganham destaque próprio (selo e borda verde ou vermelha). A fase de onboarding não usa
+  mais fundo verde (fica neutra), para não confundir com ganho.
+- **Admin e admin master são crachás**: dão acesso a tudo, mas a pessoa continua com a função dela no time (SDR,
+  closer, gestor, usuário) e um cargo escrito (ex.: Implantador, Gestor comercial), definidos em Perfis de acesso.
+  O menu mostra o cargo ou a função com o crachá ao lado, e a lista de SDRs para direcionar leads segue a função.
+
 ## [2.0.0-alfa.11] — 19/12/2026 · Funil de cada SDR na carga do Pipedrive; jornada do lead; sem barras de rolagem
 - **Correção do Mikael**: a carga dos funis só contava um funil de pré-vendas (o da etapa de reunião). Agora conta
   o funil de pré-vendas de cada SDR: o da etapa de reunião, os que têm pré-venda, SDR ou prospecção no nome e os em

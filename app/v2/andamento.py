@@ -47,6 +47,7 @@ DEFAULT = [
     ("Sincronizar com o Pipedrive em cada lead e indicador de sincronia no topo", PHASES[2], "feito"),
     ("Funil de pré-vendas de cada SDR na carga do Pipedrive e conferência da carga", PHASES[2], "feito"),
     ("Registro do lead separado pela jornada (prospecção, closers, onboarding)", PHASES[2], "feito"),
+    ("Datas pelo admin master, seta de voltar, fim da jornada e crachás de admin", PHASES[2], "feito"),
 ]
 
 

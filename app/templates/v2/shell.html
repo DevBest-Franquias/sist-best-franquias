@@ -97,7 +97,7 @@
       {% endif %}
       <a class="v2-user {{ 'is-active' if request.endpoint == 'v2.account' }}" href="{{ url_for('v2.account') }}" title="Minha conta">
         <span class="v2-avatar" aria-hidden="true">{{ (current_user.display_name or '?')[:1]|upper }}</span>
-        <span class="v2-user-name">{{ current_user.display_name }}<small>{{ current_user.v2_level }}</small></span>
+        <span class="v2-user-name">{{ current_user.display_name }}<small>{{ current_user.v2_level }}{% for b in current_user.v2_badges %} <span class="v2-badge-mini">{{ b }}</span>{% endfor %}</small></span>
       </a>
     </div>
   </aside>
@@ -110,6 +110,9 @@
     <header class="v2-top">
       <div class="v2-top-row">
         <button type="button" class="icon-btn v2-menu-open" data-menu-open aria-controls="v2-menu" aria-expanded="false" aria-label="Abrir o menu">{{ icon('menu', 18) }}</button>
+        {#- voltar: para a tela anterior (histórico do navegador); aberta direto, sobe um nível no endereço -#}
+        {% set up = request.path.rstrip('/').rsplit('/', 1)[0] %}
+        <a class="icon-btn v2-back" href="{{ up if up and up != '/v2' and up.startswith('/v2') else url_for('v2.home') }}" data-back title="Voltar" aria-label="Voltar para a tela anterior">{{ icon('arrow-left', 18) }}</a>
         <div class="v2-where">
           {% if nav.header %}
           <span class="v2-where-icon">{{ icon(nav.header.icon, 18) }}</span>

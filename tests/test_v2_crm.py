@@ -452,3 +452,59 @@ def test_each_sdr_presales_funnel_counts(app, client):
         assert crm_sync.presales_pipelines(4) == {3, 6}
     report = client.get("/v2/crm/").get_data(as_text=True)
     assert "Conferência da carga do Pipedrive" in report and "Pré-vendas Mikael" in report and "Mikael Fernandes" in report
+
+
+def test_master_dates_steps_and_badges(app, client):
+    """Admin master muda a data dos registros (para lançar dados antigos) e anota com data passada; as etapas da
+    ficha terminam em ganho ou perdido na mesma casa; admin e admin master são crachás que não tiram a função."""
+    from .test_v2 import make_master
+    from app.v2 import secoes
+
+    sdr_id = add_user(app, "sdr", pd_role="sdr")
+    sdr = login(app, "sdr")
+    sdr.post("/v2/crm/leads/novo", data={"nome": "Joana Lima", "telefone": "(21) 98765-1111", "categoria": "inbound"})
+    lead = _lead(app, "Joana Lima")
+    url = f"/v2/crm/leads/{lead.id}"
+    sdr.post(f"{url}/etapa", data={"etapa": "tentativa"})
+    sdr.post(f"{url}/etapa", data={"etapa": "perdido", "motivo": crm.SDR_LOST[0]})
+    with app.app_context():
+        lost = V2LeadEvent.query.filter_by(lead_id=lead.id, kind="etapa", to_stage="perdido").one()
+        created = V2LeadEvent.query.filter_by(lead_id=lead.id, kind="criado").one()
+
+    page = client.get(url).get_data(as_text=True)
+    steps = page.split('class="v2-steps is-even"')[1].split("</ol>")[0]
+    assert "is-current is-lost is-end" in steps and steps.count("<li") == 5  # Perdido ocupa a casa do ganho
+    assert "Reunião agendada" not in steps and "v2-mark is-lost" in page
+    assert "Alterar data" not in page  # admin comum não muda datas
+
+    # só o admin master
+    client.post(f"{url}/registros/{lost.id}/data", data={"quando": "2025-03-10T09:30"})  # recusado (403)
+    with app.app_context():
+        assert db.session.get(V2LeadEvent, lost.id).at.year != 2025
+    make_master(app)
+    page = client.get(url).get_data(as_text=True)
+    assert "Alterar data" in page and 'name="quando"' in page
+    client.post(f"{url}/registros/{created.id}/data", data={"quando": "2025-03-01T08:00"})
+    client.post(f"{url}/registros/{lost.id}/data", data={"quando": "2025-03-10T09:30"})
+    future = (now_br() + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
+    client.post(f"{url}/registros/{lost.id}/data", data={"quando": future})  # futuro: recusa
+    client.post(f"{url}/nota", data={"texto": "Ligação antiga", "quando": "2025-03-05T14:00"})
+    with app.app_context():
+        fresh = db.session.get(V2Lead, lead.id)
+        assert fresh.created_at == datetime(2025, 3, 1, 8, 0) and fresh.sdr_stage_at == datetime(2025, 3, 10, 9, 30)
+        note = V2LeadEvent.query.filter_by(lead_id=lead.id, kind="nota").one()
+        assert note.at == datetime(2025, 3, 5, 14, 0)
+        assert V2LeadEvent.query.filter_by(lead_id=lead.id, kind="dados").count() == 2  # cada mudança registrada
+
+    # crachá não tira a função: admin master com função de SDR e cargo escrito
+    with app.app_context():
+        admin = User.query.filter_by(username="admin").one()
+        admin_id = admin.id
+    client.post(f"/v2/configuracoes/acessos/{admin_id}", data={"funcao": "sdr", "cargo": "Implantador"})
+    with app.app_context():
+        admin = db.session.get(User, admin_id)
+        assert secoes.function_of(admin) == "sdr" and admin.v2_level == "Implantador"
+        assert admin.v2_badges == ["Admin master"] and secoes.profile_of(admin)[0] == "admin"  # vê tudo
+        assert admin_id in [u.id for u in crm.sdr_choices()] and sdr_id in [u.id for u in crm.sdr_choices()]
+    shell = client.get("/v2/crm/leads").get_data(as_text=True)
+    assert "Implantador" in shell and "v2-badge-mini" in shell and "data-back" in shell

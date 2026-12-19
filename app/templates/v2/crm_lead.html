@@ -1,6 +1,20 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person, meeting_badge, result_form with context %}
 {% block title %}{{ lead.name }}{% endblock %}
+{#- Etapas de um funil, todas do mesmo tamanho. A última é o fim da jornada naquele funil: ganho (verde) ou, se
+    o lead foi perdido, a mesma casa vira Perdido/Perda (vermelho). -#}
+{% macro steps(stages, current, win, lost, win_note, reason) -%}
+<ol class="v2-steps is-even">
+  {% for k, v in stages if k != lost %}
+  {% if loop.last and current == lost %}
+  <li class="is-current is-lost is-end" aria-current="step" title="{{ reason or '' }}">{{ dict(stages)[lost] }}<small>{{ reason or 'fim da jornada' }}</small></li>
+  {% else %}
+  <li class="{{ 'is-current' if current == k }} {{ 'is-win' if k == win }} {{ 'is-end' if loop.last }}" {{ 'aria-current=step' if current == k }}>{{ v }}{% if k == win and win_note %}<small>{{ win_note }}</small>{% endif %}</li>
+  {% endif %}
+  {% endfor %}
+</ol>
+{%- endmacro %}
+
 {% block content %}
 <div class="v2-head v2-lead-head">
   <span class="overline">{{ icon('user', 14) }} Lead #{{ lead.id }} · {{ categories[lead.category] }}{% if lead.origin %} · {{ lead.origin }}{% endif %}</span>
@@ -18,16 +32,12 @@
 <section class="card v2-funnels">
   <div class="v2-steps-row">
     <span class="v2-steps-title">{{ icon('funnel', 14) }} Funil de prospecção</span>
-    <ol class="v2-steps">
-      {% for k, v in sdr_stages %}<li class="{{ 'is-current' if lead.sdr_stage == k }} {{ 'is-win' if k == 'reuniao' }} {{ 'is-lost' if k == 'perdido' }}" {{ 'aria-current=step' if lead.sdr_stage == k }}>{{ v }}{% if k == 'reuniao' %}<small>ganho do SDR</small>{% endif %}</li>{% endfor %}
-    </ol>
+    {{ steps(sdr_stages, lead.sdr_stage, 'reuniao', 'perdido', 'ganho do SDR', lead.lost_reason) }}
   </div>
   <div class="v2-steps-row">
     <span class="v2-steps-title">{{ icon('kanban', 14) }} Funil de vendas</span>
     {% if lead.sales_stage %}
-    <ol class="v2-steps">
-      {% for k, v in sales_stages %}<li class="{{ 'is-current' if lead.sales_stage == k }} {{ 'is-win' if k == 'ganho' }} {{ 'is-lost' if k == 'perda' }}" {{ 'aria-current=step' if lead.sales_stage == k }}>{{ v }}</li>{% endfor %}
-    </ol>
+    {{ steps(sales_stages, lead.sales_stage, 'ganho', 'perda', '', lead.sales_lost_reason) }}
     {% else %}<p class="muted v2-steps-empty">Entra quando a reunião for agendada.</p>{% endif %}
   </div>
   {% if lead.sdr_stage == 'perdido' and lead.lost_reason %}<p class="hint">Perdido na prospecção: {{ lead.lost_reason }}</p>{% endif %}
@@ -110,6 +120,7 @@
       <form method="post" action="{{ url_for('v2.crm_note', lead_id=lead.id) }}" class="v2-note-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input name="texto" maxlength="2000" required placeholder="Escrever uma anotação" aria-label="Anotação">
+        {% if current_user.is_master %}<input type="datetime-local" name="quando" max="{{ now.strftime('%Y-%m-%dT%H:%M') }}" aria-label="Quando (vazio = agora)" title="Quando aconteceu (vazio = agora). Só o admin master lança com data passada." class="v2-when">{% endif %}
         <button class="btn btn-sm" type="submit">{{ icon('plus', 14) }}Anotar</button>
       </form>
       {% endif %}
@@ -123,10 +134,13 @@
           {% if seg.events %}
           <ol class="v2-timeline">
             {% for e in seg.events %}
-            <li class="is-{{ e.kind }} {{ 'is-lost' if e.to_stage in ('perdido', 'perda') or (e.text and 'No-show' in e.text) }}">
+            {% set won = e.kind == 'etapa' and ((e.funnel == 'sdr' and e.to_stage == 'reuniao') or (e.funnel == 'vendas' and e.to_stage == 'ganho')) %}
+            {% set lost = e.kind == 'etapa' and e.to_stage in ('perdido', 'perda') %}
+            <li class="is-{{ e.kind }} {{ 'is-lost' if lost or (e.text and 'No-show' in e.text) }} {{ 'is-won is-mark' if won }} {{ 'is-mark' if lost }}">
               <span class="v2-timeline-dot" aria-hidden="true"></span>
               <div>
                 <p>
+                  {% if won %}<span class="v2-mark is-won">{{ icon('check', 12) }}{{ 'Ganho do SDR' if e.funnel == 'sdr' else 'Contrato ganho' }}</span>{% elif lost %}<span class="v2-mark is-lost">{{ icon('x', 12) }}{{ 'Perdido' if e.funnel == 'sdr' else 'Perda' }}</span>{% endif %}
                   {% if e.kind == 'etapa' %}
                     <b>{{ 'Prospecção' if e.funnel == 'sdr' else 'Vendas' }}:</b>
                     {% set labels = sdr_label if e.funnel == 'sdr' else sales_label %}
@@ -140,6 +154,16 @@
                   {% else %}<b>{{ 'Reunião' if e.kind == 'reuniao' else 'Resultado' }}:</b> {{ e.text }}{% endif %}
                 </p>
                 <small class="muted">{{ e.at.strftime('%d/%m/%Y %H:%M') }} · {{ person(people, e.user_id, 'BestPipe (automático)') }}</small>
+                {% if current_user.is_master %}
+                <details class="v2-edit-date">
+                  <summary title="Alterar a data deste registro (admin master)">{{ icon('calendar', 12) }}Alterar data</summary>
+                  <form method="post" action="{{ url_for('v2.crm_event_date', lead_id=lead.id, event_id=e.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="datetime-local" name="quando" value="{{ e.at.strftime('%Y-%m-%dT%H:%M') }}" max="{{ now.strftime('%Y-%m-%dT%H:%M') }}" required aria-label="Nova data do registro">
+                    <button class="btn btn-sm" type="submit">Salvar</button>
+                  </form>
+                </details>
+                {% endif %}
               </div>
             </li>
             {% endfor %}

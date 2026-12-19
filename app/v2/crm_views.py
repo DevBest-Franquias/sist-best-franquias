@@ -10,7 +10,7 @@ from flask_login import current_user
 from ..goals import today_br
 from ..models import db
 from . import bp, crm, crm_sync, espelho
-from .models import V2Lead, V2Meeting
+from .models import V2Lead, V2LeadEvent, V2Meeting
 
 
 def _lead(lead_id: int) -> V2Lead:
@@ -334,11 +334,33 @@ def crm_owner(lead_id):
 def crm_note(lead_id):
     lead = _act(lead_id, "any")
     try:
-        crm.add_note(lead, request.form.get("texto", ""), current_user.id)
+        when = crm.parse_past(request.form.get("quando")) if current_user.is_master else None
+        crm.add_note(lead, request.form.get("texto", ""), current_user.id, at=when)
     except crm.Refused as refused:
         flash(str(refused), "error")
     else:
         flash("Anotação registrada.", "success")
+    return _back(lead, "#registros")
+
+
+@bp.route("/crm/leads/<int:lead_id>/registros/<int:event_id>/data", methods=["POST"])
+def crm_event_date(lead_id, event_id):
+    """Admin master: muda a data de um acontecimento (para lançar dados antigos no sistema)."""
+    if not current_user.is_master:
+        abort(403)
+    lead = _lead(lead_id)
+    event = db.session.get(V2LeadEvent, event_id)
+    if event is None or event.lead_id != lead.id:
+        abort(404)
+    try:
+        when = crm.parse_past(request.form.get("quando"))
+        if when is None:
+            raise crm.Refused("Escolha a data e a hora.")
+        crm.change_event_date(lead, event, when, current_user.id)
+    except crm.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        flash(f"Data do registro alterada para {when:%d/%m/%Y às %H:%M}.", "success")
     return _back(lead, "#registros")
 
 

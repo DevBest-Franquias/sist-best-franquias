@@ -5,7 +5,7 @@
   <div>
     <span class="overline">Configurações</span>
     <h1>Perfis de acesso</h1>
-    <p class="muted">O que cada pessoa vê na nova versão. Administrador e admin master veem tudo e mudam em <a href="{{ url_for('users.index') }}">Usuários</a>. Quem não tem perfil salvo segue o padrão: ligado a um usuário do Pipedrive entra como SDR ou closer (só as próprias metas e ligações, como no sistema atual); os outros, como usuário.</p>
+    <p class="muted">O que cada pessoa vê na nova versão e o que ela faz no time. Administrador e admin master são crachás: veem tudo (mudam em <a href="{{ url_for('users.index') }}">Usuários</a>), mas continuam com a função e o cargo deles (quem é SDR continua aparecendo como SDR). Quem não tem perfil salvo segue o padrão: ligado a um usuário do Pipedrive entra como SDR ou closer (só as próprias metas e ligações, como no sistema atual); os outros, como usuário.</p>
   </div>
 </div>
 
@@ -26,14 +26,25 @@
       <span class="v2-avatar" aria-hidden="true">{{ (person.display_name or '?')[:1]|upper }}</span>
       <div>
         <strong>{{ person.display_name }}{% if not person.active %} <span class="badge">desativado</span>{% endif %}</strong>
-        <small>{{ person.email or person.username }}</small>
+        <small>{{ row.cargo or profiles[row.function][0] }} · {{ person.email or person.username }}</small>
+        {% if row.badges %}<span class="v2-access-badges">{% for b in row.badges %}<span class="badge badge-success">{{ icon('shield', 12) }}{{ b }}</span>{% endfor %}</span>{% endif %}
       </div>
     </div>
     {% if row.fixed %}
-    <div class="v2-access-top">
-      <span class="badge badge-success">{{ 'Admin master' if person.is_master else 'Administrador' }}</span>
-      <span class="muted">Vê tudo, inclusive as configurações.</span>
-    </div>
+    <form method="post" action="{{ url_for('v2.access_save', user_id=person.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="v2-access-top">
+        <label class="visually-hidden" for="funcao-{{ person.id }}">Função de {{ person.display_name }}</label>
+        <select id="funcao-{{ person.id }}" name="funcao">
+          {% for key in functions %}<option value="{{ key }}" {{ 'selected' if key == row.function }}>Função: {{ profiles[key][0] }}</option>{% endfor %}
+          {% if row.saved %}<option value="padrao">Voltar ao padrão ({{ profiles[row.default][0] }})</option>{% endif %}
+        </select>
+        <label class="visually-hidden" for="cargo-{{ person.id }}">Cargo de {{ person.display_name }}</label>
+        <input id="cargo-{{ person.id }}" name="cargo" value="{{ row.cargo }}" maxlength="80" placeholder="Cargo (ex.: Implantador)" class="v2-cargo">
+        <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button>
+      </div>
+      <p class="muted" style="margin: 0">Com o crachá, vê tudo, inclusive as configurações. A função decide onde aparece no time (ex.: na lista de SDRs para direcionar leads).</p>
+    </form>
     {% else %}
     <form method="post" action="{{ url_for('v2.access_save', user_id=person.id) }}" data-access-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -45,6 +56,8 @@
           {% endfor %}
           {% if row.saved %}<option value="padrao">Voltar ao padrão ({{ profiles[row.default][0] }})</option>{% endif %}
         </select>
+        <label class="visually-hidden" for="cargo-{{ person.id }}">Cargo de {{ person.display_name }}</label>
+        <input id="cargo-{{ person.id }}" name="cargo" value="{{ row.cargo }}" maxlength="80" placeholder="Cargo (ex.: Gestor comercial)" class="v2-cargo">
         <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button>
         {% if not row.saved %}<span class="muted">padrão</span>{% endif %}
       </div>

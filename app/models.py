@@ -92,12 +92,17 @@ class User(UserMixin, db.Model):
 
     @property
     def v2_level(self) -> str:
-        """Nome do perfil de acesso na nova versão (aparece embaixo do nome, no menu)."""
-        if self.is_master:
-            return "Admin master"
+        """O que a pessoa faz, embaixo do nome no menu da nova versão: o cargo escrito ou a função (SDR, closer,
+        gestor, usuário). Admin e admin master são crachás (v2_badges), não trocam a função."""
         from .v2 import secoes
 
-        return secoes.PROFILES[secoes.profile_of(self)[0]][0]
+        return secoes.cargo_of(self) or secoes.PROFILES[secoes.function_of(self)][0]
+
+    @property
+    def v2_badges(self) -> list[str]:
+        from .v2 import secoes
+
+        return secoes.badges(self)
 
     def get_id(self) -> str:
         # Inclui um pedaço do hash da senha: trocar a senha encerra as sessões abertas

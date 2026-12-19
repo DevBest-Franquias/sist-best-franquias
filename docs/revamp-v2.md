@@ -106,6 +106,9 @@ dela (desde a 2.0.0-alfa.5); cada seção recolhe e abre. O admin master muda se
   Na 2.0.0-alfa.11 a carga conta o funil de pré-vendas de cada SDR (`crm_sync.presales_pipelines`), liga o dono
   no Pipedrive ao login também por e-mail ou nome (`owner_logins`) e roda de novo (migração 7). Conferência no
   Painel do CRM (`load_report`).
+  Na 2.0.0-alfa.12 admin e admin master viraram crachás: o acesso continua total (`secoes.profile_of`), mas a função
+  no time (`secoes.function_of`, salva em `v2_user_access`) e o cargo escrito (`secoes.cargo_of`, em `v2_document`)
+  ficam com a pessoa. O admin master muda a data dos registros do lead (`crm.change_event_date`).
 - **Dados do Pipedrive**: o que ainda chega do Pipedrive, para conferência enquanto ele estiver ativo. O funil
   (antes "Pipeline") é a Lei da Substituição com esses dados.
 - **Andamento da 2.0** (Configurações): porcentagem pronta (também no topo das telas), backlog e log de versões.
@@ -126,6 +129,7 @@ Onde a tela ainda não existe, ela mostra o que vai entrar e o que falta (templa
 | V0 · Funis do Pipedrive | 19/12/2026 | 2.0.0-alfa.9 | Etapas de pré-vendas e de novas franquias trazidas uma vez; barra de direcionados nas bases; tabela por base; filtros automáticos ✅ |
 | V0 · Sincronia por lead | 19/12/2026 | 2.0.0-alfa.10 | Indicador "sincronizado com o Pipedrive" no topo; Sincronizar agora na ficha do lead ✅ |
 | V0 · Funil de cada SDR | 19/12/2026 | 2.0.0-alfa.11 | Carga com o funil de pré-vendas de cada SDR; conferência da carga; sem barras de rolagem ✅ |
+| V0 · Crachás e datas | 19/12/2026 | 2.0.0-alfa.12 | Admin master muda datas dos registros; seta de voltar; fim da jornada ganho/perdido; admin como crachá, com função e cargo ✅ |
 | 1 · Sistemas acoplados | ~08/01 | 2.0.0-alfa.3 / .4 | Comissões e Guia de copy dentro da 2.x (assim que chegarem os arquivos); COF e Gestão de base com as primeiras telas |
 | 2 · BestPipe de verdade | ~15/01 | 2.0.0-beta.1 | Leads, eventos e atividades no banco (tabelas `v2_`), permissões no servidor, fluxo T1 → T2 → WhatsApp → 2 dias → perdido, contador de capacidade diária (500 leads/SDR/semana, ~200 ligações/dia) |
 | 3 · Abrir para o time | 31/01 | 2.0.0 | Perfis novos (Lead, SDR, Closer, Implantador, Consultor), acesso temporário dado pelo master, teste com o time; sistema atual continua acessível em paralelo |
