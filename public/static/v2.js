@@ -2,23 +2,84 @@
 (function () {
   var root = document.documentElement;
 
-  var toggle = document.querySelector("[data-side-toggle]");
-  if (toggle) {
-    var label = function () {
-      var mini = root.dataset.side === "mini";
-      var text = mini ? "Abrir o menu" : "Recolher o menu";
-      toggle.setAttribute("aria-label", text);
-      toggle.title = text;
-      toggle.setAttribute("aria-expanded", mini ? "false" : "true");
-    };
-    label();
-    toggle.addEventListener("click", function () {
-      var mini = root.dataset.side !== "mini";
-      if (mini) root.dataset.side = "mini"; else delete root.dataset.side;
-      try { localStorage.setItem("v2-side", mini ? "mini" : "open"); } catch (e) {}
-      label();
-      sections(); // recolhido mostra todos os ícones; aberto volta às seções que a pessoa tinha fechado
+  // largura do menu: arrasta a borda. Limite: entre 208px e 22% da tela (nunca menos que 256 nem mais que 360);
+  // soltar bem estreito deixa só os ícones, e arrastar de volta abre. Duplo clique volta ao tamanho padrão.
+  var handle = document.querySelector("[data-side-resize]");
+  var DEFAULT_W = 256, MIN_W = 208, MINI_W = 76, SNAP = 150;
+  var maxW = function () { return Math.round(Math.max(DEFAULT_W, Math.min(window.innerWidth * 0.22, 360))); };
+  var currentW = function () {
+    var v = parseInt(getComputedStyle(root).getPropertyValue("--v2-side-saved"), 10);
+    return Math.min(v || DEFAULT_W, maxW());
+  };
+  var setMini = function (mini) {
+    if (mini === (root.dataset.side === "mini")) return;
+    if (mini) root.dataset.side = "mini"; else delete root.dataset.side;
+    try { localStorage.setItem("v2-side", mini ? "mini" : "open"); } catch (e) {}
+    sections(); // só ícones mostra todos; aberto volta às seções que a pessoa tinha fechado
+  };
+  var setWidth = function (w, save) {
+    w = Math.round(Math.min(Math.max(w, MIN_W), maxW()));
+    root.style.setProperty("--v2-side-saved", w + "px");
+    if (save) { try { localStorage.setItem("v2-side-w", String(w)); } catch (e) {} }
+    return w;
+  };
+  var describe = function () {
+    if (!handle) return;
+    var mini = root.dataset.side === "mini";
+    handle.setAttribute("aria-valuemin", String(MINI_W));
+    handle.setAttribute("aria-valuemax", String(maxW()));
+    handle.setAttribute("aria-valuenow", String(mini ? MINI_W : currentW()));
+    handle.setAttribute("aria-valuetext", mini ? "Só ícones" : currentW() + " pixels");
+  };
+  if (handle) {
+    var startX = 0, startW = 0, dragging = false;
+    handle.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) return;
+      dragging = true;
+      startX = e.clientX;
+      startW = root.dataset.side === "mini" ? MINI_W : currentW();
+      root.classList.add("is-resizing");
+      handle.setPointerCapture(e.pointerId);
+      e.preventDefault();
     });
+    handle.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      var w = startW + e.clientX - startX;
+      if (w < SNAP) { setMini(true); } else { setMini(false); setWidth(w, false); }
+      describe();
+    });
+    var stop = function () {
+      if (!dragging) return;
+      dragging = false;
+      root.classList.remove("is-resizing");
+      if (root.dataset.side !== "mini") setWidth(currentW(), true);
+      describe();
+    };
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+    handle.addEventListener("dblclick", function () {
+      setMini(false);
+      setWidth(DEFAULT_W, true);
+      describe();
+    });
+    handle.addEventListener("keydown", function (e) {
+      var mini = root.dataset.side === "mini";
+      if (e.key === "ArrowLeft") {
+        if (!mini && currentW() <= MIN_W) setMini(true); else if (!mini) setWidth(currentW() - 16, true);
+      } else if (e.key === "ArrowRight") {
+        if (mini) setMini(false); else setWidth(currentW() + 16, true);
+      } else if (e.key === "Enter" || e.key === " ") {
+        setMini(!mini);
+      } else { return; }
+      e.preventDefault();
+      describe();
+    });
+    window.addEventListener("resize", function () {
+      if (root.dataset.side !== "mini" && currentW() > maxW()) setWidth(maxW(), false);
+      describe();
+    });
+    setWidth(currentW(), false); // largura salva numa tela maior respeita o limite desta
+    describe();
   }
 
   // seções do menu que recolhem e abrem (a escolha fica salva no navegador)

@@ -92,12 +92,19 @@ def _bases_no_crm(conn) -> None:
     conn.execute(text("DELETE FROM v2_document WHERE space = 'menu'"))
 
 
+def _leads_sao_bases(conn) -> None:
+    """2.0.0-alfa.8: Leads e Bases viram uma área só (as bases são os leads agrupados) e Lead novo só cai para o
+    SDR direcionado pelo time (nenhuma tabela muda). O menu volta ao padrão novo, sem o botão Bases."""
+    conn.execute(text("DELETE FROM v2_document WHERE space = 'menu'"))
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
     (3, "2.0.0-alfa.4 · perfil inicial de cada pessoa do time (SDR, closer, gestor, usuário)", _team_profiles),
     (4, "2.0.0-alfa.6 · CRM próprio (leads, funis, reuniões) e menu novo", _crm),
     (5, "2.0.0-alfa.7 · bases da prospecção ativa dentro do CRM, alimentado pelo Pipedrive", _bases_no_crm),
+    (6, "2.0.0-alfa.8 · Leads e Bases numa área só; Lead novo só para o SDR direcionado", _leads_sao_bases),
 ]
 
 

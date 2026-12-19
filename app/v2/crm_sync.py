@@ -315,7 +315,7 @@ def _refresh(now: datetime, persons: _Persons, result: Result) -> None:
             events.append({"lead_id": lead.id, "at": now, "kind": "etapa", "funnel": "sdr", "from_stage": stage,
                            "to_stage": to, "text": f"Automático: {text}"})
 
-        if lead.sdr_id is None:
+        if lead.sdr_id is None and (to or stage) != "novo":  # Lead novo só cai para o SDR direcionado pelo time
             owner = (reached.get(deal.id, (None, None))[1] if deal and deal.id in reached else None) \
                 or (deal.owner_id if deal else None)
             if owner not in users:

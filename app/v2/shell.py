@@ -106,6 +106,9 @@ def _enter_shell():
             abort(404)
         flash("Seu perfil de acesso não inclui essa tela.", "info")
         return redirect(target)
+    if request.endpoint == "v2_main.dashboard" and request.method == "GET" and secoes.can("crm"):
+        # 2.0.0-alfa.8: as bases são os leads, agrupados; a lista de bases mora em CRM → Leads
+        return redirect(url_for("v2.crm_leads", **request.args))
     return None
 
 

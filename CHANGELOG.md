@@ -9,6 +9,19 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.8] — 19/12/2026 · Leads e bases numa área só; Lead novo só para quem foi direcionado
+- **Leads e Bases são a mesma coisa**: as bases são os leads, agrupados. Em CRM → Leads, *Por base* (o padrão) mostra
+  cada base com os leads dela (sem SDR, novos com SDR, em contato, reunião, perdidos e de quem são), o quanto foi
+  trabalhada e os botões da base; *Tabela* mostra os mesmos leads em lista, com os filtros. Nova base, importar,
+  Subir atividade e Envios ficam ali; o botão Bases saiu do menu e o endereço antigo leva para Leads.
+- **Lead novo só cai para o SDR direcionado**: o funil de prospecção mostra só os leads que o time direcionou.
+  Direcionar: na base, quantos leads cada SDR recebe (um para cada por vez, na ordem da pirâmide da base, como era
+  no sistema atual), ou marcando os leads na tabela e escolhendo o SDR (também dá para tirar o SDR de quem ainda
+  está em Lead novo). Fica no registro de cada lead. Lead sem SDR aparece como "Sem SDR" e tem filtro próprio.
+- Menu lateral: sem barra de rolagem aparente (continua rolando) e sem o botão de recolher. A largura se ajusta
+  arrastando a borda (de 208 px até 22% da tela, no máximo 360 px); arrastado bem estreito, fica só com os ícones, e
+  arrastar de volta abre. Duplo clique na borda volta ao tamanho padrão; pelo teclado, setas na borda.
+
 ## [2.0.0-alfa.7] — 18/12/2026 · Bases da prospecção ativa dentro do CRM
 - As bases da prospecção ativa entraram no CRM: todo contato das bases é um lead (um por telefone; o mesmo número
   em duas bases é um lead só), e quem tem negócio no Pipedrive e não está em base nenhuma também entra (origem

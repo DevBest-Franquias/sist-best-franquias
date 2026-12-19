@@ -74,7 +74,7 @@ BLUEPRINT_SECTION = {"v2_fila": "fila", "v2_calls": "ligacoes", "v2_goals": "met
                      "v2_users": "usuarios", "v2_integration_admin": "integracao", "v2_alerts": "alertas"}
 ENVIOS_ENDPOINTS = {"activity_uploads", "upload_activity", "activity_upload_delete", "template_download"}
 # Telas do CRM próprio -> seção
-CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_sync_now": "crm", "crm_sdr": "funil_sdr",
+CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_sync_now": "crm", "crm_direct_base": "crm", "crm_direct_leads": "crm", "crm_sdr": "funil_sdr",
                  "crm_vendas": "funil_vendas", "crm_reunioes": "reunioes"}
 # Endpoints que qualquer pessoa logada usa, de qualquer seção (sino de notificações)
 OPEN_ENDPOINTS = {"v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy"}

@@ -274,6 +274,52 @@ def test_crm_visibility_by_owner(app, client):
     assert ">Funil de prospecção<" in nav and ">Reuniões<" in nav and ">Funil de vendas<" not in nav
 
 
+def test_leads_by_base_and_directing(app, client):
+    """As bases são os leads agrupados; só cai no funil de prospecção do SDR o lead direcionado para ele, por base
+    (quantos para cada, um para cada por vez) ou marcando na tabela."""
+    ana = add_user(app, "ana", pd_role="sdr")
+    bia = add_user(app, "bia", pd_role="sdr")
+    with app.app_context():
+        base = Base(name="Varejo")
+        db.session.add(base)
+        db.session.flush()
+        for i in range(8):
+            db.session.add(Contact(base_id=base.id, full_name=f"Lead {chr(65 + i)}", first_name="Lead",
+                                   phone=f"1198765430{i}"))
+        db.session.commit()
+        base_id = base.id
+
+    page = client.get("/v2/crm/leads").get_data(as_text=True)  # por base é o padrão
+    assert "Por base" in page and "Varejo" in page and "Direcionar para SDRs" in page
+    assert "8 leads novos sem SDR" in page
+    board = client.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    assert "Lead A" not in board  # sem SDR, não cai no funil
+
+    client.post(f"/v2/crm/bases/{base_id}/direcionar", data={f"qtd_{ana}": "3", f"qtd_{bia}": "2"})
+    with app.app_context():
+        counts = dict(db.session.query(V2Lead.sdr_id, db.func.count(V2Lead.id)).group_by(V2Lead.sdr_id).all())
+        assert counts == {ana: 3, bia: 2, None: 3}
+        assert V2LeadEvent.query.filter_by(kind="responsavel").count() == 5
+        free = [l.id for l in V2Lead.query.filter(V2Lead.sdr_id.is_(None)).order_by(V2Lead.id)]
+    sdr_board = login(app, "ana").get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    assert sdr_board.count('class="v2-deal"') == 3
+
+    table = client.get("/v2/crm/leads?ver=tabela&pessoa=-1").get_data(as_text=True)
+    assert "3 lead(s)" in table and 'name="lead"' in table and "Sem SDR" in table
+    client.post("/v2/crm/leads/direcionar", data={"lead": free[:2], "sdr": bia})
+    with app.app_context():
+        assert V2Lead.query.filter_by(sdr_id=bia).count() == 4
+    # tirar o SDR só de quem está em Lead novo
+    client.post("/v2/crm/leads/direcionar", data={"lead": free[:1], "sdr": "0"})
+    with app.app_context():
+        assert V2Lead.query.filter(V2Lead.sdr_id.is_(None)).count() == 2
+    # o SDR não direciona
+    assert login(app, "ana").post(f"/v2/crm/bases/{base_id}/direcionar",
+                                  data={f"qtd_{ana}": "1"}).status_code in (302, 403, 404)
+    with app.app_context():
+        assert V2Lead.query.filter_by(sdr_id=ana).count() == 3
+
+
 def test_crm_tables_are_v2_only(app):
     """O CRM grava só em tabelas v2_ e tem migração numerada."""
     from app.v2.migrations import MIGRATIONS
@@ -282,3 +328,4 @@ def test_crm_tables_are_v2_only(app):
                                              V2Meeting.__tablename__))
     assert any(number == 4 and "CRM" in name for number, name, _fn in MIGRATIONS)
     assert any(number == 5 and "CRM" in name for number, name, _fn in MIGRATIONS)
+    assert any(number == 6 and "Leads" in name for number, name, _fn in MIGRATIONS)

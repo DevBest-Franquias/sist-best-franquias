@@ -206,7 +206,9 @@ dados atuais nem nos que chegam do Pipedrive**. Plano completo: [`docs/revamp-v2
   com negócio no Pipedrive, atualizados pelo `app/v2/crm_sync.py`; ou cadastrados à mão), funil de prospecção
   (o ganho do SDR é a reunião agendada), funil de vendas do closer e reuniões com comparecimento e no-show, com o
   registro de cada movimento do lead (`app/v2/crm.py`).
-- **Telas do sistema atual na 2.x:** o *CRM* tem Bases (com Envios), Fila e Ligações; *Dados do
+- **Telas do sistema atual na 2.x:** o *CRM* tem Fila e Ligações, e Bases (com Envios) mora em *Leads*, que mostra os
+  leads por base ou em tabela (a lista de bases do sistema atual leva para lá); só cai no funil de prospecção o
+  lead direcionado para um SDR; *Dados do
   Pipedrive* tem Metas, o funil e o resumo do mês; *Configurações* tem Usuários, Integração e Alertas. É o mesmo código, registrado de novo em `/v2/...` (`app/v2/shell.py`), com
   a moldura nova (menu lateral recolhível, seções na horizontal no topo, largura toda da tela).
 - **Admin master:** o nível mais alto. O primeiro se ativa em *Usuários → Admin master · nova versão →

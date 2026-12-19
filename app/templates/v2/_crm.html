@@ -30,3 +30,22 @@
   <button class="btn btn-primary btn-sm" type="submit">Registrar</button>
 </form>
 {%- endmacro %}
+
+{% macro leads_views(active) -%}
+<nav class="tabs v2-views" aria-label="Como ver os leads">
+  <a class="tab {{ 'is-active' if active == 'bases' }}" href="{{ url_for('v2.crm_leads') }}" {{ 'aria-current=page' if active == 'bases' }}>{{ icon('layers', 15) }}Por base</a>
+  <a class="tab {{ 'is-active' if active == 'tabela' }}" href="{{ url_for('v2.crm_leads', ver='tabela') }}" {{ 'aria-current=page' if active == 'tabela' }}>{{ icon('list-checks', 15) }}Tabela</a>
+</nav>
+{%- endmacro %}
+
+{% macro leads_actions(team, sync, sync_text) -%}
+<div class="v2-leads-actions">
+  <p class="muted v2-sync-line">{{ icon('refresh', 14) }} Bases e Pipedrive {% if sync.at %}atualizados em {{ sync.at[8:10] }}/{{ sync.at[5:7] }} às {{ sync.at[11:16] }}{% if sync_text %} ({{ sync_text }}){% endif %}{% else %}ainda não atualizados{% endif %}. Atualiza sozinho a cada 10 minutos.</p>
+  <div class="v2-leads-buttons">
+    {% if team %}<form method="post" action="{{ url_for('v2.crm_sync_now') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm" type="submit">{{ icon('refresh', 14) }}Atualizar com o Pipedrive</button></form>{% endif %}
+    {% if crm_can('envios') %}<a class="btn btn-sm" href="{{ url_for('main.activity_uploads') }}">{{ icon('history', 14) }}Envios</a>{% endif %}
+    {% if crm_can('bases') %}<a class="btn btn-sm" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 14) }}Subir atividade</a>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('main.new_base') }}">{{ icon('plus', 14) }}Nova base ou importar</a>{% endif %}
+  </div>
+</div>
+{%- endmacro %}

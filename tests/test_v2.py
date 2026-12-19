@@ -96,8 +96,8 @@ def test_v0_profiles_limit_sections(app, client, user_client):
 def test_legacy_screens_inside_new_version(app, client):
     """As telas do sistema atual abertas em /v2 usam a moldura nova, e links e redirecionamentos ficam em /v2."""
     seed_mirror(app)
-    for path, text in [("/v2/comercial/fila", "Fila"), ("/v2/comercial/bases/", "Base Varejo"),
-                       ("/v2/comercial/ligacoes", "Ligações"), ("/v2/comercial/ligacoes/whatsapp", "WhatsApp"),
+    for path, text in [("/v2/comercial/fila", "Fila"), ("/v2/crm/leads", "Base Varejo"),
+                       ("/v2/comercial/bases/bases/nova", "base"), ("/v2/comercial/ligacoes", "Ligações"), ("/v2/comercial/ligacoes/whatsapp", "WhatsApp"),
                        ("/v2/comercial/metas", "Metas"), ("/v2/comercial/pipeline", "Funil"),
                        ("/v2/comercial/bases/atividades", "Envios"), ("/v2/configuracoes/usuarios", "Usuários"),
                        ("/v2/configuracoes/integracao", "Pipedrive"), ("/v2/configuracoes/alertas", "Alertas"),
@@ -623,7 +623,7 @@ def test_legacy_untouched_by_v2(app, client):
     with app.app_context():
         mirrored = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
                     for t in db.metadata.sorted_tables if t.name.startswith(("pipedrive_", "deal_"))}
-    for path in ["/v2/comercial/fila", "/v2/comercial/bases/", "/v2/comercial/ligacoes",
+    for path in ["/v2/comercial/fila", "/v2/crm/leads", "/v2/comercial/ligacoes",
                  "/v2/comercial/ligacoes/whatsapp", "/v2/comercial/ligacoes/por-dia", "/v2/comercial/metas",
                  "/v2/comercial/pipeline", "/v2/comercial/bases/atividades", "/v2/configuracoes/usuarios",
                  "/v2/configuracoes/integracao", "/v2/configuracoes/alertas"]:
@@ -703,14 +703,18 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert ">Dados do Pipedrive<" in nav and ">Leads<" in nav and ">Reuniões<" in nav
     assert ">Envios<" not in nav and ">Pipeline<" not in nav and ">BestPipe<" not in nav
     crm_sec = nav.split('data-sec="crm"')[1].split("</details>")[0]
-    assert ">Bases<" in crm_sec and ">Fila<" in crm_sec and ">Ligações<" in crm_sec
+    assert ">Leads<" in crm_sec and ">Fila<" in crm_sec and ">Ligações<" in crm_sec
+    assert ">Bases<" not in nav  # as bases são os leads agrupados (2.0.0-alfa.8)
     pipedrive = nav.split('data-sec="pipedrive"')[1].split("</details>")[0]
     assert ">Metas de reuniões<" in pipedrive and ">Quadro de negócios<" in pipedrive and ">Fila<" not in pipedrive
     assert "Subir atividade" not in page.split('class="v2-top"')[1].split("</header>")[0]
-    assert 'data-side-toggle' in page and "v2-brand" in page
-    # Envios abre por Bases (botão na tela), com o botão Bases do menu aceso
-    bases = client.get("/v2/comercial/bases/").get_data(as_text=True)
-    assert "/v2/comercial/bases/envios" in bases or "Envios" in bases.split('class="hero"')[1][:3000]
+    assert 'data-side-resize' in page and 'data-side-toggle' not in page and "v2-brand" in page
+    # Bases mora em Leads (por base), com Envios, Subir atividade e Nova base; o endereço antigo leva para lá
+    assert client.get("/v2/comercial/bases/").headers["Location"].endswith("/v2/crm/leads")
+    bases = client.get("/v2/crm/leads").get_data(as_text=True)
+    assert "/v2/comercial/bases/atividades" in bases and "Nova base ou importar" in bases
+    envios = client.get("/v2/comercial/bases/atividades").get_data(as_text=True).split('class="v2-nav"')[1]
+    assert 'is-active" href="/v2/crm/leads"' in envios.split("</nav>")[0]
     # administrador comum vê o menu, mas não muda
     assert "Só o admin master muda o menu" in client.get("/v2/configuracoes/menu").get_data(as_text=True)
     assert client.post("/v2/configuracoes/menu", data={"secao": ["comercial"]}).status_code in (302, 403)

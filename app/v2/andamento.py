@@ -42,6 +42,7 @@ DEFAULT = [
     ("CRM próprio: atividades, cadências e metas do lead", PHASES[2], "fazer"),
     ("Desenho final dos funis com o time", PHASES[2], "andamento"),
     ("Bases da prospecção ativa dentro do CRM, alimentado pelo Pipedrive", PHASES[2], "feito"),
+    ("Leads e bases numa área só; Lead novo só para o SDR direcionado", PHASES[2], "feito"),
 ]
 
 

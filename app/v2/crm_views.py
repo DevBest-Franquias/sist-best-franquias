@@ -68,7 +68,11 @@ def crm_painel():
 
 @bp.route("/crm/leads")
 def crm_leads():
+    """As bases são os leads: a mesma lista, agrupada por base (padrão) ou em tabela."""
     _fresh()
+    filters = ("base", "busca", "etapa", "pessoa", "pipedrive", "pagina")
+    if request.args.get("ver") != "tabela" and not any(request.args.get(k) for k in filters):
+        return _leads_by_base()
     page = max(request.args.get("pagina", type=int) or 1, 1)
     stage = request.args.get("etapa", "")
     search = request.args.get("busca", "")
@@ -95,6 +99,66 @@ def crm_lead_new():
         return redirect(request.referrer or url_for("v2.crm_leads"))
     flash(f"Lead {lead.name} criado em Lead novo.", "success")
     return _back(lead)
+
+
+def _leads_by_base():
+    from ..metrics import base_summaries
+
+    summaries = sorted(base_summaries(), key=lambda s: not s.base.is_focus)  # foco do gestor primeiro
+    groups = crm.leads_by_base()
+    return render_template("v2/crm_bases.html", summaries=summaries, groups=groups, empty=crm.BaseLeads(),
+                           no_base=groups.get(None), sdrs=crm.sdr_choices(), max_direct=crm.MAX_DIRECT,
+                           sync=crm_sync.last_run(), sync_text=crm_sync.describe(crm_sync.last_run().get("result")),
+                           undirected_total=sum(g.undirected for g in groups.values()), **_common())
+
+
+def _given_text(given: dict) -> str:
+    names = crm.people()
+    return ", ".join(f"{names[uid].display_name if uid in names else 'não direcionado'}: {n}"
+                     for uid, n in given.items())
+
+
+@bp.route("/crm/bases/<int:base_id>/direcionar", methods=["POST"])
+def crm_direct_base(base_id):
+    """Reparte os leads não direcionados da base entre os SDRs (quantos para cada)."""
+    if not crm.is_team():
+        abort(403)
+    quotas = {}
+    for key, raw in request.form.items():
+        if key.startswith("qtd_") and key[4:].isdigit():
+            try:
+                quotas[int(key[4:])] = max(int(raw or 0), 0)
+            except ValueError:
+                continue
+    try:
+        given = crm.direct_base(base_id, quotas, current_user.id)
+    except crm.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        total = sum(given.values())
+        asked = sum(quotas.values())
+        rest = f" A base só tinha {total} para direcionar." if total < asked else ""
+        flash(f"{total} lead(s) direcionado(s) ({_given_text(given)}). Já estão no funil de prospecção, em Lead novo."
+              f"{rest}", "success")
+    return redirect(url_for("v2.crm_leads") + f"#base-{base_id}")
+
+
+@bp.route("/crm/leads/direcionar", methods=["POST"])
+def crm_direct_leads():
+    """Direciona os leads marcados na tabela para um SDR (ou tira o SDR dos que estão em Lead novo)."""
+    if not crm.is_team():
+        abort(403)
+    try:
+        given, skipped = crm.direct_leads(request.form.getlist("lead"), request.form.get("sdr"), current_user.id)
+    except crm.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        total = sum(given.values())
+        text = f"{total} lead(s) atualizado(s)" + (f" ({_given_text(given)})" if total else "") + "."
+        if skipped:
+            text += f" {skipped} ficaram com o SDR: só lead em Lead novo volta para não direcionado."
+        flash(text, "success" if total else "info")
+    return redirect(request.referrer or url_for("v2.crm_leads", ver="tabela"))
 
 
 @bp.route("/crm/atualizar", methods=["POST"])

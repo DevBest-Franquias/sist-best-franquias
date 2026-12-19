@@ -187,6 +187,36 @@ def _user_id(value) -> int | None:
     return user.id if user is not None and user.active else None
 
 
+@dataclass
+class BaseLeads:
+    """Os leads de uma base no CRM: quantos, em que etapa e com quem."""
+    total: int = 0
+    undirected: int = 0  # Lead novo sem SDR
+    stages: dict = field(default_factory=dict)  # etapa do funil de prospecção → quantos
+    by_sdr: dict = field(default_factory=dict)  # User.id → quantos (direcionados)
+
+    @property
+    def in_progress(self) -> int:
+        return sum(self.stages.get(k, 0) for k in ("tentativa", "retorno", "reagendar"))
+
+
+def leads_by_base() -> dict[int | None, BaseLeads]:
+    """Leads agrupados pela base de onde vieram (None: sem base, do Pipedrive ou cadastrados à mão)."""
+    result: dict[int | None, BaseLeads] = {}
+    rows = db.session.query(V2Lead.base_id, V2Lead.sdr_stage, V2Lead.sdr_id, func.count(V2Lead.id)) \
+        .group_by(V2Lead.base_id, V2Lead.sdr_stage, V2Lead.sdr_id).all()
+    for base_id, stage, sdr_id, n in rows:
+        item = result.setdefault(base_id, BaseLeads())
+        item.total += n
+        item.stages[stage] = item.stages.get(stage, 0) + n
+        if sdr_id is None:
+            if stage == "novo":
+                item.undirected += n
+        else:
+            item.by_sdr[sdr_id] = item.by_sdr.get(sdr_id, 0) + n
+    return result
+
+
 def base_choices() -> list[Base]:
     """Bases do sistema, para filtrar os leads pela base de onde vieram."""
     return Base.query.order_by(Base.name).all()
@@ -244,6 +274,107 @@ def set_owner(lead: V2Lead, role: str, value, user_id: int) -> bool:
     lead.updated_at = now_br()
     db.session.commit()
     return True
+
+
+# ------------------------------------------------------------------ direcionar leads para os SDRs
+# Só cai no funil de prospecção do SDR o lead que o time direciona para ele (por base, em quantidade, ou escolhendo
+# na tabela). Lead sem SDR fica em Leads, como "não direcionado".
+
+MAX_DIRECT = 5000  # leads direcionados de uma vez
+
+
+def _direct(leads: list[V2Lead], owner_of: dict[int, int | None], user_id: int, why: str) -> dict[int | None, int]:
+    names = people()
+    now = now_br()
+    given: dict[int | None, int] = {}
+    for lead in leads:
+        new_id = owner_of[lead.id]
+        if lead.sdr_id == new_id:
+            continue
+        old = names.get(lead.sdr_id)
+        new = names.get(new_id)
+        _log(lead, "responsavel", text=f"SDR: {old.display_name if old else '—'} → "
+                                       f"{new.display_name if new else 'não direcionado'} ({why})",
+             user_id=user_id, at=now)
+        lead.sdr_id, lead.updated_at = new_id, now
+        given[new_id] = given.get(new_id, 0) + 1
+    db.session.commit()
+    return given
+
+
+def undirected(base_id: int | None = None):
+    """Leads em Lead novo sem SDR (os que ainda não caíram para ninguém)."""
+    query = V2Lead.query.filter(V2Lead.sdr_stage == "novo", V2Lead.sdr_id.is_(None))
+    return query.filter(V2Lead.base_id == base_id) if base_id else query
+
+
+def direct_base(base_id: int, quotas: dict[int, int], user_id: int) -> dict[int | None, int]:
+    """Reparte os leads não direcionados da base entre os SDRs (quantos para cada), um para cada por vez, na ordem
+    da pirâmide da base (A, B, C; dentro dela, quem teve menos tentativas): todos recebem leads da mesma qualidade."""
+    base = db.session.get(Base, base_id)
+    if base is None:
+        raise Refused("Base não encontrada.")
+    users = {u.id for u in sdr_choices()}
+    left = {uid: n for uid, n in quotas.items() if uid in users and n > 0}
+    if not left:
+        raise Refused("Diga quantos leads cada SDR recebe.")
+    if sum(left.values()) > MAX_DIRECT:
+        raise Refused(f"No máximo {MAX_DIRECT} leads de uma vez.")
+    leads = undirected(base.id).order_by(V2Lead.id).all()
+    if not leads:
+        raise Refused("Essa base não tem leads para direcionar: todos já são de algum SDR ou já foram trabalhados.")
+    leads.sort(key=_pyramid_key(base))
+    owners, owner_of, chosen, turn = list(left), {}, [], 0
+    for lead in leads:
+        if not owners:
+            break
+        owner = owners[turn % len(owners)]
+        owner_of[lead.id] = owner
+        chosen.append(lead)
+        left[owner] -= 1
+        if left[owner] == 0:
+            owners.remove(owner)
+        else:
+            turn += 1
+    return _direct(chosen, owner_of, user_id, f"base {base.name}")
+
+
+def _pyramid_key(base: Base):
+    """Ordem da pirâmide da base (a mesma do sistema atual); sem ela, a ordem de chegada."""
+    try:
+        from ..priority import contact_signals, contact_tiers
+
+        signals = contact_signals(base.id)
+        tiers = contact_tiers(base, signals)
+    except Exception:  # noqa: BLE001 - sem pirâmide, reparte na ordem de chegada
+        return lambda lead: (0, 0, lead.id)
+    order = {"A": 0, "B": 1, "C": 2}
+
+    def key(lead):
+        tier = tiers.get(lead.contact_id)
+        attempts = signals[lead.contact_id].attempts if lead.contact_id in signals else 0
+        return (order.get(tier.key, 3) if tier else 3, attempts, lead.id)
+    return key
+
+
+def direct_leads(ids, sdr_value, user_id: int) -> tuple[dict[int | None, int], int]:
+    """Direciona os leads escolhidos na tabela para um SDR (ou tira o SDR de quem ainda está em Lead novo).
+    Devolve (quantos por SDR, quantos ficaram de fora)."""
+    try:
+        ids = sorted({int(i) for i in ids})[:MAX_DIRECT]
+    except (TypeError, ValueError):
+        ids = []
+    if not ids:
+        raise Refused("Marque os leads na tabela.")
+    new_id = None
+    if sdr_value not in (None, "", "0"):
+        new_id = _user_id(sdr_value)
+        if new_id is None:
+            raise Refused("Escolha o SDR.")
+    leads = V2Lead.query.filter(V2Lead.id.in_(ids)).all()
+    allowed = [l for l in leads if new_id is not None or l.sdr_stage == "novo"]
+    given = _direct(allowed, {l.id: new_id for l in allowed}, user_id, "escolhido na tabela")
+    return given, len(leads) - len(allowed)
 
 
 def add_note(lead: V2Lead, text: str, user_id: int) -> None:
@@ -458,6 +589,8 @@ def board(funnel: str, owner_id: int | None = None, search: str = "") -> list[Co
     attr = V2Lead.sdr_stage if funnel == "sdr" else V2Lead.sales_stage
     owner_col = V2Lead.sdr_id if funnel == "sdr" else V2Lead.closer_id
     query = visible().filter(attr.isnot(None))
+    if funnel == "sdr":
+        query = query.filter(V2Lead.sdr_id.isnot(None))  # só o que foi direcionado para algum SDR
     if owner_id:
         query = query.filter(owner_col == owner_id)
     query = search_filter(query, search)
@@ -490,7 +623,9 @@ def leads_page(stage: str = "", owner_id: int | None = None, search: str = "", p
     query = visible()
     if stage in SDR_LABEL:
         query = query.filter(V2Lead.sdr_stage == stage)
-    if base_id:
+    if base_id == -1:
+        query = query.filter(V2Lead.base_id.is_(None))
+    elif base_id:
         query = query.filter(V2Lead.base_id == base_id)
     if pd == "sem":
         query = query.filter(V2Lead.pd_status.is_(None))
@@ -498,7 +633,9 @@ def leads_page(stage: str = "", owner_id: int | None = None, search: str = "", p
         query = query.filter(V2Lead.touch_count == 0)
     elif pd in PD_FILTERS:
         query = query.filter(V2Lead.pd_status == pd)
-    if owner_id:
+    if owner_id == -1:
+        query = query.filter(V2Lead.sdr_id.is_(None))
+    elif owner_id:
         query = query.filter(V2Lead.sdr_id == owner_id)
     query = search_filter(query, search)
     total = query.count()
@@ -594,7 +731,10 @@ def rates(month: date, attr: str | None = None) -> tuple[Rates, dict[int, Rates]
 def stage_counts(funnel: str) -> list[tuple[str, str, int]]:
     stages = SDR_STAGES if funnel == "sdr" else SALES_STAGES
     attr = V2Lead.sdr_stage if funnel == "sdr" else V2Lead.sales_stage
-    counts = dict(visible().filter(attr.isnot(None)).with_entities(attr, func.count(V2Lead.id)).group_by(attr).all())
+    query = visible().filter(attr.isnot(None))
+    if funnel == "sdr":
+        query = query.filter(V2Lead.sdr_id.isnot(None))
+    counts = dict(query.with_entities(attr, func.count(V2Lead.id)).group_by(attr).all())
     return [(k, label, counts.get(k, 0)) for k, label in stages]
 
 

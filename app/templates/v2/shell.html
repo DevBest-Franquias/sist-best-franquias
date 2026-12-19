@@ -21,6 +21,9 @@
       var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
       root.dataset.theme = saved || (media && media.matches ? "dark" : "light");
       if (side === "mini") root.dataset.side = "mini";
+      var width = 0;
+      try { width = parseInt(localStorage.getItem("v2-side-w"), 10) || 0; } catch (e) {}
+      if (width) root.style.setProperty("--v2-side-saved", width + "px"); // largura que a pessoa arrastou
       if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
         root.classList.add("motion");
       }
@@ -95,7 +98,8 @@
     </div>
   </aside>
   {#- recolher/abrir o menu: alça na borda do menu, fora da lista (não ocupa espaço do menu) -#}
-  <button type="button" class="v2-side-toggle" data-side-toggle aria-controls="v2-menu" aria-label="Recolher o menu" title="Recolher o menu">{{ icon('chevron-left', 14) }}</button>
+  <div class="v2-side-resize" data-side-resize role="separator" aria-orientation="vertical" aria-controls="v2-menu" tabindex="0"
+       aria-label="Largura do menu: arraste (ou use as setas) para ajustar; bem estreito vira só ícones" title="Arraste para ajustar o menu · duplo clique volta ao tamanho padrão"></div>
   <div class="v2-scrim" data-menu-close hidden></div>
 
   <div class="v2-col-main">

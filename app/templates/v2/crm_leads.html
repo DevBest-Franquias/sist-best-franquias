@@ -1,15 +1,42 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_crm.html" import person with context %}
+{% from "v2/_crm.html" import person, leads_views, leads_actions with context %}
 {% block title %}Leads{% endblock %}
+{% block scripts %}{{ super() }}
+<script>
+(function () {
+  var form = document.querySelector('[data-bulk]');
+  if (!form) return;
+  var items = Array.prototype.slice.call(document.querySelectorAll('[data-bulk-item]'));
+  var all = document.querySelector('[data-bulk-all]');
+  var count = form.querySelector('[data-bulk-count]');
+  var go = form.querySelector('[data-bulk-go]');
+  var select = form.querySelector('select');
+  function update() {
+    var n = items.filter(function (i) { return i.checked; }).length;
+    count.textContent = n;
+    go.disabled = !n || !select.value;
+    form.classList.toggle('is-on', n > 0);
+    if (all) { all.checked = n && n === items.length; all.indeterminate = n > 0 && n < items.length; }
+  }
+  items.forEach(function (i) { i.addEventListener('change', update); });
+  if (all) all.addEventListener('change', function () { items.forEach(function (i) { i.checked = all.checked; }); update(); });
+  select.addEventListener('change', update);
+  update();
+})();
+</script>
+{% endblock %}
 {% block content %}
 <div class="v2-head">
   <span class="overline">{{ icon('kanban', 14) }} CRM próprio</span>
   <h1>Leads</h1>
-  <p class="muted">A base de leads do CRM: todos os contatos das bases da prospecção ativa, as pessoas com negócio no Pipedrive e quem alguém cadastra à mão. O Pipedrive continua alimentando: contatos e negócios de lá atualizam cada lead.</p>
+  <p class="muted">Os mesmos leads das bases, em tabela. Marque os leads e direcione para um SDR: só assim eles caem no funil de prospecção dele.</p>
 </div>
 
-<div class="v2-grid-2 v2-lead-add">
-  <details class="card" {{ 'open' if not total }}>
+{{ leads_views('tabela') }}
+{{ leads_actions(team, sync, sync_text) }}
+
+<div class="v2-lead-add">
+  <details class="card">
     <summary class="card-summary">{{ icon('user-plus', 18) }}<b>Novo lead</b><small>cadastro à mão</small></summary>
     <form method="post" action="{{ url_for('v2.crm_lead_new') }}" class="v2-form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -22,38 +49,40 @@
       <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Criar lead</button></div>
     </form>
   </details>
-  <section class="card v2-sync">
-    <div class="card-summary">{{ icon('refresh', 18) }}<b>Bases e Pipedrive</b><small>{% if sync.at %}atualizado em {{ sync.at[8:10] }}/{{ sync.at[5:7] }} às {{ sync.at[11:16] }}{% else %}ainda não atualizado{% endif %}</small></div>
-    <p class="hint">Todos os contatos das bases da prospecção ativa estão aqui (um lead por telefone), junto com as pessoas que têm negócio no Pipedrive. O que já foi feito fora do CRM vem junto: quantos contatos cada um recebeu, o último e a situação no Pipedrive. Quem já foi contatado sai de Lead novo, quem chegou à reunião no Pipedrive vai para Reunião agendada e quem foi perdido lá vai para Perdido, para ninguém ser abordado de novo. Atualiza sozinho a cada 10 minutos{% if sync_text %}; da última vez: {{ sync_text }}{% endif %}.</p>
-    <div class="form-actions">
-      {% if team %}<form method="post" action="{{ url_for('v2.crm_sync_now') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary btn-sm" type="submit">{{ icon('refresh', 14) }}Atualizar com o Pipedrive</button></form>{% endif %}
-      <a class="btn btn-sm" href="{{ url_for('main.dashboard') }}">{{ icon('layers', 14) }}Bases</a>
-    </div>
-  </section>
 </div>
 
 <form class="v2-toolbar v2-filters" method="get" role="search">
+  <input type="hidden" name="ver" value="tabela">
   <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
   <select name="etapa" aria-label="Etapa"><option value="">Todas as etapas</option>{% for k, v in sdr_stages %}<option value="{{ k }}" {{ 'selected' if stage == k }}>{{ v }}</option>{% endfor %}</select>
-  <select name="base" aria-label="Base"><option value="">Todas as bases</option>{% for b in bases %}<option value="{{ b.id }}" {{ 'selected' if base_id == b.id }}>{{ b.name }}</option>{% endfor %}</select>
+  <select name="base" aria-label="Base"><option value="">Todas as bases</option><option value="-1" {{ 'selected' if base_id == -1 }}>Sem base (Pipedrive e à mão)</option>{% for b in bases %}<option value="{{ b.id }}" {{ 'selected' if base_id == b.id }}>{{ b.name }}</option>{% endfor %}</select>
   <select name="pipedrive" aria-label="Pipedrive"><option value="">Pipedrive: todos</option>{% for k, v in pd_filters.items() %}<option value="{{ k }}" {{ 'selected' if pd == k }}>{{ v }}</option>{% endfor %}</select>
-  {% if team %}<select name="pessoa" aria-label="SDR"><option value="">Todos os SDRs</option>{% for u in sdrs %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>{% endif %}
+  {% if team %}<select name="pessoa" aria-label="SDR"><option value="">Todos os SDRs</option><option value="-1" {{ 'selected' if owner == -1 }}>Sem SDR (não direcionados)</option>{% for u in sdrs %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>{% endif %}
   <button class="btn btn-sm" type="submit">{{ icon('search', 14) }}Filtrar</button>
 </form>
 
 <section class="card">
-  <div class="card-head"><h3>{{ total|num }} lead(s)</h3></div>
+  <div class="card-head"><h3>{{ total|num }} lead(s){% if base_id and base_id > 0 %} · {{ base_names.get(base_id, '') }}{% elif base_id == -1 %} · sem base{% endif %}</h3></div>
   {% if rows %}
+  {% if team %}
+  <form id="direcionar" method="post" action="{{ url_for('v2.crm_direct_leads') }}" class="v2-bulk" data-bulk>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <span class="muted"><b data-bulk-count>0</b> marcado(s)</span>
+    <select name="sdr" aria-label="Direcionar para"><option value="" disabled selected>Direcionar para…</option>{% for u in sdrs %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}<option value="0">Sem SDR (só Lead novo)</option></select>
+    <button class="btn btn-primary btn-sm" type="submit" data-bulk-go disabled>{{ icon('user-check', 14) }}Direcionar</button>
+  </form>
+  {% endif %}
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Potencial franqueado</th><th>Telefone</th><th>Funil de prospecção</th><th>Funil de vendas</th><th>SDR</th><th>Contatos</th><th>Pipedrive</th><th>Origem</th></tr></thead>
+    <thead><tr>{% if team %}<th class="v2-check"><input type="checkbox" data-bulk-all aria-label="Marcar todos da página"></th>{% endif %}<th>Potencial franqueado</th><th>Telefone</th><th>Funil de prospecção</th><th>Funil de vendas</th><th>SDR</th><th>Contatos</th><th>Pipedrive</th><th>Origem</th></tr></thead>
     <tbody>
     {% for l in rows %}
     <tr>
+      {% if team %}<td class="v2-check"><input type="checkbox" name="lead" value="{{ l.id }}" form="direcionar" data-bulk-item aria-label="Marcar {{ l.name }}"></td>{% endif %}
       <td class="strong"><a href="{{ url_for('v2.crm_lead', lead_id=l.id) }}">{{ l.name }}</a></td>
       <td class="nowrap">{{ l.phone|phone }}</td>
       <td><span class="v2-stage is-{{ l.sdr_stage }}">{{ sdr_label[l.sdr_stage] }}</span></td>
       <td>{% if l.sales_stage %}<span class="v2-stage is-{{ l.sales_stage }}">{{ sales_label[l.sales_stage] }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-      <td>{{ person(people, l.sdr_id) }}</td>
+      <td>{% if l.sdr_id %}{{ person(people, l.sdr_id) }}{% else %}<span class="badge badge-warning nowrap">Sem SDR</span>{% endif %}</td>
       <td class="nowrap">{% if l.touch_count %}{{ l.touch_count|num }}{% if l.last_contact_on %} <small class="muted">· {{ l.last_contact_on.strftime('%d/%m/%y') }}</small>{% endif %}{% else %}<span class="muted">nenhum</span>{% endif %}</td>
       <td>{% if l.pd_status %}<span class="badge nowrap v2-pd is-{{ l.pd_status }}">{{ pd_status[l.pd_status] }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
       <td class="muted">{{ l.origin or '—' }}</td>
@@ -63,9 +92,9 @@
   </table></div>
   {% if total > per_page %}
   <nav class="v2-pager" aria-label="Páginas">
-    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('v2.crm_leads', pagina=page - 1, busca=search or none, etapa=stage or none, pessoa=owner, base=base_id, pipedrive=pd or none) }}">{{ icon('chevron-left', 14) }}Anterior</a>{% endif %}
+    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('v2.crm_leads', pagina=page - 1, busca=search or none, etapa=stage or none, pessoa=owner, base=base_id, pipedrive=pd or none, ver='tabela') }}">{{ icon('chevron-left', 14) }}Anterior</a>{% endif %}
     <span class="muted">Página {{ page }} de {{ ((total - 1) // per_page) + 1 }}</span>
-    {% if page * per_page < total %}<a class="btn btn-sm" href="{{ url_for('v2.crm_leads', pagina=page + 1, busca=search or none, etapa=stage or none, pessoa=owner, base=base_id, pipedrive=pd or none) }}">Próxima{{ icon('chevron-right', 14) }}</a>{% endif %}
+    {% if page * per_page < total %}<a class="btn btn-sm" href="{{ url_for('v2.crm_leads', pagina=page + 1, busca=search or none, etapa=stage or none, pessoa=owner, base=base_id, pipedrive=pd or none, ver='tabela') }}">Próxima{{ icon('chevron-right', 14) }}</a>{% endif %}
   </nav>
   {% endif %}
   {% else %}
