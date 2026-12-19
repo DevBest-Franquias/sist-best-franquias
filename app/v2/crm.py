@@ -565,6 +565,37 @@ def events(lead: V2Lead) -> list[V2LeadEvent]:
     return V2LeadEvent.query.filter_by(lead_id=lead.id).order_by(V2LeadEvent.at.desc(), V2LeadEvent.id.desc()).all()
 
 
+JOURNEY = {
+    "prospeccao": ("Prospecção", "Enquanto era lead, com o SDR, no funil de prospecção"),
+    "vendas": ("Com os closers", "Depois da reunião agendada, no funil de vendas"),
+    "onboarding": ("Cliente · onboarding", "Depois do contrato ganho"),
+}
+
+
+def journey(events_desc: list[V2LeadEvent]) -> list[dict]:
+    """O registro do lead em fases da jornada (prospecção → closers → onboarding), do mais recente ao mais antigo.
+    Entra em "closers" quando o lead entra no funil de vendas; volta para a prospecção se sair dele (no-show); o
+    ganho do contrato abre o onboarding. Cada vez que a fase muda, começa um trecho novo."""
+    segments, phase = [], "prospeccao"
+    for event in reversed(events_desc):
+        current = phase
+        if event.kind == "etapa" and event.funnel == "vendas":
+            current = "vendas"
+            phase = "prospeccao" if not event.to_stage else ("onboarding" if event.to_stage == "ganho" else "vendas")
+        if not segments or segments[-1]["phase"] != current:
+            label, hint = JOURNEY[current]
+            segments.append({"phase": current, "label": label, "hint": hint, "events": [], "start": event.at})
+        segments[-1]["events"].append(event)
+        segments[-1]["end"] = event.at
+    for segment in segments:
+        segment["events"].reverse()
+    if segments and phase != segments[-1]["phase"]:  # a fase nova já começou (ex.: contrato ganho), ainda sem registro
+        label, hint = JOURNEY[phase]
+        segments.append({"phase": phase, "label": label, "hint": hint, "events": [], "start": segments[-1]["end"],
+                         "end": None})
+    return list(reversed(segments))
+
+
 def stage_times(lead: V2Lead, funnel: str) -> list[dict]:
     """Tempo em cada etapa de um funil, pelo registro (informação do líder e do admin)."""
     rows = (V2LeadEvent.query.filter_by(lead_id=lead.id, funnel=funnel)

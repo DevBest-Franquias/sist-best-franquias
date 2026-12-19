@@ -113,29 +113,41 @@
         <button class="btn btn-sm" type="submit">{{ icon('plus', 14) }}Anotar</button>
       </form>
       {% endif %}
-      <ol class="v2-timeline">
-        {% for e in events %}
-        <li class="is-{{ e.kind }} {{ 'is-lost' if e.to_stage in ('perdido', 'perda') or (e.text and 'No-show' in e.text) }}">
-          <span class="v2-timeline-dot" aria-hidden="true"></span>
-          <div>
-            <p>
-              {% if e.kind == 'etapa' %}
-                <b>{{ 'Prospecção' if e.funnel == 'sdr' else 'Vendas' }}:</b>
-                {% set labels = sdr_label if e.funnel == 'sdr' else sales_label %}
-                {{ labels.get(e.from_stage, '—') if e.from_stage else 'fora do funil' }} → <b>{{ labels.get(e.to_stage, '') if e.to_stage else 'fora do funil' }}</b>
-                {% if e.text %}<span class="muted"> · {{ e.text }}</span>{% endif %}
-              {% elif e.kind == 'criado' %}<b>Lead criado</b> em {{ sdr_label[e.to_stage] }}{% if e.text %}<span class="muted"> · {{ e.text }}</span>{% endif %}
-              {% elif e.kind == 'nota' %}<b>Anotação:</b> {{ e.text }}
-              {% elif e.kind == 'responsavel' %}<b>Responsável</b> · {{ e.text }}
-              {% elif e.kind == 'pipedrive' %}<b>Pipedrive</b> · {{ e.text }}
-              {% elif e.kind == 'dados' %}<b>Dados</b> · {{ e.text }}
-              {% else %}<b>{{ 'Reunião' if e.kind == 'reuniao' else 'Resultado' }}:</b> {{ e.text }}{% endif %}
-            </p>
-            <small class="muted">{{ e.at.strftime('%d/%m/%Y %H:%M') }} · {{ person(people, e.user_id, 'BestPipe (automático)') }}</small>
-          </div>
-        </li>
+      <div class="v2-journey">
+        {% for seg in journey %}
+        <section class="v2-journey-step is-{{ seg.phase }}" aria-label="{{ seg.label }}">
+          <header class="v2-journey-head">
+            <span class="v2-journey-name">{{ icon({'prospeccao': 'funnel', 'vendas': 'briefcase', 'onboarding': 'sparkles'}[seg.phase], 15) }}{{ seg.label }}</span>
+            <small class="muted">{% if seg.events %}{{ seg.start.strftime('%d/%m/%Y') }}{% if seg.end and seg.end.date() != seg.start.date() %} a {{ seg.end.strftime('%d/%m/%Y') }}{% endif %} · {{ seg.events|length }} {{ 'registro' if seg.events|length == 1 else 'registros' }}{% else %}começou agora{% endif %}</small>
+          </header>
+          {% if seg.events %}
+          <ol class="v2-timeline">
+            {% for e in seg.events %}
+            <li class="is-{{ e.kind }} {{ 'is-lost' if e.to_stage in ('perdido', 'perda') or (e.text and 'No-show' in e.text) }}">
+              <span class="v2-timeline-dot" aria-hidden="true"></span>
+              <div>
+                <p>
+                  {% if e.kind == 'etapa' %}
+                    <b>{{ 'Prospecção' if e.funnel == 'sdr' else 'Vendas' }}:</b>
+                    {% set labels = sdr_label if e.funnel == 'sdr' else sales_label %}
+                    {{ labels.get(e.from_stage, '—') if e.from_stage else 'fora do funil' }} → <b>{{ labels.get(e.to_stage, '') if e.to_stage else 'fora do funil' }}</b>
+                    {% if e.text %}<span class="muted"> · {{ e.text }}</span>{% endif %}
+                  {% elif e.kind == 'criado' %}<b>Lead criado</b> em {{ sdr_label[e.to_stage] }}{% if e.text %}<span class="muted"> · {{ e.text }}</span>{% endif %}
+                  {% elif e.kind == 'nota' %}<b>Anotação:</b> {{ e.text }}
+                  {% elif e.kind == 'responsavel' %}<b>Responsável</b> · {{ e.text }}
+                  {% elif e.kind == 'pipedrive' %}<b>Pipedrive</b> · {{ e.text }}
+                  {% elif e.kind == 'dados' %}<b>Dados</b> · {{ e.text }}
+                  {% else %}<b>{{ 'Reunião' if e.kind == 'reuniao' else 'Resultado' }}:</b> {{ e.text }}{% endif %}
+                </p>
+                <small class="muted">{{ e.at.strftime('%d/%m/%Y %H:%M') }} · {{ person(people, e.user_id, 'BestPipe (automático)') }}</small>
+              </div>
+            </li>
+            {% endfor %}
+          </ol>
+          {% else %}<p class="muted v2-journey-empty">{{ seg.hint }}. O que acontecer daqui em diante aparece aqui.</p>{% endif %}
+        </section>
         {% endfor %}
-      </ol>
+      </div>
     </section>
   </div>
 

@@ -65,7 +65,8 @@ def crm_painel():
                            next_month=espelho.shift_month(month, 1) if month < this_month else None,
                            rates=total, by_sdr=_by_person(by_sdr), by_closer=_by_person(by_closer), sdr_counts=crm.stage_counts("sdr"),
                            sales_counts=crm.stage_counts("vendas"), won=crm.won_in(month),
-                           created=crm.created_in(month), **_common())
+                           created=crm.created_in(month), load=crm_sync.load_report() if crm.is_team() else None,
+                           **_common())
 
 
 @bp.route("/crm/leads")
@@ -207,7 +208,8 @@ def crm_lead(lead_id):
     meetings = V2Meeting.query.filter_by(lead_id=lead.id).order_by(V2Meeting.id.desc()).all()
     show = {"sdr": crm.can_work_sdr(lead), "sales": crm.can_work_sales(lead)}
     times = {"sdr": crm.stage_times(lead, "sdr"), "vendas": crm.stage_times(lead, "vendas")} if crm.is_team() else None
-    return render_template("v2/crm_lead.html", lead=lead, events=crm.events(lead), meetings=meetings,
+    events = crm.events(lead)
+    return render_template("v2/crm_lead.html", lead=lead, events=events, journey=crm.journey(events), meetings=meetings,
                            open_meeting=crm.open_meeting(lead), sdr_targets=crm.sdr_targets(lead),
                            sales_targets=crm.sales_targets(lead), sdr_stages=crm.SDR_STAGES,
                            sales_stages=crm.SALES_STAGES, sdr_lost=crm.SDR_LOST, sales_lost=crm.SALES_LOST,

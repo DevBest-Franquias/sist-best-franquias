@@ -9,6 +9,21 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.11] — 19/12/2026 · Funil de cada SDR na carga do Pipedrive; jornada do lead; sem barras de rolagem
+- **Correção do Mikael**: a carga dos funis só contava um funil de pré-vendas (o da etapa de reunião). Agora conta
+  o funil de pré-vendas de cada SDR: o da etapa de reunião, os que têm pré-venda, SDR ou prospecção no nome e os em
+  que a maioria dos negócios é de SDRs do Pipedrive (o dos closers nunca). E o dono do negócio no Pipedrive é ligado
+  ao login também pelo e-mail ou pelo nome, quando o vínculo não foi salvo em Usuários.
+- A carga única roda de novo na próxima atualização (migração 7), já com isso. Lead em que o time mexeu só é movido
+  se tiver negócio que conte no Pipedrive, como antes.
+- **Painel do CRM → Conferência da carga do Pipedrive** (time): quais funis contam e, por dono no Pipedrive, os
+  negócios abertos, quantos estão na entrada e o login ligado; quem aparece "Sem login ligado" fica sem SDR.
+- **Jornada no registro do lead**: o histórico vem separado por fase, cada uma com o seu fundo: *Prospecção*
+  (enquanto era lead, com o SDR), *Com os closers* (do funil de vendas) e *Cliente · onboarding* (depois do
+  contrato ganho). No-show que volta para a prospecção abre um trecho novo de prospecção, na ordem em que aconteceu.
+- **Sem barra de rolagem aparente** nos funis, kanbans, tabelas, listas e janelas, como no menu lateral (a rolagem
+  continua com mouse, toque, trackpad e teclado). A barra da própria página fica.
+
 ## [2.0.0-alfa.10] — 19/12/2026 · Sincronizar com o Pipedrive em cada lead
 - **Indicador no topo de todas as telas** (para quem usa o CRM): "Pipedrive · sincronizado há X", com bolinha verde
   (até 30 min), amarela (mais que isso) ou cinza (nunca). Passando o mouse, mostra também quando chegou o último dado

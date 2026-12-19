@@ -754,3 +754,22 @@ details.card[open] > .card-summary { margin-bottom: var(--space-2); }
 .v2-pd-sync { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: var(--space-2) 0 0; padding: 6px 6px 6px 12px; border-radius: 22px; background: var(--tint-1); font-size: var(--fs-caption); color: var(--text-body); }
 .v2-pd-sync .btn { padding-top: 4px; padding-bottom: 4px; }
 @media (max-width: 600px) { .v2-pd-sync { display: flex; padding: 10px 12px; border-radius: var(--radius-l); } }
+
+/* Sem barra de rolagem aparente nas áreas internas (funis, kanbans, tabelas, listas, janelas), como no menu
+   lateral: a rolagem continua com mouse, toque, trackpad e teclado. A barra da própria página fica. */
+body * { scrollbar-width: none; }
+body *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* Jornada no registro do lead: cada fase com o seu fundo (prospecção, closers, onboarding) */
+.v2-journey { display: flex; flex-direction: column; gap: var(--space-3); }
+.v2-journey-step { border-radius: var(--radius-l); padding: var(--space-4) var(--space-4) var(--space-1); border: 1px solid transparent; }
+.v2-journey-step.is-prospeccao { background: var(--surface-brand-soft); }
+.v2-journey-step.is-vendas { background: var(--info-soft); }
+.v2-journey-step.is-onboarding { background: var(--success-soft); }
+.v2-journey-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px var(--space-3); margin-bottom: var(--space-3); }
+.v2-journey-name { display: inline-flex; align-items: center; gap: 6px; font-weight: var(--weight-semibold); color: var(--text-strong); font-size: var(--fs-body-s); }
+.v2-journey-step.is-prospeccao .v2-journey-name .icon { color: var(--text-brand); }
+.v2-journey-step.is-vendas .v2-journey-name .icon { color: var(--info, #3d6bf0); }
+.v2-journey-step.is-onboarding .v2-journey-name .icon { color: var(--success); }
+.v2-journey-step .v2-timeline-dot { background: var(--surface-card); }
+.v2-journey-empty { margin: 0 0 var(--space-3); font-size: var(--fs-body-s); }

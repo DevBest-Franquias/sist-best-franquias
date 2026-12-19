@@ -98,6 +98,13 @@ def _leads_sao_bases(conn) -> None:
     conn.execute(text("DELETE FROM v2_document WHERE space = 'menu'"))
 
 
+def _refazer_carga(conn) -> None:
+    """2.0.0-alfa.11: a carga única dos funis do Pipedrive passa a contar todos os funis de pré-vendas (um por SDR) e
+    liga o dono no Pipedrive ao login também pelo e-mail ou pelo nome. Apaga só a marca da carga (v2_document), para
+    ela rodar de novo na próxima atualização."""
+    conn.execute(text("DELETE FROM v2_document WHERE space = 'crm' AND collection = 'sync' AND doc_id = 'carga_funis'"))
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -105,6 +112,7 @@ MIGRATIONS = [
     (4, "2.0.0-alfa.6 · CRM próprio (leads, funis, reuniões) e menu novo", _crm),
     (5, "2.0.0-alfa.7 · bases da prospecção ativa dentro do CRM, alimentado pelo Pipedrive", _bases_no_crm),
     (6, "2.0.0-alfa.8 · Leads e Bases numa área só; Lead novo só para o SDR direcionado", _leads_sao_bases),
+    (7, "2.0.0-alfa.11 · carga dos funis do Pipedrive de novo, com o funil de cada SDR", _refazer_carga),
 ]
 
 

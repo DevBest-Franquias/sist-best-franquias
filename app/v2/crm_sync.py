@@ -206,7 +206,7 @@ def sales_stage_for(name: str) -> str:
 
 @dataclass
 class _Funnels:
-    presales: int | None  # funil de pré-vendas (o da etapa que conta como reunião)
+    presales: set  # funis de pré-vendas: o da etapa que conta como reunião e os outros dos SDRs (um por SDR)
     closer: int | None  # funil dos closers (novas franquias)
     stages: dict  # stage_id -> (pipeline_id, nome)
     entry: set  # etapa de entrada de cada funil (a primeira): negócio parado nela não conta
@@ -216,9 +216,7 @@ class _Funnels:
         """'vendas' (closers), 'pre' (pré-vendas fora da entrada), 'entrada' ou None (outro funil)."""
         if self.closer is not None and deal.pipeline_id == self.closer:
             return "vendas"
-        if self.presales is not None and deal.pipeline_id != self.presales:
-            return None
-        if self.presales is None and deal.pipeline_id is not None and deal.pipeline_id == self.closer:
+        if deal.pipeline_id not in self.presales:
             return None
         if deal.status == "open" and deal.stage_id in self.entry:
             return "entrada"
@@ -229,20 +227,75 @@ class _Funnels:
         return " · ".join(x for x in (self.pipelines.get(pipeline), stage) if x) or f"negócio {deal.id}"
 
 
-def _funnels() -> _Funnels:
-    from ..pipeline import closer_pipeline, presales_pipeline_id
+PRESALES_WORDS = ("pre-venda", "pre venda", "prevenda", "pre-vendas", "pre vendas", "prevendas", "sdr", "prospec")
 
+
+def presales_pipelines(closer: int | None = None) -> set:
+    """Funis de pré-vendas. Pode haver um por SDR (o do Paulo Victor, o do Mikael…): conta o funil da etapa de
+    reunião e todo outro funil (fora o dos closers) que tenha pré-venda, SDR ou prospecção no nome, ou em que a
+    maioria dos negócios é de usuários do Pipedrive marcados como SDR."""
+    from ..models import PipedriveUser
+    from ..pipeline import presales_pipeline_id
+
+    found = set()
     try:
-        presales = presales_pipeline_id()
-    except Exception:  # noqa: BLE001 - sem funil configurado, nada de pré-vendas
-        presales = None
+        main = presales_pipeline_id()
+    except Exception:  # noqa: BLE001 - sem funil configurado
+        main = None
+    if main is not None:
+        found.add(main)
+    for pipeline in PipedrivePipeline.query:
+        name = _fold(pipeline.name or "").replace("_", " ")
+        if any(word in name for word in PRESALES_WORDS):
+            found.add(pipeline.id)
+    sdr_owners = select(PipedriveUser.id).where(PipedriveUser.role == "sdr")
+    for pipeline_id, total, by_sdr in db.session.execute(
+            select(PipedriveDeal.pipeline_id, func.count(PipedriveDeal.id),
+                   func.sum(case((PipedriveDeal.owner_id.in_(sdr_owners), 1), else_=0)))
+            .where(PipedriveDeal.pipeline_id.isnot(None)).group_by(PipedriveDeal.pipeline_id)):
+        if total and (by_sdr or 0) * 2 > total:
+            found.add(pipeline_id)
+    found.discard(closer)
+    found.discard(None)
+    return found
+
+
+def _funnels() -> _Funnels:
+    from ..pipeline import closer_pipeline
+
     closer = closer_pipeline()
+    closer_id = closer.id if closer else None
     stages, first = {}, {}
     for stage in PipedriveStage.query.order_by(PipedriveStage.pipeline_id, PipedriveStage.order_nr, PipedriveStage.id):
         stages[stage.id] = (stage.pipeline_id, stage.name)
         first.setdefault(stage.pipeline_id, stage.id)
     pipelines = {p.id: p.name for p in PipedrivePipeline.query}
-    return _Funnels(presales, closer.id if closer else None, stages, set(first.values()), pipelines)
+    return _Funnels(presales_pipelines(closer_id), closer_id, stages, set(first.values()), pipelines)
+
+
+def owner_logins() -> dict:
+    """Usuário do Pipedrive → login do sistema. Pelo vínculo salvo em Usuários; sem vínculo, pelo e-mail; sem
+    e-mail que bata, pelo nome (o mesmo critério dos perfis do time: "Mikael" casa com "Mikael Fernandes").
+    Quem casa com mais de um login fica de fora."""
+    from ..models import PipedriveUser
+    from .migrations import _same_person
+
+    logins = User.query.filter(User.active.is_(True)).all()
+    linked = {u.pd_user_id: u.id for u in logins if u.pd_user_id}
+    taken = set(linked)
+    out = dict(linked)
+    for pd_user in PipedriveUser.query:
+        if pd_user.id in taken:
+            continue
+        free = [u for u in logins if not u.pd_user_id]
+        email = (pd_user.email or "").lower()
+        match = [u for u in free if email and (u.email or "").lower() == email]
+        if not match:
+            match = [u for u in free if _same_person(u.display_name, pd_user.name)
+                     or _same_person(u.username, pd_user.name)]
+        if len(match) == 1:
+            out[pd_user.id] = match[0].id
+    return out
 
 
 @dataclass
@@ -433,8 +486,7 @@ def _refresh(now: datetime, persons: _Persons, funnels: _Funnels, result: Result
     (pd_mark vazio: acabaram de entrar) recebem a etapa do Pipedrive; os outros, só as informações.
     only: atualiza só esse lead (botão "Sincronizar agora" da ficha)."""
     by_phone, by_email = _touches(only)
-    users = {pd: uid for uid, pd in db.session.execute(
-        select(User.id, User.pd_user_id).where(User.pd_user_id.isnot(None), User.active.is_(True)))}
+    users = owner_logins()
     with_meeting = set(db.session.execute(select(V2Meeting.lead_id).distinct()).scalars())
     human = _human_leads()
 
@@ -523,6 +575,36 @@ def _refresh(now: datetime, persons: _Persons, funnels: _Funnels, result: Result
             event.setdefault("funnel", None)
         db.session.execute(insert(V2LeadEvent), events)
     result.updated = len(updates)
+
+
+# ------------------------------------------------------------------ conferência da carga
+
+def load_report() -> dict:
+    """Para o time conferir a carga: quais funis contam e, por dono no Pipedrive, quantos negócios e o login do
+    sistema ligado a ele (sem login, os leads dele ficam sem SDR/closer)."""
+    from ..models import PipedriveUser
+
+    funnels = _funnels()
+    counted = funnels.presales | ({funnels.closer} if funnels.closer else set())
+    logins = owner_logins()
+    names = {u.id: u.display_name for u in User.query}
+    rows = []
+    for owner, pipeline, total, entry in db.session.execute(
+            select(PipedriveDeal.owner_id, PipedriveDeal.pipeline_id, func.count(PipedriveDeal.id),
+                   func.sum(case((PipedriveDeal.stage_id.in_(funnels.entry or {0}), 1), else_=0)))
+            .where(PipedriveDeal.pipeline_id.in_(counted or {0}), PipedriveDeal.status == "open")
+            .group_by(PipedriveDeal.owner_id, PipedriveDeal.pipeline_id)):
+        pd_user = db.session.get(PipedriveUser, owner) if owner else None
+        uid = logins.get(owner)
+        rows.append({"owner": pd_user.name if pd_user else "Sem dono", "pipeline": funnels.pipelines.get(pipeline, "?"),
+                     "kind": "Closers" if pipeline == funnels.closer else "Pré-vendas", "open": total,
+                     "entry": entry or 0, "login": names.get(uid)})
+    rows.sort(key=lambda r: (r["kind"] != "Pré-vendas", r["owner"], r["pipeline"]))
+    leads = dict(db.session.execute(select(V2Lead.sdr_id, func.count(V2Lead.id)).group_by(V2Lead.sdr_id)).all())
+    return {"pipelines": [funnels.pipelines.get(p, str(p)) for p in sorted(funnels.presales)],
+            "closer": funnels.pipelines.get(funnels.closer), "rows": rows,
+            "leads_by_sdr": [(names.get(uid, "Sem SDR"), n) for uid, n in sorted(
+                leads.items(), key=lambda kv: (kv[0] is None, names.get(kv[0], "")))]}
 
 
 # ------------------------------------------------------------------ um lead, agora

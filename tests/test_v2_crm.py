@@ -125,7 +125,11 @@ def test_crm_lead_through_both_funnels(app, client):
         assert sales_moves == ["reuniao", None, "reuniao", "cof", "apto_cfe", "assinatura", "ganho"]
         assert any(e.kind == "resultado" and "Não entrou" in (e.text or "") for e in events)
         assert all(e.user_id for e in events)
+        # jornada no registro: prospecção → closers → (no-show) prospecção → closers → onboarding (do mais novo)
+        phases = [seg["phase"] for seg in crm.journey(crm.events(db.session.get(V2Lead, lead.id)))]
+        assert phases == ["onboarding", "vendas", "prospeccao", "vendas", "prospeccao"]
     page = client.get(url).get_data(as_text=True)  # admin: vê tudo, inclusive o tempo em cada etapa
+    assert "v2-journey-step is-vendas" in page and "Cliente · onboarding" in page
     assert "Registros" in page and "Tempo em cada etapa" in page and "No-show do potencial franqueado" in page
 
     # métricas: 1 agendada (ganho do SDR), 1 reagendada, 1 realizada, 1 no-show
@@ -408,3 +412,43 @@ def test_lead_sync_now_with_pipedrive(app, client, monkeypatch):
     # quem não vê o lead não sincroniza
     other = add_user(app, "sdr2", pd_role="sdr")
     assert login(app, "sdr2").post(f"/v2/crm/leads/{ana.id}/sincronizar").status_code == 404
+
+
+def test_each_sdr_presales_funnel_counts(app, client):
+    """Cada SDR pode ter o próprio funil de pré-vendas no Pipedrive (o do Mikael, o do Paulo Victor): todos contam
+    na carga, e o dono do negócio vira o SDR mesmo sem o vínculo salvo em Usuários (casa pelo nome)."""
+    from app.models import PipedriveUser
+    from app.v2.migrations import MIGRATIONS
+
+    assert any(number == 7 and "SDR" in name for number, name, _fn in MIGRATIONS)
+    sdr_id = add_user(app, "sdr", pd_role="sdr")
+    closer_id = add_user(app, "closer", pd_role="closer")
+    _seed_bases_and_pipedrive(app, sdr_id, closer_id)
+    with app.app_context():
+        db.session.add(PipedriveUser(id=77, name="Mikael Fernandes", role="sdr"))
+        mikael = User(username="mikael", name="Mikael Fernandes")  # login sem o vínculo com o Pipedrive
+        mikael.set_password("senha123")
+        db.session.add(mikael)
+        db.session.add(PipedrivePipeline(id=6, name="Pré-vendas Mikael"))
+        db.session.add_all([PipedriveStage(id=61, pipeline_id=6, name="Novo", order_nr=1),
+                            PipedriveStage(id=62, pipeline_id=6, name="Conectados", order_nr=2)])
+        db.session.add_all([PipedrivePerson(id=20, name="Ana", phones="11987654320"),
+                            PipedrivePerson(id=21, name="Bia", phones="11987654321")])
+        db.session.add_all([
+            PipedriveDeal(id=601, pipeline_id=6, stage_id=62, owner_id=77, person_id=20, status="open",
+                          add_time=datetime(2026, 12, 5, 12)),
+            PipedriveDeal(id=602, pipeline_id=6, stage_id=61, owner_id=77, person_id=21, status="open",
+                          add_time=datetime(2026, 12, 5, 12)),
+        ])
+        db.session.commit()
+        mikael_id = mikael.id
+
+    client.get("/v2/crm/leads?ver=tabela")
+    with app.app_context():
+        ana = V2Lead.query.filter_by(name="Ana").one()
+        assert (ana.sdr_stage, ana.sdr_id) == ("retorno", mikael_id) and ana.pd_stage == "Pré-vendas Mikael · Conectados"
+        bia = V2Lead.query.filter_by(name="Bia").one()
+        assert bia.pd_status == "entrada" or bia.pd_deal_id is None  # na entrada do funil dele: não conta
+        assert crm_sync.presales_pipelines(4) == {3, 6}
+    report = client.get("/v2/crm/").get_data(as_text=True)
+    assert "Conferência da carga do Pipedrive" in report and "Pré-vendas Mikael" in report and "Mikael Fernandes" in report
