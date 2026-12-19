@@ -355,6 +355,7 @@ NEW_COLUMNS = [
     ("v2_lead", "pd_deal_id", "INTEGER"),
     ("v2_lead", "pd_status", "VARCHAR(20)"),
     ("v2_lead", "pd_mark", "VARCHAR(40)"),
+    ("v2_lead", "pd_stage", "VARCHAR(160)"),
 ]
 
 

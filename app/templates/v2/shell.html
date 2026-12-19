@@ -25,7 +25,11 @@
       try { width = parseInt(localStorage.getItem("v2-side-w"), 10) || 0; } catch (e) {}
       if (width) root.style.setProperty("--v2-side-saved", width + "px"); // largura que a pessoa arrastou
       if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
-        root.classList.add("motion");
+        root.classList.add("motion-ok");
+        // a animação de entrada roda só na primeira visita da página nesta sessão (não a cada filtro ou volta)
+        var seen = "v2-visto:" + location.pathname, first = true;
+        try { first = !sessionStorage.getItem(seen); sessionStorage.setItem(seen, "1"); } catch (e) {}
+        if (first) root.classList.add("motion");
       }
       if (!saved && media && media.addEventListener) {
         media.addEventListener("change", function (e) {

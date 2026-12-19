@@ -96,7 +96,8 @@ class V2Lead(db.Model):
     last_contact_on = db.Column(db.Date)  # dia do último contato registrado
     pd_deal_id = db.Column(db.Integer)  # negócio do Pipedrive que define pd_status
     pd_status = db.Column(db.String(20))  # aberto | reuniao | ganho | perdido (vazio = sem negócio)
-    pd_mark = db.Column(db.String(40))  # último movimento automático já aplicado (não repete nem desfaz o do time)
+    pd_mark = db.Column(db.String(40))
+    pd_stage = db.Column(db.String(160))  # onde está no Pipedrive ("Pré-vendas · Conectados"), desde a 2.0.0-alfa.9  # último movimento automático já aplicado (não repete nem desfaz o do time)
 
 
 class V2LeadEvent(db.Model):

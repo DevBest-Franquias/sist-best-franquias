@@ -97,6 +97,10 @@ dela (desde a 2.0.0-alfa.5); cada seção recolhe e abre. O admin master muda se
   botão "Atualizar com o Pipedrive".
   Desde a 2.0.0-alfa.8 Leads e Bases são uma área só (as bases são os leads agrupados: *Por base* e *Tabela*) e o
   funil de prospecção só mostra o lead direcionado para um SDR (na base, em quantidade, pela pirâmide; ou na tabela).
+  Na 2.0.0-alfa.9 as etapas dos funis do Pipedrive (pré-vendas, menos a entrada, e novas franquias) foram trazidas
+  uma vez só, como carga inicial (marca `crm/sync/carga_funis` em `v2_document`); depois disso a etapa é do CRM e a
+  atualização só traz informação (contatos, situação, etapa no Pipedrive). A equivalência de etapas é pelo nome
+  (`crm_sync.sdr_stage_for` e `sales_stage_for`). E-mail é canal opcional e não conta como contato no CRM.
 - **Dados do Pipedrive**: o que ainda chega do Pipedrive, para conferência enquanto ele estiver ativo. O funil
   (antes "Pipeline") é a Lei da Substituição com esses dados.
 - **Andamento da 2.0** (Configurações): porcentagem pronta (também no topo das telas), backlog e log de versões.
@@ -114,6 +118,7 @@ Onde a tela ainda não existe, ela mostra o que vai entrar e o que falta (templa
 | V0 · CRM próprio | 18/12/2026 | 2.0.0-alfa.5 / .6 | Menu em seções, andamento da 2.0; leads, funil de prospecção, funil de vendas, reuniões com no-show e registro de cada movimento; seção Dados do Pipedrive ✅ |
 | V0 · Bases no CRM | 18/12/2026 | 2.0.0-alfa.7 | Contatos das bases e pessoas do Pipedrive como leads, com contatos feitos, situação no Pipedrive e etapa automática; Bases, Fila e Ligações na seção CRM ✅ |
 | V0 · Leads = bases | 19/12/2026 | 2.0.0-alfa.8 | Leads por base ou em tabela numa tela só; Lead novo só para o SDR direcionado; menu com largura ajustável arrastando ✅ |
+| V0 · Funis do Pipedrive | 19/12/2026 | 2.0.0-alfa.9 | Etapas de pré-vendas e de novas franquias trazidas uma vez; barra de direcionados nas bases; tabela por base; filtros automáticos ✅ |
 | 1 · Sistemas acoplados | ~08/01 | 2.0.0-alfa.3 / .4 | Comissões e Guia de copy dentro da 2.x (assim que chegarem os arquivos); COF e Gestão de base com as primeiras telas |
 | 2 · BestPipe de verdade | ~15/01 | 2.0.0-beta.1 | Leads, eventos e atividades no banco (tabelas `v2_`), permissões no servidor, fluxo T1 → T2 → WhatsApp → 2 dias → perdido, contador de capacidade diária (500 leads/SDR/semana, ~200 ligações/dia) |
 | 3 · Abrir para o time | 31/01 | 2.0.0 | Perfis novos (Lead, SDR, Closer, Implantador, Consultor), acesso temporário dado pelo master, teste com o time; sistema atual continua acessível em paralelo |

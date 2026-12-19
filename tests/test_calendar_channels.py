@@ -34,7 +34,7 @@ def test_base_channels(app, client):
     with app.app_context():
         linked = Base.query.filter_by(name="Com LinkedIn").one()
         assert linked.channel_list == ["ligacao", "linkedin"]
-        assert Base.query.filter_by(name="Padrão").one().channel_list == ["ligacao", "whatsapp", "email"]
+        assert Base.query.filter_by(name="Padrão").one().channel_list == ["ligacao", "whatsapp"]  # e-mail é opcional
         base_id = linked.id
     page = client.get(f"/bases/{base_id}").get_data(as_text=True)
     table_head = page.split("<thead>")[1].split("</thead>")[0]

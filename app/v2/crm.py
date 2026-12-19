@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from flask_login import current_user
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 
 from ..goals import month_end, now_br
 from ..models import Base, User, db
@@ -192,8 +192,13 @@ class BaseLeads:
     """Os leads de uma base no CRM: quantos, em que etapa e com quem."""
     total: int = 0
     undirected: int = 0  # Lead novo sem SDR
+    worked: int = 0  # já tiveram contato (ligação, WhatsApp…; e-mail não conta)
+    reached: int = 0  # trabalhados ou direcionados para algum SDR (a "gordurinha" à frente na barra)
     stages: dict = field(default_factory=dict)  # etapa do funil de prospecção → quantos
     by_sdr: dict = field(default_factory=dict)  # User.id → quantos (direcionados)
+
+    def pct(self, value: int) -> float:
+        return 100.0 * value / self.total if self.total else 0.0
 
     @property
     def in_progress(self) -> int:
@@ -203,11 +208,14 @@ class BaseLeads:
 def leads_by_base() -> dict[int | None, BaseLeads]:
     """Leads agrupados pela base de onde vieram (None: sem base, do Pipedrive ou cadastrados à mão)."""
     result: dict[int | None, BaseLeads] = {}
-    rows = db.session.query(V2Lead.base_id, V2Lead.sdr_stage, V2Lead.sdr_id, func.count(V2Lead.id)) \
+    touched = func.sum(case((V2Lead.touch_count > 0, 1), else_=0))
+    rows = db.session.query(V2Lead.base_id, V2Lead.sdr_stage, V2Lead.sdr_id, func.count(V2Lead.id), touched) \
         .group_by(V2Lead.base_id, V2Lead.sdr_stage, V2Lead.sdr_id).all()
-    for base_id, stage, sdr_id, n in rows:
+    for base_id, stage, sdr_id, n, worked in rows:
         item = result.setdefault(base_id, BaseLeads())
         item.total += n
+        item.worked += int(worked or 0)
+        item.reached += n if sdr_id is not None else int(worked or 0)
         item.stages[stage] = item.stages.get(stage, 0) + n
         if sdr_id is None:
             if stage == "novo":
@@ -614,8 +622,9 @@ def search_filter(query, search: str):
     return query.filter(or_(*terms))
 
 
-PD_FILTERS = {"aberto": "Negócio aberto", "reuniao": "Reunião no Pipedrive", "ganho": "Ganho no Pipedrive",
-              "perdido": "Perdido no Pipedrive", "sem": "Sem negócio no Pipedrive", "sem_contato": "Nunca contatado"}
+PD_FILTERS = {"aberto": "No pré-vendas", "reuniao": "Com os closers", "ganho": "Ganho no Pipedrive",
+              "perdido": "Perdido no Pipedrive", "entrada": "Só na entrada do Pipedrive", "sem": "Sem negócio no Pipedrive",
+              "sem_contato": "Nunca contatado"}
 
 
 def leads_page(stage: str = "", owner_id: int | None = None, search: str = "", page: int = 1, per_page: int = 50,

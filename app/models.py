@@ -15,7 +15,7 @@ CHANNELS = {
     "linkedin": "LinkedIn",
 }
 # Abordagens marcadas por padrão ao cadastrar uma base (LinkedIn é opcional)
-DEFAULT_BASE_CHANNELS = ["ligacao", "whatsapp", "email"]
+DEFAULT_BASE_CHANNELS = ["ligacao", "whatsapp"]  # e-mail e LinkedIn são opcionais (marcados na base)
 
 
 def utcnow():

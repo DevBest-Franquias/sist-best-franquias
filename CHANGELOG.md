@@ -9,6 +9,25 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.9] — 19/12/2026 · Funis do Pipedrive trazidos uma vez; filtros automáticos
+- **Etapas do Pipedrive trazidas uma vez só**: na primeira atualização depois desta versão, cada lead vai para a etapa
+  equivalente à do negócio dele no Pipedrive: funil de pré-vendas de cada SDR (menos a etapa de entrada, que está
+  cheia de lixo) e funil de novas franquias dos closers (COF, alinhamentos, assinatura, ganho e perda). O SDR e o
+  closer vêm do dono do negócio. É uma carga inicial: daí para frente a etapa é controlada no CRM, e a atualização
+  automática só traz o que é informação (contatos, último contato, situação e etapa no Pipedrive) e coloca lead novo
+  que ainda não estava no CRM. A seção Dados do Pipedrive continua igual, separada.
+- **E-mail virou opcional**, como o LinkedIn: base nova começa com ligação e WhatsApp, e o e-mail não conta como
+  contato no CRM nem aparece nos cards das bases.
+- **Cards das bases**: a barra "Base trabalhada" ganhou uma parte fantasma à frente, que mostra quanto da base já
+  está direcionado para algum SDR (com a legenda dos dois números). Os botões ficam sempre no pé do card, na mesma
+  altura em todos; *Direcionar* abre uma janela com as quantidades por SDR e aparece como "Tudo direcionado" quando
+  não sobra lead sem SDR.
+- **Tabela por base**: sem filtro, a tabela de leads vem em seções, uma por base, que carregam os leads ao abrir
+  (com páginas dentro). Com filtro, vira a lista única de todas as bases.
+- **Filtros automáticos**: na tabela de leads e nos funis de prospecção e de vendas, digitar já filtra (depois de uma
+  pausa curta) e trocar uma lista filtra na hora, com um "carregando" ao lado; só os resultados são trocados.
+- **Animação de entrada só na primeira visita** de cada tela na sessão: filtrar, voltar ou recarregar não repete.
+
 ## [2.0.0-alfa.8] — 19/12/2026 · Leads e bases numa área só; Lead novo só para quem foi direcionado
 - **Leads e Bases são a mesma coisa**: as bases são os leads, agrupados. Em CRM → Leads, *Por base* (o padrão) mostra
   cada base com os leads dela (sem SDR, novos com SDR, em contato, reunião, perdidos e de quem são), o quanto foi

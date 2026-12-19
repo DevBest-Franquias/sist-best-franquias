@@ -1,30 +1,22 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person, leads_views, leads_actions with context %}
 {% block title %}Leads{% endblock %}
-{% block scripts %}{{ super() }}
-<script>
-(function () {
-  var form = document.querySelector('[data-bulk]');
-  if (!form) return;
-  var items = Array.prototype.slice.call(document.querySelectorAll('[data-bulk-item]'));
-  var all = document.querySelector('[data-bulk-all]');
-  var count = form.querySelector('[data-bulk-count]');
-  var go = form.querySelector('[data-bulk-go]');
-  var select = form.querySelector('select');
-  function update() {
-    var n = items.filter(function (i) { return i.checked; }).length;
-    count.textContent = n;
-    go.disabled = !n || !select.value;
-    form.classList.toggle('is-on', n > 0);
-    if (all) { all.checked = n && n === items.length; all.indeterminate = n > 0 && n < items.length; }
-  }
-  items.forEach(function (i) { i.addEventListener('change', update); });
-  if (all) all.addEventListener('change', function () { items.forEach(function (i) { i.checked = all.checked; }); update(); });
-  select.addEventListener('change', update);
-  update();
-})();
-</script>
-{% endblock %}
+{% macro section(id, name, g, focus) -%}
+<details class="card v2-lead-section" data-lazy="{{ url_for('v2.crm_leads', ver='tabela', base=id, parcial=1) }}">
+  <summary class="v2-lead-section-head">
+    {{ icon('chevron-right', 16) }}
+    <span class="v2-lead-section-name"><b>{{ name }}</b>{% if focus %} <span class="badge">Foco</span>{% endif %}</span>
+    <span class="v2-lead-section-meta">
+      <span><b>{{ g.total|num }}</b> leads</span>
+      {% if g.undirected %}<span class="badge badge-warning">{{ g.undirected|num }} sem SDR</span>{% endif %}
+      <span class="v2-mini-bar" title="{{ g.worked|num }} trabalhados · {{ g.reached|num }} com SDR ou trabalhados"><span class="progress-ghost" style="width: {{ g.pct(g.reached)|round(1) }}%"></span><span class="fill-any" style="width: {{ g.pct(g.worked)|round(1) }}%"></span></span>
+      <span class="muted">{{ g.pct(g.worked)|pct }}</span>
+    </span>
+  </summary>
+  <div class="v2-lead-section-body" data-section-body><p class="muted v2-loading-line"><span class="v2-spin" aria-hidden="true"></span>Carregando os leads…</p></div>
+</details>
+{%- endmacro %}
+
 {% block content %}
 <div class="v2-head">
   <span class="overline">{{ icon('kanban', 14) }} CRM próprio</span>
@@ -51,54 +43,25 @@
   </details>
 </div>
 
-<form class="v2-toolbar v2-filters" method="get" role="search">
+<form class="v2-toolbar v2-filters" method="get" role="search" data-live>
   <input type="hidden" name="ver" value="tabela">
   <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
   <select name="etapa" aria-label="Etapa"><option value="">Todas as etapas</option>{% for k, v in sdr_stages %}<option value="{{ k }}" {{ 'selected' if stage == k }}>{{ v }}</option>{% endfor %}</select>
   <select name="base" aria-label="Base"><option value="">Todas as bases</option><option value="-1" {{ 'selected' if base_id == -1 }}>Sem base (Pipedrive e à mão)</option>{% for b in bases %}<option value="{{ b.id }}" {{ 'selected' if base_id == b.id }}>{{ b.name }}</option>{% endfor %}</select>
   <select name="pipedrive" aria-label="Pipedrive"><option value="">Pipedrive: todos</option>{% for k, v in pd_filters.items() %}<option value="{{ k }}" {{ 'selected' if pd == k }}>{{ v }}</option>{% endfor %}</select>
   {% if team %}<select name="pessoa" aria-label="SDR"><option value="">Todos os SDRs</option><option value="-1" {{ 'selected' if owner == -1 }}>Sem SDR (não direcionados)</option>{% for u in sdrs %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>{% endif %}
-  <button class="btn btn-sm" type="submit">{{ icon('search', 14) }}Filtrar</button>
+  <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
 </form>
 
-<section class="card">
-  <div class="card-head"><h3>{{ total|num }} lead(s){% if base_id and base_id > 0 %} · {{ base_names.get(base_id, '') }}{% elif base_id == -1 %} · sem base{% endif %}</h3></div>
-  {% if rows %}
-  {% if team %}
-  <form id="direcionar" method="post" action="{{ url_for('v2.crm_direct_leads') }}" class="v2-bulk" data-bulk>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <span class="muted"><b data-bulk-count>0</b> marcado(s)</span>
-    <select name="sdr" aria-label="Direcionar para"><option value="" disabled selected>Direcionar para…</option>{% for u in sdrs %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}<option value="0">Sem SDR (só Lead novo)</option></select>
-    <button class="btn btn-primary btn-sm" type="submit" data-bulk-go disabled>{{ icon('user-check', 14) }}Direcionar</button>
-  </form>
-  {% endif %}
-  <div class="table-wrap"><table class="table">
-    <thead><tr>{% if team %}<th class="v2-check"><input type="checkbox" data-bulk-all aria-label="Marcar todos da página"></th>{% endif %}<th>Potencial franqueado</th><th>Telefone</th><th>Funil de prospecção</th><th>Funil de vendas</th><th>SDR</th><th>Contatos</th><th>Pipedrive</th><th>Origem</th></tr></thead>
-    <tbody>
-    {% for l in rows %}
-    <tr>
-      {% if team %}<td class="v2-check"><input type="checkbox" name="lead" value="{{ l.id }}" form="direcionar" data-bulk-item aria-label="Marcar {{ l.name }}"></td>{% endif %}
-      <td class="strong"><a href="{{ url_for('v2.crm_lead', lead_id=l.id) }}">{{ l.name }}</a></td>
-      <td class="nowrap">{{ l.phone|phone }}</td>
-      <td><span class="v2-stage is-{{ l.sdr_stage }}">{{ sdr_label[l.sdr_stage] }}</span></td>
-      <td>{% if l.sales_stage %}<span class="v2-stage is-{{ l.sales_stage }}">{{ sales_label[l.sales_stage] }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-      <td>{% if l.sdr_id %}{{ person(people, l.sdr_id) }}{% else %}<span class="badge badge-warning nowrap">Sem SDR</span>{% endif %}</td>
-      <td class="nowrap">{% if l.touch_count %}{{ l.touch_count|num }}{% if l.last_contact_on %} <small class="muted">· {{ l.last_contact_on.strftime('%d/%m/%y') }}</small>{% endif %}{% else %}<span class="muted">nenhum</span>{% endif %}</td>
-      <td>{% if l.pd_status %}<span class="badge nowrap v2-pd is-{{ l.pd_status }}">{{ pd_status[l.pd_status] }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-      <td class="muted">{{ l.origin or '—' }}</td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-  {% if total > per_page %}
-  <nav class="v2-pager" aria-label="Páginas">
-    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('v2.crm_leads', pagina=page - 1, busca=search or none, etapa=stage or none, pessoa=owner, base=base_id, pipedrive=pd or none, ver='tabela') }}">{{ icon('chevron-left', 14) }}Anterior</a>{% endif %}
-    <span class="muted">Página {{ page }} de {{ ((total - 1) // per_page) + 1 }}</span>
-    {% if page * per_page < total %}<a class="btn btn-sm" href="{{ url_for('v2.crm_leads', pagina=page + 1, busca=search or none, etapa=stage or none, pessoa=owner, base=base_id, pipedrive=pd or none, ver='tabela') }}">Próxima{{ icon('chevron-right', 14) }}</a>{% endif %}
-  </nav>
-  {% endif %}
-  {% else %}
-  <p class="muted">{{ 'Nenhum lead com esse filtro.' if search or stage or owner or base_id or pd else 'Nenhum lead ainda. Cadastre um à mão ou crie uma base em Bases.' }}</p>
-  {% endif %}
-</section>
+<div data-live-area>
+{% if sections is not none %}
+<p class="hint v2-sections-hint">{{ icon('layers', 14) }} {{ total|num }} leads em {{ sections|length + (1 if no_base else 0) }} grupos. Abra uma base para ver os leads dela, ou use os filtros acima para buscar em todas.</p>
+<div class="v2-lead-sections">
+  {% for b, g in sections %}{{ section(b.id, b.name, g, b.is_focus) }}{% endfor %}
+  {% if no_base %}{{ section(-1, 'Sem base (Pipedrive e à mão)', no_base, False) }}{% endif %}
+</div>
+{% else %}
+{% include "v2/_crm_leads_table.html" %}
+{% endif %}
+</div>
 {% endblock %}

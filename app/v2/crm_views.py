@@ -73,6 +73,9 @@ def crm_leads():
     filters = ("base", "busca", "etapa", "pessoa", "pipedrive", "pagina")
     if request.args.get("ver") != "tabela" and not any(request.args.get(k) for k in filters):
         return _leads_by_base()
+    common = dict(pd_filters=crm.PD_FILTERS, sdr_stages=crm.SDR_STAGES, sdrs=crm.sdr_choices(), **_common())
+    if not any(request.args.get(k) for k in filters):
+        return _leads_sections(common)  # tabela em seções, uma por base (abre e carrega ao clicar)
     page = max(request.args.get("pagina", type=int) or 1, 1)
     stage = request.args.get("etapa", "")
     search = request.args.get("busca", "")
@@ -81,11 +84,27 @@ def crm_leads():
     owner = _owner_arg()
     rows, total = crm.leads_page(stage, owner, search, page, base_id=base_id, pd=pd)
     bases = crm.base_choices()
-    return render_template("v2/crm_leads.html", rows=rows, total=total, page=page, per_page=50, stage=stage,
-                           search=search, owner=owner, base_id=base_id, pd=pd, pd_filters=crm.PD_FILTERS,
-                           sdr_stages=crm.SDR_STAGES, sdrs=crm.sdr_choices(),
-                           bases=bases, base_names={b.id: b.name for b in bases}, sync=crm_sync.last_run(),
-                           sync_text=crm_sync.describe(crm_sync.last_run().get("result")), **_common())
+    names = {b.id: b.name for b in bases}
+    table = dict(rows=rows, total=total, page=page, per_page=50, stage=stage, search=search, owner=owner,
+                 base_id=base_id, pd=pd, key=f"b{base_id}" if base_id else "todos")
+    if request.args.get("parcial"):  # só a tabela, para a seção da base que a pessoa abriu
+        return render_template("v2/_crm_leads_table.html", **table, **common)
+    return render_template("v2/crm_leads.html", sections=None, bases=bases, base_names=names,
+                           sync=crm_sync.last_run(), sync_text=crm_sync.describe(crm_sync.last_run().get("result")),
+                           **table, **common)
+
+
+def _leads_sections(common):
+    """Tabela sem filtro: em vez de uma tabelona, uma seção por base, que carrega os leads ao abrir."""
+    groups = crm.leads_by_base()
+    bases = crm.base_choices()
+    focus = {b.id for b in bases if b.is_focus}
+    sections = [(b, groups[b.id]) for b in sorted(bases, key=lambda b: b.id not in focus) if b.id in groups]
+    return render_template("v2/crm_leads.html", sections=sections, no_base=groups.get(None), bases=bases,
+                           base_names={b.id: b.name for b in bases}, rows=[], total=sum(g.total for g in groups.values()),
+                           page=1, per_page=50, stage="", search="", owner=None, base_id=None, pd="",
+                           sync=crm_sync.last_run(), sync_text=crm_sync.describe(crm_sync.last_run().get("result")),
+                           **common)
 
 
 @bp.route("/crm/leads/novo", methods=["POST"])

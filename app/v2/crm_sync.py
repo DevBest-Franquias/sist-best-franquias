@@ -1,19 +1,23 @@
-"""As bases da prospecção ativa e o Pipedrive alimentando o CRM próprio (2.0.0-alfa.7).
+"""As bases da prospecção ativa e o Pipedrive alimentando o CRM próprio (2.0.0-alfa.7; espelho dos funis na alfa.9).
 
 O que faz, sempre só lendo as tabelas do sistema atual e do espelho do Pipedrive:
 1. todo contato das bases vira lead (um por telefone: o mesmo número em duas bases é um lead só);
-2. toda pessoa com negócio no Pipedrive que ainda não é lead também entra (origem "Pipedrive");
+2. quem tem negócio no funil de pré-vendas (fora da etapa de entrada) ou no funil dos closers e ainda não é lead
+   também entra (origem "Pipedrive");
 3. cada lead recebe o que já foi feito com ele fora do CRM: quantos contatos (atividades das planilhas e do
-   Pipedrive, pela mesma regra das bases: telefone, ou e-mail quando a atividade não tem telefone), o último
-   contato e a situação do negócio no Pipedrive;
-4. com isso a etapa anda sozinha, para ninguém abordar de novo quem já foi trabalhado:
-   - Lead novo já contatado (ou com negócio) vai para Tentativa de contato;
-   - negócio que chegou à reunião (ou foi ganho) leva o lead para Reunião agendada, se o CRM não tem reunião dele;
-   - negócio perdido (sem outro aberto) leva o lead para Perdido, com o motivo do Pipedrive.
-   Os movimentos automáticos só andam para frente, ficam no registro do lead como feitos pelo sistema e cada um é
-   aplicado uma vez só (pd_mark): se o time mexer depois, o sistema não desfaz.
-5. o SDR do lead, quando vazio, vem do dono do negócio ou da última atividade no Pipedrive.
-
+   Pipedrive, pela mesma regra das bases; e-mail não conta, é opcional como o LinkedIn), o último contato e onde
+   está o negócio no Pipedrive;
+4. carga dos funis do Pipedrive, UMA VEZ SÓ (2.0.0-alfa.9): na primeira atualização depois do deploy, cada lead vai
+   para onde o Pipedrive diz que ele está; cada lead que entrar depois é colocado assim uma vez, quando entra. Daí
+   em diante a etapa é do CRM: o Pipedrive só atualiza contatos, último contato e a situação mostrada no lead.
+   - funil de pré-vendas: a etapa do negócio vira a etapa do funil de prospecção do CRM e o dono do negócio vira o
+     SDR. A etapa de entrada (o "novo" do Pipedrive, cheio de sujeira) não conta: negócio parado nela é ignorado;
+   - funil dos closers (novas franquias): o lead fica em Reunião agendada na prospecção, a etapa do negócio vira a
+     etapa do funil de vendas e o dono vira o closer;
+   - ganho no pré-vendas = Reunião agendada; perdido (sem outro aberto) = Perdido, com o motivo de lá;
+   - sem negócio que conte: contatado vai para Tentativa de contato (sem SDR: só cai para alguém direcionado);
+   - lead em que o time já mexeu pelo CRM só é movido se tiver negócio que conte, e nunca por cima de reunião
+     registrada no CRM.
 Roda sozinho ao abrir as telas do CRM (no máximo a cada INTERVAL), pelo botão "Atualizar com o Pipedrive" e na
 conferência diária do Pipedrive (/tarefas/pipedrive).
 """
@@ -24,17 +28,19 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy import case, exists, func, insert, literal, select, update
 
-from ..goals import milestone_dates, now_br
-from ..models import Activity, Base, Contact, PipedriveActivity, PipedriveDeal, PipedrivePerson, User, db
-from ..pipedrive import milestone_stage
+from ..goals import now_br
+from ..models import (Activity, Base, Contact, PipedriveDeal, PipedrivePerson, PipedrivePipeline, PipedriveStage,
+                      User, db)
+from ..pipedrive import _fold
 from .models import V2Document, V2Lead, V2LeadEvent, V2Meeting
 
 INTERVAL = timedelta(minutes=10)
 STATE = ("crm", "sync", "estado")  # space, collection, doc_id em v2_document
-PD_STATUS = {"aberto": "Negócio aberto", "reuniao": "Reunião no Pipedrive", "ganho": "Ganho no Pipedrive",
-             "perdido": "Perdido no Pipedrive"}
-EARLY = ("novo", "tentativa", "retorno")  # etapas que o Pipedrive ainda pode empurrar para Perdido
-BEFORE_MEETING = ("novo", "tentativa", "retorno", "reagendar")
+LOAD = ("crm", "sync", "carga_funis")  # carga única dos funis do Pipedrive já feita (quando)
+PD_STATUS = {"aberto": "No pré-vendas", "reuniao": "Com os closers", "ganho": "Ganho no Pipedrive",
+             "perdido": "Perdido no Pipedrive", "entrada": "Entrada do Pipedrive"}
+NO_EMAIL = "email"  # canal que não conta como contato (é opcional, como o LinkedIn)
+HUMAN_KINDS = ("etapa", "responsavel", "reuniao", "resultado")
 
 
 @dataclass
@@ -42,18 +48,13 @@ class Result:
     from_bases: int = 0
     from_pipedrive: int = 0
     updated: int = 0
-    to_tentativa: int = 0
-    to_reuniao: int = 0
-    to_perdido: int = 0
-    sdr_filled: int = 0
+    moved: int = 0  # mudaram de etapa no funil de prospecção
+    sales_moved: int = 0  # mudaram de etapa no funil de vendas
+    sdr_filled: int = 0  # ganharam (ou trocaram) SDR ou closer pelo dono no Pipedrive
 
     @property
     def created(self) -> int:
         return self.from_bases + self.from_pipedrive
-
-    @property
-    def moved(self) -> int:
-        return self.to_tentativa + self.to_reuniao + self.to_perdido
 
 
 # ------------------------------------------------------------------ quando rodar
@@ -106,14 +107,32 @@ def maybe_sync(force: bool = False) -> Result | None:
 
 # ------------------------------------------------------------------ sincronização
 
+def _doc(key) -> V2Document | None:
+    space, collection, doc_id = key
+    return V2Document.query.filter_by(space=space, collection=collection, doc_id=doc_id).first()
+
+
+def funnels_loaded() -> bool:
+    return _doc(LOAD) is not None
+
+
+def _mark_loaded(at: datetime, user_id: int | None) -> None:
+    if _doc(LOAD) is None:
+        space, collection, doc_id = LOAD
+        db.session.add(V2Document(space=space, collection=collection, doc_id=doc_id, updated_by=user_id,
+                                  data=json.dumps({"at": at.isoformat(timespec="seconds")})))
+
+
 def sync(user_id: int | None = None) -> Result:
     now = now_br()
     _save_state(None, now, user_id)  # marca o início: outra tela aberta agora não roda junto
     result = Result()
     result.from_bases = _import_contacts(now)
     persons = _person_index()
-    result.from_pipedrive = _import_pipedrive_persons(now, persons)
-    _refresh(now, persons, result)
+    funnels = _funnels()
+    result.from_pipedrive = _import_pipedrive_persons(now, persons, funnels)
+    _refresh(now, persons, funnels, result, initial=not funnels_loaded())
+    _mark_loaded(now, user_id)
     db.session.commit()
     _save_state(result, now, user_id)
     return result
@@ -153,6 +172,75 @@ def _import_contacts(now: datetime) -> int:
     return created
 
 
+# ------------------------------------------------------------------ os funis do Pipedrive
+
+def sdr_stage_for(name: str) -> str:
+    """Etapa do funil de pré-vendas do Pipedrive -> etapa do funil de prospecção do CRM (pelo nome)."""
+    text = _fold(name)
+    if "reuni" in text and ("agend" in text or "marc" in text):
+        return "reuniao"
+    if "reagend" in text or "no show" in text or "noshow" in text or "no-show" in text:
+        return "reagendar"
+    if any(w in text for w in ("conect", "convers", "decisor", "retorno", "qualific", "interess", "follow")):
+        return "retorno"
+    return "tentativa"
+
+
+def sales_stage_for(name: str) -> str:
+    """Etapa do funil dos closers do Pipedrive -> etapa do funil de vendas do CRM (pelo nome)."""
+    text = _fold(name)
+    if "cof" in text:
+        return "cof"
+    if "cfe" in text or "apto" in text:
+        return "apto_cfe"
+    if "alinha" in text:
+        return "alinhamentos"
+    if "assina" in text or "contrato" in text:
+        return "assinatura"
+    return "reuniao"
+
+
+@dataclass
+class _Funnels:
+    presales: int | None  # funil de pré-vendas (o da etapa que conta como reunião)
+    closer: int | None  # funil dos closers (novas franquias)
+    stages: dict  # stage_id -> (pipeline_id, nome)
+    entry: set  # etapa de entrada de cada funil (a primeira): negócio parado nela não conta
+    pipelines: dict  # pipeline_id -> nome
+
+    def kind(self, deal) -> str | None:
+        """'vendas' (closers), 'pre' (pré-vendas fora da entrada), 'entrada' ou None (outro funil)."""
+        if self.closer is not None and deal.pipeline_id == self.closer:
+            return "vendas"
+        if self.presales is not None and deal.pipeline_id != self.presales:
+            return None
+        if self.presales is None and deal.pipeline_id is not None and deal.pipeline_id == self.closer:
+            return None
+        if deal.status == "open" and deal.stage_id in self.entry:
+            return "entrada"
+        return "pre"
+
+    def where(self, deal) -> str:
+        pipeline, stage = self.stages.get(deal.stage_id, (deal.pipeline_id, None))
+        return " · ".join(x for x in (self.pipelines.get(pipeline), stage) if x) or f"negócio {deal.id}"
+
+
+def _funnels() -> _Funnels:
+    from ..pipeline import closer_pipeline, presales_pipeline_id
+
+    try:
+        presales = presales_pipeline_id()
+    except Exception:  # noqa: BLE001 - sem funil configurado, nada de pré-vendas
+        presales = None
+    closer = closer_pipeline()
+    stages, first = {}, {}
+    for stage in PipedriveStage.query.order_by(PipedriveStage.pipeline_id, PipedriveStage.order_nr, PipedriveStage.id):
+        stages[stage.id] = (stage.pipeline_id, stage.name)
+        first.setdefault(stage.pipeline_id, stage.id)
+    pipelines = {p.id: p.name for p in PipedrivePipeline.query}
+    return _Funnels(presales, closer.id if closer else None, stages, set(first.values()), pipelines)
+
+
 @dataclass
 class _Persons:
     by_phone: dict  # telefone → {person_id}
@@ -176,19 +264,21 @@ def _person_index() -> _Persons:
     deals = {}
     rows = db.session.execute(
         select(PipedriveDeal.id, PipedriveDeal.person_id, PipedriveDeal.status, PipedriveDeal.owner_id,
-               PipedriveDeal.lost_reason, PipedriveDeal.add_time)
+               PipedriveDeal.lost_reason, PipedriveDeal.add_time, PipedriveDeal.pipeline_id, PipedriveDeal.stage_id)
         .where(PipedriveDeal.person_id.isnot(None), PipedriveDeal.status != "deleted"))
     for row in rows:
         deals.setdefault(row.person_id, []).append(row)
     return _Persons(by_phone, by_email, deals, names)
 
 
-def _import_pipedrive_persons(now: datetime, persons: _Persons) -> int:
-    """Pessoas com negócio no Pipedrive que não são leads ainda (nem pelo telefone, nem pelo e-mail)."""
+def _import_pipedrive_persons(now: datetime, persons: _Persons, funnels: _Funnels) -> int:
+    """Pessoas com negócio que conta (pré-vendas fora da entrada, ou closers) que ainda não são leads."""
     phones = {p for (p,) in db.session.execute(select(V2Lead.phone).where(V2Lead.phone.isnot(None)))}
     emails = {e.lower() for (e,) in db.session.execute(select(V2Lead.email).where(V2Lead.email.isnot(None)))}
     rows = []
     for pid in sorted(persons.deals):
+        if not any(funnels.kind(d) in ("pre", "vendas") for d in persons.deals[pid]):
+            continue
         name, phone, email = persons.names.get(pid, (None, None, None))
         if not (phone or email) or (phone and phone in phones) or (email and email in emails):
             continue
@@ -211,13 +301,14 @@ def _import_pipedrive_persons(now: datetime, persons: _Persons) -> int:
 
 
 def _touches() -> tuple[dict, dict]:
-    """Atividades por telefone e, as sem telefone, por e-mail: (quantas, último dia)."""
+    """Atividades por telefone e, as sem telefone, por e-mail: (quantas, último dia). E-mail não conta."""
+    real = Activity.channel != NO_EMAIL
     by_phone = {p: (n, d) for p, n, d in db.session.execute(
         select(Activity.phone, func.count(Activity.id), func.max(Activity.contact_date))
-        .where(Activity.phone.isnot(None)).group_by(Activity.phone))}
+        .where(Activity.phone.isnot(None), real).group_by(Activity.phone))}
     by_email = {e.lower(): (n, d) for e, n, d in db.session.execute(
         select(Activity.email, func.count(Activity.id), func.max(Activity.contact_date))
-        .where(Activity.phone.is_(None), Activity.email.isnot(None)).group_by(Activity.email))}
+        .where(Activity.phone.is_(None), Activity.email.isnot(None), real).group_by(Activity.email))}
     return by_phone, by_email
 
 
@@ -232,27 +323,96 @@ def _as_date(value) -> date | None:
         return None
 
 
-def _fmt(day: date | None) -> str:
-    return day.strftime("%d/%m/%Y") if day else ""
+def _latest(deals):
+    return max(deals, key=lambda d: (d.add_time or datetime.min, d.id)) if deals else None
 
 
-def _refresh(now: datetime, persons: _Persons, result: Result) -> None:
+@dataclass
+class _Target:
+    """Onde o Pipedrive diz que o lead está."""
+    key: str  # muda quando muda algo no Pipedrive (negócio, etapa, status) ou o lead recebe o primeiro contato
+    sdr_stage: str
+    sales_stage: str | None = None
+    sdr_owner: int | None = None  # dono no Pipedrive (PipedriveUser.id)
+    closer_owner: int | None = None
+    lost_reason: str | None = None
+    sales_lost_reason: str | None = None
+    deal_id: int | None = None
+    status: str | None = None  # PD_STATUS
+    where: str | None = None  # "Pré-vendas · Conectados"
+    text: str = ""
+
+
+def _target(deals, count: int, funnels: _Funnels) -> _Target:
+    kinds = {}
+    for deal in deals:
+        kinds.setdefault(funnels.kind(deal), []).append(deal)
+    pre, closer = kinds.get("pre", []), kinds.get("vendas", [])
+    pre_owner = next((d.owner_id for d in sorted(pre, key=lambda d: (d.add_time or datetime.min, d.id),
+                                                 reverse=True) if d.owner_id), None)
+    if closer:
+        deal = _latest([d for d in closer if d.status == "open"] or closer)
+        where = funnels.where(deal)
+        target = _Target(key=f"v{deal.id}:{deal.stage_id}:{deal.status}", sdr_stage="reuniao", deal_id=deal.id,
+                         closer_owner=deal.owner_id, sdr_owner=pre_owner, where=where)
+        if deal.status == "won":
+            target.sales_stage, target.status, target.text = "ganho", "ganho", f"Ganho no Pipedrive ({where})"
+        elif deal.status == "lost":
+            target.sales_stage, target.status = "perda", "perdido"
+            target.sales_lost_reason = ((deal.lost_reason or "").strip() or "Perda no Pipedrive")[:80]
+            target.text = f"Perdido no Pipedrive ({where}) · Motivo: {target.sales_lost_reason}"
+        else:
+            target.sales_stage = sales_stage_for(funnels.stages.get(deal.stage_id, (None, ""))[1] or "")
+            target.status, target.text = "reuniao", f"No Pipedrive: {where}"
+        return target
+    if pre:
+        open_deals = [d for d in pre if d.status == "open"]
+        won = [d for d in pre if d.status == "won"]
+        deal = _latest(open_deals) or _latest(won) or _latest(pre)
+        where = funnels.where(deal)
+        target = _Target(key=f"p{deal.id}:{deal.stage_id}:{deal.status}", sdr_stage="tentativa", deal_id=deal.id,
+                         sdr_owner=deal.owner_id or pre_owner, where=where)
+        if deal.status == "open":
+            target.sdr_stage = sdr_stage_for(funnels.stages.get(deal.stage_id, (None, ""))[1] or "")
+            target.status, target.text = "aberto", f"No Pipedrive: {where}"
+        elif deal.status == "won":
+            target.sdr_stage, target.status, target.text = "reuniao", "reuniao", f"Reunião no Pipedrive ({where})"
+        else:
+            target.sdr_stage, target.status = "perdido", "perdido"
+            target.lost_reason = ((deal.lost_reason or "").strip() or "Perdido no Pipedrive")[:80]
+            target.text = f"Perdido no Pipedrive ({where}) · Motivo: {target.lost_reason}"
+        return target
+    entry = kinds.get("entrada", [])
+    status = "entrada" if entry else None
+    where = funnels.where(_latest(entry)) if entry else None
+    if count:
+        return _Target(key="contato", sdr_stage="tentativa", status=status, where=where,
+                       text=f"Já teve contato ({count} {'atividade' if count == 1 else 'atividades'})")
+    return _Target(key="", sdr_stage="novo", status=status, where=where, text="Sem contato nem negócio que conte")
+
+
+def _human_leads() -> set[int]:
+    """Leads em que alguém mexeu pelo CRM (direcionou, moveu, agendou) ou que foram cadastrados à mão."""
+    touched = set(db.session.execute(select(V2LeadEvent.lead_id).where(
+        V2LeadEvent.user_id.isnot(None), V2LeadEvent.kind.in_(HUMAN_KINDS)).distinct()).scalars())
+    touched |= set(db.session.execute(select(V2Lead.id).where(V2Lead.created_by.isnot(None))).scalars())
+    return touched
+
+
+def _refresh(now: datetime, persons: _Persons, funnels: _Funnels, result: Result, initial: bool = False) -> None:
+    """initial: a carga única dos funis (todos os leads). Fora dela, só os leads que nunca foram colocados
+    (pd_mark vazio: acabaram de entrar) recebem a etapa do Pipedrive; os outros, só as informações."""
     by_phone, by_email = _touches()
-    reached = milestone_dates(milestone_stage("reuniao"))
     users = {pd: uid for uid, pd in db.session.execute(
         select(User.id, User.pd_user_id).where(User.pd_user_id.isnot(None), User.active.is_(True)))}
-    activity_owner = {}
-    for pid, owner in db.session.execute(
-            select(PipedriveActivity.person_id, PipedriveActivity.owner_id)
-            .where(PipedriveActivity.person_id.isnot(None), PipedriveActivity.owner_id.isnot(None))
-            .order_by(PipedriveActivity.add_time, PipedriveActivity.id)):
-        activity_owner[pid] = owner  # fica a mais recente
     with_meeting = set(db.session.execute(select(V2Meeting.lead_id).distinct()).scalars())
+    human = _human_leads()
 
     updates, events = [], []
     leads = db.session.execute(select(
-        V2Lead.id, V2Lead.phone, V2Lead.email, V2Lead.sdr_stage, V2Lead.sdr_id, V2Lead.touch_count,
-        V2Lead.last_contact_on, V2Lead.pd_deal_id, V2Lead.pd_status, V2Lead.pd_mark)).all()
+        V2Lead.id, V2Lead.phone, V2Lead.email, V2Lead.sdr_stage, V2Lead.sdr_id, V2Lead.closer_id,
+        V2Lead.sales_stage, V2Lead.touch_count, V2Lead.last_contact_on, V2Lead.pd_deal_id, V2Lead.pd_status,
+        V2Lead.pd_mark, V2Lead.pd_stage, V2Lead.lost_reason, V2Lead.sales_lost_reason)).all()
     for lead in leads:
         count, last = 0, None
         for found in (by_phone.get(lead.phone), by_email.get((lead.email or "").lower()) if lead.email else None):
@@ -263,69 +423,57 @@ def _refresh(now: datetime, persons: _Persons, result: Result) -> None:
         pids = set(persons.by_phone.get(lead.phone, ())) if lead.phone else set()
         if lead.email:
             pids |= persons.by_email.get(lead.email.lower(), set())
-        deals = [d for pid in pids for d in persons.deals.get(pid, ())]
-        deals.sort(key=lambda d: (d.add_time or datetime.min, d.id))
-        met = [d for d in deals if d.id in reached or d.status == "won"]
-        open_deals = [d for d in deals if d.status == "open"]
-        latest = deals[-1] if deals else None
-        if met:
-            deal = met[-1]
-            status = "ganho" if deal.status == "won" else "reuniao"
-        elif open_deals:
-            deal, status = open_deals[-1], "aberto"
-        elif latest is not None and latest.status == "lost":
-            deal, status = latest, "perdido"
-        else:
-            deal, status = latest, None
+        target = _target([d for pid in pids for d in persons.deals.get(pid, ())], count, funnels)
 
         change = {}
-        if count != (lead.touch_count or 0):
-            change["touch_count"] = count
+        for attr, value in (("touch_count", count), ("pd_deal_id", target.deal_id), ("pd_status", target.status),
+                            ("pd_stage", (target.where or None) and target.where[:160])):
+            if value != getattr(lead, attr):
+                change[attr] = value
         if last != _as_date(lead.last_contact_on):
             change["last_contact_on"] = last
-        if (deal.id if deal else None) != lead.pd_deal_id:
-            change["pd_deal_id"] = deal.id if deal else None
-        if status != lead.pd_status:
-            change["pd_status"] = status
 
-        # Etapa: só para frente, uma vez por negócio, sem passar por cima de reunião registrada no CRM
-        stage, to, text, mark = lead.sdr_stage, None, None, None
-        if status in ("reuniao", "ganho") and stage in BEFORE_MEETING and lead.id not in with_meeting \
-                and lead.pd_mark != f"reuniao:{deal.id}":
-            when = reached.get(deal.id, (None,))[0]
-            to, mark = "reuniao", f"reuniao:{deal.id}"
-            text = f"Reunião agendada no Pipedrive (negócio {deal.id}" + (
-                f", em {_fmt(when.date())})" if when else ")")
-            result.to_reuniao += 1
-        elif status == "perdido" and stage in EARLY and lead.pd_mark != f"perdido:{deal.id}":
-            to, mark = "perdido", f"perdido:{deal.id}"
-            reason = (deal.lost_reason or "").strip() or "Perdido no Pipedrive"
-            change["lost_reason"] = reason[:80]
-            text = f"Negócio {deal.id} perdido no Pipedrive · Motivo: {reason[:200]}"
-            result.to_perdido += 1
-        elif stage == "novo" and (count or deals):
-            to = "tentativa"
-            text = (f"Já teve contato: {count} {'atividade' if count == 1 else 'atividades'}, a última em {_fmt(last)}"
-                    if count else "Já tem negócio no Pipedrive")
-            result.to_tentativa += 1
-        if to:
-            change.update(sdr_stage=to, sdr_stage_at=now)
-            if mark:
-                change["pd_mark"] = mark
-            events.append({"lead_id": lead.id, "at": now, "kind": "etapa", "funnel": "sdr", "from_stage": stage,
-                           "to_stage": to, "text": f"Automático: {text}"})
+        mirror = lead.id not in human  # ninguém mexeu pelo CRM: vai para onde o Pipedrive diz
+        place = initial or lead.pd_mark is None  # carga única, ou lead que acabou de entrar
+        apply = place and (mirror or (target.deal_id and lead.id not in with_meeting))
+        if place:
+            change["pd_mark"] = (target.key or "-")[:40]  # colocado: daqui em diante a etapa é do CRM
+        if apply:
+            stage = target.sdr_stage
+            if not mirror and target.deal_id is None and stage == "novo":
+                stage = lead.sdr_stage  # o time já mexeu: sem negócio, o Pipedrive não devolve para Lead novo
+            if stage != lead.sdr_stage:
+                change.update(sdr_stage=stage, sdr_stage_at=now)
+                events.append({"lead_id": lead.id, "at": now, "kind": "etapa", "funnel": "sdr",
+                               "from_stage": lead.sdr_stage, "to_stage": stage, "text": f"Automático: {target.text}"})
+                result.moved += 1
+            if stage == "perdido" and target.lost_reason and target.lost_reason != lead.lost_reason:
+                change["lost_reason"] = target.lost_reason
+            if target.sales_stage or mirror:
+                if target.sales_stage != lead.sales_stage:
+                    change.update(sales_stage=target.sales_stage, sales_stage_at=now if target.sales_stage else None)
+                    events.append({"lead_id": lead.id, "at": now, "kind": "etapa", "funnel": "vendas",
+                                   "from_stage": lead.sales_stage, "to_stage": target.sales_stage,
+                                   "text": f"Automático: {target.text}" if target.sales_stage
+                                   else "Automático: saiu do funil de vendas (sem negócio com os closers)"})
+                    result.sales_moved += 1
+                if target.sales_lost_reason and target.sales_lost_reason != lead.sales_lost_reason:
+                    change["sales_lost_reason"] = target.sales_lost_reason
+            for attr, owner, label in (("sdr_id", target.sdr_owner, "SDR"), ("closer_id", target.closer_owner, "Closer")):
+                new_id = users.get(owner)
+                if attr == "sdr_id" and stage == "novo":
+                    new_id = None if mirror else lead.sdr_id  # Lead novo só cai para quem o time direcionar
+                if new_id is None and not mirror:
+                    continue  # o time já mexeu: sem dono no Pipedrive, fica quem está
+                if new_id != getattr(lead, attr):
+                    change[attr] = new_id
+                    events.append({"lead_id": lead.id, "at": now, "kind": "responsavel",
+                                   "text": f"Automático: {label} pelo dono do negócio no Pipedrive" if new_id
+                                   else f"Automático: sem {label} (nada no Pipedrive que conte)"})
+                    result.sdr_filled += 1
 
-        if lead.sdr_id is None and (to or stage) != "novo":  # Lead novo só cai para o SDR direcionado pelo time
-            owner = (reached.get(deal.id, (None, None))[1] if deal and deal.id in reached else None) \
-                or (deal.owner_id if deal else None)
-            if owner not in users:
-                owner = next((activity_owner[p] for p in sorted(pids) if activity_owner.get(p) in users), owner)
-            if owner in users:
-                change["sdr_id"] = users[owner]
-                events.append({"lead_id": lead.id, "at": now, "kind": "responsavel",
-                               "text": "Automático: SDR definido pelo dono no Pipedrive"})
-                result.sdr_filled += 1
-
+        if change.get("pd_mark") == lead.pd_mark:
+            del change["pd_mark"]
         if change:
             change["id"] = lead.id
             change["updated_at"] = now
@@ -352,7 +500,8 @@ def describe(result: Result | dict | None) -> str:
         return ""
     data = asdict(result) if isinstance(result, Result) else result
     created = data.get("from_bases", 0) + data.get("from_pipedrive", 0)
-    moved = data.get("to_tentativa", 0) + data.get("to_reuniao", 0) + data.get("to_perdido", 0)
+    moved = data.get("moved", 0) + data.get("sales_moved", 0) + data.get("to_tentativa", 0) + \
+        data.get("to_reuniao", 0) + data.get("to_perdido", 0)
     parts = []
     if created:
         parts.append(f"{created} {'lead novo' if created == 1 else 'leads novos'}")

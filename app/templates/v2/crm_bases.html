@@ -1,6 +1,29 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person, leads_views, leads_actions with context %}
 {% block title %}Leads{% endblock %}
+{% macro base_bar(g) -%}
+<div class="progress-row is-total v2-base-bar">
+  <span class="progress-label">Base trabalhada</span>
+  <div class="progress" role="progressbar" aria-label="Base trabalhada" aria-valuenow="{{ g.pct(g.worked)|round(1) }}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="{{ g.worked }} trabalhados e {{ g.reached }} trabalhados ou direcionados de {{ g.total }}">
+    <div class="progress-ghost" style="width: {{ g.pct(g.reached)|round(1) }}%" title="Trabalhados ou já direcionados: {{ g.reached|num }}"></div>
+    <div class="progress-fill fill-any" style="width: {{ g.pct(g.worked)|round(1) }}%"></div>
+  </div>
+  <span class="progress-count" title="{{ g.worked|num }} de {{ g.total|num }} leads">{{ g.worked|num }}</span>
+  <span class="progress-value">{{ g.pct(g.worked)|pct }}</span>
+</div>
+<p class="v2-bar-legend"><span><i class="is-worked"></i>{{ g.worked|num }} trabalhados</span><span title="Leads já trabalhados ou já direcionados para um SDR"><i class="is-reached"></i>{{ g.reached|num }} com SDR ou trabalhados · {{ g.pct(g.reached)|pct }}</span></p>
+{%- endmacro %}
+
+{% macro base_stages(g, with_sdr) -%}
+<ul class="v2-base-stages" aria-label="Leads no funil de prospecção">
+  <li class="{{ 'is-warn' if g.undirected }}"><b>{{ g.undirected|num }}</b>sem SDR</li>
+  <li><b>{{ (g.stages.get('novo', 0) - g.undirected)|num }}</b>novos com SDR</li>
+  <li><b>{{ g.in_progress|num }}</b>em contato</li>
+  <li class="is-win"><b>{{ g.stages.get('reuniao', 0)|num }}</b>reunião</li>
+  <li class="is-lost"><b>{{ g.stages.get('perdido', 0)|num }}</b>perdidos</li>
+</ul>
+{%- endmacro %}
+
 {% block content %}
 <div class="v2-head">
   <span class="overline">{{ icon('kanban', 14) }} CRM próprio</span>
@@ -35,33 +58,36 @@
     {% if s.base.is_focus and s.base.focus_note %}<p class="focus-note">“{{ s.base.focus_note }}”</p>{% endif %}
     {% if s.base.description %}<p class="base-card-description" title="{{ s.base.description }}">{{ s.base.description }}</p>{% endif %}
     <div class="base-card-total"><strong>{{ g.total|num }}</strong><span class="muted">{{ 'lead' if g.total == 1 else 'leads' }}{% if s.total != g.total %} · {{ s.total|num }} contatos na base{% endif %}</span></div>
-    {% include "_channel_progress.html" %}
-    <ul class="v2-base-stages" aria-label="Leads da base no funil de prospecção">
-      <li class="{{ 'is-warn' if g.undirected }}"><b>{{ g.undirected|num }}</b>sem SDR</li>
-      <li><b>{{ (g.stages.get('novo', 0) - g.undirected)|num }}</b>novos com SDR</li>
-      <li><b>{{ g.in_progress|num }}</b>em contato</li>
-      <li class="is-win"><b>{{ g.stages.get('reuniao', 0)|num }}</b>reunião</li>
-      <li class="is-lost"><b>{{ g.stages.get('perdido', 0)|num }}</b>perdidos</li>
-    </ul>
-    {% if g.by_sdr %}<p class="hint v2-base-sdrs">{{ icon('users', 13) }} {% for uid, n in g.by_sdr|dictsort(by='value', reverse=true) %}{{ person(people, uid) }} {{ n|num }}{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
+    {{ base_bar(g) }}
+    {% for key in s.base.channel_list if key != 'email' %}
+      {% with label=CHANNELS[key], value=s.percent(key), worked=s.worked[key], total=s.total, css="fill-" ~ key, ico=CHANNEL_ICONS[key], is_total=False %}{% include "_progress.html" %}{% endwith %}
+    {% endfor %}
+    {{ base_stages(g, True) }}
+    <p class="hint v2-base-sdrs">{{ icon('users', 13) }} {% for uid, n in g.by_sdr|dictsort(by='value', reverse=true) %}{{ person(people, uid) }} {{ n|num }}{{ ' · ' if not loop.last }}{% else %}Ninguém com leads desta base ainda{% endfor %}</p>
+    <div class="v2-base-actions">
+      {% if team %}
+      <button type="button" class="btn btn-sm {{ 'btn-primary' if g.undirected else '' }} v2-direct-btn" data-dialog-open="direcionar-{{ s.base.id }}" {{ 'disabled' if not g.undirected }}>{{ icon('user-check', 14) }}{{ 'Direcionar ' ~ (g.undirected|num) ~ ' sem SDR' if g.undirected else 'Tudo direcionado' }}</button>
+      {% endif %}
+      <div class="base-card-foot">
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.crm_leads', ver='tabela', base=s.base.id) }}">{{ icon('list-checks', 14) }}Ver leads</a>
+        {% if crm_can('bases') %}<a class="btn btn-ghost btn-sm" href="{{ url_for('main.base_detail', base_id=s.base.id) }}">{{ icon('settings', 14) }}Base</a>
+        <button type="button" class="btn btn-ghost btn-sm files-btn" data-files-url="{{ url_for('main.base_files', base_id=s.base.id) }}" title="Ver as planilhas importadas">{{ icon('file-spreadsheet', 14) }}Arquivos</button>{% endif %}
+      </div>
+    </div>
     {% if team and g.undirected %}
-    <details class="v2-direct">
-      <summary class="btn btn-sm btn-primary">{{ icon('user-check', 14) }}Direcionar para SDRs</summary>
+    <dialog class="dialog dialog-sm v2-direct-dialog" id="direcionar-{{ s.base.id }}" aria-labelledby="direcionar-{{ s.base.id }}-titulo">
       <form method="post" action="{{ url_for('v2.crm_direct_base', base_id=s.base.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <header class="dialog-head"><div><h2 id="direcionar-{{ s.base.id }}-titulo">Direcionar leads</h2><p class="muted">{{ s.base.name }}</p></div>
+          <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
         <p class="hint">Quantos leads cada SDR recebe. Vão um para cada por vez, na ordem da pirâmide da base (A, B, C), e caem em Lead novo no funil de prospecção dele. {{ g.undirected|num }} sem SDR nesta base.</p>
         <div class="v2-direct-grid">
           {% for u in sdrs %}<label class="field">{{ u.display_name }}<input type="number" name="qtd_{{ u.id }}" min="0" max="{{ max_direct }}" inputmode="numeric" placeholder="0"></label>{% endfor %}
         </div>
-        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('send', 14) }}Direcionar</button></div>
+        <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('send', 14) }}Direcionar</button></div>
       </form>
-    </details>
+    </dialog>
     {% endif %}
-    <div class="base-card-foot">
-      <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.crm_leads', base=s.base.id) }}">{{ icon('list-checks', 14) }}Ver leads</a>
-      {% if crm_can('bases') %}<a class="btn btn-ghost btn-sm" href="{{ url_for('main.base_detail', base_id=s.base.id) }}">{{ icon('settings', 14) }}Base</a>
-      <button type="button" class="btn btn-ghost btn-sm files-btn" data-files-url="{{ url_for('main.base_files', base_id=s.base.id) }}" title="Ver as planilhas importadas">{{ icon('file-spreadsheet', 14) }}Arquivos</button>{% endif %}
-    </div>
   </article>
   {% endfor %}
   {% if no_base %}
@@ -69,17 +95,22 @@
     <div class="base-card-head"><h2><a href="{{ url_for('v2.crm_leads', base=-1) }}">Sem base</a></h2><span class="badges"><span class="badge badge-neutral">Pipedrive e cadastro à mão</span></span></div>
     <p class="base-card-description">Pessoas com negócio no Pipedrive que não estão em nenhuma base e leads cadastrados à mão.</p>
     <div class="base-card-total"><strong>{{ no_base.total|num }}</strong><span class="muted">{{ 'lead' if no_base.total == 1 else 'leads' }}</span></div>
-    <ul class="v2-base-stages">
-      <li class="{{ 'is-warn' if no_base.undirected }}"><b>{{ no_base.undirected|num }}</b>sem SDR</li>
-      <li><b>{{ no_base.in_progress|num }}</b>em contato</li>
-      <li class="is-win"><b>{{ no_base.stages.get('reuniao', 0)|num }}</b>reunião</li>
-      <li class="is-lost"><b>{{ no_base.stages.get('perdido', 0)|num }}</b>perdidos</li>
-    </ul>
-    <div class="base-card-foot"><a class="btn btn-ghost btn-sm" href="{{ url_for('v2.crm_leads', base=-1) }}">{{ icon('list-checks', 14) }}Ver leads</a></div>
+    {{ base_bar(no_base) }}
+    {{ base_stages(no_base, False) }}
+    <div class="v2-base-actions"><div class="base-card-foot"><a class="btn btn-ghost btn-sm" href="{{ url_for('v2.crm_leads', ver='tabela', base=-1) }}">{{ icon('list-checks', 14) }}Ver leads</a></div></div>
   </article>
   {% endif %}
 </div>
 {% include "_files_dialog.html" %}
 {% endif %}
 {% endblock %}
-{% block scripts %}{{ super() }}<script src="{{ url_for('static', filename='files.js') }}"></script>{% endblock %}
+{% block scripts %}{{ super() }}<script src="{{ url_for('static', filename='files.js') }}"></script>
+<script>
+document.addEventListener("click", function (e) {
+  var open = e.target.closest("[data-dialog-open]");
+  if (open) { var d = document.getElementById(open.dataset.dialogOpen); if (d && d.showModal) { d.showModal(); var f = d.querySelector("input[type=number]"); if (f) f.focus(); } return; }
+  var close = e.target.closest("[data-dialog-close]");
+  if (close) { var dlg = close.closest("dialog"); if (dlg) dlg.close(); return; }
+  if (e.target.tagName === "DIALOG") e.target.close(); // clique fora fecha
+});
+</script>{% endblock %}

@@ -141,7 +141,7 @@
   }
   var from = null;
   try { from = JSON.parse(sessionStorage.getItem("v2-tab-from") || "null"); sessionStorage.removeItem("v2-tab-from"); } catch (e) {}
-  var animate = root.classList.contains("motion") && from && typeof from.left === "number";
+  var animate = root.classList.contains("motion-ok") && from && typeof from.left === "number";
   place(animate ? from.left : active.offsetLeft, animate ? from.width : active.offsetWidth);
   requestAnimationFrame(function () {
     requestAnimationFrame(function () {
@@ -155,5 +155,123 @@
     if (!link || link === active) return;
     try { sessionStorage.setItem("v2-tab-from", JSON.stringify({ left: active.offsetLeft, width: active.offsetWidth })); } catch (e) {}
     place(link.offsetLeft, link.offsetWidth);  // já começa a deslizar enquanto a próxima página carrega
+  });
+})();
+
+// ------------------------------------------------------------------------------------------------
+// Filtros automáticos: digitar filtra (com uma pausa curta) e trocar uma lista filtra na hora.
+// Só a parte de resultados ([data-live-area]) é trocada, com um "carregando"; o formulário fica
+// (o cursor não sai do campo) e a animação de entrada não roda de novo.
+(function () {
+  var forms = document.querySelectorAll("form[data-live]");
+  if (!forms.length || !window.fetch || !window.DOMParser) return;
+  var root = document.documentElement;
+  forms.forEach(function (form) {
+    var area = document.querySelector("[data-live-area]");
+    if (!area) return;
+    form.classList.add("is-live");
+    var spin = document.createElement("span");
+    spin.className = "v2-live-status";
+    spin.setAttribute("role", "status");
+    spin.innerHTML = '<span class="v2-spin" aria-hidden="true"></span><span class="v2-live-text">Carregando…</span>';
+    var go = form.querySelector(".v2-filter-go");
+    form.insertBefore(spin, go || null);
+    var timer = null, current = null, last = null;
+
+    function query() {
+      var params = new URLSearchParams();
+      new FormData(form).forEach(function (value, key) { if (value !== "") params.append(key, value); });
+      return params.toString();
+    }
+    function run() {
+      clearTimeout(timer);
+      var qs = query();
+      if (qs === last) { form.classList.remove("is-loading"); return; }
+      last = qs;
+      var url = location.pathname + (qs ? "?" + qs : "");
+      if (current) current.abort();
+      current = window.AbortController ? new AbortController() : null;
+      form.classList.add("is-loading");
+      area.classList.add("is-loading");
+      area.setAttribute("aria-busy", "true");
+      fetch(url, { credentials: "same-origin", signal: current && current.signal, headers: { "X-Requested-With": "fetch" } })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (html) {
+          var doc = new DOMParser().parseFromString(html, "text/html");
+          var fresh = doc.querySelector("[data-live-area]");
+          if (!fresh) { location.href = url; return; }
+          root.classList.remove("motion");  // atualização não é visita: nada de animar de novo
+          area.innerHTML = fresh.innerHTML;
+          history.replaceState(null, "", url);
+          document.dispatchEvent(new CustomEvent("v2:live", { detail: { area: area } }));
+        })
+        .catch(function (err) { if (!err || err.name !== "AbortError") location.href = url; })
+        .then(function () {
+          form.classList.remove("is-loading");
+          area.classList.remove("is-loading");
+          area.removeAttribute("aria-busy");
+        });
+    }
+    last = query();
+    form.addEventListener("input", function (e) {
+      if (e.target.matches("input[type=search], input[type=text]")) { clearTimeout(timer); form.classList.add("is-loading"); timer = setTimeout(run, 350); }
+    });
+    form.addEventListener("change", function (e) { if (e.target.matches("select")) run(); });
+    form.addEventListener("submit", function (e) { e.preventDefault(); run(); });
+  });
+})();
+
+// Seções que carregam o conteúdo ao abrir (tabela de leads por base) e a paginação dentro delas.
+(function () {
+  function load(body, url) {
+    body.classList.add("is-loading");
+    body.setAttribute("aria-busy", "true");
+    return fetch(url, { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (html) { body.innerHTML = html; })
+      .catch(function () { body.innerHTML = '<p class="muted">Não foi possível carregar agora. Feche e abra de novo.</p>'; })
+      .then(function () { body.classList.remove("is-loading"); body.removeAttribute("aria-busy"); });
+  }
+  document.addEventListener("toggle", function (e) {
+    var box = e.target;
+    if (!box.matches || !box.matches("details[data-lazy]") || !box.open || box.dataset.loaded) return;
+    box.dataset.loaded = "1";
+    load(box.querySelector("[data-section-body]"), box.dataset.lazy);
+  }, true);
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest("[data-section-body] .v2-pager a");
+    if (!link) return;
+    e.preventDefault();
+    var url = new URL(link.href, location.href);
+    url.searchParams.set("parcial", "1");
+    var body = link.closest("[data-section-body]");
+    load(body, url.toString()).then(function () { body.closest("details").scrollIntoView({ block: "start", behavior: "smooth" }); });
+  });
+})();
+
+// Direcionar em lote: marcar leads (de uma tabela ou de várias seções) e escolher o SDR.
+// Por delegação, vale também para as tabelas que chegam depois (seções e filtros automáticos).
+(function () {
+  function update(formId) {
+    var form = document.getElementById(formId);
+    if (!form) return;
+    var items = Array.prototype.slice.call(document.querySelectorAll('[data-bulk-item="' + formId + '"]'));
+    var n = items.filter(function (i) { return i.checked; }).length;
+    var all = document.querySelector('[data-bulk-all="' + formId + '"]');
+    form.querySelector("[data-bulk-count]").textContent = n;
+    form.querySelector("[data-bulk-go]").disabled = !n || !form.querySelector("select").value;
+    form.classList.toggle("is-on", n > 0);
+    if (all) { all.checked = n > 0 && n === items.length; all.indeterminate = n > 0 && n < items.length; }
+  }
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.matches("[data-bulk-all]")) {
+      document.querySelectorAll('[data-bulk-item="' + t.dataset.bulkAll + '"]').forEach(function (i) { i.checked = t.checked; });
+      update(t.dataset.bulkAll);
+    } else if (t.matches("[data-bulk-item]")) {
+      update(t.dataset.bulkItem);
+    } else if (t.matches("[data-bulk] select")) {
+      update(t.form.id);
+    }
   });
 })();

@@ -4,8 +4,8 @@ com no-show e o registro de tudo o que acontece com cada lead."""
 from datetime import date, datetime, timedelta
 
 from app.goals import now_br
-from app.models import (Activity, ActivityUpload, Base, Contact, DealStageChange, PipedriveDeal,
-                        PipedrivePerson, PipedriveStage, User, db)
+from app.models import (Activity, ActivityUpload, Base, Contact, PipedriveDeal, PipedrivePerson, PipedrivePipeline,
+                        PipedriveStage, User, db)
 from app.v2 import crm, crm_sync
 from app.v2.models import V2Lead, V2LeadEvent, V2Meeting
 
@@ -143,14 +143,15 @@ def test_crm_lead_through_both_funnels(app, client):
     assert "Reuniões" in reunioes and "No-show por SDR" in reunioes and "Compareceu" in reunioes
 
 
-def _seed_bases_and_pipedrive(app, sdr_id):
-    """Base com 6 contatos (um repetido em outra base) e o que já aconteceu com eles fora do CRM."""
+def _seed_bases_and_pipedrive(app, sdr_id, closer_id):
+    """Base com 7 contatos (um repetido em outra base) e o que já aconteceu com eles fora do CRM."""
     with app.app_context():
         sdr_pd = db.session.get(User, sdr_id).pd_user_id
+        closer_pd = db.session.get(User, closer_id).pd_user_id
         varejo, saude = Base(name="Varejo"), Base(name="Base Saude")
         db.session.add_all([varejo, saude])
         db.session.flush()
-        names = ["Ana", "Bia", "Caio", "Davi", "Eva", "Fabio"]
+        names = ["Ana", "Bia", "Caio", "Davi", "Eva", "Fabio", "Hugo"]
         for i, name in enumerate(names):
             db.session.add(Contact(base_id=varejo.id, full_name=name, first_name=name, phone=f"1198765432{i}",
                                    email=f"{name.lower()}@x.com"))
@@ -158,84 +159,101 @@ def _seed_bases_and_pipedrive(app, sdr_id):
         upload = ActivityUpload(channel="ligacao", filename="a.xlsx", file_hash="h1")
         db.session.add(upload)
         db.session.flush()
-        # Bia: duas ligações; Davi: um e-mail sem telefone
+        # Bia: duas ligações; Davi: só e-mail (não conta)
         for day in (date(2026, 12, 1), date(2026, 12, 3)):
             db.session.add(Activity(upload_id=upload.id, channel="ligacao", phone="11987654321", contact_date=day))
         db.session.add(Activity(upload_id=upload.id, channel="email", email="davi@x.com", contact_date=date(2026, 12, 2)))
-        # Pipedrive: Caio chegou à reunião; Eva foi perdida; Gil (fora das bases) tem negócio aberto
-        db.session.add(PipedriveStage(id=31, pipeline_id=3, name="Tentativa", order_nr=1))
-        db.session.add(PipedriveStage(id=32, pipeline_id=3, name="Reunião agendada", order_nr=2))
-        db.session.add_all([PipedrivePerson(id=1, name="Caio", phones="11987654322"),
-                            PipedrivePerson(id=2, name="Eva", phones="11987654324"),
-                            PipedrivePerson(id=3, name="Gil", phones="21999998888")])
+        # Pipedrive: pré-vendas (entrada, conectados, reunião) e o funil dos closers
+        db.session.add_all([PipedrivePipeline(id=3, name="Pré-vendas"), PipedrivePipeline(id=4, name="Novas franquias")])
+        db.session.add_all([PipedriveStage(id=31, pipeline_id=3, name="Lead novo", order_nr=1),
+                            PipedriveStage(id=32, pipeline_id=3, name="Conectados", order_nr=2),
+                            PipedriveStage(id=33, pipeline_id=3, name="Reunião agendada", order_nr=3),
+                            PipedriveStage(id=41, pipeline_id=4, name="Reunião realizada", order_nr=1),
+                            PipedriveStage(id=42, pipeline_id=4, name="COF enviada", order_nr=2)])
+        people = [(1, "Caio", "11987654322"), (2, "Eva", "11987654324"), (3, "Gil", "21999998888"),
+                  (4, "Fabio", "11987654325"), (5, "Hugo", "11987654326")]
+        db.session.add_all([PipedrivePerson(id=i, name=n, phones=p) for i, n, p in people])
+        when = datetime(2026, 12, 1, 12)
         db.session.add_all([
-            PipedriveDeal(id=501, pipeline_id=3, stage_id=32, owner_id=sdr_pd, person_id=1, status="open",
-                          add_time=datetime(2026, 12, 1, 12)),
-            PipedriveDeal(id=502, pipeline_id=3, stage_id=31, owner_id=sdr_pd, person_id=2, status="lost",
-                          lost_reason="Sem capital", add_time=datetime(2026, 12, 1, 12)),
-            PipedriveDeal(id=503, pipeline_id=3, stage_id=31, owner_id=sdr_pd, person_id=3, status="open",
-                          add_time=datetime(2026, 12, 2, 12)),
+            PipedriveDeal(id=501, pipeline_id=3, stage_id=32, owner_id=sdr_pd, person_id=1, status="open", add_time=when),
+            PipedriveDeal(id=502, pipeline_id=3, stage_id=32, owner_id=sdr_pd, person_id=2, status="lost",
+                          lost_reason="Sem capital", add_time=when),
+            PipedriveDeal(id=503, pipeline_id=3, stage_id=31, owner_id=sdr_pd, person_id=3, status="open", add_time=when),
+            PipedriveDeal(id=504, pipeline_id=4, stage_id=42, owner_id=closer_pd, person_id=4, status="open",
+                          add_time=when),
+            PipedriveDeal(id=505, pipeline_id=3, stage_id=31, owner_id=sdr_pd, person_id=5, status="open", add_time=when),
         ])
-        db.session.add(DealStageChange(deal_id=501, to_stage_id=32, owner_id=sdr_pd,
-                                       changed_at=datetime(2026, 12, 4, 15)))
         db.session.commit()
 
 
 def test_crm_fed_by_bases_and_pipedrive(app, client):
-    """Todos os contatos das bases viram leads (um por telefone) e as pessoas com negócio no Pipedrive também; o que
-    já foi feito fora do CRM move a etapa sozinho (sem repetir nem desfazer o que o time fizer) e nada duplica."""
+    """Todos os contatos das bases viram leads (um por telefone). Uma vez só (carga inicial), cada lead vai para onde
+    o Pipedrive diz: etapa do pré-vendas (menos a entrada) com o dono como SDR, funil dos closers no funil de vendas,
+    perdido com o motivo. Depois, a etapa é do CRM: o Pipedrive não move mais quem já foi colocado."""
     sdr_id = add_user(app, "sdr", pd_role="sdr")
-    add_user(app, "outro", pd_role="sdr")
-    _seed_bases_and_pipedrive(app, sdr_id)
+    closer_id = add_user(app, "closer", pd_role="closer")
+    _seed_bases_and_pipedrive(app, sdr_id, closer_id)
 
-    page = client.get("/v2/crm/leads").get_data(as_text=True)  # abrir a tela já sincroniza
-    assert "Bases e Pipedrive" in page and "Atualizar com o Pipedrive" in page
+    page = client.get("/v2/crm/leads?ver=tabela").get_data(as_text=True)  # abrir a tela já sincroniza
+    assert "Atualizar com o Pipedrive" in page
     with app.app_context():
         leads = {l.name: l for l in V2Lead.query.all()}
-        assert sorted(leads) == ["Ana", "Bia", "Caio", "Davi", "Eva", "Fabio", "Gil"]
-        assert leads["Ana"].origin == "Base Varejo" and leads["Gil"].origin == "Pipedrive"
-        assert leads["Ana"].sdr_stage == "novo" and leads["Fabio"].sdr_stage == "novo"
-        assert leads["Bia"].sdr_stage == "tentativa" and leads["Bia"].touch_count == 2
+        assert sorted(leads) == ["Ana", "Bia", "Caio", "Davi", "Eva", "Fabio", "Hugo"]  # Gil só está na entrada
+        assert leads["Ana"].origin == "Base Varejo" and (leads["Ana"].sdr_stage, leads["Ana"].sdr_id) == ("novo", None)
+        assert leads["Bia"].sdr_stage == "tentativa" and leads["Bia"].sdr_id is None and leads["Bia"].touch_count == 2
         assert leads["Bia"].last_contact_on == date(2026, 12, 3)
-        assert leads["Davi"].sdr_stage == "tentativa" and leads["Davi"].touch_count == 1
-        assert leads["Caio"].sdr_stage == "reuniao" and leads["Caio"].pd_status == "reuniao"
-        assert leads["Caio"].sales_stage is None and leads["Caio"].sdr_id == sdr_id
+        assert leads["Davi"].sdr_stage == "novo" and leads["Davi"].touch_count == 0  # e-mail não conta
+        assert (leads["Caio"].sdr_stage, leads["Caio"].sdr_id) == ("retorno", sdr_id)
+        assert leads["Caio"].pd_stage == "Pré-vendas · Conectados" and leads["Caio"].pd_status == "aberto"
         assert leads["Eva"].sdr_stage == "perdido" and leads["Eva"].lost_reason == "Sem capital"
-        assert leads["Gil"].sdr_stage == "tentativa" and leads["Gil"].pd_status == "aberto"
-        assert Contact.query.count() == 7  # as bases não mudam
-        assert crm_sync.last_run()["result"]["from_bases"] == 6
-        assert crm_sync.last_run()["result"]["from_pipedrive"] == 1
-        assert V2LeadEvent.query.filter_by(kind="criado").count() == 7
+        assert (leads["Fabio"].sdr_stage, leads["Fabio"].sales_stage, leads["Fabio"].closer_id) == \
+            ("reuniao", "cof", closer_id)
+        assert (leads["Hugo"].sdr_stage, leads["Hugo"].sdr_id, leads["Hugo"].pd_status) == ("novo", None, "entrada")
+        assert Contact.query.count() == 8  # as bases não mudam
+        assert crm_sync.last_run()["result"]["from_bases"] == 7 and crm_sync.funnels_loaded()
         caio_id, eva_id = leads["Caio"].id, leads["Eva"].id
         auto = V2LeadEvent.query.filter_by(lead_id=caio_id, kind="etapa").one()
-        assert auto.user_id is None and "Pipedrive" in auto.text
+        assert auto.user_id is None and "Conectados" in auto.text
 
-    # De novo (botão do time): nada duplica e nada se move outra vez
+    assert "Pré-vendas · Conectados" in client.get(f"/v2/crm/leads/{caio_id}").get_data(as_text=True)
+    board = client.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    assert "Caio" in board and "Ana" not in board  # só cai no funil o que tem SDR
+    assert "Fabio" in client.get("/v2/crm/funil-vendas").get_data(as_text=True)
+
+    # Carga única: o negócio do Caio anda no Pipedrive e o CRM não acompanha; nada duplica
+    with app.app_context():
+        db.session.get(PipedriveDeal, 501).stage_id = 33
+        db.session.commit()
+    events = None
+    with app.app_context():
+        events = V2LeadEvent.query.filter_by(kind="etapa").count()
     assert client.post("/v2/crm/atualizar").status_code == 302
     with app.app_context():
-        assert V2Lead.query.count() == 7 and V2LeadEvent.query.filter_by(kind="etapa").count() == 5
+        assert V2Lead.query.count() == 7 and V2LeadEvent.query.filter_by(kind="etapa").count() == events
+        assert db.session.get(V2Lead, caio_id).sdr_stage == "retorno"
+        assert db.session.get(V2Lead, caio_id).pd_stage == "Pré-vendas · Reunião agendada"  # a informação atualiza
 
-    # O time tira a Eva de Perdido: o sistema não desfaz; reunião do Pipedrive sem reunião no CRM ainda se move
-    eva_page = client.get(f"/v2/crm/leads/{eva_id}").get_data(as_text=True)
-    assert "Perdido no Pipedrive" in eva_page
+    # O time tira a Eva de Perdido: fica assim
     client.post(f"/v2/crm/leads/{eva_id}/etapa", data={"etapa": "retorno"})
     with app.app_context():
-        lead = db.session.get(V2Lead, caio_id)
-        assert [k for k, _v in crm.sdr_targets(lead)] == ["tentativa", "retorno", "reagendar", "perdido"]
         crm_sync.sync()
         assert db.session.get(V2Lead, eva_id).sdr_stage == "retorno"
 
-    # Contato novo numa base entra sozinho na próxima atualização
+    # Contato novo numa base, já com negócio em Conectados: é colocado uma vez, quando entra
     with app.app_context():
-        db.session.add(Contact(base_id=Base.query.filter_by(name="Varejo").one().id, full_name="Hugo",
-                               first_name="Hugo", phone="11911112222"))
+        db.session.add(Contact(base_id=Base.query.filter_by(name="Varejo").one().id, full_name="Ivo",
+                               first_name="Ivo", phone="11911112222"))
+        db.session.add(PipedrivePerson(id=6, name="Ivo", phones="11911112222"))
+        db.session.add(PipedriveDeal(id=506, pipeline_id=3, stage_id=32, owner_id=db.session.get(User, sdr_id).pd_user_id,
+                                     person_id=6, status="open", add_time=datetime(2026, 12, 5)))
         db.session.commit()
     client.post("/v2/crm/atualizar")
     with app.app_context():
-        assert V2Lead.query.filter_by(name="Hugo", sdr_stage="novo").count() == 1
+        ivo = V2Lead.query.filter_by(name="Ivo").one()
+        assert (ivo.sdr_stage, ivo.sdr_id) == ("retorno", sdr_id)
 
-    table = client.get("/v2/crm/leads?pipedrive=perdido").get_data(as_text=True).split("<tbody>")[1]
-    assert ">Eva<" in table and ">Gil<" not in table  # o negócio dela segue perdido no Pipedrive
+    table = client.get("/v2/crm/leads?ver=tabela&pipedrive=perdido").get_data(as_text=True).split("<tbody>")[1]
+    assert ">Eva<" in table and ">Caio<" not in table  # o negócio dela segue perdido no Pipedrive
 
 
 def test_crm_visibility_by_owner(app, client):
@@ -290,7 +308,7 @@ def test_leads_by_base_and_directing(app, client):
         base_id = base.id
 
     page = client.get("/v2/crm/leads").get_data(as_text=True)  # por base é o padrão
-    assert "Por base" in page and "Varejo" in page and "Direcionar para SDRs" in page
+    assert "Por base" in page and "Varejo" in page and "Direcionar 8 sem SDR" in page and "com SDR ou trabalhados" in page
     assert "8 leads novos sem SDR" in page
     board = client.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
     assert "Lead A" not in board  # sem SDR, não cai no funil
@@ -304,7 +322,15 @@ def test_leads_by_base_and_directing(app, client):
     sdr_board = login(app, "ana").get("/v2/crm/funil-prospeccao").get_data(as_text=True)
     assert sdr_board.count('class="v2-deal"') == 3
 
+    # tabela sem filtro: uma seção por base, que carrega só a tabela dela ao abrir
+    sections = client.get("/v2/crm/leads?ver=tabela").get_data(as_text=True)
+    assert "v2-lead-section" in sections and "Varejo" in sections and 'name="lead"' not in sections
+    assert f"base={base_id}" in sections and "parcial=1" in sections and "3 sem SDR" in sections
+    part = client.get(f"/v2/crm/leads?ver=tabela&base={base_id}&parcial=1").get_data(as_text=True)
+    assert "<html" not in part and "8 lead(s)" in part and f'id="direcionar-b{base_id}"' in part
+
     table = client.get("/v2/crm/leads?ver=tabela&pessoa=-1").get_data(as_text=True)
+    assert "data-live-area" in table and "data-live" in table
     assert "3 lead(s)" in table and 'name="lead"' in table and "Sem SDR" in table
     client.post("/v2/crm/leads/direcionar", data={"lead": free[:2], "sdr": bia})
     with app.app_context():
