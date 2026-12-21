@@ -305,4 +305,19 @@ class V2LeadFile(db.Model):
     size = db.Column(db.Integer, nullable=False)
     uploaded_at = db.Column(db.DateTime, nullable=False)
     uploaded_by = db.Column(db.Integer)
+
+
+class V2UserPhoto(db.Model):
+    """Foto de perfil de cada pessoa (2.0.0-alfa.26): quadrada, recortada em círculo no navegador antes de subir.
+    Fica no banco, como as planilhas (a Vercel não tem disco); a tabela de usuários do sistema atual não muda."""
+
+    __tablename__ = "v2_user_photo"
+
+    user_id = db.Column(db.Integer, primary_key=True)  # User.id
+    mime = db.Column(db.String(20), nullable=False)
+    content = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    size = db.Column(db.Integer, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
 from . import cof_models  # noqa: E402,F401 (envio de COF, 2.0.0-alfa.19)

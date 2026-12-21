@@ -93,7 +93,8 @@ CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_direct_leads": "c
                  "crm_metas": "crm_metas", "crm_metas_salvar": "crm_metas", "crm_cadencias": "cadencias",
                  "crm_mensagens": "mensagens", "crm_onboarding": "onboarding"}
 # Endpoints que qualquer pessoa logada usa, de qualquer seção (sino de notificações)
-OPEN_ENDPOINTS = {"v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy"}
+OPEN_ENDPOINTS = {"v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy",
+                  "v2.account_photo", "v2.user_photo"}
 
 
 def section_of(endpoint: str | None, view_args: dict | None = None) -> str | None:

@@ -65,7 +65,8 @@ def test_v0_profiles_limit_sections(app, client, user_client):
     # administrador: entra pelo painel do CRM e vê as configurações
     assert client.get("/v2/").headers["Location"].endswith("/v2/crm/atividades")
     page = client.get("/v2/comercial/painel").get_data(as_text=True)
-    assert "Administrador" in page and "Configurações" in page and "/v2/comercial/fila" in page
+    assert "Administrador" in page and "Configurações" in page
+    assert "/v2/comercial/fila" in client.get("/v2/andamento").get_data(as_text=True)  # Dados do Pipedrive
     # usuário comum: fila, bases, ligações, metas, pipeline, envios e alertas; nada de painel, gestão ou usuários
     assert user_client.get("/v2/").headers["Location"].endswith("/v2/comercial/fila")
     for path in ["/v2/comercial/fila", "/v2/comercial/bases/", "/v2/comercial/ligacoes", "/v2/comercial/metas",
@@ -117,7 +118,7 @@ def test_legacy_screens_inside_new_version(app, client):
         assert 'href="/metas' not in page and 'href="/fila' not in page and 'href="/usuarios' not in page, path
     # aba ativa e área destacada
     metas = client.get("/v2/comercial/metas").get_data(as_text=True)
-    assert 'class="v2-item is-active" href="/v2/comercial/metas"' in metas
+    assert "Dados do Pipedrive" in metas.split('class="v2-where"')[1].split("</div>")[0]
     # redirecionamento de uma tela do sistema atual continua na nova versão
     saved = client.post("/v2/comercial/fila/cadencia", data={"canal": [""], "espera": ["0"]})
     assert saved.status_code == 302 and saved.headers["Location"].startswith("/v2/comercial/fila")
@@ -772,9 +773,11 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     # tela fora das áreas (Dados do Pipedrive): o menu lateral continua na última área aberta
     page = client.get("/v2/comercial/metas").get_data(as_text=True)
     assert 'data-area="ongoing"' in _area_list(page)[1]
-    foot = page.split('class="v2-side-foot"')[1]
-    pipedrive = foot.split("data-legacy")[1].split("</details>")[0]
-    assert ">Dados do Pipedrive<" in pipedrive and "legado" in pipedrive
+    # 2.0.0-alfa.26: Dados do Pipedrive saem do menu e ficam na tela de Andamento da 2.0 (botão Versão 2.0 do topo)
+    assert "data-legacy" not in page and "Dados do Pipedrive" in page.split('class="v2-where"')[1].split("</div>")[0]
+    overview = client.get("/v2/andamento").get_data(as_text=True)
+    pipedrive = overview.split('id="pipedrive"')[1].split("</section>")[0]
+    assert ">Dados do Pipedrive<" in pipedrive.replace("</svg> ", ">") and "Legado" in pipedrive
     assert ">Funil do Pipedrive<" in pipedrive
     menu_html = page.split('class="v2-nav"')[1].split("</aside>")[0]  # telas da área e o rodapé
     assert ">Envios<" not in page and ">Pipeline<" not in menu_html and ">BestPipe<" not in menu_html
@@ -784,9 +787,10 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert "Subir atividade" not in page.split('class="v2-top"')[1].split("</header>")[0]
     assert 'data-side-resize' in page and 'data-side-toggle' not in page and "v2-brand" in page
     # as bases do sistema atual abrem a tela delas de novo (não levam mais para Leads); Envios fica em Bases
-    bases = client.get("/v2/comercial/bases/")
+    # quem não abre o Andamento (aqui, o usuário comum) continua com Dados do Pipedrive no rodapé do menu
+    bases = user_client.get("/v2/comercial/bases/")
     assert bases.status_code == 200 and 'is-active" href="/v2/comercial/bases/"' in bases.get_data(as_text=True)
-    envios = client.get("/v2/comercial/bases/atividades").get_data(as_text=True).split('data-legacy')[1]
+    envios = user_client.get("/v2/comercial/bases/atividades").get_data(as_text=True).split('data-legacy')[1]
     assert 'is-active" href="/v2/comercial/bases/"' in envios.split("</details>")[0]
     # administrador comum vê o menu, mas não muda
     assert "Só o admin master muda o menu" in client.get("/v2/configuracoes/menu").get_data(as_text=True)
@@ -870,3 +874,56 @@ def test_cargo_frozen_from_pipedrive_link(app):
             migrations._cargo_sem_pipedrive(conn)
         assert db.session.get(V2UserAccess, sdr_id).profile == "closer"
         assert db.session.get(V2UserAccess, comum.id) is None
+
+
+def test_account_menu_and_profile_photo(app, client, user_client):
+    """2.0.0-alfa.26: a conta sai do rodapé do menu e vira a foto no canto do topo, que abre Editar perfil, Tema e
+    Sair. Cada pessoa sobe a própria foto em Minha conta (recorte redondo no navegador); a foto fica em
+    v2_user_photo, e o endereço dela muda a cada troca."""
+    import base64
+
+    from app.v2.models import V2UserPhoto
+
+    page = client.get("/v2/crm/atividades").get_data(as_text=True)
+    top = page.split('class="v2-top"')[1].split("</header>")[0]
+    me = top.split("data-me-menu")[1].split("</details>")[0]
+    assert 'href="/v2/conta"' in me and ">Editar perfil<" in me and 'data-theme-set="light"' in me
+    assert 'data-theme-set="dark"' in me and ">Sair<" in me and "data-logout" in me
+    assert "data-theme-toggle" not in top and top.count("data-logout") == 1  # tema e sair só dentro da conta
+    assert 'class="v2-user' not in page  # o nome e a bolinha saíram do rodapé do menu
+    assert ">A<" in me.split("</summary>")[0]  # sem foto: a inicial
+    account = client.get("/v2/conta").get_data(as_text=True)
+    assert "data-photo-editor" in account and "foto.js" in account and "Escolher foto" in account
+
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 200
+    data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
+    answer = client.post("/v2/conta/foto", data={"foto": data_url})
+    assert answer.status_code == 302 and answer.headers["Location"].endswith("/v2/conta")
+    with app.app_context():
+        admin = User.query.filter_by(username="admin").one()
+        photo = db.session.get(V2UserPhoto, admin.id)
+        assert photo.mime == "image/jpeg" and photo.size == len(jpeg)
+        admin_id = admin.id
+    page = client.get("/v2/crm/atividades").get_data(as_text=True)
+    me = page.split("data-me-menu")[1].split("</details>")[0]
+    src = me.split('<img src="')[1].split('"')[0]
+    assert src.startswith(f"/v2/fotos/{admin_id}?v=")
+    image = user_client.get(src)  # qualquer pessoa logada vê a foto dos outros
+    assert image.status_code == 200 and image.data == jpeg and image.mimetype == "image/jpeg"
+    assert "immutable" in image.headers["Cache-Control"]
+    assert app.test_client().get(src).status_code == 302  # sem login, não
+    assert "Trocar foto" in client.get("/v2/conta").get_data(as_text=True)
+    # recusa o que não é imagem (pelo conteúdo, não pelo nome)
+    fake = "data:image/png;base64," + base64.b64encode(b"<svg onload=alert(1)>").decode()
+    client.post("/v2/conta/foto", data={"foto": fake})
+    assert "O arquivo não é uma imagem válida" in client.get("/v2/conta").get_data(as_text=True)
+    huge = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff" + b"\x00" * 500_000).decode()
+    client.post("/v2/conta/foto", data={"foto": huge})
+    with app.app_context():
+        assert db.session.get(V2UserPhoto, admin_id).size == len(jpeg)  # a foto anterior continua
+    # remover volta para a inicial
+    client.post("/v2/conta/foto", data={"action": "remover"})
+    with app.app_context():
+        assert db.session.get(V2UserPhoto, admin_id) is None
+    assert client.get(src).status_code == 404
+    assert 15 in migrations.migration_ids()

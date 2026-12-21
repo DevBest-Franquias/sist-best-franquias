@@ -3,7 +3,8 @@
 {% block content %}
 <div class="narrow-page">
   <div class="card account-head">
-    <span class="avatar" aria-hidden="true">{{ current_user.display_name[:1]|upper }}</span>
+    {% set my_photo = photo_url(current_user) %}
+    <span class="avatar {{ 'has-photo' if my_photo }}" aria-hidden="true">{% if my_photo %}<img src="{{ my_photo }}" alt="">{% else %}{{ current_user.display_name[:1]|upper }}{% endif %}</span>
     <span class="overline">Minha conta</span>
     <h1 class="account-email">{{ current_user.display_name }}</h1>
     {% if current_user.email %}<p class="muted account-login">{{ icon('mail', 14) }} {{ current_user.email }}</p>{% endif %}
@@ -14,6 +15,39 @@
     <form method="post" action="{{ url_for('auth.logout') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-sm" type="submit">{{ icon('log-out', 14) }}Sair</button>
+    </form>
+  </div>
+  {#- Foto de perfil: escolhe a imagem, ajusta o recorte redondo (arrastar e zoom) e salva; o navegador manda só o
+      quadrado recortado (foto.js) -#}
+  <div class="card photo-card" data-photo-editor>
+    <h3>Foto</h3>
+    <p class="muted">Aparece no topo do sistema, no botão da sua conta. Escolha uma imagem e ajuste o recorte redondo.</p>
+    <div class="photo-actions">
+      <label class="btn btn-sm">{{ icon('upload', 14) }}{{ 'Trocar foto' if my_photo else 'Escolher foto' }}
+        <input type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" data-photo-input></label>
+      {% if my_photo %}
+      <form method="post" action="{{ url_for('v2.account_photo') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-ghost" type="submit" name="action" value="remover">{{ icon('trash', 14) }}Remover foto</button>
+      </form>
+      {% endif %}
+    </div>
+    <p class="hint" data-photo-error role="alert" hidden></p>
+    <form method="post" action="{{ url_for('v2.account_photo') }}" class="photo-crop-form" data-photo-form hidden>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="foto" data-photo-data>
+      <div class="photo-crop" data-photo-crop tabindex="0" role="application"
+           aria-label="Recorte da foto: arraste ou use as setas para mover; + e − para o zoom">
+        <canvas width="560" height="560" data-photo-canvas></canvas>
+        <span class="photo-crop-ring" aria-hidden="true"></span>
+      </div>
+      <label class="photo-zoom">{{ icon('search', 14) }}Zoom
+        <input type="range" min="1" max="4" step="0.01" value="1" data-photo-zoom aria-label="Zoom da foto"></label>
+      <p class="hint">Arraste a imagem para ajustar o que fica dentro do círculo.</p>
+      <div class="photo-buttons">
+        <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar foto</button>
+        <button class="btn btn-sm" type="button" data-photo-cancel>Cancelar</button>
+      </div>
     </form>
   </div>
   <div class="card">
@@ -37,3 +71,4 @@
   </div>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='foto.js') }}"></script>{% endblock %}

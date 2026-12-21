@@ -285,6 +285,10 @@ def _areas_no_topo(conn) -> None:
                  {"d": json.dumps(data, ensure_ascii=False), "i": row[0]})
 
 
+def _fotos(conn) -> None:
+    """2.0.0-alfa.26: tabela v2_user_photo (foto de perfil de cada pessoa), criada pelo create_all."""
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -301,6 +305,7 @@ MIGRATIONS = [
     (13, "2.0.0-alfa.19 · tabelas do envio de COF, trazido do sistema envio-cof", _cof),
     (14, "2.0.0-alfa.21 · áreas numa lista no topo, na ordem Marketing, Comercial, Onboarding, Ongoing e Gestão",
      _areas_no_topo),
+    (15, "2.0.0-alfa.26 · foto de perfil de cada pessoa", _fotos),
 ]
 
 

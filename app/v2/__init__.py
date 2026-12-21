@@ -16,11 +16,12 @@ inicial e abas no topo.
 import os
 from datetime import date
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_from_directory, url_for
+from flask import (Blueprint, abort, flash, jsonify, make_response, redirect, render_template, request,
+                   send_from_directory, url_for)
 from flask_login import current_user, login_required
 
 from .. import version
-from . import andamento, espelho, menu, metas, secoes
+from . import andamento, espelho, fotos, menu, metas, secoes
 from . import models  # noqa: F401 (registra as tabelas v2_ no banco)
 
 bp = Blueprint("v2", __name__, url_prefix="/v2")
@@ -88,6 +89,12 @@ def v2_context():
     return {"month_label": espelho.month_label, "goal_num": metas.format_number}
 
 
+@bp.app_context_processor
+def photo_context():
+    # foto de perfil em qualquer tela (Minha conta é a mesma no sistema atual e na nova versão)
+    return {"photo_url": fotos.url}
+
+
 @bp.route("/")
 def home():
     """Entrada da nova versão (o login cai aqui): a primeira seção que a pessoa pode abrir, começando pelo
@@ -103,7 +110,9 @@ def overview():
     """Andamento da construção da 2.0: porcentagem pronta, backlog, sistemas e o log das versões da 2.x."""
     items = andamento.load()
     log = [e for e in version.changelog() if e.get("line") == "v2"]
-    return render_template("v2/home.html", systems=SYSTEMS, status_label=STATUS_LABEL, blocks=BLOCKS,
+    # Dados do Pipedrive (legado) moram aqui desde a 2.0.0-alfa.26, fora do menu lateral
+    pipedrive = next((s for s in menu.sidebar()["sections"] if s["id"] == menu.LEGACY_SECTION), None)
+    return render_template("v2/home.html", pipedrive=pipedrive, systems=SYSTEMS, status_label=STATUS_LABEL, blocks=BLOCKS,
                            block_by_key=BLOCK, items=items, phases=andamento.by_phase(items),
                            progress=andamento.progress(items), statuses=andamento.STATUSES,
                            phase_names=andamento.PHASES, goal=andamento.GOAL, log=log,
@@ -189,6 +198,37 @@ def account():
     from ..auth import account as legacy_account
 
     return legacy_account()
+
+
+@bp.route("/conta/foto", methods=["POST"])
+def account_photo():
+    """Minha conta: sobe a foto (já recortada em círculo no navegador) ou tira a foto."""
+    if request.form.get("action") == "remover":
+        if fotos.remove(current_user.id):
+            flash("Foto removida.", "success")
+    else:
+        try:
+            fotos.save(current_user.id, request.form.get("foto", ""))
+        except fotos.Refused as refused:
+            flash(str(refused), "error")
+        else:
+            flash("Foto atualizada.", "success")
+    return redirect(url_for("v2.account"))
+
+
+@bp.route("/fotos/<int:user_id>")
+def user_photo(user_id):
+    """Foto de perfil de uma pessoa (qualquer pessoa logada vê: aparece no topo, em listas e nas fichas)."""
+    photo = fotos.load(user_id)
+    if photo is None:
+        abort(404)
+    response = make_response(photo.content)
+    response.headers["Content-Type"] = photo.mime
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    # o endereço leva a data da troca (?v=): o navegador guarda; sem ela, confere a cada vez
+    response.headers["Cache-Control"] = ("private, max-age=31536000, immutable" if request.args.get("v")
+                                         else "private, no-cache")
+    return response
 
 
 # ------------------------------------------------------------------ usuários: cargo, crachás e telas (Configurações)
