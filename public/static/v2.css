@@ -1495,3 +1495,20 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
   .v2-fe-q-actions { margin-left: auto; }
   .v2-fe-secao-head { padding: var(--space-3) var(--space-4); }
 }
+.v2-head-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+
+/* COF: virada (Configurações → Dados e integrações) */
+.v2-virada { margin-top: var(--space-5); padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-md, 10px); }
+.v2-virada-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+.v2-virada-head h4 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.v2-virada-lista { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-2); }
+.v2-virada-lista li { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--fs-body-s); }
+.v2-virada-lista li > .icon { flex-shrink: 0; margin-top: 2px; }
+.v2-virada-lista .is-ok > .icon { color: var(--success); }
+.v2-virada-lista .is-err > .icon { color: var(--danger); }
+.v2-virada-lista .is-warn > .icon { color: var(--warning, #8A5700); }
+.v2-virada-passos { margin: var(--space-2) 0 var(--space-3); padding-left: var(--space-5); }
+.v2-virada-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.v2-virada-check { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font-size: var(--fs-body-s); flex: 1 1 280px; }
+.v2-virada-check input { margin-top: 3px; accent-color: var(--text-brand); }
+#cof > .bp-row { flex-wrap: wrap; }

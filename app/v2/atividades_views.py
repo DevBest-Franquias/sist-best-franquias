@@ -461,7 +461,8 @@ def data_integrations():
     from . import cof_views
 
     return render_template("v2/dados_integracoes.html", counts=counts,
-                           can_pipedrive=crm.secoes.can("integracao"), cof=cof_views.status())
+                           can_pipedrive=crm.secoes.can("integracao"), cof=cof_views.status(),
+                           virada=cof_views.virada() if current_user.is_master else None)
 
 
 @bp.route("/configuracoes/dados/exportar")

@@ -9,6 +9,22 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.32] — 21/12/2026 · Virada do envio de COF pronta para ligar
+
+Fase 5 do envio de COF: tudo o que o envio-cof fazia já está no BestPipe, e a virada passa a ser um botão.
+
+- **Virada** (Configurações → Dados e integrações → Envio de COF, só o admin master): a lista do que conferir antes
+  (banco do envio-cof, R2, arquivos conferidos no bucket, modelo de COF para os dois tipos, formulário de qualificação
+  publicado e, recomendado, todo mundo de lá com login aqui) e o botão **Fazer a cópia final e ligar**. Na hora, o
+  BestPipe traz o que entrou no envio-cof até ali e só liga se a conferência bater. Depois de ligada, a tela mostra
+  quando e quem ligou, os próximos passos (redirecionar o endereço antigo, avisar o time, guardar o banco antigo) e o
+  botão para desligar e voltar ao envio-cof.
+- **PDF das respostas** do formulário de qualificação (na tela da COF do candidato e nas respostas), igual ao do
+  envio-cof.
+- **Nova COF com os dados no endereço**, como a tela de celular do envio-cof:
+  `/v2/cof/nova?nome=...&cpf=...&email=...&telefone=...&modelo=home_office` já abre preenchida.
+- Em Dados e integrações, os botões do envio de COF quebram linha no celular (a tela rolava para o lado).
+
 ## [2.0.0-alfa.31] — 21/12/2026 · Editor do formulário de qualificação pelo BestPipe
 
 Fase 4 do envio de COF, última parte. Como no resto da COF, publicar fica **desligado até a virada**.

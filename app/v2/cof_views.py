@@ -21,6 +21,92 @@ def status() -> dict:
             "can_copy": bool(current_user.is_authenticated and current_user.is_master)}
 
 
+VIRADA_EM, VIRADA_POR = "cof.virada_em", "cof.virada_por"
+
+
+def virada() -> dict:
+    """Quadro da virada (fase 5) em Dados e integrações: situação da chave e o que conferir antes de ligar."""
+    from ..models import AppSetting, User
+    from . import cof_envio, cof_formulario_editor, cof_publico
+
+    report = cof_copia.last_report() or {}
+    files = report.get("files") or {}
+    modelos = cof_envio.disponiveis()
+    sem_login = [p.get("nome") or p.get("email") for p in report.get("people") or [] if not p.get("user_id")]
+    itens = [
+        {"ok": bool(cof_copia.source_url()), "obrigatorio": True, "titulo": "Banco do envio-cof configurado",
+         "detalhe": "A cópia final lê os dados de lá na hora de ligar."},
+        {"ok": cof_arquivos.configured(), "obrigatorio": True, "titulo": "Arquivos no R2 configurados",
+         "detalhe": "Os PDFs da COF, dos modelos, contratos e aditivos ficam no mesmo bucket."},
+        {"ok": bool(files) and not files.get("missing_count"), "obrigatorio": True,
+         "titulo": "Arquivos conferidos no R2",
+         "detalhe": (f"Conferidos em {files['when_br']}: faltam {files['missing_count']}." if files.get("missing_count")
+                     else f"Conferidos em {files['when_br']}, todos no bucket." if files.get("when_br")
+                     else "Use Conferir arquivos no R2.")},
+        {"ok": all(modelos.values()), "obrigatorio": True, "depois_da_copia": True, "titulo": "Modelo de COF para os dois tipos",
+         "detalhe": ", ".join(f"{cof_telas.MODELO[k]}: {'ok' if v else 'falta'}" for k, v in modelos.items())},
+        {"ok": cof_formulario_editor.atual() is not None, "obrigatorio": True, "depois_da_copia": True,
+         "titulo": "Formulário de qualificação publicado", "detalhe": "Os links de formulário mostram a versão atual."},
+        {"ok": not sem_login, "obrigatorio": False, "titulo": "Todo mundo do envio-cof com login no BestPipe",
+         "detalhe": ("Sem login: " + ", ".join(sem_login) + ". Os envios delas continuam aqui, mas elas não entram."
+                     if sem_login else "Cada pessoa entra com o mesmo e-mail.")},
+    ]
+    quem = AppSetting.get(VIRADA_POR)
+    user = db.session.get(User, int(quem)) if quem and quem.isdigit() else None
+    em = AppSetting.get(VIRADA_EM)
+    return {"ligado": cof_publico.ligado(), "itens": itens,
+            "pronto": all(i["ok"] for i in itens if i["obrigatorio"]),
+            "em": _br(em) if em else None, "por": user.display_name if user else None}
+
+
+@bp.route("/configuracoes/dados/cof/virada", methods=["POST"])
+def data_cof_virada():
+    """Liga (ou desliga) o envio de COF no BestPipe. Ligar faz a cópia final do envio-cof antes e só liga se ela
+    conferir; desligar devolve o uso ao envio-cof (o que foi criado aqui depois da virada não vai para lá)."""
+    from datetime import datetime, timezone
+
+    from ..models import AppSetting
+    from . import cof_publico
+
+    if not current_user.is_master:
+        abort(403)
+    voltar = redirect(url_for("v2.data_integrations") + "#virada")
+    if request.form.get("acao") == "desligar":
+        if cof_publico.ligado():
+            cof_publico.ligar(False)
+            flash("Envio de COF desligado no BestPipe: as páginas do candidato voltaram a ser só prévia. O que foi "
+                  "criado aqui desde a virada não existe no envio-cof.", "success")
+        return voltar
+    if cof_publico.ligado():
+        return voltar
+    if request.form.get("confirmo") != "1":
+        flash("Confirme que ninguém está mais enviando COF pelo envio-cof.", "error")
+        return voltar
+    # modelos e formulário podem chegar com a própria cópia final: esses são conferidos depois dela
+    if not all(i["ok"] for i in virada()["itens"] if i["obrigatorio"] and not i.get("depois_da_copia")):
+        flash("Ainda há itens obrigatórios pendentes na lista da virada.", "error")
+        return voltar
+    try:  # cópia final: o que entrou no envio-cof até agora
+        report = cof_copia.copy(user_id=current_user.id)
+    except cof_copia.CopyError as exc:
+        flash(f"A cópia final não rodou, então nada foi ligado. {exc}", "error")
+        return voltar
+    if not report["ok"]:
+        flash(f"A cópia final achou {len(report['problems'])} diferença(s), então nada foi ligado. Veja a lista "
+              "abaixo e tente de novo.", "error")
+        return voltar
+    if not virada()["pronto"]:  # modelos e formulário chegam com a cópia: confere de novo
+        flash("Depois da cópia final ainda falta item obrigatório na lista da virada, então nada foi ligado.", "error")
+        return voltar
+    cof_publico.ligar(True)
+    AppSetting.put(VIRADA_EM, datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds"))
+    AppSetting.put(VIRADA_POR, str(current_user.id))
+    db.session.commit()
+    flash("Virada feita: cópia final conferida e o envio de COF ligado no BestPipe. Agora ligue o redirecionamento "
+          "do endereço antigo do envio-cof.", "success")
+    return voltar
+
+
 def _br(iso: str) -> str:
     from datetime import datetime
 
@@ -130,6 +216,33 @@ def cof_respostas(envio_id):
     return render_template("v2/cof_respostas.html", e=item, dados=cof_telas.respostas(item), t=cof_telas)
 
 
+@bp.route("/cof/envios/<envio_id>/respostas/pdf")
+def cof_respostas_pdf(envio_id):
+    """PDF com as respostas do formulário de qualificação (gerado na hora, como no envio-cof)."""
+    import re
+
+    from flask import make_response
+
+    from . import cof_pdf
+
+    item = _envio(envio_id)
+    dados = cof_telas.respostas(item)
+    if dados is None:
+        abort(404)
+    titulo = re.sub(r"\s*[-–|]\s*Best Franquias\s*$", "", dados["titulo"], flags=re.I).strip() or dados["titulo"]
+    pdf = cof_pdf.gerar_pdf_qualificacao(
+        titulo, item.nome_completo, item.email or "", cof_telas.telefone(item.telefone) if item.telefone else "",
+        cof_telas.br(dados["preenchido_em"], "%d/%m/%Y %H:%M"), dados["versao"],
+        [{"titulo": s["titulo"], "descricao": s["descricao"],
+          "itens": [{"pergunta": i["titulo"], "resposta": i["texto"]} for i in s["itens"]]} for s in dados["secoes"]])
+    resp = make_response(pdf)
+    resp.headers["Content-Type"] = "application/pdf"
+    resp.headers["Content-Disposition"] = f'attachment; filename="Qualificacao-{cof_telas.arquivo(item.nome_completo)}.pdf"'
+    resp.headers["Cache-Control"] = "private, no-store"
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return resp
+
+
 def _pdf(key: str, filename: str):
     if not cof_arquivos.configured():
         flash("O acesso aos arquivos da COF (R2) não está configurado.", "error")
@@ -182,6 +295,16 @@ def cof_nova():
     if request.method == "GET":
         dados = {"nome_completo": lead.name if lead else "", "email": (lead.email or "") if lead else "",
                  "telefone": cof_telas.telefone(lead.phone) if lead and lead.phone else "", "cpf": "", "modelo": ""}
+        # dados no endereço, como o /mobile do envio-cof: /v2/cof/nova?nome=...&cpf=...&email=...&telefone=...&modelo=
+        a = request.args
+        for campo, chave, limite in (("nome_completo", "nome", 200), ("email", "email", 200), ("cpf", "cpf", 20),
+                                     ("telefone", "telefone", 30), ("modelo", "modelo", 30)):
+            if a.get(chave):
+                dados[campo] = a.get(chave, "")[:limite]
+        if dados["cpf"]:
+            dados["cpf"] = cof_telas.cpf(dados["cpf"])
+        if a.get("telefone"):
+            dados["telefone"] = cof_telas.telefone(dados["telefone"])
         return render_template("v2/cof_nova.html", dados=dados, erros={}, lead=lead, ligado=ligado,
                                disponiveis=cof_envio.disponiveis(), t=cof_telas)
 

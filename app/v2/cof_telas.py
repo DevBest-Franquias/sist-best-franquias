@@ -302,7 +302,8 @@ def respostas(item: V2CofEnvio) -> dict | None:
         itens = [{"titulo": p.get("titulo", ""), "texto": texto_da_resposta(p, dados.get(p["id"]))}
                  for p in secao.get("perguntas") or [] if p.get("id") in por_id and _visivel(p, dados, por_id)]
         out.append({"titulo": secao.get("titulo", ""), "descricao": secao.get("descricao", ""), "itens": itens})
-    return {"preenchido_em": row.preenchido_em, "versao": form.versao if form else None, "ip": row.ip,
+    return {"titulo": estrutura.get("titulo") or "Formulário de qualificação",
+            "preenchido_em": row.preenchido_em, "versao": form.versao if form else None, "ip": row.ip,
             "user_agent": row.user_agent, "secoes": out}
 
 

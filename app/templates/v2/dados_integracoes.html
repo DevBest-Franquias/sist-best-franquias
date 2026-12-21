@@ -56,6 +56,36 @@
   {% if r and r.files %}
   <p class="small {{ 'muted' if not r.files.missing_count }}">Arquivos conferidos em {{ r.files.when_br }}: {{ r.files.checked }} de {{ r.files.total }}{% if r.files.missing_count %}, <b>faltam {{ r.files.missing_count }}</b>: {{ r.files.missing|join(', ') }}{% else %}, todos no bucket{% endif %}.</p>
   {% endif %}
+
+  {% if virada %}
+  <div class="v2-virada" id="virada">
+    <div class="v2-virada-head">
+      <h4>{{ icon('rocket', 16) }} Virada</h4>
+      {% if virada.ligado %}<span class="bp-bd green">Ligado no BestPipe</span>{% else %}<span class="bp-bd amber">Envio-cof em uso</span>{% endif %}
+    </div>
+    {% if virada.ligado %}
+    <p class="small">O envio de COF roda no BestPipe{% if virada.em %} desde {{ virada.em }}{% if virada.por %}, ligado por {{ virada.por }}{% endif %}{% endif %}: criar e mandar a COF, páginas do candidato, contratos, aditivos, modelos, mensagens e formulário. A cópia do envio-cof não roda mais.</p>
+    <ol class="small v2-virada-passos">
+      <li>Ligue o redirecionamento do endereço antigo do envio-cof para <code>{{ request.host_url.rstrip('/') }}</code> (links já mandados continuam funcionando, com o mesmo token).</li>
+      <li>Avise o time: COF agora só pelo BestPipe (Comercial → COF ou a ficha do lead).</li>
+      <li>Guarde uma cópia do banco do envio-cof antes de desligá-lo de vez.</li>
+    </ol>
+    <form method="post" action="{{ url_for('v2.data_cof_virada') }}" class="bp-row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-ghost btn-sm" name="acao" value="desligar" type="submit" data-confirm="Desligar o envio de COF no BestPipe e voltar a usar o envio-cof? O que foi criado aqui desde a virada (COFs, confirmações, respostas, contratos) não existe lá.">{{ icon('undo', 14) }}Desligar e voltar ao envio-cof</button></form>
+    {% else %}
+    <p class="small muted">Ligar passa o envio de COF inteiro para o BestPipe. Na hora, o BestPipe faz a cópia final do envio-cof e só liga se ela conferir. Pode ser desfeito aqui mesmo.</p>
+    <ul class="v2-virada-lista">
+      {% for i in virada.itens %}
+      <li class="{{ 'is-ok' if i.ok else ('is-err' if i.obrigatorio else 'is-warn') }}">{{ icon('check-circle' if i.ok else ('circle-x' if i.obrigatorio else 'alert-triangle'), 16) }}<span><b>{{ i.titulo }}</b>{% if not i.obrigatorio %} <small class="muted">(recomendado)</small>{% endif %}<br><small class="muted">{{ i.detalhe }}</small></span></li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="{{ url_for('v2.data_cof_virada') }}" class="v2-virada-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="v2-virada-check"><input type="checkbox" name="confirmo" value="1" required><span>Ninguém está mais enviando COF pelo envio-cof (o time já foi avisado para parar).</span></label>
+      <button class="btn btn-primary btn-sm" name="acao" value="ligar" type="submit" data-confirm="Fazer a cópia final do envio-cof e ligar o envio de COF no BestPipe?">{{ icon('rocket', 14) }}Fazer a cópia final e ligar</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
 </section>
 
 <section class="bp-panel">
