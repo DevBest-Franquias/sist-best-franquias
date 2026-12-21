@@ -6,7 +6,7 @@ from ..models import db, utcnow
 
 
 class V2Document(db.Model):
-    """Documento JSON compartilhado de uma página da nova versão (ex.: as metas do simulador de funil).
+    """Documento JSON compartilhado de uma página da nova versão (ex.: as metas do simulador de produtividade).
 
     Guarda o que as páginas trazidas de outros lugares (protótipos, artefatos) salvavam por conta própria,
     agora no banco do sistema e com quem alterou por último.

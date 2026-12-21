@@ -9,7 +9,7 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.33] — 21/12/2026 · Envio de COF nativo no BestPipe, sem o sistema antigo
+## [2.0.0-alfa.34] — 21/12/2026 · Envio de COF nativo no BestPipe, sem o sistema antigo
 
 O envio-cof deixa de ser necessário depois da virada: o domínio dele passa para o projeto do BestPipe na Vercel e
 tudo abre aqui, sem redirecionamento pelo sistema antigo.
@@ -25,6 +25,23 @@ tudo abre aqui, sem redirecionamento pelo sistema antigo.
 - Próximos passos da virada atualizados: passar o domínio, avisar o time, guardar a cópia do banco antigo e apagar o
   banco e o projeto do envio-cof (o bucket do R2 fica: os PDFs estão nele).
 
+## [2.0.0-alfa.33] — 21/12/2026 · Menu do Comercial, Metas e KPI’s, configurações no topo e fotos
+
+- **Atividades dentro de SDR e de Closer**: sai do menu solto do Comercial; cada uma mostra as atividades que a pessoa
+  faz naquele papel no lead (as reuniões de hoje e os leads sem próximo passo seguem o mesmo papel). O implantador
+  passa a achar as dele no Onboarding.
+- **Metas e KPI’s** (antes Metas e resultados), dentro de SDR e de Closer e, para quem vê o time, também um item da
+  operação inteira no Comercial: as metas do mês de SDRs e de closers somadas e o resumo por pessoa.
+- **Simulador de produtividade** (antes simulador de funil) sai do menu e vira a segunda aba de Metas e KPI’s da
+  operação.
+- **Funis sem textos de explicação**: Pipeline SDR, Pipeline Closer e o funil de onboarding ficam só com o título, os
+  filtros e as colunas.
+- **Usuários**: colunas com título (Pessoa, Função, Permissão); o que se chamava cargo agora é função.
+- **Área no topo do menu lateral**, no lugar do nome dela (o Comercial não aparece mais duas vezes); a lista abre
+  dentro do menu.
+- **Configurações no canto superior direito**: só o ícone de engrenagem, com as telas numa lista.
+- **Foto da pessoa** em toda bolinha com inicial (listas de Usuários da nova versão e do sistema atual); sem foto,
+  continua a inicial.
 ## [2.0.0-alfa.32] — 21/12/2026 · Virada do envio de COF pronta para ligar
 
 Fase 5 do envio de COF: tudo o que o envio-cof fazia já está no BestPipe, e a virada passa a ser um botão.

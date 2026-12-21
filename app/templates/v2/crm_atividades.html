@@ -22,14 +22,15 @@
 <div class="v2-head bp-head">
   <div class="grow"><h1>Atividades</h1></div>
   <div class="bp-seg" role="group" aria-label="Ver atividades como">
-    <a class="{{ 'on' if view == 'lista' }}" aria-pressed="{{ 'true' if view == 'lista' else 'false' }}" href="{{ url_for('v2.crm_atividades', pessoa=owner) }}">{{ icon('list', 15) }}Lista</a>
-    <a class="{{ 'on' if view == 'calendario' }}" aria-pressed="{{ 'true' if view == 'calendario' else 'false' }}" href="{{ url_for('v2.crm_atividades', ver='calendario', pessoa=owner) }}">{{ icon('calendar', 15) }}Calendário</a>
+    <a class="{{ 'on' if view == 'lista' }}" aria-pressed="{{ 'true' if view == 'lista' else 'false' }}" href="{{ url_for('v2.crm_atividades', funcao=role, pessoa=owner) }}">{{ icon('list', 15) }}Lista</a>
+    <a class="{{ 'on' if view == 'calendario' }}" aria-pressed="{{ 'true' if view == 'calendario' else 'false' }}" href="{{ url_for('v2.crm_atividades', funcao=role, ver='calendario', pessoa=owner) }}">{{ icon('calendar', 15) }}Calendário</a>
   </div>
 </div>
 
 {% macro owner_select(extra={}) -%}
 {% if ops %}
 <form method="get" class="bp-owner">
+  <input type="hidden" name="funcao" value="{{ role }}">
   {% for k, v in extra.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
   <label class="small"><span class="muted">Ver agenda de</span>
     <select name="pessoa" onchange="this.form.submit()"><option value="">Toda a equipe</option>{% for u in ops %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>
@@ -109,10 +110,10 @@
 {% else %}
   {% set mes = month.strftime('%Y-%m') %}
   <div class="bp-row bp-calnav">
-    <a class="icon-btn" href="{{ url_for('v2.crm_atividades', ver='calendario', mes=prev_month.strftime('%Y-%m'), pessoa=owner) }}" aria-label="Mês anterior">{{ icon('chevron-left', 16) }}</a>
+    <a class="icon-btn" href="{{ url_for('v2.crm_atividades', funcao=role, ver='calendario', mes=prev_month.strftime('%Y-%m'), pessoa=owner) }}" aria-label="Mês anterior">{{ icon('chevron-left', 16) }}</a>
     <h2>{{ month_names[month.month - 1]|capitalize }} {{ month.year }}</h2>
-    <a class="icon-btn" href="{{ url_for('v2.crm_atividades', ver='calendario', mes=next_month.strftime('%Y-%m'), pessoa=owner) }}" aria-label="Próximo mês">{{ icon('chevron-right', 16) }}</a>
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.crm_atividades', ver='calendario', pessoa=owner) }}">Hoje</a>
+    <a class="icon-btn" href="{{ url_for('v2.crm_atividades', funcao=role, ver='calendario', mes=next_month.strftime('%Y-%m'), pessoa=owner) }}" aria-label="Próximo mês">{{ icon('chevron-right', 16) }}</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.crm_atividades', funcao=role, ver='calendario', pessoa=owner) }}">Hoje</a>
     <span class="grow"></span>
     {{ owner_select({'ver': 'calendario', 'mes': mes}) }}
   </div>
@@ -121,7 +122,7 @@
     {% for week in weeks %}{% for d in week %}
     {% set items = by_day.get(d, []) %}
     <a class="bp-day {{ 'out' if d.month != month.month }} {{ 'today' if d == now.date() }} {{ 'sel' if d == selected }}" role="gridcell"
-       href="{{ url_for('v2.crm_atividades', ver='calendario', mes=mes, dia=d.isoformat(), pessoa=owner) }}"
+       href="{{ url_for('v2.crm_atividades', funcao=role, ver='calendario', mes=mes, dia=d.isoformat(), pessoa=owner) }}"
        aria-label="{{ d.day }} de {{ month_names[d.month - 1] }}, {{ items|length }} {{ 'atividade' if items|length == 1 else 'atividades' }}">
       <span class="n">{{ d.day }}</span>
       {% for a in items[:3] %}{% set l = leads[a.lead_id] %}<span class="bp-chip {{ 'done' if a.done else ('meet' if a.type == 'video' else ('late' if act_state(a, now) == 'late' else '')) }}" title="{{ a.title }} · {{ l.name }}">{{ a.due_at.strftime('%H:%M') }} {{ l.name.split()[0] }}</span>{% endfor %}

@@ -195,6 +195,12 @@ def test_badges_given_in_users(app, client):
         assert comum.is_master and comum.is_admin and comum.v2_badges == ["Admin master"]
     page = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
     assert page.count("Admin master</span>") >= 2
+    # 2.0.0-alfa.33: colunas com título; o que era cargo se chama função
+    head = page.split('class="v2-users-row v2-users-head"')[1].split("</div>")[0]
+    assert head.index(">Pessoa<") < head.index(">Função<") < head.index(">Permissão<")
+    assert "cargo" not in page.split('<div class="page-head">')[1].split("</dialog>")[0].replace('name="cargo"', "")
+    assert "A função decide as telas" in page and "O que cada função vê" in page
+    assert '<label class="field">Função' in client.get(f"/v2/configuracoes/usuarios/{comum_id}/editar").get_data(as_text=True)
     client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "sdr"})
     with app.app_context():
         comum = db.session.get(User, comum_id)
@@ -359,7 +365,7 @@ def test_pages(app, client):
     home = master.get("/v2/andamento").get_data(as_text=True)
     for block in ["Marketing", "Comercial", "Onboarding", "Ongoing", "Gestão à Vista"]:
         assert block in home
-    assert "Simulador de funil comercial" in home and "Gestão de comissões" in home
+    assert "Simulador de funil comercial" in home and "Gestão de comissões" in home  # log das versões antigas
     assert master.get("/v2/comercial/inexistente").status_code == 404
     assert master.get("/v2/blocoerrado/").status_code == 404
 
@@ -752,16 +758,23 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert ">Fila<" not in nav
     # 2.0.0-alfa.28: Comercial na ordem Painel, SDR, Closer e o resto embaixo; Reuniões entrou no Painel
     assert ">Reuniões<" not in nav and ">Painel do CRM<" not in nav and ">Painel<" in nav
-    assert nav.index(">Painel<") < nav.index('data-group="sdr"') < nav.index('data-group="closer"') < nav.index(">Atividades<")
+    assert nav.index(">Painel<") < nav.index('data-group="sdr"') < nav.index('data-group="closer"') < nav.index(">Leads<")
     # 2.0.0-alfa.22: no Comercial, as duas operações em sanfonas: SDR (Pipeline SDR e as metas do SDR) e Closer
     # (Pipeline Closer e as metas do closer); as outras telas ficam fora dos grupos
     sdr = nav.split('data-group="sdr"')[1].split("</details>")[0]
     closer = nav.split('data-group="closer"')[1].split("</details>")[0]
     assert ">SDR<" in sdr and ">Pipeline SDR<" in sdr and 'href="/v2/crm/metas?funcao=sdr"' in sdr
     assert ">Closer<" in closer and ">Pipeline Closer<" in closer and 'href="/v2/crm/metas?funcao=closer"' in closer
-    assert sdr.count('class="v2-item') == 2 and closer.count('class="v2-item') == 2
+    assert sdr.count('class="v2-item') == 3 and closer.count('class="v2-item') == 3
+    # 2.0.0-alfa.33: Atividades dentro de cada grupo (as do SDR e as do closer), e não mais solta no menu
+    assert 'href="/v2/crm/atividades?funcao=sdr"' in sdr and 'href="/v2/crm/atividades?funcao=closer"' in closer
+    outside = nav.split('data-group="closer"')[1].split("</details>", 1)[1]
+    assert ">Atividades<" not in outside and nav.count(">Atividades<") == 2
     assert ">Leads<" not in sdr + closer and ">Reuniões<" not in sdr + closer
-    assert ' open>' not in nav.split('data-group="sdr"')[1].split(">")[0] + ">"  # fechadas fora delas
+    # Atividades sem função no endereço (entrada do sistema) abre como a do SDR: a sanfona SDR aberta, Closer fechada
+    assert ' open>' in nav.split('data-group="sdr"')[1].split(">")[0] + ">"
+    assert ' open>' not in nav.split('data-group="closer"')[1].split(">")[0] + ">"
+    assert 'is-active" href="/v2/crm/atividades?funcao=sdr"' in sdr
     metas = client.get("/v2/crm/metas?funcao=closer").get_data(as_text=True)
     side = metas.split('class="v2-nav"')[1].split("</nav>")[0]
     opened = side.split('data-group="closer"')[1].split(">")[0]
@@ -886,6 +899,13 @@ def test_account_menu_and_profile_photo(app, client, user_client):
         photo = db.session.get(V2UserPhoto, admin.id)
         assert photo.mime == "image/jpeg" and photo.size == len(jpeg)
         admin_id = admin.id
+    # 2.0.0-alfa.33: a foto também aparece nas listas de pessoas (Usuários da 2.0 e do sistema atual); sem foto, a inicial
+    users = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
+    mine = users.split(f'id="u{admin_id}"')[1].split("</li>")[0]
+    assert f'v2-avatar has-photo" aria-hidden="true"><img src="/v2/fotos/{admin_id}?v=' in mine
+    assert '<span class="v2-avatar" aria-hidden="true">C</span>' in users  # o comum, sem foto
+    old = client.get("/usuarios").get_data(as_text=True)
+    assert f'avatar has-photo" aria-hidden="true"><img src="/v2/fotos/{admin_id}?v=' in old
     page = client.get("/v2/crm/atividades").get_data(as_text=True)
     me = page.split("data-me-menu")[1].split("</details>")[0]
     src = me.split('<img src="')[1].split('"')[0]
@@ -909,3 +929,20 @@ def test_account_menu_and_profile_photo(app, client, user_client):
         assert db.session.get(V2UserPhoto, admin_id) is None
     assert client.get(src).status_code == 404
     assert 15 in migrations.migration_ids()
+
+
+def test_area_in_side_menu_and_settings_icon_on_top(app, client, user_client):
+    """2.0.0-alfa.33: a lista de áreas vira o cabeçalho do menu lateral (o nome da área não se repete no topo) e
+    Configurações sai do rodapé do menu: fica só o ícone no topo, com as telas numa lista."""
+    page = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
+    side = page.split('class="v2-side"')[1].split("</aside>")[0]
+    top = page.split('class="v2-top"')[1].split("</header>")[0]
+    assert "data-area-menu" in side and "data-area-menu" not in top
+    assert side.count(">Comercial<") == 1  # só na lista de áreas; a área não tem mais título próprio no menu
+    assert "Configurações" not in side and "v2-sec-config" not in side
+    cfg = top.split("data-top-menu")[1].split("</details>")[0]
+    assert 'aria-label="Configurações"' in cfg and "is-active" in cfg.split("</summary>")[0]  # tela de config aberta
+    assert 'is-active" href="/v2/configuracoes/usuarios"' in cfg and ">Dados e integrações<" in cfg
+    # o usuário comum só tem Alertas nas configurações (o sino leva para lá): o ícone traz só ela
+    mine = user_client.get("/v2/comercial/fila").get_data(as_text=True).split("data-top-menu")[1].split("</details>")[0]
+    assert ">Alertas<" in mine and ">Usuários<" not in mine

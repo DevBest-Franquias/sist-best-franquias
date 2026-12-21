@@ -106,6 +106,14 @@
     });
   });
 
+  // listas do topo (Configurações): fecham ao clicar fora e com Esc
+  document.querySelectorAll("[data-top-menu]").forEach(function (menu) {
+    document.addEventListener("click", function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); }
+    });
+  });
+
   // conta da pessoa (foto no topo): fecha ao clicar fora e com Esc; Tema marca o modo em uso
   var meMenu = document.querySelector("[data-me-menu]");
   if (meMenu) {
@@ -127,7 +135,7 @@
     markTheme();
   }
 
-  // lista de áreas do topo: fecha ao clicar fora, com Esc (o foco volta para o botão) e ao escolher uma área
+  // lista de áreas (topo do menu lateral): fecha ao clicar fora, com Esc (o foco volta para o botão) e ao escolher uma área
   var areaMenu = document.querySelector("[data-area-menu]");
   if (areaMenu) {
     document.addEventListener("click", function (e) { if (areaMenu.open && !areaMenu.contains(e.target)) areaMenu.open = false; });

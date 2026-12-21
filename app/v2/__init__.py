@@ -35,8 +35,8 @@ BLOCKS = [
      "tabs": [("painel", "Painel do mês"), ("bestpipe", "Quadro de negócios"), ("prospeccao", "Resumo do mês"),
               ("cof", "COF"), ("base", "Gestão de base"), ("comissoes", "Comissões")]},
     {"key": "gestao", "label": "Gestão à Vista", "icon": "gauge",
-     "summary": "Gestão de rendimento: simulador de funil, capacidade do time e metas.",
-     "tabs": [("painel", "Painel"), ("simulador", "Simulador de funil"), ("metas", "Metas do time")]},
+     "summary": "Gestão de rendimento: simulador de produtividade, capacidade do time e metas.",
+     "tabs": [("painel", "Painel"), ("simulador", "Simulador de produtividade"), ("metas", "Metas do time")]},
     {"key": "marketing", "label": "Marketing", "icon": "megaphone",
      "summary": "Guia de copy e contratos e a origem dos leads.",
      "tabs": [("painel", "Painel"), ("copy", "Guia de copy e contratos")]},
@@ -66,7 +66,7 @@ SYSTEMS = [
      "status": "no-ar",
      "note": "Painel do mês, quadro de negócios, funil, metas e resumo do mês com os dados que ainda chegam do "
              "Pipedrive, para conferência."},
-    {"name": "Gestão de rendimento (simulador de funil)", "block": "gestao", "tab": "simulador", "status": "no-ar",
+    {"name": "Gestão de rendimento (simulador de produtividade)", "block": "gestao", "tab": "simulador", "status": "no-ar",
      "note": "Simulador com as taxas reais do time e metas mensais por time e colaborador, salvas no sistema."},
     {"name": "COF", "block": "comercial", "tab": "cof", "status": "andamento",
      "note": "Sistema próprio, com seção no menu; integração em andamento."},
@@ -84,15 +84,29 @@ def logged_in():
     """Qualquer pessoa logada; o que cada uma vê é decidido pelo perfil de acesso (shell.py e secoes.py)."""
 
 
+def _op_tabs() -> list[tuple]:
+    """Abas de Metas e KPI’s da operação inteira (2.0.0-alfa.33): os resultados de SDRs e closers juntos, para
+    quem vê o time, e o simulador de produtividade, para quem tem a Gestão à Vista."""
+    from . import crm
+
+    tabs = []
+    if crm.is_team() and secoes.can("crm_metas"):
+        tabs.append(("resultados", "Resultados", "bar-chart", url_for("v2.crm_metas", funcao="operacao")))
+    if secoes.can("gestao"):
+        tabs.append(("simulador", "Simulador de produtividade", "calculator",
+                     url_for("v2.block_tab", block="gestao", tab="simulador")))
+    return tabs
+
+
 @bp.context_processor
 def v2_context():
-    return {"month_label": espelho.month_label, "goal_num": metas.format_number}
+    return {"month_label": espelho.month_label, "goal_num": metas.format_number, "op_tabs": _op_tabs}
 
 
 @bp.app_context_processor
 def photo_context():
     # foto de perfil em qualquer tela (Minha conta é a mesma no sistema atual e na nova versão)
-    return {"photo_url": fotos.url}
+    return {"photo_url": fotos.url, "avatar": fotos.avatar}
 
 
 @bp.route("/")

@@ -12,11 +12,11 @@
 
   <form method="post" action="{{ url_for('v2.user_access', user_id=person.id) }}" class="v2-user-block">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label class="field">Cargo
+    <label class="field">Função
       <select name="cargo">{% for key in functions %}<option value="{{ key }}" {{ 'selected' if key == function }}>{{ profiles[key][0] }}</option>{% endfor %}</select>
     </label>
     <fieldset class="v2-user-badges">
-      <legend>Crachás de permissão <span class="muted small">· veem tudo, sem trocar o cargo</span></legend>
+      <legend>Crachás de permissão <span class="muted small">· veem tudo, sem trocar a função</span></legend>
       <label class="v2-tick"><input type="checkbox" name="admin" value="1" {{ 'checked' if person.is_admin or person.is_master }} {{ 'disabled' if is_me }}> {{ icon('shield', 14) }}Administrador</label>
       {% set lock_master = is_me or not current_user.is_master or env_master %}
       <label class="v2-tick"><input type="checkbox" name="master" value="1" {{ 'checked' if person.is_master }} {{ 'disabled' if lock_master }}> {{ icon('shield', 14) }}Admin master</label>

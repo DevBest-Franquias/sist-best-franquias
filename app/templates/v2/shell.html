@@ -53,14 +53,30 @@
       </a>
       <button type="button" class="icon-btn v2-menu-close" data-menu-close aria-label="Fechar o menu">{{ icon('x', 16) }}</button>
     </div>
-    {#- Só as telas da área escolhida na lista do topo (a da tela aberta; fora das áreas, a última aberta) -#}
+    {% if nav.area %}
+    {#- Áreas da empresa, uma por vez (no topo do menu lateral desde a 2.0.0-alfa.33, no lugar do nome da área): escolher
+        uma abre a primeira tela dela e o menu passa a mostrar as telas dela. A lista abre dentro do menu, empurrando as telas -#}
+    <details class="v2-area v2-area-side" data-area-menu>
+      <summary class="v2-area-btn" title="Trocar de área" aria-label="Área: {{ nav.area.label }}. Trocar de área">
+        <span class="v2-area-icon">{{ icon(nav.area.icon, 16) }}</span>
+        <span class="v2-area-text"><small>Área</small><b>{{ nav.area.label }}</b></span>
+        <span class="v2-area-chevron">{{ icon('chevron-down', 16) }}</span>
+      </summary>
+      <ul class="v2-area-menu" aria-label="Áreas">
+        {% for s in nav.sections %}
+        <li><a class="v2-area-opt {{ 'is-current' if s.chosen }}" href="{{ s.url }}" title="{{ s.label }}" {{ 'aria-current=true' if s.chosen }}>
+          <span class="v2-area-icon">{{ icon(s.icon, 16) }}</span><span class="v2-area-name">{{ s.label }}</span>
+          {% if s.status %}<em class="v2-sec-badge">{{ s.status_label }}</em>{% endif %}
+          {% if s.chosen %}<span class="v2-area-check">{{ icon('check', 16) }}</span>{% endif %}
+        </a></li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {#- Só as telas da área escolhida (a da tela aberta; fora das áreas, a última aberta) -#}
     <nav class="v2-nav" aria-label="{{ nav.area.label if nav.area else 'Telas' }}">
       {% if nav.area %}{% set s = nav.area %}
       <div class="v2-sec v2-sec-area" data-area="{{ s.id }}">
-        <p class="v2-sec-head" title="{{ s.label }}{{ ' · ' ~ s.status_label if s.status }}">
-          <span class="v2-sec-icon">{{ icon(s.icon, 16) }}</span><span class="v2-sec-name">{{ s.label }}</span>
-          {% if s.status %}<em class="v2-sec-badge">{{ s.status_label }}</em>{% endif %}
-        </p>
         <ul class="v2-sec-items">
           {% for b in s.blocks %}
           {% if b.kind == 'group' %}
@@ -95,7 +111,7 @@
     {#- Dados do Pipedrive (legado) ficam na tela de Andamento da 2.0 (botão Versão 2.0 do topo); aqui no rodapé só
         para quem não abre essa tela e tem telas do Pipedrive no perfil (sem isso, ficaria sem caminho até elas) -#}
     {% set legacy_here = nav.pipedrive and not nav.progress %}
-    {% if nav.config or nav.legacy_on or legacy_here %}
+    {% if nav.legacy_on or legacy_here %}
     <div class="v2-side-foot">
       {% if legacy_here %}{% set p = nav.pipedrive %}
       <details class="v2-sec v2-sec-legacy {{ 'is-active' if p.active }}" data-legacy {{ 'open' if p.active }}>
@@ -103,16 +119,6 @@
         <ul class="v2-sec-items">
           {% for i in p['items'] %}
           <li><a class="v2-item {{ 'is-active' if i.active }}" href="{{ i.url }}" title="{{ p.label }} · {{ i.label }}" {{ 'aria-current=page' if i.active }}>{{ icon(i.icon, 14) }}<span>{{ i.label }}</span></a></li>
-          {% endfor %}
-        </ul>
-      </details>
-      {% endif %}
-      {% if nav.config %}
-      <details class="v2-sec v2-sec-config {{ 'is-active' if nav.config_open }}" {{ 'open' if nav.config_open }}>
-        <summary class="v2-sec-head" title="Configurações"><span class="v2-sec-icon">{{ icon('settings', 16) }}</span><span class="v2-sec-name">Configurações</span><span class="v2-sec-chevron">{{ icon('chevron-right', 14) }}</span></summary>
-        <ul class="v2-sec-items">
-          {% for t in nav.config %}
-          <li><a class="v2-item {{ 'is-active' if t.active }}" href="{{ t.url }}" title="Configurações · {{ t.label }}" {{ 'aria-current=page' if t.active }}>{{ icon(t.icon, 16) }}<span>{{ t.label }}</span></a></li>
           {% endfor %}
         </ul>
       </details>
@@ -151,23 +157,16 @@
             <span class="v2-progress-track" aria-hidden="true"><span style="width: {{ nav.progress.percent }}%"></span></span>
           </a>
           {% endif %}
-          {% if nav.area %}
-          {#- Áreas da empresa, uma por vez: escolher uma abre a primeira tela dela e o menu lateral passa a mostrar as telas dela -#}
-          <details class="v2-area" data-area-menu>
-            <summary class="v2-area-btn" title="Trocar de área" aria-label="Área: {{ nav.area.label }}. Trocar de área">
-              <span class="v2-area-icon">{{ icon(nav.area.icon, 16) }}</span>
-              <span class="v2-area-text"><small>Área</small><b>{{ nav.area.label }}</b></span>
-              <span class="v2-area-chevron">{{ icon('chevron-down', 16) }}</span>
-            </summary>
-            <ul class="v2-area-menu" aria-label="Áreas">
-              {% for s in nav.sections %}
-              <li><a class="v2-area-opt {{ 'is-current' if s.chosen }}" href="{{ s.url }}" {{ 'aria-current=true' if s.chosen }}>
-                <span class="v2-area-icon">{{ icon(s.icon, 16) }}</span><span class="v2-area-name">{{ s.label }}</span>
-                {% if s.status %}<em class="v2-sec-badge">{{ s.status_label }}</em>{% endif %}
-                {% if s.chosen %}<span class="v2-area-check">{{ icon('check', 16) }}</span>{% endif %}
-              </a></li>
+          {% if nav.config %}
+          {#- Configurações (2.0.0-alfa.33): só o ícone no topo, com as telas numa lista; saiu do rodapé do menu lateral -#}
+          <details class="v2-me v2-cfg" data-top-menu>
+            <summary class="icon-btn {{ 'is-active' if nav.config_open }}" title="Configurações" aria-label="Configurações">{{ icon('settings', 16) }}</summary>
+            <div class="v2-me-menu" aria-label="Configurações">
+              <p class="v2-me-label v2-cfg-title">Configurações</p>
+              {% for t in nav.config %}
+              <a class="v2-me-opt {{ 'is-active' if t.active }}" href="{{ t.url }}" {{ 'aria-current=page' if t.active }}>{{ icon(t.icon, 16) }}<span>{{ t.label }}</span></a>
               {% endfor %}
-            </ul>
+            </div>
           </details>
           {% endif %}
           {% if nav.can_alerts %}
@@ -212,7 +211,7 @@
     <main class="container v2-page {% block main_class %}{% endblock %}">
       {% include "_flash.html" %}
       {% block content %}{% endblock %}
-      <footer class="app-version">Nova versão {{ app_version }}{% if build %} · {{ build }}{% endif %}{% if nav.can_versions %} · <a href="{{ url_for('v2.versions') }}">ver versões</a>{% endif %}</footer>
+      {% block version_footer %}<footer class="app-version">Nova versão {{ app_version }}{% if build %} · {{ build }}{% endif %}{% if nav.can_versions %} · <a href="{{ url_for('v2.versions') }}">ver versões</a>{% endif %}</footer>{% endblock %}
     </main>
   </div>
 </div>

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from flask import request, url_for
 
-from . import secoes
+from . import atividades, secoes
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,8 @@ class Page:
     home: str = ""  # seção do MENU onde a tela fica ("" = fora do menu, como Envios, que mora dentro de Bases)
     hint: str = ""  # descrição curta da tela
     group: str = ""  # grupo (sanfona) dentro da área: GROUPS
+    also: str = ""  # outra chave do perfil que a pessoa também precisa ter para ver a tela no menu
+    team: bool = False  # só para quem vê o time (líder, admin e admin master)
 
 
 # Grupos dentro de uma área (2.0.0-alfa.22): as duas operações do comercial. Cada grupo vira uma sanfona no menu
@@ -42,8 +44,16 @@ def _block(block: str, tab: str = "painel") -> dict:
 _PAGES = [
     # CRM próprio: onde o time atua (atividades, leads, bases de leads da 2.0, os funis, reuniões, metas, cadências e
     # mensagens de WhatsApp, como no protótipo do BestPipe)
-    Page("crm.atividades", "Atividades", "list-checks", "v2.crm_atividades", {}, "atividades", "crm",
-         "O que fazer hoje: atrasadas, para hoje, reuniões e leads sem próximo passo (lista e calendário)"),
+    # Atividades dentro de SDR, de Closer e do Onboarding (2.0.0-alfa.33): cada uma com as atividades daquele papel
+    Page("crm.atividades", "Atividades", "list-checks", "v2.crm_atividades", {"funcao": "sdr"}, "atividades", "crm",
+         "O que o SDR faz hoje: atrasadas, para hoje, reuniões e leads sem próximo passo (lista e calendário)",
+         group="sdr"),
+    Page("crm.atividades_closer", "Atividades", "list-checks", "v2.crm_atividades", {"funcao": "closer"},
+         "atividades", "crm", "O que o closer faz hoje: atrasadas, para hoje, reuniões e leads sem próximo passo",
+         group="closer"),
+    Page("onboarding.atividades", "Atividades", "list-checks", "v2.crm_atividades", {"funcao": "onboarding"},
+         "atividades", "onboarding", "O que o implantador faz hoje: atrasadas, para hoje e leads sem próximo passo",
+         also="onboarding"),
     Page("crm.painel", "Painel", "layout-dashboard", "v2.crm_painel", {}, ("crm", "reunioes"), "crm",
          "Funis, números do mês e as reuniões: para registrar, próximas, comparecimento e no-show"),
     Page("crm.leads", "Leads", "users", "v2.crm_leads", {}, "crm", "crm",
@@ -54,10 +64,14 @@ _PAGES = [
          "Funil de prospecção do SDR: o ganho é a reunião agendada", group="sdr"),
     Page("crm.vendas", "Pipeline Closer", "kanban", "v2.crm_vendas", {}, "funil_vendas", "crm",
          "Funil de vendas do closer, da reunião ao contrato", group="closer"),
-    Page("crm.metas", "Metas e resultados", "target", "v2.crm_metas", {"funcao": "sdr"}, "crm_metas", "crm",
+    Page("crm.metas", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "sdr"}, "crm_metas", "crm",
          "Indicadores do dia e do mês de cada SDR, com as metas do SDR", group="sdr"),
-    Page("crm.metas_closer", "Metas e resultados", "target", "v2.crm_metas", {"funcao": "closer"}, "crm_metas",
+    Page("crm.metas_closer", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "closer"}, "crm_metas",
          "crm", "Indicadores do dia e do mês de cada closer, com as metas do closer", group="closer"),
+    # Metas e KPI’s de toda a operação (SDRs e closers juntos), com o simulador de produtividade (2.0.0-alfa.33)
+    Page("crm.metas_operacao", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "operacao"},
+         ("crm_metas", "gestao"), "crm", "Metas e KPI’s de toda a operação e o simulador de produtividade",
+         team=True),
     Page("crm.cadencias", "Cadências", "repeat", "v2.crm_cadencias", {}, "cadencias", "crm",
          "Tentativas de ligação (T1 e T2), reativação e horário de operação"),
     Page("crm.mensagens", "Mensagens", "message-circle", "v2.crm_mensagens", {}, "mensagens", "crm",
@@ -89,8 +103,9 @@ _PAGES = [
          "comissoes", "ongoing", "Sistema próprio, em integração"),
     Page("gestao.painel", "Painel", "gauge", "v2.block_tab", _block("gestao"), "gestao", "gestao",
          "Planejado × real"),
-    Page("gestao.simulador", "Simulador de funil", "calculator", "v2.block_tab", _block("gestao", "simulador"),
-         "gestao", "crm", "Gestão de rendimento"),
+    # dentro de Metas e KPI’s da operação (aba), fora do menu desde a 2.0.0-alfa.33
+    Page("gestao.simulador", "Simulador de produtividade", "calculator", "v2.block_tab", _block("gestao", "simulador"),
+         "gestao", "", "Gestão de rendimento"),
     Page("gestao.metas", "Metas do time", "target", "v2.block_tab", _block("gestao", "metas"), "gestao", "gestao",
          "Metas mensais por time e colaborador"),
     Page("marketing.painel", "Painel", "megaphone", "v2.block_tab", _block("marketing"), "marketing", "marketing"),
@@ -114,11 +129,11 @@ MENU = [
      "pages": ["marketing.painel", "marketing.copy"]},
     # Comercial (2.0.0-alfa.28): Painel, SDR e Closer em cima; as outras telas embaixo, ainda sem ordem decidida
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
-     "pages": ["crm.painel", "crm.sdr", "crm.metas", "crm.vendas", "crm.metas_closer",
-               "crm.atividades", "gestao.simulador", "crm.leads", "crm.bases", "crm.cadencias", "crm.mensagens",
+     "pages": ["crm.painel", "crm.atividades", "crm.sdr", "crm.metas", "crm.atividades_closer", "crm.vendas",
+               "crm.metas_closer", "crm.metas_operacao", "crm.leads", "crm.bases", "crm.cadencias", "crm.mensagens",
                "cof"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "",
-     "pages": ["onboarding.funil", "onboarding.painel"]},
+     "pages": ["onboarding.funil", "onboarding.atividades", "onboarding.painel"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
     {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "", "pages": ["gestao.painel", "gestao.metas"]},
     {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "",
@@ -142,7 +157,10 @@ def current_key() -> str | None:
     endpoint, args = request.endpoint, request.view_args or {}
     if endpoint and endpoint.startswith("v2.crm_"):
         name = endpoint[len("v2.crm_"):]
-        if name in ("painel", "sdr", "vendas", "atividades", "cadencias", "mensagens"):
+        if name == "atividades":
+            role = atividades.role_arg()
+            return {"sdr": "crm.atividades", "closer": "crm.atividades_closer"}.get(role, "onboarding.atividades")
+        if name in ("painel", "sdr", "vendas", "cadencias", "mensagens"):
             return f"crm.{name}"
         if name in ("onboarding", "move_onb"):
             return "onboarding.funil"
@@ -170,22 +188,33 @@ def current_key() -> str | None:
         block, tab = args.get("block"), args.get("tab", "painel")
         if block == "comercial":
             return "bases" if tab == "base" else tab
+        if (block, tab) == ("gestao", "simulador"):
+            return "crm.metas_operacao"  # aba de Metas e KPI’s da operação
         return f"{block}.{tab}"
     return secoes.section_of(endpoint, args)
 
 
 def _metas_key() -> str:
-    """Metas e resultados do SDR ou do closer: o que a tela mostra (funcao no endereço; sem ele, a função da pessoa
+    """Metas e KPI’s do SDR ou do closer: o que a tela mostra (funcao no endereço; sem ele, a função da pessoa
     quando ela só trabalha um dos funis)."""
     role = request.args.get("funcao")
+    if role == "operacao" and _team():
+        return "crm.metas_operacao"
     if role not in ("sdr", "closer"):
         role = "closer" if secoes.can("funil_vendas") and not secoes.can("funil_sdr") else "sdr"
     return "crm.metas_closer" if role == "closer" else "crm.metas"
 
 
+def _team() -> bool:
+    from . import crm
+
+    return crm.is_team()
+
+
 def _visible(page: Page) -> bool:
     keys = page.access if isinstance(page.access, tuple) else (page.access,)
-    return any(secoes.can(k) for k in keys) and (not page.group or secoes.can(GROUPS[page.group]["access"]))
+    return (any(secoes.can(k) for k in keys) and (not page.also or secoes.can(page.also)) and (not page.team or _team())
+            and (not page.group or secoes.can(GROUPS[page.group]["access"])))
 
 
 def _blocks(items: list[dict]) -> list[dict]:

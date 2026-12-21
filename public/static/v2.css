@@ -158,7 +158,7 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-head .overline { display: inline-flex; align-items: center; gap: 6px; margin-bottom: var(--space-2); }
 .v2-head p { margin-top: var(--space-2); max-width: 760px; }
 
-/* lista de áreas no topo (Marketing, Comercial, Onboarding, Ongoing, Gestão à Vista): uma por vez */
+/* lista de áreas (Marketing, Comercial, Onboarding, Ongoing, Gestão à Vista): uma por vez, no topo do menu lateral */
 .v2-area { position: relative; }
 .v2-area > summary { list-style: none; }
 .v2-area > summary::-webkit-details-marker { display: none; }
@@ -187,6 +187,17 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-area-opt.is-current .v2-area-icon { background: var(--tint-2); color: var(--text-brand); }
 .v2-area-name { flex: 1; }
 .v2-area-check { display: grid; color: var(--text-brand); }
+/* no menu lateral (2.0.0-alfa.33): botão da largura do menu e a lista aberta dentro dele, empurrando as telas */
+.v2-area-side .v2-area-btn { display: flex; width: 100%; height: 52px; padding: 0 12px 0 8px; border-radius: 14px; }
+.v2-area-side .v2-area-text { flex: 1; min-width: 0; }
+.v2-area-side .v2-area-text b { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-area-side .v2-area-menu { position: static; width: auto; min-width: 0; max-width: none; margin-top: 6px; box-shadow: none; }
+:root[data-side="mini"] .v2-area-side .v2-area-btn { height: auto; padding: 6px; justify-content: center; border-radius: 12px; }
+:root[data-side="mini"] .v2-area-side .v2-area-text, :root[data-side="mini"] .v2-area-side .v2-area-chevron,
+:root[data-side="mini"] .v2-area-side .v2-area-name, :root[data-side="mini"] .v2-area-side .v2-sec-badge,
+:root[data-side="mini"] .v2-area-side .v2-area-check { display: none; }
+:root[data-side="mini"] .v2-area-side .v2-area-menu { padding: 4px; }
+:root[data-side="mini"] .v2-area-side .v2-area-opt { justify-content: center; padding: 4px; }
 
 /* Dados do Pipedrive (legado) na tela de Andamento da 2.0 */
 .v2-legacy-links { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2);
@@ -227,6 +238,13 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-me-opt.is-danger:hover, .v2-me-opt.is-danger:focus-visible { color: var(--danger); }
 .v2-me-opt.is-danger:hover .icon, .v2-me-opt.is-danger:focus-visible .icon { color: currentColor; }
 .v2-me-menu form { margin: 0; }
+/* Configurações no topo (2.0.0-alfa.33): ícone com as telas numa lista, como o menu da conta */
+.v2-cfg > summary.is-active, .v2-cfg[open] > summary { color: var(--text-brand); border-color: var(--text-brand); }
+.v2-cfg .v2-me-menu { width: 240px; }
+.v2-cfg-title { margin: 0; padding: 8px 10px 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-muted); }
+.v2-me-opt.is-active { background: var(--tint-1); color: var(--tint-text); }
+.v2-me-opt.is-active .icon { color: var(--text-brand); }
 .v2-me-theme { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; padding: 0 4px 0 10px; }
 .v2-me-label { display: flex; align-items: center; gap: 10px; font-size: var(--fs-body-s); font-weight: 600; color: var(--text-body); }
 .v2-me-label .icon { color: var(--text-muted); }
@@ -285,9 +303,6 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
   .v2-progress-track { width: 80px; }
 }
 @media (max-width: 640px) {
-  .v2-area-btn { height: 36px; width: 36px; padding: 0; justify-content: center; }
-  .v2-area-btn .v2-area-icon { width: 32px; height: 32px; }
-  .v2-area-text, .v2-area-chevron { display: none; }
   .v2-progress-pill { height: 36px; padding: 0 10px; gap: 6px; }
   .v2-progress-pill .icon, .v2-progress-track, .v2-progress-text small { display: none; }
   .v2-progress-text b { font-size: 14px; }
@@ -1207,11 +1222,13 @@ button.bp-bd { cursor: pointer; }
 
 /* Usuários (2.0.0-alfa.18): lista enxuta com cargo e crachás; o resto no modal dos três pontinhos */
 .v2-users-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.v2-users-row { display: grid; grid-template-columns: 34px minmax(0, 1.4fr) minmax(0, 1.6fr) 36px; align-items: center; gap: var(--space-3);
+.v2-users-row { display: grid; grid-template-columns: 34px minmax(0, 1.4fr) minmax(0, .9fr) minmax(0, .9fr) 36px; align-items: center; gap: var(--space-3);
   padding: 10px 4px; border-top: 1px solid var(--border-subtle); scroll-margin-top: 140px; }
 .v2-users-row:first-child { border-top: 0; }
 .v2-users-row:target { background: var(--tint-1); border-radius: 12px; }
 .v2-users-row.is-inactive { opacity: .6; }
+.v2-users-head { padding-top: 0; padding-bottom: 8px; border-top: 0; border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-caption);
+  font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
 .v2-users-who { min-width: 0; }
 .v2-users-who strong { display: block; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2-users-who small { display: block; color: var(--text-muted); font-size: var(--fs-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1223,7 +1240,9 @@ button.bp-bd { cursor: pointer; }
 .v2-users-help dd { margin: 0; font-size: var(--fs-body-s); }
 @media (max-width: 760px) {
   .v2-users-row { grid-template-columns: 34px minmax(0, 1fr) 36px; }
+  .v2-users-head { display: none; }
   .v2-users-tags { grid-column: 2 / 3; grid-row: 2; }
+  .v2-users-tags + .v2-users-tags { grid-row: 3; }
   .v2-users-help dl { grid-template-columns: 1fr; }
 }
 .v2-user-modal { width: min(620px, 100%); }

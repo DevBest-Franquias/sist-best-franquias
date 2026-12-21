@@ -1049,6 +1049,43 @@ def next_step(activity: V2Activity | None, now: datetime | None = None) -> NextS
                     icon=TYPE_ICONS.get(activity.type, "calendar"))
 
 
+# Atividades por função (2.0.0-alfa.33): a tela abre dentro de SDR, de Closer ou do Onboarding no menu, e cada uma mostra
+# as atividades que a pessoa faz naquele papel no lead (SDR, closer ou implantador dele)
+ROLES = {"sdr": "sdr_id", "closer": "closer_id", "onboarding": "impl_id"}
+
+
+def role_arg() -> str:
+    """Função da tela de atividades: funcao no endereço; sem ele, a da pessoa (quem trabalha só o funil de vendas cai
+    no Closer, quem só tem o onboarding no Onboarding, o resto no SDR)."""
+    from flask import request
+
+    from . import secoes
+
+    role = request.args.get("funcao")
+    if role in ROLES:
+        return role
+    sdr, closer = secoes.can("funil_sdr"), secoes.can("funil_vendas")
+    if closer and not sdr:
+        return "closer"
+    if not sdr and not closer and secoes.can("onboarding"):
+        return "onboarding"
+    return "sdr"
+
+
+def of_role(activity: V2Activity, lead: V2Lead, role: str) -> bool:
+    """A atividade é do papel: o dono dela é o SDR, o closer ou o implantador do lead."""
+    return activity.owner_id is not None and activity.owner_id == getattr(lead, ROLES[role])
+
+
+def lead_in_role(lead: V2Lead, role: str) -> bool:
+    """O lead está na fase do papel: funil de prospecção, de vendas ou de onboarding."""
+    if role == "sdr":
+        return not lead.sales_stage and not lead.onb_stage
+    if role == "closer":
+        return bool(lead.sales_stage) and not lead.onb_stage
+    return bool(lead.onb_stage)
+
+
 def visible_activities(owner_id: int | None = None):
     """Atividades abertas que a pessoa vê: as dela; o time vê todas (ou as de uma pessoa)."""
     from . import crm

@@ -4,11 +4,10 @@
 {% set onb = funnel == 'onboarding' %}
 {% set board_title = 'Pipeline SDR' if sdr else ('Funil de onboarding' if onb else 'Pipeline Closer') %}
 {% block title %}{{ board_title }}{% endblock %}
+{% block version_footer %}{% endblock %}{# os quadros dos funis ficam sem o rodapé da versão #}
 {% block content %}
 <div class="v2-head">
-  <span class="overline">{{ icon('rocket' if onb else 'kanban', 14) }} {{ 'Onboarding' if onb else 'CRM próprio' }}</span>
   <h1>{{ board_title }}{% if not team %} – {{ me.display_name }}{% endif %}</h1>
-  <p class="muted">{% if onb %}O funil do implantador: Início do onboarding › Em implantação › Ganho ou Perda. O lead entra aqui quando o closer marca o contrato como ganho e escolhe o implantador, com todos os dados, anotações e registros. No ganho, o implantador escolhe o consultor estratégico e o franqueado segue para o Ongoing.{% elif sdr %}O funil do SDR: Lead novo › Tentativa de contato › Retorno de contato › Reagendar › Reunião agendada, que é o ganho do SDR. No-show volta o lead para Reagendar.{% else %}O funil do closer, da reunião agendada ao contrato. O lead entra aqui quando o SDR agenda a reunião e só avança depois que o closer registra que o potencial franqueado compareceu.{% endif %} Clique num lead para mover, agendar e ver o registro.</p>
 </div>
 
 <form class="v2-toolbar v2-filters" method="get" role="search" data-live>
@@ -57,6 +56,5 @@
   </section>
   {% endfor %}
 </div>
-<p class="hint">{% if sdr %}Em Lead novo, o mais antigo fica em cima; nas outras colunas, o que mudou de etapa por último.{% else %}O que mudou de etapa por último fica em cima.{% endif %} Toda mudança de etapa fica registrada no lead, com quem fez e quando.</p>
 </div>
 {% endblock %}

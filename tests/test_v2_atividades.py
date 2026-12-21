@@ -280,12 +280,12 @@ def test_goals_and_data_pages(app, client):
     add_user(app, "sdr", pd_role="sdr")
     sdr = login(app, "sdr")
     page = client.get("/v2/crm/metas").get_data(as_text=True)
-    assert "Metas e resultados" in page and "Indicadores por dia" in page and "Meta principal" in page
+    assert "Metas e KPI’s" in page and "Indicadores por dia" in page and "Meta principal" in page
     assert "Configurar metas" in page
     # 2.0.0-alfa.22: SDR e closer têm cada um a sua tela (grupos SDR e Closer do menu), sem a troca SDRs/Closers
-    assert "Metas e resultados · SDR" in page and ">Closers<" not in page
+    assert "Metas e KPI’s · SDR" in page and ">Closers<" not in page
     closer_page = client.get("/v2/crm/metas?funcao=closer").get_data(as_text=True)
-    assert "Metas e resultados · Closer" in closer_page and "Resultados do closer por dia" in closer_page
+    assert "Metas e KPI’s · Closer" in closer_page and "Resultados do closer por dia" in closer_page
     cfg = client.get("/v2/crm/metas?aba=configurar").get_data(as_text=True)
     assert "Metas do SDR" in cfg and "O que o closer vê" not in cfg
     cfg = client.get("/v2/crm/metas?funcao=closer&aba=configurar").get_data(as_text=True)
@@ -378,3 +378,77 @@ def test_old_load_leads_are_removed(app):
         assert V2LeadEvent.query.count() == 2 and V2Activity.query.count() == 2
         assert Contact.query.count() == 1 and Base.query.count() == 1  # sistema atual intacto
     assert any(number == 10 for number, _name, _fn in migrations.MIGRATIONS)
+
+
+def test_activities_inside_sdr_closer_and_onboarding(app, client):
+    """2.0.0-alfa.33: Atividades sai do menu solto do Comercial e entra em SDR e em Closer (e no Onboarding, para o
+    implantador): cada uma mostra as atividades que a pessoa faz naquele papel no lead."""
+    sdr_id = add_user(app, "sdr", pd_role="sdr")
+    closer_id = add_user(app, "closer", pd_role="closer")
+    impl_id = add_user(app, "impl")
+    with app.app_context():
+        from app.models import User
+        from app.v2 import secoes
+
+        secoes.save_access(db.session.get(User, impl_id), "implantador", [], None)
+        now = now_br()
+        prosp = V2Lead(name="Lead Prospeccao", sdr_id=sdr_id, sdr_stage="tentativa", sdr_stage_at=now,
+                       created_at=now, updated_at=now)
+        venda = V2Lead(name="Lead Venda", sdr_id=sdr_id, closer_id=closer_id, sdr_stage="reuniao", sdr_stage_at=now,
+                       sales_stage="cof", sales_stage_at=now, created_at=now, updated_at=now)
+        onb = V2Lead(name="Lead Implantacao", sdr_id=sdr_id, closer_id=closer_id, impl_id=impl_id,
+                     sdr_stage="reuniao", sdr_stage_at=now, sales_stage="ganho", sales_stage_at=now,
+                     onb_stage="inicio", created_at=now, updated_at=now)
+        db.session.add_all([prosp, venda, onb])
+        db.session.flush()
+        for lead, owner, title in ((prosp, sdr_id, "Ligar para o lead"), (venda, closer_id, "Mandar a COF"),
+                                   (onb, impl_id, "Marcar a implantacao")):
+            db.session.add(V2Activity(lead_id=lead.id, owner_id=owner, type="ligacao", title=title,
+                                      due_at=now + timedelta(hours=1), created_at=now))
+        db.session.commit()
+
+    def page(c, funcao=None):
+        url = "/v2/crm/atividades" + (f"?funcao={funcao}" if funcao else "")
+        return c.get(url).get_data(as_text=True)
+
+    # o time vê cada papel separado
+    assert "Ligar para o lead" in page(client, "sdr") and "Mandar a COF" not in page(client, "sdr")
+    closer_page = page(client, "closer")
+    assert "Mandar a COF" in closer_page and "Ligar para o lead" not in closer_page
+    assert 'name="funcao" value="closer"' in closer_page and "funcao=closer" in closer_page.split("bp-seg")[1]
+    onb_page = page(client, "onboarding")
+    assert "Marcar a implantacao" in onb_page and "Mandar a COF" not in onb_page
+    # cada pessoa, sem a função no endereço, cai no próprio papel, com o item certo aceso no menu
+    sdr, closer, impl = login(app, "sdr"), login(app, "closer"), login(app, "impl")
+    assert "Ligar para o lead" in page(sdr)
+    mine = page(closer)
+    assert "Mandar a COF" in mine and 'is-active" href="/v2/crm/atividades?funcao=closer"' in mine
+    mine = page(impl)
+    assert "Marcar a implantacao" in mine and 'is-active" href="/v2/crm/atividades?funcao=onboarding"' in mine
+    # o implantador acha as atividades no menu do Onboarding; o SDR não vê o item do Onboarding
+    assert ">Funil de onboarding<" in mine and ">Atividades<" in mine.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert "funcao=onboarding" not in page(sdr).split('class="v2-nav"')[1].split("</nav>")[0]
+
+
+def test_goals_of_the_whole_operation_with_productivity_simulator(app, client):
+    """2.0.0-alfa.33: Metas e KPI’s de toda a operação no menu do Comercial (fora de SDR e Closer), com o
+    simulador de produtividade (antes simulador de funil, solto no menu) numa aba dela."""
+    add_user(app, "sdr", pd_role="sdr")
+    add_user(app, "closer", pd_role="closer")
+    page = client.get("/v2/crm/metas?funcao=operacao").get_data(as_text=True)
+    assert "<h1>Metas e KPI’s</h1>" in page and "Comercial · toda a operação" in page
+    assert 'id="sdr"' in page and 'id="closer"' in page and "detalhe por dia" in page
+    assert ">Resultados<" in page and ">Simulador de produtividade<" in page and 'href="/v2/gestao/simulador"' in page
+    nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
+    outside = nav.split('data-group="closer"')[1].split("</details>", 1)[1]
+    assert 'is-active" href="/v2/crm/metas?funcao=operacao"' in outside
+    assert "Simulador" not in nav
+    assert nav.count(">Metas e KPI’s<") == 3 and "Metas e resultados" not in nav  # SDR, Closer e a operação
+    sim = client.get("/v2/gestao/simulador").get_data(as_text=True)
+    assert "<title>Simulador de produtividade" in sim and 'aria-selected="true" href="/v2/gestao/simulador"' in sim
+    sim_nav = sim.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert 'is-active" href="/v2/crm/metas?funcao=operacao"' in sim_nav  # o simulador acende Metas e KPI’s
+    # SDR e closer não veem a operação: o item não aparece e o endereço mostra as metas da própria função
+    sdr = login(app, "sdr")
+    mine = sdr.get("/v2/crm/metas?funcao=operacao").get_data(as_text=True)
+    assert "toda a operação" not in mine and "funcao=operacao" not in mine.split('class="v2-nav"')[1]

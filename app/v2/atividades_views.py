@@ -50,10 +50,14 @@ def _common() -> dict:
             "stage_label": crm.stage_label, "wa_locked": at.wa_locked, "lock_tip": at.lock_tip}
 
 
-def ops_people():
-    """SDRs e closers (quem tem atividades e horário de operação)."""
+ROLE_FUNCTIONS = {"sdr": ("sdr",), "closer": ("closer",), "onboarding": ("implantador",)}
+
+
+def ops_people(role: str | None = None):
+    """SDRs e closers (quem tem atividades e horário de operação); com a função, só quem trabalha nela."""
     users = crm.team_choices()
-    ops = [u for u in users if crm.secoes.function_of(u) in ("sdr", "closer")]
+    functions = ROLE_FUNCTIONS[role] if role else ("sdr", "closer")
+    ops = [u for u in users if crm.secoes.function_of(u) in functions]
     return ops or users
 
 
@@ -66,20 +70,22 @@ def crm_atividades():
     team = crm.is_team()
     owner = request.args.get("pessoa", type=int) if team else current_user.id
     view = "calendario" if request.args.get("ver") == "calendario" else "lista"
-    common = _common()
+    role = at.role_arg()
+    common = dict(_common(), role=role)
     if view == "calendario":
         return _calendar(owner, now, common)
     acts = at.visible_activities(owner).order_by(V2Activity.due_at, V2Activity.id).limit(2000).all()
     leads = crm.leads_by_id(a.lead_id for a in acts)
-    acts = [a for a in acts if a.lead_id in leads and crm.can_see(leads[a.lead_id])]
+    acts = [a for a in acts if a.lead_id in leads and crm.can_see(leads[a.lead_id])
+            and at.of_role(a, leads[a.lead_id], role)]
     end_today = datetime.combine(now.date() + timedelta(days=1), time())
     late = [a for a in acts if a.due_at < now]
     today = [a for a in acts if now <= a.due_at < end_today]
     upcoming = [a for a in acts if end_today <= a.due_at < end_today + timedelta(days=7)]
-    meetings = _meetings_today(owner, now)
-    stale = at.stale_leads(owner)
+    meetings = _meetings_today(owner, now, role)
+    stale = [lead for lead in at.stale_leads(owner) if at.lead_in_role(lead, role)]
     meeting_leads = crm.leads_by_id(m.lead_id for m in meetings)
-    sdr = crm.secoes.function_of(current_user) == "sdr"
+    sdr = role == "sdr" and crm.secoes.function_of(current_user) == "sdr"
     wa = None
     if sdr:
         ready = [crm.leads_by_id([a.lead_id]).get(a.lead_id) for a in
@@ -91,18 +97,21 @@ def crm_atividades():
     hour = now.hour
     return render_template("v2/crm_atividades.html", view=view, owner=owner, late=late, today=today,
                            upcoming=upcoming, meetings=meetings, meeting_leads=meeting_leads, stale=stale,
-                           leads=leads, wa=wa, now=now, ops=ops_people() if team else [],
+                           leads=leads, wa=wa, now=now, ops=ops_people(role) if team else [],
                            greeting="Bom dia" if hour < 12 else "Boa tarde" if hour < 18 else "Boa noite",
                            first_name=current_user.display_name.split()[0], time_in_stage=crm.time_in_stage,
                            **common)
 
 
-def _meetings_today(owner, now):
+def _meetings_today(owner, now, role):
+    """Reuniões de hoje: do SDR que agendou ou do closer que conduz (o onboarding não tem reuniões)."""
+    if role == "onboarding":
+        return []
     start = datetime.combine(now.date(), time())
     query = V2Meeting.query.filter(V2Meeting.status == "agendada", V2Meeting.starts_at >= start,
                                    V2Meeting.starts_at < start + timedelta(days=1))
     if owner:
-        query = query.filter((V2Meeting.sdr_id == owner) | (V2Meeting.closer_id == owner))
+        query = query.filter((V2Meeting.sdr_id if role == "sdr" else V2Meeting.closer_id) == owner)
     return query.order_by(V2Meeting.starts_at).all()
 
 
@@ -128,13 +137,13 @@ def _calendar(owner, now, common):
     leads = crm.leads_by_id(a.lead_id for a in acts)
     by_day: dict[date, list] = {}
     for a in acts:
-        if a.lead_id in leads and crm.can_see(leads[a.lead_id]):
+        if a.lead_id in leads and crm.can_see(leads[a.lead_id]) and at.of_role(a, leads[a.lead_id], common["role"]):
             by_day.setdefault(a.due_at.date(), []).append(a)
     prev_month = (month.replace(day=1) - timedelta(days=1)).replace(day=1)
     next_month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
     return render_template("v2/crm_atividades.html", view="calendario", owner=owner, weeks=weeks, month=month,
                            selected=selected, by_day=by_day, leads=leads, now=now, prev_month=prev_month,
-                           next_month=next_month, ops=ops_people() if crm.is_team() else [],
+                           next_month=next_month, ops=ops_people(common["role"]) if crm.is_team() else [],
                            month_names=["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
                                         "agosto", "setembro", "outubro", "novembro", "dezembro"],
                            weekdays_long=at.WEEKDAYS_LONG, **common)
@@ -380,7 +389,7 @@ def crm_intensidade():
     return redirect(url_for("v2.crm_mensagens"))
 
 
-# ------------------------------------------------------------------ Metas e resultados
+# ------------------------------------------------------------------ Metas e KPI’s
 
 @bp.route("/crm/metas")
 def crm_metas():
@@ -404,6 +413,8 @@ def crm_metas():
     function = crm.secoes.function_of(current_user)
     role = (request.args.get("funcao") if request.args.get("funcao") in rs.IND else "sdr") if team else \
         ("closer" if function == "closer" else "sdr")
+    if team and request.args.get("funcao") == "operacao":
+        return _metas_operacao(rs, cfg, months, month, today)
     tab = "config" if team and request.args.get("aba") == "configurar" else "resultados"
     if tab == "config":
         return render_template("v2/crm_metas.html", tab=tab, role=role, cfg=cfg, ind=rs.IND, indk=rs.INDK,
@@ -421,20 +432,42 @@ def crm_metas():
     day_goal = {g["ind"]: rs.target(g, len(group)) for g in goals if g["per"] == "dia"}
     cards = [rs.card(g, rows, len(group), month, today) for g in goals]
     totals = {x["k"]: rs.total([r for _d, r in table], x["k"]) for x in cols}
-    summary = []
-    if team and not who and len(people_list) > 1:
-        mains = [g for g in goals if g.get("main")]
-        for u in people_list:
-            own = rs.compute(role, {u.id}, month)
-            own_rows = [own[d] for d in shown_days]
-            summary.append({"user": u, "mains": [(g, rs.total(own_rows, g["ind"]), rs.target(g, 1)) for g in mains],
-                            "others": [(x, rs.total(own_rows, x["k"])) for x in rs.IND[role]
-                                       if not any(g["ind"] == x["k"] for g in mains)]})
+    summary = _summary(rs, role, people_list, goals, month, shown_days) if team and not who and len(people_list) > 1 \
+        else []
     return render_template("v2/crm_metas.html", tab=tab, role=role, people_list=people_list, who=who, cols=cols,
                            cards=cards, table=list(reversed(table)), day_goal=day_goal, totals=totals,
                            summary=summary, months=months, month=month, month_names=rs.MONTHS, today=today,
                            fmt=rs.fmt, value_of=rs.value_of, weekdays=rs.WEEKDAYS, ind=rs.IND, indk=rs.INDK,
                            is_business=rs.is_business, mains=[g for g in goals if g.get("main")], **_common())
+
+
+def _summary(rs, role, people_list, goals, month, shown_days) -> list[dict]:
+    """Resumo do mês por pessoa: as metas principais (valor e meta de uma pessoa) e os outros indicadores."""
+    mains = [g for g in goals if g.get("main")]
+    out = []
+    for u in people_list:
+        own = rs.compute(role, {u.id}, month)
+        own_rows = [own[d] for d in shown_days]
+        out.append({"user": u, "mains": [(g, rs.total(own_rows, g["ind"]), rs.target(g, 1)) for g in mains],
+                    "others": [(x, rs.total(own_rows, x["k"])) for x in rs.IND[role]
+                               if not any(g["ind"] == x["k"] for g in mains)]})
+    return out
+
+
+def _metas_operacao(rs, cfg, months, month, today):
+    """Metas e KPI’s de toda a operação (2.0.0-alfa.33): as metas do mês de SDRs e de closers somadas para a
+    equipe e o resumo por pessoa de cada função; o detalhe por dia fica na tela de cada função."""
+    shown_days = [d for d in rs.month_days(month) if d <= today]
+    parts = []
+    for role, label, people_list in (("sdr", "SDR", crm.sdr_choices()), ("closer", "Closer", crm.closer_choices())):
+        group = {u.id for u in people_list}
+        goals = cfg["goals"][role]
+        rows = rs.compute(role, group, month)
+        parts.append({"role": role, "label": label, "people": people_list,
+                      "cards": [rs.card(g, rows, len(group), month, today) for g in goals],
+                      "summary": _summary(rs, role, people_list, goals, month, shown_days)})
+    return render_template("v2/crm_metas_operacao.html", parts=parts, months=months, month=month,
+                           month_names=rs.MONTHS, fmt=rs.fmt, value_of=rs.value_of, indk=rs.INDK, **_common())
 
 
 @bp.route("/crm/metas/salvar", methods=["POST"])
