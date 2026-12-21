@@ -50,7 +50,7 @@
   <div class="table-wrap">
   <table class="table users-table">
     <thead>
-      <tr><th>Usuário</th><th>Perfil</th><th title="Usuário do Pipedrive desta pessoa: liga a fila, a meta do dia e as ligações">Pipedrive</th><th>Último acesso</th><th class="actions-head" colspan="5">Ações</th></tr>
+      <tr><th>Usuário</th><th>Perfil</th><th title="Usuário do Pipedrive desta pessoa: liga a fila, a meta do dia e as ligações">Pipedrive</th><th class="actions-head" colspan="5">Ações</th></tr>
     </thead>
     <tbody>
       {% for u in users %}
@@ -85,7 +85,6 @@
           </form>
           {% else %}<span class="muted">—</span>{% endif %}
         </td>
-        <td class="nowrap">{{ u.last_login_at|br_datetime if u.last_login_at else 'Nunca entrou' }}</td>
         {# Uma coluna por ação, para os botões ficarem alinhados entre as linhas #}
         <td class="action-cell">
           {% if u.active and not is_me %}

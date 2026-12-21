@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.20] — 21/12/2026 · Usuários sem o último acesso
+
+- **Usuários**: a lista não mostra mais a data e a hora do último acesso de cada pessoa, nem na tela da 2.0 nem na
+  do sistema atual. O sistema continua registrando o acesso; só deixou de aparecer na lista.
+
 ## [2.0.0-alfa.19] — 21/12/2026 · Envio de COF, fase 1: dados e arquivos
 
 Começa a vinda do sistema envio-cof para dentro do BestPipe (ele vai ser desligado; o acesso separado acaba).

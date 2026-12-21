@@ -1126,7 +1126,7 @@ button.bp-bd { cursor: pointer; }
 
 /* Usuários (2.0.0-alfa.18): lista enxuta com cargo e crachás; o resto no modal dos três pontinhos */
 .v2-users-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.v2-users-row { display: grid; grid-template-columns: 34px minmax(0, 1.4fr) minmax(0, 1.6fr) 150px 36px; align-items: center; gap: var(--space-3);
+.v2-users-row { display: grid; grid-template-columns: 34px minmax(0, 1.4fr) minmax(0, 1.6fr) 36px; align-items: center; gap: var(--space-3);
   padding: 10px 4px; border-top: 1px solid var(--border-subtle); scroll-margin-top: 140px; }
 .v2-users-row:first-child { border-top: 0; }
 .v2-users-row:target { background: var(--tint-1); border-radius: 12px; }
@@ -1136,7 +1136,6 @@ button.bp-bd { cursor: pointer; }
 .v2-users-who small { display: block; color: var(--text-muted); font-size: var(--fs-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2-users-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .v2-users-tags .badge { display: inline-flex; align-items: center; gap: 4px; }
-.v2-users-seen { white-space: nowrap; text-align: right; }
 .v2-users-help summary { cursor: pointer; }
 .v2-users-help dl { margin: var(--space-3) 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px var(--space-4); }
 .v2-users-help dt { font-weight: 700; color: var(--text-strong); font-size: var(--fs-body-s); }
@@ -1144,7 +1143,6 @@ button.bp-bd { cursor: pointer; }
 @media (max-width: 760px) {
   .v2-users-row { grid-template-columns: 34px minmax(0, 1fr) 36px; }
   .v2-users-tags { grid-column: 2 / 3; grid-row: 2; }
-  .v2-users-seen { display: none; }
   .v2-users-help dl { grid-template-columns: 1fr; }
 }
 .v2-user-modal { width: min(620px, 100%); }

@@ -35,7 +35,6 @@
         {% elif u.is_admin %}<span class="badge badge-success">{{ icon('shield', 12) }}Administrador</span>{% endif %}
         {% if not u.active %}<span class="badge">desativado</span>{% endif %}
       </div>
-      <small class="v2-users-seen muted">{{ ('Último acesso ' ~ u.last_login_at.strftime('%d/%m/%Y')) if u.last_login_at else 'Nunca entrou' }}</small>
       <a class="icon-btn" href="{{ url_for('v2.user_edit', user_id=u.id) }}" data-modal title="Ações de {{ u.display_name }}" aria-label="Ações de {{ u.display_name }}">{{ icon('ellipsis', 18) }}</a>
     </li>
     {% endfor %}
