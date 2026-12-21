@@ -322,7 +322,7 @@ def test_master_dates_steps_and_badges(app, client):
         assert admin.v2_badges == ["Admin master"] and secoes.profile_of(admin)[0] == "admin"  # vê tudo
         assert admin_id in [u.id for u in crm.sdr_choices()] and sdr_id in [u.id for u in crm.sdr_choices()]
     shell = client.get("/v2/crm/leads").get_data(as_text=True)
-    assert "v2-badge-mini" in shell and "data-back" in shell
+    assert "v2-badge-mini" in shell and "data-back" not in shell  # sem seta de voltar no topo (2.0.0-alfa.35)
     # cargo de implantador (como no protótipo)
     client.post(f"/v2/configuracoes/usuarios/{admin_id}/acesso", data={"cargo": "implantador"})
     with app.app_context():

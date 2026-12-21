@@ -280,43 +280,32 @@ def test_goals_and_data_pages(app, client):
     add_user(app, "sdr", pd_role="sdr")
     sdr = login(app, "sdr")
     page = client.get("/v2/crm/metas").get_data(as_text=True)
-    assert "Metas e KPI’s" in page and "Indicadores por dia" in page and "Meta principal" in page
-    assert "Configurar metas" in page
+    assert "Metas e KPI’s" in page and "Indicadores por dia" in page
+    # 2.0.0-alfa.34: as metas vêm de Gestão à Vista; sem nada lá, nenhum cartão inventado, só o aviso
+    assert "Meta principal" not in page and "Nenhuma meta de" in page and "Gestão à Vista → Metas do time" in page
+    assert "O que cada um vê" in page and "Configurar metas" not in page
     # 2.0.0-alfa.22: SDR e closer têm cada um a sua tela (grupos SDR e Closer do menu), sem a troca SDRs/Closers
     assert "Metas e KPI’s · SDR" in page and ">Closers<" not in page
     closer_page = client.get("/v2/crm/metas?funcao=closer").get_data(as_text=True)
     assert "Metas e KPI’s · Closer" in closer_page and "Resultados do closer por dia" in closer_page
     cfg = client.get("/v2/crm/metas?aba=configurar").get_data(as_text=True)
-    assert "Metas do SDR" in cfg and "O que o closer vê" not in cfg
+    assert "O que o SDR vê" in cfg and "O que o closer vê" not in cfg and "Adicionar meta" not in cfg
+    assert "As metas vêm de" in cfg
     cfg = client.get("/v2/crm/metas?funcao=closer&aba=configurar").get_data(as_text=True)
-    assert "O que o closer vê" in cfg and "Metas do SDR" not in cfg
-    client.post("/v2/crm/metas/salvar", data={"sdr_ind": ["show", "calls"], "sdr_per": ["mes", "dia"],
-                                               "sdr_qty": ["30", "50"], "sdr_main": "0", "sdr_vis_calls": "1",
-                                               "closer_ind": ["c_won"], "closer_per": ["mes"], "closer_qty": ["5"],
-                                               "closer_main": "0"})
+    assert "O que o closer vê" in cfg and "O que o SDR vê" not in cfg
     from app.v2 import resultados as rs
-    with app.app_context():
-        saved = rs.config()
-        assert saved["goals"]["sdr"][0] == {"ind": "show", "per": "mes", "qty": 30, "main": True}
-        assert saved["vis"]["sdr"]["calls"] and not saved["vis"]["sdr"]["conv"]
-    # cada tela salva só a sua função: salvar as metas do SDR não mexe nas do closer
-    answer = client.post("/v2/crm/metas/salvar", data={"funcoes": "sdr", "sdr_ind": ["calls"], "sdr_per": ["dia"],
-                                                        "sdr_qty": ["40"], "sdr_main": "0"})
+    answer = client.post("/v2/crm/metas/salvar", data={"funcoes": "sdr", "sdr_vis_calls": "1"})
     assert answer.headers["Location"].endswith("funcao=sdr&aba=configurar")
     with app.app_context():
         saved = rs.config()
-        assert saved["goals"]["sdr"] == [{"ind": "calls", "per": "dia", "qty": 40, "main": True}]
-        assert saved["goals"]["closer"] == [{"ind": "c_won", "per": "mes", "qty": 5, "main": True}]
-        client.post("/v2/crm/metas/salvar", data={"sdr_ind": ["show", "calls"], "sdr_per": ["mes", "dia"],
-                                                  "sdr_qty": ["30", "50"], "sdr_main": "0", "sdr_vis_calls": "1",
-                                                  "closer_ind": ["c_won"], "closer_per": ["mes"], "closer_qty": ["5"],
-                                                  "closer_main": "0"})
+        assert saved["vis"]["sdr"]["calls"] and not saved["vis"]["sdr"]["conv"]
+        assert all(saved["vis"]["closer"].values())  # salvar a tela do SDR não mexe no closer
     mine = sdr.get("/v2/crm/metas").get_data(as_text=True)
-    assert "Configurar metas" not in mine and "Ligações realizadas" in mine and "Ligações conectadas" not in mine
+    assert "O que cada um vê" not in mine and "Ligações realizadas" in mine and "Ligações conectadas" not in mine
     assert sdr.get("/v2/crm/metas?aba=configurar").status_code == 200  # cai nos resultados
     sdr.post("/v2/crm/metas/salvar", data={})
     with app.app_context():
-        assert rs.config()["goals"]["sdr"][0]["qty"] == 30  # recusado
+        assert rs.config()["vis"]["sdr"]["calls"]  # recusado
     # Configurações → Dados e integrações (admin)
     page = client.get("/v2/configuracoes/dados").get_data(as_text=True)
     assert "API4COM" in page and "Em breve" in page and "Pipedrive (sistema legado)" in page
@@ -431,19 +420,19 @@ def test_activities_inside_sdr_closer_and_onboarding(app, client):
 
 
 def test_goals_of_the_whole_operation_with_productivity_simulator(app, client):
-    """2.0.0-alfa.33: Metas e KPI’s de toda a operação no menu do Comercial (fora de SDR e Closer), com o
-    simulador de produtividade (antes simulador de funil, solto no menu) numa aba dela."""
+    """2.0.0-alfa.33: Metas e KPI’s de toda a operação, com o simulador de produtividade (antes simulador de funil,
+    solto no menu) numa aba dela. Na Gestão à Vista desde a 2.0.0-alfa.34 (antes no menu do Comercial)."""
     add_user(app, "sdr", pd_role="sdr")
     add_user(app, "closer", pd_role="closer")
     page = client.get("/v2/crm/metas?funcao=operacao").get_data(as_text=True)
-    assert "<h1>Metas e KPI’s</h1>" in page and "Comercial · toda a operação" in page
+    assert "<h1>Metas e KPI’s</h1>" in page and "Gestão à Vista · toda a operação" in page
     assert 'id="sdr"' in page and 'id="closer"' in page and "detalhe por dia" in page
     assert ">Resultados<" in page and ">Simulador de produtividade<" in page and 'href="/v2/gestao/simulador"' in page
     nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
-    outside = nav.split('data-group="closer"')[1].split("</details>", 1)[1]
-    assert 'is-active" href="/v2/crm/metas?funcao=operacao"' in outside
-    assert "Simulador" not in nav
-    assert nav.count(">Metas e KPI’s<") == 3 and "Metas e resultados" not in nav  # SDR, Closer e a operação
+    assert 'data-area="gestao"' in nav and 'is-active" href="/v2/crm/metas?funcao=operacao"' in nav
+    assert "Simulador" not in nav and nav.count(">Metas e KPI’s<") == 1 and ">Metas do time<" in nav
+    comercial = client.get("/v2/crm/").get_data(as_text=True).split('class="v2-nav"')[1].split("</nav>")[0]
+    assert "funcao=operacao" not in comercial and comercial.count(">Metas e KPI’s<") == 2  # SDR e Closer
     sim = client.get("/v2/gestao/simulador").get_data(as_text=True)
     assert "<title>Simulador de produtividade" in sim and 'aria-selected="true" href="/v2/gestao/simulador"' in sim
     sim_nav = sim.split('class="v2-nav"')[1].split("</nav>")[0]
@@ -452,3 +441,37 @@ def test_goals_of_the_whole_operation_with_productivity_simulator(app, client):
     sdr = login(app, "sdr")
     mine = sdr.get("/v2/crm/metas?funcao=operacao").get_data(as_text=True)
     assert "toda a operação" not in mine and "funcao=operacao" not in mine.split('class="v2-nav"')[1]
+
+
+
+def test_goals_mirror_gestao_a_vista(app, client):
+    """2.0.0-alfa.34: Metas e KPI’s espelha Gestão à Vista → Metas do time: o indicador do time, a meta do mês do time
+    e a de cada colaborador (pelo nome do usuário). Indicador que o BestPipe não mede mostra só a meta."""
+    from app.v2 import metas
+    from app.v2 import resultados as rs
+
+    sdr_id = add_user(app, "sdr", pd_role="sdr")
+    add_user(app, "sdr2", pd_role="sdr")
+    month = now_br().date().replace(day=1)
+    i = month.month - 1
+    with app.app_context():
+        assert rs.ind_from_label("sdr", "reunioes AGENDADAS") == "meet" and rs.ind_from_label("sdr", "Vendas") is None
+        team_id = metas.team_doc_id(month.year, "sdr")
+        person = metas.add_person(month.year, "sdr", "SDR", None)  # o nome de exibição do usuário "sdr"
+        values = {team_id: [None] * 12, person: [None] * 12}
+        values[team_id][i], values[person][i] = 40, 25
+        metas.save(month.year, "sdr", "Reuniões agendadas", values, None)
+    page = client.get("/v2/crm/metas?funcao=sdr").get_data(as_text=True)
+    assert "Meta principal" in page and "Reuniões agendadas · no mês · equipe (2)" in page and "/ 40</small>" in page
+    assert "Ligações realizadas · por dia" not in page  # nada das metas antigas fixas no código
+    assert "/ 25</span>" in page and "sem meta" in page  # resumo: o sdr tem meta, o sdr2 não
+    one = client.get(f"/v2/crm/metas?funcao=sdr&pessoa={sdr_id}").get_data(as_text=True)
+    assert "/ 25</small>" in one
+    op = client.get("/v2/crm/metas?funcao=operacao").get_data(as_text=True)
+    assert "/ 40</small>" in op and "Nenhuma meta de" in op  # o closer não tem meta configurada
+    with app.app_context():
+        metas.save(month.year, "sdr", "Vendas da semana", {}, None)
+    other = client.get("/v2/crm/metas?funcao=sdr").get_data(as_text=True)
+    assert "Vendas da semana" in other and "Indicador sem medição no BestPipe" in other
+    gestao = client.get(f"/v2/gestao/metas?ano={month.year}").get_data(as_text=True)
+    assert "(sem medição no BestPipe)" in gestao and 'list="nomes-sdr"' in gestao and '<option value="Sdr2">' in gestao

@@ -19,7 +19,7 @@
       <tr>
         <td class="strong"><a href="{{ url_for('v2.crm_metas', funcao=role, pessoa=s.user.id, mes=month.strftime('%Y-%m')) }}">{{ s.user.display_name }}</a></td>
         {% for g, v, t in s.mains %}{% set p = value_of(g.ind, v) %}
-        <td class="n"><b>{{ fmt(g.ind, v) }}</b> <span class="muted">/ {{ t }}{{ '%' if indk[g.ind].pct }}</span> <span class="bp-bd {{ 'green' if p is not none and p >= t }}">{{ '—' if p is none else ((p * 100 / t)|round|int ~ '%') }}</span></td>
+        <td class="n"><b>{{ fmt(g.ind, v) }}</b>{% if t %} <span class="muted">/ {{ t }}{{ '%' if indk[g.ind].pct }}</span> <span class="bp-bd {{ 'green' if p is not none and p >= t }}">{{ '—' if p is none else ((p * 100 / t)|round|int ~ '%') }}</span>{% else %} <span class="muted">sem meta</span>{% endif %}</td>
         {% endfor %}
         {% for x, v in s.others %}<td class="n">{{ fmt(x.k, v) }}</td>{% endfor %}
       </tr>

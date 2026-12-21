@@ -90,7 +90,7 @@ def _op_tabs() -> list[tuple]:
     from . import crm
 
     tabs = []
-    if crm.is_team() and secoes.can("crm_metas"):
+    if crm.is_team() and secoes.can("crm_metas") and secoes.can("gestao"):
         tabs.append(("resultados", "Resultados", "bar-chart", url_for("v2.crm_metas", funcao="operacao")))
     if secoes.can("gestao"):
         tabs.append(("simulador", "Simulador de produtividade", "calculator",
@@ -340,8 +340,16 @@ def _gestao_metas() -> dict:
     if not 2000 <= year <= 2100:
         abort(404)
     panel = espelho.panel() if year == today.year else None
+    from . import crm, resultados
+
+    # 2.0.0-alfa.34: Metas e KPI’s espelha estas metas; o indicador sai da lista do que o BestPipe mede e o nome do
+    # colaborador sugere as pessoas do time (é pelo nome que a meta chega a cada um)
     return {"year": year, "teams": metas.load(year), "months": metas.MONTHS, "hints": metas.INDICATOR_HINT,
-            "panel": panel}
+            "panel": panel, "kpis": {role: [x["l"] for x in items] for role, items in resultados.IND.items()},
+            "known": lambda role, label: resultados.ind_from_label(role, label) is not None,
+            "same": lambda saved, label: bool(saved) and resultados.norm(saved) == resultados.norm(label),
+            "team_names": {"sdr": [u.display_name for u in crm.sdr_choices()],
+                           "closer": [u.display_name for u in crm.closer_choices()]}}
 
 
 def _pipeline_painel(*words: str):

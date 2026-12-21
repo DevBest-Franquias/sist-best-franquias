@@ -513,7 +513,7 @@ def test_team_goals(app):
     response = master.post("/v2/gestao/metas/salvar", data=form, follow_redirects=True)
     page = response.get_data(as_text=True)
     assert "salvas" in page and 'value="12,5"' in page and 'value="1.000"' in page and "-7,5" in page
-    assert 'value="reuniões agendadas"' in page
+    assert '<option value="Reuniões agendadas" selected>' in page  # 2.0.0-alfa.34: indicador numa lista (o que o BestPipe mede)
     with app.app_context():
         team = V2Document.query.filter_by(doc_id="2027-sdr-time").one().as_dict()
         assert team["m"][0] == 20 and team["tipo"] == "time" and team["equipe"] == "sdr"
@@ -754,11 +754,15 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert 'href="/v2/marketing/painel"' in top
     # menu lateral: só o Comercial (com o COF); nada das outras áreas, e sem seções que recolhem
     assert 'data-area="crm"' in nav and nav.count("data-area=") == 1 and "data-sec=" not in nav
-    assert ">Leads<" in nav and ">Bases de leads<" in nav and ">COF<" in nav
+    assert ">Bases de leads<" in nav and ">COF<" in nav
     assert ">Fila<" not in nav
+    # 2.0.0-alfa.34: Leads sai do menu (os leads se veem nos pipelines e em Bases de leads) e Metas e KPI’s da operação
+    # vai para a Gestão à Vista
+    assert ">Leads<" not in nav and "funcao=operacao" not in nav
+    assert "funcao=operacao" in _area_list(client.get("/v2/gestao/metas").get_data(as_text=True))[1]
     # 2.0.0-alfa.28: Comercial na ordem Painel, SDR, Closer e o resto embaixo; Reuniões entrou no Painel
     assert ">Reuniões<" not in nav and ">Painel do CRM<" not in nav and ">Painel<" in nav
-    assert nav.index(">Painel<") < nav.index('data-group="sdr"') < nav.index('data-group="closer"') < nav.index(">Leads<")
+    assert nav.index(">Painel<") < nav.index('data-group="sdr"') < nav.index('data-group="closer"') < nav.index(">Bases de leads<")
     # 2.0.0-alfa.22: no Comercial, as duas operações em sanfonas: SDR (Pipeline SDR e as metas do SDR) e Closer
     # (Pipeline Closer e as metas do closer); as outras telas ficam fora dos grupos
     sdr = nav.split('data-group="sdr"')[1].split("</details>")[0]

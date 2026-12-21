@@ -10,10 +10,13 @@ De onde vem cada número (só dados da 2.0, nada do Pipedrive):
 - reuniões realizadas: as marcadas como Compareceu, no dia da reunião;
 - comparecimento: realizadas ÷ reuniões que estavam marcadas para o dia (sem as canceladas);
 - COFs e contratos: entradas em COF enviada e em Ganho no funil de vendas, pelo registro do lead.
-As metas ficam num documento (v2_document, space "crm", "metas").
+As metas vêm de Gestão à Vista → Metas do time (desde a 2.0.0-alfa.34; ver mirror): a meta do mês de cada time e de
+cada colaborador, no indicador escolhido lá. O documento v2_document (space "crm", "metas") guarda só o que cada função
+vê (vis); as metas antigas dele (goals) não são mais usadas.
 """
 
 import json
+import unicodedata
 from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -113,6 +116,72 @@ def save_from_form(form, user_id: int) -> None:
     item.data = json.dumps({"goals": goals, "vis": vis}, ensure_ascii=False)
     item.updated_by = user_id
     db.session.commit()
+
+
+# ------------------------------------------------------------------ metas espelhadas de Gestão à Vista
+
+def norm(text: str | None) -> str:
+    """Minúsculas, sem acento e sem espaços repetidos: para comparar indicador e nome digitados à mão."""
+    plain = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
+    return " ".join(plain.lower().split())
+
+
+def ind_from_label(role: str, label: str | None) -> str | None:
+    """Indicador medido no BestPipe com esse nome (o escolhido em Gestão à Vista → Metas do time), ou None."""
+    wanted = norm(label)
+    if not wanted:
+        return None
+    return next((x["k"] for x in IND[role] if wanted in (norm(x["l"]), norm(x["s"]))), None)
+
+
+def _match(user, rows: list) -> object | None:
+    """Linha de colaborador de Gestão à Vista desta pessoa: o nome igual ao do usuário (nome de exibição, nome ou
+    login, sem acento e sem diferença de maiúsculas); senão, o primeiro nome, se só uma linha tiver ele."""
+    names = {norm(getattr(user, a, "")) for a in ("display_name", "name", "username")} - {""}
+    exact = next((r for r in rows if norm(r.name) in names), None)
+    if exact:
+        return exact
+    first = norm(getattr(user, "display_name", "")).split()[:1]
+    same = [r for r in rows if norm(r.name).split()[:1] == first] if first else []
+    return same[0] if len(same) == 1 else None
+
+
+def mirror(role: str, month: date, people_list: list) -> dict:
+    """Metas do mês do time (SDR ou closer) em Gestão à Vista → Metas do time: o indicador, a meta do time (sem ela,
+    a soma dos colaboradores) e a de cada pessoa da lista (pelo nome)."""
+    from . import metas
+
+    team = next(t for t in metas.load(month.year) if t.key == role)
+    i = month.month - 1
+    team_target = team.team_row.months[i]
+    if team_target is None:
+        filled = [p.months[i] for p in team.people if p.months[i] is not None]
+        team_target = sum(filled) if filled else None
+    people = {}
+    for u in people_list:
+        row = _match(u, team.people)
+        if row is not None and row.months[i] is not None:
+            people[u.id] = row.months[i]
+    return {"indicator": team.indicator, "ind": ind_from_label(role, team.indicator), "team": team_target,
+            "people": people}
+
+
+def _qty(value: float):
+    return int(value) if float(value).is_integer() else round(value, 2)
+
+
+def mirror_card(m: dict, goal_value, rows: dict, people: int, month: date, today: date) -> dict | None:
+    """Cartão da meta espelhada (a principal): com o indicador medido no BestPipe, o andamento do mês; com outro
+    indicador, só a meta. Sem meta no mês, None."""
+    if goal_value is None:
+        return None
+    if m["ind"]:
+        out = card({"ind": m["ind"], "per": "mes", "qty": _qty(goal_value), "main": True}, rows, 1, month, today)
+        out.update(team=people > 1, people=people)
+        return out
+    return {"main": True, "label": m["indicator"] or "Meta", "per": "mes", "team": people > 1, "people": people,
+            "unit": "", "big": "—", "of": str(_qty(goal_value)), "bar": 0, "st": "",
+            "sub": "Indicador sem medição no BestPipe: escolha um dos indicadores em Gestão à Vista → Metas do time"}
 
 
 # ------------------------------------------------------------------ cálculo

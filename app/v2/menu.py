@@ -68,10 +68,10 @@ _PAGES = [
          "Indicadores do dia e do mês de cada SDR, com as metas do SDR", group="sdr"),
     Page("crm.metas_closer", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "closer"}, "crm_metas",
          "crm", "Indicadores do dia e do mês de cada closer, com as metas do closer", group="closer"),
-    # Metas e KPI’s de toda a operação (SDRs e closers juntos), com o simulador de produtividade (2.0.0-alfa.33)
-    Page("crm.metas_operacao", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "operacao"},
-         ("crm_metas", "gestao"), "crm", "Metas e KPI’s de toda a operação e o simulador de produtividade",
-         team=True),
+    # Metas e KPI’s de toda a operação (SDRs e closers juntos), com o simulador de produtividade (2.0.0-alfa.33); na
+    # Gestão à Vista desde a 2.0.0-alfa.34 (antes no Comercial)
+    Page("crm.metas_operacao", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "operacao"}, "gestao", "gestao",
+         "Metas e KPI’s de toda a operação e o simulador de produtividade", team=True),
     Page("crm.cadencias", "Cadências", "repeat", "v2.crm_cadencias", {}, "cadencias", "crm",
          "Tentativas de ligação (T1 e T2), reativação e horário de operação"),
     Page("crm.mensagens", "Mensagens", "message-circle", "v2.crm_mensagens", {}, "mensagens", "crm",
@@ -127,15 +127,17 @@ STATUSES = {"": "No ar", "andamento": "Em andamento"}
 MENU = [
     {"id": "marketing", "label": "Marketing", "icon": "megaphone", "status": "",
      "pages": ["marketing.painel", "marketing.copy"]},
-    # Comercial (2.0.0-alfa.28): Painel, SDR e Closer em cima; as outras telas embaixo, ainda sem ordem decidida
+    # Comercial (2.0.0-alfa.28): Painel, SDR e Closer em cima; as outras telas embaixo, ainda sem ordem decidida. Leads
+    # saiu do menu na 2.0.0-alfa.34 (os leads se veem nos pipelines e em Bases de leads; a lista abre pelo pipeline)
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
      "pages": ["crm.painel", "crm.atividades", "crm.sdr", "crm.metas", "crm.atividades_closer", "crm.vendas",
-               "crm.metas_closer", "crm.metas_operacao", "crm.leads", "crm.bases", "crm.cadencias", "crm.mensagens",
+               "crm.metas_closer", "crm.bases", "crm.cadencias", "crm.mensagens",
                "cof"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "",
      "pages": ["onboarding.funil", "onboarding.atividades", "onboarding.painel"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
-    {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "", "pages": ["gestao.painel", "gestao.metas"]},
+    {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
+     "pages": ["gestao.painel", "gestao.metas", "crm.metas_operacao"]},
     {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "",
      "pages": ["painel", "bestpipe", "pipeline", "metas", "prospeccao", "bases", "fila", "ligacoes", "integracao"]},
 ]
@@ -170,10 +172,8 @@ def current_key() -> str | None:
             return "crm.mensagens"
         if name == "metas" or name.startswith("metas_"):
             return _metas_key()
-        if name in ("leads", "lead_new"):
-            return "crm.leads"
-        # ficha do lead: o botão do menu de onde a pessoa costuma vir
-        for key, access in (("crm.leads", "crm"), ("crm.sdr", "funil_sdr"), ("crm.vendas", "funil_vendas"),
+        # lista e ficha do lead (Leads está fora do menu desde a 2.0.0-alfa.34): o funil de onde a pessoa costuma vir
+        for key, access in (("crm.sdr", "funil_sdr"), ("crm.vendas", "funil_vendas"),
                             ("onboarding.funil", "onboarding")):
             if secoes.can(access):
                 return key
@@ -198,7 +198,7 @@ def _metas_key() -> str:
     """Metas e KPI’s do SDR ou do closer: o que a tela mostra (funcao no endereço; sem ele, a função da pessoa
     quando ela só trabalha um dos funis)."""
     role = request.args.get("funcao")
-    if role == "operacao" and _team():
+    if role == "operacao" and _team() and secoes.can("gestao"):
         return "crm.metas_operacao"
     if role not in ("sdr", "closer"):
         role = "closer" if secoes.can("funil_vendas") and not secoes.can("funil_sdr") else "sdr"

@@ -11,7 +11,6 @@
 <div class="v2-toolbar">
   {{ month_nav('v2.crm_painel', month, prev_month, next_month) }}
   <div class="actions">
-    {% if crm_can('crm') %}<a class="btn btn-sm" href="{{ url_for('v2.crm_leads') }}">{{ icon('users', 14) }}Leads</a>{% endif %}
     <a class="btn btn-sm" href="#reunioes">{{ icon('calendar', 14) }}Reuniões</a>
   </div>
 </div>

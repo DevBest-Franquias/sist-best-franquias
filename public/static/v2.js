@@ -328,19 +328,6 @@
   });
 })();
 
-// Seta de voltar do topo: volta para a tela anterior se ela é deste sistema; senão, segue o link (um nível acima).
-(function () {
-  var back = document.querySelector("[data-back]");
-  if (!back) return;
-  back.addEventListener("click", function (e) {
-    var ref = document.referrer || "";
-    if (ref.indexOf(location.origin + "/") === 0 && ref.split("#")[0] !== location.href.split("#")[0] && history.length > 1) {
-      e.preventDefault();
-      history.back();
-    }
-  });
-})();
-
 // ------------------------------------------------------------------------------------------------
 // BestPipe (2.0.0-alfa.15): diálogos, janelas carregadas (concluir atividade, agendar, WhatsApp), abas da ficha,
 // filtro dos registros e os campos que aparecem conforme a escolha. Tudo funciona também sem JavaScript: as

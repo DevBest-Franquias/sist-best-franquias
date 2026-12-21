@@ -17,10 +17,10 @@
   <small class="muted">· {{ p.people|length }} {{ 'pessoa' if p.people|length == 1 else 'pessoas' }}</small>
   <a class="link-more" href="{{ url_for('v2.crm_metas', funcao=p.role, mes=month.strftime('%Y-%m')) }}">detalhe por dia {{ icon('chevron-right', 14) }}</a>
 </h2>
+{% set cards, label = p.cards, p.label %}{% include "v2/_metas_origem.html" %}
 {% set main_cards = p.cards|selectattr('main')|list %}{% set other_cards = p.cards|rejectattr('main')|list %}
 {% if main_cards %}<div class="bp-gmain">{% for c in main_cards %}{{ gcard(c) }}{% endfor %}</div>{% endif %}
 {% if other_cards %}<div class="bp-ggrid">{% for c in other_cards %}{{ gcard(c) }}{% endfor %}</div>{% endif %}
-{% if not p.cards %}<p class="muted">Nenhuma meta do {{ p.label }} configurada.</p>{% endif %}
 {{ summary_table(p.role, p.summary, month) }}
 {% endfor %}
 {% endblock %}

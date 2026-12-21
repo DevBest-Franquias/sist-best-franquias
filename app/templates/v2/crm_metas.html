@@ -17,43 +17,23 @@
   {% if team %}
   <div class="bp-seg" role="tablist" aria-label="Metas do {{ role_label }}">
     <a role="tab" class="{{ 'on' if tab == 'resultados' }}" aria-selected="{{ 'true' if tab == 'resultados' else 'false' }}" href="{{ url_for('v2.crm_metas', funcao=role) }}">{{ icon('bar-chart', 15) }}Resultados</a>
-    <a role="tab" class="{{ 'on' if tab == 'config' }}" aria-selected="{{ 'true' if tab == 'config' else 'false' }}" href="{{ url_for('v2.crm_metas', funcao=role, aba='configurar') }}">{{ icon('settings', 15) }}Configurar metas</a>
+    <a role="tab" class="{{ 'on' if tab == 'config' }}" aria-selected="{{ 'true' if tab == 'config' else 'false' }}" href="{{ url_for('v2.crm_metas', funcao=role, aba='configurar') }}">{{ icon('settings', 15) }}O que cada um vê</a>
   </div>
   {% endif %}
 </div>
 
 {% if tab == 'config' %}
-<div class="bp-hint">{{ icon('info', 16) }}<span>Cada meta tem um <b>indicador</b>, um <b>período</b> (por dia ou por mês) e uma <b>quantidade</b>. A <b>meta principal</b> aparece em destaque. Salve para valer.</span></div>
+<div class="bp-hint">{{ icon('info', 16) }}<span>As metas vêm de <b>Gestão à Vista → Metas do time</b>{% if crm_can('gestao') %} (<a href="{{ url_for('v2.block_tab', block='gestao', tab='metas') }}">abrir</a>){% endif %}: o indicador, a meta do time e a de cada colaborador. Aqui fica só o que cada função vê.</span></div>
 <form method="post" action="{{ url_for('v2.crm_metas_salvar') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="funcoes" value="{{ role }}">
   {% for role, who_label in [(role, 'SDR' if role == 'sdr' else 'closer')] %}
   <section class="bp-panel">
-    <div class="bp-ph"><h3>Metas do {{ who_label }}</h3><span class="muted small">Valem para cada {{ who_label }}; na visão da equipe são somadas</span></div>
-    <div class="table-wrap"><table class="table bp-gtab">
-      <thead><tr><th>Indicador</th><th>Período</th><th>Quantidade</th><th>Meta principal</th><th>Remover</th></tr></thead>
-      <tbody>
-        {% for g in cfg.goals[role] %}
-        <tr>
-          <td><select name="{{ role }}_ind" aria-label="Indicador">{% for x in ind[role] %}<option value="{{ x.k }}" {{ 'selected' if x.k == g.ind }}>{{ x.l }}</option>{% endfor %}</select></td>
-          <td><select name="{{ role }}_per" aria-label="Período"><option value="dia" {{ 'selected' if g.per == 'dia' }}>Por dia</option><option value="mes" {{ 'selected' if g.per == 'mes' }}>Por mês</option></select></td>
-          <td><span class="bp-row"><input type="number" name="{{ role }}_qty" min="1" step="1" inputmode="numeric" value="{{ g.qty }}" aria-label="Quantidade" class="bp-num">{% if indk[g.ind].pct %}<span class="muted">%</span>{% endif %}</span></td>
-          <td><label class="bp-ckl"><input type="radio" name="{{ role }}_main" value="{{ loop.index0 }}" {{ 'checked' if g.main }}> Principal</label></td>
-          <td><label class="bp-ckl"><input type="checkbox" name="{{ role }}_remover" value="{{ loop.index0 }}"> <span class="sr-only">Remover meta</span>{{ icon('trash', 14) }}</label></td>
-        </tr>
-        {% else %}
-        <tr><td colspan="5" class="muted">Nenhuma meta.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table></div>
-    <button class="btn btn-sm" type="submit" name="{{ role }}_nova" value="1">{{ icon('plus', 14) }}Adicionar meta</button>
-  </section>
-  <section class="bp-panel">
     <div class="bp-ph"><h3>O que o {{ who_label }} vê</h3><span class="muted small">O {{ who_label }} só vê os próprios números, sem configurar nada</span></div>
     <div class="bp-vgrid">{% for x in ind[role] %}<label class="bp-ckl"><input type="checkbox" name="{{ role }}_vis_{{ x.k }}" value="1" {{ 'checked' if cfg.vis[role][x.k] }}> {{ x.l }}</label>{% endfor %}</div>
   </section>
   {% endfor %}
-  <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar metas</button></div>
+  <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button></div>
 </form>
 
 {% else %}
@@ -68,6 +48,7 @@
   {{ month_select({'funcao': role if team else '', 'pessoa': who if team else ''}) }}
 </div>
 
+{% include "v2/_metas_origem.html" %}
 {% set main_cards = cards|selectattr('main')|list %}{% set other_cards = cards|rejectattr('main')|list %}
 {% if main_cards %}<div class="bp-gmain">{% for c in main_cards %}{{ gcard(c) }}{% endfor %}</div>{% endif %}
 {% if other_cards %}<div class="bp-ggrid">{% for c in other_cards %}{{ gcard(c) }}{% endfor %}</div>{% endif %}

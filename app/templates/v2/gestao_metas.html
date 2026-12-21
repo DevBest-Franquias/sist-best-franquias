@@ -4,7 +4,7 @@
 {% block content %}
 {% include "v2/_block_head.html" %}
 <div class="v2-toolbar">
-  <p class="muted">Meta mensal de cada time e de cada colaborador. Todos os administradores veem e editam os mesmos números.</p>
+  <p class="muted">Meta mensal de cada time e de cada colaborador. Todos os administradores veem e editam os mesmos números. Metas e KPI’s, no Comercial, mostra estas metas (o colaborador pelo nome, igual ao do usuário).</p>
   <nav class="month-nav" aria-label="Ano">
     <a class="icon-btn" href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ano=year - 1) }}" aria-label="Ano anterior">{{ icon('chevron-left', 16) }}</a>
     <strong class="month-label">{{ year }}</strong>
@@ -20,7 +20,13 @@
     <input type="hidden" name="equipe" value="{{ team.key }}">
     <div class="v2-goals-head">
       <h2>{{ team.label }}</h2>
-      <label class="v2-goals-ind">Indicador <input name="indicador" value="{{ team.indicator }}" placeholder="{{ hints[team.key] }}" maxlength="80" autocomplete="off"></label>
+      <label class="v2-goals-ind">Indicador
+        <select name="indicador">
+          <option value="" {{ 'selected' if not team.indicator }}>Escolha o indicador</option>
+          {% if team.indicator and not known(team.key, team.indicator) %}<option value="{{ team.indicator }}" selected>{{ team.indicator }} (sem medição no BestPipe)</option>{% endif %}
+          {% for label in kpis[team.key] %}<option value="{{ label }}" {{ 'selected' if same(team.indicator, label) }}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
       <span class="v2-goals-total">Meta do time no ano: <strong data-year-total>{{ fmt(team.team_row.total) if team.team_row.total else '–' }}</strong>{% if team.indicator %} {{ team.indicator }}{% endif %}</span>
     </div>
     <div class="v2-scroll">
@@ -56,7 +62,8 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="ano" value="{{ year }}">
       <input type="hidden" name="equipe" value="{{ team.key }}">
-      <input name="nome" placeholder="Nome do colaborador" aria-label="Nome do novo colaborador ({{ team.label }})" maxlength="80" autocomplete="off" required>
+      <input name="nome" placeholder="Nome do colaborador" aria-label="Nome do novo colaborador ({{ team.label }})" maxlength="80" autocomplete="off" required list="nomes-{{ team.key }}">
+      <datalist id="nomes-{{ team.key }}">{% for n in team_names[team.key] %}<option value="{{ n }}">{% endfor %}</datalist>
       <button class="btn" type="submit">{{ icon('user-plus', 16) }}Adicionar colaborador</button>
     </form>
     {% if team.people %}

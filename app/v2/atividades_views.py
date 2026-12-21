@@ -47,7 +47,8 @@ def _common() -> dict:
     return {"types": at.TYPES, "type_icons": at.TYPE_ICONS, "has_wa": at.HAS_WA, "has_call": at.HAS_CALL,
             "act_state": at.state, "act_line": at.line, "when_label": at.when_label, "people": crm.people(),
             "team": crm.is_team(), "sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL,
-            "stage_label": crm.stage_label, "wa_locked": at.wa_locked, "lock_tip": at.lock_tip}
+            "stage_label": crm.stage_label, "wa_locked": at.wa_locked, "lock_tip": at.lock_tip,
+            "crm_can": crm.secoes.can}
 
 
 ROLE_FUNCTIONS = {"sdr": ("sdr",), "closer": ("closer",), "onboarding": ("implantador",)}
@@ -413,7 +414,7 @@ def crm_metas():
     function = crm.secoes.function_of(current_user)
     role = (request.args.get("funcao") if request.args.get("funcao") in rs.IND else "sdr") if team else \
         ("closer" if function == "closer" else "sdr")
-    if team and request.args.get("funcao") == "operacao":
+    if team and request.args.get("funcao") == "operacao" and crm.secoes.can("gestao"):  # Gestão à Vista (alfa.34)
         return _metas_operacao(rs, cfg, months, month, today)
     tab = "config" if team and request.args.get("aba") == "configurar" else "resultados"
     if tab == "config":
@@ -424,48 +425,50 @@ def crm_metas():
     group = {who} if who else {u.id for u in people_list}
     vis = cfg["vis"][role]
     cols = [x for x in rs.IND[role] if team or vis.get(x["k"], True)]
-    goals = [g for g in cfg["goals"][role] if team or vis.get(g["ind"], True) or g.get("main")]
     rows = rs.compute(role, group, month)
     shown_days = [d for d in rs.month_days(month) if d <= today]
     table = [(d, rows[d]) for d in shown_days
              if rs.is_business(d) or any((rows[d][x["k"]].d if x.get("pct") else rows[d][x["k"]]) for x in rs.IND[role])]
-    day_goal = {g["ind"]: rs.target(g, len(group)) for g in goals if g["per"] == "dia"}
-    cards = [rs.card(g, rows, len(group), month, today) for g in goals]
+    # meta do mês espelhada de Gestão à Vista → Metas do time (2.0.0-alfa.34): a do time ou a da pessoa escolhida
+    m = rs.mirror(role, month, people_list)
+    card = rs.mirror_card(m, m["people"].get(who) if who else m["team"], rows, len(group), month, today)
     totals = {x["k"]: rs.total([r for _d, r in table], x["k"]) for x in cols}
-    summary = _summary(rs, role, people_list, goals, month, shown_days) if team and not who and len(people_list) > 1 \
+    summary = _summary(rs, role, people_list, m, month, shown_days) if team and not who and len(people_list) > 1 \
         else []
     return render_template("v2/crm_metas.html", tab=tab, role=role, people_list=people_list, who=who, cols=cols,
-                           cards=cards, table=list(reversed(table)), day_goal=day_goal, totals=totals,
-                           summary=summary, months=months, month=month, month_names=rs.MONTHS, today=today,
-                           fmt=rs.fmt, value_of=rs.value_of, weekdays=rs.WEEKDAYS, ind=rs.IND, indk=rs.INDK,
-                           is_business=rs.is_business, mains=[g for g in goals if g.get("main")], **_common())
+                           cards=[card] if card else [], mirror=m, table=list(reversed(table)), day_goal={},
+                           totals=totals, summary=summary, months=months, month=month, month_names=rs.MONTHS,
+                           today=today, fmt=rs.fmt, value_of=rs.value_of, weekdays=rs.WEEKDAYS, ind=rs.IND,
+                           indk=rs.INDK, is_business=rs.is_business, **_common())
 
 
-def _summary(rs, role, people_list, goals, month, shown_days) -> list[dict]:
-    """Resumo do mês por pessoa: as metas principais (valor e meta de uma pessoa) e os outros indicadores."""
-    mains = [g for g in goals if g.get("main")]
+def _summary(rs, role, people_list, m, month, shown_days) -> list[dict]:
+    """Resumo do mês por pessoa: a meta dela em Gestão à Vista (valor e meta; sem meta, só o valor) e os outros
+    indicadores."""
+    goal = {"ind": m["ind"]} if m["ind"] else None
     out = []
     for u in people_list:
         own = rs.compute(role, {u.id}, month)
         own_rows = [own[d] for d in shown_days]
-        out.append({"user": u, "mains": [(g, rs.total(own_rows, g["ind"]), rs.target(g, 1)) for g in mains],
-                    "others": [(x, rs.total(own_rows, x["k"])) for x in rs.IND[role]
-                               if not any(g["ind"] == x["k"] for g in mains)]})
+        target = m["people"].get(u.id)
+        out.append({"user": u, "mains": [(goal, rs.total(own_rows, goal["ind"]), None if target is None
+                                          else rs._qty(target))] if goal else [],
+                    "others": [(x, rs.total(own_rows, x["k"])) for x in rs.IND[role] if not goal or x["k"] != goal["ind"]]})
     return out
 
 
 def _metas_operacao(rs, cfg, months, month, today):
-    """Metas e KPI’s de toda a operação (2.0.0-alfa.33): as metas do mês de SDRs e de closers somadas para a
-    equipe e o resumo por pessoa de cada função; o detalhe por dia fica na tela de cada função."""
+    """Metas e KPI’s de toda a operação (2.0.0-alfa.33): a meta do mês de cada time, espelhada de Gestão à Vista
+    (2.0.0-alfa.34), e o resumo por pessoa de cada função; o detalhe por dia fica na tela de cada função."""
     shown_days = [d for d in rs.month_days(month) if d <= today]
     parts = []
     for role, label, people_list in (("sdr", "SDR", crm.sdr_choices()), ("closer", "Closer", crm.closer_choices())):
         group = {u.id for u in people_list}
-        goals = cfg["goals"][role]
         rows = rs.compute(role, group, month)
-        parts.append({"role": role, "label": label, "people": people_list,
-                      "cards": [rs.card(g, rows, len(group), month, today) for g in goals],
-                      "summary": _summary(rs, role, people_list, goals, month, shown_days)})
+        m = rs.mirror(role, month, people_list)
+        card = rs.mirror_card(m, m["team"], rows, len(group), month, today)
+        parts.append({"role": role, "label": label, "people": people_list, "cards": [card] if card else [],
+                      "summary": _summary(rs, role, people_list, m, month, shown_days)})
     return render_template("v2/crm_metas_operacao.html", parts=parts, months=months, month=month,
                            month_names=rs.MONTHS, fmt=rs.fmt, value_of=rs.value_of, indk=rs.INDK, **_common())
 
@@ -476,8 +479,7 @@ def crm_metas_salvar():
 
     _team_only()
     rs.save_from_form(request.form, current_user.id)
-    flash("Metas salvas." if not request.form.get("sdr_nova") and not request.form.get("closer_nova")
-          else "Meta adicionada: escolha o indicador, o período e a quantidade.", "success")
+    flash("Configuração salva.", "success")
     role = request.form.get("funcoes") if request.form.get("funcoes") in rs.IND else "sdr"
     return redirect(url_for("v2.crm_metas", funcao=role, aba="configurar"))
 
