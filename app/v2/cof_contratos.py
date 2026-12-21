@@ -19,8 +19,8 @@ from ..models import db, utcnow
 from . import cof_arquivos, cof_pdf
 from . import cof_contratos_core as core
 from .cof_envio import ErroEnvio, data_extenso
-from .cof_models import (V2CofAditivoGerado, V2CofContrato, V2CofEnvio, V2CofModelo, V2CofModeloContrato,
-                         V2CofPessoa, V2CofResposta, new_id)
+from .cof_models import (V2CofAditivo, V2CofAditivoGerado, V2CofContrato, V2CofEnvio, V2CofModelo,
+                         V2CofModeloAditivo, V2CofModeloContrato, V2CofPessoa, V2CofResposta, new_id)
 from .cof_telas import MODELO, UUID, arquivo, cpf as mascara_cpf, digits, telefone as mascara_telefone
 
 TIPOS = tuple(MODELO)
@@ -312,6 +312,194 @@ def listar(q: str = "", limite: int = 200) -> list[dict]:
 
 def excluir(item: V2CofContrato, pessoa: V2CofPessoa) -> bool:
     """Exclusão lógica: some das listas e o PDF deixa de ser servido; a linha e o arquivo ficam guardados."""
+    if item.excluido_em is not None:
+        return False
+    item.excluido_em = utcnow()
+    item.excluido_por = pessoa.id
+    db.session.commit()
+    return True
+
+
+# --- aditivos --------------------------------------------------------------------------------------------------
+# O admin master cria cada aditivo com um nome e o PDF (as mesmas regras do modelo de contrato: os campos viram
+# variáveis e as versões nunca são apagadas). Qualquer pessoa do time gera o aditivo de um candidato.
+
+TAMANHO_NOME_ADITIVO = 120
+
+
+def listar_aditivos() -> list[dict]:
+    """Aditivos ativos, em ordem alfabética, com as versões (da mais nova para a mais antiga)."""
+    lista = (V2CofAditivo.query.filter(V2CofAditivo.excluido_em.is_(None))
+             .order_by(db.func.lower(V2CofAditivo.nome)).all())
+    versoes = {}
+    if lista:
+        for m in (V2CofModeloAditivo.query.filter(V2CofModeloAditivo.aditivo_id.in_([a.id for a in lista]))
+                  .order_by(V2CofModeloAditivo.versao.desc()).all()):
+            versoes.setdefault(m.aditivo_id, []).append(m)
+    out = []
+    for a in lista:
+        vs = versoes.get(a.id, [])
+        out.append({"a": a, "versoes": vs, "atual": next((m for m in vs if m.atual), None)})
+    return out
+
+
+def aditivo_com_modelo_atual(aditivo_id: str) -> tuple[V2CofAditivo, V2CofModeloAditivo] | None:
+    if not UUID.match(aditivo_id or ""):
+        return None
+    aditivo = db.session.get(V2CofAditivo, aditivo_id)
+    if aditivo is None or aditivo.excluido_em is not None:
+        return None
+    modelo = V2CofModeloAditivo.query.filter_by(aditivo_id=aditivo.id, atual=True).first()
+    return (aditivo, modelo) if modelo else None
+
+
+def iniciar_upload_aditivo(tamanho: int) -> tuple[str, str]:
+    if tamanho <= 0:
+        raise ErroEnvio("Arquivo vazio.")
+    if tamanho > cof_pdf.TAMANHO_MAXIMO:
+        raise ErroEnvio("O arquivo passa de 25 MB.")
+    if not cof_arquivos.configured():
+        raise ErroEnvio("O acesso aos arquivos da COF (R2) não está configurado.")
+    chave = f"modelos-aditivo/{new_id()}.pdf"
+    return chave, cof_arquivos.url(chave, seconds=600, method="PUT")
+
+
+def _apagar(chave: str) -> None:
+    try:
+        cof_arquivos.delete(chave)
+    except cof_arquivos.R2Error:
+        pass
+
+
+def concluir_upload_aditivo(nome: str | None, aditivo_id: str | None, chave: str, nome_arquivo: str,
+                            pessoa: V2CofPessoa) -> tuple[V2CofModeloAditivo, V2CofAditivo, list]:
+    """Confere o PDF e grava a versão nova. Com `nome`, cria o aditivo junto (versão 1); com `aditivo_id`, vira a
+    versão atual desse aditivo."""
+    if not re.fullmatch(r"modelos-aditivo/[0-9a-f-]{36}\.pdf", chave or ""):
+        raise ErroEnvio("Upload inválido.")
+    nome = re.sub(r"\s+", " ", nome or "").strip()
+    if not aditivo_id:
+        if not nome:
+            raise ErroEnvio("Dê um nome para o aditivo.")
+        if len(nome) > TAMANHO_NOME_ADITIVO:
+            raise ErroEnvio(f"Nome muito longo (máx. {TAMANHO_NOME_ADITIVO} caracteres).")
+    try:
+        data = cof_arquivos.read(chave)
+    except cof_arquivos.R2Error as exc:
+        raise ErroEnvio("O arquivo não chegou ao armazenamento. Tente de novo.") from exc
+    try:
+        _, lista = cof_pdf.validar_modelo_contrato(data)
+    except cof_pdf.ModeloInvalido as exc:
+        _apagar(chave)
+        raise ErroEnvio(str(exc)) from exc
+    if aditivo_id:
+        aditivo = db.session.get(V2CofAditivo, aditivo_id) if UUID.match(aditivo_id) else None
+        if aditivo is None or aditivo.excluido_em is not None:
+            _apagar(chave)
+            raise ErroEnvio("Aditivo não encontrado.")
+    else:
+        repetido = V2CofAditivo.query.filter(V2CofAditivo.excluido_em.is_(None),
+                                             db.func.lower(V2CofAditivo.nome) == nome.lower()).first()
+        if repetido is not None:
+            _apagar(chave)
+            raise ErroEnvio("Já existe um aditivo com esse nome.")
+        aditivo = V2CofAditivo(id=new_id(), nome=nome, criado_por=pessoa.id)
+        db.session.add(aditivo)
+        db.session.flush()
+    ultima = (db.session.query(db.func.max(V2CofModeloAditivo.versao))
+              .filter(V2CofModeloAditivo.aditivo_id == aditivo.id).scalar() or 0)
+    V2CofModeloAditivo.query.filter_by(aditivo_id=aditivo.id, atual=True).update({"atual": False})
+    modelo = V2CofModeloAditivo(id=new_id(), aditivo_id=aditivo.id, versao=ultima + 1, r2_key=chave,
+                                nome_arquivo=(nome_arquivo or "")[:200] or None, tamanho_bytes=len(data),
+                                sha256=cof_pdf.sha256(data), campos=json.dumps(lista, ensure_ascii=False),
+                                atual=True, enviado_por=pessoa.id)
+    db.session.add(modelo)
+    db.session.commit()
+    return modelo, aditivo, [c["nome"] for c in lista]
+
+
+def excluir_aditivo(aditivo: V2CofAditivo, pessoa: V2CofPessoa) -> bool:
+    """Some da tela e da geração; as versões e os aditivos já gerados ficam guardados."""
+    if aditivo.excluido_em is not None:
+        return False
+    aditivo.excluido_em = utcnow()
+    aditivo.excluido_por = pessoa.id
+    db.session.commit()
+    return True
+
+
+def preparar_aditivo(aditivo_id: str, modelo_id: str, envio_id: str | None,
+                     valores: dict) -> tuple[V2CofAditivo, V2CofModeloAditivo, V2CofEnvio | None, dict]:
+    atual = aditivo_com_modelo_atual(aditivo_id)
+    if atual is None:
+        raise ErroEnvio("Aditivo não encontrado ou sem PDF.")
+    aditivo, modelo = atual
+    if modelo.id != modelo_id:
+        raise ErroEnvio("O PDF do aditivo foi atualizado enquanto você preenchia. Recarregue a página e confira os "
+                        "campos.")
+    envio = None
+    if envio_id:
+        envio = envio_para_contrato(envio_id)
+        if envio is None:
+            raise ErroEnvio("Candidato não encontrado.")
+    if not cof_arquivos.configured():
+        raise ErroEnvio("O acesso aos arquivos da COF (R2) não está configurado.")
+    try:
+        limpos = core.limpar_valores(core.variaveis_do_modelo(campos(modelo)), valores)
+    except ValueError as exc:
+        raise ErroEnvio(str(exc)) from exc
+    return aditivo, modelo, envio, limpos
+
+
+def gerar_aditivo(modelo: V2CofModeloAditivo, envio: V2CofEnvio | None, valores: dict,
+                  pessoa: V2CofPessoa) -> V2CofAditivoGerado:
+    pdf = pdf_do_modelo(modelo.r2_key, valores)
+    doc_id = new_id()
+    chave = f"aditivos/{doc_id}.pdf"
+    try:
+        cof_arquivos.save(chave, pdf)
+    except cof_arquivos.R2Error as exc:
+        raise ErroEnvio("Não foi possível salvar o PDF no armazenamento. Tente de novo.") from exc
+    doc = V2CofAditivoGerado(id=doc_id, envio_id=envio.id if envio else None, modelo_aditivo_id=modelo.id,
+                             nome_franqueado=nome_do_franqueado(valores)[:200],
+                             valores=json.dumps(valores, ensure_ascii=False), pdf_r2_key=chave,
+                             pdf_sha256=cof_pdf.sha256(pdf), gerado_por=pessoa.id, gerado_em=utcnow())
+    db.session.add(doc)
+    db.session.commit()
+    return doc
+
+
+def nome_arquivo_aditivo(nome_aditivo: str, nome_franqueado: str) -> str:
+    """"aditivo-prorrogacao-de-prazo-maria-da-silva.pdf"."""
+    def trecho(t, n):
+        return re.sub(r"[^a-z0-9]+", "-", arquivo(t).lower()).strip("-")[:n].rstrip("-")
+    meio = re.sub(r"^aditivo(-|$)", "", trecho(nome_aditivo, 40))
+    return f"aditivo-{meio + '-' if meio else ''}{trecho(nome_franqueado, 60) or 'franqueado'}.pdf"
+
+
+def aditivo_gerado(doc_id: str) -> V2CofAditivoGerado | None:
+    if not UUID.match(doc_id or ""):
+        return None
+    item = db.session.get(V2CofAditivoGerado, doc_id)
+    return item if item is not None and item.excluido_em is None else None
+
+
+def listar_aditivos_gerados(q: str = "", limite: int = 200) -> list[dict]:
+    query = (db.session.query(V2CofAditivoGerado, V2CofModeloAditivo, V2CofAditivo, V2CofEnvio)
+             .join(V2CofModeloAditivo, V2CofModeloAditivo.id == V2CofAditivoGerado.modelo_aditivo_id)
+             .join(V2CofAditivo, V2CofAditivo.id == V2CofModeloAditivo.aditivo_id)
+             .outerjoin(V2CofEnvio, V2CofEnvio.id == V2CofAditivoGerado.envio_id)
+             .filter(V2CofAditivoGerado.excluido_em.is_(None)))
+    t = (q or "").strip()[:100]
+    if t:
+        termo = "%" + re.sub(r"([\\%_])", r"\\\1", t.lower()) + "%"
+        query = query.filter(db.func.lower(V2CofAditivoGerado.nome_franqueado).like(termo, escape="\\"))
+    return [{"c": g, "aditivo": a.nome, "versao": m.versao,
+             "envio_id": e.id if e is not None and e.excluido_em is None else None}
+            for g, m, a, e in query.order_by(V2CofAditivoGerado.gerado_em.desc()).limit(limite).all()]
+
+
+def excluir_aditivo_gerado(item: V2CofAditivoGerado, pessoa: V2CofPessoa) -> bool:
     if item.excluido_em is not None:
         return False
     item.excluido_em = utcnow()

@@ -1,21 +1,21 @@
 {% extends "v2/layout.html" %}
-{% block title %}Gerar contrato{% endblock %}
+{% block title %}Gerar {{ doc }}{% endblock %}
 {% block content %}
-<a class="v2-back-link muted" href="{{ url_for('v2.cof_contratos') }}">{{ icon('arrow-left', 14) }} Contratos</a>
+<a class="v2-back-link muted" href="{{ url_for(lista_ep) }}">{{ icon('arrow-left', 14) }} {{ doc|capitalize }}s</a>
 <div class="v2-head">
   <span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
-  <h1>{{ 'Gerar contrato' if ligado else 'Prévia de contrato' }}</h1>
+  <h1>{{ ('Gerar ' if ligado else 'Prévia de ') ~ doc }}</h1>
 </div>
 
 {% if not ligado %}
-<div class="bp-hint">{{ icon('info', 16) }}<span><b>Só prévia por enquanto.</b> O contrato continua sendo gerado no envio-cof até a virada. Aqui o botão abre o PDF como sairia, para conferir o modelo e os dados. Nada é gravado.</span></div>
+<div class="bp-hint">{{ icon('info', 16) }}<span><b>Só prévia por enquanto.</b> O {{ doc }} continua sendo gerado no envio-cof até a virada. Aqui o botão abre o PDF como sairia, para conferir o modelo e os dados. Nada é gravado.</span></div>
 {% endif %}
 
 <div class="v2-cof-new v2-contrato">
 {% if candidatos is defined %}
 <section class="card">
   <div class="card-head"><h3>1. Escolha o candidato</h3></div>
-  <p class="muted">Os dados do envio da COF, as respostas do formulário de qualificação e os documentos já gerados para o candidato preenchem as variáveis do contrato. Você completa à mão só o que faltar.</p>
+  <p class="muted">Os dados do envio da COF, as respostas do formulário de qualificação e os documentos já gerados para o candidato preenchem as variáveis do {{ doc }}. Você completa à mão só o que faltar.</p>
   {% if nao_encontrado or erro %}<div class="bp-hint err" role="alert">{{ icon('alert-triangle', 16) }}<span>{{ erro or 'Candidato não encontrado. Escolha outro na lista.' }}</span></div>{% endif %}
   <form class="v2-cof-search" method="get" role="search">
     <input type="search" name="q" value="{{ q }}" placeholder="Nome, e-mail ou CPF" aria-label="Buscar candidato">
@@ -24,7 +24,7 @@
   {% if candidatos %}
   <ul class="v2-cof-pick">
     {% for e, tipo_cof in candidatos %}
-    <li><a href="{{ url_for('v2.cof_contrato_novo', envio=e.id) }}">
+    <li><a href="{{ url_for(novo_ep, envio=e.id, **extra_qs) }}">
       <span class="grow"><b>{{ e.nome_completo }}</b><small class="muted">{{ e.email }}</small></span>
       <span class="v2-cof-pick-meta"><small>{{ t.MODELO.get(tipo_cof, tipo_cof or '') }} · COF em {{ t.br(e.enviado_em, '%d/%m/%Y') }}</small>
         {% if e.qualificacao_preenchida_em %}<span class="badge badge-success">Formulário preenchido</span>{% else %}<span class="badge badge-neutral">Formulário não preenchido</span>{% endif %}</span>
@@ -32,14 +32,14 @@
     {% endfor %}
   </ul>
   {% else %}<p class="muted">Nenhum candidato encontrado.</p>{% endif %}
-  <p class="muted small">O franqueado não está na lista? <a href="{{ url_for('v2.cof_contrato_novo', sem=1) }}">Gerar sem candidato</a> (todas as variáveis em branco).</p>
+  <p class="muted small">O franqueado não está na lista? <a href="{{ url_for(novo_ep, sem=1, **extra_qs) }}">Gerar sem candidato</a> (todas as variáveis em branco).</p>
 </section>
 {% else %}
 <section class="card">
   <div class="v2-contrato-who">
     <span class="v2-contrato-avatar">{{ icon('user', 18) }}</span>
     <span class="grow"><b>{{ envio.nome_completo if envio else 'Sem candidato' }}</b><small class="muted">{{ envio.email if envio else 'Preencha todos os dados à mão.' }}</small></span>
-    <a class="small" href="{{ url_for('v2.cof_contrato_novo') }}">Trocar candidato</a>
+    <a class="small" href="{{ url_for(novo_ep, **extra_qs) }}">Trocar candidato</a>
   </div>
   {% if envio %}
   <ul class="v2-contrato-fontes">
@@ -51,19 +51,32 @@
     {% endif %}
   </ul>
   {% endif %}
+  {% if doc == 'contrato' %}
   <h3 class="v2-contrato-step">2. Tipo de contrato</h3>
   <div class="v2-cof-models" role="radiogroup" aria-label="Tipo de contrato"><div>
     {% for k, v in t.MODELO.items() %}
-    <a class="v2-cof-model {{ 'is-on' if k == tipo }}" role="radio" aria-checked="{{ 'true' if k == tipo else 'false' }}" href="{{ url_for('v2.cof_contrato_novo', tipo=k, **base_qs) }}"><span>{{ v }}</span></a>
+    <a class="v2-cof-model {{ 'is-on' if k == tipo }}" role="radio" aria-checked="{{ 'true' if k == tipo else 'false' }}" href="{{ url_for(novo_ep, tipo=k, **base_qs) }}"><span>{{ v }}</span></a>
     {% endfor %}
   </div></div>
+  {% else %}
+  <h3 class="v2-contrato-step">2. Aditivo</h3>
+  {% if aditivos %}
+  <div class="v2-cof-models" role="radiogroup" aria-label="Aditivo"><div>
+    {% for a in aditivos %}
+    <a class="v2-cof-model {{ 'is-on' if aditivo and a.id == aditivo.id }}" role="radio" aria-checked="{{ 'true' if aditivo and a.id == aditivo.id else 'false' }}" href="{{ url_for(novo_ep, aditivo=a.id, **base_qs) }}"><span>{{ a.nome }}</span></a>
+    {% endfor %}
+  </div></div>
+  {% else %}
+  <div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>Ainda não há aditivo com PDF cadastrado. O admin master precisa criar um em Aditivos.</span></div>
+  {% endif %}
+  {% endif %}
 </section>
 
 {% if modelo %}
 <section class="card">
-  <form method="post" action="{{ url_for('v2.cof_contrato_novo') }}" id="contrato-form" novalidate>
+  <form method="post" action="{{ url_for(novo_ep) }}" id="contrato-form" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="tipo" value="{{ tipo }}">
+    {% if doc == 'contrato' %}<input type="hidden" name="tipo" value="{{ tipo }}">{% else %}<input type="hidden" name="aditivo" value="{{ aditivo.id }}">{% endif %}
     <input type="hidden" name="modelo_id" value="{{ modelo.id }}">
     {% if envio %}<input type="hidden" name="envio" value="{{ envio.id }}">{% else %}<input type="hidden" name="sem" value="1">{% endif %}
     <div class="card-head"><h3>3. Confira as variáveis</h3></div>
@@ -105,7 +118,7 @@
 
     {% if paragrafo %}
     <div class="v2-contrato-previa" data-paragrafo="{{ paragrafo }}">
-      <p class="overline">Prévia do parágrafo no contrato</p>
+      <p class="overline">Prévia do parágrafo no {{ doc }}</p>
       <p data-paragrafo-texto></p>
     </div>
     {% endif %}
@@ -120,8 +133,10 @@
     </div>
   </form>
 </section>
-{% else %}
+{% elif doc == 'contrato' %}
 <div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>Ainda não há modelo de contrato {{ t.MODELO.get(tipo, tipo) }}. O admin master precisa subir o PDF em Contratos.</span></div>
+{% elif aditivos %}
+<p class="muted">Escolha o aditivo para preencher as variáveis.</p>
 {% endif %}
 {% endif %}
 </div>

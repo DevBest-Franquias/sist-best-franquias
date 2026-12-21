@@ -289,3 +289,113 @@ def cof_pdf_sem_campos() -> bytes:
     c.showPage()
     c.save()
     return buf.getvalue()
+
+
+# --- aditivos --------------------------------------------------------------------------------------------------
+
+ADITIVO_ID = "00000000-0000-0000-0000-0000000000d1"
+MODELO_ADITIVO_ID = "00000000-0000-0000-0000-0000000000d2"
+
+
+def _seed_aditivo(app):
+    from app.v2.cof_models import V2CofAditivo, V2CofModeloAditivo
+
+    _seed(app)
+    with app.app_context():
+        _, lista = cof_pdf.validar_modelo_contrato(modelo_contrato())
+        db.session.add(V2CofAditivo(id=ADITIVO_ID, nome="Prorrogação de prazo"))
+        db.session.flush()
+        db.session.add(V2CofModeloAditivo(id=MODELO_ADITIVO_ID, aditivo_id=ADITIVO_ID, versao=1,
+                                          r2_key="modelos-contrato/ho.pdf", campos=json.dumps(lista), atual=True))
+        db.session.commit()
+
+
+def _post_aditivo(cliente, **extra):
+    dados = {"aditivo": ADITIVO_ID, "modelo_id": MODELO_ADITIVO_ID, "envio": ENVIO_ID,
+             "v__nome_contrato": "Paula Lima Souza", "v__taxa_franquia": "R$ 10,00"}
+    dados.update(extra)
+    return cliente.post("/v2/cof/aditivos/novo", data=dados)
+
+
+def test_aditivos_previa_e_gerar(app, r2):
+    from app.v2.cof_models import V2CofAditivoGerado
+
+    _seed_aditivo(app)
+    closer = login(app, "closer")
+    lista = closer.get("/v2/cof/aditivos").get_data(as_text=True)
+    assert "Prévia de aditivo" in lista and "Prorrogação de prazo" in lista and "Novo aditivo" not in lista
+    form = closer.get(f"/v2/cof/aditivos/novo?envio={ENVIO_ID}").get_data(as_text=True)
+    assert "2. Aditivo" in form and f'name="aditivo" value="{ADITIVO_ID}"' in form  # o único já vem escolhido
+    assert "Prévia do parágrafo no aditivo" in form and 'value="Engenheira"' in form
+    assert f"/v2/cof/aditivos/novo?envio={ENVIO_ID}" in closer.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(
+        as_text=True)
+    resp = _post_aditivo(closer)
+    assert resp.mimetype == "application/pdf" and "aditivo-prorrogacao-de-prazo-paula-lima-souza.pdf" in resp.headers[
+        "Content-Disposition"]
+    with app.app_context():
+        assert V2CofAditivoGerado.query.count() == 0
+    assert "foi atualizado enquanto você preenchia" in _post_aditivo(
+        closer, modelo_id="00000000-0000-0000-0000-000000000000").get_data(as_text=True)
+
+    with app.app_context():
+        cof_publico.ligar(True)
+    resp = _post_aditivo(closer)
+    assert resp.status_code == 302
+    with app.app_context():
+        doc = V2CofAditivoGerado.query.one()
+        assert doc.pdf_r2_key == f"aditivos/{doc.id}.pdf" and doc.pdf_r2_key in r2 and doc.envio_id == ENVIO_ID
+        doc_id = doc.id
+    page = closer.get(resp.headers["Location"]).get_data(as_text=True)
+    assert "Aditivo gerado" in page and f"de={doc_id}" in page
+    assert 'value="R$ 10,00"' in closer.get(
+        f"/v2/cof/aditivos/novo?envio={ENVIO_ID}&aditivo={ADITIVO_ID}&de={doc_id}").get_data(as_text=True)
+    assert "Prorrogação de prazo" in closer.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(as_text=True)
+
+    make_master(app)
+    admin = login(app, "admin")
+    admin.post(f"/v2/cof/aditivos/{doc_id}/excluir")
+    with app.app_context():
+        assert db.session.get(V2CofAditivoGerado, doc_id).excluido_em is not None
+    assert admin.get(f"/v2/cof/aditivos/{doc_id}/pdf").status_code == 404
+
+
+def test_aditivos_modelos(app, r2, monkeypatch):
+    from app.v2.cof_models import V2CofAditivo, V2CofModeloAditivo
+
+    _seed_aditivo(app)
+    make_master(app)
+    admin, closer = login(app, "admin"), login(app, "closer")
+    assert admin.post("/v2/cof/aditivos/modelos/upload", json={"tamanho": 10}).status_code == 409
+    with app.app_context():
+        cof_publico.ligar(True)
+    assert closer.post("/v2/cof/aditivos/modelos/upload", json={"tamanho": 10}).status_code == 403
+    assert "Novo aditivo" in admin.get("/v2/cof/aditivos").get_data(as_text=True)
+    monkeypatch.setattr(cof_arquivos, "url", lambda key, seconds=300, method="GET", **kw: f"https://r2/{key}?{method}")
+    monkeypatch.setattr(cof_arquivos, "delete", lambda key: r2.pop(key, None))
+
+    def subir(**corpo):
+        passo = admin.post("/v2/cof/aditivos/modelos/upload", json={"tamanho": 1000}).get_json()
+        assert re.fullmatch(r"modelos-aditivo/[0-9a-f-]{36}\.pdf", passo["key"])
+        r2[passo["key"]] = modelo_contrato()
+        return passo["key"], admin.post("/v2/cof/aditivos/modelos/concluir", json=dict(corpo, key=passo["key"],
+                                                                                        nome="a.pdf"))
+
+    chave, r = subir(nome_aditivo="  prorrogação DE prazo ")
+    assert r.status_code == 400 and "Já existe um aditivo com esse nome" in r.get_json()["erro"] and chave not in r2
+    assert subir(nome_aditivo=" ")[1].get_json()["erro"] == "Dê um nome para o aditivo."
+    _, r = subir(nome_aditivo="Cessão de direitos")
+    novo_id = r.get_json()["aditivo_id"]
+    assert r.get_json()["versao"] == 1
+    _, r = subir(aditivo_id=ADITIVO_ID)
+    assert r.get_json()["versao"] == 2
+    with app.app_context():
+        assert V2CofModeloAditivo.query.filter_by(aditivo_id=ADITIVO_ID).count() == 2
+        assert V2CofModeloAditivo.query.filter_by(aditivo_id=ADITIVO_ID, atual=True).one().versao == 2
+    page = admin.get("/v2/cof/aditivos").get_data(as_text=True)
+    assert page.index("Cessão de direitos") < page.index("Prorrogação de prazo")  # ordem alfabética
+
+    admin.post(f"/v2/cof/aditivos/modelos/{novo_id}/excluir")
+    with app.app_context():
+        assert db.session.get(V2CofAditivo, novo_id).excluido_em is not None
+    assert f"/v2/cof/aditivos/modelos/{novo_id}/excluir" not in admin.get("/v2/cof/aditivos").get_data(as_text=True)
+    assert subir(aditivo_id=novo_id)[1].get_json()["erro"] == "Aditivo não encontrado."

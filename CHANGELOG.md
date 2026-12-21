@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.28] — 21/12/2026 · Aditivos pelo BestPipe
+
+Fase 4 do envio de COF, terceira parte. Como na COF e nos contratos, o que grava fica **desligado até a virada**.
+
+- **Aditivos** (botão Aditivos na tela COF): os aditivos gerados, com busca pelo franqueado e o PDF, e os modelos de
+  aditivo, cada um com o nome, as variáveis e as versões.
+- **Gerar aditivo** (na tela Aditivos e na tela da COF do candidato): o mesmo preenchimento do contrato, com as
+  variáveis já vindas da plataforma e a prévia do parágrafo de qualificação; o passo 2 é escolher qual aditivo.
+- Antes da virada o botão se chama **Prévia de aditivo** e só abre o PDF. Depois dela, o aditivo é guardado, e o admin
+  master cria aditivos novos (nome e PDF), sobe versões, exclui um aditivo (as versões e os já gerados ficam guardados)
+  e exclui um aditivo gerado (exclusão lógica).
+
 ## [2.0.0-alfa.27] — 21/12/2026 · Contratos pelo BestPipe
 
 Fase 4 do envio de COF, segunda parte. Como na COF, o que grava fica **desligado até a virada**: até lá o contrato

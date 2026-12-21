@@ -1371,3 +1371,6 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 .v2-contrato-previa p[data-paragrafo-texto] { margin: var(--space-2) 0 0; text-align: justify; line-height: 1.6; font-size: var(--fs-body-s); }
 .v2-contrato-acoes { justify-content: space-between; align-items: center; flex-wrap: wrap; }
 @media (max-width: 640px) { .v2-cof-list-head .v2-cof-search { flex: 1 1 100%; } }
+.v2-cof-model-delete { display: flex; justify-content: flex-end; margin: var(--space-2) 0 0; }
+.v2-cof-upload-new { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+.v2-cof-section-row { margin-top: var(--space-2); }

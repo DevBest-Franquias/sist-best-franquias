@@ -20,7 +20,10 @@
             .catch(function () { throw new Error('O armazenamento recusou o envio. Confira se o CORS do bucket libera este endereço.'); })
             .then(function (up) { if (!up.ok) throw new Error('O armazenamento recusou o envio (' + up.status + ').'); return r.key; });
         })
-        .then(function (key) { status.textContent = 'Conferindo os campos do PDF...'; return post(form.dataset.concluir, {tipo: form.dataset.tipo, key: key, nome: file.name}); })
+        .then(function (key) { status.textContent = 'Conferindo os campos do PDF...'; var corpo = {tipo: form.dataset.tipo, key: key, nome: file.name}, nome = form.querySelector('[name=nome_aditivo]');
+          if (form.dataset.aditivo) corpo.aditivo_id = form.dataset.aditivo;
+          if (nome) corpo.nome_aditivo = nome.value;
+          return post(form.dataset.concluir, corpo); })
         .then(function () { window.location.reload(); })
         .catch(function (err) { status.textContent = err.message; btn.disabled = false; });
     });

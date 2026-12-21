@@ -1,0 +1,121 @@
+{% extends "v2/layout.html" %}
+{% block title %}Aditivos{% endblock %}
+{% block content %}
+<a class="v2-back-link muted" href="{{ url_for('v2.cof_envios') }}">{{ icon('arrow-left', 14) }} COFs enviadas</a>
+<div class="v2-head v2-head-row">
+  <div><span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
+  <h1>Aditivos</h1></div>
+  <span class="v2-cof-head-actions">{% if aditivos|selectattr('atual')|list %}<a class="btn btn-primary btn-sm" href="{{ url_for('v2.cof_aditivo_novo') }}">{{ icon('plus', 14) }}{{ 'Gerar aditivo' if ligado else 'Prévia de aditivo' }}</a>{% endif %}</span>
+</div>
+<div class="v2-head">
+  <p class="muted">Aditivos ao contrato em PDF, a partir dos modelos cadastrados. As variáveis vêm preenchidas com os dados do candidato e do formulário de qualificação; você confere, completa o que faltar e gera o PDF.</p>
+</div>
+
+{% if not ligado %}
+<div class="bp-hint">{{ icon('info', 16) }}<span><b>Só consulta e prévia por enquanto.</b> O aditivo continua sendo gerado no envio-cof até a virada. Em Prévia de aditivo dá para conferir o PDF que sai do modelo; nada é gravado.</span></div>
+{% endif %}
+
+{% if gerado %}
+<section class="card v2-cof-done" role="status">
+  <span class="v2-cof-done-icon">{{ icon('check', 22) }}</span>
+  <div class="grow"><h3>Aditivo gerado</h3><p class="muted">{{ gerado.nome_franqueado }}. O PDF fica guardado na lista abaixo.</p></div>
+  <div class="v2-cof-done-actions">
+    <a class="btn btn-primary btn-sm" href="{{ url_for('v2.cof_documento_pdf', tipo='aditivos', doc_id=gerado.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }}Baixar PDF</a>
+    <a class="btn btn-sm" href="{{ url_for('v2.cof_aditivo_novo', de=gerado.id, aditivo=gerado_aditivo_id, **({'envio': gerado.envio_id} if gerado.envio_id else {'sem': 1})) }}">{{ icon('pencil', 14) }}Editar e gerar de novo</a>
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-head v2-cof-list-head"><h3>{{ icon('file-text', 18) }} Aditivos gerados</h3>
+    <form class="v2-cof-search" method="get" role="search">
+      <input type="search" name="q" value="{{ q }}" placeholder="Buscar franqueado" aria-label="Buscar franqueado">
+      <button class="btn btn-sm" type="submit">{{ icon('search', 14) }}Buscar</button>
+    </form>
+  </div>
+  {% if lista %}
+  <div class="table-wrap"><table class="table v2-cof-table">
+    <thead><tr><th>Franqueado</th><th>Aditivo</th><th>Gerado em</th><th>Gerado por</th><th><span class="sr-only">Ações</span></th></tr></thead>
+    <tbody>
+    {% for row in lista %}{% set c = row.c %}
+    <tr>
+      <td>{% if row.envio_id %}<a class="strong" href="{{ url_for('v2.cof_envio', envio_id=row.envio_id) }}">{{ c.nome_franqueado }}</a>{% else %}<span class="strong">{{ c.nome_franqueado }}</span>{% endif %}</td>
+      <td>{{ row.aditivo }} <small class="muted">v{{ row.versao }}</small></td>
+      <td class="nowrap">{{ t.br(c.gerado_em) }}</td>
+      <td class="nowrap muted">{{ t.nome_pessoa(people, c.gerado_por) }}</td>
+      <td class="nowrap v2-cof-row-actions">
+        {% if r2 %}<a class="btn btn-sm" href="{{ url_for('v2.cof_documento_pdf', tipo='aditivos', doc_id=c.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }}PDF</a>{% endif %}
+        {% if ligado and current_user.is_master %}
+        <form method="post" action="{{ url_for('v2.cof_aditivo_gerado_excluir', doc_id=c.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-ghost v2-danger-text" type="submit" aria-label="Excluir o aditivo de {{ c.nome_franqueado }}" data-confirm="Excluir o aditivo {{ row.aditivo }} de {{ c.nome_franqueado }} ({{ t.br(c.gerado_em) }})? Ele some das listas e o PDF deixa de ser servido. O registro e o arquivo ficam guardados.">{{ icon('trash', 14) }}</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% elif q %}<p class="muted">Nenhum aditivo encontrado com essa busca.</p>
+  {% else %}<p class="muted">Nenhum aditivo gerado ainda.</p>{% endif %}
+</section>
+
+<div class="v2-head-row v2-cof-section-row">
+  <div><h2 class="v2-cof-section-title">Modelos de aditivos</h2>
+  <p class="muted v2-cof-section-sub">Cada aditivo tem um nome e o PDF com campos de formulário no lugar das variáveis, com os mesmos nomes do modelo de contrato.</p></div>
+</div>
+{% if ligado and current_user.is_master %}
+<section class="card">
+  <div class="card-head"><h3>{{ icon('plus', 18) }} Novo aditivo</h3></div>
+  <form class="v2-cof-upload v2-cof-upload-new" data-upload="{{ url_for('v2.cof_aditivo_modelo_upload') }}" data-concluir="{{ url_for('v2.cof_aditivo_modelo_concluir') }}">
+    <label class="field">Nome do aditivo<input name="nome_aditivo" maxlength="120" required placeholder="Ex.: Prorrogação de prazo"></label>
+    <label class="field">PDF (até 25 MB)<input type="file" accept="application/pdf,.pdf" required></label>
+    <button class="btn btn-primary btn-sm" type="submit">{{ icon('upload', 14) }}Criar aditivo</button>
+    <p class="muted small" role="status" aria-live="polite"></p>
+  </form>
+</section>
+{% elif ligado %}
+<div class="bp-hint">{{ icon('info', 16) }}<span>Só o admin master cria e atualiza aditivos.</span></div>
+{% endif %}
+{% if aditivos %}
+<div class="v2-cof-grid v2-cof-models-grid">
+  {% for item in aditivos %}{% set a = item.a %}{% set atual = item.atual %}
+  <section class="card">
+    <div class="card-head"><h3>{{ icon('file-text', 18) }} {{ a.nome }}</h3>
+      {% if atual %}<span class="badge badge-success">Versão {{ atual.versao }} em uso</span>{% else %}<span class="badge badge-warning">Sem PDF</span>{% endif %}</div>
+    {% if atual %}
+    {% set vars = ct.variaveis_do_modelo(atual) %}
+    <p class="v2-cof-vars-title">Variáveis ({{ vars|length }})</p>
+    <ul class="v2-cof-vars">
+      {% for v in vars %}<li class="{{ 'is-known' if v.conhecida }}" title="{{ v.nome }}">{{ v.rotulo }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if ligado and current_user.is_master %}
+    <form class="v2-cof-upload" data-aditivo="{{ a.id }}" data-upload="{{ url_for('v2.cof_aditivo_modelo_upload') }}" data-concluir="{{ url_for('v2.cof_aditivo_modelo_concluir') }}">
+      <label class="field">Nova versão (PDF, até 25 MB)<input type="file" accept="application/pdf,.pdf" required></label>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('upload', 14) }}Subir nova versão</button>
+      <p class="muted small" role="status" aria-live="polite"></p>
+    </form>
+    {% endif %}
+    <details class="v2-cof-versions"><summary>Versões ({{ item.versoes|length }})</summary>
+    <ul class="v2-cof-docs">
+      {% for m in item.versoes %}
+      <li><span><b>Versão {{ m.versao }}</b>{% if m.atual %} <span class="badge badge-success">em uso</span>{% endif %}<br>
+        <small class="muted">{{ m.nome_arquivo or 'sem nome' }}{% if m.tamanho_bytes %} · {{ (m.tamanho_bytes / 1024 / 1024)|round(1) }} MB{% endif %} · {{ t.br(m.criado_em) }}{% if m.enviado_por %} · {{ t.nome_pessoa(people, m.enviado_por) }}{% endif %}</small></span>
+        {% if r2 %}<a href="{{ url_for('v2.cof_aditivo_modelo_pdf', modelo_id=m.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }} PDF</a>{% endif %}</li>
+      {% endfor %}
+    </ul></details>
+    {% if ligado and current_user.is_master %}
+    <form class="v2-cof-model-delete" method="post" action="{{ url_for('v2.cof_aditivo_excluir', aditivo_id=a.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-ghost v2-danger-text" type="submit" data-confirm="Excluir o aditivo {{ a.nome }}? Ele some desta tela e da geração. As versões e os aditivos já gerados ficam guardados.">{{ icon('trash', 14) }}Excluir aditivo</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<p class="muted">Nenhum aditivo cadastrado.{% if ligado and current_user.is_master %} Crie o primeiro em Novo aditivo.{% endif %}</p>
+{% endif %}
+{% if ligado and current_user.is_master %}{% include "v2/_cof_upload.html" %}{% endif %}
+{% endblock %}
