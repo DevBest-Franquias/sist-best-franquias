@@ -50,7 +50,7 @@
   {% if r.problems %}<ul class="small">{% for p in r.problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
   {% set loose = r.people|rejectattr('user_id')|list %}
   {% if r.people %}
-  <p class="small muted">Pessoas do envio-cof: {{ r.people|length }}. Com login no BestPipe (mesmo e-mail): {{ r.people|selectattr('user_id')|list|length }}.{% if loose %} Sem login: {% for p in loose %}{{ p.nome or p.email }} ({{ p.email }}){{ ', ' if not loop.last }}{% endfor %}. Crie em Usuários com o mesmo e-mail e traga de novo para ligar.{% endif %} Cargo e crachás não vêm de lá: quem era master no envio-cof ({{ r.people|selectattr('papel', 'equalto', 'master')|map(attribute='email')|join(', ') or 'ninguém' }}) ganha o crachá em Usuários, se fizer sentido.</p>
+  <p class="small muted">Pessoas do envio-cof: {{ r.people|length }}. Com login no BestPipe (mesmo e-mail): {{ r.people|selectattr('user_id')|list|length }}.{% if loose %} Sem login: {% for p in loose %}{{ p.nome or p.email }} ({{ p.email }}){{ ', ' if not loop.last }}{% endfor %}. Crie em Usuários com o mesmo e-mail e traga de novo para ligar.{% endif %} Função e crachás não vêm de lá: quem era master no envio-cof ({{ r.people|selectattr('papel', 'equalto', 'master')|map(attribute='email')|join(', ') or 'ninguém' }}) ganha o crachá em Usuários, se fizer sentido.</p>
   {% endif %}
   {% endif %}
   {% if r and r.files %}

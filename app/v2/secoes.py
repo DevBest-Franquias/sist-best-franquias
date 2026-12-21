@@ -47,7 +47,7 @@ SECTIONS = {
     ],
 }
 CONFIG_BLOCK = {"key": "configuracoes", "label": "Configurações", "icon": "settings",
-                "summary": "Usuários (cargo, crachás e telas de cada pessoa), dados e integrações, alertas, versões e menu."}
+                "summary": "Usuários (função, crachás e telas de cada pessoa), dados e integrações, alertas, versões e menu."}
 # Ficam no perfil de acesso, mas o botão mora em outro lugar do menu (a integração legada foi para Dados do Pipedrive)
 CONFIG_ELSEWHERE = {"integracao"}
 

@@ -195,6 +195,12 @@ def test_badges_given_in_users(app, client):
         assert comum.is_master and comum.is_admin and comum.v2_badges == ["Admin master"]
     page = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
     assert page.count("Admin master</span>") >= 2
+    # 2.0.0-alfa.30: colunas com título; o que era cargo se chama função
+    head = page.split('class="v2-users-row v2-users-head"')[1].split("</div>")[0]
+    assert head.index(">Pessoa<") < head.index(">Função<") < head.index(">Permissão<")
+    assert "cargo" not in page.split('<div class="page-head">')[1].split("</dialog>")[0].replace('name="cargo"', "")
+    assert "A função decide as telas" in page and "O que cada função vê" in page
+    assert '<label class="field">Função' in client.get(f"/v2/configuracoes/usuarios/{comum_id}/editar").get_data(as_text=True)
     client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "sdr"})
     with app.app_context():
         comum = db.session.get(User, comum_id)
