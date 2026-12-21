@@ -176,6 +176,9 @@ def copy(url: str | None = None, user_id: int | None = None) -> dict:
                 problems.append(f"Envio {raw.get('id_cof') or raw['id']}: {col} diferente")
     report = {"when": started.isoformat(timespec="seconds"), "by": user_id, "tables": tables,
               "people": people_report, "problems": problems[:50], "ok": not problems}
+    anterior = last_report() or {}
+    if anterior.get("files"):  # a conferência dos arquivos no R2 continua valendo depois de uma cópia nova
+        report["files"] = anterior["files"]
     save_report(report, user_id)
     return report
 

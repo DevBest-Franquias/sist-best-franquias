@@ -139,7 +139,11 @@ def test_copy_from_envio_cof(app, tmp_path):
     con.commit()
     con.close()
     with app.app_context():
+        # a conferência dos arquivos no R2 continua valendo depois de uma cópia nova (a virada depende dela)
+        files = {"when": "2026-12-21T17:00:00", "checked": 1, "total": 1, "missing_count": 0, "missing": []}
+        cof_copia.save_report({**cof_copia.last_report(), "files": files}, None)
         report = cof_copia.copy(url=url)
+        assert cof_copia.last_report()["files"] == files
         by_table = {t["table"]: t for t in report["tables"]}
         assert by_table["envios"]["updated"] == 1 and by_table["envios"]["added"] == 0
         assert by_table["eventos_envio"]["added"] == 1 and V2CofEvento.query.count() == 3

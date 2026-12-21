@@ -43,8 +43,11 @@ def virada() -> dict:
          "detalhe": (f"Conferidos em {files['when_br']}: faltam {files['missing_count']}." if files.get("missing_count")
                      else f"Conferidos em {files['when_br']}, todos no bucket." if files.get("when_br")
                      else "Use Conferir arquivos no R2.")},
-        {"ok": all(modelos.values()), "obrigatorio": True, "depois_da_copia": True, "titulo": "Modelo de COF para os dois tipos",
-         "detalhe": ", ".join(f"{cof_telas.MODELO[k]}: {'ok' if v else 'falta'}" for k, v in modelos.items())},
+        {"ok": any(modelos.values()), "obrigatorio": True, "depois_da_copia": True, "titulo": "Modelo de COF em uso",
+         "detalhe": "Pelo menos um tipo com modelo: só ele aparece na Nova COF, como no envio-cof."},
+        {"ok": all(modelos.values()), "obrigatorio": False, "titulo": "Modelo de COF para os dois tipos",
+         "detalhe": ", ".join(f"{cof_telas.MODELO[k]}: {'ok' if v else 'falta (suba em Modelos de COF)'}"
+                              for k, v in modelos.items())},
         {"ok": cof_formulario_editor.atual() is not None, "obrigatorio": True, "depois_da_copia": True,
          "titulo": "Formulário de qualificação publicado", "detalhe": "Os links de formulário mostram a versão atual."},
         {"ok": not sem_login, "obrigatorio": False, "titulo": "Todo mundo do envio-cof com login no BestPipe",

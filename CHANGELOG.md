@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.36] — 21/12/2026 · Virada da COF: correções na lista do que conferir
+
+A primeira tentativa de virada parou depois da cópia final, sem ligar nada. Duas regras estavam erradas:
+
+- **Arquivos conferidos no R2**: a cópia final apagava a conferência dos arquivos feita antes dela. Agora a
+  conferência continua valendo depois de cada cópia.
+- **Modelo de COF**: basta um tipo com modelo, como no envio-cof (a Nova COF mostra só os tipos com modelo). Ter
+  modelo para os dois tipos (Home Office e Sala comercial/Loja física) virou recomendação.
+
 ## [2.0.0-alfa.35] — 21/12/2026 · Metas e KPI’s espelham a Gestão à Vista, menu do Comercial mais enxuto
 
 - **Metas e KPI’s (SDR, closer e operação) espelham Gestão à Vista → Metas do time**: saem as metas fixas que

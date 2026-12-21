@@ -3,7 +3,7 @@
 import json
 
 from app.models import AppSetting, db
-from app.v2 import cof_arquivos, cof_copia, cof_publico
+from app.v2 import cof_arquivos, cof_copia, cof_publico, cof_views
 from app.v2.cof_models import V2CofFormulario, V2CofModelo
 
 from .conftest import login
@@ -13,7 +13,7 @@ URL = "/v2/configuracoes/dados/cof/virada"
 OK = {"ok": True, "problems": [], "tables": [], "people": [], "when": "2026-12-21T18:00:00"}
 
 
-def _pronto(app, monkeypatch, copia=OK, com_modelos=True):
+def _pronto(app, monkeypatch, copia=OK, com_modelos=True, tipos=("home_office", "sala_comercial")):
     monkeypatch.setenv(cof_copia.ENV, "postgresql://envio-cof")
     monkeypatch.setattr(cof_arquivos, "configured", lambda: True)
     chamadas = []
@@ -22,7 +22,7 @@ def _pronto(app, monkeypatch, copia=OK, com_modelos=True):
         chamadas.append(user_id)
         if com_modelos:  # os modelos e o formulário chegam com a cópia
             with app.app_context():
-                for i, tipo in enumerate(("home_office", "sala_comercial")):
+                for i, tipo in enumerate(tipos):
                     db.session.add(V2CofModelo(id=f"00000000-0000-0000-0000-0000000000a{i}", tipo=tipo, versao=1,
                                                r2_key=f"modelos/{tipo}.pdf", atual=True))
                 db.session.add(V2CofFormulario(versao=1, estrutura=json.dumps({"secoes": []}), atual=True))
@@ -72,6 +72,21 @@ def test_sem_modelos_depois_da_copia_nao_liga(app, monkeypatch):
     assert "ainda falta item obrigatório" in r.get_data(as_text=True)
     with app.app_context():
         assert not cof_publico.ligado()
+
+
+def test_um_tipo_de_modelo_basta(app, monkeypatch):
+    # o envio-cof pode estar só com Home Office: o outro tipo é recomendação, não trava a virada
+    make_master(app)
+    _pronto(app, monkeypatch, tipos=("home_office",))
+    admin = login(app, "admin")
+    r = admin.post(URL, data={"acao": "ligar", "confirmo": "1"}, follow_redirects=True).get_data(as_text=True)
+    assert "Virada feita" in r
+    with app.app_context():
+        assert cof_publico.ligado()
+        itens = {i["titulo"]: i for i in cof_views.virada()["itens"]}
+        assert itens["Modelo de COF em uso"]["ok"]
+        dois = itens["Modelo de COF para os dois tipos"]
+        assert not dois["ok"] and not dois["obrigatorio"] and "falta" in dois["detalhe"]
 
 
 def test_ligar_e_desligar(app, monkeypatch):
