@@ -413,6 +413,8 @@ def crm_metas():
     function = crm.secoes.function_of(current_user)
     role = (request.args.get("funcao") if request.args.get("funcao") in rs.IND else "sdr") if team else \
         ("closer" if function == "closer" else "sdr")
+    if team and request.args.get("funcao") == "operacao":
+        return _metas_operacao(rs, cfg, months, month, today)
     tab = "config" if team and request.args.get("aba") == "configurar" else "resultados"
     if tab == "config":
         return render_template("v2/crm_metas.html", tab=tab, role=role, cfg=cfg, ind=rs.IND, indk=rs.INDK,
@@ -430,20 +432,42 @@ def crm_metas():
     day_goal = {g["ind"]: rs.target(g, len(group)) for g in goals if g["per"] == "dia"}
     cards = [rs.card(g, rows, len(group), month, today) for g in goals]
     totals = {x["k"]: rs.total([r for _d, r in table], x["k"]) for x in cols}
-    summary = []
-    if team and not who and len(people_list) > 1:
-        mains = [g for g in goals if g.get("main")]
-        for u in people_list:
-            own = rs.compute(role, {u.id}, month)
-            own_rows = [own[d] for d in shown_days]
-            summary.append({"user": u, "mains": [(g, rs.total(own_rows, g["ind"]), rs.target(g, 1)) for g in mains],
-                            "others": [(x, rs.total(own_rows, x["k"])) for x in rs.IND[role]
-                                       if not any(g["ind"] == x["k"] for g in mains)]})
+    summary = _summary(rs, role, people_list, goals, month, shown_days) if team and not who and len(people_list) > 1 \
+        else []
     return render_template("v2/crm_metas.html", tab=tab, role=role, people_list=people_list, who=who, cols=cols,
                            cards=cards, table=list(reversed(table)), day_goal=day_goal, totals=totals,
                            summary=summary, months=months, month=month, month_names=rs.MONTHS, today=today,
                            fmt=rs.fmt, value_of=rs.value_of, weekdays=rs.WEEKDAYS, ind=rs.IND, indk=rs.INDK,
                            is_business=rs.is_business, mains=[g for g in goals if g.get("main")], **_common())
+
+
+def _summary(rs, role, people_list, goals, month, shown_days) -> list[dict]:
+    """Resumo do mês por pessoa: as metas principais (valor e meta de uma pessoa) e os outros indicadores."""
+    mains = [g for g in goals if g.get("main")]
+    out = []
+    for u in people_list:
+        own = rs.compute(role, {u.id}, month)
+        own_rows = [own[d] for d in shown_days]
+        out.append({"user": u, "mains": [(g, rs.total(own_rows, g["ind"]), rs.target(g, 1)) for g in mains],
+                    "others": [(x, rs.total(own_rows, x["k"])) for x in rs.IND[role]
+                               if not any(g["ind"] == x["k"] for g in mains)]})
+    return out
+
+
+def _metas_operacao(rs, cfg, months, month, today):
+    """Metas e resultados de toda a operação (2.0.0-alfa.30): as metas do mês de SDRs e de closers somadas para a
+    equipe e o resumo por pessoa de cada função; o detalhe por dia fica na tela de cada função."""
+    shown_days = [d for d in rs.month_days(month) if d <= today]
+    parts = []
+    for role, label, people_list in (("sdr", "SDR", crm.sdr_choices()), ("closer", "Closer", crm.closer_choices())):
+        group = {u.id for u in people_list}
+        goals = cfg["goals"][role]
+        rows = rs.compute(role, group, month)
+        parts.append({"role": role, "label": label, "people": people_list,
+                      "cards": [rs.card(g, rows, len(group), month, today) for g in goals],
+                      "summary": _summary(rs, role, people_list, goals, month, shown_days)})
+    return render_template("v2/crm_metas_operacao.html", parts=parts, months=months, month=month,
+                           month_names=rs.MONTHS, fmt=rs.fmt, value_of=rs.value_of, indk=rs.INDK, **_common())
 
 
 @bp.route("/crm/metas/salvar", methods=["POST"])

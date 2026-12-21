@@ -1,5 +1,5 @@
 {% extends "v2/layout.html" %}
-{% block title %}Simulador de funil{% endblock %}
+{% block title %}Simulador de produtividade{% endblock %}
 {% macro num_input(key, label, hint, unit='', step='1', mode='numeric') -%}
 <div class="sim-field">
   <label for="sim-{{ key }}">{{ label }}<small>{{ hint }}</small></label>
@@ -17,7 +17,9 @@
 </div>
 {%- endmacro %}
 {% block content %}
-{% include "v2/_block_head.html" %}
+{% set op_tab = 'simulador' %}{% include "v2/_metas_operacao_head.html" %}
+<p class="muted">Do volume de ligações aos contratos do mês, etapa por etapa: quanto da jornada de cada SDR e closer está
+  ocupado, a capacidade máxima e quantas pessoas uma meta pede.</p>
 
 <section class="sim-hero" aria-live="polite">
   <div>

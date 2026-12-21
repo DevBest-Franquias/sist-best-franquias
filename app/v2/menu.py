@@ -26,6 +26,7 @@ class Page:
     hint: str = ""  # descrição curta da tela
     group: str = ""  # grupo (sanfona) dentro da área: GROUPS
     also: str = ""  # outra chave do perfil que a pessoa também precisa ter para ver a tela no menu
+    team: bool = False  # só para quem vê o time (líder, admin e admin master)
 
 
 # Grupos dentro de uma área (2.0.0-alfa.22): as duas operações do comercial. Cada grupo vira uma sanfona no menu
@@ -67,6 +68,10 @@ _PAGES = [
          "Indicadores do dia e do mês de cada SDR, com as metas do SDR", group="sdr"),
     Page("crm.metas_closer", "Metas e resultados", "target", "v2.crm_metas", {"funcao": "closer"}, "crm_metas",
          "crm", "Indicadores do dia e do mês de cada closer, com as metas do closer", group="closer"),
+    # Metas e resultados de toda a operação (SDRs e closers juntos), com o simulador de produtividade (2.0.0-alfa.30)
+    Page("crm.metas_operacao", "Metas e resultados", "target", "v2.crm_metas", {"funcao": "operacao"},
+         ("crm_metas", "gestao"), "crm", "Metas e resultados de toda a operação e o simulador de produtividade",
+         team=True),
     Page("crm.cadencias", "Cadências", "repeat", "v2.crm_cadencias", {}, "cadencias", "crm",
          "Tentativas de ligação (T1 e T2), reativação e horário de operação"),
     Page("crm.mensagens", "Mensagens", "message-circle", "v2.crm_mensagens", {}, "mensagens", "crm",
@@ -98,8 +103,9 @@ _PAGES = [
          "comissoes", "ongoing", "Sistema próprio, em integração"),
     Page("gestao.painel", "Painel", "gauge", "v2.block_tab", _block("gestao"), "gestao", "gestao",
          "Planejado × real"),
-    Page("gestao.simulador", "Simulador de funil", "calculator", "v2.block_tab", _block("gestao", "simulador"),
-         "gestao", "crm", "Gestão de rendimento"),
+    # dentro de Metas e resultados da operação (aba), fora do menu desde a 2.0.0-alfa.30
+    Page("gestao.simulador", "Simulador de produtividade", "calculator", "v2.block_tab", _block("gestao", "simulador"),
+         "gestao", "", "Gestão de rendimento"),
     Page("gestao.metas", "Metas do time", "target", "v2.block_tab", _block("gestao", "metas"), "gestao", "gestao",
          "Metas mensais por time e colaborador"),
     Page("marketing.painel", "Painel", "megaphone", "v2.block_tab", _block("marketing"), "marketing", "marketing"),
@@ -124,7 +130,7 @@ MENU = [
     # Comercial (2.0.0-alfa.28): Painel, SDR e Closer em cima; as outras telas embaixo, ainda sem ordem decidida
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
      "pages": ["crm.painel", "crm.atividades", "crm.sdr", "crm.metas", "crm.atividades_closer", "crm.vendas",
-               "crm.metas_closer", "gestao.simulador", "crm.leads", "crm.bases", "crm.cadencias", "crm.mensagens",
+               "crm.metas_closer", "crm.metas_operacao", "crm.leads", "crm.bases", "crm.cadencias", "crm.mensagens",
                "cof"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "",
      "pages": ["onboarding.funil", "onboarding.atividades", "onboarding.painel"]},
@@ -182,6 +188,8 @@ def current_key() -> str | None:
         block, tab = args.get("block"), args.get("tab", "painel")
         if block == "comercial":
             return "bases" if tab == "base" else tab
+        if (block, tab) == ("gestao", "simulador"):
+            return "crm.metas_operacao"  # aba de Metas e resultados da operação
         return f"{block}.{tab}"
     return secoes.section_of(endpoint, args)
 
@@ -190,14 +198,22 @@ def _metas_key() -> str:
     """Metas e resultados do SDR ou do closer: o que a tela mostra (funcao no endereço; sem ele, a função da pessoa
     quando ela só trabalha um dos funis)."""
     role = request.args.get("funcao")
+    if role == "operacao" and _team():
+        return "crm.metas_operacao"
     if role not in ("sdr", "closer"):
         role = "closer" if secoes.can("funil_vendas") and not secoes.can("funil_sdr") else "sdr"
     return "crm.metas_closer" if role == "closer" else "crm.metas"
 
 
+def _team() -> bool:
+    from . import crm
+
+    return crm.is_team()
+
+
 def _visible(page: Page) -> bool:
     keys = page.access if isinstance(page.access, tuple) else (page.access,)
-    return (any(secoes.can(k) for k in keys) and (not page.also or secoes.can(page.also))
+    return (any(secoes.can(k) for k in keys) and (not page.also or secoes.can(page.also)) and (not page.team or _team())
             and (not page.group or secoes.can(GROUPS[page.group]["access"])))
 
 

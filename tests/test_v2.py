@@ -359,7 +359,7 @@ def test_pages(app, client):
     home = master.get("/v2/andamento").get_data(as_text=True)
     for block in ["Marketing", "Comercial", "Onboarding", "Ongoing", "Gestão à Vista"]:
         assert block in home
-    assert "Simulador de funil comercial" in home and "Gestão de comissões" in home
+    assert "Simulador de funil comercial" in home and "Gestão de comissões" in home  # log das versões antigas
     assert master.get("/v2/comercial/inexistente").status_code == 404
     assert master.get("/v2/blocoerrado/").status_code == 404
 

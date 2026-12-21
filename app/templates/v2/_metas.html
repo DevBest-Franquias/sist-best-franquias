@@ -1,0 +1,31 @@
+{#- Peças de Metas e resultados: cartão de meta e o resumo do mês por pessoa (tela de cada função e a da operação) -#}
+{% macro gcard(c) -%}
+<div class="bp-gcard {{ 'main' if c.main }} {{ c.st }}">
+  <div class="gh">{% if c.main %}<span class="bp-bd brand">{{ icon('star', 12) }}Meta principal</span>{% endif %}<span>{{ c.label }} · {{ 'no mês' if c.per == 'mes' else 'por dia' }}{% if c.team %} · equipe ({{ c.people }}){% endif %}</span></div>
+  <b class="gv">{{ c.big }}<small> / {{ c.of }}</small></b>
+  <div class="bp-gbar"><i style="width:{{ c.bar }}%"></i></div>
+  <small>{{ c.sub }}</small>
+</div>
+{%- endmacro %}
+
+{% macro summary_table(role, summary, month) -%}
+{% if summary %}
+<section class="bp-panel">
+  <div class="bp-ph"><h3>Resumo do mês por {{ 'SDR' if role == 'sdr' else 'closer' }}</h3><span class="muted small">Clique no nome para ver o detalhe</span></div>
+  <div class="table-wrap"><table class="table bp-mt">
+    <thead><tr><th>{{ 'SDR' if role == 'sdr' else 'Closer' }}</th>{% for g, _v, _t in summary[0].mains %}<th>{{ indk[g.ind].s }} · meta</th>{% endfor %}{% for x, _v in summary[0].others %}<th>{{ x.s }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for s in summary %}
+      <tr>
+        <td class="strong"><a href="{{ url_for('v2.crm_metas', funcao=role, pessoa=s.user.id, mes=month.strftime('%Y-%m')) }}">{{ s.user.display_name }}</a></td>
+        {% for g, v, t in s.mains %}{% set p = value_of(g.ind, v) %}
+        <td class="n"><b>{{ fmt(g.ind, v) }}</b> <span class="muted">/ {{ t }}{{ '%' if indk[g.ind].pct }}</span> <span class="bp-bd {{ 'green' if p is not none and p >= t }}">{{ '—' if p is none else ((p * 100 / t)|round|int ~ '%') }}</span></td>
+        {% endfor %}
+        {% for x, v in s.others %}<td class="n">{{ fmt(x.k, v) }}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{%- endmacro %}

@@ -287,7 +287,7 @@ def pipelines_overview() -> list:
 # ------------------------------------------------------------------ taxas reais (para o simulador)
 
 def real_rates(the_panel=None) -> dict:
-    """Os números reais que o simulador de funil usa, medidos pelo sistema atual.
+    """Os números reais que o simulador de produtividade usa, medidos pelo sistema atual.
 
     Devolve {"values": {campo do simulador: número}, "notes": {campo: de onde veio}, "start", "end"}; campo sem
     dado suficiente fica de fora (o simulador mantém o que estava).

@@ -428,3 +428,26 @@ def test_activities_inside_sdr_closer_and_onboarding(app, client):
     # o implantador acha as atividades no menu do Onboarding; o SDR não vê o item do Onboarding
     assert ">Funil de onboarding<" in mine and ">Atividades<" in mine.split('class="v2-nav"')[1].split("</nav>")[0]
     assert "funcao=onboarding" not in page(sdr).split('class="v2-nav"')[1].split("</nav>")[0]
+
+
+def test_goals_of_the_whole_operation_with_productivity_simulator(app, client):
+    """2.0.0-alfa.30: Metas e resultados de toda a operação no menu do Comercial (fora de SDR e Closer), com o
+    simulador de produtividade (antes simulador de funil, solto no menu) numa aba dela."""
+    add_user(app, "sdr", pd_role="sdr")
+    add_user(app, "closer", pd_role="closer")
+    page = client.get("/v2/crm/metas?funcao=operacao").get_data(as_text=True)
+    assert "<h1>Metas e resultados</h1>" in page and "Comercial · toda a operação" in page
+    assert 'id="sdr"' in page and 'id="closer"' in page and "detalhe por dia" in page
+    assert ">Resultados<" in page and ">Simulador de produtividade<" in page and 'href="/v2/gestao/simulador"' in page
+    nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
+    outside = nav.split('data-group="closer"')[1].split("</details>", 1)[1]
+    assert 'is-active" href="/v2/crm/metas?funcao=operacao"' in outside
+    assert "Simulador" not in nav
+    sim = client.get("/v2/gestao/simulador").get_data(as_text=True)
+    assert "<title>Simulador de produtividade" in sim and 'aria-selected="true" href="/v2/gestao/simulador"' in sim
+    sim_nav = sim.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert 'is-active" href="/v2/crm/metas?funcao=operacao"' in sim_nav  # o simulador acende Metas e resultados
+    # SDR e closer não veem a operação: o item não aparece e o endereço mostra as metas da própria função
+    sdr = login(app, "sdr")
+    mine = sdr.get("/v2/crm/metas?funcao=operacao").get_data(as_text=True)
+    assert "toda a operação" not in mine and "funcao=operacao" not in mine.split('class="v2-nav"')[1]

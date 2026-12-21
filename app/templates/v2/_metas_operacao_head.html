@@ -1,0 +1,16 @@
+{#- Cabeçalho de Metas e resultados da operação inteira, com as abas Resultados e Simulador de produtividade
+    (op_tab diz a aberta). op_tabs vem do contexto da 2.0 (só as abas que a pessoa pode abrir). -#}
+{% set tabs = op_tabs() %}
+<div class="v2-head bp-head">
+  <div class="grow">
+    <span class="overline">{{ icon('target', 14) }} Comercial · toda a operação</span>
+    <h1>Metas e resultados</h1>
+  </div>
+  {% if tabs|length > 1 %}
+  <div class="bp-seg" role="tablist" aria-label="Metas e resultados da operação">
+    {% for key, label, ic, url in tabs %}
+    <a role="tab" class="{{ 'on' if op_tab == key }}" aria-selected="{{ 'true' if op_tab == key else 'false' }}" href="{{ url }}">{{ icon(ic, 15) }}{{ label }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
