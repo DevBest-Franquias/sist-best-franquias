@@ -3,10 +3,14 @@
 {% block title %}{{ lead.name }}{% endblock %}
 {% set back_url = url_for('v2.crm_lead', lead_id=lead.id) %}
 {% set sdr_ctx = funnel == 'sdr' %}
+{% set onb_ctx = funnel == 'onboarding' %}
 {% set closed = not open_lead %}
 {% set sdr_target_keys = sdr_targets|map('first')|list %}
 {% set sales_target_keys = sales_targets|map('first')|list %}
-{% set can_lose = (sdr_ctx and 'perdido' in sdr_target_keys) or (not sdr_ctx and 'perda' in sales_target_keys) %}
+{% set onb_target_keys = onb_targets|map('first')|list %}
+{% set can_lose = (sdr_ctx and 'perdido' in sdr_target_keys) or (funnel == 'vendas' and 'perda' in sales_target_keys) or (onb_ctx and show.onb and 'perda' in onb_target_keys) %}
+{% set move_url = url_for('v2.crm_move_sdr' if sdr_ctx else ('v2.crm_move_onb' if onb_ctx else 'v2.crm_move_sales'), lead_id=lead.id) %}
+{% set funnel_name = {'sdr': 'funil de prospecção', 'vendas': 'funil de vendas', 'onboarding': 'funil de onboarding'} %}
 
 {% macro edit_date(e) -%}
 {% if current_user.is_master and e.kind != 'atividade' %}
@@ -32,19 +36,20 @@
       </div>
       {% if team and lead.sales_stage %}
       <div class="bp-seg" role="group" aria-label="Ver no funil">
-        <a class="{{ 'on' if sdr_ctx }}" href="{{ url_for('v2.crm_lead', lead_id=lead.id, funil='sdr') }}" aria-pressed="{{ 'true' if sdr_ctx else 'false' }}">Prospecção · {{ sdr_label[lead.sdr_stage] }}</a>
-        <a class="{{ 'on' if not sdr_ctx }}" href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}" aria-pressed="{{ 'false' if sdr_ctx else 'true' }}">Vendas · {{ sales_label[lead.sales_stage] }}</a>
+        {% for key, label, stage in [('sdr', 'Prospecção', sdr_label[lead.sdr_stage]), ('vendas', 'Vendas', sales_label[lead.sales_stage]), ('onboarding', 'Onboarding', onb_label.get(lead.onb_stage, ''))] if key != 'onboarding' or lead.onb_stage %}
+        <a class="{{ 'on' if funnel == key }}" href="{{ url_for('v2.crm_lead', lead_id=lead.id, funil=key) }}" aria-pressed="{{ 'true' if funnel == key else 'false' }}">{{ label }} · {{ stage }}</a>
+        {% endfor %}
       </div>
       {% endif %}
     </div>
     {% if not closed %}
     <div class="bp-steprow">
-      <div class="bp-steps" role="group" aria-label="Etapas do {{ 'funil de prospecção' if sdr_ctx else 'funil de vendas' }}">
+      <div class="bp-steps" role="group" aria-label="Etapas do {{ funnel_name[funnel] }}">
         {% for b in bar %}
           {% if b.can and b.key == 'reuniao' and sdr_ctx %}
           <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}" data-dialog-open="agendar" title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}">{{ b.label }}{% if b.time %}<small>{{ b.time }}</small>{% endif %}</button>
           {% elif b.can %}
-          <form method="post" action="{{ url_for('v2.crm_move_sdr' if sdr_ctx else 'v2.crm_move_sales', lead_id=lead.id) }}">
+          <form method="post" action="{{ move_url }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="{{ b.key }}">
             <button type="submit" class="{{ 'done' if b.done }}" title="Mover para {{ b.label }}{% if b.full %} · {{ b.full }} nesta etapa{% endif %}">{{ b.label }}{% if b.time %}<small>{{ b.time }}</small>{% endif %}</button>
           </form>
@@ -53,8 +58,8 @@
           {% endif %}
         {% endfor %}
       </div>
-      {% if not sdr_ctx and 'ganho' in sales_target_keys %}
-      <form method="post" action="{{ url_for('v2.crm_move_sales', lead_id=lead.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="ganho"><button class="btn btn-sm bp-win" type="submit">{{ icon('trophy', 14) }}Ganho</button></form>
+      {% if (funnel == 'vendas' and show.sales and 'ganho' in sales_target_keys) or (onb_ctx and show.onb and 'ganho' in onb_target_keys) %}
+      <button type="button" class="btn btn-sm bp-win" data-dialog-open="ganho">{{ icon('trophy', 14) }}Ganho</button>
       {% endif %}
       {% if can_lose %}<button type="button" class="btn btn-sm bp-lose" data-dialog-open="perdido">{{ icon('circle-x', 14) }}Perdido</button>{% endif %}
     </div>
@@ -72,6 +77,8 @@
           {% if team %}
           <label class="field">SDR responsável<select name="sdr"><option value="">Ninguém</option>{% for u in sdrs %}<option value="{{ u.id }}" {{ 'selected' if lead.sdr_id == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if lead.sdr_id and lead.sdr_id not in sdrs|map(attribute='id')|list %}<option value="{{ lead.sdr_id }}" selected>{{ person(people, lead.sdr_id) }}</option>{% endif %}</select></label>
           {% if lead.closer_id %}<label class="field">Closer responsável<select name="closer"><option value="">Ninguém</option>{% for u in closers %}<option value="{{ u.id }}" {{ 'selected' if lead.closer_id == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if lead.closer_id not in closers|map(attribute='id')|list %}<option value="{{ lead.closer_id }}" selected>{{ person(people, lead.closer_id) }}</option>{% endif %}</select></label>{% endif %}
+          {% if lead.impl_id or lead.onb_stage %}<label class="field">Implantador<select name="implantador"><option value="">Ninguém</option>{% for u in implantadores %}<option value="{{ u.id }}" {{ 'selected' if lead.impl_id == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if lead.impl_id and lead.impl_id not in implantadores|map(attribute='id')|list %}<option value="{{ lead.impl_id }}" selected>{{ person(people, lead.impl_id) }}</option>{% endif %}</select></label>{% endif %}
+          {% if lead.consultor_id %}<label class="field">Consultor estratégico<select name="consultor"><option value="">Ninguém</option>{% for u in consultores %}<option value="{{ u.id }}" {{ 'selected' if lead.consultor_id == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if lead.consultor_id not in consultores|map(attribute='id')|list %}<option value="{{ lead.consultor_id }}" selected>{{ person(people, lead.consultor_id) }}</option>{% endif %}</select></label>{% endif %}
           {% else %}
           <label class="field">SDR responsável<input value="{{ person(people, lead.sdr_id, 'sem SDR') }}" disabled></label>
           {% endif %}
@@ -83,7 +90,7 @@
           <div class="form-actions"><button class="btn btn-sm" type="submit">Salvar dados</button></div>
         </form>
         {% else %}
-        <dl class="bp-sb v2-dl"><dt>SDR</dt><dd>{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% if lead.closer_id %}<dt>Closer</dt><dd>{{ person(people, lead.closer_id) }}</dd>{% endif %}<dt>Telefone</dt><dd>{{ lead.phone|phone }}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd><dt>Categoria</dt><dd>{{ categories[lead.category] }}</dd><dt>Canal de origem</dt><dd>{{ lead.origin or '—' }}</dd></dl>
+        <dl class="bp-sb v2-dl"><dt>SDR</dt><dd>{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% if lead.closer_id %}<dt>Closer</dt><dd>{{ person(people, lead.closer_id) }}</dd>{% endif %}{% if lead.impl_id %}<dt>Implantador</dt><dd>{{ person(people, lead.impl_id) }}</dd>{% endif %}{% if lead.consultor_id %}<dt>Consultor estratégico</dt><dd>{{ person(people, lead.consultor_id) }}</dd>{% endif %}<dt>Telefone</dt><dd>{{ lead.phone|phone }}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd><dt>Categoria</dt><dd>{{ categories[lead.category] }}</dd><dt>Canal de origem</dt><dd>{{ lead.origin or '—' }}</dd></dl>
         {% endif %}
       </details>
 
@@ -138,12 +145,13 @@
         </div>
       </details>
 
-      {% if lead.sdr_stage == 'perdido' or lead.sales_stage == 'perda' %}
+      {% if lead.sdr_stage == 'perdido' or lead.sales_stage == 'perda' or lead.onb_stage == 'perda' %}
       <details class="bp-sec" open>
         <summary><span class="num">{{ icon('circle-x', 13) }}</span><span>Dados da perda</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
         <dl class="bp-sb v2-dl">
           {% if lead.sdr_stage == 'perdido' %}<dt>Perdido na prospecção</dt><dd>{{ lead.lost_reason or 'sem motivo' }}</dd>{% endif %}
           {% if lead.sales_stage == 'perda' %}<dt>Perda no funil de vendas</dt><dd>{{ lead.sales_lost_reason or 'sem motivo' }}</dd>{% endif %}
+          {% if lead.onb_stage == 'perda' %}<dt>Perda no onboarding</dt><dd>{{ lead.onb_lost_reason or 'sem motivo' }}</dd>{% endif %}
         </dl>
       </details>
       {% endif %}
@@ -151,8 +159,14 @@
 
     <div class="bp-dcenter"><div class="bp-cw">
       {#- avisos -#}
-      {% if lead.sales_stage == 'ganho' %}
-      <div class="bp-hint ok">{{ icon('trophy', 16) }}<span><b>Ganho</b> · contrato assinado em {{ lead.sales_stage_at.strftime('%d/%m/%Y') }}.</span></div>
+      {% if onb_ctx and lead.onb_stage == 'ganho' %}
+      <div class="bp-hint ok">{{ icon('trophy', 16) }}<span><b>Onboarding concluído</b> em {{ lead.onb_stage_at.strftime('%d/%m/%Y') }}{% if lead.consultor_id %} · segue no Ongoing com {{ person(people, lead.consultor_id) }}{% endif %}.</span></div>
+      {% elif onb_ctx and lead.onb_stage == 'perda' %}
+      <div class="bp-hint err">{{ icon('circle-x', 16) }}<span class="grow"><b>Perdido no onboarding</b> em {{ lead.onb_stage_at.strftime('%d/%m/%Y') }} · {{ lead.onb_lost_reason or 'sem motivo' }}</span></div>
+      {% elif onb_ctx and lead.onb_stage == 'inicio' %}
+      <div class="bp-hint">{{ icon('rocket', 16) }}<span><b>Contrato assinado em {{ lead.sales_stage_at.strftime('%d/%m/%Y') if lead.sales_stage_at else '—' }}</b> · closer {{ person(people, lead.closer_id) }}. O onboarding começa com a atividade de boas-vindas de {{ person(people, lead.impl_id) }}.</span></div>
+      {% elif lead.sales_stage == 'ganho' %}
+      <div class="bp-hint ok">{{ icon('trophy', 16) }}<span><b>Ganho</b> · contrato assinado em {{ lead.sales_stage_at.strftime('%d/%m/%Y') }}{% if lead.impl_id %} · onboarding com {{ person(people, lead.impl_id) }}{% endif %}.</span></div>
       {% elif lead.sales_stage == 'perda' or (lead.sdr_stage == 'perdido' and not lead.sales_stage) %}
       <div class="bp-hint err">{{ icon('circle-x', 16) }}<span class="grow"><b>Perdido</b> em {{ (lead.sales_stage_at if lead.sales_stage else lead.sdr_stage_at).strftime('%d/%m/%Y') }} · {{ (lead.sales_lost_reason if lead.sales_stage else lead.lost_reason) or 'sem motivo' }}</span></div>
       {% endif %}
@@ -174,7 +188,7 @@
         <div class="bp-hint">{{ icon('message-circle', 16) }}<span class="grow"><b>A T2 não conectou: envie o WhatsApp.</b> Ao enviar, começam a contar 2 dias úteis para a resposta. Sem resposta, o lead vai automaticamente para Perdido.</span>{% if can_complete(send, lead) %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=send.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 14) }}Enviar WhatsApp</a>{% endif %}</div>
         {% endif %}
       {% endif %}
-      {% if not can_act %}<div class="bp-hint">{{ icon('eye', 16) }}<span>Você está vendo este lead em modo leitura{% if lead.sales_stage and not show.sales %}: ele já está com o closer{% endif %}.</span></div>{% endif %}
+      {% if not can_act %}<div class="bp-hint">{{ icon('eye', 16) }}<span>Você está vendo este lead em modo leitura{% if lead.onb_stage and not show.onb %}: ele já está no onboarding, com o implantador {{ person(people, lead.impl_id) }}{% elif lead.sales_stage and not show.sales %}: ele já está com o closer{% endif %}.</span></div>{% endif %}
 
       {#- registrar: anotação ou atividade -#}
       {% if can_act %}
@@ -205,7 +219,7 @@
           </div>
           <div class="bp-g2">
             <label class="field" data-wa-only hidden>Mensagem de WhatsApp sugerida<select name="mensagem"><option value="">Nenhuma</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}</select></label>
-            {% if team %}<label class="field">Responsável<select name="responsavel">{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if u.id == (lead.closer_id if lead.sales_stage else lead.sdr_id) }}>{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
+            {% if team %}<label class="field">Responsável<select name="responsavel">{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if u.id == (lead.impl_id if lead.onb_stage else (lead.closer_id if lead.sales_stage else lead.sdr_id)) }}>{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
           </div>
           <div class="bp-row"><span class="grow"></span><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar atividade</button></div>
         </form>
@@ -273,7 +287,7 @@
           {% for seg in journey %}
           <section class="v2-journey-step is-{{ seg.phase }}" aria-label="{{ seg.label }}">
             <header class="v2-journey-head">
-              <span class="v2-journey-name">{{ icon({'prospeccao': 'funnel', 'vendas': 'briefcase', 'onboarding': 'sparkles'}[seg.phase], 15) }}{{ seg.label }}</span>
+              <span class="v2-journey-name">{{ icon({'prospeccao': 'funnel', 'vendas': 'briefcase', 'onboarding': 'rocket', 'ongoing': 'repeat'}[seg.phase], 15) }}{{ seg.label }}</span>
               <small class="muted">{% if seg.events %}{{ seg.start.strftime('%d/%m/%Y') }}{% if seg.end and seg.end.date() != seg.start.date() %} a {{ seg.end.strftime('%d/%m/%Y') }}{% endif %} · {{ seg.events|length }} {{ 'registro' if seg.events|length == 1 else 'registros' }}{% else %}começou agora{% endif %}</small>
             </header>
             {% if seg.events %}
@@ -293,12 +307,12 @@
                   {% if files.get(e.id) %}<div class="bp-files">{% for f in files[e.id] %}<a class="bp-file-chip" href="{{ url_for('v2.crm_lead_file', lead_id=lead.id, file_id=f.id) }}">{{ icon('paperclip', 12) }}{{ f.filename }} · {{ [1, (f.size / 1024)|round|int]|max }} KB</a>{% endfor %}</div>{% endif %}
                   {{ edit_date(e) }}</div></li>
               {% else %}
-                {% set won = e.kind == 'etapa' and ((e.funnel == 'sdr' and e.to_stage == 'reuniao') or (e.funnel == 'vendas' and e.to_stage == 'ganho')) %}
+                {% set won = e.kind == 'etapa' and ((e.funnel == 'sdr' and e.to_stage == 'reuniao') or (e.funnel in ('vendas', 'onboarding') and e.to_stage == 'ganho')) %}
                 {% set lost = e.kind == 'etapa' and e.to_stage in ('perdido', 'perda') %}
                 <li data-k="{{ 'act' if e.kind in ('agenda', 'whatsapp') else 'sys' }}"><span class="bp-tdot sm {{ 'ok' if won }} {{ 'bad' if lost }}">{{ icon({'agenda': 'calendar-plus', 'whatsapp': 'message-circle', 'etapa': 'arrow-right', 'criado': 'user-plus', 'responsavel': 'users', 'dados': 'pencil', 'reuniao': 'calendar', 'resultado': 'clipboard-check'}.get(e.kind, 'history'), 12) }}</span>
                   <div class="bp-tsys"><span>
-                    {% if won %}<span class="v2-mark is-won">{{ icon('check', 12) }}{{ 'Ganho do SDR' if e.funnel == 'sdr' else 'Contrato ganho' }}</span>{% elif lost %}<span class="v2-mark is-lost">{{ icon('x', 12) }}{{ 'Perdido' if e.funnel == 'sdr' else 'Perda' }}</span>{% endif %}
-                    {% if e.kind == 'etapa' %}{% set labels = sdr_label if e.funnel == 'sdr' else sales_label %}Moveu para <b>{{ labels.get(e.to_stage, '') if e.to_stage else 'fora do funil' }}</b> ({{ 'funil de prospecção' if e.funnel == 'sdr' else 'funil de vendas' }}){% if e.text %} · {{ e.text }}{% endif %}
+                    {% if won %}<span class="v2-mark is-won">{{ icon('check', 12) }}{{ 'Ganho do SDR' if e.funnel == 'sdr' else ('Onboarding concluído' if e.funnel == 'onboarding' else 'Contrato ganho') }}</span>{% elif lost %}<span class="v2-mark is-lost">{{ icon('x', 12) }}{{ 'Perdido' if e.funnel == 'sdr' else 'Perda' }}</span>{% endif %}
+                    {% if e.kind == 'etapa' %}{% set labels = sdr_label if e.funnel == 'sdr' else (onb_label if e.funnel == 'onboarding' else sales_label) %}Moveu para <b>{{ labels.get(e.to_stage, '') if e.to_stage else 'fora do funil' }}</b> ({{ funnel_name.get(e.funnel, 'funil de vendas') }}){% if e.text %} · {{ e.text }}{% endif %}
                     {% elif e.kind == 'criado' %}Lead criado{% if e.text %} · {{ e.text|replace('Criado à mão · ', '') }}{% endif %}
                     {% elif e.kind == 'responsavel' %}Responsável · {{ e.text }}
                     {% else %}{{ e.text }}{% endif %}
@@ -356,13 +370,31 @@
 
 {% if can_lose %}
 <dialog class="dialog dialog-sm" id="perdido" aria-labelledby="perdido-titulo">
-  <form method="post" action="{{ url_for('v2.crm_move_sdr' if sdr_ctx else 'v2.crm_move_sales', lead_id=lead.id) }}">
+  <form method="post" action="{{ move_url }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="{{ 'perdido' if sdr_ctx else 'perda' }}">
     <header class="dialog-head"><div><h2 id="perdido-titulo">Marcar como perdido</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
-    <label class="field">Motivo da perda <span class="req">*</span><select name="motivo" required><option value="">Escolha</option>{% for r in (sdr_lost if sdr_ctx else sales_lost) %}<option>{{ r }}</option>{% endfor %}</select></label>
+    <label class="field">Motivo da perda <span class="req">*</span><select name="motivo" required><option value="">Escolha</option>{% for r in (sdr_lost if sdr_ctx else (onb_lost if onb_ctx else sales_lost)) %}<option>{{ r }}</option>{% endfor %}</select></label>
     <label class="field">Descrição da perda<textarea name="obs" rows="3" maxlength="2000" placeholder="Opcional"></textarea></label>
     <p class="muted small">As atividades em aberto deste lead são canceladas.</p>
     <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-danger btn-sm" type="submit">Marcar perda</button></div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if (funnel == 'vendas' and show.sales and 'ganho' in sales_target_keys) or (onb_ctx and show.onb and 'ganho' in onb_target_keys) %}
+<dialog class="dialog dialog-sm" id="ganho" aria-labelledby="ganho-titulo">
+  <form method="post" action="{{ move_url }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="ganho">
+    <header class="dialog-head"><div><h2 id="ganho-titulo">{{ 'Concluir o onboarding' if onb_ctx else 'Contrato assinado' }}</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    {% if onb_ctx %}
+    <label class="field"><span>Consultor estratégico <span class="req">*</span></span><select name="consultor" required><option value="">Escolha</option>{% for u in consultores %}<option value="{{ u.id }}" {{ 'selected' if lead.consultor_id == u.id }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+    <p class="muted small">O franqueado segue para o Ongoing com o consultor escolhido. As atividades em aberto do onboarding são encerradas.</p>
+    {% else %}
+    <label class="field"><span>Implantador do onboarding <span class="req">*</span></span><select name="implantador" required><option value="">Escolha</option>{% for u in implantadores %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>
+    <p class="muted small">O lead vai para Início do onboarding com todos os dados, anotações e registros, e o implantador recebe a atividade de boas-vindas. Você continua vendo o lead, só para leitura, na coluna Ganho.</p>
+    {% endif %}
+    <label class="field">Observação<textarea name="obs" rows="2" maxlength="2000" placeholder="Opcional"></textarea></label>
+    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('trophy', 14) }}Marcar ganho</button></div>
   </form>
 </dialog>
 {% endif %}
@@ -377,7 +409,7 @@
 {% if times %}
 <dialog class="dialog dialog-sm" id="tempos" aria-labelledby="tempos-titulo">
   <header class="dialog-head"><div><h2 id="tempos-titulo">Tempo em cada etapa</h2><p class="muted">{{ lead.name }} · só líder e admin veem</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
-  {% for f, label in [('sdr', 'Funil de prospecção'), ('vendas', 'Funil de vendas')] if times[f] %}
+  {% for f, label in [('sdr', 'Funil de prospecção'), ('vendas', 'Funil de vendas'), ('onboarding', 'Onboarding')] if times[f] %}
   <p class="overline">{{ label }}</p>
   <ul class="v2-times">{% for t in times[f] %}<li class="{{ 'is-current' if t.current }}"><span>{{ t.stage }} <small class="muted">desde {{ t.start.strftime('%d/%m %H:%M') }}</small></span><b>{{ (t.days ~ ' d') if t.days else (t.hours ~ ' h') }}</b></li>{% endfor %}</ul>
   {% endfor %}

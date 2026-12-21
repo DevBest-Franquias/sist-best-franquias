@@ -38,6 +38,14 @@ SALES_STAGES = [("reuniao", "Reunião agendada"), ("cof", "COF enviada"), ("apto
                 ("alinhamentos", "Alinhamentos finais"), ("assinatura", "Assinatura"), ("ganho", "Ganho"),
                 ("perda", "Perda")]
 SALES_LABEL = dict(SALES_STAGES)
+# Onboarding (2.0.0-alfa.22): o lead entra em Início do onboarding quando o closer marca Ganho e escolhe o
+# implantador; o ganho do onboarding (o implantador escolhe o consultor estratégico) leva o franqueado ao Ongoing
+ONB_STAGES = [("inicio", "Início do onboarding"), ("implantacao", "Em implantação"), ("ganho", "Ganho"),
+              ("perda", "Perda")]
+ONB_LABEL = dict(ONB_STAGES)
+ONB_OPEN = ("inicio", "implantacao")
+ONB_LOST = ["Franqueado desistiu", "Rescisão do contrato", "Sem capital para a implantação", "Outro"]
+ONB_WELCOME = "Boas-vindas ao franqueado: iniciar o onboarding"
 
 MEETING_STATUS = {"agendada": "Agendada", "compareceu": "Compareceu",
                   "noshow_lead": "No-show do potencial franqueado", "noshow_closer": "No-show do closer",
@@ -78,19 +86,21 @@ def is_team(user=None) -> bool:
 
 
 def can_open() -> bool:
-    return any(secoes.can(k) for k in ("crm", "funil_sdr", "funil_vendas", "reunioes"))
+    return any(secoes.can(k) for k in ("crm", "funil_sdr", "funil_vendas", "reunioes", "onboarding"))
 
 
 def visible(query=None):
-    """Leads que a pessoa logada vê: todos (time) ou os dela, como SDR ou como closer."""
+    """Leads que a pessoa logada vê: todos (time) ou os dela, como SDR, closer, implantador ou consultor."""
     query = query if query is not None else V2Lead.query
     if is_team():
         return query
-    return query.filter(or_(V2Lead.sdr_id == current_user.id, V2Lead.closer_id == current_user.id))
+    me = current_user.id
+    return query.filter(or_(V2Lead.sdr_id == me, V2Lead.closer_id == me, V2Lead.impl_id == me,
+                            V2Lead.consultor_id == me))
 
 
 def can_see(lead: V2Lead) -> bool:
-    return is_team() or current_user.id in (lead.sdr_id, lead.closer_id)
+    return is_team() or current_user.id in (lead.sdr_id, lead.closer_id, lead.impl_id, lead.consultor_id)
 
 
 def can_work_sdr(lead: V2Lead) -> bool:
@@ -99,6 +109,10 @@ def can_work_sdr(lead: V2Lead) -> bool:
 
 def can_work_sales(lead: V2Lead) -> bool:
     return is_team() or lead.closer_id == current_user.id
+
+
+def can_work_onb(lead: V2Lead) -> bool:
+    return bool(lead.onb_stage) and (is_team() or lead.impl_id == current_user.id)
 
 
 # ------------------------------------------------------------------ pessoas
@@ -122,6 +136,26 @@ def sdr_choices() -> list[User]:
     users = team_choices()
     sdrs = [u for u in users if secoes.function_of(u) == "sdr"]
     return sdrs or users
+
+
+def implantador_choices() -> list[User]:
+    """Implantadores (cargo Implantador); sem nenhum cadastrado, qualquer pessoa ativa."""
+    users = team_choices()
+    return [u for u in users if secoes.function_of(u) == "implantador"] or users
+
+
+def consultor_choices() -> list[User]:
+    """Consultores estratégicos (cargo Consultor estratégico); sem nenhum cadastrado, qualquer pessoa ativa."""
+    users = team_choices()
+    return [u for u in users if secoes.function_of(u) == "consultor"] or users
+
+
+def _pick(value, choices: list[User], missing: str) -> User:
+    chosen = _user_id(value) if value else None
+    person = next((u for u in choices if u.id == chosen), None)
+    if person is None:
+        raise Refused(missing)
+    return person
 
 
 # ------------------------------------------------------------------ registro (histórico)
@@ -151,6 +185,16 @@ def _set_sales(lead: V2Lead, to: str | None, user_id: int | None, text: str | No
     _log(lead, "etapa", funnel="vendas", from_stage=lead.sales_stage, to_stage=to, text=text, user_id=user_id, at=at)
     lead.sales_stage, lead.sales_stage_at, lead.updated_at = to, (at if to else None), at
     atividades.on_stage(lead, "vendas", before, to, user_id)
+
+
+def _set_onb(lead: V2Lead, to: str, user_id: int | None, text: str | None = None, at: datetime | None = None):
+    from . import atividades
+
+    at = at or now_br()
+    before = lead.onb_stage
+    _log(lead, "etapa", funnel="onboarding", from_stage=before, to_stage=to, text=text, user_id=user_id, at=at)
+    lead.onb_stage, lead.onb_stage_at, lead.updated_at = to, at, at
+    atividades.on_stage(lead, "onboarding", before, to, user_id)
 
 
 # ------------------------------------------------------------------ criar e importar
@@ -277,20 +321,32 @@ def update_data(lead: V2Lead, form, user_id: int) -> list[str]:
     return changes
 
 
+OWNER_ROLES = {"sdr": ("sdr_id", "SDR"), "closer": ("closer_id", "Closer"), "implantador": ("impl_id", "Implantador"),
+               "consultor": ("consultor_id", "Consultor estratégico")}
+
+
 def set_owner(lead: V2Lead, role: str, value, user_id: int) -> bool:
-    """Troca o SDR ou o closer responsável (só o time). Reunião pendente acompanha o novo closer."""
+    """Troca um responsável (só o time). Reunião pendente acompanha o novo closer; as atividades em aberto do
+    responsável antigo passam para o novo."""
+    from .models import V2Activity
+
+    if role not in OWNER_ROLES:
+        return False
     new_id = _user_id(value) if value else None
-    attr = "sdr_id" if role == "sdr" else "closer_id"
-    if role not in ("sdr", "closer") or getattr(lead, attr) == new_id:
+    attr, label = OWNER_ROLES[role]
+    old_id = getattr(lead, attr)
+    if old_id == new_id:
         return False
     names = people()
-    old = names.get(getattr(lead, attr))
+    old = names.get(old_id)
     new = names.get(new_id)
     setattr(lead, attr, new_id)
     if role == "closer" and new_id:
         for meeting in V2Meeting.query.filter_by(lead_id=lead.id, status="agendada"):
             meeting.closer_id = new_id
-    label = "SDR" if role == "sdr" else "Closer"
+    if role in ("implantador", "consultor") and old_id and new_id:
+        for activity in V2Activity.query.filter_by(lead_id=lead.id, owner_id=old_id, done=False, cancelled=False):
+            activity.owner_id = new_id
     _log(lead, "responsavel", text=f"{label}: {old.display_name if old else '—'} → "
                                    f"{new.display_name if new else '—'}", user_id=user_id)
     lead.updated_at = now_br()
@@ -591,29 +647,84 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int) -> N
 # ------------------------------------------------------------------ funil de vendas (closer)
 
 def sales_targets(lead: V2Lead) -> list[tuple[str, str]]:
-    if not lead.sales_stage:
-        return []
+    if not lead.sales_stage or lead.onb_stage:
+        return []  # depois do ganho com o implantador, o funil de vendas fica só para leitura
     meeting = last_meeting(lead)
     if meeting is None or meeting.status != "compareceu":
         return []  # primeiro o resultado da reunião
     return [(k, v) for k, v in SALES_STAGES if k != lead.sales_stage]
 
 
-def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True) -> None:
+def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True,
+               implantador=None) -> None:
+    """Move no funil de vendas. No Ganho o closer escolhe o implantador e o lead entra no onboarding."""
     if to not in SALES_LABEL:
         raise Refused("Etapa desconhecida.")
     if not lead.sales_stage:
         raise Refused("O lead não está no funil de vendas.")
+    if lead.onb_stage:
+        raise Refused("O contrato já foi ganho e o lead está no onboarding.")
     if to not in dict(sales_targets(lead)):
         raise Refused("Registre que o potencial franqueado compareceu à reunião antes de mover no funil de vendas.")
     if to == "perda":
         if reason not in SALES_LOST:
             raise Refused("Escolha o motivo da perda.")
         lead.sales_lost_reason = reason
+    impl = None
+    if to == "ganho" and not lead.onb_stage:
+        impl = _pick(implantador, implantador_choices(), "Escolha o implantador que vai cuidar do onboarding.")
     text = f"Motivo: {reason}" if to == "perda" else None
     if note.strip():
         text = f"{text} · {note.strip()[:MAX_NOTE]}" if text else note.strip()[:MAX_NOTE]
     _set_sales(lead, to, user_id, text)
+    if impl is not None:
+        start_onboarding(lead, impl, user_id)
+    if commit:
+        db.session.commit()
+
+
+# ------------------------------------------------------------------ onboarding (implantador)
+
+def start_onboarding(lead: V2Lead, impl: User, user_id: int | None) -> None:
+    """Contrato ganho: o lead vai para Início do onboarding com o implantador escolhido, com todos os dados, notas e
+    registros. O closer continua vendo o lead (leitura) na coluna Ganho do funil de vendas."""
+    lead.impl_id = impl.id
+    _log(lead, "responsavel", text=f"Implantador: {impl.display_name}", user_id=user_id)
+    _set_onb(lead, "inicio", user_id)
+
+
+def onb_targets(lead: V2Lead) -> list[tuple[str, str]]:
+    if not lead.onb_stage:
+        return []
+    return [(k, v) for k, v in ONB_STAGES if k != lead.onb_stage]
+
+
+def move_onb(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True,
+             consultor=None) -> None:
+    """Move no funil de onboarding. Perda pede o motivo; Ganho pede o consultor estratégico (o franqueado vai para
+    o Ongoing)."""
+    if to not in ONB_LABEL:
+        raise Refused("Etapa desconhecida.")
+    if not lead.onb_stage:
+        raise Refused("O lead não está no onboarding.")
+    if to not in dict(onb_targets(lead)):
+        raise Refused(f"O lead já está em {ONB_LABEL[to]}.")
+    if to == "perda":
+        if reason not in ONB_LOST:
+            raise Refused("Escolha o motivo da perda.")
+        lead.onb_lost_reason = reason
+    person = None
+    if to == "ganho":
+        person = _pick(consultor, consultor_choices(), "Escolha o consultor estratégico que vai acompanhar o "
+                                                       "franqueado no Ongoing.")
+    text = f"Motivo: {reason}" if to == "perda" else None
+    if note.strip():
+        text = f"{text} · {note.strip()[:MAX_NOTE]}" if text else note.strip()[:MAX_NOTE]
+    _set_onb(lead, to, user_id, text)
+    if person is not None and lead.consultor_id != person.id:
+        lead.consultor_id = person.id
+        _log(lead, "responsavel", text=f"Consultor estratégico: {person.display_name} · segue para o Ongoing",
+             user_id=user_id)
     if commit:
         db.session.commit()
 
@@ -632,7 +743,8 @@ def change_event_date(lead: V2Lead, event: V2LeadEvent, when: datetime, user_id:
     db.session.flush()
     if event.kind == "criado":
         lead.created_at = when
-    for funnel, attr, stage in (("sdr", "sdr_stage_at", lead.sdr_stage), ("vendas", "sales_stage_at", lead.sales_stage)):
+    for funnel, attr, stage in (("sdr", "sdr_stage_at", lead.sdr_stage), ("vendas", "sales_stage_at", lead.sales_stage),
+                                ("onboarding", "onb_stage_at", lead.onb_stage)):
         if not stage:
             continue
         last = (V2LeadEvent.query.filter(V2LeadEvent.lead_id == lead.id, V2LeadEvent.funnel == funnel,
@@ -650,20 +762,25 @@ def change_event_date(lead: V2Lead, event: V2LeadEvent, when: datetime, user_id:
 JOURNEY = {
     "prospeccao": ("Prospecção", "Enquanto era lead, com o SDR, no funil de prospecção"),
     "vendas": ("Com os closers", "Depois da reunião agendada, no funil de vendas"),
-    "onboarding": ("Cliente · onboarding", "Depois do contrato ganho"),
+    "onboarding": ("Cliente · onboarding", "Depois do contrato ganho, com o implantador"),
+    "ongoing": ("Cliente · ongoing", "Depois do onboarding concluído, com o consultor estratégico"),
 }
 
 
 def journey(events_desc: list[V2LeadEvent]) -> list[dict]:
-    """O registro do lead em fases da jornada (prospecção → closers → onboarding), do mais recente ao mais antigo.
-    Entra em "closers" quando o lead entra no funil de vendas; volta para a prospecção se sair dele (no-show); o
-    ganho do contrato abre o onboarding. Cada vez que a fase muda, começa um trecho novo."""
+    """O registro do lead em fases da jornada (prospecção → closers → onboarding → ongoing), do mais recente ao mais
+    antigo. Entra em "closers" quando o lead entra no funil de vendas; volta para a prospecção se sair dele
+    (no-show); o ganho do contrato abre o onboarding e o ganho do onboarding, o ongoing. Cada vez que a fase muda,
+    começa um trecho novo."""
     segments, phase = [], "prospeccao"
     for event in reversed(events_desc):
         current = phase
         if event.kind == "etapa" and event.funnel == "vendas":
             current = "vendas"
             phase = "prospeccao" if not event.to_stage else ("onboarding" if event.to_stage == "ganho" else "vendas")
+        elif event.kind == "etapa" and event.funnel == "onboarding":
+            current = "onboarding"
+            phase = "ongoing" if event.to_stage == "ganho" else "onboarding"
         if not segments or segments[-1]["phase"] != current:
             label, hint = JOURNEY[current]
             segments.append({"phase": current, "label": label, "hint": hint, "events": [], "start": event.at})
@@ -682,7 +799,7 @@ def stage_times(lead: V2Lead, funnel: str) -> list[dict]:
     """Tempo em cada etapa de um funil, pelo registro (informação do líder e do admin)."""
     rows = (V2LeadEvent.query.filter_by(lead_id=lead.id, funnel=funnel)
             .filter(V2LeadEvent.kind.in_(("criado", "etapa"))).order_by(V2LeadEvent.at, V2LeadEvent.id).all())
-    labels = SDR_LABEL if funnel == "sdr" else SALES_LABEL
+    labels = FUNNEL_LABELS.get(funnel, SALES_LABEL)
     out, now = [], now_br()
     for i, row in enumerate(rows):
         if not row.to_stage:
@@ -718,11 +835,16 @@ class Column:
 MAX_CARDS = 60
 
 
+BOARDS = {"sdr": (SDR_STAGES, "sdr_stage", "sdr_id", "sdr_stage_at"),
+          "vendas": (SALES_STAGES, "sales_stage", "closer_id", "sales_stage_at"),
+          "onboarding": (ONB_STAGES, "onb_stage", "impl_id", "onb_stage_at")}
+FUNNEL_LABELS = {"sdr": SDR_LABEL, "vendas": SALES_LABEL, "onboarding": ONB_LABEL}
+
+
 def board(funnel: str, owner_id: int | None = None, search: str = "") -> list[Column]:
     """Colunas de um funil com os leads que a pessoa vê (filtro por responsável e busca por nome ou telefone)."""
-    stages = SDR_STAGES if funnel == "sdr" else SALES_STAGES
-    attr = V2Lead.sdr_stage if funnel == "sdr" else V2Lead.sales_stage
-    owner_col = V2Lead.sdr_id if funnel == "sdr" else V2Lead.closer_id
+    stages, attr_name, owner_name, since_name = BOARDS[funnel]
+    attr, owner_col = getattr(V2Lead, attr_name), getattr(V2Lead, owner_name)
     query = visible().filter(attr.isnot(None))
     if funnel == "sdr":
         query = query.filter(V2Lead.sdr_id.isnot(None))  # só o que foi direcionado para algum SDR
@@ -730,7 +852,7 @@ def board(funnel: str, owner_id: int | None = None, search: str = "") -> list[Co
         query = query.filter(owner_col == owner_id)
     query = search_filter(query, search)
     counts = dict(query.with_entities(attr, func.count(V2Lead.id)).group_by(attr).all())
-    since = V2Lead.sdr_stage_at if funnel == "sdr" else V2Lead.sales_stage_at
+    since = getattr(V2Lead, since_name)
     columns = []
     for key, label in stages:
         rows = query.filter(attr == key).order_by(since.asc() if key == "novo" else since.desc()).limit(MAX_CARDS)
@@ -754,7 +876,9 @@ def funnel_choices() -> list[tuple[str, list[tuple[str, str]]]]:
     return [("Funil de prospecção (SDR)", [("sdr", "Prospecção: todas as etapas")]
              + [(f"sdr:{k}", f"SDR · {v}") for k, v in SDR_STAGES]),
             ("Funil de vendas", [("vendas", "Vendas: todas as etapas")]
-             + [(f"vendas:{k}", f"Vendas · {v}") for k, v in SALES_STAGES])]
+             + [(f"vendas:{k}", f"Vendas · {v}") for k, v in SALES_STAGES]),
+            ("Onboarding", [("onboarding", "Onboarding: todas as etapas")]
+             + [(f"onboarding:{k}", f"Onboarding · {v}") for k, v in ONB_STAGES])]
 
 
 def origin_choices() -> list[str]:
@@ -764,8 +888,8 @@ def origin_choices() -> list[str]:
 
 def owner_choices() -> list[User]:
     """Filtro "Todos os responsáveis": quem tem algum lead, como SDR ou como closer."""
-    ids = {i for (i,) in db.session.query(V2Lead.sdr_id).distinct() if i} | \
-          {i for (i,) in db.session.query(V2Lead.closer_id).distinct() if i}
+    ids = {i for col in (V2Lead.sdr_id, V2Lead.closer_id, V2Lead.impl_id)
+           for (i,) in db.session.query(col).distinct() if i}
     return sorted([u for u in people().values() if u.id in ids], key=lambda u: u.display_name.lower())
 
 
@@ -783,15 +907,22 @@ def leads_page(search: str = "", funnel: str = "", origin: str = "", owner_id: i
         query = query.filter(V2Lead.sales_stage.isnot(None))
         if stage in SALES_LABEL:
             query = query.filter(V2Lead.sales_stage == stage)
+    elif kind == "onboarding":
+        query = query.filter(V2Lead.onb_stage.isnot(None))
+        if stage in ONB_LABEL:
+            query = query.filter(V2Lead.onb_stage == stage)
     if origin:
         query = query.filter(V2Lead.origin == origin)
     if lead_base_id:
         query = query.filter(V2Lead.lead_base_id == lead_base_id)
+    onb, no_onb = V2Lead.onb_stage.isnot(None), V2Lead.onb_stage.is_(None)
     if owner_id == -1:
-        query = query.filter(or_(V2Lead.sales_stage.is_(None), V2Lead.closer_id.is_(None)),
-                             or_(V2Lead.sales_stage.isnot(None), V2Lead.sdr_id.is_(None)))
+        query = query.filter(or_(onb & V2Lead.impl_id.is_(None),
+                                 no_onb & V2Lead.sales_stage.isnot(None) & V2Lead.closer_id.is_(None),
+                                 V2Lead.sales_stage.is_(None) & V2Lead.sdr_id.is_(None)))
     elif owner_id:
-        query = query.filter(or_((V2Lead.sales_stage.isnot(None)) & (V2Lead.closer_id == owner_id),
+        query = query.filter(or_(onb & (V2Lead.impl_id == owner_id),
+                                 no_onb & (V2Lead.sales_stage.isnot(None)) & (V2Lead.closer_id == owner_id),
                                  (V2Lead.sales_stage.is_(None)) & (V2Lead.sdr_id == owner_id)))
     query = search_filter(query, search)
     total = query.count()
@@ -800,10 +931,14 @@ def leads_page(search: str = "", funnel: str = "", origin: str = "", owner_id: i
 
 
 def owner_of(lead: V2Lead) -> int | None:
+    if lead.onb_stage:
+        return lead.impl_id
     return lead.closer_id if lead.sales_stage else lead.sdr_id
 
 
 def stage_label(lead: V2Lead) -> str:
+    if lead.onb_stage:
+        return f"Onboarding · {ONB_LABEL.get(lead.onb_stage, lead.onb_stage)}"
     if lead.sales_stage:
         return f"Vendas · {SALES_LABEL.get(lead.sales_stage, lead.sales_stage)}"
     return f"SDR · {SDR_LABEL.get(lead.sdr_stage, lead.sdr_stage)}"
@@ -811,7 +946,7 @@ def stage_label(lead: V2Lead) -> str:
 
 def time_in_stage(lead: V2Lead, now: datetime | None = None) -> str:
     """Há quanto tempo o lead está na etapa atual: "3d 1h", "5h 20min", "12min"."""
-    since = lead.sales_stage_at if lead.sales_stage else lead.sdr_stage_at
+    since = lead.onb_stage_at if lead.onb_stage else lead.sales_stage_at if lead.sales_stage else lead.sdr_stage_at
     if since is None:
         return "—"
     minutes = max(int(((now or now_br()) - since).total_seconds() // 60), 0)
@@ -941,8 +1076,8 @@ def rates(month: date, attr: str | None = None) -> tuple[Rates, dict[int, Rates]
 
 
 def stage_counts(funnel: str) -> list[tuple[str, str, int]]:
-    stages = SDR_STAGES if funnel == "sdr" else SALES_STAGES
-    attr = V2Lead.sdr_stage if funnel == "sdr" else V2Lead.sales_stage
+    stages, attr_name, _o, _s = BOARDS[funnel]
+    attr = getattr(V2Lead, attr_name)
     query = visible().filter(attr.isnot(None))
     if funnel == "sdr":
         query = query.filter(V2Lead.sdr_id.isnot(None))

@@ -121,7 +121,16 @@ def test_crm_lead_through_both_funnels(app, client):
     assert _lead(app, "Maria Silva").sdr_stage == "reuniao"
     for stage in ("cof", "apto_cfe", "assinatura", "ganho"):
         closer.post(f"{url}/vendas", data={"etapa": stage})
+    assert _lead(app, "Maria Silva").sales_stage == "assinatura"  # o ganho pede o implantador (2.0.0-alfa.22)
+    impl_id = add_user(app, "implantador")
+    with app.app_context():
+        from app.models import User as Login
+        from app.v2 import secoes
+
+        secoes.save_access(Login.query.filter_by(username="implantador").one(), "implantador", [], None)
+    closer.post(f"{url}/vendas", data={"etapa": "ganho", "implantador": impl_id})
     assert _lead(app, "Maria Silva").sales_stage == "ganho"
+    assert _lead(app, "Maria Silva").onb_stage == "inicio" and _lead(app, "Maria Silva").impl_id == impl_id
     # Perda pede motivo
     closer.post(f"{url}/vendas", data={"etapa": "perda"})
     assert _lead(app, "Maria Silva").sales_stage == "ganho"

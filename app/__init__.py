@@ -359,6 +359,11 @@ NEW_COLUMNS = [
     ("v2_lead", "pd_synced_at", "TIMESTAMP"),
     ("v2_lead", "lead_base_id", "INTEGER"),
     ("v2_lead", "data", "TEXT"),
+    ("v2_lead", "impl_id", "INTEGER"),
+    ("v2_lead", "onb_stage", "VARCHAR(20)"),
+    ("v2_lead", "onb_stage_at", "TIMESTAMP"),
+    ("v2_lead", "onb_lost_reason", "VARCHAR(80)"),
+    ("v2_lead", "consultor_id", "INTEGER"),
 ]
 
 
@@ -366,6 +371,9 @@ SCHEMA_KEY = "schema.versao"
 # Índices que ajudam as consultas mais usadas (criados também em bancos que já existiam)
 EXTRA_INDEXES = [
     ("ix_v2_lead_lead_base_id", "v2_lead", "lead_base_id"),
+    ("ix_v2_lead_impl_id", "v2_lead", "impl_id"),
+    ("ix_v2_lead_onb_stage", "v2_lead", "onb_stage"),
+    ("ix_v2_lead_consultor_id", "v2_lead", "consultor_id"),
     ("ix_activity_contact_date", "activity", "contact_date"),
     ("ix_deal_stage_change_to_stage", "deal_stage_change", "to_stage_id"),
     ("ix_pipedrive_activity_occurred", "pipedrive_activity", "occurred_at"),

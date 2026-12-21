@@ -47,8 +47,11 @@
     {% for r in results %}{% set s = suggestions[r.id] %}
     <div class="bp-next" data-next-for="{{ r.id }}" hidden>
       {% if s is none %}
-        {% if not r.meet %}<p class="muted small">{{ icon('circle-x' if r.to in ('perdido', 'perda') else 'check', 13) }} Sem próximo passo: {{ 'o lead sai do funil e as atividades em aberto são canceladas' if r.to in ('perdido', 'perda', 'ganho') else 'a reunião cria as atividades do closer e a confirmação de presença' }}.</p>
+        {% if not r.meet %}<p class="muted small">{{ icon('circle-x' if r.to in ('perdido', 'perda') else 'check', 13) }} Sem próximo passo: {{ ('o franqueado segue para o Ongoing e as atividades em aberto do onboarding são encerradas' if r.funnel == 'onboarding' else 'o lead vai para o onboarding e o implantador recebe a atividade de boas-vindas') if r.pick else ('o lead sai do funil e as atividades em aberto são canceladas' if r.to in ('perdido', 'perda', 'ganho') else 'a reunião cria as atividades do closer e a confirmação de presença') }}.</p>
         {% else %}<p class="muted small">{{ icon('calendar', 13) }} A reunião cria a videoconferência na agenda do closer e a confirmação de presença na sua.</p>{% endif %}
+        {% if r.pick %}{% set pick_label, pick_people = picks[r.pick] %}
+        <label class="field"><span>{{ pick_label }} <span class="req">*</span></span><select name="{{ r.pick }}" required disabled><option value="">Escolha</option>{% for u in pick_people %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>
+        {% endif %}
       {% else %}
       <p class="overline">Próximo passo</p>
       {% if s.auto %}

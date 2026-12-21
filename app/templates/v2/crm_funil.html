@@ -1,17 +1,19 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person with context %}
 {% set sdr = funnel == 'sdr' %}
-{% block title %}{{ 'Funil de prospecção' if sdr else 'Funil de vendas' }}{% endblock %}
+{% set onb = funnel == 'onboarding' %}
+{% set board_title = 'Funil de prospecção' if sdr else ('Funil de onboarding' if onb else 'Funil de vendas') %}
+{% block title %}{{ board_title }}{% endblock %}
 {% block content %}
 <div class="v2-head">
-  <span class="overline">{{ icon('kanban', 14) }} CRM próprio</span>
-  <h1>{{ 'Funil de prospecção' if sdr else 'Funil de vendas' }}{% if not team %} – {{ me.display_name }}{% endif %}</h1>
-  <p class="muted">{% if sdr %}O funil do SDR: Lead novo › Tentativa de contato › Retorno de contato › Reagendar › Reunião agendada, que é o ganho do SDR. No-show volta o lead para Reagendar.{% else %}O funil do closer, da reunião agendada ao contrato. O lead entra aqui quando o SDR agenda a reunião e só avança depois que o closer registra que o potencial franqueado compareceu.{% endif %} Clique num lead para mover, agendar e ver o registro.</p>
+  <span class="overline">{{ icon('rocket' if onb else 'kanban', 14) }} {{ 'Onboarding' if onb else 'CRM próprio' }}</span>
+  <h1>{{ board_title }}{% if not team %} – {{ me.display_name }}{% endif %}</h1>
+  <p class="muted">{% if onb %}O funil do implantador: Início do onboarding › Em implantação › Ganho ou Perda. O lead entra aqui quando o closer marca o contrato como ganho e escolhe o implantador, com todos os dados, anotações e registros. No ganho, o implantador escolhe o consultor estratégico e o franqueado segue para o Ongoing.{% elif sdr %}O funil do SDR: Lead novo › Tentativa de contato › Retorno de contato › Reagendar › Reunião agendada, que é o ganho do SDR. No-show volta o lead para Reagendar.{% else %}O funil do closer, da reunião agendada ao contrato. O lead entra aqui quando o SDR agenda a reunião e só avança depois que o closer registra que o potencial franqueado compareceu.{% endif %} Clique num lead para mover, agendar e ver o registro.</p>
 </div>
 
 <form class="v2-toolbar v2-filters" method="get" role="search" data-live>
   <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
-  {% if team %}<select name="pessoa" aria-label="{{ 'SDR' if sdr else 'Closer' }}"><option value="">{{ 'Todos os SDRs' if sdr else 'Todos os closers' }}</option>{% for u in choices %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>{% endif %}
+  {% if team %}<select name="pessoa" aria-label="{{ 'SDR' if sdr else ('Implantador' if onb else 'Closer') }}"><option value="">{{ 'Todos os SDRs' if sdr else ('Todos os implantadores' if onb else 'Todos os closers') }}</option>{% for u in choices %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>{% endif %}
   <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
   {% if sdr and crm_can('crm') %}<a class="btn btn-sm btn-primary" href="{{ url_for('v2.crm_leads') }}">{{ icon('user-plus', 14) }}Novo lead</a>{% endif %}
 </form>
@@ -29,14 +31,19 @@
         <span class="v2-deal-meta">
           {% if sdr %}
             {% if l.closer_id and col.key == 'reuniao' %}<span>{{ icon('briefcase', 12) }}Closer: {{ person(people, l.closer_id) }}</span>{% elif team %}<span>{{ icon('user', 12) }}{{ person(people, l.sdr_id, 'sem SDR') }}</span>{% endif %}
+          {% elif onb %}
+            <span>{{ icon('briefcase', 12) }}Closer: {{ person(people, l.closer_id, '—') }}</span>
+            {% if team %}<span>{{ icon('rocket', 12) }}{{ person(people, l.impl_id, 'sem implantador') }}</span>{% endif %}
+            {% if col.key == 'ganho' and l.consultor_id %}<span>{{ icon('repeat', 12) }}Ongoing: {{ person(people, l.consultor_id) }}</span>{% endif %}
           {% else %}
             <span>{{ icon('user', 12) }}SDR: {{ person(people, l.sdr_id, '—') }}</span>
             {% if team %}<span>{{ icon('briefcase', 12) }}{{ person(people, l.closer_id) }}</span>{% endif %}
+            {% if col.key == 'ganho' and l.impl_id %}<span>{{ icon('rocket', 12) }}Onboarding: {{ person(people, l.impl_id) }}</span>{% endif %}
           {% endif %}
           {% if m %}<span class="{{ 'text-danger' if m.starts_at <= now }}">{{ icon('calendar', 12) }}{{ m.starts_at.strftime('%d/%m %H:%M') }}{{ ' · registrar' if m.starts_at <= now }}</span>
           {% elif col.key == 'novo' %}<span>{{ icon('play', 12) }}Aguardando iniciar o contato</span>
-          {% elif col.key in ('perdido', 'perda') %}<span>{{ icon('circle-x', 12) }}{{ (l.lost_reason if sdr else l.sales_lost_reason) or 'Perdido' }}</span>
-          {% elif col.key == 'ganho' %}<span>{{ icon('trophy', 12) }}Ganho</span>
+          {% elif col.key in ('perdido', 'perda') %}<span>{{ icon('circle-x', 12) }}{{ (l.lost_reason if sdr else (l.onb_lost_reason if onb else l.sales_lost_reason)) or 'Perdido' }}</span>
+          {% elif col.key == 'ganho' %}<span>{{ icon('trophy', 12) }}{{ 'Onboarding concluído' if onb else 'Ganho' }}</span>
           {% elif nexts.get(l.id) %}{% set a = nexts[l.id] %}{% set st = act_state(a, now) %}<span class="v2-next {{ 'is-late' if st == 'late' }}{{ ' is-today' if st == 'today' }}">{% if st == 'late' %}<span class="v2-next-dot" aria-hidden="true"></span>{% endif %}{{ icon(type_icons[a.type], 12) }}{{ act_line(a, now) }}</span>
           {% elif not (sdr and col.key == 'reuniao') %}<span class="v2-next is-none">{{ icon('alert-triangle', 12) }}Sem próximo passo</span>
           {% endif %}
@@ -45,7 +52,7 @@
       {% else %}
       <p class="v2-col-empty">Nenhum lead</p>
       {% endfor %}
-      {% if col.count > col.leads|length %}<p class="v2-col-more">+{{ (col.count - col.leads|length)|num }} lead(s) nesta etapa{% if crm_can('crm') %} · <a href="{{ url_for('v2.crm_leads', etapa=col.key) if sdr else url_for('v2.crm_leads') }}">ver todos</a>{% endif %}</p>{% endif %}
+      {% if col.count > col.leads|length %}<p class="v2-col-more">+{{ (col.count - col.leads|length)|num }} lead(s) nesta etapa{% if crm_can('crm') %} · <a href="{{ url_for('v2.crm_leads', funil='onboarding:' ~ col.key) if onb else (url_for('v2.crm_leads', etapa=col.key) if sdr else url_for('v2.crm_leads')) }}">ver todos</a>{% endif %}</p>{% endif %}
     </div>
   </section>
   {% endfor %}

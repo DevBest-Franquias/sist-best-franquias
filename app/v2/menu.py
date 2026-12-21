@@ -94,7 +94,10 @@ _PAGES = [
     Page("marketing.painel", "Painel", "megaphone", "v2.block_tab", _block("marketing"), "marketing", "marketing"),
     Page("marketing.copy", "Guia de copy e contratos", "file-text", "v2.block_tab", _block("marketing", "copy"),
          "marketing", "marketing", "Sistema próprio, em integração"),
-    Page("onboarding.painel", "Painel", "rocket", "v2.block_tab", _block("onboarding"), "onboarding", "onboarding"),
+    Page("onboarding.funil", "Funil de onboarding", "kanban", "v2.crm_onboarding", {}, "onboarding", "onboarding",
+         "Do contrato assinado ao franqueado implantado, com o implantador"),
+    Page("onboarding.painel", "Painel do Pipedrive", "rocket", "v2.block_tab", _block("onboarding"), "onboarding",
+         "onboarding", "Funil de onboarding do Pipedrive (espelho)"),
     Page("ongoing.painel", "Painel", "repeat", "v2.block_tab", _block("ongoing"), "ongoing", "ongoing"),
 ]
 PAGES = {p.key: p for p in _PAGES}
@@ -117,7 +120,7 @@ DEFAULT = [
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
      "pages": ["crm.atividades", "crm.painel", "crm.leads", "crm.bases", "crm.sdr", "crm.vendas", "crm.reunioes",
                "crm.metas", "crm.cadencias", "crm.mensagens", "cof"]},
-    {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "", "pages": ["onboarding.painel"]},
+    {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "", "pages": ["onboarding.funil", "onboarding.painel"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
     {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
      "pages": ["gestao.painel", "gestao.simulador", "gestao.metas"]},
@@ -262,6 +265,8 @@ def current_key() -> str | None:
         name = endpoint[len("v2.crm_"):]
         if name in ("painel", "sdr", "vendas", "reunioes", "atividades", "cadencias", "mensagens", "metas"):
             return f"crm.{name}"
+        if name in ("onboarding", "move_onb"):
+            return "onboarding.funil"
         if name.startswith(("cadencia", "horario")):
             return "crm.cadencias"
         if name.startswith(("mensage", "intensidade")):
@@ -271,7 +276,8 @@ def current_key() -> str | None:
         if name in ("leads", "lead_new"):
             return "crm.leads"
         # ficha do lead: o botão do menu de onde a pessoa costuma vir
-        for key, access in (("crm.leads", "crm"), ("crm.sdr", "funil_sdr"), ("crm.vendas", "funil_vendas")):
+        for key, access in (("crm.leads", "crm"), ("crm.sdr", "funil_sdr"), ("crm.vendas", "funil_vendas"),
+                            ("onboarding.funil", "onboarding")):
             if secoes.can(access):
                 return key
         return None

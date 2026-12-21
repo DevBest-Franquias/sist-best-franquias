@@ -104,6 +104,13 @@ class V2Lead(db.Model):
     lead_base_id = db.Column(db.Integer, index=True)
     # Campos da ficha que não têm coluna própria (qualificação do SDR, gravação da ligação…), em JSON. 2.0.0-alfa.15
     data = db.Column(db.Text)
+    # Onboarding (2.0.0-alfa.22): o closer escolhe o implantador no ganho do contrato; o implantador escolhe o
+    # consultor estratégico (Ongoing) quando conclui o onboarding
+    impl_id = db.Column(db.Integer, index=True)  # User.id do implantador
+    onb_stage = db.Column(db.String(20), index=True)  # vazio = fora do funil de onboarding
+    onb_stage_at = db.Column(db.DateTime)
+    onb_lost_reason = db.Column(db.String(80))
+    consultor_id = db.Column(db.Integer, index=True)  # User.id do consultor estratégico
 
     def field(self, key: str, default=None):
         return self.fields().get(key, default)

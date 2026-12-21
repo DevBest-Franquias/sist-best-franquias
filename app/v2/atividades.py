@@ -443,6 +443,18 @@ def start_contact(lead: V2Lead, user_id: int | None) -> V2Activity | None:
                   kind="t1", cadence_id=cadence.id if cadence else None, cadence_step=0, auto=True)
 
 
+def start_onboarding(lead: V2Lead, user_id: int | None) -> V2Activity | None:
+    """Contrato ganho → Início do onboarding: cria para o implantador a atividade de boas-vindas, no horário de
+    operação dele."""
+    from . import crm
+
+    if lead.impl_id is None:
+        return None
+    db.session.flush()
+    return create(lead, "ligacao_whatsapp", crm.ONB_WELCOME, now_br() + timedelta(minutes=15), lead.impl_id, user_id,
+                  kind="onb", auto=True)
+
+
 def _t2_step() -> dict:
     cadence = default_cadence()
     steps = cadence.steps if cadence else []
@@ -462,6 +474,12 @@ def on_stage(lead: V2Lead, funnel: str, from_stage: str | None, to_stage: str | 
             cancel_open(lead, "Encerrada: reunião desmarcada", kinds=("meeting", "confirm"))
         if to_stage == "perdido":
             cancel_open(lead, "Cancelada: lead perdido")
+    elif funnel == "onboarding":
+        if to_stage in ("ganho", "perda"):
+            cancel_open(lead, "Encerrada: onboarding concluído" if to_stage == "ganho" else
+                        "Cancelada: franqueado perdido no onboarding")
+        if from_stage is None and to_stage == "inicio":
+            start_onboarding(lead, user_id)
     else:
         if to_stage in ("ganho", "perda"):
             cancel_open(lead, "Encerrada: contrato assinado" if to_stage == "ganho" else "Cancelada: lead perdido")
@@ -532,6 +550,7 @@ class Result:
     auto: bool = False  # próximo passo criado pelo sistema (T2, envio de WhatsApp)
     hint: str = ""
     funnel: str = "sdr"
+    pick: str | None = None  # quem a pessoa escolhe ao concluir: "implantador" (ganho) ou "consultor" (onboarding)
 
 
 def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
@@ -606,7 +625,8 @@ def _sales_results(lead: V2Lead) -> list[Result]:
                    next={"type": "whatsapp", "days": 1, "title": "Enviar contrato para assinatura"}),
             Result("contrato", "Contrato enviado para assinatura", to="assinatura", funnel="vendas",
                    next={"type": "ligacao_whatsapp", "days": 2, "title": "Acompanhar assinatura do contrato"}),
-            Result("assinou", "Contrato assinado", to="ganho", funnel="vendas"),
+            Result("assinou", "Contrato assinado", to="ganho", funnel="vendas", pick="implantador",
+                   hint="O lead vai para o onboarding com o implantador escolhido"),
         ]
     allowed_from = {"realizada": ("reuniao",), "cfe": ("cof",), "alinhado": ("apto_cfe",),
                     "contrato": ("apto_cfe", "alinhamentos"), "assinou": ("assinatura",)}
@@ -618,9 +638,27 @@ def _sales_results(lead: V2Lead) -> list[Result]:
     return items
 
 
+def _onb_results(lead: V2Lead) -> list[Result]:
+    """Resultados das atividades do implantador (regras do protótipo, 5.1)."""
+    follow = {"type": "ligacao_whatsapp", "days": 2, "title": "Follow-up do onboarding"}
+    items = [Result("feita", "Atividade feita", funnel="onboarding", next=follow)]
+    if lead.onb_stage == "inicio":
+        items.append(Result("iniciada", "Implantação iniciada", to="implantacao", funnel="onboarding",
+                            next={"type": "ligacao_whatsapp", "days": 2, "title": "Acompanhar a implantação"}))
+    items.append(Result("concluido", "Onboarding concluído", to="ganho", funnel="onboarding", pick="consultor",
+                        hint="O franqueado vai para o Ongoing com o consultor estratégico escolhido"))
+    items.append(Result("desistiu", "Franqueado desistiu", to="perda", loss="Franqueado desistiu",
+                        funnel="onboarding"))
+    return items
+
+
 def funnel_of(activity: V2Activity, lead: V2Lead) -> str:
+    from . import crm
+
     if activity.kind in ("confirm", "wa_wait", "wa_send", "t1", "t2"):
         return "sdr"
+    if lead.onb_stage in crm.ONB_OPEN:
+        return "onboarding"
     if lead.sales_stage and lead.sales_stage not in ("ganho", "perda") and activity.owner_id == lead.closer_id:
         return "vendas"
     if lead.sales_stage and lead.sdr_stage == "reuniao" and activity.owner_id != lead.sdr_id:
@@ -631,7 +669,10 @@ def funnel_of(activity: V2Activity, lead: V2Lead) -> str:
 def results_for(activity: V2Activity, lead: V2Lead) -> list[Result]:
     if activity.kind == "meeting":
         return []
-    if funnel_of(activity, lead) == "vendas":
+    funnel = funnel_of(activity, lead)
+    if funnel == "onboarding":
+        return _onb_results(lead)
+    if funnel == "vendas":
         return _sales_results(lead)
     return _sdr_results(activity, lead)
 
@@ -639,8 +680,17 @@ def results_for(activity: V2Activity, lead: V2Lead) -> list[Result]:
 def stage_name(result: Result) -> str:
     from . import crm
 
-    labels = crm.SDR_LABEL if result.funnel == "sdr" else crm.SALES_LABEL
-    return labels.get(result.to, result.to or "")
+    return crm.FUNNEL_LABELS[result.funnel].get(result.to, result.to or "")
+
+
+def _owner_for(result: Result, activity: V2Activity, lead: V2Lead) -> int | None:
+    if result.funnel == "onboarding":
+        return lead.impl_id or activity.owner_id
+    return lead.closer_id if result.funnel == "vendas" else (lead.sdr_id or activity.owner_id)
+
+
+def _stage_of(lead: V2Lead, funnel: str) -> str | None:
+    return {"sdr": lead.sdr_stage, "vendas": lead.sales_stage, "onboarding": lead.onb_stage}[funnel]
 
 
 def next_due(spec: dict, owner_id: int | None, now: datetime | None = None) -> datetime:
@@ -660,7 +710,7 @@ def suggestion(result: Result, activity: V2Activity, lead: V2Lead) -> dict | Non
     """Próximo passo sugerido pelo resultado (o formulário mostra e a pessoa pode mudar, menos no automático)."""
     if result.no_next or (result.to in ("perdido", "perda", "ganho")):
         return None
-    owner = lead.closer_id if result.funnel == "vendas" else (lead.sdr_id or activity.owner_id)
+    owner = _owner_for(result, activity, lead)
     if result.id == "nao_con":
         due = slot_next(owner)
         if lead.sdr_stage == "tentativa" and activity.kind == "t1":
@@ -697,7 +747,7 @@ def can_complete(activity: V2Activity, lead: V2Lead) -> bool:
     from . import crm
 
     return crm.is_team() or activity.owner_id == current_user.id or \
-        (activity.owner_id is None and (crm.can_work_sdr(lead) or crm.can_work_sales(lead)))
+        (activity.owner_id is None and (crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead)))
 
 
 def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
@@ -726,22 +776,26 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
                           "Defina o próximo passo: o lead não pode ficar sem atividade.")
         if sug.get("need") and due <= now_br():
             raise Refused("O retorno de contato precisa ser em uma data e hora futuras.")
-        owner = lead.closer_id if result.funnel == "vendas" else (lead.sdr_id or activity.owner_id)
+        owner = _owner_for(result, activity, lead)
         error = op_error(due, owner) if form.get("prox_quando") else ""
         if error:
             raise Refused(error)
         next_spec = {"type": type_, "title": title, "due": due, "owner": owner, "template": sug.get("template")}
     now = now_br()
     t2_count_msg = ""
-    stage_before = lead.sdr_stage if result.funnel == "sdr" else lead.sales_stage
+    stage_before = _stage_of(lead, result.funnel)
     # 1) mover de etapa (pode recusar: nada muda)
     if result.meet:
         crm.schedule(lead, form, user_id, keep_activity=activity.id, commit=False)
     elif result.to and result.to != stage_before:
         if result.funnel == "sdr":
             crm.move_sdr(lead, result.to, user_id, result.loss or "", note, commit=False, auto=result.id == "nao_con")
+        elif result.funnel == "onboarding":
+            crm.move_onb(lead, result.to, user_id, result.loss or "", note, commit=False,
+                         consultor=form.get("consultor"))
         else:
-            crm.move_sales(lead, result.to, user_id, result.loss or "", note, commit=False)
+            crm.move_sales(lead, result.to, user_id, result.loss or "", note, commit=False,
+                           implantador=form.get("implantador"))
     # 2) concluir (a mudança de etapa cancela as atividades abertas; esta foi concluída, não cancelada)
     activity.done, activity.done_at, activity.done_by, activity.cancelled = True, now, user_id, False
     activity.result, activity.note = result.id, note or None
@@ -762,7 +816,10 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
         save_config(data, user_id, commit=False)
     # 4) próximo passo
     created = None
-    lead_open = lead.sdr_stage != "perdido" and lead.sales_stage not in ("ganho", "perda")
+    if result.funnel == "onboarding":
+        lead_open = lead.onb_stage in crm.ONB_OPEN
+    else:
+        lead_open = lead.sdr_stage != "perdido" and lead.sales_stage not in ("ganho", "perda")
     if sug is not None and sug.get("auto") and lead_open:
         owner = lead.sdr_id or activity.owner_id
         created = create(lead, sug["type"], sug["title"], sug["due"], owner, user_id, kind=sug.get("kind"),
@@ -774,10 +831,12 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     lead.updated_at = now
     db.session.commit()
     message = "Atividade concluída"
-    stage_now = lead.sdr_stage if result.funnel == "sdr" else lead.sales_stage
+    stage_now = _stage_of(lead, result.funnel)
     if stage_now != stage_before:
-        labels = crm.SDR_LABEL if result.funnel == "sdr" else crm.SALES_LABEL
+        labels = crm.FUNNEL_LABELS[result.funnel]
         message += f" · lead movido para {labels.get(stage_now, stage_now)}"
+        if result.funnel == "vendas" and lead.onb_stage == "inicio":
+            message += " · onboarding iniciado com o implantador"
     if created is not None and sug and sug.get("auto"):
         message += f" · {created.title} criada para {when_label(created.due_at)}"
     return message + t2_count_msg + "."
@@ -1005,9 +1064,21 @@ def is_new(lead: V2Lead) -> bool:
 
 
 def is_open_lead(lead: V2Lead) -> bool:
+    if lead.onb_stage:
+        return lead.onb_stage in ("inicio", "implantacao")
     if lead.sales_stage:
         return lead.sales_stage not in ("ganho", "perda")
     return lead.sdr_stage != "perdido"
+
+
+def open_filter():
+    """Leads em aberto fora de Lead novo: em contato na prospecção, no funil de vendas ou no onboarding."""
+    from sqlalchemy import or_
+
+    return or_(V2Lead.sales_stage.is_(None) & ~V2Lead.sdr_stage.in_(("novo", "perdido")),
+               V2Lead.onb_stage.is_(None) & V2Lead.sales_stage.isnot(None)
+               & ~V2Lead.sales_stage.in_(("ganho", "perda")),
+               V2Lead.onb_stage.in_(("inicio", "implantacao")))
 
 
 def stale_leads(owner_id: int | None = None, limit: int = 50) -> list[V2Lead]:
@@ -1019,13 +1090,14 @@ def stale_leads(owner_id: int | None = None, limit: int = 50) -> list[V2Lead]:
     has_open = exists().where((V2Activity.lead_id == V2Lead.id) & V2Activity.done.is_(False)
                               & V2Activity.cancelled.is_(False))
     query = crm.visible().filter(~has_open, V2Lead.sdr_id.isnot(None))
-    query = query.filter(or_(V2Lead.sales_stage.is_(None) & ~V2Lead.sdr_stage.in_(("novo", "perdido")),
-                             V2Lead.sales_stage.isnot(None) & ~V2Lead.sales_stage.in_(("ganho", "perda"))))
+    query = query.filter(open_filter())
     if not crm.is_team():
         owner_id = current_user.id
     if owner_id:
         query = query.filter(or_(V2Lead.sales_stage.is_(None) & (V2Lead.sdr_id == owner_id),
-                                 V2Lead.sales_stage.isnot(None) & (V2Lead.closer_id == owner_id)))
+                                 V2Lead.onb_stage.is_(None) & V2Lead.sales_stage.isnot(None)
+                                 & (V2Lead.closer_id == owner_id),
+                                 V2Lead.onb_stage.isnot(None) & (V2Lead.impl_id == owner_id)))
     return query.order_by(V2Lead.updated_at).limit(limit).all()
 
 

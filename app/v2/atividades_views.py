@@ -166,6 +166,8 @@ def crm_atividade_concluir(activity_id):
     return render_template("v2/atividade_concluir.html", activity=activity, lead=lead, results=results,
                            suggestions=suggestions, stage_name=at.stage_name, back=back, meeting=meeting,
                            closers=crm.closer_choices(), modes=crm.MODES, now=crm.now_br(),
+                           picks={"implantador": ("Implantador do onboarding", crm.implantador_choices()),
+                                  "consultor": ("Consultor estratégico (Ongoing)", crm.consultor_choices())},
                            can_record=crm.can_record(meeting) if meeting else False,
                            qual_missing=crm.qual_missing(lead), qual_total=len(crm.QUAL_REQUIRED),
                            meeting_status=crm.MEETING_STATUS, **_common())
@@ -181,7 +183,7 @@ def crm_atividade_nova():
         if lead is None:
             flash("Escolha o lead.", "error")
             return redirect(back)
-        if not (crm.can_work_sdr(lead) or crm.can_work_sales(lead)):
+        if not (crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead)):
             abort(403)
         try:
             activity = at.schedule_from_form(lead, request.form, current_user.id)
@@ -191,10 +193,7 @@ def crm_atividade_nova():
             flash(f"{at.TYPES[activity.type]} agendada para {at.when_label(activity.due_at)}.", "success")
         return redirect(back)
     day = request.args.get("dia", "")
-    leads = [] if lead else crm.visible().filter(
-        (V2Lead.sales_stage.is_(None) & ~V2Lead.sdr_stage.in_(("novo", "perdido")))
-        | (V2Lead.sales_stage.isnot(None) & ~V2Lead.sales_stage.in_(("ganho", "perda")))
-    ).order_by(V2Lead.name).limit(500).all()
+    leads = [] if lead else crm.visible().filter(at.open_filter()).order_by(V2Lead.name).limit(500).all()
     default_when = ""
     if day:
         default_when = f"{day}T10:00"
@@ -236,7 +235,7 @@ def crm_whatsapp(lead_id):
         activity = db.session.get(V2Activity, request.values.get("atividade", type=int))
         if activity is None or activity.lead_id != lead.id:
             abort(404)
-    if not (crm.can_work_sdr(lead) or crm.can_work_sales(lead)):
+    if not (crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead)):
         abort(403)
     if activity is None or activity.kind != "wa_send":
         send = next((a for a in at.open_of(lead) if a.kind == "wa_send"), None)

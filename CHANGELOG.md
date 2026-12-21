@@ -9,6 +9,27 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.22] — 21/12/2026 · Onboarding no CRM
+
+Regras do protótipo do BestPipe (5.1). Feito na branch `onboarding`.
+
+- **Ganho com o implantador**: ao marcar Ganho no funil de vendas (botão Ganho da ficha ou o resultado "Contrato
+  assinado" da atividade), o closer escolhe o implantador. O lead vai para **Início do onboarding** com todos os
+  dados, anotações e registros, e o implantador recebe a atividade "Boas-vindas ao franqueado: iniciar o
+  onboarding", no horário de operação dele. O closer continua vendo o lead, só para leitura, na coluna Ganho; o
+  funil de vendas não muda mais depois disso.
+- **Funil de onboarding** (Onboarding → Funil de onboarding): Início do onboarding › Em implantação › Ganho | Perda,
+  com filtro por implantador para o líder e o admin. O painel antigo, espelho do Pipedrive, segue ao lado.
+- **Resultados das atividades do implantador**: Atividade feita (fica na etapa, follow-up em 2 dias), Implantação
+  iniciada (vai para Em implantação), Onboarding concluído (Ganho: escolhe o consultor estratégico, que segue com o
+  franqueado no Ongoing) e Franqueado desistiu (Perda). Perda pede o motivo.
+- **Ficha do lead**: mostra todos os responsáveis (SDR, closer, implantador, consultor). Líder e admin trocam
+  qualquer um deles, e as atividades em aberto passam para o novo; também alternam entre os funis por onde o lead
+  passou (prospecção, vendas, onboarding). O registro ganha as fases "Cliente · onboarding" e "Cliente · ongoing".
+- **Cargo Implantador**: vê o funil de onboarding, as próprias atividades e só os leads dele.
+- Leads: filtro pelo onboarding (funil inteiro ou etapa); o responsável de quem está no onboarding é o implantador.
+- Colunas novas em `v2_lead`: `impl_id`, `onb_stage`, `onb_stage_at`, `onb_lost_reason` e `consultor_id`.
+
 ## [2.0.0-alfa.21] — 21/12/2026 · Áreas numa lista no topo
 
 - **Lista de áreas no topo**, à direita: Marketing, Comercial, Onboarding, Ongoing e Gestão à Vista, uma por vez.

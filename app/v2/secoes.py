@@ -74,7 +74,8 @@ PROFILES = {
                "cadências e as mensagens; e as próprias metas e ligações do Pipedrive (sistema atual).",
                ["atividades", "funil_vendas", "reunioes", "crm_metas", "cadencias", "mensagens", "metas",
                 "ligacoes"]),
-    "implantador": ("Implantador", "O onboarding dos franqueados depois do contrato assinado.", ["onboarding", "alertas"]),
+    "implantador": ("Implantador", "O onboarding dos franqueados depois do contrato assinado: o funil de onboarding "
+                    "e as próprias atividades.", ["onboarding", "atividades", "alertas"]),
     "consultor": ("Consultor estratégico", "O acompanhamento dos franqueados no Ongoing.", ["ongoing", "alertas"]),
     "usuario": ("Usuário", "As telas de trabalho do comercial (fila, bases, ligações, metas, funil e envios) "
                 "e os alertas.", ["fila", "bases", "ligacoes", "metas", "pipeline", "envios", "alertas"]),
@@ -89,7 +90,7 @@ ENVIOS_ENDPOINTS = {"activity_uploads", "upload_activity", "activity_upload_dele
 CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_direct_leads": "crm_bases", "crm_sdr": "funil_sdr",
                  "crm_vendas": "funil_vendas", "crm_reunioes": "reunioes", "crm_atividades": "atividades",
                  "crm_metas": "crm_metas", "crm_metas_salvar": "crm_metas", "crm_cadencias": "cadencias",
-                 "crm_mensagens": "mensagens"}
+                 "crm_mensagens": "mensagens", "crm_onboarding": "onboarding"}
 # Endpoints que qualquer pessoa logada usa, de qualquer seção (sino de notificações)
 OPEN_ENDPOINTS = {"v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy"}
 

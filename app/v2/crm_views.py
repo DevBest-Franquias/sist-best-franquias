@@ -36,7 +36,8 @@ def _owner_arg() -> int | None:
 
 
 def _common() -> dict:
-    return {"sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL, "meeting_status": crm.MEETING_STATUS,
+    return {"sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL, "onb_label": crm.ONB_LABEL,
+            "meeting_status": crm.MEETING_STATUS,
             "modes": crm.MODES, "categories": crm.CATEGORIES, "people": crm.people(), "team": crm.is_team(),
             "now": crm.now_br(), "crm_can": crm.secoes.can, "type_icons": atividades.TYPE_ICONS,
             "types": atividades.TYPES, "act_state": atividades.state, "act_line": atividades.line,
@@ -139,6 +140,8 @@ class _Done:
 
 SDR_BAR = ["novo", "tentativa", "retorno", "reuniao", "reagendar"]
 SALES_BAR = ["reuniao", "cof", "apto_cfe", "alinhamentos", "assinatura"]
+ONB_BAR = ["inicio", "implantacao"]
+BARS = {"sdr": SDR_BAR, "vendas": SALES_BAR, "onboarding": ONB_BAR}
 NEG_RESULTS = ("nao_con", "wa_nao", "meet_noshow_lead", "meet_noshow_closer")
 
 
@@ -147,11 +150,16 @@ def crm_lead(lead_id):
     lead = _lead(lead_id)
     atividades.safe_expire()
     meetings = V2Meeting.query.filter_by(lead_id=lead.id).order_by(V2Meeting.id).all()
-    show = {"sdr": crm.can_work_sdr(lead), "sales": crm.can_work_sales(lead)}
+    show = {"sdr": crm.can_work_sdr(lead), "sales": crm.can_work_sales(lead), "onb": crm.can_work_onb(lead)}
     team = crm.is_team()
     funnel = "vendas" if lead.sales_stage and (show["sales"] or team) else "sdr"
-    if team and lead.sales_stage and request.args.get("funil") == "sdr":
-        funnel = "sdr"
+    if lead.onb_stage and (show["onb"] or team or not show["sales"]):
+        funnel = "onboarding"
+    # líder e admin trocam entre os funis por onde o lead passou; o closer vê o lead (leitura) no Ganho
+    wanted = request.args.get("funil")
+    passed = {"sdr": True, "vendas": bool(lead.sales_stage), "onboarding": bool(lead.onb_stage)}
+    if wanted in passed and passed[wanted] and (team or (wanted == "vendas" and show["sales"])):
+        funnel = wanted
     events = crm.events(lead)
     done = atividades.closed_of(lead)
     items = sorted(events + [_Done(a, a.done_at or a.due_at) for a in done], key=lambda e: e.at, reverse=True)
@@ -164,11 +172,13 @@ def crm_lead(lead_id):
               "note": sum(1 for i in items if i.kind == "nota"),
               "sys": sum(1 for i in items if i.kind not in ("atividade", "nota") + acts_kinds)}
     totals = crm.stage_totals(lead, funnel)
-    bar_keys = SDR_BAR if funnel == "sdr" else SALES_BAR
-    current = lead.sdr_stage if funnel == "sdr" else lead.sales_stage
-    targets = dict(crm.sdr_targets(lead) if funnel == "sdr" else crm.sales_targets(lead))
-    can_move = show["sdr"] if funnel == "sdr" else show["sales"]
-    labels = crm.SDR_LABEL if funnel == "sdr" else crm.SALES_LABEL
+    bar_keys = BARS[funnel]
+    current = {"sdr": lead.sdr_stage, "vendas": lead.sales_stage, "onboarding": lead.onb_stage}[funnel]
+    targets = dict({"sdr": crm.sdr_targets, "vendas": crm.sales_targets, "onboarding": crm.onb_targets}[funnel](lead))
+    can_move = show[{"sdr": "sdr", "vendas": "sales", "onboarding": "onb"}[funnel]]
+    if funnel == "vendas" and lead.onb_stage:
+        can_move = False  # depois do ganho o funil de vendas fica só para leitura
+    labels = crm.FUNNEL_LABELS[funnel]
     index = bar_keys.index(current) if current in bar_keys else len(bar_keys)
     bar = [{"key": k, "label": labels[k], "time": atividades.duration(totals[k]).split(" ")[0] if k in totals else "",
             "full": atividades.duration(totals[k]) if k in totals else "", "current": k == current,
@@ -180,8 +190,10 @@ def crm_lead(lead_id):
     data = lead.fields()
     cliente_req = [lead.name, lead.phone, lead.email, lead.category, lead.origin]
     origins = list(dict.fromkeys(crm.ORIGINS + ([lead.origin] if lead.origin else [])))
-    times = {"sdr": crm.stage_times(lead, "sdr"), "vendas": crm.stage_times(lead, "vendas")} if team else None
+    times = {f: crm.stage_times(lead, f) for f in ("sdr", "vendas", "onboarding")} if team else None
     open_lead = atividades.is_open_lead(lead)
+    if funnel != "onboarding" and lead.onb_stage:
+        open_lead = False  # a visão de um funil anterior fica só para leitura
     phase = None
     if funnel == "sdr" and lead.sdr_stage == "tentativa":
         kinds = {a.kind for a in pending}
@@ -189,7 +201,10 @@ def crm_lead(lead_id):
     cadence = atividades.default_cadence()
     return render_template("v2/crm_lead.html", lead=lead, items=items, journey=crm.journey(items),
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,
-                           sdr_targets=crm.sdr_targets(lead), sales_targets=crm.sales_targets(lead),
+                           sdr_targets=crm.sdr_targets(lead),
+                           sales_targets=[] if lead.onb_stage else crm.sales_targets(lead),
+                           onb_targets=crm.onb_targets(lead), onb_lost=crm.ONB_LOST,
+                           implantadores=crm.implantador_choices(), consultores=crm.consultor_choices(),
                            sdr_lost=crm.SDR_LOST, sales_lost=crm.SALES_LOST, closers=crm.closer_choices(),
                            sdrs=crm.sdr_choices(), show=show, times=times, can_record=crm.can_record,
                            results=crm.RESULTS, pending=pending, files=files, counts=counts, data=data,
@@ -197,7 +212,9 @@ def crm_lead(lead_id):
                            qual_total=len(crm.QUAL_REQUIRED), cliente_count=sum(1 for v in cliente_req if v),
                            origins=origins, open_lead=open_lead, phase=phase, cadence=cadence,
                            cadences=atividades.cadences(), templates=atividades.templates(),
-                           can_act=show["sdr"] or show["sales"], neg_results=NEG_RESULTS,
+                           can_act=(show["sdr"] or show["sales"] or show["onb"]) and (team or show["onb"]
+                                                                                       or not lead.onb_stage),
+                           neg_results=NEG_RESULTS,
                            users=crm.team_choices(), can_complete=atividades.can_complete,
                            wa_locked=atividades.wa_locked, lock_tip=atividades.lock_tip,
                            duration=atividades.duration, **_common())
@@ -226,8 +243,9 @@ def crm_qualificacao(lead_id):
 
 def _act(lead_id: int, who: str):
     lead = _lead(lead_id)
-    allowed = crm.can_work_sdr(lead) if who == "sdr" else crm.can_work_sales(lead) if who == "sales" else (
-        crm.can_work_sdr(lead) or crm.can_work_sales(lead))
+    allowed = crm.can_work_sdr(lead) if who == "sdr" else crm.can_work_sales(lead) if who == "sales" else \
+        crm.can_work_onb(lead) if who == "onb" else (
+            crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead))
     if not allowed:
         abort(403)
     return lead
@@ -280,11 +298,32 @@ def crm_move_sales(lead_id):
     lead = _act(lead_id, "sales")
     try:
         crm.move_sales(lead, request.form.get("etapa", ""), current_user.id, request.form.get("motivo", ""),
-                       request.form.get("obs", ""))
+                       request.form.get("obs", ""), implantador=request.form.get("implantador"))
     except crm.Refused as refused:
+        db.session.rollback()
         flash(str(refused), "error")
     else:
-        flash(f"{lead.name} agora está em {crm.SALES_LABEL[lead.sales_stage]} no funil de vendas.", "success")
+        message = f"{lead.name} agora está em {crm.SALES_LABEL[lead.sales_stage]} no funil de vendas."
+        if lead.sales_stage == "ganho" and lead.impl_id:
+            message += f" O onboarding começou com {crm.people()[lead.impl_id].display_name}."
+        flash(message, "success")
+    return _back(lead)
+
+
+@bp.route("/crm/leads/<int:lead_id>/onboarding", methods=["POST"])
+def crm_move_onb(lead_id):
+    lead = _act(lead_id, "onb")
+    try:
+        crm.move_onb(lead, request.form.get("etapa", ""), current_user.id, request.form.get("motivo", ""),
+                     request.form.get("obs", ""), consultor=request.form.get("consultor"))
+    except crm.Refused as refused:
+        db.session.rollback()
+        flash(str(refused), "error")
+    else:
+        message = f"{lead.name} agora está em {crm.ONB_LABEL[lead.onb_stage]} no onboarding."
+        if lead.onb_stage == "ganho" and lead.consultor_id:
+            message += f" Segue para o Ongoing com {crm.people()[lead.consultor_id].display_name}."
+        flash(message, "success")
     return _back(lead)
 
 
@@ -294,7 +333,7 @@ def crm_edit(lead_id):
     try:
         changes = crm.update_data(lead, request.form, current_user.id)
         if crm.is_team():
-            for role in ("sdr", "closer"):
+            for role in crm.OWNER_ROLES:
                 if role in request.form and crm.set_owner(lead, role, request.form.get(role), current_user.id):
                     changes.append(role)
     except crm.Refused as refused:
@@ -354,7 +393,7 @@ def _board(funnel: str, template: str):
     search = request.args.get("busca", "")
     columns = crm.board(funnel, owner, search)
     ids = [lead.id for col in columns for lead in col.leads]
-    choices = crm.sdr_choices() if funnel == "sdr" else crm.closer_choices()
+    choices = {"sdr": crm.sdr_choices, "vendas": crm.closer_choices, "onboarding": crm.implantador_choices}[funnel]()
     atividades.safe_expire()
     return render_template(template, columns=columns, owner=owner, search=search, choices=choices,
                            open_meetings=crm.meetings_by_lead(ids), nexts=atividades.next_by_lead(ids), max_cards=crm.MAX_CARDS, funnel=funnel,
@@ -369,6 +408,11 @@ def crm_sdr():
 @bp.route("/crm/funil-vendas")
 def crm_vendas():
     return _board("vendas", "v2/crm_funil.html")
+
+
+@bp.route("/onboarding/funil")
+def crm_onboarding():
+    return _board("onboarding", "v2/crm_funil.html")
 
 
 @bp.route("/crm/reunioes")
