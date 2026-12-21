@@ -899,6 +899,13 @@ def test_account_menu_and_profile_photo(app, client, user_client):
         photo = db.session.get(V2UserPhoto, admin.id)
         assert photo.mime == "image/jpeg" and photo.size == len(jpeg)
         admin_id = admin.id
+    # 2.0.0-alfa.30: a foto também aparece nas listas de pessoas (Usuários da 2.0 e do sistema atual); sem foto, a inicial
+    users = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
+    mine = users.split(f'id="u{admin_id}"')[1].split("</li>")[0]
+    assert f'v2-avatar has-photo" aria-hidden="true"><img src="/v2/fotos/{admin_id}?v=' in mine
+    assert '<span class="v2-avatar" aria-hidden="true">C</span>' in users  # o comum, sem foto
+    old = client.get("/usuarios").get_data(as_text=True)
+    assert f'avatar has-photo" aria-hidden="true"><img src="/v2/fotos/{admin_id}?v=' in old
     page = client.get("/v2/crm/atividades").get_data(as_text=True)
     me = page.split("data-me-menu")[1].split("</details>")[0]
     src = me.split('<img src="')[1].split('"')[0]

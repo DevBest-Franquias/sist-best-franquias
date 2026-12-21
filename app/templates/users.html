@@ -57,7 +57,7 @@
       {% set is_me = u.id == current_user.id %}
       <tr class="{{ 'is-inactive' if not u.active }}">
         <td class="strong">
-          <span class="user-cell"><span class="avatar" aria-hidden="true">{{ u.display_name[:1]|upper }}</span>
+          <span class="user-cell">{{ avatar(u, 'avatar') }}
             <span class="user-name-block">
               <span class="user-name">{{ (u.name or 'Ainda sem nome') if u.email else u.display_name }}{% if is_me %} <span class="muted">(você)</span>{% endif %}
                 {% if not u.email %}<span class="badge badge-warning">Sem e-mail</span>{% endif %}</span>

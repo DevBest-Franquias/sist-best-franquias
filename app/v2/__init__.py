@@ -106,7 +106,7 @@ def v2_context():
 @bp.app_context_processor
 def photo_context():
     # foto de perfil em qualquer tela (Minha conta é a mesma no sistema atual e na nova versão)
-    return {"photo_url": fotos.url}
+    return {"photo_url": fotos.url, "avatar": fotos.avatar}
 
 
 @bp.route("/")

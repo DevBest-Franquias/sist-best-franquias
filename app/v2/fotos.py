@@ -11,6 +11,7 @@ import binascii
 import re
 
 from flask import g, url_for
+from markupsafe import Markup, escape
 
 from ..models import db, utcnow
 from .models import V2UserPhoto
@@ -85,3 +86,13 @@ def url(user) -> str | None:
     """Endereço da foto da pessoa, ou None quando ela ainda não subiu uma."""
     version = _versions().get(getattr(user, "id", None))
     return url_for("v2.user_photo", user_id=user.id, v=version) if version else None
+
+
+def avatar(user, cls: str = "v2-avatar") -> Markup:
+    """Bolinha da pessoa (2.0.0-alfa.30): a foto, quando ela subiu uma; sem foto, a inicial do nome. Serve as telas da
+    nova versão (v2-avatar) e as do sistema atual (avatar)."""
+    photo = url(user) if user is not None else None
+    if photo:
+        return Markup('<span class="{} has-photo" aria-hidden="true"><img src="{}" alt=""></span>').format(cls, photo)
+    initial = ((getattr(user, "display_name", "") or "?")[:1]).upper()
+    return Markup('<span class="{}" aria-hidden="true">{}</span>').format(cls, escape(initial))

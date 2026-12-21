@@ -28,7 +28,7 @@
     {% for u in users %}
     {% set fn = function_of(u) %}
     <li class="v2-users-row {{ 'is-inactive' if not u.active }}" id="u{{ u.id }}">
-      <span class="v2-avatar" aria-hidden="true">{{ (u.display_name or '?')[:1]|upper }}</span>
+      {{ avatar(u) }}
       <div class="v2-users-who">
         <strong>{{ u.display_name }}{% if u.id == current_user.id %} <span class="muted">(você)</span>{% endif %}</strong>
         <small>{{ u.email or 'sem e-mail' }}</small>
