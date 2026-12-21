@@ -1,0 +1,44 @@
+{% extends "v2/layout.html" %}
+{% block title %}Modelos de COF{% endblock %}
+{% block content %}
+<a class="v2-back-link muted" href="{{ url_for('v2.cof_envios') }}">{{ icon('arrow-left', 14) }} COFs enviadas</a>
+<div class="v2-head">
+  <span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
+  <h1>Modelos de COF</h1>
+  <p class="muted">O PDF de cada modelo, com os campos de formulário que o sistema preenche: <code>candidato_cof</code> (obrigatório), <code>cpf_cof</code>, <code>email_cof</code>, <code>data_cof</code> e <code>id_cof</code>. Uma versão nova passa a valer para as próximas COFs; as anteriores ficam guardadas, com as COFs que saíram delas.</p>
+</div>
+
+{% if not ligado %}
+<div class="bp-hint">{{ icon('info', 16) }}<span><b>Só consulta por enquanto.</b> Até a virada, a troca de modelo continua no envio-cof (e chega aqui com Trazer os dados).</span></div>
+{% elif not current_user.is_master %}
+<div class="bp-hint">{{ icon('info', 16) }}<span>Só o admin master sobe uma versão nova.</span></div>
+{% endif %}
+
+<div class="v2-cof-grid v2-cof-models-grid">
+  {% for tipo, lista in versoes.items() %}
+  <section class="card">
+    <div class="card-head"><h3>{{ icon('file-text', 18) }} {{ t.MODELO.get(tipo, tipo) }}</h3>
+      {% if lista and lista[0].atual %}<span class="badge badge-success">Versão {{ lista[0].versao }} em uso</span>{% else %}<span class="badge badge-warning">Sem modelo</span>{% endif %}</div>
+    {% if ligado and current_user.is_master %}
+    <form class="v2-cof-upload" data-tipo="{{ tipo }}" data-upload="{{ url_for('v2.cof_modelo_upload') }}" data-concluir="{{ url_for('v2.cof_modelo_concluir') }}">
+      <label class="field">Nova versão (PDF, até 25 MB)<input type="file" accept="application/pdf,.pdf" required></label>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('upload', 14) }}Subir nova versão</button>
+      <p class="muted small" role="status" aria-live="polite"></p>
+    </form>
+    {% endif %}
+    {% if lista %}
+    <ul class="v2-cof-docs">
+      {% for m in lista %}
+      <li><span><b>Versão {{ m.versao }}</b>{% if m.atual %} <span class="badge badge-success">em uso</span>{% endif %}<br>
+        <small class="muted">{{ m.nome_arquivo or 'sem nome' }}{% if m.tamanho_bytes %} · {{ (m.tamanho_bytes / 1024 / 1024)|round(1) }} MB{% endif %} · {{ t.br(m.criado_em) }}{% if m.enviado_por %} · {{ t.nome_pessoa(people, m.enviado_por) }}{% endif %}</small></span>
+        {% if r2 %}<a href="{{ url_for('v2.cof_modelo_pdf', modelo_id=m.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }} PDF</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">Nenhuma versão cadastrada.</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% if ligado and current_user.is_master %}
+{% include "v2/_cof_upload.html" %}
+{% endif %}
+{% endblock %}

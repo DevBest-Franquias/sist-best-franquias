@@ -145,13 +145,14 @@
         </div>
       </details>
 
-      {% if cofs %}
-      <details class="bp-sec" open id="cof">
-        <summary><span class="num">{{ icon('clipboard-check', 13) }}</span><span>COF</span><span class="bp-bd {{ 'green' if cofs[0].confirmado_em }}">{{ 'Confirmada' if cofs[0].confirmado_em else 'Pendente' }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+      {% if cofs or cof_pode %}
+      <details class="bp-sec" {{ 'open' if cofs }} id="cof">
+        <summary><span class="num">{{ icon('clipboard-check', 13) }}</span><span>COF</span>{% if cofs %}<span class="bp-bd {{ 'green' if cofs[0].confirmado_em }}">{{ 'Confirmada' if cofs[0].confirmado_em else 'Pendente' }}</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
         <div class="bp-sb v2-cof-lead">
           {% for c in cofs %}{% set libera = cof.liberado(c.confirmado_em) %}
           <a href="{{ url_for('v2.cof_envio', envio_id=c.id) }}"><b>{{ c.id_cof or 'COF' }}</b><small class="muted">enviada {{ cof.br(c.enviado_em, '%d/%m/%Y') }} · {% if c.confirmado_em %}confirmada {{ cof.br(c.confirmado_em, '%d/%m') }} · assina a partir de {{ cof.br(libera, '%d/%m') }}{% else %}recebimento pendente{% endif %}{% if c.qualificacao_preenchida_em %} · formulário preenchido{% endif %}</small></a>
           {% endfor %}
+          {% if cof_pode %}<p><a class="btn btn-sm" href="{{ url_for('v2.cof_nova', lead=lead.id) }}">{{ icon('plus', 14) }}{{ 'Nova COF' if cof_ligado else 'Prévia de COF' }}</a></p>{% endif %}
         </div>
       </details>
       {% endif %}

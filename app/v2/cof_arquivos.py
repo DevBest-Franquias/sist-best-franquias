@@ -139,6 +139,15 @@ def save(object_key: str, body: bytes, content_type: str = "application/pdf") ->
         raise R2Error(f"R2 respondeu {exc.code} ao gravar {object_key}.") from exc
 
 
+def delete(object_key: str) -> None:
+    try:
+        with _request("DELETE", object_key):
+            return None
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise R2Error(f"R2 respondeu {exc.code} ao apagar {object_key}.") from exc
+
+
 def size(object_key: str) -> int | None:
     """Tamanho do arquivo, ou None se ele não existe no bucket."""
     try:

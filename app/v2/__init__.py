@@ -516,3 +516,4 @@ from . import crm_views  # noqa: E402,F401 (rotas do CRM próprio, no mesmo blue
 from . import lead_bases_views  # noqa: E402,F401 (Bases de leads da 2.0, no mesmo blueprint)
 from . import atividades_views  # noqa: E402,F401 (atividades, cadências, mensagens e metas do CRM)
 from . import cof_views  # noqa: E402,F401 (envio de COF: dados trazidos do envio-cof, 2.0.0-alfa.19)
+from . import cof_contratos_views  # noqa: E402,F401 (contratos, 2.0.0-alfa.27)

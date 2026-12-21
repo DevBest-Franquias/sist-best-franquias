@@ -1,0 +1,29 @@
+{# Sobe um PDF de modelo direto ao R2 (link assinado) e pede ao BestPipe para conferir. Formulários .v2-cof-upload com data-tipo, data-upload e data-concluir. #}
+<input type="hidden" id="cof-csrf" value="{{ csrf_token() }}">
+<script>
+(function () {
+  var csrf = document.getElementById('cof-csrf');
+  function post(url, body) {
+    return fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf.value}, body: JSON.stringify(body)})
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || 'Erro inesperado.'); return j; }); });
+  }
+  document.querySelectorAll('.v2-cof-upload').forEach(function (form) {
+    var status = form.querySelector('[role=status]'), btn = form.querySelector('button');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var file = form.querySelector('input[type=file]').files[0];
+      if (!file) return;
+      btn.disabled = true; status.textContent = 'Enviando o PDF...';
+      post(form.dataset.upload, {tipo: form.dataset.tipo, tamanho: file.size})
+        .then(function (r) {
+          return fetch(r.url, {method: 'PUT', body: file, headers: {'Content-Type': 'application/pdf'}})
+            .catch(function () { throw new Error('O armazenamento recusou o envio. Confira se o CORS do bucket libera este endereço.'); })
+            .then(function (up) { if (!up.ok) throw new Error('O armazenamento recusou o envio (' + up.status + ').'); return r.key; });
+        })
+        .then(function (key) { status.textContent = 'Conferindo os campos do PDF...'; return post(form.dataset.concluir, {tipo: form.dataset.tipo, key: key, nome: file.name}); })
+        .then(function () { window.location.reload(); })
+        .catch(function (err) { status.textContent = err.message; btn.disabled = false; });
+    });
+  });
+})();
+</script>

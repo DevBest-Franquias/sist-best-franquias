@@ -24,6 +24,23 @@
 <div class="bp-hint err">{{ icon('alert-triangle', 16) }}<span><b>Falha no envio do e-mail.</b> {{ e.erro_envio }}</span></div>
 {% endif %}
 
+{% if envio_link %}
+<section class="card v2-cof-share {{ 'is-new' if novo }}" id="enviar">
+  <div class="card-head"><h3>{{ icon('send', 18) }} Mandar ao candidato</h3>{% if e.aberto_em %}<span class="badge badge-success">Link aberto</span>{% else %}<span class="badge badge-neutral">Link ainda não aberto</span>{% endif %}</div>
+  <p class="muted">O e-mail automático está desligado: mande o link pelo WhatsApp (a mensagem já leva o link da COF e o do formulário) ou copie. Os links são pessoais.</p>
+  <div class="v2-cof-links">
+    <label class="field">Link da COF<span class="v2-copy"><input readonly value="{{ envio_link.cof }}" aria-label="Link da COF"><button class="btn btn-sm" type="button" data-copy="{{ envio_link.cof }}">{{ icon('copy', 14) }}Copiar</button></span></label>
+    <label class="field">Link do formulário de qualificação<span class="v2-copy"><input readonly value="{{ envio_link.formulario }}" aria-label="Link do formulário"><button class="btn btn-sm" type="button" data-copy="{{ envio_link.formulario }}">{{ icon('copy', 14) }}Copiar</button></span></label>
+  </div>
+  <details class="v2-cof-msg"><summary>Ver a mensagem do WhatsApp</summary><pre>{{ envio_link.mensagem }}</pre></details>
+  <div class="v2-cof-actions">
+    <a class="btn btn-primary btn-sm v2-wa" href="{{ envio_link.whatsapp }}" target="_blank" rel="noopener">{{ icon('message-circle', 14) }}Enviar pelo WhatsApp</a>
+    <button class="btn btn-sm" type="button" data-copy="{{ envio_link.mensagem }}">{{ icon('copy', 14) }}Copiar mensagem</button>
+    <a class="btn btn-ghost btn-sm" href="{{ envio_link.whatsapp_formulario }}" target="_blank" rel="noopener" title="Só o link do formulário de qualificação">{{ icon('message-circle', 14) }}Reenviar só o formulário</a>
+  </div>
+</section>
+{% endif %}
+
 <div class="v2-cof-actions">
   <a class="btn btn-sm" href="{{ url_for('v2.cof_pdf', envio_id=e.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }}PDF da COF enviada</a>
   <a class="btn btn-ghost btn-sm" href="{{ url_for('cof_publico.cof', token=e.token) }}" target="_blank" rel="noopener" title="A página que o candidato abre pelo link da COF">{{ icon('external-link', 14) }}Página do candidato</a>
@@ -38,8 +55,28 @@
   {% if e.qualificacao_preenchida_em %}<a class="btn btn-sm btn-primary" href="{{ url_for('v2.cof_respostas', envio_id=e.id) }}">{{ icon('file-text', 14) }}Ver respostas</a>{% endif %}
 </section>
 
+{% if envio_link %}
 <section class="card">
-  <div class="card-head"><h3>{{ icon('file-text', 18) }} Contratos e aditivos</h3></div>
+  <div class="card-head"><h3>{{ icon('sliders', 18) }} Situação</h3></div>
+  <div class="v2-cof-sit">
+    <form method="post" action="{{ url_for('v2.cof_situacao', envio_id=e.id) }}" class="v2-inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="campo" value="negociacao">
+      <label class="field">Negociação<select name="valor" data-autosubmit>{% for k, v in t.NEGOCIACAO.items() %}<option value="{{ k }}" {{ 'selected' if e.negociacao == k }}>{{ v }}</option>{% endfor %}</select></label>
+      <noscript><button class="btn btn-sm" type="submit">Salvar</button></noscript>
+    </form>
+    <form method="post" action="{{ url_for('v2.cof_situacao', envio_id=e.id) }}" class="v2-inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="campo" value="status_qualificacao">
+      <label class="field">Status da qualificação<select name="valor" data-autosubmit>{% for k, v in t.STATUS_QUALIFICACAO.items() %}<option value="{{ k }}" {{ 'selected' if e.status_qualificacao == k }}>{{ v }}</option>{% endfor %}</select></label>
+      <noscript><button class="btn btn-sm" type="submit">Salvar</button></noscript>
+    </form>
+  </div>
+  <p class="muted small">Cada mudança fica no histórico, com quem mudou.</p>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-head"><h3>{{ icon('file-text', 18) }} Contratos e aditivos</h3>
+    <a class="btn btn-sm" href="{{ url_for('v2.cof_contrato_novo', envio=e.id) }}">{{ icon('plus', 14) }}{{ 'Gerar contrato' if envio_link else 'Prévia de contrato' }}</a></div>
   {% if documentos %}
   <ul class="v2-cof-docs">
     {% for d in documentos %}
@@ -84,4 +121,24 @@
     {% else %}<p class="muted">Sem eventos.</p>{% endif %}
   </section>
 </div>
+{% if envio_link and current_user.is_master %}
+<form class="v2-cof-delete" method="post" action="{{ url_for('v2.cof_excluir', envio_id=e.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn btn-danger btn-sm" type="submit" data-confirm="Excluir a solicitação de {{ e.nome_completo }}? Ela some das listas e os links da COF e do formulário param de funcionar. O registro, o PDF e o histórico ficam guardados como prova de entrega.">{{ icon('trash', 14) }}Excluir solicitação</button>
+</form>
+{% endif %}
+{% if envio_link %}
+<script>
+(function () {
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = b.dataset.copy, label = b.lastChild, old = label.textContent;
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(function () { window.prompt('Copie:', text); })
+        .finally(function () { label.textContent = 'Copiado'; setTimeout(function () { label.textContent = old; }, 2000); });
+    });
+  });
+  document.querySelectorAll('[data-autosubmit]').forEach(function (s) { s.addEventListener('change', function () { s.form.submit(); }); });
+})();
+</script>
+{% endif %}
 {% endblock %}

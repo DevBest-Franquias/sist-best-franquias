@@ -1,17 +1,24 @@
 {% extends "v2/layout.html" %}
 {% block title %}COF{% endblock %}
 {% block content %}
+<div class="v2-head v2-head-row">
+  <div><span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
+  <h1>COFs enviadas</h1></div>
+  <span class="v2-cof-head-actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('v2.cof_modelos') }}">{{ icon('file-text', 14) }}Modelos</a>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.cof_contratos') }}">{{ icon('file-text', 14) }}Contratos</a>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('v2.cof_nova') }}">{{ icon('plus', 14) }}{{ 'Nova COF' if ligado else 'Prévia de COF' }}</a></span>
+</div>
 <div class="v2-head">
-  <span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
-  <h1>COFs enviadas</h1>
   <p class="muted">Circular de Oferta de Franquia: recebimento confirmado pelo candidato, formulário de qualificação, negociação, contratos e aditivos. Liberado para assinar {{ t.DIAS_PARA_ASSINAR }} dias depois da confirmação.</p>
 </div>
 
-<div class="bp-hint">{{ icon('info', 16) }}<span class="grow"><b>Só consulta por enquanto.</b> A COF continua sendo criada e enviada no envio-cof até a virada; aqui aparecem os dados trazidos de lá{% if report and report.when %} (última cópia em {{ status.report.when_br }}){% endif %}.</span>
+{% if not ligado %}
+<div class="bp-hint">{{ icon('info', 16) }}<span class="grow"><b>Só consulta por enquanto.</b> A COF continua sendo criada e enviada no envio-cof até a virada; aqui aparecem os dados trazidos de lá{% if report and report.when %} (última cópia em {{ status.report.when_br }}){% endif %}. Em Prévia de COF dá para conferir o PDF que sai dos modelos.</span>
   {% if status.can_copy and status.source %}
   <form method="post" action="{{ url_for('v2.data_cof_copy') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="cof"><button class="btn btn-sm" type="submit">{{ icon('refresh', 14) }}Trazer os dados</button></form>
   {% endif %}
 </div>
+{% endif %}
 
 <section class="card v2-cof-cards" aria-label="Resumo">
   <div class="v2-kpis">
