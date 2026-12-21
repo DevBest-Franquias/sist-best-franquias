@@ -250,6 +250,11 @@ def _cargo_sem_pipedrive(conn) -> None:
                      {"u": login["id"], "p": "closer" if owner["role"] == "closer" else "sdr", "t": datetime.now()})
 
 
+def _cof(conn) -> None:
+    """2.0.0-alfa.19: tabelas do envio de COF (v2_cof_*, pelo create_all). Os dados vêm do envio-cof pela cópia
+    (cof_copia.py), que o admin master roda em Configurações → Dados e integrações."""
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -263,6 +268,7 @@ MIGRATIONS = [
     (10, "2.0.0-alfa.16 · a 2.0 começa do zero: saem os leads da carga antiga do Pipedrive", _apagar_carga_antiga),
     (11, "2.0.0-alfa.17 · menu por área: COF no Time comercial e Comissões no Ongoing", _menu_por_area),
     (12, "2.0.0-alfa.18 · cargo de cada pessoa sem depender do vínculo com o Pipedrive", _cargo_sem_pipedrive),
+    (13, "2.0.0-alfa.19 · tabelas do envio de COF, trazido do sistema envio-cof", _cof),
 ]
 
 

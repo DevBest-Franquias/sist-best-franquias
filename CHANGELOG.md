@@ -9,6 +9,23 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.19] — 21/12/2026 · Envio de COF, fase 1: dados e arquivos
+
+Começa a vinda do sistema envio-cof para dentro do BestPipe (ele vai ser desligado; o acesso separado acaba).
+
+- **Tabelas do envio de COF** no banco do BestPipe, com prefixo `v2_cof_` e os mesmos nomes de coluna e ids do
+  envio-cof: pessoas, modelos de COF, envios, registros dos envios, formulário de qualificação (versões e respostas),
+  modelos de contrato, contratos, aditivos, modelos de aditivo, aditivos gerados, mensagens padrão e variáveis
+  (migração 13). Cada envio ganha a ligação com o lead do BestPipe, para a próxima fase.
+- **Cópia dos dados** em Configurações → Dados e integrações (só o admin master): lê o banco do envio-cof (só
+  leitura, variável `COF_DATABASE_URL`) e mantém ids, tokens dos links, ID da COF, PDFs (sha256), datas, IP e
+  navegador. Pode rodar quantas vezes precisar: traz o novo, atualiza o que mudou e não apaga nada. No fim confere a
+  quantidade de cada tabela e, envio por envio, token, ID da COF, PDF e datas.
+- **Pessoas** do envio-cof ficam ligadas ao login do BestPipe de mesmo e-mail, sem a senha. Ninguém ganha cargo nem
+  crachá sozinho: o relatório mostra quem não tem login e quem era master lá.
+- **Arquivos no R2**: os PDFs continuam no mesmo bucket. O BestPipe lê, grava e gera links que vencem, com as
+  variáveis `R2_*` do envio-cof; o botão *Conferir arquivos no R2* testa o acesso e vê se cada PDF está lá.
+
 ## [2.0.0-alfa.18] — 21/12/2026 · Usuários com cargo e crachás
 
 - **Perfis de acesso entraram em Usuários.** A lista mostra cada pessoa com o **cargo** (SDR, Closer, Implantador,

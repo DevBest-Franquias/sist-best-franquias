@@ -298,3 +298,4 @@ class V2LeadFile(db.Model):
     size = db.Column(db.Integer, nullable=False)
     uploaded_at = db.Column(db.DateTime, nullable=False)
     uploaded_by = db.Column(db.Integer)
+from . import cof_models  # noqa: E402,F401 (envio de COF, 2.0.0-alfa.19)

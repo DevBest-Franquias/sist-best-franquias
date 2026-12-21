@@ -189,6 +189,9 @@ gunicorn -w 2 -b 0.0.0.0:8000 wsgi:app
 | `PIPEDRIVE_WEBHOOK_SECRET` | — | Senha HTTP do webhook do Pipedrive. |
 | `PIPEDRIVE_API_TOKEN` | — | Chave da API do Pipedrive (histórico, telefones, conferência diária). |
 | `CRON_SECRET` | — | Autoriza a conferência diária agendada da Vercel. |
+| `COF_DATABASE_URL` | — | Banco do sistema envio-cof, só lido, para trazer os dados do envio de COF (Configurações → Dados e integrações). Some depois da virada. |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | — | Acesso ao bucket privado do R2 com os PDFs da COF, contratos e aditivos (as mesmas do envio-cof). |
+| `R2_BUCKET` | `sist-envio-cof` | Bucket dos PDFs. |
 
 Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pytest -n auto` (cada processo cria o próprio banco, `<nome>_gw0`, `_gw1`…).
 

@@ -21,6 +21,43 @@
   <div class="bp-row"><a class="btn btn-sm" href="{{ url_for('v2.data_export') }}">{{ icon('download', 14) }}Baixar dados (JSON)</a><span class="muted small">Leads, atividades, reuniões, cadências e mensagens, para cópia de segurança ou conferência.</span></div>
 </section>
 
+<section class="bp-panel" id="cof">
+  <div class="bp-ph"><h3>Envio de COF</h3><span class="muted small">Vindo do sistema envio-cof, que vai ser desligado: os dados passam a morar aqui (tabelas v2_cof_) e os PDFs continuam no bucket do R2</span></div>
+  <div class="bp-list">
+    <div class="bp-arow"><span class="bp-ai">{{ icon('database', 16) }}</span><span class="grow"><b>Banco do envio-cof</b><br><span class="muted small">Só leitura, para trazer os dados. Endereço na variável <code>{{ cof.env }}</code> da Vercel.</span></span>{% if cof.source %}<span class="bp-bd green">Configurado</span>{% else %}<span class="bp-bd amber">Falta a variável</span>{% endif %}</div>
+    <div class="bp-arow"><span class="bp-ai">{{ icon('file-text', 16) }}</span><span class="grow"><b>Arquivos no R2</b><br><span class="muted small">Bucket <code>{{ cof.bucket }}</code>. Variáveis <code>R2_ACCOUNT_ID</code>, <code>R2_ACCESS_KEY_ID</code> e <code>R2_SECRET_ACCESS_KEY</code> (as mesmas do envio-cof).</span></span>{% if cof.r2 %}<span class="bp-bd green">Configurado</span>{% else %}<span class="bp-bd amber">Faltam as variáveis</span>{% endif %}</div>
+  </div>
+  <div class="bp-row">
+    {% if cof.can_copy %}
+    <form method="post" action="{{ url_for('v2.data_cof_copy') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary btn-sm" type="submit" {{ 'disabled' if not cof.source }}>{{ icon('download', 14) }}{{ 'Trazer de novo' if cof.report else 'Trazer os dados' }}</button></form>
+    {% endif %}
+    <form method="post" action="{{ url_for('v2.data_cof_files') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm" type="submit" {{ 'disabled' if not cof.r2 }}>{{ icon('check-circle', 14) }}Conferir arquivos no R2</button></form>
+    <span class="muted small">{% if cof.can_copy %}Pode rodar quantas vezes precisar: traz o que é novo, atualiza o que mudou e não apaga nada.{% else %}Só o admin master traz os dados.{% endif %}</span>
+  </div>
+  {% set r = cof.report %}
+  {% if r and r.tables %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Dados</th><th class="num">No envio-cof</th><th class="num">No BestPipe</th><th class="num">Novos na última cópia</th><th class="num">Atualizados</th></tr></thead>
+      <tbody>
+        {% for t in r.tables %}<tr><td>{{ t.label }}</td><td class="num">{{ t.source }}</td><td class="num">{{ t.here }}</td><td class="num">{{ t.added }}</td><td class="num">{{ t.updated }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="small {{ 'muted' if r.ok }}">{% if r.ok %}{{ icon('check-circle', 12) }} Última cópia em {{ r.when_br }}: quantidades iguais, e token, ID da COF, PDF e datas de cada envio conferidos.{% else %}<b>Última cópia em {{ r.when_br }}: a conferência achou diferenças.</b>{% endif %}</p>
+  {% if r.problems %}<ul class="small">{% for p in r.problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+  {% set loose = r.people|rejectattr('user_id')|list %}
+  {% if r.people %}
+  <p class="small muted">Pessoas do envio-cof: {{ r.people|length }}. Com login no BestPipe (mesmo e-mail): {{ r.people|selectattr('user_id')|list|length }}.{% if loose %} Sem login: {% for p in loose %}{{ p.nome or p.email }} ({{ p.email }}){{ ', ' if not loop.last }}{% endfor %}. Crie em Usuários com o mesmo e-mail e traga de novo para ligar.{% endif %} Cargo e crachás não vêm de lá: quem era master no envio-cof ({{ r.people|selectattr('papel', 'equalto', 'master')|map(attribute='email')|join(', ') or 'ninguém' }}) ganha o crachá em Usuários, se fizer sentido.</p>
+  {% endif %}
+  {% endif %}
+  {% if r and r.files %}
+  <p class="small {{ 'muted' if not r.files.missing_count }}">Arquivos conferidos em {{ r.files.when_br }}: {{ r.files.checked }} de {{ r.files.total }}{% if r.files.missing_count %}, <b>faltam {{ r.files.missing_count }}</b>: {{ r.files.missing|join(', ') }}{% else %}, todos no bucket{% endif %}.</p>
+  {% endif %}
+</section>
+
 <section class="bp-panel">
   <div class="bp-ph"><h3>Integrações</h3></div>
   <div class="bp-list">

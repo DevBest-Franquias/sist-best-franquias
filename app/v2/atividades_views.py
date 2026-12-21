@@ -457,8 +457,10 @@ def data_integrations():
     counts = {"leads": V2Lead.query.count(), "atividades": V2Activity.query.count(),
               "reunioes": V2Meeting.query.count(), "mensagens": V2Template.query.count(),
               "cadencias": V2Cadence.query.count()}
+    from . import cof_views
+
     return render_template("v2/dados_integracoes.html", counts=counts,
-                           can_pipedrive=crm.secoes.can("integracao"))
+                           can_pipedrive=crm.secoes.can("integracao"), cof=cof_views.status())
 
 
 @bp.route("/configuracoes/dados/exportar")
