@@ -922,3 +922,20 @@ def test_account_menu_and_profile_photo(app, client, user_client):
         assert db.session.get(V2UserPhoto, admin_id) is None
     assert client.get(src).status_code == 404
     assert 15 in migrations.migration_ids()
+
+
+def test_area_in_side_menu_and_settings_icon_on_top(app, client, user_client):
+    """2.0.0-alfa.30: a lista de áreas vira o cabeçalho do menu lateral (o nome da área não se repete no topo) e
+    Configurações sai do rodapé do menu: fica só o ícone no topo, com as telas numa lista."""
+    page = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
+    side = page.split('class="v2-side"')[1].split("</aside>")[0]
+    top = page.split('class="v2-top"')[1].split("</header>")[0]
+    assert "data-area-menu" in side and "data-area-menu" not in top
+    assert side.count(">Comercial<") == 1  # só na lista de áreas; a área não tem mais título próprio no menu
+    assert "Configurações" not in side and "v2-sec-config" not in side
+    cfg = top.split("data-top-menu")[1].split("</details>")[0]
+    assert 'aria-label="Configurações"' in cfg and "is-active" in cfg.split("</summary>")[0]  # tela de config aberta
+    assert 'is-active" href="/v2/configuracoes/usuarios"' in cfg and ">Dados e integrações<" in cfg
+    # o usuário comum só tem Alertas nas configurações (o sino leva para lá): o ícone traz só ela
+    mine = user_client.get("/v2/comercial/fila").get_data(as_text=True).split("data-top-menu")[1].split("</details>")[0]
+    assert ">Alertas<" in mine and ">Usuários<" not in mine

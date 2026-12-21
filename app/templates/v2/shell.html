@@ -111,7 +111,7 @@
     {#- Dados do Pipedrive (legado) ficam na tela de Andamento da 2.0 (botão Versão 2.0 do topo); aqui no rodapé só
         para quem não abre essa tela e tem telas do Pipedrive no perfil (sem isso, ficaria sem caminho até elas) -#}
     {% set legacy_here = nav.pipedrive and not nav.progress %}
-    {% if nav.config or nav.legacy_on or legacy_here %}
+    {% if nav.legacy_on or legacy_here %}
     <div class="v2-side-foot">
       {% if legacy_here %}{% set p = nav.pipedrive %}
       <details class="v2-sec v2-sec-legacy {{ 'is-active' if p.active }}" data-legacy {{ 'open' if p.active }}>
@@ -119,16 +119,6 @@
         <ul class="v2-sec-items">
           {% for i in p['items'] %}
           <li><a class="v2-item {{ 'is-active' if i.active }}" href="{{ i.url }}" title="{{ p.label }} · {{ i.label }}" {{ 'aria-current=page' if i.active }}>{{ icon(i.icon, 14) }}<span>{{ i.label }}</span></a></li>
-          {% endfor %}
-        </ul>
-      </details>
-      {% endif %}
-      {% if nav.config %}
-      <details class="v2-sec v2-sec-config {{ 'is-active' if nav.config_open }}" {{ 'open' if nav.config_open }}>
-        <summary class="v2-sec-head" title="Configurações"><span class="v2-sec-icon">{{ icon('settings', 16) }}</span><span class="v2-sec-name">Configurações</span><span class="v2-sec-chevron">{{ icon('chevron-right', 14) }}</span></summary>
-        <ul class="v2-sec-items">
-          {% for t in nav.config %}
-          <li><a class="v2-item {{ 'is-active' if t.active }}" href="{{ t.url }}" title="Configurações · {{ t.label }}" {{ 'aria-current=page' if t.active }}>{{ icon(t.icon, 16) }}<span>{{ t.label }}</span></a></li>
           {% endfor %}
         </ul>
       </details>
@@ -166,6 +156,18 @@
             {{ icon('sparkles', 16) }}<span class="v2-progress-text"><small>Versão 2.0</small><b>{{ nav.progress.percent }}%</b></span>
             <span class="v2-progress-track" aria-hidden="true"><span style="width: {{ nav.progress.percent }}%"></span></span>
           </a>
+          {% endif %}
+          {% if nav.config %}
+          {#- Configurações (2.0.0-alfa.30): só o ícone no topo, com as telas numa lista; saiu do rodapé do menu lateral -#}
+          <details class="v2-me v2-cfg" data-top-menu>
+            <summary class="icon-btn {{ 'is-active' if nav.config_open }}" title="Configurações" aria-label="Configurações">{{ icon('settings', 16) }}</summary>
+            <div class="v2-me-menu" aria-label="Configurações">
+              <p class="v2-me-label v2-cfg-title">Configurações</p>
+              {% for t in nav.config %}
+              <a class="v2-me-opt {{ 'is-active' if t.active }}" href="{{ t.url }}" {{ 'aria-current=page' if t.active }}>{{ icon(t.icon, 16) }}<span>{{ t.label }}</span></a>
+              {% endfor %}
+            </div>
+          </details>
           {% endif %}
           {% if nav.can_alerts %}
           {% set n_alerts = alert_count() %}

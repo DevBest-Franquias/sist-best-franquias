@@ -238,6 +238,13 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-me-opt.is-danger:hover, .v2-me-opt.is-danger:focus-visible { color: var(--danger); }
 .v2-me-opt.is-danger:hover .icon, .v2-me-opt.is-danger:focus-visible .icon { color: currentColor; }
 .v2-me-menu form { margin: 0; }
+/* Configurações no topo (2.0.0-alfa.30): ícone com as telas numa lista, como o menu da conta */
+.v2-cfg > summary.is-active, .v2-cfg[open] > summary { color: var(--text-brand); border-color: var(--text-brand); }
+.v2-cfg .v2-me-menu { width: 240px; }
+.v2-cfg-title { margin: 0; padding: 8px 10px 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-muted); }
+.v2-me-opt.is-active { background: var(--tint-1); color: var(--tint-text); }
+.v2-me-opt.is-active .icon { color: var(--text-brand); }
 .v2-me-theme { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; padding: 0 4px 0 10px; }
 .v2-me-label { display: flex; align-items: center; gap: 10px; font-size: var(--fs-body-s); font-weight: 600; color: var(--text-body); }
 .v2-me-label .icon { color: var(--text-muted); }
