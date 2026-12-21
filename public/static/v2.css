@@ -158,7 +158,7 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-head .overline { display: inline-flex; align-items: center; gap: 6px; margin-bottom: var(--space-2); }
 .v2-head p { margin-top: var(--space-2); max-width: 760px; }
 
-/* lista de áreas no topo (Marketing, Comercial, Onboarding, Ongoing, Gestão à Vista): uma por vez */
+/* lista de áreas (Marketing, Comercial, Onboarding, Ongoing, Gestão à Vista): uma por vez, no topo do menu lateral */
 .v2-area { position: relative; }
 .v2-area > summary { list-style: none; }
 .v2-area > summary::-webkit-details-marker { display: none; }
@@ -187,6 +187,17 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-area-opt.is-current .v2-area-icon { background: var(--tint-2); color: var(--text-brand); }
 .v2-area-name { flex: 1; }
 .v2-area-check { display: grid; color: var(--text-brand); }
+/* no menu lateral (2.0.0-alfa.30): botão da largura do menu e a lista aberta dentro dele, empurrando as telas */
+.v2-area-side .v2-area-btn { display: flex; width: 100%; height: 52px; padding: 0 12px 0 8px; border-radius: 14px; }
+.v2-area-side .v2-area-text { flex: 1; min-width: 0; }
+.v2-area-side .v2-area-text b { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-area-side .v2-area-menu { position: static; width: auto; min-width: 0; max-width: none; margin-top: 6px; box-shadow: none; }
+:root[data-side="mini"] .v2-area-side .v2-area-btn { height: auto; padding: 6px; justify-content: center; border-radius: 12px; }
+:root[data-side="mini"] .v2-area-side .v2-area-text, :root[data-side="mini"] .v2-area-side .v2-area-chevron,
+:root[data-side="mini"] .v2-area-side .v2-area-name, :root[data-side="mini"] .v2-area-side .v2-sec-badge,
+:root[data-side="mini"] .v2-area-side .v2-area-check { display: none; }
+:root[data-side="mini"] .v2-area-side .v2-area-menu { padding: 4px; }
+:root[data-side="mini"] .v2-area-side .v2-area-opt { justify-content: center; padding: 4px; }
 
 /* Dados do Pipedrive (legado) na tela de Andamento da 2.0 */
 .v2-legacy-links { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2);
@@ -285,9 +296,6 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
   .v2-progress-track { width: 80px; }
 }
 @media (max-width: 640px) {
-  .v2-area-btn { height: 36px; width: 36px; padding: 0; justify-content: center; }
-  .v2-area-btn .v2-area-icon { width: 32px; height: 32px; }
-  .v2-area-text, .v2-area-chevron { display: none; }
   .v2-progress-pill { height: 36px; padding: 0 10px; gap: 6px; }
   .v2-progress-pill .icon, .v2-progress-track, .v2-progress-text small { display: none; }
   .v2-progress-text b { font-size: 14px; }

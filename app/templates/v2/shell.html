@@ -53,14 +53,30 @@
       </a>
       <button type="button" class="icon-btn v2-menu-close" data-menu-close aria-label="Fechar o menu">{{ icon('x', 16) }}</button>
     </div>
-    {#- Só as telas da área escolhida na lista do topo (a da tela aberta; fora das áreas, a última aberta) -#}
+    {% if nav.area %}
+    {#- Áreas da empresa, uma por vez (no topo do menu lateral desde a 2.0.0-alfa.30, no lugar do nome da área): escolher
+        uma abre a primeira tela dela e o menu passa a mostrar as telas dela. A lista abre dentro do menu, empurrando as telas -#}
+    <details class="v2-area v2-area-side" data-area-menu>
+      <summary class="v2-area-btn" title="Trocar de área" aria-label="Área: {{ nav.area.label }}. Trocar de área">
+        <span class="v2-area-icon">{{ icon(nav.area.icon, 16) }}</span>
+        <span class="v2-area-text"><small>Área</small><b>{{ nav.area.label }}</b></span>
+        <span class="v2-area-chevron">{{ icon('chevron-down', 16) }}</span>
+      </summary>
+      <ul class="v2-area-menu" aria-label="Áreas">
+        {% for s in nav.sections %}
+        <li><a class="v2-area-opt {{ 'is-current' if s.chosen }}" href="{{ s.url }}" title="{{ s.label }}" {{ 'aria-current=true' if s.chosen }}>
+          <span class="v2-area-icon">{{ icon(s.icon, 16) }}</span><span class="v2-area-name">{{ s.label }}</span>
+          {% if s.status %}<em class="v2-sec-badge">{{ s.status_label }}</em>{% endif %}
+          {% if s.chosen %}<span class="v2-area-check">{{ icon('check', 16) }}</span>{% endif %}
+        </a></li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {#- Só as telas da área escolhida (a da tela aberta; fora das áreas, a última aberta) -#}
     <nav class="v2-nav" aria-label="{{ nav.area.label if nav.area else 'Telas' }}">
       {% if nav.area %}{% set s = nav.area %}
       <div class="v2-sec v2-sec-area" data-area="{{ s.id }}">
-        <p class="v2-sec-head" title="{{ s.label }}{{ ' · ' ~ s.status_label if s.status }}">
-          <span class="v2-sec-icon">{{ icon(s.icon, 16) }}</span><span class="v2-sec-name">{{ s.label }}</span>
-          {% if s.status %}<em class="v2-sec-badge">{{ s.status_label }}</em>{% endif %}
-        </p>
         <ul class="v2-sec-items">
           {% for b in s.blocks %}
           {% if b.kind == 'group' %}
@@ -150,25 +166,6 @@
             {{ icon('sparkles', 16) }}<span class="v2-progress-text"><small>Versão 2.0</small><b>{{ nav.progress.percent }}%</b></span>
             <span class="v2-progress-track" aria-hidden="true"><span style="width: {{ nav.progress.percent }}%"></span></span>
           </a>
-          {% endif %}
-          {% if nav.area %}
-          {#- Áreas da empresa, uma por vez: escolher uma abre a primeira tela dela e o menu lateral passa a mostrar as telas dela -#}
-          <details class="v2-area" data-area-menu>
-            <summary class="v2-area-btn" title="Trocar de área" aria-label="Área: {{ nav.area.label }}. Trocar de área">
-              <span class="v2-area-icon">{{ icon(nav.area.icon, 16) }}</span>
-              <span class="v2-area-text"><small>Área</small><b>{{ nav.area.label }}</b></span>
-              <span class="v2-area-chevron">{{ icon('chevron-down', 16) }}</span>
-            </summary>
-            <ul class="v2-area-menu" aria-label="Áreas">
-              {% for s in nav.sections %}
-              <li><a class="v2-area-opt {{ 'is-current' if s.chosen }}" href="{{ s.url }}" {{ 'aria-current=true' if s.chosen }}>
-                <span class="v2-area-icon">{{ icon(s.icon, 16) }}</span><span class="v2-area-name">{{ s.label }}</span>
-                {% if s.status %}<em class="v2-sec-badge">{{ s.status_label }}</em>{% endif %}
-                {% if s.chosen %}<span class="v2-area-check">{{ icon('check', 16) }}</span>{% endif %}
-              </a></li>
-              {% endfor %}
-            </ul>
-          </details>
           {% endif %}
           {% if nav.can_alerts %}
           {% set n_alerts = alert_count() %}
