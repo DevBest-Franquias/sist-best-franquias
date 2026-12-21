@@ -145,3 +145,26 @@ def test_endereco_dos_links(app):
     with app.test_request_context("/", base_url="https://sist-bestpipe.vercel.app"):
         assert cof_envio.link(V2CofEnvio(token="t" * 43)) == "https://sist-bestpipe.vercel.app/cof/" + "t" * 43
     assert 'name="endereco"' in admin.get("/v2/configuracoes/dados").get_data(as_text=True)
+
+
+def test_quem_ficou_sem_login_depois_da_virada(app, monkeypatch):
+    from app.models import User
+    from app.v2.cof_models import V2CofPessoa
+
+    make_master(app)
+    _pronto(app, monkeypatch)
+    with app.app_context():
+        db.session.add_all([V2CofPessoa(id="p-bia", email="Bia@best.com", nome="Bia", papel="master"),
+                            V2CofPessoa(id="p-caio", email="caio@best.com", nome="Caio"),
+                            V2CofPessoa(id="p-saiu", email="saiu@best.com", nome="Saiu", ativo=False)])
+        db.session.commit()
+    admin = login(app, "admin")
+    admin.post(URL, data={"acao": "ligar", "confirmo": "1"})
+    tela = admin.get("/v2/configuracoes/dados").get_data(as_text=True)
+    assert "Sem login no BestPipe: 2" in tela and "Bia@best.com, era master no envio-cof" in tela
+    assert "caio@best.com" in tela and "saiu@best.com" not in tela  # desativada no envio-cof não conta
+    add_user(app, "caio")
+    with app.app_context():
+        User.query.filter_by(username="caio").one().email = "CAIO@best.com"
+        db.session.commit()
+        assert [p["email"] for p in cof_views.sem_login_agora()] == ["Bia@best.com"]

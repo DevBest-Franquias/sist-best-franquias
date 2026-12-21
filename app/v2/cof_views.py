@@ -58,8 +58,25 @@ def virada() -> dict:
     user = db.session.get(User, int(quem)) if quem and quem.isdigit() else None
     em = AppSetting.get(VIRADA_EM)
     return {"ligado": cof_publico.ligado(), "itens": itens, "endereco": cof_publico.endereco_links(),
+            "sem_login": sem_login_agora(),
             "pronto": all(i["ok"] for i in itens if i["obrigatorio"]),
             "em": _br(em) if em else None, "por": user.display_name if user else None}
+
+
+def sem_login_agora() -> list[dict]:
+    """Pessoas ativas do envio de COF sem login no BestPipe agora (nem ligado, nem com o mesmo e-mail).
+
+    Ao contrário do relatório da cópia, que para de mudar depois da virada: criado o login com o mesmo e-mail, a
+    pessoa sai da lista (e fica ligada a ele na primeira vez que usar a COF)."""
+    from ..models import User
+    from .cof_models import V2CofPessoa
+
+    emails = {(e or "").strip().lower() for (e,) in db.session.query(User.email).all()}
+    emails |= {(u or "").strip().lower() for (u,) in db.session.query(User.username).all()}
+    return [{"nome": p.nome or p.email, "email": p.email, "master": p.papel == "master"}
+            for p in V2CofPessoa.query.filter(V2CofPessoa.user_id.is_(None), V2CofPessoa.ativo.is_(True))
+            .order_by(V2CofPessoa.nome).all()
+            if p.email.strip().lower() not in emails]
 
 
 @bp.route("/configuracoes/dados/cof/virada", methods=["POST"])

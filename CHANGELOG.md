@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.40] — 21/12/2026 · Quem do envio de COF ficou sem login no BestPipe
+
+- **No quadro da virada, depois de ligar**: a lista de quem do envio-cof ainda não tem login no BestPipe (ativo lá,
+  sem login ligado e sem usuário com o mesmo e-mail), com quem era master lá. É calculada na hora: criado o login
+  com o mesmo e-mail, a pessoa sai da lista. Antes ela só aparecia no relatório da cópia, que para depois da virada.
+
 ## [2.0.0-alfa.39] — 21/12/2026 · Virada da COF: endereço do BestPipe e envio-cof só redirecionando
 
 O envio-cof não tem domínio próprio (só `envio-cof-bestfranquias.vercel.app`, que não muda de projeto). Por isso ele
