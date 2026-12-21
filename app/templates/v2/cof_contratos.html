@@ -1,0 +1,105 @@
+{% extends "v2/layout.html" %}
+{% block title %}Contratos{% endblock %}
+{% block content %}
+<a class="v2-back-link muted" href="{{ url_for('v2.cof_envios') }}">{{ icon('arrow-left', 14) }} COFs enviadas</a>
+<div class="v2-head v2-head-row">
+  <div><span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
+  <h1>Contratos</h1></div>
+  {% set algum = versoes.values()|map('first')|select|selectattr('atual')|list %}
+  <span class="v2-cof-head-actions">{% if algum %}<a class="btn btn-primary btn-sm" href="{{ url_for('v2.cof_contrato_novo') }}">{{ icon('plus', 14) }}{{ 'Gerar contrato' if ligado else 'Prévia de contrato' }}</a>{% endif %}</span>
+</div>
+<div class="v2-head">
+  <p class="muted">O contrato de franquia em PDF, a partir do modelo de cada tipo. As variáveis vêm preenchidas com os dados do candidato e do formulário de qualificação; você confere, completa o que faltar e gera o PDF.</p>
+</div>
+
+{% if not ligado %}
+<div class="bp-hint">{{ icon('info', 16) }}<span><b>Só consulta e prévia por enquanto.</b> O contrato continua sendo gerado no envio-cof até a virada. Em Prévia de contrato dá para conferir o PDF que sai do modelo; nada é gravado.</span></div>
+{% endif %}
+
+{% if gerado %}
+<section class="card v2-cof-done" role="status">
+  <span class="v2-cof-done-icon">{{ icon('check', 22) }}</span>
+  <div class="grow"><h3>Contrato gerado</h3><p class="muted">{{ gerado.nome_franqueado }}. O PDF fica guardado na lista abaixo.</p></div>
+  <div class="v2-cof-done-actions">
+    <a class="btn btn-primary btn-sm" href="{{ url_for('v2.cof_documento_pdf', tipo='contratos', doc_id=gerado.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }}Baixar PDF</a>
+    <a class="btn btn-sm" href="{{ url_for('v2.cof_contrato_novo', de=gerado.id, **({'envio': gerado.envio_id} if gerado.envio_id else {'sem': 1})) }}">{{ icon('pencil', 14) }}Editar e gerar de novo</a>
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-head v2-cof-list-head"><h3>{{ icon('file-text', 18) }} Contratos gerados</h3>
+    <form class="v2-cof-search" method="get" role="search">
+      <input type="search" name="q" value="{{ q }}" placeholder="Buscar franqueado" aria-label="Buscar franqueado">
+      <button class="btn btn-sm" type="submit">{{ icon('search', 14) }}Buscar</button>
+    </form>
+  </div>
+  {% if lista %}
+  <div class="table-wrap"><table class="table v2-cof-table">
+    <thead><tr><th>Franqueado</th><th>Modelo</th><th>Gerado em</th><th>Gerado por</th><th><span class="sr-only">Ações</span></th></tr></thead>
+    <tbody>
+    {% for row in lista %}{% set c = row.c %}
+    <tr>
+      <td>{% if row.envio_id %}<a class="strong" href="{{ url_for('v2.cof_envio', envio_id=row.envio_id) }}">{{ c.nome_franqueado }}</a>{% else %}<span class="strong">{{ c.nome_franqueado }}</span>{% endif %}</td>
+      <td class="nowrap">{{ t.MODELO.get(row.tipo, row.tipo) }} <small class="muted">v{{ row.versao }}</small></td>
+      <td class="nowrap">{{ t.br(c.gerado_em) }}</td>
+      <td class="nowrap muted">{{ t.nome_pessoa(people, c.gerado_por) }}</td>
+      <td class="nowrap v2-cof-row-actions">
+        {% if r2 %}<a class="btn btn-sm" href="{{ url_for('v2.cof_documento_pdf', tipo='contratos', doc_id=c.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }}PDF</a>{% endif %}
+        {% if ligado and current_user.is_master %}
+        <form method="post" action="{{ url_for('v2.cof_contrato_excluir', contrato_id=c.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-ghost v2-danger-text" type="submit" aria-label="Excluir o contrato de {{ c.nome_franqueado }}" data-confirm="Excluir o contrato de {{ c.nome_franqueado }} ({{ t.MODELO.get(row.tipo, row.tipo) }} v{{ row.versao }}, {{ t.br(c.gerado_em) }})? Ele some das listas e o PDF deixa de ser servido. O registro e o arquivo ficam guardados.">{{ icon('trash', 14) }}</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% elif q %}<p class="muted">Nenhum contrato encontrado com essa busca.</p>
+  {% else %}<p class="muted">Nenhum contrato gerado ainda.</p>{% endif %}
+</section>
+
+<h2 class="v2-cof-section-title">Modelos de contrato</h2>
+<p class="muted v2-cof-section-sub">Um campo de formulário (texto ou lista suspensa) para cada variável do contrato. Em roxo as variáveis que vêm preenchidas sozinhas (<code>nome_completo</code>, <code>cpf</code>, <code>rg</code>, <code>nacionalidade</code>, <code>estado_civil</code>, <code>email</code>, as partes do endereço, também com o final <code>_contrato</code>, <code>modelo_contrato</code> e <code>data_contrato</code>); as outras ficam em branco para preencher na hora. Um campo de texto grande chamado <code>qualificacao_franqueado</code> vira o parágrafo de qualificação em texto corrido.</p>
+{% if ligado and not current_user.is_master %}
+<div class="bp-hint">{{ icon('info', 16) }}<span>Só o admin master sobe uma versão nova.</span></div>
+{% endif %}
+<div class="v2-cof-grid v2-cof-models-grid">
+  {% for tipo, lista_m in versoes.items() %}
+  {% set atual = lista_m[0] if lista_m and lista_m[0].atual else none %}
+  <section class="card">
+    <div class="card-head"><h3>{{ icon('file-text', 18) }} {{ t.MODELO.get(tipo, tipo) }}</h3>
+      {% if atual %}<span class="badge badge-success">Versão {{ atual.versao }} em uso</span>{% else %}<span class="badge badge-warning">Sem modelo</span>{% endif %}</div>
+    {% if atual %}
+    {% set vars = ct.variaveis_do_modelo(atual) %}
+    <p class="v2-cof-vars-title">Variáveis ({{ vars|length }})</p>
+    <ul class="v2-cof-vars">
+      {% for v in vars %}<li class="{{ 'is-known' if v.conhecida }}" title="{{ v.nome }}">{{ v.rotulo }}</li>{% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">Nenhum PDF cadastrado. Não dá para gerar contrato deste tipo até subir um.</p>
+    {% endif %}
+    {% if ligado and current_user.is_master %}
+    <form class="v2-cof-upload" data-tipo="{{ tipo }}" data-upload="{{ url_for('v2.cof_contrato_modelo_upload') }}" data-concluir="{{ url_for('v2.cof_contrato_modelo_concluir') }}">
+      <label class="field">Nova versão (PDF, até 25 MB)<input type="file" accept="application/pdf,.pdf" required></label>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('upload', 14) }}Subir nova versão</button>
+      <p class="muted small" role="status" aria-live="polite"></p>
+    </form>
+    {% endif %}
+    {% if lista_m %}
+    <details class="v2-cof-versions"><summary>Versões ({{ lista_m|length }})</summary>
+    <ul class="v2-cof-docs">
+      {% for m in lista_m %}
+      <li><span><b>Versão {{ m.versao }}</b>{% if m.atual %} <span class="badge badge-success">em uso</span>{% endif %}<br>
+        <small class="muted">{{ m.nome_arquivo or 'sem nome' }}{% if m.tamanho_bytes %} · {{ (m.tamanho_bytes / 1024 / 1024)|round(1) }} MB{% endif %} · {{ t.br(m.criado_em) }}{% if m.enviado_por %} · {{ t.nome_pessoa(people, m.enviado_por) }}{% endif %}</small></span>
+        {% if r2 %}<a href="{{ url_for('v2.cof_contrato_modelo_pdf', modelo_id=m.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }} PDF</a>{% endif %}</li>
+      {% endfor %}
+    </ul></details>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% if ligado and current_user.is_master %}{% include "v2/_cof_upload.html" %}{% endif %}
+{% endblock %}

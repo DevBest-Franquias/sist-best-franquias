@@ -44,6 +44,8 @@ ID_TAMANHO, ID_MARGEM, ID_CINZA = 7, 36, (0.6, 0.6, 0.62)
 MULTILINHA = 1 << 12
 OCULTO = 1 << 1  # /F da anotação (não confundir com /Ff do campo)
 COMB = 1 << 24
+COMBO = 1 << 17  # lista suspensa (/Ch); sem ele é uma lista de opções, que o sistema não preenche
+EDITAVEL = 1 << 18  # lista suspensa que aceita texto fora das opções
 
 
 class ModeloInvalido(ValueError):
@@ -291,7 +293,7 @@ def _desenhar_campo(c, w: Widget, texto: str, da_padrao: str, sem_moldura: bool)
     else:
         if not tamanho:
             tamanho = _tamanho_automatico([texto], fonte, bw, bh, False)
-        else:  # não cabe na largura: diminui até caber (mínimo 6)
+        elif w.tipo == "/Tx":  # não cabe na largura: diminui até caber (mínimo 6)
             disponivel = largura - 4
             ocupado = stringWidth(texto, fonte, tamanho)
             if ocupado > disponivel:
@@ -357,9 +359,11 @@ def _achatar_aparencia(writer: PdfWriter, page, w: Widget, n: int) -> None:
         page, f"q {sx:.6f} 0 0 {sy:.6f} {x0 - tx0 * sx:.6f} {y0 - ty0 * sy:.6f} cm {nome} Do Q".encode())
 
 
-def preencher(modelo: bytes, valor_de, id_cof: str | None = None, sem_moldura: bool = False) -> bytes:
-    """Preenche os campos de texto (e listas) com o valor que `valor_de(nome)` devolve, achata o formulário e, com
-    `id_cof`, carimba o ID no rodapé. Campos com valor None ficam como estão no modelo."""
+def preencher(modelo: bytes, valor_de, id_cof: str | None = None, sem_moldura: bool = False,
+              paragrafos: dict | None = None) -> bytes:
+    """Preenche os campos de texto (e listas suspensas) com o valor que `valor_de(nome)` devolve, achata o
+    formulário e, com `id_cof`, carimba o ID no rodapé. Campos com valor None ficam como estão no modelo.
+    `paragrafos` ({chave: função(texto do campo no modelo) -> trechos}) escreve texto corrido no lugar do campo."""
     reader = _abrir(modelo)
     writer = PdfWriter(clone_from=reader)
     acro = writer._root_object.get("/AcroForm")
@@ -378,12 +382,22 @@ def preencher(modelo: bytes, valor_de, id_cof: str | None = None, sem_moldura: b
         desenhou = False
         for w in por_pagina.get(i, []):
             # o writer é uma cópia: o widget dele é o da mesma posição na página
-            valor = valor_de(w.nome) if w.tipo in ("/Tx", "/Ch") else None
+            preenchivel = w.tipo == "/Tx" or (w.tipo == "/Ch" and w.flags & COMBO)
+            valor = valor_de(w.nome) if preenchivel else None
+            if valor is not None and w.tipo == "/Ch":
+                # lista suspensa: o valor sai como texto; fora das opções, só nas listas editáveis
+                valor = re.sub(r"\s+", " ", valor).strip()
+                if valor and valor not in _opcoes(w.annot) and not w.flags & EDITAVEL:
+                    valor = ""
             if valor is None:
                 n += 1
                 _achatar_aparencia(writer, page, _widget_do_writer(page, w), n)
                 continue
-            _desenhar_campo(c, w, valor, da_padrao, sem_moldura)
+            montar = (paragrafos or {}).get(nome_base(w.nome)) if w.tipo == "/Tx" else None
+            if montar is not None:
+                _desenhar_paragrafo(c, w, montar(_texto_do_campo(w.annot)), da_padrao)
+            else:
+                _desenhar_campo(c, w, valor, da_padrao, sem_moldura)
             desenhou = True
         if id_cof:
             _carimbar_id(c, page, id_cof)
@@ -426,3 +440,170 @@ def gerar_cof(modelo: bytes, dados: DadosCof) -> bytes:
                CAMPOS_COF["cpf"]: dados.cpf, CAMPOS_COF["email"]: dados.email, CAMPOS_COF["data"]: dados.data,
                CAMPOS_COF["id"]: dados.id_cof}
     return preencher(modelo, lambda nome: valores.get(nome_base(nome)), id_cof=dados.id_cof)
+
+
+# --- contratos e aditivos --------------------------------------------------------------------------------------
+# O modelo é um PDF com campos de texto ou listas suspensas; cada campo (pelo nome, sem o sufixo de cópia) vira uma
+# variável que o time confere e completa antes de gerar o documento (pdf-core.ts do envio-cof).
+
+def _opcoes(annot) -> list[str]:
+    out = []
+    for o in _herdado(annot, "/Opt") or []:
+        o = o.get_object() if hasattr(o, "get_object") else o
+        if isinstance(o, list) and o:
+            o = o[-1]  # [valor exportado, texto mostrado]
+        out.append(str(o))
+    return out
+
+
+def _texto_do_campo(annot) -> str:
+    v = _herdado(annot, "/V")
+    return str(v).strip() if v is not None and not isinstance(v, (list, DictionaryObject)) else ""
+
+
+def campos_contrato(reader: PdfReader) -> list[dict]:
+    """Campos de texto e listas suspensas, sem repetir as cópias, na ordem do documento (página, de cima para baixo,
+    da esquerda para a direita). Lista suspensa traz `opcoes` e `livre` (aceita texto fora delas); campo de texto
+    que já vem escrito no modelo traz `texto`."""
+    posicoes: dict[str, tuple] = {}
+    for w in _widgets(reader):
+        if not (w.tipo == "/Tx" or (w.tipo == "/Ch" and w.flags & COMBO)):
+            continue
+        nome = re.split(r"[.#]", w.nome.strip())[0].strip()
+        chave = nome_base(nome)
+        if not chave:
+            continue
+        if w.tipo == "/Ch":
+            campo = {"chave": chave, "nome": nome, "opcoes": _opcoes(w.annot), "livre": bool(w.flags & EDITAVEL)}
+        else:
+            texto = _texto_do_campo(w.annot)
+            campo = {"chave": chave, "nome": nome, **({"texto": texto} if texto else {})}
+        pos = (w.pagina, -w.rect[1], w.rect[0])
+        if chave not in posicoes or pos < posicoes[chave][0]:
+            posicoes[chave] = (pos, campo)
+    return [campo for _, campo in sorted(posicoes.values(), key=lambda p: p[0])]
+
+
+def validar_modelo_contrato(data: bytes) -> tuple[int, list[dict]]:
+    """Confere o modelo de contrato ou aditivo: PDF legível com pelo menos um campo de texto ou lista suspensa."""
+    reader = _abrir(data)
+    campos = campos_contrato(reader)
+    if not campos:
+        raise ModeloInvalido(
+            "O PDF não tem nenhum campo de formulário de texto (nem lista suspensa). Crie um campo para cada variável "
+            "do contrato (por exemplo, no Adobe Acrobat em Preparar formulário) e envie de novo.")
+    return len(reader.pages), campos
+
+
+def gerar_contrato_pdf(modelo: bytes, valores: dict[str, str], paragrafos: dict | None = None) -> bytes:
+    """Contrato ou aditivo: cada campo recebe o valor da sua variável (vazio fica em branco), sem borda nem fundo;
+    os `paragrafos` saem em texto corrido justificado, na fonte da marca; o formulário é achatado."""
+    chaves = set(paragrafos or {})
+    return preencher(modelo, lambda nome: "" if nome_base(nome) in chaves else valores.get(nome_base(nome), ""),
+                     sem_moldura=True, paragrafos=paragrafos)
+
+
+# Parágrafo em texto corrido (o de qualificação do franqueado), na Zalando Sans dos contratos da Best.
+ENTRELINHA = 1.275  # 12,75 pt na fonte de 10 pt, como o contrato CFE
+ASCENDENTE = 1.17  # do topo do campo até a base da primeira linha
+DESCENDENTE = 0.3  # espaço abaixo da última linha (g, p, ç)
+_FONTES_PARAGRAFO: tuple[str, str] | None = None
+
+
+def _fontes_paragrafo() -> tuple[str, str]:
+    global _FONTES_PARAGRAFO
+    if _FONTES_PARAGRAFO is None:
+        import os
+
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+
+        pasta = os.path.join(os.path.dirname(__file__), "fontes")
+        pdfmetrics.registerFont(TTFont("ZalandoSans", os.path.join(pasta, "ZalandoSans-Regular.ttf")))
+        pdfmetrics.registerFont(TTFont("ZalandoSans-Bold", os.path.join(pasta, "ZalandoSans-Bold.ttf")))
+        _FONTES_PARAGRAFO = ("ZalandoSans", "ZalandoSans-Bold")
+    return _FONTES_PARAGRAFO
+
+
+def _texto_na_fonte(texto: str, fonte: str) -> str:
+    from reportlab.pdfbase import pdfmetrics
+
+    glifos = pdfmetrics.getFont(fonte).face.charToGlyph
+    out = []
+    for ch in texto:
+        if ord(ch) in glifos or ch.isspace():
+            out.append(ch)
+            continue
+        base = "".join(x for x in unicodedata.normalize("NFD", ch) if not unicodedata.combining(x))
+        out.append("".join(x for x in base if ord(x) in glifos))
+    return "".join(out)
+
+
+def _desenhar_paragrafo(c, w: Widget, segmentos: list[dict], da_padrao: str) -> None:
+    """Escreve os trechos ({"texto", "negrito"}) justificados dentro do campo; diminui a fonte (de 0,25 em 0,25 pt,
+    até 6 pt) se não couber na altura. Mesmo desenho do envio-cof."""
+    regular, negrito = _fontes_paragrafo()
+    da = str(_herdado(w.annot, "/DA") or da_padrao or "")
+    m = re.search(r"([\d.]+)\s+Tf", da)
+    tamanho = float(m[1]) if m and float(m[1]) else 10.0
+    cor = (0, 0, 0)
+    if k := re.search(r"([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg", da):
+        cor = (float(k[1]), float(k[2]), float(k[3]))
+    palavras, atual = [], None
+    for seg in segmentos:
+        fonte = negrito if seg.get("negrito") else regular
+        for pedaco in re.split(r"(\s+)", _texto_na_fonte(seg.get("texto", ""), fonte)):
+            if not pedaco:
+                continue
+            if pedaco.isspace():
+                atual = None
+                continue
+            if atual is None:
+                atual = []
+                palavras.append(atual)
+            atual.append((pedaco, fonte))
+    if not palavras:
+        return
+    x0, y0, x1, y1 = w.rect
+    largura, altura = x1 - x0, y1 - y0
+
+    def larg(p, t):
+        return sum(stringWidth(txt, f, t) for txt, f in p)
+
+    def quebrar(t):
+        espaco = stringWidth(" ", regular, t)
+        linhas, linha, usado = [], [], 0.0
+        for p in palavras:
+            wp = larg(p, t)
+            if linha and usado + espaco + wp > largura:
+                linhas.append(linha)
+                linha, usado = [], 0.0
+            usado += (espaco if linha else 0) + wp
+            linha.append(p)
+        if linha:
+            linhas.append(linha)
+        return linhas, espaco
+
+    def alt(t, n):
+        return t * ASCENDENTE + (n - 1) * t * ENTRELINHA + t * DESCENDENTE
+
+    linhas, espaco = quebrar(tamanho)
+    while tamanho > 6 and alt(tamanho, len(linhas)) > altura:
+        tamanho -= 0.25
+        linhas, espaco = quebrar(tamanho)
+    c.saveState()
+    c.setFillColorRGB(*cor)
+    base = y0 + altura - tamanho * ASCENDENTE
+    for i, linha in enumerate(linhas):
+        ocupado = sum(larg(p, tamanho) for p in linha)
+        ultima = i == len(linhas) - 1
+        vao = (largura - ocupado) / (len(linha) - 1) if not ultima and len(linha) > 1 else espaco
+        x = x0
+        for p in linha:
+            for txt, fonte in p:
+                c.setFont(fonte, tamanho)
+                c.drawString(x, base, txt)
+                x += stringWidth(txt, fonte, tamanho)
+            x += vao
+        base -= tamanho * ENTRELINHA
+    c.restoreState()

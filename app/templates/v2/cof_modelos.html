@@ -20,7 +20,7 @@
     <div class="card-head"><h3>{{ icon('file-text', 18) }} {{ t.MODELO.get(tipo, tipo) }}</h3>
       {% if lista and lista[0].atual %}<span class="badge badge-success">Versão {{ lista[0].versao }} em uso</span>{% else %}<span class="badge badge-warning">Sem modelo</span>{% endif %}</div>
     {% if ligado and current_user.is_master %}
-    <form class="v2-cof-upload" data-tipo="{{ tipo }}">
+    <form class="v2-cof-upload" data-tipo="{{ tipo }}" data-upload="{{ url_for('v2.cof_modelo_upload') }}" data-concluir="{{ url_for('v2.cof_modelo_concluir') }}">
       <label class="field">Nova versão (PDF, até 25 MB)<input type="file" accept="application/pdf,.pdf" required></label>
       <button class="btn btn-primary btn-sm" type="submit">{{ icon('upload', 14) }}Subir nova versão</button>
       <p class="muted small" role="status" aria-live="polite"></p>
@@ -39,33 +39,6 @@
   {% endfor %}
 </div>
 {% if ligado and current_user.is_master %}
-<input type="hidden" id="cof-csrf" value="{{ csrf_token() }}">
-<script>
-(function () {
-  var csrf = document.getElementById('cof-csrf');
-  function post(url, body) {
-    return fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf.value}, body: JSON.stringify(body)})
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || 'Erro inesperado.'); return j; }); });
-  }
-  document.querySelectorAll('.v2-cof-upload').forEach(function (form) {
-    var status = form.querySelector('[role=status]'), btn = form.querySelector('button');
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var file = form.querySelector('input[type=file]').files[0];
-      if (!file) return;
-      btn.disabled = true; status.textContent = 'Enviando o PDF...';
-      post({{ url_for('v2.cof_modelo_upload')|tojson }}, {tipo: form.dataset.tipo, tamanho: file.size})
-        .then(function (r) {
-          return fetch(r.url, {method: 'PUT', body: file, headers: {'Content-Type': 'application/pdf'}})
-            .catch(function () { throw new Error('O armazenamento recusou o envio. Confira se o CORS do bucket libera este endereço.'); })
-            .then(function (up) { if (!up.ok) throw new Error('O armazenamento recusou o envio (' + up.status + ').'); return r.key; });
-        })
-        .then(function (key) { status.textContent = 'Conferindo os campos do PDF...'; return post({{ url_for('v2.cof_modelo_concluir')|tojson }}, {tipo: form.dataset.tipo, key: key, nome: file.name}); })
-        .then(function () { window.location.reload(); })
-        .catch(function (err) { status.textContent = err.message; btn.disabled = false; });
-    });
-  });
-})();
-</script>
+{% include "v2/_cof_upload.html" %}
 {% endif %}
 {% endblock %}

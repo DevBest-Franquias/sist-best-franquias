@@ -75,7 +75,8 @@
 {% endif %}
 
 <section class="card">
-  <div class="card-head"><h3>{{ icon('file-text', 18) }} Contratos e aditivos</h3></div>
+  <div class="card-head"><h3>{{ icon('file-text', 18) }} Contratos e aditivos</h3>
+    <a class="btn btn-sm" href="{{ url_for('v2.cof_contrato_novo', envio=e.id) }}">{{ icon('plus', 14) }}{{ 'Gerar contrato' if envio_link else 'Prévia de contrato' }}</a></div>
   {% if documentos %}
   <ul class="v2-cof-docs">
     {% for d in documentos %}

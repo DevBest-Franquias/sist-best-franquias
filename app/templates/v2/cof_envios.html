@@ -5,6 +5,7 @@
   <div><span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
   <h1>COFs enviadas</h1></div>
   <span class="v2-cof-head-actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('v2.cof_modelos') }}">{{ icon('file-text', 14) }}Modelos</a>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.cof_contratos') }}">{{ icon('file-text', 14) }}Contratos</a>
   <a class="btn btn-primary btn-sm" href="{{ url_for('v2.cof_nova') }}">{{ icon('plus', 14) }}{{ 'Nova COF' if ligado else 'Prévia de COF' }}</a></span>
 </div>
 <div class="v2-head">

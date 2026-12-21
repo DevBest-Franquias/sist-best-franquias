@@ -156,7 +156,7 @@ def previa(dados: dict) -> bytes:
 
 # --- nova versão do modelo (só o master, depois da virada) -----------------------------------------------------
 
-def iniciar_upload(tipo: str, tamanho: int) -> tuple[str, str]:
+def iniciar_upload(tipo: str, tamanho: int, pasta: str = "modelos") -> tuple[str, str]:
     """Caminho no R2 e o link assinado para o navegador subir o PDF direto (o arquivo pode ter até 25 MB, mais do
     que uma requisição ao BestPipe aceita). O R2 precisa liberar (CORS) o PUT vindo do endereço do BestPipe."""
     if tipo not in MODELO:
@@ -167,7 +167,7 @@ def iniciar_upload(tipo: str, tamanho: int) -> tuple[str, str]:
         raise ErroEnvio("O arquivo passa de 25 MB.")
     if not cof_arquivos.configured():
         raise ErroEnvio("O acesso aos arquivos da COF (R2) não está configurado.")
-    chave = f"modelos/{tipo}/{new_id()}.pdf"
+    chave = f"{pasta}/{tipo}/{new_id()}.pdf"
     return chave, cof_arquivos.url(chave, seconds=600, method="PUT")
 
 

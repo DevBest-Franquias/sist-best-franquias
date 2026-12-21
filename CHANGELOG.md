@@ -9,6 +9,22 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.27] — 21/12/2026 · Contratos pelo BestPipe
+
+Fase 4 do envio de COF, segunda parte. Como na COF, o que grava fica **desligado até a virada**: até lá o contrato
+continua sendo gerado no envio-cof.
+
+- **Contratos** (botão Contratos na tela COF): os contratos gerados, com busca pelo franqueado e o PDF, e os modelos
+  de contrato de cada tipo, com as variáveis de cada um.
+- **Gerar contrato** (na tela Contratos e na tela da COF do candidato): escolha o candidato (ou siga sem candidato), o
+  tipo e confira as variáveis. Elas já vêm com o envio da COF, o formulário de qualificação e o que foi usado em
+  contratos e aditivos anteriores, cada uma dizendo de onde veio; o que falta fica destacado, com a opção de mostrar só
+  os campos que faltam, e a prévia do parágrafo de qualificação acompanha o que você digita.
+- **PDF do contrato** em Python: campos de texto, listas suspensas e o parágrafo de qualificação do franqueado em texto
+  corrido, justificado e em Zalando Sans, no mesmo lugar e tamanho que o envio-cof (conferido lado a lado).
+- Antes da virada o botão se chama **Prévia de contrato** e só abre o PDF. Depois dela, o contrato é guardado, dá para
+  editar e gerar de novo, o admin master exclui (o registro e o PDF ficam guardados) e sobe versões novas do modelo.
+
 ## [2.0.0-alfa.26] — 21/12/2026 · Criar e mandar a COF pelo BestPipe
 
 Fase 4 do envio de COF, primeira parte. Tudo o que grava fica **desligado até a virada**, junto com as páginas do
