@@ -24,6 +24,18 @@
   </div>
 </section>
 
+{% if pipedrive %}
+{#- Dados do Pipedrive: legado, só para consulta enquanto o Pipedrive estiver ativo (saiu do menu lateral) -#}
+<section class="card v2-legacy-card" id="pipedrive" aria-labelledby="pipedrive-title">
+  <div class="card-head"><h3 id="pipedrive-title">{{ icon('database', 18) }} {{ pipedrive.label }}</h3><span class="muted">Legado, só para consulta enquanto o Pipedrive estiver ativo</span></div>
+  <ul class="v2-legacy-links">
+    {% for i in pipedrive['items'] %}
+    <li><a href="{{ i.url }}">{{ icon(i.icon, 16) }}<span>{{ i.label }}</span>{{ icon('chevron-right', 14) }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 <section class="card" id="backlog">
   <div class="card-head"><h3>{{ icon('list-checks', 18) }} Backlog</h3><span class="muted">{{ progress.total }} itens · {{ 'mude a situação e salve' if can_edit else 'só administradores mudam' }}</span></div>
   <form method="post" action="{{ url_for('v2.backlog_save') }}" id="backlog-form">

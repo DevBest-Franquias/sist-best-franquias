@@ -92,9 +92,12 @@
         });
       })();
     </script>
+    {#- Dados do Pipedrive (legado) ficam na tela de Andamento da 2.0 (botão Versão 2.0 do topo); aqui no rodapé só
+        para quem não abre essa tela e tem telas do Pipedrive no perfil (sem isso, ficaria sem caminho até elas) -#}
+    {% set legacy_here = nav.pipedrive and not nav.progress %}
+    {% if nav.config or nav.legacy_on or legacy_here %}
     <div class="v2-side-foot">
-      {% if nav.pipedrive %}{% set p = nav.pipedrive %}
-      {#- Dados do Pipedrive: legado, fora das áreas da 2.0; recolhido, a não ser que a tela aberta seja dele -#}
+      {% if legacy_here %}{% set p = nav.pipedrive %}
       <details class="v2-sec v2-sec-legacy {{ 'is-active' if p.active }}" data-legacy {{ 'open' if p.active }}>
         <summary class="v2-sec-head" title="{{ p.label }} · legado, só para consulta"><span class="v2-sec-icon">{{ icon(p.icon, 14) }}</span><span class="v2-sec-name">{{ p.label }}</span><span class="v2-sec-chevron">{{ icon('chevron-right', 14) }}</span></summary>
         <ul class="v2-sec-items">
@@ -117,11 +120,8 @@
       {% if nav.legacy_on %}
       <a class="v2-item small" href="{{ url_for('v2.back_to_legacy') }}" title="Abrir o sistema atual ({{ legacy_version }})">{{ icon('arrow-left', 16) }}<span>Sistema atual</span></a>
       {% endif %}
-      <a class="v2-user {{ 'is-active' if request.endpoint == 'v2.account' }}" href="{{ url_for('v2.account') }}" title="Minha conta">
-        <span class="v2-avatar" aria-hidden="true">{{ (current_user.display_name or '?')[:1]|upper }}</span>
-        <span class="v2-user-name">{{ current_user.display_name }}<small>{{ current_user.v2_level }}{% for b in current_user.v2_badges %} <span class="v2-badge-mini">{{ b }}</span>{% endfor %}</small></span>
-      </a>
     </div>
+    {% endif %}
   </aside>
   {#- recolher/abrir o menu: alça na borda do menu, fora da lista (não ocupa espaço do menu) -#}
   <div class="v2-side-resize" data-side-resize role="separator" aria-orientation="vertical" aria-controls="v2-menu" tabindex="0"
@@ -180,11 +180,31 @@
             </div>
           </details>
           {% endif %}
-          {% include "_theme_toggle.html" %}
-          <form method="post" action="{{ url_for('auth.logout') }}" class="inline" data-logout>
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="icon-btn" type="submit" title="Sair ({{ current_user.display_name }})" aria-label="Sair">{{ icon('log-out', 16) }}</button>
-          </form>
+          {#- Conta da pessoa: a foto (ou a inicial) abre Editar perfil, Tema e Sair -#}
+          {% set my_photo = photo_url(current_user) %}
+          <details class="v2-me" data-me-menu>
+            <summary class="v2-me-btn {{ 'is-active' if request.endpoint == 'v2.account' }}" title="Sua conta ({{ current_user.display_name }})" aria-label="Sua conta: {{ current_user.display_name }}">
+              <span class="v2-avatar {{ 'has-photo' if my_photo }}" aria-hidden="true">{% if my_photo %}<img src="{{ my_photo }}" alt="">{% else %}{{ (current_user.display_name or '?')[:1]|upper }}{% endif %}</span>
+            </summary>
+            <div class="v2-me-menu" aria-label="Sua conta">
+              <div class="v2-me-who">
+                <span class="v2-avatar {{ 'has-photo' if my_photo }}" aria-hidden="true">{% if my_photo %}<img src="{{ my_photo }}" alt="">{% else %}{{ (current_user.display_name or '?')[:1]|upper }}{% endif %}</span>
+                <span class="v2-me-name"><b>{{ current_user.display_name }}</b><small>{{ current_user.v2_level }}{% for b in current_user.v2_badges %} <span class="v2-badge-mini">{{ b }}</span>{% endfor %}</small></span>
+              </div>
+              <a class="v2-me-opt" href="{{ url_for('v2.account') }}">{{ icon('user', 16) }}<span>Editar perfil</span></a>
+              <div class="v2-me-theme" role="group" aria-label="Tema">
+                <span class="v2-me-label">{{ icon('sun', 16) }}<span>Tema</span></span>
+                <span class="v2-me-seg">
+                  <button type="button" data-theme-set="light">Claro</button>
+                  <button type="button" data-theme-set="dark">Escuro</button>
+                </span>
+              </div>
+              <form method="post" action="{{ url_for('auth.logout') }}" data-logout>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="v2-me-opt is-danger" type="submit">{{ icon('log-out', 16) }}<span>Sair</span></button>
+              </form>
+            </div>
+          </details>
         </div>
       </div>
     </header>

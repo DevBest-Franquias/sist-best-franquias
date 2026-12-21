@@ -53,15 +53,21 @@ def _by_person(per: dict) -> list:
 
 @bp.route("/crm/")
 def crm_painel():
+    """Painel do Comercial: os dois funis, os números do mês e, desde a 2.0.0-alfa.28, as reuniões (para registrar,
+    próximas, com resultado e no-show por pessoa), que tinham tela própria. Abre para quem tem o painel ou as
+    reuniões no perfil; quem não é líder vê só os próprios números e reuniões."""
     month = _month()
     total, by_sdr = crm.rates(month, "sdr_id")
     _total, by_closer = crm.rates(month, "closer_id")
     this_month = today_br().replace(day=1)
+    lists = crm.meeting_lists()
+    ids = [m.lead_id for group in lists.values() for m in group]
     return render_template("v2/crm_painel.html", month=month, prev_month=espelho.shift_month(month, -1),
                            next_month=espelho.shift_month(month, 1) if month < this_month else None,
                            rates=total, by_sdr=_by_person(by_sdr), by_closer=_by_person(by_closer), sdr_counts=crm.stage_counts("sdr"),
                            sales_counts=crm.stage_counts("vendas"), won=crm.won_in(month),
-                           created=crm.created_in(month),
+                           created=crm.created_in(month), lists=lists, leads=crm.leads_by_id(ids),
+                           can_record=crm.can_record, results=crm.RESULTS,
                            **_common())
 
 
@@ -296,7 +302,7 @@ def crm_meeting_result(meeting_id):
     else:
         flash(f"Resultado registrado: {crm.MEETING_STATUS[meeting.status]}.", "success")
     if request.form.get("voltar") == "reunioes":
-        return redirect(url_for("v2.crm_reunioes"))
+        return redirect(url_for("v2.crm_painel") + "#reunioes")
     return _back(lead)
 
 
@@ -424,13 +430,5 @@ def crm_onboarding():
 
 @bp.route("/crm/reunioes")
 def crm_reunioes():
-    month = _month()
-    total, by_sdr = crm.rates(month, "sdr_id")
-    _t, by_closer = crm.rates(month, "closer_id")
-    lists = crm.meeting_lists()
-    ids = [m.lead_id for group in lists.values() for m in group]
-    this_month = today_br().replace(day=1)
-    return render_template("v2/crm_reunioes.html", month=month, prev_month=espelho.shift_month(month, -1),
-                           next_month=espelho.shift_month(month, 1) if month < this_month else None, rates=total,
-                           by_sdr=_by_person(by_sdr), by_closer=_by_person(by_closer), lists=lists, leads=crm.leads_by_id(ids),
-                           can_record=crm.can_record, results=crm.RESULTS, **_common())
+    """Reuniões moram no Painel desde a 2.0.0-alfa.28: o endereço antigo leva à parte de reuniões dele."""
+    return redirect(url_for("v2.crm_painel", mes=request.args.get("mes") or None) + "#reunioes")

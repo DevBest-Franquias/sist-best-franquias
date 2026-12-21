@@ -19,7 +19,7 @@ SECTIONS = {
         ("crm_bases", "Bases de leads", "v2.lead_bases", {}),
         ("funil_sdr", "Pipeline SDR", "v2.crm_sdr", {}),
         ("funil_vendas", "Pipeline Closer", "v2.crm_vendas", {}),
-        ("reunioes", "Reuniões", "v2.crm_reunioes", {}),
+        ("reunioes", "Reuniões", "v2.crm_painel", {"_anchor": "reunioes"}),
         ("crm_metas", "Metas e resultados", "v2.crm_metas", {}),
         ("cadencias", "Cadências", "v2.crm_cadencias", {}),
         ("mensagens", "Mensagens de WhatsApp", "v2.crm_mensagens", {}),
@@ -44,7 +44,6 @@ SECTIONS = {
         ("alertas", "Alertas", "v2_alerts.index", {}),
         ("versoes", "Versões", "v2.versions", {}),
         ("andamento", "Andamento da 2.0", "v2.overview", {}),
-        ("menu", "Menu", "v2.menu_config", {}),
     ],
 }
 CONFIG_BLOCK = {"key": "configuracoes", "label": "Configurações", "icon": "settings",
@@ -93,7 +92,8 @@ CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_direct_leads": "c
                  "crm_metas": "crm_metas", "crm_metas_salvar": "crm_metas", "crm_cadencias": "cadencias",
                  "crm_mensagens": "mensagens", "crm_onboarding": "onboarding"}
 # Endpoints que qualquer pessoa logada usa, de qualquer seção (sino de notificações)
-OPEN_ENDPOINTS = {"v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy"}
+OPEN_ENDPOINTS = {"v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy",
+                  "v2.account_photo", "v2.user_photo"}
 
 
 def section_of(endpoint: str | None, view_args: dict | None = None) -> str | None:
@@ -127,14 +127,15 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             return "versoes"
         if name in ("overview", "backlog_save", "backlog_add", "backlog_remove"):
             return "andamento"
-        if name.startswith("menu_"):
-            return "menu"
         if name.startswith("data_"):
             return "dados"
         if name.startswith("cof_"):
             return "cof"  # telas do envio de COF (cof_views.py)
         if name.startswith("lead_base"):
             return "crm_bases"  # Bases de leads da 2.0 (lead_bases_views.py)
+        if name == "crm_painel":
+            # o painel traz as reuniões (2.0.0-alfa.28): abre para quem tem o painel ou as reuniões no perfil
+            return "crm" if can("crm") or not can("reunioes") else "reunioes"
         if name.startswith("crm_"):
             return CRM_ENDPOINTS.get(name)  # ficha e ações do lead: a tela confere quem vê o lead (crm_views.py)
     return None

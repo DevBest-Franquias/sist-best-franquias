@@ -106,6 +106,27 @@
     });
   });
 
+  // conta da pessoa (foto no topo): fecha ao clicar fora e com Esc; Tema marca o modo em uso
+  var meMenu = document.querySelector("[data-me-menu]");
+  if (meMenu) {
+    document.addEventListener("click", function (e) { if (meMenu.open && !meMenu.contains(e.target)) meMenu.open = false; });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && meMenu.open) { meMenu.open = false; meMenu.querySelector("summary").focus(); }
+    });
+    var themeButtons = meMenu.querySelectorAll("[data-theme-set]");
+    var markTheme = function () {
+      themeButtons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.themeSet === root.dataset.theme)); });
+    };
+    themeButtons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        root.dataset.theme = b.dataset.themeSet;
+        try { localStorage.setItem("theme", b.dataset.themeSet); } catch (e) {}
+        markTheme();
+      });
+    });
+    markTheme();
+  }
+
   // lista de áreas do topo: fecha ao clicar fora, com Esc (o foco volta para o botão) e ao escolher uma área
   var areaMenu = document.querySelector("[data-area-menu]");
   if (areaMenu) {

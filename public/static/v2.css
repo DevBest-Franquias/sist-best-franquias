@@ -188,6 +188,55 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-area-name { flex: 1; }
 .v2-area-check { display: grid; color: var(--text-brand); }
 
+/* Dados do Pipedrive (legado) na tela de Andamento da 2.0 */
+.v2-legacy-links { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.v2-legacy-links a { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 12px; text-decoration: none;
+  border: 1px solid var(--border-subtle); background: var(--surface-subtle); color: var(--text-body); font-weight: 600; font-size: var(--fs-body-s);
+  transition: border-color .2s ease, background .2s ease, color .2s ease; }
+.v2-legacy-links a span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-legacy-links a .icon { flex-shrink: 0; color: var(--text-muted); }
+.v2-legacy-links a:hover, .v2-legacy-links a:focus-visible { border-color: var(--text-brand); background: var(--tint-1); color: var(--text-strong); }
+.v2-legacy-links a:hover .icon { color: var(--text-brand); }
+
+/* conta da pessoa: a foto (ou a inicial) no canto do topo abre Editar perfil, Tema e Sair */
+.v2-avatar.has-photo { background: var(--surface-subtle); overflow: hidden; }
+.v2-avatar > img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+.v2-me { position: relative; }
+.v2-me > summary { list-style: none; }
+.v2-me > summary::-webkit-details-marker { display: none; }
+.v2-me-btn { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; cursor: pointer;
+  border: 2px solid transparent; transition: border-color .2s ease, transform .12s ease; }
+.v2-me-btn .v2-avatar { width: 36px; height: 36px; font-size: 14px; }
+.v2-me-btn:hover, .v2-me[open] > .v2-me-btn, .v2-me-btn.is-active { border-color: var(--text-brand); }
+.v2-me-btn:focus-visible { outline: 2px solid var(--text-brand); outline-offset: 2px; }
+.v2-me-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 260px; max-width: calc(100vw - 24px); padding: 6px;
+  display: flex; flex-direction: column; gap: 2px; background: var(--surface-card); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m); box-shadow: var(--shadow-m); }
+.motion-ok .v2-me[open] .v2-me-menu { animation: enter-up .18s cubic-bezier(.2, .7, .2, 1) both; }
+.v2-me-who { display: flex; align-items: center; gap: 10px; padding: 8px 8px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--border-subtle); }
+.v2-me-who .v2-avatar { width: 40px; height: 40px; font-size: 16px; }
+.v2-me-name { min-width: 0; display: flex; flex-direction: column; }
+.v2-me-name b { color: var(--text-strong); font-size: var(--fs-body-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-me-name small { color: var(--text-muted); font-size: 11px; }
+.v2-me-opt { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 10px; border: 0; border-radius: 10px;
+  background: none; color: var(--text-body); font: inherit; font-size: var(--fs-body-s); font-weight: 600; text-decoration: none; cursor: pointer; text-align: left; }
+.v2-me-opt .icon { color: var(--text-muted); }
+.v2-me-opt:hover, .v2-me-opt:focus-visible { background: var(--tint-1); color: var(--text-strong); outline: none; }
+.v2-me-opt:hover .icon, .v2-me-opt:focus-visible .icon { color: var(--text-brand); }
+.v2-me-opt.is-danger:hover, .v2-me-opt.is-danger:focus-visible { color: var(--danger); }
+.v2-me-opt.is-danger:hover .icon, .v2-me-opt.is-danger:focus-visible .icon { color: currentColor; }
+.v2-me-menu form { margin: 0; }
+.v2-me-theme { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; padding: 0 4px 0 10px; }
+.v2-me-label { display: flex; align-items: center; gap: 10px; font-size: var(--fs-body-s); font-weight: 600; color: var(--text-body); }
+.v2-me-label .icon { color: var(--text-muted); }
+.v2-me-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--tint-1); }
+.v2-me-seg button { border: 0; background: none; font: inherit; font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px;
+  color: var(--text-muted); cursor: pointer; }
+.v2-me-seg button:hover { color: var(--text-strong); }
+.v2-me-seg button:focus-visible { outline: 2px solid var(--text-brand); outline-offset: 1px; }
+.v2-me-seg button[aria-pressed="true"] { background: var(--surface-card); color: var(--tint-text); box-shadow: 0 1px 2px rgba(30, 0, 56, .12); }
+
 /* andamento da 2.0 em destaque no topo */
 .v2-progress-pill { display: inline-flex; align-items: center; gap: 12px; height: 46px; padding: 0 18px 0 14px; border-radius: 999px;
   text-decoration: none; color: #fff; background: linear-gradient(100deg, #4E008E, #7A2BD6 60%, #9966FF);
@@ -542,33 +591,6 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
   .v2-backlog-title { flex-basis: calc(100% - 40px); }
   .v2-backlog-item select { flex: 1; margin-left: 34px; }
   .v2-progress-big strong { font-size: 48px; }
-}
-
-/* ---------- configurações do menu */
-.v2-menu-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.v2-menu-sec-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: var(--space-3); }
-.v2-menu-sec-head strong { font-family: var(--font-display); font-size: 18px; color: var(--text-strong); }
-.v2-menu-del { margin: 0 0 0 auto; font-size: var(--fs-body-s); color: var(--text-muted); }
-.v2-menu-sec-fields { display: grid; grid-template-columns: 90px minmax(180px, 2fr) minmax(140px, 1fr) minmax(140px, 1fr); gap: var(--space-3); }
-.v2-menu-sec-fields label { margin: 0; }
-.v2-menu-pages { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.v2-menu-page { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(170px, 240px) 90px; gap: var(--space-3); align-items: center;
-  padding: 8px 10px; border-radius: 12px; background: var(--surface-page); }
-.v2-menu-page-icon { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--tint-1); color: var(--text-brand); }
-.v2-menu-page-text { display: flex; flex-direction: column; min-width: 0; }
-.v2-menu-page-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.v2-menu-mini { margin: 0; font-size: var(--fs-caption); color: var(--text-muted); }
-.v2-menu-mini select, .v2-menu-mini input { margin-top: 2px; }
-.v2-menu-new { padding: var(--space-3) 0; border-top: 1px dashed var(--border-subtle); }
-.v2-menu-new > b { display: block; margin-bottom: var(--space-2); font-size: var(--fs-body-s); }
-.v2-menu-sec.is-hidden { opacity: .9; }
-.v2-menu-actions { position: sticky; bottom: 12px; z-index: 5; }
-.v2-menu-reset { margin-top: var(--space-4); }
-@media (max-width: 760px) {
-  .v2-menu-sec-fields { grid-template-columns: 90px minmax(0, 1fr); }
-  .v2-menu-page { grid-template-columns: 30px minmax(0, 1fr) 80px; }
-  .v2-menu-page .v2-menu-mini:not(.v2-menu-num) { grid-column: 1 / -1; }
-  .v2-menu-del { margin-left: 0; }
 }
 
 /* ---------- CRM próprio: painel, leads, ficha do lead, funis e reuniões */

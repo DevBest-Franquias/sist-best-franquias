@@ -154,7 +154,7 @@ def test_crm_lead_through_both_funnels(app, client):
 
     # métricas: 1 agendada (ganho do SDR), 1 reagendada, 1 realizada, 1 no-show
     painel = client.get("/v2/crm/").get_data(as_text=True)
-    assert "Painel do CRM" in painel and "ganhos do SDR" in painel
+    assert "<h1>Painel</h1>" in painel and "ganhos do SDR" in painel
     with app.app_context(), app.test_request_context():
         from flask_login import login_user
 
@@ -163,8 +163,10 @@ def test_crm_lead_through_both_funnels(app, client):
         login_user(User.query.filter_by(username="admin").one())
         rates, by_sdr = crm.rates(now_br().date().replace(day=1), "sdr_id")
     assert rates.rescheduled == 1 and rates.scheduled == 1
-    reunioes = client.get("/v2/crm/reunioes").get_data(as_text=True)
-    assert "Reuniões" in reunioes and "No-show por SDR" in reunioes and "Compareceu" in reunioes
+    # 2.0.0-alfa.28: as reuniões moram no Painel; o endereço antigo leva à parte delas
+    assert 'id="reunioes"' in painel and "Taxa de no-show" in painel and "Compareceu" in painel
+    old = client.get("/v2/crm/reunioes?mes=2026-01")
+    assert old.status_code == 302 and old.headers["Location"].endswith("/v2/crm/?mes=2026-01#reunioes")
 
 
 def _seed_bases_and_pipedrive(app, sdr_id, closer_id):
@@ -247,9 +249,12 @@ def test_crm_visibility_by_owner(app, client):
     # SDR não tem a lista de leads nem o botão de atualizar
     assert sdr.get("/v2/crm/leads").status_code == 302
     assert sdr.get("/v2/crm/bases").status_code == 302
-    # menu do SDR: funil de prospecção e reuniões; sem funil de vendas
+    # menu do SDR: o Painel (com as reuniões dele) e o funil de prospecção; sem funil de vendas
     nav = sdr.get("/v2/crm/funil-prospeccao").get_data(as_text=True).split('class="v2-nav"')[1].split("</nav>")[0]
-    assert ">Pipeline SDR<" in nav and ">Reuniões<" in nav and ">Pipeline Closer<" not in nav
+    assert ">Pipeline SDR<" in nav and ">Painel<" in nav and ">Reuniões<" not in nav and ">Pipeline Closer<" not in nav
+    painel = sdr.get("/v2/crm/")
+    assert painel.status_code == 200 and 'id="reunioes"' in painel.get_data(as_text=True)
+    assert ">Leads<" not in painel.get_data(as_text=True).split('class="v2-toolbar"')[1].split("</div>\n</div>")[0]
     assert 'data-group="sdr"' in nav and 'data-group="closer"' not in nav  # o SDR não vê o grupo Closer
 
 

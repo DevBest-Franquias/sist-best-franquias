@@ -65,7 +65,8 @@ def test_v0_profiles_limit_sections(app, client, user_client):
     # administrador: entra pelo painel do CRM e vê as configurações
     assert client.get("/v2/").headers["Location"].endswith("/v2/crm/atividades")
     page = client.get("/v2/comercial/painel").get_data(as_text=True)
-    assert "Administrador" in page and "Configurações" in page and "/v2/comercial/fila" in page
+    assert "Administrador" in page and "Configurações" in page
+    assert "/v2/comercial/fila" in client.get("/v2/andamento").get_data(as_text=True)  # Dados do Pipedrive
     # usuário comum: fila, bases, ligações, metas, pipeline, envios e alertas; nada de painel, gestão ou usuários
     assert user_client.get("/v2/").headers["Location"].endswith("/v2/comercial/fila")
     for path in ["/v2/comercial/fila", "/v2/comercial/bases/", "/v2/comercial/ligacoes", "/v2/comercial/metas",
@@ -117,7 +118,7 @@ def test_legacy_screens_inside_new_version(app, client):
         assert 'href="/metas' not in page and 'href="/fila' not in page and 'href="/usuarios' not in page, path
     # aba ativa e área destacada
     metas = client.get("/v2/comercial/metas").get_data(as_text=True)
-    assert 'class="v2-item is-active" href="/v2/comercial/metas"' in metas
+    assert "Dados do Pipedrive" in metas.split('class="v2-where"')[1].split("</div>")[0]
     # redirecionamento de uma tela do sistema atual continua na nova versão
     saved = client.post("/v2/comercial/fila/cadencia", data={"canal": [""], "espera": ["0"]})
     assert saved.status_code == 302 and saved.headers["Location"].startswith("/v2/comercial/fila")
@@ -736,19 +737,22 @@ def _area_list(page):
 def test_sidebar_sections_configured_by_master(app, client, user_client):
     """2.0.0-alfa.21: as áreas (Marketing, Comercial, Onboarding, Ongoing, Gestão à Vista) ficam numa lista no topo,
     uma por vez, e o menu lateral mostra só as telas da área escolhida; Dados do Pipedrive e Configurações continuam
-    no rodapé. Só o admin master muda áreas e telas (Configurações → Menu), e cada pessoa continua vendo só as telas
-    do perfil dela. Envios sai do menu (mora dentro de Bases) e o botão Subir atividade sai do topo."""
+    no rodapé. Áreas e telas ficam definidas no código (a tela Configurações → Menu saiu na 2.0.0-alfa.28), e cada
+    pessoa continua vendo só as telas do perfil dela. Envios sai do menu (mora dentro de Bases) e o botão Subir atividade sai do topo."""
     page = client.get("/v2/crm/atividades").get_data(as_text=True)
     top, nav = _area_list(page)
     names = [">Marketing<", ">Comercial<", ">Onboarding<", ">Ongoing<", ">Gestão à Vista<"]
     assert all(n in top for n in names) and [top.index(n) for n in names] == sorted(top.index(n) for n in names)
     assert "Dados do Pipedrive" not in top and top.count("aria-current=true") == 1
-    assert 'is-current" href="/v2/crm/atividades"' in top  # a área da tela aberta; cada opção abre a 1ª tela dela
+    assert 'is-current" href="/v2/crm/"' in top  # a área da tela aberta; cada opção abre a 1ª tela dela
     assert 'href="/v2/marketing/painel"' in top
     # menu lateral: só o Comercial (com o COF); nada das outras áreas, e sem seções que recolhem
     assert 'data-area="crm"' in nav and nav.count("data-area=") == 1 and "data-sec=" not in nav
-    assert ">Leads<" in nav and ">Bases de leads<" in nav and ">Reuniões<" in nav and ">COF<" in nav
+    assert ">Leads<" in nav and ">Bases de leads<" in nav and ">COF<" in nav
     assert ">Fila<" not in nav
+    # 2.0.0-alfa.28: Comercial na ordem Painel, SDR, Closer e o resto embaixo; Reuniões entrou no Painel
+    assert ">Reuniões<" not in nav and ">Painel do CRM<" not in nav and ">Painel<" in nav
+    assert nav.index(">Painel<") < nav.index('data-group="sdr"') < nav.index('data-group="closer"') < nav.index(">Atividades<")
     # 2.0.0-alfa.22: no Comercial, as duas operações em sanfonas: SDR (Pipeline SDR e as metas do SDR) e Closer
     # (Pipeline Closer e as metas do closer); as outras telas ficam fora dos grupos
     sdr = nav.split('data-group="sdr"')[1].split("</details>")[0]
@@ -763,7 +767,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     opened = side.split('data-group="closer"')[1].split(">")[0]
     assert "open" in opened and 'is-active" href="/v2/crm/metas?funcao=closer"' in side
     assert "Comercial · Closer" in metas.split('class="v2-where"')[1].split("</div>")[0]
-    assert ">Comissões<" not in nav and ">Simulador de funil<" not in nav and ">Guia de copy e contratos<" not in nav
+    assert ">Comissões<" not in nav and ">Guia de copy e contratos<" not in nav
     # escolher outra área: abre a primeira tela dela e o menu lateral troca
     ongoing = client.get("/v2/ongoing/painel").get_data(as_text=True)
     top, nav = _area_list(ongoing)
@@ -772,9 +776,11 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     # tela fora das áreas (Dados do Pipedrive): o menu lateral continua na última área aberta
     page = client.get("/v2/comercial/metas").get_data(as_text=True)
     assert 'data-area="ongoing"' in _area_list(page)[1]
-    foot = page.split('class="v2-side-foot"')[1]
-    pipedrive = foot.split("data-legacy")[1].split("</details>")[0]
-    assert ">Dados do Pipedrive<" in pipedrive and "legado" in pipedrive
+    # 2.0.0-alfa.28: Dados do Pipedrive saem do menu e ficam na tela de Andamento da 2.0 (botão Versão 2.0 do topo)
+    assert "data-legacy" not in page and "Dados do Pipedrive" in page.split('class="v2-where"')[1].split("</div>")[0]
+    overview = client.get("/v2/andamento").get_data(as_text=True)
+    pipedrive = overview.split('id="pipedrive"')[1].split("</section>")[0]
+    assert ">Dados do Pipedrive<" in pipedrive.replace("</svg> ", ">") and "Legado" in pipedrive
     assert ">Funil do Pipedrive<" in pipedrive
     menu_html = page.split('class="v2-nav"')[1].split("</aside>")[0]  # telas da área e o rodapé
     assert ">Envios<" not in page and ">Pipeline<" not in menu_html and ">BestPipe<" not in menu_html
@@ -784,37 +790,17 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert "Subir atividade" not in page.split('class="v2-top"')[1].split("</header>")[0]
     assert 'data-side-resize' in page and 'data-side-toggle' not in page and "v2-brand" in page
     # as bases do sistema atual abrem a tela delas de novo (não levam mais para Leads); Envios fica em Bases
-    bases = client.get("/v2/comercial/bases/")
+    # quem não abre o Andamento (aqui, o usuário comum) continua com Dados do Pipedrive no rodapé do menu
+    bases = user_client.get("/v2/comercial/bases/")
     assert bases.status_code == 200 and 'is-active" href="/v2/comercial/bases/"' in bases.get_data(as_text=True)
-    envios = client.get("/v2/comercial/bases/atividades").get_data(as_text=True).split('data-legacy')[1]
+    envios = user_client.get("/v2/comercial/bases/atividades").get_data(as_text=True).split('data-legacy')[1]
     assert 'is-active" href="/v2/comercial/bases/"' in envios.split("</details>")[0]
-    # administrador comum vê o menu, mas não muda
-    assert "Só o admin master muda o menu" in client.get("/v2/configuracoes/menu").get_data(as_text=True)
-    assert client.post("/v2/configuracoes/menu", data={"secao": ["comercial"]}).status_code in (302, 403)
-    with app.app_context():
-        from app.v2 import menu
-        assert not menu.is_custom()
-    make_master(app)
-    form = {"secao": ["comercial", "cof", "novo-1"], "nome:comercial": "Vendas", "icone:comercial": "briefcase",
-            "ordem:comercial": "2", "nome:cof": "COF", "ordem:cof": "1", "apagar:cof": "1",
-            "nome:novo-1": "Contratos", "icone:novo-1": "file-text", "situacao:novo-1": "andamento", "ordem:novo-1": "3",
-            "tela:metas": "comercial", "pos:metas": "1", "tela:fila": "comercial", "pos:fila": "2",
-            "tela:cof": "cof", "tela:comissoes": "novo-1", "tela:pipeline": ""}
-    assert client.post("/v2/configuracoes/menu", data=form).status_code == 302
-    page = client.get("/v2/comercial/metas").get_data(as_text=True)
-    top, nav = _area_list(page)
-    assert ">Vendas<" in top and ">Contratos<" in top and ">Gestão à Vista<" in top  # seção fora do formulário fica
-    assert top.index(">Vendas<") < top.index(">Contratos<")  # ordem escolhida
-    assert ">Vendas<" in nav and nav.index(">Metas de reuniões<") < nav.index(">Fila<")
-    assert ">Funil do Pipedrive<" not in page and ">COF<" not in page  # oculta e seção apagada
-    assert client.get("/v2/comercial/pipeline").status_code == 200  # fora do menu, mas abre pelo endereço
-    # o perfil de acesso segue valendo: o usuário comum não vê Contratos (comissões fora do perfil dele)
-    other = user_client.get("/v2/comercial/fila").get_data(as_text=True)
-    assert ">Contratos<" not in other and ">Fila<" in _area_list(other)[1]
-    # voltar ao padrão
-    client.post("/v2/configuracoes/menu/padrao")
-    assert ">COF<" in _area_list(client.get("/v2/crm/atividades").get_data(as_text=True))[1]
-
+    # 2.0.0-alfa.28: a ordem do menu fica no código; a tela Configurações → Menu saiu
+    for _ in range(2):  # administrador comum e master: o endereço antigo cai na primeira aba de configurações
+        old = client.get("/v2/configuracoes/menu")
+        assert old.status_code == 302 and "/menu" not in old.headers["Location"]
+        make_master(app)
+    assert ">Menu<" not in client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
 
 def test_progress_backlog_and_log(app, client, user_client):
     """Andamento da 2.0: porcentagem no topo, backlog que o administrador edita e o log das versões da 2.x."""
@@ -870,3 +856,56 @@ def test_cargo_frozen_from_pipedrive_link(app):
             migrations._cargo_sem_pipedrive(conn)
         assert db.session.get(V2UserAccess, sdr_id).profile == "closer"
         assert db.session.get(V2UserAccess, comum.id) is None
+
+
+def test_account_menu_and_profile_photo(app, client, user_client):
+    """2.0.0-alfa.28: a conta sai do rodapé do menu e vira a foto no canto do topo, que abre Editar perfil, Tema e
+    Sair. Cada pessoa sobe a própria foto em Minha conta (recorte redondo no navegador); a foto fica em
+    v2_user_photo, e o endereço dela muda a cada troca."""
+    import base64
+
+    from app.v2.models import V2UserPhoto
+
+    page = client.get("/v2/crm/atividades").get_data(as_text=True)
+    top = page.split('class="v2-top"')[1].split("</header>")[0]
+    me = top.split("data-me-menu")[1].split("</details>")[0]
+    assert 'href="/v2/conta"' in me and ">Editar perfil<" in me and 'data-theme-set="light"' in me
+    assert 'data-theme-set="dark"' in me and ">Sair<" in me and "data-logout" in me
+    assert "data-theme-toggle" not in top and top.count("data-logout") == 1  # tema e sair só dentro da conta
+    assert 'class="v2-user' not in page  # o nome e a bolinha saíram do rodapé do menu
+    assert ">A<" in me.split("</summary>")[0]  # sem foto: a inicial
+    account = client.get("/v2/conta").get_data(as_text=True)
+    assert "data-photo-editor" in account and "foto.js" in account and "Escolher foto" in account
+
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 200
+    data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
+    answer = client.post("/v2/conta/foto", data={"foto": data_url})
+    assert answer.status_code == 302 and answer.headers["Location"].endswith("/v2/conta")
+    with app.app_context():
+        admin = User.query.filter_by(username="admin").one()
+        photo = db.session.get(V2UserPhoto, admin.id)
+        assert photo.mime == "image/jpeg" and photo.size == len(jpeg)
+        admin_id = admin.id
+    page = client.get("/v2/crm/atividades").get_data(as_text=True)
+    me = page.split("data-me-menu")[1].split("</details>")[0]
+    src = me.split('<img src="')[1].split('"')[0]
+    assert src.startswith(f"/v2/fotos/{admin_id}?v=")
+    image = user_client.get(src)  # qualquer pessoa logada vê a foto dos outros
+    assert image.status_code == 200 and image.data == jpeg and image.mimetype == "image/jpeg"
+    assert "immutable" in image.headers["Cache-Control"]
+    assert app.test_client().get(src).status_code == 302  # sem login, não
+    assert "Trocar foto" in client.get("/v2/conta").get_data(as_text=True)
+    # recusa o que não é imagem (pelo conteúdo, não pelo nome)
+    fake = "data:image/png;base64," + base64.b64encode(b"<svg onload=alert(1)>").decode()
+    client.post("/v2/conta/foto", data={"foto": fake})
+    assert "O arquivo não é uma imagem válida" in client.get("/v2/conta").get_data(as_text=True)
+    huge = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff" + b"\x00" * 500_000).decode()
+    client.post("/v2/conta/foto", data={"foto": huge})
+    with app.app_context():
+        assert db.session.get(V2UserPhoto, admin_id).size == len(jpeg)  # a foto anterior continua
+    # remover volta para a inicial
+    client.post("/v2/conta/foto", data={"action": "remover"})
+    with app.app_context():
+        assert db.session.get(V2UserPhoto, admin_id) is None
+    assert client.get(src).status_code == 404
+    assert 15 in migrations.migration_ids()
