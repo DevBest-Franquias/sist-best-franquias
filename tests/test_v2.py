@@ -737,7 +737,7 @@ def _area_list(page):
 def test_sidebar_sections_configured_by_master(app, client, user_client):
     """2.0.0-alfa.21: as áreas (Marketing, Comercial, Onboarding, Ongoing, Gestão à Vista) ficam numa lista no topo,
     uma por vez, e o menu lateral mostra só as telas da área escolhida; Dados do Pipedrive e Configurações continuam
-    no rodapé. Áreas e telas ficam definidas no código (a tela Configurações → Menu saiu na 2.0.0-alfa.26), e cada
+    no rodapé. Áreas e telas ficam definidas no código (a tela Configurações → Menu saiu na 2.0.0-alfa.28), e cada
     pessoa continua vendo só as telas do perfil dela. Envios sai do menu (mora dentro de Bases) e o botão Subir atividade sai do topo."""
     page = client.get("/v2/crm/atividades").get_data(as_text=True)
     top, nav = _area_list(page)
@@ -750,7 +750,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert 'data-area="crm"' in nav and nav.count("data-area=") == 1 and "data-sec=" not in nav
     assert ">Leads<" in nav and ">Bases de leads<" in nav and ">COF<" in nav
     assert ">Fila<" not in nav
-    # 2.0.0-alfa.26: Comercial na ordem Painel, SDR, Closer e o resto embaixo; Reuniões entrou no Painel
+    # 2.0.0-alfa.28: Comercial na ordem Painel, SDR, Closer e o resto embaixo; Reuniões entrou no Painel
     assert ">Reuniões<" not in nav and ">Painel do CRM<" not in nav and ">Painel<" in nav
     assert nav.index(">Painel<") < nav.index('data-group="sdr"') < nav.index('data-group="closer"') < nav.index(">Atividades<")
     # 2.0.0-alfa.22: no Comercial, as duas operações em sanfonas: SDR (Pipeline SDR e as metas do SDR) e Closer
@@ -776,7 +776,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     # tela fora das áreas (Dados do Pipedrive): o menu lateral continua na última área aberta
     page = client.get("/v2/comercial/metas").get_data(as_text=True)
     assert 'data-area="ongoing"' in _area_list(page)[1]
-    # 2.0.0-alfa.26: Dados do Pipedrive saem do menu e ficam na tela de Andamento da 2.0 (botão Versão 2.0 do topo)
+    # 2.0.0-alfa.28: Dados do Pipedrive saem do menu e ficam na tela de Andamento da 2.0 (botão Versão 2.0 do topo)
     assert "data-legacy" not in page and "Dados do Pipedrive" in page.split('class="v2-where"')[1].split("</div>")[0]
     overview = client.get("/v2/andamento").get_data(as_text=True)
     pipedrive = overview.split('id="pipedrive"')[1].split("</section>")[0]
@@ -795,7 +795,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert bases.status_code == 200 and 'is-active" href="/v2/comercial/bases/"' in bases.get_data(as_text=True)
     envios = user_client.get("/v2/comercial/bases/atividades").get_data(as_text=True).split('data-legacy')[1]
     assert 'is-active" href="/v2/comercial/bases/"' in envios.split("</details>")[0]
-    # 2.0.0-alfa.26: a ordem do menu fica no código; a tela Configurações → Menu saiu
+    # 2.0.0-alfa.28: a ordem do menu fica no código; a tela Configurações → Menu saiu
     for _ in range(2):  # administrador comum e master: o endereço antigo cai na primeira aba de configurações
         old = client.get("/v2/configuracoes/menu")
         assert old.status_code == 302 and "/menu" not in old.headers["Location"]
@@ -859,7 +859,7 @@ def test_cargo_frozen_from_pipedrive_link(app):
 
 
 def test_account_menu_and_profile_photo(app, client, user_client):
-    """2.0.0-alfa.26: a conta sai do rodapé do menu e vira a foto no canto do topo, que abre Editar perfil, Tema e
+    """2.0.0-alfa.28: a conta sai do rodapé do menu e vira a foto no canto do topo, que abre Editar perfil, Tema e
     Sair. Cada pessoa sobe a própria foto em Minha conta (recorte redondo no navegador); a foto fica em
     v2_user_photo, e o endereço dela muda a cada troca."""
     import base64

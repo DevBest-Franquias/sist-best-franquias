@@ -9,6 +9,21 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.28] — 21/12/2026 · Conta no topo, foto de perfil e Painel do Comercial com as reuniões
+
+- **Conta no canto do topo**: o nome e a bolinha saem do rodapé do menu lateral. No topo, à direita, fica só a bolinha
+  com a foto da pessoa, que abre **Editar perfil**, **Tema** (claro ou escuro; sai o botão solto do topo) e **Sair**
+  (sai o botão solto do topo).
+- **Foto de perfil**: cada pessoa sobe a própria foto em Editar perfil, com recorte redondo (arrastar e zoom) antes de
+  salvar; dá para trocar ou remover. A foto aparece no topo e no perfil.
+- **Dados do Pipedrive** passam para a tela de Andamento da 2.0 (botão Versão 2.0 do topo). Quem não abre o Andamento
+  continua com o bloco no rodapé do menu.
+- **Menu definido no código**: sai a tela Configurações → Menu. O que tinha sido salvo por ela deixa de valer.
+- **Comercial** na ordem **Painel** (antes Painel do CRM), **SDR**, **Closer** e as outras telas embaixo.
+- **Reuniões dentro do Painel**: para registrar o resultado, próximas, com resultado e o no-show por SDR e por closer
+  ficam no fim do Painel; o item Reuniões sai do menu e o endereço antigo leva para lá. Quem tinha só Reuniões no
+  perfil (SDR e closer) abre o Painel, com os próprios números.
+
 ## [2.0.0-alfa.27] — 21/12/2026 · Contratos pelo BestPipe
 
 Fase 4 do envio de COF, segunda parte. Como na COF, o que grava fica **desligado até a virada**: até lá o contrato

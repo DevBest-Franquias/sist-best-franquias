@@ -110,7 +110,7 @@ def overview():
     """Andamento da construção da 2.0: porcentagem pronta, backlog, sistemas e o log das versões da 2.x."""
     items = andamento.load()
     log = [e for e in version.changelog() if e.get("line") == "v2"]
-    # Dados do Pipedrive (legado) moram aqui desde a 2.0.0-alfa.26, fora do menu lateral
+    # Dados do Pipedrive (legado) moram aqui desde a 2.0.0-alfa.28, fora do menu lateral
     pipedrive = next((s for s in menu.sidebar()["sections"] if s["id"] == menu.LEGACY_SECTION), None)
     return render_template("v2/home.html", pipedrive=pipedrive, systems=SYSTEMS, status_label=STATUS_LABEL, blocks=BLOCKS,
                            block_by_key=BLOCK, items=items, phases=andamento.by_phase(items),

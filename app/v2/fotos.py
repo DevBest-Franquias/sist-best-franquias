@@ -1,4 +1,4 @@
-"""Foto de perfil de cada pessoa (2.0.0-alfa.26).
+"""Foto de perfil de cada pessoa (2.0.0-alfa.28).
 
 A pessoa escolhe a imagem em Minha conta, ajusta o recorte redondo no navegador (arrastar e zoom) e o navegador manda
 só o quadrado recortado, já pequeno (SIZE × SIZE). Aqui a imagem é conferida (tipo pelo conteúdo, tamanho) e guardada

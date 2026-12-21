@@ -308,7 +308,7 @@ class V2LeadFile(db.Model):
 
 
 class V2UserPhoto(db.Model):
-    """Foto de perfil de cada pessoa (2.0.0-alfa.26): quadrada, recortada em círculo no navegador antes de subir.
+    """Foto de perfil de cada pessoa (2.0.0-alfa.28): quadrada, recortada em círculo no navegador antes de subir.
     Fica no banco, como as planilhas (a Vercel não tem disco); a tabela de usuários do sistema atual não muda."""
 
     __tablename__ = "v2_user_photo"

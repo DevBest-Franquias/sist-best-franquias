@@ -163,7 +163,7 @@ def test_crm_lead_through_both_funnels(app, client):
         login_user(User.query.filter_by(username="admin").one())
         rates, by_sdr = crm.rates(now_br().date().replace(day=1), "sdr_id")
     assert rates.rescheduled == 1 and rates.scheduled == 1
-    # 2.0.0-alfa.26: as reuniões moram no Painel; o endereço antigo leva à parte delas
+    # 2.0.0-alfa.28: as reuniões moram no Painel; o endereço antigo leva à parte delas
     assert 'id="reunioes"' in painel and "Taxa de no-show" in painel and "Compareceu" in painel
     old = client.get("/v2/crm/reunioes?mes=2026-01")
     assert old.status_code == 302 and old.headers["Location"].endswith("/v2/crm/?mes=2026-01#reunioes")

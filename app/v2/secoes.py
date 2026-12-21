@@ -134,7 +134,7 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
         if name.startswith("lead_base"):
             return "crm_bases"  # Bases de leads da 2.0 (lead_bases_views.py)
         if name == "crm_painel":
-            # o painel traz as reuniões (2.0.0-alfa.26): abre para quem tem o painel ou as reuniões no perfil
+            # o painel traz as reuniões (2.0.0-alfa.28): abre para quem tem o painel ou as reuniões no perfil
             return "crm" if can("crm") or not can("reunioes") else "reunioes"
         if name.startswith("crm_"):
             return CRM_ENDPOINTS.get(name)  # ficha e ações do lead: a tela confere quem vê o lead (crm_views.py)

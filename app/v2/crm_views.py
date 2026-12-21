@@ -53,7 +53,7 @@ def _by_person(per: dict) -> list:
 
 @bp.route("/crm/")
 def crm_painel():
-    """Painel do Comercial: os dois funis, os números do mês e, desde a 2.0.0-alfa.26, as reuniões (para registrar,
+    """Painel do Comercial: os dois funis, os números do mês e, desde a 2.0.0-alfa.28, as reuniões (para registrar,
     próximas, com resultado e no-show por pessoa), que tinham tela própria. Abre para quem tem o painel ou as
     reuniões no perfil; quem não é líder vê só os próprios números e reuniões."""
     month = _month()
@@ -430,5 +430,5 @@ def crm_onboarding():
 
 @bp.route("/crm/reunioes")
 def crm_reunioes():
-    """Reuniões moram no Painel desde a 2.0.0-alfa.26: o endereço antigo leva à parte de reuniões dele."""
+    """Reuniões moram no Painel desde a 2.0.0-alfa.28: o endereço antigo leva à parte de reuniões dele."""
     return redirect(url_for("v2.crm_painel", mes=request.args.get("mes") or None) + "#reunioes")

@@ -2,7 +2,7 @@
 botões das telas. A área se escolhe na lista do topo (à direita) e o menu lateral mostra só as telas dela.
 
 O menu é definido aqui, no código (MENU): quais seções existem, o nome, o ícone, a ordem e as telas de cada uma. Até a
-2.0.0-alfa.26 o admin master mudava isso em Configurações → Menu; essa tela saiu, e o que ficou salvo dela no banco não
+2.0.0-alfa.28 o admin master mudava isso em Configurações → Menu; essa tela saiu, e o que ficou salvo dela no banco não
 vale mais. O menu só decide onde cada tela aparece: quem pode abrir cada tela continua sendo o perfil de acesso
 (secoes.py). Configurações fica sempre no rodapé do menu (não entra aqui, para ninguém se trancar fora).
 """
@@ -112,7 +112,7 @@ STATUSES = {"": "No ar", "andamento": "Em andamento"}
 MENU = [
     {"id": "marketing", "label": "Marketing", "icon": "megaphone", "status": "",
      "pages": ["marketing.painel", "marketing.copy"]},
-    # Comercial (2.0.0-alfa.26): Painel, SDR e Closer em cima; as outras telas embaixo, ainda sem ordem decidida
+    # Comercial (2.0.0-alfa.28): Painel, SDR e Closer em cima; as outras telas embaixo, ainda sem ordem decidida
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
      "pages": ["crm.painel", "crm.sdr", "crm.metas", "crm.vendas", "crm.metas_closer",
                "crm.atividades", "gestao.simulador", "crm.leads", "crm.bases", "crm.cadencias", "crm.mensagens",
