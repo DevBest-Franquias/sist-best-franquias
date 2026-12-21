@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from flask import request, url_for
 
-from . import secoes
+from . import atividades, secoes
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,7 @@ class Page:
     home: str = ""  # seção do MENU onde a tela fica ("" = fora do menu, como Envios, que mora dentro de Bases)
     hint: str = ""  # descrição curta da tela
     group: str = ""  # grupo (sanfona) dentro da área: GROUPS
+    also: str = ""  # outra chave do perfil que a pessoa também precisa ter para ver a tela no menu
 
 
 # Grupos dentro de uma área (2.0.0-alfa.22): as duas operações do comercial. Cada grupo vira uma sanfona no menu
@@ -42,8 +43,16 @@ def _block(block: str, tab: str = "painel") -> dict:
 _PAGES = [
     # CRM próprio: onde o time atua (atividades, leads, bases de leads da 2.0, os funis, reuniões, metas, cadências e
     # mensagens de WhatsApp, como no protótipo do BestPipe)
-    Page("crm.atividades", "Atividades", "list-checks", "v2.crm_atividades", {}, "atividades", "crm",
-         "O que fazer hoje: atrasadas, para hoje, reuniões e leads sem próximo passo (lista e calendário)"),
+    # Atividades dentro de SDR, de Closer e do Onboarding (2.0.0-alfa.30): cada uma com as atividades daquele papel
+    Page("crm.atividades", "Atividades", "list-checks", "v2.crm_atividades", {"funcao": "sdr"}, "atividades", "crm",
+         "O que o SDR faz hoje: atrasadas, para hoje, reuniões e leads sem próximo passo (lista e calendário)",
+         group="sdr"),
+    Page("crm.atividades_closer", "Atividades", "list-checks", "v2.crm_atividades", {"funcao": "closer"},
+         "atividades", "crm", "O que o closer faz hoje: atrasadas, para hoje, reuniões e leads sem próximo passo",
+         group="closer"),
+    Page("onboarding.atividades", "Atividades", "list-checks", "v2.crm_atividades", {"funcao": "onboarding"},
+         "atividades", "onboarding", "O que o implantador faz hoje: atrasadas, para hoje e leads sem próximo passo",
+         also="onboarding"),
     Page("crm.painel", "Painel", "layout-dashboard", "v2.crm_painel", {}, ("crm", "reunioes"), "crm",
          "Funis, números do mês e as reuniões: para registrar, próximas, comparecimento e no-show"),
     Page("crm.leads", "Leads", "users", "v2.crm_leads", {}, "crm", "crm",
@@ -114,11 +123,11 @@ MENU = [
      "pages": ["marketing.painel", "marketing.copy"]},
     # Comercial (2.0.0-alfa.28): Painel, SDR e Closer em cima; as outras telas embaixo, ainda sem ordem decidida
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
-     "pages": ["crm.painel", "crm.sdr", "crm.metas", "crm.vendas", "crm.metas_closer",
-               "crm.atividades", "gestao.simulador", "crm.leads", "crm.bases", "crm.cadencias", "crm.mensagens",
+     "pages": ["crm.painel", "crm.atividades", "crm.sdr", "crm.metas", "crm.atividades_closer", "crm.vendas",
+               "crm.metas_closer", "gestao.simulador", "crm.leads", "crm.bases", "crm.cadencias", "crm.mensagens",
                "cof"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "",
-     "pages": ["onboarding.funil", "onboarding.painel"]},
+     "pages": ["onboarding.funil", "onboarding.atividades", "onboarding.painel"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
     {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "", "pages": ["gestao.painel", "gestao.metas"]},
     {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "",
@@ -142,7 +151,10 @@ def current_key() -> str | None:
     endpoint, args = request.endpoint, request.view_args or {}
     if endpoint and endpoint.startswith("v2.crm_"):
         name = endpoint[len("v2.crm_"):]
-        if name in ("painel", "sdr", "vendas", "atividades", "cadencias", "mensagens"):
+        if name == "atividades":
+            role = atividades.role_arg()
+            return {"sdr": "crm.atividades", "closer": "crm.atividades_closer"}.get(role, "onboarding.atividades")
+        if name in ("painel", "sdr", "vendas", "cadencias", "mensagens"):
             return f"crm.{name}"
         if name in ("onboarding", "move_onb"):
             return "onboarding.funil"
@@ -185,7 +197,8 @@ def _metas_key() -> str:
 
 def _visible(page: Page) -> bool:
     keys = page.access if isinstance(page.access, tuple) else (page.access,)
-    return any(secoes.can(k) for k in keys) and (not page.group or secoes.can(GROUPS[page.group]["access"]))
+    return (any(secoes.can(k) for k in keys) and (not page.also or secoes.can(page.also))
+            and (not page.group or secoes.can(GROUPS[page.group]["access"])))
 
 
 def _blocks(items: list[dict]) -> list[dict]:

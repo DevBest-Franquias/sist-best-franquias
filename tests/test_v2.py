@@ -752,16 +752,23 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert ">Fila<" not in nav
     # 2.0.0-alfa.28: Comercial na ordem Painel, SDR, Closer e o resto embaixo; Reuniões entrou no Painel
     assert ">Reuniões<" not in nav and ">Painel do CRM<" not in nav and ">Painel<" in nav
-    assert nav.index(">Painel<") < nav.index('data-group="sdr"') < nav.index('data-group="closer"') < nav.index(">Atividades<")
+    assert nav.index(">Painel<") < nav.index('data-group="sdr"') < nav.index('data-group="closer"') < nav.index(">Leads<")
     # 2.0.0-alfa.22: no Comercial, as duas operações em sanfonas: SDR (Pipeline SDR e as metas do SDR) e Closer
     # (Pipeline Closer e as metas do closer); as outras telas ficam fora dos grupos
     sdr = nav.split('data-group="sdr"')[1].split("</details>")[0]
     closer = nav.split('data-group="closer"')[1].split("</details>")[0]
     assert ">SDR<" in sdr and ">Pipeline SDR<" in sdr and 'href="/v2/crm/metas?funcao=sdr"' in sdr
     assert ">Closer<" in closer and ">Pipeline Closer<" in closer and 'href="/v2/crm/metas?funcao=closer"' in closer
-    assert sdr.count('class="v2-item') == 2 and closer.count('class="v2-item') == 2
+    assert sdr.count('class="v2-item') == 3 and closer.count('class="v2-item') == 3
+    # 2.0.0-alfa.30: Atividades dentro de cada grupo (as do SDR e as do closer), e não mais solta no menu
+    assert 'href="/v2/crm/atividades?funcao=sdr"' in sdr and 'href="/v2/crm/atividades?funcao=closer"' in closer
+    outside = nav.split('data-group="closer"')[1].split("</details>", 1)[1]
+    assert ">Atividades<" not in outside and nav.count(">Atividades<") == 2
     assert ">Leads<" not in sdr + closer and ">Reuniões<" not in sdr + closer
-    assert ' open>' not in nav.split('data-group="sdr"')[1].split(">")[0] + ">"  # fechadas fora delas
+    # Atividades sem função no endereço (entrada do sistema) abre como a do SDR: a sanfona SDR aberta, Closer fechada
+    assert ' open>' in nav.split('data-group="sdr"')[1].split(">")[0] + ">"
+    assert ' open>' not in nav.split('data-group="closer"')[1].split(">")[0] + ">"
+    assert 'is-active" href="/v2/crm/atividades?funcao=sdr"' in sdr
     metas = client.get("/v2/crm/metas?funcao=closer").get_data(as_text=True)
     side = metas.split('class="v2-nav"')[1].split("</nav>")[0]
     opened = side.split('data-group="closer"')[1].split(">")[0]

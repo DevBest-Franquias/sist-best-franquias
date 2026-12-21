@@ -378,3 +378,53 @@ def test_old_load_leads_are_removed(app):
         assert V2LeadEvent.query.count() == 2 and V2Activity.query.count() == 2
         assert Contact.query.count() == 1 and Base.query.count() == 1  # sistema atual intacto
     assert any(number == 10 for number, _name, _fn in migrations.MIGRATIONS)
+
+
+def test_activities_inside_sdr_closer_and_onboarding(app, client):
+    """2.0.0-alfa.30: Atividades sai do menu solto do Comercial e entra em SDR e em Closer (e no Onboarding, para o
+    implantador): cada uma mostra as atividades que a pessoa faz naquele papel no lead."""
+    sdr_id = add_user(app, "sdr", pd_role="sdr")
+    closer_id = add_user(app, "closer", pd_role="closer")
+    impl_id = add_user(app, "impl")
+    with app.app_context():
+        from app.models import User
+        from app.v2 import secoes
+
+        secoes.save_access(db.session.get(User, impl_id), "implantador", [], None)
+        now = now_br()
+        prosp = V2Lead(name="Lead Prospeccao", sdr_id=sdr_id, sdr_stage="tentativa", sdr_stage_at=now,
+                       created_at=now, updated_at=now)
+        venda = V2Lead(name="Lead Venda", sdr_id=sdr_id, closer_id=closer_id, sdr_stage="reuniao", sdr_stage_at=now,
+                       sales_stage="cof", sales_stage_at=now, created_at=now, updated_at=now)
+        onb = V2Lead(name="Lead Implantacao", sdr_id=sdr_id, closer_id=closer_id, impl_id=impl_id,
+                     sdr_stage="reuniao", sdr_stage_at=now, sales_stage="ganho", sales_stage_at=now,
+                     onb_stage="inicio", created_at=now, updated_at=now)
+        db.session.add_all([prosp, venda, onb])
+        db.session.flush()
+        for lead, owner, title in ((prosp, sdr_id, "Ligar para o lead"), (venda, closer_id, "Mandar a COF"),
+                                   (onb, impl_id, "Marcar a implantacao")):
+            db.session.add(V2Activity(lead_id=lead.id, owner_id=owner, type="ligacao", title=title,
+                                      due_at=now + timedelta(hours=1), created_at=now))
+        db.session.commit()
+
+    def page(c, funcao=None):
+        url = "/v2/crm/atividades" + (f"?funcao={funcao}" if funcao else "")
+        return c.get(url).get_data(as_text=True)
+
+    # o time vê cada papel separado
+    assert "Ligar para o lead" in page(client, "sdr") and "Mandar a COF" not in page(client, "sdr")
+    closer_page = page(client, "closer")
+    assert "Mandar a COF" in closer_page and "Ligar para o lead" not in closer_page
+    assert 'name="funcao" value="closer"' in closer_page and "funcao=closer" in closer_page.split("bp-seg")[1]
+    onb_page = page(client, "onboarding")
+    assert "Marcar a implantacao" in onb_page and "Mandar a COF" not in onb_page
+    # cada pessoa, sem a função no endereço, cai no próprio papel, com o item certo aceso no menu
+    sdr, closer, impl = login(app, "sdr"), login(app, "closer"), login(app, "impl")
+    assert "Ligar para o lead" in page(sdr)
+    mine = page(closer)
+    assert "Mandar a COF" in mine and 'is-active" href="/v2/crm/atividades?funcao=closer"' in mine
+    mine = page(impl)
+    assert "Marcar a implantacao" in mine and 'is-active" href="/v2/crm/atividades?funcao=onboarding"' in mine
+    # o implantador acha as atividades no menu do Onboarding; o SDR não vê o item do Onboarding
+    assert ">Funil de onboarding<" in mine and ">Atividades<" in mine.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert "funcao=onboarding" not in page(sdr).split('class="v2-nav"')[1].split("</nav>")[0]

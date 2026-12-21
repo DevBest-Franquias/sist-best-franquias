@@ -50,10 +50,14 @@ def _common() -> dict:
             "stage_label": crm.stage_label, "wa_locked": at.wa_locked, "lock_tip": at.lock_tip}
 
 
-def ops_people():
-    """SDRs e closers (quem tem atividades e horário de operação)."""
+ROLE_FUNCTIONS = {"sdr": ("sdr",), "closer": ("closer",), "onboarding": ("implantador",)}
+
+
+def ops_people(role: str | None = None):
+    """SDRs e closers (quem tem atividades e horário de operação); com a função, só quem trabalha nela."""
     users = crm.team_choices()
-    ops = [u for u in users if crm.secoes.function_of(u) in ("sdr", "closer")]
+    functions = ROLE_FUNCTIONS[role] if role else ("sdr", "closer")
+    ops = [u for u in users if crm.secoes.function_of(u) in functions]
     return ops or users
 
 
@@ -66,20 +70,22 @@ def crm_atividades():
     team = crm.is_team()
     owner = request.args.get("pessoa", type=int) if team else current_user.id
     view = "calendario" if request.args.get("ver") == "calendario" else "lista"
-    common = _common()
+    role = at.role_arg()
+    common = dict(_common(), role=role)
     if view == "calendario":
         return _calendar(owner, now, common)
     acts = at.visible_activities(owner).order_by(V2Activity.due_at, V2Activity.id).limit(2000).all()
     leads = crm.leads_by_id(a.lead_id for a in acts)
-    acts = [a for a in acts if a.lead_id in leads and crm.can_see(leads[a.lead_id])]
+    acts = [a for a in acts if a.lead_id in leads and crm.can_see(leads[a.lead_id])
+            and at.of_role(a, leads[a.lead_id], role)]
     end_today = datetime.combine(now.date() + timedelta(days=1), time())
     late = [a for a in acts if a.due_at < now]
     today = [a for a in acts if now <= a.due_at < end_today]
     upcoming = [a for a in acts if end_today <= a.due_at < end_today + timedelta(days=7)]
-    meetings = _meetings_today(owner, now)
-    stale = at.stale_leads(owner)
+    meetings = _meetings_today(owner, now, role)
+    stale = [lead for lead in at.stale_leads(owner) if at.lead_in_role(lead, role)]
     meeting_leads = crm.leads_by_id(m.lead_id for m in meetings)
-    sdr = crm.secoes.function_of(current_user) == "sdr"
+    sdr = role == "sdr" and crm.secoes.function_of(current_user) == "sdr"
     wa = None
     if sdr:
         ready = [crm.leads_by_id([a.lead_id]).get(a.lead_id) for a in
@@ -91,18 +97,21 @@ def crm_atividades():
     hour = now.hour
     return render_template("v2/crm_atividades.html", view=view, owner=owner, late=late, today=today,
                            upcoming=upcoming, meetings=meetings, meeting_leads=meeting_leads, stale=stale,
-                           leads=leads, wa=wa, now=now, ops=ops_people() if team else [],
+                           leads=leads, wa=wa, now=now, ops=ops_people(role) if team else [],
                            greeting="Bom dia" if hour < 12 else "Boa tarde" if hour < 18 else "Boa noite",
                            first_name=current_user.display_name.split()[0], time_in_stage=crm.time_in_stage,
                            **common)
 
 
-def _meetings_today(owner, now):
+def _meetings_today(owner, now, role):
+    """Reuniões de hoje: do SDR que agendou ou do closer que conduz (o onboarding não tem reuniões)."""
+    if role == "onboarding":
+        return []
     start = datetime.combine(now.date(), time())
     query = V2Meeting.query.filter(V2Meeting.status == "agendada", V2Meeting.starts_at >= start,
                                    V2Meeting.starts_at < start + timedelta(days=1))
     if owner:
-        query = query.filter((V2Meeting.sdr_id == owner) | (V2Meeting.closer_id == owner))
+        query = query.filter((V2Meeting.sdr_id if role == "sdr" else V2Meeting.closer_id) == owner)
     return query.order_by(V2Meeting.starts_at).all()
 
 
@@ -128,13 +137,13 @@ def _calendar(owner, now, common):
     leads = crm.leads_by_id(a.lead_id for a in acts)
     by_day: dict[date, list] = {}
     for a in acts:
-        if a.lead_id in leads and crm.can_see(leads[a.lead_id]):
+        if a.lead_id in leads and crm.can_see(leads[a.lead_id]) and at.of_role(a, leads[a.lead_id], common["role"]):
             by_day.setdefault(a.due_at.date(), []).append(a)
     prev_month = (month.replace(day=1) - timedelta(days=1)).replace(day=1)
     next_month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
     return render_template("v2/crm_atividades.html", view="calendario", owner=owner, weeks=weeks, month=month,
                            selected=selected, by_day=by_day, leads=leads, now=now, prev_month=prev_month,
-                           next_month=next_month, ops=ops_people() if crm.is_team() else [],
+                           next_month=next_month, ops=ops_people(common["role"]) if crm.is_team() else [],
                            month_names=["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
                                         "agosto", "setembro", "outubro", "novembro", "dezembro"],
                            weekdays_long=at.WEEKDAYS_LONG, **common)
