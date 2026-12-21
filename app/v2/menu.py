@@ -1,5 +1,5 @@
-"""Menu lateral da nova versão: uma seção por área (Time comercial, Onboarding, Ongoing, Gestão à Vista…) e, embaixo de cada uma, os
-botões das telas.
+"""Menu da nova versão: uma seção por área (Marketing, Comercial, Onboarding, Ongoing, Gestão à Vista…), cada uma com os
+botões das telas. A área se escolhe na lista do topo (à direita) e o menu lateral mostra só as telas dela.
 
 O admin master decide quais seções existem, o nome, o ícone, a ordem e quais telas ficam em cada uma
 (Configurações → Menu). Fica num documento de v2_document (space "menu"); sem nada salvo vale DEFAULT.
@@ -109,15 +109,16 @@ SECTION_ICONS = {"briefcase": "Maleta", "kanban": "Quadro", "clipboard-check": "
 # "andamento": sistema próprio que ainda está sendo integrado (selo no menu e no andamento da 2.0)
 STATUSES = {"": "No ar", "andamento": "Em andamento"}
 
-# Uma seção por área da empresa, na ordem da jornada do franqueado; os dados do Pipedrive (legado) no fim
+# Uma seção por área da empresa, na ordem da lista de áreas do topo (2.0.0-alfa.21); os dados do Pipedrive (legado)
+# no fim
 DEFAULT = [
-    {"id": "crm", "label": "Time comercial", "icon": "briefcase", "status": "",
+    {"id": "marketing", "label": "Marketing", "icon": "megaphone", "status": "",
+     "pages": ["marketing.painel", "marketing.copy"]},
+    {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
      "pages": ["crm.atividades", "crm.painel", "crm.leads", "crm.bases", "crm.sdr", "crm.vendas", "crm.reunioes",
                "crm.metas", "crm.cadencias", "crm.mensagens", "cof"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "", "pages": ["onboarding.painel"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
-    {"id": "marketing", "label": "Marketing", "icon": "megaphone", "status": "",
-     "pages": ["marketing.painel", "marketing.copy"]},
     {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
      "pages": ["gestao.painel", "gestao.simulador", "gestao.metas"]},
     {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "",

@@ -255,6 +255,36 @@ def _cof(conn) -> None:
     (cof_copia.py), que o admin master roda em Configurações → Dados e integrações."""
 
 
+# Ordem das áreas na lista do topo (2.0.0-alfa.21)
+AREA_ORDER = ["marketing", "crm", "onboarding", "ongoing", "gestao"]
+
+
+def _areas_no_topo(conn) -> None:
+    """2.0.0-alfa.21: as áreas passam para uma lista no topo, na ordem Marketing, Comercial, Onboarding, Ongoing e
+    Gestão à Vista. No menu salvo pelo master, essas cinco seções vão para essa ordem (as outras seções ficam
+    depois delas, na ordem em que estavam) e "Time comercial" vira "Comercial". O resto fica como ele deixou."""
+    row = conn.execute(text("SELECT id, data FROM v2_document WHERE space = 'menu' AND collection = 'config' "
+                            "AND doc_id = 'principal'")).first()
+    if row is None:
+        return
+    try:
+        data = json.loads(row[1] or "{}")
+    except ValueError:
+        return
+    sections = data.get("sections")
+    if not isinstance(sections, list) or not sections:
+        return
+    rank = {sid: i for i, sid in enumerate(AREA_ORDER)}
+    keyed = [(rank.get(s.get("id") if isinstance(s, dict) else None, len(AREA_ORDER)), i, s)
+             for i, s in enumerate(sections)]
+    data["sections"] = [s for _r, _i, s in sorted(keyed, key=lambda t: (t[0], t[1]))]
+    for section in data["sections"]:
+        if isinstance(section, dict) and section.get("id") == "crm" and section.get("label") == "Time comercial":
+            section["label"] = "Comercial"
+    conn.execute(text("UPDATE v2_document SET data = :d WHERE id = :i"),
+                 {"d": json.dumps(data, ensure_ascii=False), "i": row[0]})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -269,6 +299,8 @@ MIGRATIONS = [
     (11, "2.0.0-alfa.17 · menu por área: COF no Time comercial e Comissões no Ongoing", _menu_por_area),
     (12, "2.0.0-alfa.18 · cargo de cada pessoa sem depender do vínculo com o Pipedrive", _cargo_sem_pipedrive),
     (13, "2.0.0-alfa.19 · tabelas do envio de COF, trazido do sistema envio-cof", _cof),
+    (14, "2.0.0-alfa.21 · áreas numa lista no topo, na ordem Marketing, Comercial, Onboarding, Ongoing e Gestão",
+     _areas_no_topo),
 ]
 
 

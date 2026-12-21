@@ -219,5 +219,30 @@ def test_menu_by_area(app, client):
         sections, _hidden = menu.load()  # menu padrão: o mesmo desenho
         by_id = {s["id"]: s for s in sections}
         assert "cof" not in by_id and "comissoes" not in by_id
-        assert by_id["crm"]["label"] == "Time comercial" and by_id["crm"]["pages"][-1] == "cof"
+        assert by_id["crm"]["label"] == "Comercial" and by_id["crm"]["pages"][-1] == "cof"  # 2.0.0-alfa.21
         assert by_id["ongoing"]["pages"] == ["ongoing.painel", "comissoes"]
+
+
+def test_areas_in_top_list_order(app):
+    """Migração 14: no menu salvo, as cinco áreas vão para a ordem da lista do topo (Marketing, Comercial, Onboarding,
+    Ongoing, Gestão à Vista), as outras seções ficam depois na ordem em que estavam e Time comercial vira Comercial.
+    Nome, ícone e telas que o master escolheu continuam."""
+    def sec(sid, label, pages):
+        return {"id": sid, "label": label, "icon": "layers", "status": "", "pages": pages}
+
+    saved = {"sections": [sec("crm", "Time comercial", ["crm.leads", "cof"]), sec("extra", "Contratos", ["comissoes"]),
+                          sec("onboarding", "Implantação", ["onboarding.painel"]), sec("ongoing", "Ongoing", []),
+                          sec("marketing", "Marketing", ["marketing.painel"]), sec("pipedrive", "Pipedrive", ["fila"]),
+                          sec("gestao", "Gestão à Vista", ["gestao.painel"])],
+             "hidden": ["pipeline"]}
+    with app.app_context():
+        db.session.add(V2Document(space="menu", collection="config", doc_id="principal", data=json.dumps(saved)))
+        db.session.commit()
+        with db.engine.begin() as conn:
+            migrations._areas_no_topo(conn)
+        data = json.loads(V2Document.query.filter_by(space="menu").one().data)
+        assert [s["id"] for s in data["sections"]] == ["marketing", "crm", "onboarding", "ongoing", "gestao", "extra",
+                                                      "pipedrive"]
+        by_id = {s["id"]: s for s in data["sections"]}
+        assert by_id["crm"]["label"] == "Comercial" and by_id["crm"]["pages"] == ["crm.leads", "cof"]
+        assert by_id["onboarding"]["label"] == "Implantação" and data["hidden"] == ["pipeline"]

@@ -68,6 +68,9 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .motion details.v2-sec[open] > .v2-sec-items { animation: enter-up .25s cubic-bezier(.2, .7, .2, 1) both; }
 :root[data-side="mini"] details.v2-sec > summary { cursor: default; }
 :root[data-side="mini"] details.v2-sec > summary:hover { background: transparent; }
+/* área escolhida na lista do topo: o nome dela em cima e as telas embaixo, sem recolher */
+.v2-sec-area { padding: 0; }
+.v2-sec-area .v2-sec-head { padding: 0 8px var(--space-2); }
 .v2-side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
 /* Dados do Pipedrive (legado): compacto e destacado no rodapé, separado das áreas da 2.0 */
 .v2-sec-legacy { padding: 4px; margin-bottom: var(--space-2); border: 1px dashed var(--border-strong, var(--border-subtle)); border-radius: 12px;
@@ -135,6 +138,36 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-head .overline { display: inline-flex; align-items: center; gap: 6px; margin-bottom: var(--space-2); }
 .v2-head p { margin-top: var(--space-2); max-width: 760px; }
 
+/* lista de áreas no topo (Marketing, Comercial, Onboarding, Ongoing, Gestão à Vista): uma por vez */
+.v2-area { position: relative; }
+.v2-area > summary { list-style: none; }
+.v2-area > summary::-webkit-details-marker { display: none; }
+.v2-area-btn { display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px 0 6px; border-radius: 999px; cursor: pointer;
+  background: var(--surface-card); border: 1px solid var(--border-subtle); color: var(--text-strong); white-space: nowrap;
+  transition: border-color .2s ease, background .2s ease; }
+.v2-area-btn:hover, .v2-area[open] > .v2-area-btn { border-color: var(--text-brand); background: var(--tint-1); }
+.v2-area-btn:focus-visible { outline: 2px solid var(--text-brand); outline-offset: 2px; }
+.v2-area-icon { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--tint-2); color: var(--text-brand); }
+.v2-area-text { display: flex; flex-direction: column; line-height: 1.1; text-align: left; }
+.v2-area-text small { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+.v2-area-text b { font-family: var(--font-display); font-size: 15px; font-weight: 800; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.v2-area-chevron { display: grid; color: var(--text-muted); transition: transform .2s ease; }
+.v2-area[open] .v2-area-chevron { transform: rotate(180deg); }
+.v2-area-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: max-content; min-width: 240px; max-width: calc(100vw - 32px);
+  list-style: none; margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-m); box-shadow: var(--shadow-m); }
+.motion-ok .v2-area[open] .v2-area-menu { animation: enter-up .18s cubic-bezier(.2, .7, .2, 1) both; }
+.v2-area-opt { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 10px; text-decoration: none;
+  color: var(--text-body); font-weight: 600; font-size: var(--fs-body-s); white-space: nowrap; }
+.v2-area-opt .v2-area-icon { width: 30px; height: 30px; border-radius: 9px; background: var(--tint-1); color: var(--text-muted); }
+.v2-area-opt:hover, .v2-area-opt:focus-visible { background: var(--tint-1); color: var(--text-strong); outline: none; }
+.v2-area-opt:hover .v2-area-icon, .v2-area-opt:focus-visible .v2-area-icon { color: var(--text-brand); }
+.v2-area-opt.is-current { color: var(--tint-text); }
+.v2-area-opt.is-current .v2-area-icon { background: var(--tint-2); color: var(--text-brand); }
+.v2-area-name { flex: 1; }
+.v2-area-check { display: grid; color: var(--text-brand); }
+
 /* andamento da 2.0 em destaque no topo */
 .v2-progress-pill { display: inline-flex; align-items: center; gap: 12px; height: 46px; padding: 0 18px 0 14px; border-radius: 999px;
   text-decoration: none; color: #fff; background: linear-gradient(100deg, #4E008E, #7A2BD6 60%, #9966FF);
@@ -180,6 +213,9 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
   .v2-progress-track { width: 80px; }
 }
 @media (max-width: 640px) {
+  .v2-area-btn { height: 36px; width: 36px; padding: 0; justify-content: center; }
+  .v2-area-btn .v2-area-icon { width: 32px; height: 32px; }
+  .v2-area-text, .v2-area-chevron { display: none; }
   .v2-progress-pill { height: 36px; padding: 0 10px; gap: 6px; }
   .v2-progress-pill .icon, .v2-progress-track, .v2-progress-text small { display: none; }
   .v2-progress-text b { font-size: 14px; }

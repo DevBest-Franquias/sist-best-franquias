@@ -726,29 +726,43 @@ def test_version_tags_skip_workflow_refusal(tmp_path):
     assert "v1.0.1" not in git("tag", "-l")  # a marca local recusada sai, para a próxima execução tentar de novo
 
 
+def _area_list(page):
+    """Lista de áreas do topo e o menu lateral (só as telas da área escolhida)."""
+    return (page.split('class="v2-area-menu"')[1].split("</ul>")[0],
+            page.split('class="v2-nav"')[1].split("</nav>")[0])
+
+
 def test_sidebar_sections_configured_by_master(app, client, user_client):
-    """Menu em seções por área (Time comercial, Onboarding, Ongoing…; Dados do Pipedrive à parte, no rodapé) com os botões embaixo; cada
-    seção recolhe; só o admin master muda (Configurações → Menu), e cada pessoa continua vendo só as telas do perfil
-    dela. Envios sai do menu (mora dentro de Bases) e o botão Subir atividade sai do topo."""
+    """2.0.0-alfa.21: as áreas (Marketing, Comercial, Onboarding, Ongoing, Gestão à Vista) ficam numa lista no topo,
+    uma por vez, e o menu lateral mostra só as telas da área escolhida; Dados do Pipedrive e Configurações continuam
+    no rodapé. Só o admin master muda áreas e telas (Configurações → Menu), e cada pessoa continua vendo só as telas
+    do perfil dela. Envios sai do menu (mora dentro de Bases) e o botão Subir atividade sai do topo."""
+    page = client.get("/v2/crm/atividades").get_data(as_text=True)
+    top, nav = _area_list(page)
+    names = [">Marketing<", ">Comercial<", ">Onboarding<", ">Ongoing<", ">Gestão à Vista<"]
+    assert all(n in top for n in names) and [top.index(n) for n in names] == sorted(top.index(n) for n in names)
+    assert "Dados do Pipedrive" not in top and top.count("aria-current=true") == 1
+    assert 'is-current" href="/v2/crm/atividades"' in top  # a área da tela aberta; cada opção abre a 1ª tela dela
+    assert 'href="/v2/marketing/painel"' in top
+    # menu lateral: só o Comercial (com o COF); nada das outras áreas, e sem seções que recolhem
+    assert 'data-area="crm"' in nav and nav.count("data-area=") == 1 and "<details" not in nav
+    assert ">Leads<" in nav and ">Bases de leads<" in nav and ">Reuniões<" in nav and ">COF<" in nav
+    assert ">Funil de prospecção<" in nav and ">Funil de vendas<" in nav and ">Fila<" not in nav
+    assert ">Comissões<" not in nav and ">Simulador de funil<" not in nav and ">Guia de copy e contratos<" not in nav
+    # escolher outra área: abre a primeira tela dela e o menu lateral troca
+    ongoing = client.get("/v2/ongoing/painel").get_data(as_text=True)
+    top, nav = _area_list(ongoing)
+    assert 'data-area="ongoing"' in nav and ">Comissões<" in nav and ">Leads<" not in nav
+    assert ">Ongoing</span>" in top.split('is-current"')[1].split("</a>")[0]
+    # tela fora das áreas (Dados do Pipedrive): o menu lateral continua na última área aberta
     page = client.get("/v2/comercial/metas").get_data(as_text=True)
-    nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
-    # 2.0.0-alfa.17: uma seção por área; COF no Time comercial, Comissões no Ongoing
-    for sec in ("crm", "ongoing", "onboarding", "gestao", "marketing"):
-        assert f'data-sec="{sec}"' in nav
-    for sec in ("comercial", "cof", "comissoes", "pipedrive"):
-        assert f'data-sec="{sec}"' not in page
-    assert ">Time comercial<" in nav and ">COF<" in nav.split('data-sec="crm"')[1].split("</details>")[0]
-    assert ">Comissões<" in nav.split('data-sec="ongoing"')[1].split("</details>")[0]
-    # Dados do Pipedrive: legado, compacto no rodapé do menu, fora das áreas da 2.0
+    assert 'data-area="ongoing"' in _area_list(page)[1]
     foot = page.split('class="v2-side-foot"')[1]
     pipedrive = foot.split("data-legacy")[1].split("</details>")[0]
-    assert ">Dados do Pipedrive<" not in nav and ">Dados do Pipedrive<" in pipedrive and "legado" in pipedrive
-    assert "<summary" in nav and "v2-sec-chevron" in nav  # seções recolhíveis
-    assert ">Funil do Pipedrive<" in pipedrive and ">Funil de prospecção<" in nav and ">Funil de vendas<" in nav
-    assert ">Leads<" in nav and ">Reuniões<" in nav
-    assert ">Envios<" not in page and ">Pipeline<" not in nav and ">BestPipe<" not in nav
-    crm_sec = nav.split('data-sec="crm"')[1].split("</details>")[0]
-    assert ">Leads<" in crm_sec and ">Bases de leads<" in crm_sec and ">Fila<" not in crm_sec
+    assert ">Dados do Pipedrive<" in pipedrive and "legado" in pipedrive
+    assert ">Funil do Pipedrive<" in pipedrive
+    menu_html = page.split('class="v2-nav"')[1].split("</aside>")[0]  # telas da área e o rodapé
+    assert ">Envios<" not in page and ">Pipeline<" not in menu_html and ">BestPipe<" not in menu_html
     # 2.0.0-alfa.14: as bases do sistema atual (com Fila e Ligações) voltam para Dados do Pipedrive
     assert ">Metas de reuniões<" in pipedrive and ">Quadro de negócios<" in pipedrive
     assert ">Bases<" in pipedrive and ">Fila<" in pipedrive and ">Ligações<" in pipedrive
@@ -773,19 +787,18 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
             "tela:cof": "cof", "tela:comissoes": "novo-1", "tela:pipeline": ""}
     assert client.post("/v2/configuracoes/menu", data=form).status_code == 302
     page = client.get("/v2/comercial/metas").get_data(as_text=True)
-    nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
-    assert ">Vendas<" in nav and ">Contratos<" in nav and 'data-sec="cof"' not in nav
-    assert nav.index(">Metas de reuniões<") < nav.index(">Fila<")  # ordem escolhida
+    top, nav = _area_list(page)
+    assert ">Vendas<" in top and ">Contratos<" in top and ">Gestão à Vista<" in top  # seção fora do formulário fica
+    assert top.index(">Vendas<") < top.index(">Contratos<")  # ordem escolhida
+    assert ">Vendas<" in nav and nav.index(">Metas de reuniões<") < nav.index(">Fila<")
     assert ">Funil do Pipedrive<" not in page and ">COF<" not in page  # oculta e seção apagada
-    assert ">Gestão à Vista<" in nav  # seção que não veio no formulário continua (tela não some do menu sozinha)
     assert client.get("/v2/comercial/pipeline").status_code == 200  # fora do menu, mas abre pelo endereço
     # o perfil de acesso segue valendo: o usuário comum não vê Contratos (comissões fora do perfil dele)
     other = user_client.get("/v2/comercial/fila").get_data(as_text=True)
-    assert ">Contratos<" not in other and ">Fila<" in other
+    assert ">Contratos<" not in other and ">Fila<" in _area_list(other)[1]
     # voltar ao padrão
     client.post("/v2/configuracoes/menu/padrao")
-    assert 'data-sec="cof"' not in client.get("/v2/comercial/metas").get_data(as_text=True)
-    assert ">COF<" in client.get("/v2/comercial/metas").get_data(as_text=True)
+    assert ">COF<" in _area_list(client.get("/v2/crm/atividades").get_data(as_text=True))[1]
 
 
 def test_progress_backlog_and_log(app, client, user_client):

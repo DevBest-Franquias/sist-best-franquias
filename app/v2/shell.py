@@ -13,7 +13,7 @@ Webhook e tarefa diária do Pipedrive (blueprint integrations) não passam por a
 
 from urllib.parse import urlsplit, urlunsplit
 
-from flask import abort, flash, g, has_request_context, redirect, request, url_for
+from flask import abort, flash, g, has_request_context, redirect, request, session, url_for
 from flask_login import current_user
 from werkzeug.exceptions import HTTPException
 from werkzeug.routing import RequestRedirect
@@ -155,8 +155,24 @@ CONFIG_ICONS = {"usuarios": "users", "acessos": "shield", "integracao": "plug", 
                 "versoes": "tag", "andamento": "sparkles", "menu": "sliders"}
 
 
+# Última área aberta (sessão do navegador): o menu lateral continua nela nas telas que não são de área nenhuma
+# (Configurações, Dados do Pipedrive, Minha conta)
+AREA_KEY = "v2_area"
+
+
+def _choose_area(areas: list[dict]) -> dict | None:
+    """Área do menu lateral: a da tela aberta; fora das áreas, a última aberta; sem ela, a primeira."""
+    current = next((a for a in areas if a["active"]), None)
+    if current is not None:
+        if session.get(AREA_KEY) != current["id"]:
+            session[AREA_KEY] = current["id"]
+        return current
+    return next((a for a in areas if a["id"] == session.get(AREA_KEY)), areas[0] if areas else None)
+
+
 def nav() -> dict:
-    """Menu lateral (seções com os botões de cada tela), o cabeçalho de onde a pessoa está e o andamento da 2.0."""
+    """Menu lateral (as telas da área escolhida), a lista de áreas do topo, o cabeçalho de onde a pessoa está e o
+    andamento da 2.0."""
     from . import andamento, menu
 
     side = menu.sidebar()
@@ -177,7 +193,10 @@ def nav() -> dict:
     # Dados do Pipedrive (legado): fora das áreas da 2.0, compacto no rodapé do menu
     legacy = next((sec for sec in side["sections"] if sec["id"] == menu.LEGACY_SECTION), None)
     sections = [sec for sec in side["sections"] if sec is not legacy]
-    return {"sections": sections, "pipedrive": legacy, "config": config, "config_open": config_open, "header": header,
+    area = _choose_area(sections)
+    for sec in sections:
+        sec["url"], sec["chosen"] = sec["items"][0]["url"], sec is area  # trocar de área abre a primeira tela dela
+    return {"sections": sections, "area": area, "pipedrive": legacy, "config": config, "config_open": config_open, "header": header,
             "progress": andamento.progress() if can_progress else None,
             "can_alerts": secoes.can("alertas"),
             "can_versions": secoes.can("versoes"), "legacy_on": legacy_on()}

@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.21] — 21/12/2026 · Áreas numa lista no topo
+
+- **Lista de áreas no topo**, à direita: Marketing, Comercial, Onboarding, Ongoing e Gestão à Vista, uma por vez.
+  Escolher uma área abre a primeira tela dela.
+- **Menu lateral só com a área escolhida**: mostra as telas da área aberta, sem as outras e sem sanfona. Nas telas
+  que não são de área nenhuma (Dados do Pipedrive, Configurações, Minha conta), continua na última área aberta.
+  Dados do Pipedrive e Configurações seguem no rodapé do menu.
+- O menu salvo em Configurações → Menu passa para essa ordem, e "Time comercial" vira "Comercial" (migração 14).
+  A ordem das áreas continua mudando por lá.
+
 ## [2.0.0-alfa.20] — 21/12/2026 · Usuários sem o último acesso
 
 - **Usuários**: a lista não mostra mais a data e a hora do último acesso de cada pessoa, nem na tela da 2.0 nem na
