@@ -1,0 +1,82 @@
+{% extends "v2/layout.html" %}
+{% block title %}{{ person.display_name }}{% endblock %}
+{% block content %}
+{#- Modal dos três pontinhos em Usuários: tudo o que muda numa pessoa. Sem JavaScript, abre como página. -#}
+{% set back = url_for('users.index') ~ '#u' ~ person.id %}
+<div class="bp-modal v2-user-modal" data-modal-body>
+  <header class="dialog-head">
+    <div><h2>{{ person.display_name }}</h2>
+      <p class="muted">{{ person.email or 'sem e-mail' }}{% if not person.active %} · desativado{% endif %}{% if is_me %} · você{% endif %}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
+  </header>
+
+  <form method="post" action="{{ url_for('v2.user_access', user_id=person.id) }}" class="v2-user-block">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field">Cargo
+      <select name="cargo">{% for key in functions %}<option value="{{ key }}" {{ 'selected' if key == function }}>{{ profiles[key][0] }}</option>{% endfor %}</select>
+    </label>
+    <fieldset class="v2-user-badges">
+      <legend>Crachás de permissão <span class="muted small">· veem tudo, sem trocar o cargo</span></legend>
+      <label class="v2-tick"><input type="checkbox" name="admin" value="1" {{ 'checked' if person.is_admin or person.is_master }} {{ 'disabled' if is_me }}> {{ icon('shield', 14) }}Administrador</label>
+      {% set lock_master = is_me or not current_user.is_master or env_master %}
+      <label class="v2-tick"><input type="checkbox" name="master" value="1" {{ 'checked' if person.is_master }} {{ 'disabled' if lock_master }}> {{ icon('shield', 14) }}Admin master</label>
+      {% if lock_master and person.is_master %}<input type="hidden" name="master" value="1">{% endif %}
+      <p class="muted small">{% if is_me %}Seus crachás só outra pessoa muda (para ninguém se trancar fora).{% elif env_master %}Admin master pela variável SUPERADMIN_EMAILS da Vercel.{% elif not current_user.is_master %}Só quem é admin master promove a admin master.{% else %}Admin master também é administrador e pode promover outras pessoas a admin master.{% endif %}</p>
+    </fieldset>
+    {% if not (person.is_admin or person.is_master) %}
+    <label class="v2-tick v2-custom-toggle"><input type="checkbox" name="personalizar" value="1" {{ 'checked' if custom }}> Marcar as telas uma a uma</label>
+    <div class="v2-custom">
+      {% for group, items in groups %}
+      <fieldset>
+        <legend>{{ group }}</legend>
+        {% for key, label in items %}<label><input type="checkbox" name="secao" value="{{ key }}" {{ 'checked' if key in sections }}> {{ label }}</label>{% endfor %}
+      </fieldset>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="form-actions">
+      <a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button>
+    </div>
+  </form>
+
+  <details class="v2-user-more">
+    <summary>{{ icon('mail', 14) }}E-mail de login</summary>
+    <form method="post" action="{{ url_for('users.set_email', user_id=person.id) }}" class="v2-user-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input name="email" type="email" required maxlength="255" value="{{ person.email or '' }}" aria-label="E-mail de login" placeholder="nome@empresa.com.br">
+      <button class="btn btn-sm" type="submit">Salvar e-mail</button>
+    </form>
+  </details>
+  <details class="v2-user-more">
+    <summary>{{ icon('key', 14) }}{{ 'Trocar minha senha' if is_me else 'Redefinir a senha' }}</summary>
+    <form method="post" action="{{ url_for('users.reset_password', user_id=person.id) }}" class="v2-user-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input name="password" type="text" minlength="{{ min_password }}" required autocomplete="off" aria-label="Nova senha" placeholder="Nova senha (mín. {{ min_password }})">
+      <input name="confirm_password" type="text" minlength="{{ min_password }}" required autocomplete="off" aria-label="Confirmar a senha" placeholder="Repita a senha">
+      <button class="btn btn-sm" type="submit">Salvar senha</button>
+    </form>
+    {% if not is_me %}<p class="muted small">É temporária: no próximo acesso a pessoa cria a dela.</p>{% endif %}
+  </details>
+  {% if not is_me %}
+  <div class="v2-user-danger">
+    <form method="post" action="{{ url_for('users.set_status', user_id=person.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if person.active %}
+      <input type="hidden" name="active" value="0">
+      <button class="btn btn-sm" type="submit" data-confirm="Desativar {{ person.display_name }}? A pessoa não entra mais, e o histórico fica.">{{ icon('user-x', 14) }}Desativar</button>
+      {% else %}
+      <input type="hidden" name="active" value="1">
+      <button class="btn btn-sm" type="submit">{{ icon('user-check', 14) }}Reativar</button>
+      {% endif %}
+    </form>
+    {% if not with_history %}
+    <form method="post" action="{{ url_for('users.delete', user_id=person.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-danger btn-sm" type="submit" data-confirm="Excluir a conta de {{ person.display_name }} de vez?">{{ icon('trash', 14) }}Excluir</button>
+    </form>
+    {% else %}<span class="muted small">Tem bases ou planilhas no histórico: só pode ser desativada.</span>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

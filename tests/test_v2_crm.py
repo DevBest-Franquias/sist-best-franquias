@@ -296,22 +296,22 @@ def test_master_dates_steps_and_badges(app, client):
         assert note.at == datetime(2025, 3, 5, 14, 0)
         assert V2LeadEvent.query.filter_by(lead_id=lead.id, kind="dados").count() == 2  # cada mudança registrada
 
-    # crachá não tira a função: admin master com função de SDR e cargo escrito
+    # crachá não tira o cargo: admin master com cargo de SDR (dado em Usuários)
     with app.app_context():
         admin = User.query.filter_by(username="admin").one()
         admin_id = admin.id
-    client.post(f"/v2/configuracoes/acessos/{admin_id}", data={"funcao": "sdr", "cargo": "Implantador"})
+    client.post(f"/v2/configuracoes/usuarios/{admin_id}/acesso", data={"cargo": "sdr"})
     with app.app_context():
         admin = db.session.get(User, admin_id)
-        assert secoes.function_of(admin) == "sdr" and admin.v2_level == "Implantador"
+        assert secoes.function_of(admin) == "sdr" and admin.v2_level == "SDR"
         assert admin.v2_badges == ["Admin master"] and secoes.profile_of(admin)[0] == "admin"  # vê tudo
         assert admin_id in [u.id for u in crm.sdr_choices()] and sdr_id in [u.id for u in crm.sdr_choices()]
     shell = client.get("/v2/crm/leads").get_data(as_text=True)
-    assert "Implantador" in shell and "v2-badge-mini" in shell and "data-back" in shell
-    # função de implantador (como no protótipo), sem cargo escrito: aparece pelo nome da função
-    client.post(f"/v2/configuracoes/acessos/{admin_id}", data={"funcao": "implantador", "cargo": ""})
+    assert "v2-badge-mini" in shell and "data-back" in shell
+    # cargo de implantador (como no protótipo)
+    client.post(f"/v2/configuracoes/usuarios/{admin_id}/acesso", data={"cargo": "implantador"})
     with app.app_context():
         admin = db.session.get(User, admin_id)
         assert secoes.function_of(admin) == "implantador" and admin.v2_level == "Implantador"
         assert admin_id not in [u.id for u in crm.sdr_choices()]
-    assert 'value="implantador"' in client.get("/v2/configuracoes/acessos").get_data(as_text=True)
+    assert 'value="implantador"' in client.get(f"/v2/configuracoes/usuarios/{admin_id}/editar").get_data(as_text=True)

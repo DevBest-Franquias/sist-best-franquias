@@ -190,58 +190,75 @@ def account():
     return legacy_account()
 
 
-# ------------------------------------------------------------------ perfis de acesso (Configurações)
+# ------------------------------------------------------------------ usuários: cargo, crachás e telas (Configurações)
+# A lista é a tela de Usuários do sistema atual, desenhada por v2/usuarios.html dentro da nova versão (users.py); as
+# ações de login (e-mail, senha, ativar, excluir) continuam nas rotas dela. Aqui ficam o modal de cada pessoa e o
+# salvar do cargo, dos crachás e das telas. Perfis de acesso moravam numa tela à parte até a 2.0.0-alfa.17.
+
+def _team_admin_only():
+    if not (current_user.is_admin or current_user.is_master):
+        abort(403)
+
 
 @bp.route("/configuracoes/acessos")
 def access():
-    from ..models import User
-
-    people = User.query.order_by(User.active.desc(), User.name, User.username).all()
-    rows = []
-    for person in people:
-        profile, sections = secoes.profile_of(person)
-        rows.append({"user": person, "profile": profile, "sections": set(sections),
-                     "fixed": bool(person.is_admin or person.is_master), "badges": secoes.badges(person),
-                     "function": secoes.function_of(person), "cargo": secoes.cargo_of(person) or "",
-                     "saved": secoes.saved_access(person) is not None,
-                     "default": secoes.default_profile(person)})
-    choosable = [key for key in secoes.ALL if key not in secoes.CONFIG]
-    groups = secoes.section_groups(choosable)
-    return render_template("v2/acessos.html", rows=rows, profiles=secoes.PROFILES, groups=groups,
-                           labels=secoes.LABELS, functions=secoes.FUNCTIONS)
+    return redirect(url_for("v2_users.index"))
 
 
-@bp.route("/configuracoes/acessos/<int:user_id>", methods=["POST"])
-def access_save(user_id):
-    from ..models import User, db
+@bp.route("/configuracoes/usuarios/<int:user_id>/editar")
+def user_edit(user_id):
+    from ..models import MIN_PASSWORD_LENGTH, User, db, master_emails
+    from ..users import _users_with_history
 
-    if not (current_user.is_admin or current_user.is_master):
-        abort(403)
+    _team_admin_only()
     person = db.session.get(User, user_id) or abort(404)
-    cargo_changed = "cargo" in request.form and secoes.set_cargo(person, request.form.get("cargo", ""), current_user.id)
-    if person.is_admin or person.is_master:
-        # crachá de admin: vê tudo; aqui só a função no time (SDR, closer, gestor, usuário) e o cargo
-        function = request.form.get("funcao", "")
-        if function == "padrao":
-            secoes.reset_access(person)
-        elif function in secoes.FUNCTIONS:
-            secoes.save_access(person, function, [], current_user.id)
-        flash(f"{person.display_name}: {person.v2_level} · {', '.join(secoes.badges(person))}.", "success")
-        return redirect(url_for("v2.access") + f"#u{person.id}")
-    profile = request.form.get("perfil", "")
-    if not profile and cargo_changed:
-        flash(f"Cargo de {person.display_name} salvo.", "success")
-        return redirect(url_for("v2.access") + f"#u{person.id}")
-    if profile == "padrao":
-        changed = secoes.reset_access(person)
-        flash(f"{person.display_name} voltou ao perfil padrão." if changed else "Nada mudou.", "success")
-        return redirect(url_for("v2.access") + f"#u{person.id}")
-    if profile not in secoes.PROFILES or profile == "admin":
+    choosable = [key for key in secoes.ALL if key not in secoes.CONFIG]
+    return render_template("v2/usuario_editar.html", person=person, profiles=secoes.PROFILES,
+                           functions=secoes.FUNCTIONS, function=secoes.function_of(person),
+                           sections=set(secoes.profile_of(person)[1]), custom=secoes.is_custom(person),
+                           groups=secoes.section_groups(choosable), is_me=person.id == current_user.id,
+                           env_master=bool(person.email) and person.email.lower() in master_emails(),
+                           with_history=person.id in _users_with_history(), min_password=MIN_PASSWORD_LENGTH)
+
+
+@bp.route("/configuracoes/usuarios/<int:user_id>/acesso", methods=["POST"])
+def user_access(user_id):
+    """Cargo, telas (as do cargo ou marcadas uma a uma) e crachás de permissão. Administrador: qualquer admin dá ou
+    tira. Admin master: só outro admin master dá ou tira, e quem é master também é administrador. Ninguém mexe nos
+    próprios crachás (para não se trancar fora)."""
+    from ..models import User, db, master_emails
+
+    _team_admin_only()
+    person = db.session.get(User, user_id) or abort(404)
+    cargo = request.form.get("cargo", "")
+    if cargo not in secoes.FUNCTIONS:
         abort(400)
-    chosen = request.form.getlist("secao") if profile == "personalizado" else []
-    secoes.save_access(person, profile, chosen, current_user.id)
-    flash(f"Acesso de {person.display_name} salvo: {secoes.PROFILES[profile][0]}.", "success")
-    return redirect(url_for("v2.access") + f"#u{person.id}")
+    custom = request.form.get("personalizar") == "1"
+    secoes.save_access(person, cargo, request.form.getlist("secao") if custom else [], current_user.id)
+    notes = []
+    if person.id != current_user.id:
+        want_master = request.form.get("master") == "1" if current_user.is_master else person.is_master
+        want_admin = request.form.get("admin") == "1" or want_master
+        if current_user.is_master and want_master != person.is_master:
+            if not want_master and person.email and person.email.lower() in master_emails():
+                notes.append("é admin master pela variável SUPERADMIN_EMAILS da Vercel (tire o e-mail de lá)")
+            elif want_master and not person.active:
+                notes.append("conta desativada não vira admin master")
+            else:
+                person.is_superadmin = want_master
+        if person.is_master:
+            want_admin = True
+        active_admins = User.query.filter_by(is_admin=True, active=True).count()
+        if not want_admin and person.is_admin and person.active and active_admins <= 1:
+            notes.append("o sistema precisa de pelo menos um administrador ativo")
+        else:
+            person.is_admin = want_admin
+        db.session.commit()
+    badges = ", ".join(secoes.badges(person))
+    flash(f"{person.display_name}: {person.v2_level}{' · ' + badges if badges else ''}"
+          f"{' (telas marcadas uma a uma)' if custom else ''}." + (f" Atenção: {'; '.join(notes)}." if notes else ""),
+          "error" if notes else "success")
+    return redirect(url_for("v2_users.index") + f"#u{person.id}")
 
 
 # ------------------------------------------------------------------ telas de cada aba

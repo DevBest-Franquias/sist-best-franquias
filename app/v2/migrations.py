@@ -224,6 +224,32 @@ def _menu_por_area(conn) -> None:
                  {"d": json.dumps(data, ensure_ascii=False), "i": row[0]})
 
 
+def _cargo_sem_pipedrive(conn) -> None:
+    """2.0.0-alfa.18: o cargo deixa de vir do vínculo com o Pipedrive. Quem não tinha cargo salvo e era SDR ou closer
+    por esse vínculo ganha o mesmo cargo gravado em v2_user_access, para nada mudar para ninguém hoje."""
+    from datetime import datetime
+
+    from ..models import PipedriveUser, User
+
+    people = conn.execute(PipedriveUser.__table__.select()).mappings().all()
+    by_id = {p["id"]: p for p in people}
+    by_email = {}
+    for p in people:
+        if p["email"]:
+            by_email.setdefault(p["email"].lower(), p)
+    saved = {row[0] for row in conn.execute(text("SELECT user_id FROM v2_user_access"))}
+    for login in conn.execute(User.__table__.select()).mappings().all():
+        if login["id"] in saved:
+            continue
+        owner = by_id.get(login["pd_user_id"]) if login["pd_user_id"] else \
+            by_email.get((login["email"] or "").lower()) if login["email"] else None
+        if owner is None:
+            continue
+        conn.execute(text("INSERT INTO v2_user_access (user_id, profile, sections, updated_at) "
+                          "VALUES (:u, :p, '[]', :t)"),
+                     {"u": login["id"], "p": "closer" if owner["role"] == "closer" else "sdr", "t": datetime.now()})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -236,6 +262,7 @@ MIGRATIONS = [
     (9, "2.0.0-alfa.15 · atividades, cadências e mensagens de WhatsApp no CRM", _atividades),
     (10, "2.0.0-alfa.16 · a 2.0 começa do zero: saem os leads da carga antiga do Pipedrive", _apagar_carga_antiga),
     (11, "2.0.0-alfa.17 · menu por área: COF no Time comercial e Comissões no Ongoing", _menu_por_area),
+    (12, "2.0.0-alfa.18 · cargo de cada pessoa sem depender do vínculo com o Pipedrive", _cargo_sem_pipedrive),
 ]
 
 

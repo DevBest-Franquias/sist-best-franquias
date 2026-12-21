@@ -39,7 +39,6 @@ SECTIONS = {
     ],
     "configuracoes": [
         ("usuarios", "Usuários", "v2_users.index", {}),
-        ("acessos", "Perfis de acesso", "v2.access", {}),
         ("dados", "Dados e integrações", "v2.data_integrations", {}),
         ("integracao", "Integração", "v2_integration_admin.index", {}),
         ("alertas", "Alertas", "v2_alerts.index", {}),
@@ -49,7 +48,7 @@ SECTIONS = {
     ],
 }
 CONFIG_BLOCK = {"key": "configuracoes", "label": "Configurações", "icon": "settings",
-                "summary": "Usuários, perfis de acesso, dados e integrações, alertas, versões e menu."}
+                "summary": "Usuários (cargo, crachás e telas de cada pessoa), dados e integrações, alertas, versões e menu."}
 # Ficam no perfil de acesso, mas o botão mora em outro lugar do menu (a integração legada foi para Dados do Pipedrive)
 CONFIG_ELSEWHERE = {"integracao"}
 
@@ -66,7 +65,7 @@ CONFIG = [key for key, *_ in SECTIONS["configuracoes"] if key != "alertas"]
 # Perfis prontos. Admin e admin master vêm do cadastro do usuário (Usuários); os outros, da tabela de acessos.
 PROFILES = {
     "admin": ("Administrador", "Tudo, inclusive usuários, integração e configurações.", ALL),
-    "gestor": ("Gestor (sub-admin)", "Todos os painéis e telas do comercial e da gestão; sem usuários, "
+    "gestor": ("Gestor comercial", "Todos os painéis e telas do comercial e da gestão; sem usuários, "
                "integração nem configurações.", [k for k in ALL if k not in CONFIG]),
     "sdr": ("SDR", "No CRM, as próprias atividades, o funil de prospecção, as reuniões, metas e resultados, as "
             "cadências e as mensagens; e as próprias metas e ligações do Pipedrive (sistema atual).",
@@ -79,7 +78,7 @@ PROFILES = {
     "consultor": ("Consultor estratégico", "O acompanhamento dos franqueados no Ongoing.", ["ongoing", "alertas"]),
     "usuario": ("Usuário", "As telas de trabalho do comercial (fila, bases, ligações, metas, funil e envios) "
                 "e os alertas.", ["fila", "bases", "ligacoes", "metas", "pipeline", "envios", "alertas"]),
-    "personalizado": ("Personalizado", "Marque seção por seção.", []),
+    "personalizado": ("Personalizado", "Marque tela por tela.", []),  # antigo; hoje o cargo leva as telas marcadas
 }
 
 # Blueprint do sistema atual -> seção (o que não estiver aqui decide pela regra de endpoint abaixo)
@@ -120,8 +119,8 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             return "gestao"
         if name == "bestpipe_files":
             return "bestpipe"
-        if name.startswith("access"):
-            return "acessos"
+        if name.startswith(("access", "user_")):
+            return "usuarios"  # perfis de acesso moram em Usuários (2.0.0-alfa.18)
         if name in ("versions", "legacy_switch"):
             return "versoes"
         if name in ("overview", "backlog_save", "backlog_add", "backlog_remove"):
@@ -138,18 +137,21 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
 
 
 def profile_of(user) -> tuple[str, list[str]]:
-    """Perfil e seções de uma pessoa. Admin e master: tudo. Os outros: o que está salvo ou o padrão do perfil."""
+    """Perfil e telas de uma pessoa. Admin e master: tudo. Os outros: as telas do cargo salvo ou as marcadas uma a
+    uma (quando o cargo foi personalizado); sem nada salvo, usuário."""
     if user.is_admin or user.is_master:
         return "admin", list(ALL)
-    from .models import V2UserAccess
-
-    from ..models import db
-
-    saved = db.session.get(V2UserAccess, user.id) if user.id else None
+    saved = saved_access(user)
     if saved and saved.profile in PROFILES:
-        sections = saved.section_list if saved.profile == "personalizado" else PROFILES[saved.profile][2]
+        custom = saved.profile == "personalizado" or bool(saved.section_list)
+        sections = saved.section_list if custom else PROFILES[saved.profile][2]
         return saved.profile, [s for s in sections if s in ALL and s not in CONFIG]
     return default_profile(user), PROFILES[default_profile(user)][2]
+
+
+def is_custom(user) -> bool:
+    saved = saved_access(user)
+    return bool(saved) and (saved.profile == "personalizado" or bool(saved.section_list))
 
 
 # Perfis que veem os números do time inteiro em Metas, Ligações e Fila, mesmo ligados a um usuário do Pipedrive
@@ -162,18 +164,9 @@ def sees_team(user) -> bool:
 
 
 def default_profile(user) -> str:
-    """Sem perfil salvo: o mesmo acesso do sistema atual (ligado a um usuário do Pipedrive = SDR/closer)."""
-    from ..models import PipedriveUser, db
-    from sqlalchemy import func
-
-    owner = None
-    if user.pd_user_id:
-        owner = db.session.get(PipedriveUser, user.pd_user_id)
-    elif user.email:
-        owner = PipedriveUser.query.filter(func.lower(PipedriveUser.email) == user.email.lower()).first()
-    if owner is None:
-        return "usuario"
-    return "closer" if owner.role == "closer" else "sdr"
+    """Sem cargo salvo: usuário. Desde a 2.0.0-alfa.18 o cargo não vem mais do vínculo com o Pipedrive (a migração 12
+    gravou o cargo de quem dependia dele)."""
+    return "usuario"
 
 
 def allowed() -> set[str]:
@@ -246,7 +239,7 @@ FUNCTIONS = ("sdr", "closer", "implantador", "consultor", "gestor", "usuario")
 
 
 def function_of(user) -> str:
-    """Função no time (sdr, closer, implantador, consultor, gestor ou usuario): a salva em Perfis de acesso, senão a padrão."""
+    """Cargo no time (sdr, closer, implantador, consultor, gestor ou usuario), salvo em Usuários; sem nada, usuário."""
     saved = saved_access(user)
     if saved is not None:
         return saved.profile if saved.profile in FUNCTIONS else "usuario"
@@ -254,49 +247,11 @@ def function_of(user) -> str:
 
 
 def badges(user) -> list[str]:
-    """Crachás: dão acesso a tudo, sem tirar a função da pessoa."""
+    """Crachás de permissão: dão acesso a tudo, sem tirar o cargo da pessoa. Admin master também promove outras
+    pessoas a admin master."""
     if getattr(user, "is_master", False):
         return ["Admin master"]
     return ["Administrador"] if getattr(user, "is_admin", False) else []
-
-
-CARGO = ("acessos", "cargo")  # v2_document: cargo escrito de cada pessoa ("Implantador", "Gestor comercial")
-
-
-def cargo_of(user) -> str | None:
-    import json
-
-    from .models import V2Document
-
-    if not user or not user.id:
-        return None
-    doc = V2Document.query.filter_by(space=CARGO[0], collection=CARGO[1], doc_id=str(user.id)).first()
-    try:
-        return (json.loads(doc.data or "{}").get("cargo") or None) if doc else None
-    except ValueError:
-        return None
-
-
-def set_cargo(user, cargo: str, editor_id: int | None) -> bool:
-    """Grava o cargo escrito (vazio apaga). Devolve se mudou."""
-    import json
-
-    from ..models import db
-    from .models import V2Document
-
-    cargo = " ".join((cargo or "").split())[:80]
-    doc = V2Document.query.filter_by(space=CARGO[0], collection=CARGO[1], doc_id=str(user.id)).first()
-    if (cargo_of(user) or "") == cargo:
-        return False
-    if not cargo:
-        db.session.delete(doc)
-    else:
-        if doc is None:
-            doc = V2Document(space=CARGO[0], collection=CARGO[1], doc_id=str(user.id))
-            db.session.add(doc)
-        doc.data, doc.updated_by = json.dumps({"cargo": cargo}), editor_id
-    db.session.commit()
-    return True
 
 
 def saved_access(user):
@@ -307,14 +262,14 @@ def saved_access(user):
 
 
 def save_access(user, profile: str, sections: list[str], editor_id: int | None) -> None:
-    """Grava o perfil (e, no personalizado, as seções) de uma pessoa. Só a tabela v2_user_access muda."""
+    """Grava o cargo (e, se personalizado, as telas marcadas) de uma pessoa. Só a tabela v2_user_access muda."""
     import json
     from datetime import datetime, timezone
 
     from ..models import db
     from .models import V2UserAccess
 
-    clean = [k for k in ALL if k in set(sections) and k not in CONFIG] if profile == "personalizado" else []
+    clean = [k for k in ALL if k in set(sections) and k not in CONFIG]  # vazio: as telas do cargo
     row = saved_access(user)
     if row is None:
         row = V2UserAccess(user_id=user.id)

@@ -1,0 +1,77 @@
+{% extends "v2/layout.html" %}
+{% block title %}Usuários{% endblock %}
+{% block content %}
+{#- Usuários da nova versão (2.0.0-alfa.18): cargo e crachás de cada pessoa numa lista só; tudo o que muda fica no
+    modal dos três pontinhos (v2/usuario_editar.html). Perfis de acesso moram aqui. -#}
+<div class="page-head">
+  <div>
+    <span class="overline">Configurações</span>
+    <h1>Usuários</h1>
+    <p class="muted">O cargo decide as telas de cada pessoa. Administrador e admin master são crachás de permissão: veem tudo e não trocam o cargo.</p>
+  </div>
+  <button type="button" class="btn btn-primary btn-sm" data-dialog-open="novo-usuario">{{ icon('user-plus', 16) }}Novo usuário</button>
+</div>
+
+{% if missing_email %}
+<div class="flash flash-info">
+  <span><strong>{{ missing_email|length }} pessoa(s) sem e-mail:</strong> {{ missing_email|map(attribute='display_name')|join(', ') }}. Cadastre pelos três pontinhos da linha.</span>
+</div>
+{% endif %}
+
+<div class="card v2-users">
+  <div class="card-head"><h3>{{ users|selectattr('active')|list|length }} ativo(s)</h3></div>
+  <ul class="v2-users-list">
+    {% for u in users %}
+    {% set fn = function_of(u) %}
+    <li class="v2-users-row {{ 'is-inactive' if not u.active }}" id="u{{ u.id }}">
+      <span class="v2-avatar" aria-hidden="true">{{ (u.display_name or '?')[:1]|upper }}</span>
+      <div class="v2-users-who">
+        <strong>{{ u.display_name }}{% if u.id == current_user.id %} <span class="muted">(você)</span>{% endif %}</strong>
+        <small>{{ u.email or 'sem e-mail' }}</small>
+      </div>
+      <div class="v2-users-tags">
+        <span class="v2-chip">{{ profiles[fn][0] }}{% if custom_of(u) %} · telas marcadas{% endif %}</span>
+        {% if u.is_master %}<span class="badge badge-success">{{ icon('shield', 12) }}Admin master</span>
+        {% elif u.is_admin %}<span class="badge badge-success">{{ icon('shield', 12) }}Administrador</span>{% endif %}
+        {% if not u.active %}<span class="badge">desativado</span>{% endif %}
+      </div>
+      <small class="v2-users-seen muted">{{ ('Último acesso ' ~ u.last_login_at.strftime('%d/%m/%Y')) if u.last_login_at else 'Nunca entrou' }}</small>
+      <a class="icon-btn" href="{{ url_for('v2.user_edit', user_id=u.id) }}" data-modal title="Ações de {{ u.display_name }}" aria-label="Ações de {{ u.display_name }}">{{ icon('ellipsis', 18) }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+
+<details class="card v2-users-help">
+  <summary><strong>O que cada cargo vê</strong></summary>
+  <dl>
+    {% for key in functions %}<dt>{{ profiles[key][0] }}</dt><dd class="muted">{{ profiles[key][1] }}</dd>{% endfor %}
+    <dt>Administrador e admin master (crachás)</dt><dd class="muted">Tudo, inclusive usuários e configurações. Qualquer administrador dá ou tira o crachá de administrador; só quem é admin master promove outra pessoa a admin master.</dd>
+  </dl>
+</details>
+
+<dialog class="dialog bp-dlg" id="novo-usuario" aria-labelledby="novo-usuario-titulo">
+  <div class="bp-modal">
+    <header class="dialog-head">
+      <div><h2 id="novo-usuario-titulo">Novo usuário</h2><p class="muted">O e-mail é o login. O nome a pessoa informa no primeiro acesso.</p></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button>
+    </header>
+    <form method="post" action="{{ url_for('users.index') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">E-mail<input name="email" type="email" value="{{ form.email }}" required maxlength="255" autocomplete="off" placeholder="nome@empresa.com.br"></label>
+      <label class="field">Senha temporária
+        <input name="password" type="text" minlength="{{ min_password }}" required autocomplete="off" placeholder="Mínimo {{ min_password }} caracteres">
+        <span class="muted small">No primeiro acesso a pessoa cria a própria senha.</span>
+      </label>
+      <div class="bp-g2">
+        <label class="field">Cargo<select name="cargo">{% for key in functions %}<option value="{{ key }}" {{ 'selected' if key == 'usuario' }}>{{ profiles[key][0] }}</option>{% endfor %}</select></label>
+        <label class="v2-tick"><input type="checkbox" name="is_admin" value="1" {{ 'checked' if form.is_admin }}> {{ icon('shield', 14) }}Crachá de administrador</label>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button>
+        <button class="btn btn-primary btn-sm" type="submit">{{ icon('user-plus', 14) }}Criar usuário</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+{% endblock %}

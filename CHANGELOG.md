@@ -9,6 +9,20 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.18] — 21/12/2026 · Usuários com cargo e crachás
+
+- **Perfis de acesso entraram em Usuários.** A lista mostra cada pessoa com o **cargo** (SDR, Closer, Implantador,
+  Consultor estratégico, Gestor comercial, Usuário), que decide as telas dela, e os **crachás de permissão**.
+- **Administrador e admin master são só crachás**: veem tudo e não trocam o cargo. Qualquer administrador dá ou tira o
+  de administrador; só quem é admin master promove outra pessoa a admin master (que também é administrador). Saiu a
+  parte separada de admin master.
+- **Tudo o que muda numa pessoa fica nos três pontinhos** da linha, num modal: cargo, crachás, telas marcadas uma a
+  uma (opcional), e-mail de login, senha, desativar e excluir. *Novo usuário* abre um modal com o cargo.
+- **O cargo não vem mais do vínculo com o Pipedrive**: quem não tem cargo salvo é usuário. Quem era SDR ou closer só
+  pelo vínculo ganhou o mesmo cargo salvo (migração 12), então nada muda para ninguém hoje. A tela de Usuários da 2.0
+  não mostra mais o vínculo nem os papéis do Pipedrive (continuam no sistema atual).
+- O endereço antigo de Perfis de acesso leva para Usuários.
+
 ## [2.0.0-alfa.17] — 21/12/2026 · Menu por área
 
 - **Uma seção por área**, na ordem da jornada: Time comercial (o antigo CRM), Onboarding, Ongoing, Marketing e

@@ -92,11 +92,11 @@ class User(UserMixin, db.Model):
 
     @property
     def v2_level(self) -> str:
-        """O que a pessoa faz, embaixo do nome no menu da nova versão: o cargo escrito ou a função (SDR, closer,
-        gestor, usuário). Admin e admin master são crachás (v2_badges), não trocam a função."""
+        """Cargo da pessoa, embaixo do nome no menu da nova versão (SDR, closer, implantador...). Admin e admin master
+        são crachás (v2_badges), não trocam o cargo."""
         from .v2 import secoes
 
-        return secoes.cargo_of(self) or secoes.PROFILES[secoes.function_of(self)][0]
+        return secoes.PROFILES[secoes.function_of(self)][0]
 
     @property
     def v2_badges(self) -> list[str]:

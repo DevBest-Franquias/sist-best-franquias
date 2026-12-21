@@ -1,6 +1,6 @@
 """Tela de usuários (somente administradores)."""
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user
 from sqlalchemy import func
 
@@ -42,6 +42,14 @@ def _active_admins() -> int:
     return User.query.filter_by(is_admin=True, active=True).count()
 
 
+def _v2_cargo(user: User, cargo: str) -> None:
+    """Cargo escolhido ao criar a pessoa pela nova versão (SDR, closer, implantador...)."""
+    from .v2 import secoes
+
+    if g.get("v2_shell") and cargo in secoes.FUNCTIONS:
+        secoes.save_access(user, cargo, [], current_user.id)
+
+
 def _target(user_id: int) -> User:
     user = db.session.get(User, user_id) or abort(404)
     if user.id == current_user.id:
@@ -72,11 +80,19 @@ def index():
             user.set_password(password)
             db.session.add(user)
             db.session.commit()
+            _v2_cargo(user, request.form.get("cargo", ""))
             flash(f"{user.role_label} '{email}' criado. Passe a senha temporária por um canal seguro; "
                   "no primeiro acesso a pessoa vai criar a própria senha.", "success")
             return redirect(url_for("users.index"))
     users = User.query.order_by(User.active.desc(), func.lower(func.coalesce(User.email, User.username))).all()
     missing_email = [u for u in users if u.active and not u.email]
+    if g.get("v2_shell"):
+        # Nova versão: lista enxuta com cargo e crachás; as ações de cada pessoa ficam num modal (v2/__init__.py)
+        from .v2 import secoes
+
+        return render_template("v2/usuarios.html", users=users, form=form, min_password=MIN_PASSWORD_LENGTH,
+                               missing_email=missing_email, profiles=secoes.PROFILES, functions=secoes.FUNCTIONS,
+                               function_of=secoes.function_of, custom_of=secoes.is_custom)
     from .fila_views import pd_user_of
     from .goals import today_br
 

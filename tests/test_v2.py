@@ -22,6 +22,7 @@ from app.models import (
     db,
     utcnow,
 )
+from app.v2 import migrations, secoes
 from app.v2.migrations import MIGRATIONS, run_migrations
 from app.v2.models import V2Document, V2SchemaMigration
 
@@ -36,7 +37,8 @@ def make_master(app, username="admin"):
 
 
 def add_user(app, username, admin=False, pd_role=None):
-    """Usuário do sistema; com pd_role vira o login de um SDR/closer ligado ao Pipedrive."""
+    """Usuário do sistema; com pd_role vira o login de um SDR/closer ligado ao Pipedrive, com o cargo salvo em
+    Usuários (desde a 2.0.0-alfa.18 o cargo não vem mais do vínculo)."""
     with app.app_context():
         pd_id = None
         if pd_role is not None:
@@ -46,6 +48,10 @@ def add_user(app, username, admin=False, pd_role=None):
         user.set_password("senha123")
         db.session.add(user)
         db.session.commit()
+        if pd_role in ("sdr", "closer"):
+            from app.v2 import secoes as _secoes
+
+            _secoes.save_access(user, pd_role, [], None)
         return user.id
 
 
@@ -101,7 +107,7 @@ def test_legacy_screens_inside_new_version(app, client):
                        ("/v2/comercial/metas", "Metas"), ("/v2/comercial/pipeline", "Funil"),
                        ("/v2/comercial/bases/atividades", "Envios"), ("/v2/configuracoes/usuarios", "Usuários"),
                        ("/v2/configuracoes/integracao", "Pipedrive"), ("/v2/configuracoes/alertas", "Alertas"),
-                       ("/v2/configuracoes/acessos", "Perfis de acesso"), ("/v2/conta", "Minha conta")]:
+                       ("/v2/conta", "Minha conta")]:
         response = client.get(path)
         assert response.status_code == 200, path
         page = response.get_data(as_text=True)
@@ -124,42 +130,74 @@ def test_legacy_screens_inside_new_version(app, client):
 
 
 def test_access_profiles_saved_per_person(app, client, user_client):
-    """O administrador escolhe o perfil de cada pessoa (ou marca seção por seção); só a tabela v2_user_access muda."""
+    """Em Usuários, o administrador escolhe o cargo de cada pessoa (as telas vêm dele) ou marca tela por tela; só a
+    tabela v2_user_access muda. Perfis de acesso moram em Usuários desde a 2.0.0-alfa.18."""
     from app.v2.models import V2UserAccess
 
     with app.app_context():
         comum_id = User.query.filter_by(username="comum").one().id
         admin_id = User.query.filter_by(username="admin").one().id
-    page = client.get("/v2/configuracoes/acessos").get_data(as_text=True)
-    assert "Gestor (sub-admin)" in page and "Personalizado" in page
+    assert client.get("/v2/configuracoes/acessos").headers["Location"].endswith("/v2/configuracoes/usuarios")
+    page = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
+    assert "Gestor comercial" in page and f'/v2/configuracoes/usuarios/{comum_id}/editar' in page
+    modal = client.get(f"/v2/configuracoes/usuarios/{comum_id}/editar").get_data(as_text=True)
+    assert "data-modal-body" in modal and "Marcar as telas uma a uma" in modal and "Admin master" in modal
     # gestor: todos os painéis, sem configurações
-    client.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "gestor"})
+    client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "gestor"})
     assert user_client.get("/v2/").headers["Location"].endswith("/v2/crm/atividades")
     assert user_client.get("/v2/gestao/simulador").status_code == 200
     assert user_client.get("/v2/configuracoes/usuarios").status_code == 302
-    assert user_client.get("/v2/configuracoes/acessos").status_code == 302
+    assert user_client.get(f"/v2/configuracoes/usuarios/{comum_id}/editar").status_code == 302
     # o próprio gestor não muda acessos
-    assert user_client.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "personalizado"}).status_code \
+    assert user_client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "sdr"}).status_code \
         in (302, 403, 404)
-    # personalizado: só o que foi marcado (configurações nunca, mesmo se vierem no formulário)
-    client.post(f"/v2/configuracoes/acessos/{comum_id}",
-                data={"perfil": "personalizado", "secao": ["pipeline", "bestpipe", "usuarios", "xyz"]})
+    with app.app_context():
+        assert db.session.get(V2UserAccess, comum_id).profile == "gestor"
+    # telas marcadas uma a uma: só o que foi marcado (configurações nunca, mesmo se vierem no formulário); o cargo fica
+    client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso",
+                data={"cargo": "closer", "personalizar": "1", "secao": ["pipeline", "bestpipe", "usuarios", "xyz"]})
     with app.app_context():
         row = db.session.get(V2UserAccess, comum_id)
-        assert row.profile == "personalizado" and row.section_list == ["pipeline", "bestpipe"]
+        assert row.profile == "closer" and row.section_list == ["pipeline", "bestpipe"]
+        assert secoes.function_of(db.session.get(User, comum_id)) == "closer"
     assert user_client.get("/v2/").headers["Location"].endswith("/v2/comercial/pipeline")
     assert user_client.get("/v2/comercial/bestpipe").status_code == 200
     assert user_client.get("/v2/comercial/fila").status_code == 302
-    # admin não ganha linha (vê tudo pelo cadastro); perfil inválido é recusado
-    client.post(f"/v2/configuracoes/acessos/{admin_id}", data={"perfil": "sdr"})
-    assert client.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "admin"}).status_code == 400
+    # cargo inválido é recusado; o admin não mexe nos próprios crachás
+    assert client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "admin"}).status_code == 400
+    client.post(f"/v2/configuracoes/usuarios/{admin_id}/acesso", data={"cargo": "sdr"})
     with app.app_context():
-        assert db.session.get(V2UserAccess, admin_id) is None
-    # voltar ao padrão apaga a linha
-    client.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "padrao"})
-    with app.app_context():
-        assert db.session.get(V2UserAccess, comum_id) is None
+        admin = db.session.get(User, admin_id)
+        assert admin.is_admin and secoes.profile_of(admin)[0] == "admin" and secoes.function_of(admin) == "sdr"
+    # sem telas marcadas, volta às telas do cargo
+    client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "usuario"})
     assert user_client.get("/v2/").headers["Location"].endswith("/v2/comercial/fila")
+
+
+def test_badges_given_in_users(app, client):
+    """Administrador e admin master são crachás dados em Usuários: qualquer admin dá o de administrador; só admin
+    master promove a admin master (e quem é master também é administrador). O cargo não muda."""
+    with app.app_context():
+        comum_id = User.query.filter_by(username="comum").one().id
+    client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "sdr", "master": "1"})
+    with app.app_context():
+        comum = db.session.get(User, comum_id)
+        assert not comum.is_master and not comum.is_admin  # administrador comum não promove a master
+    client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "sdr", "admin": "1"})
+    with app.app_context():
+        comum = db.session.get(User, comum_id)
+        assert comum.is_admin and comum.v2_level == "SDR" and comum.v2_badges == ["Administrador"]
+    make_master(app)
+    client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "sdr", "master": "1"})
+    with app.app_context():
+        comum = db.session.get(User, comum_id)
+        assert comum.is_master and comum.is_admin and comum.v2_badges == ["Admin master"]
+    page = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
+    assert page.count("Admin master</span>") >= 2
+    client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "sdr"})
+    with app.app_context():
+        comum = db.session.get(User, comum_id)
+        assert not comum.is_master and not comum.is_admin and secoes.function_of(comum) == "sdr"
 
 
 def test_legacy_addresses_open_new_version(app, client, user_client):
@@ -607,12 +645,12 @@ def test_legacy_untouched_by_v2(app, client):
                   for t in db.metadata.sorted_tables if not t.name.startswith("v2_")}
     for path in ["/v2/andamento", "/v2/comercial/", "/v2/comercial/prospeccao", "/v2/comercial/base",
                  "/v2/comercial/bestpipe", "/v2/comercial/bestpipe?funil=2", "/v2/onboarding/", "/v2/gestao/",
-                 "/v2/gestao/simulador", "/v2/gestao/metas", "/v2/versoes", "/v2/configuracoes/acessos"]:
+                 "/v2/gestao/simulador", "/v2/gestao/metas", "/v2/versoes", "/v2/configuracoes/usuarios"]:
         assert master.get(path).status_code == 200, path
     master.post("/v2/gestao/simulador/cenario", json={"sdr": 4})
     with app.app_context():
         comum_id = User.query.filter_by(username="comum").one().id
-    master.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "gestor"})
+    master.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "gestor"})
     master.post("/v2/gestao/metas/colaborador", data={"ano": 2027, "equipe": "sdr", "nome": "Ana"})
     with app.app_context():
         after = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
@@ -785,3 +823,22 @@ def test_login_bestpipe_password_eye_and_intro(app):
     assert "vinheta.js" in master.get("/v2/comercial/painel").get_data(as_text=True)
     old = master.get("/v2/prototipos/bestpipe/intro/vinheta-bestpipe-desktop.mp4")
     assert old.status_code == 302 and old.headers["Location"].endswith("/static/intro/vinheta-bestpipe-desktop.mp4")
+
+
+def test_cargo_frozen_from_pipedrive_link(app):
+    """Migração 12: quem era SDR ou closer só pelo vínculo com o Pipedrive ganha o mesmo cargo salvo; quem já tinha
+    cargo não muda; sem vínculo, segue usuário (o padrão agora)."""
+    from app.v2.models import V2UserAccess
+
+    sdr_id = add_user(app, "ligado")
+    with app.app_context():
+        db.session.add(PipedriveUser(id=950, name="Ligado", role="closer"))
+        db.session.get(User, sdr_id).pd_user_id = 950
+        V2UserAccess.query.filter_by(user_id=sdr_id).delete()
+        db.session.commit()
+        comum = User.query.filter_by(username="comum").one()
+        assert secoes.function_of(db.session.get(User, sdr_id)) == "usuario"  # sem cargo salvo: usuário
+        with db.engine.begin() as conn:
+            migrations._cargo_sem_pipedrive(conn)
+        assert db.session.get(V2UserAccess, sdr_id).profile == "closer"
+        assert db.session.get(V2UserAccess, comum.id) is None

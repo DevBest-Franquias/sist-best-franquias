@@ -112,6 +112,9 @@ def test_pd_link_progress_and_login_redirect(app, client):
                                          result="atendida", occurred_at=datetime.utcnow()))
         db.session.commit()
         user_id = user.id
+        from app.v2 import secoes
+
+        secoes.save_access(user, "sdr", [], None)  # cargo dado em Usuários (não vem mais do vínculo com o Pipedrive)
     sdr = app.test_client()
     response = sdr.post("/login", data={"username": "comum@x.com", "password": "senha123"})
     assert response.headers["Location"].endswith("/v2/")  # o login cai na nova versão
