@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.38] — 21/12/2026 · Aviso da virada da COF com o próximo passo certo
+
+- Depois de ligar, o aviso pede para passar o domínio do envio-cof para o projeto do BestPipe na Vercel (antes falava
+  em ligar um redirecionamento no sistema antigo, que não é mais o caminho).
+
 ## [2.0.0-alfa.37] — 21/12/2026 · Virada da COF: correções na lista do que conferir
 
 A primeira tentativa de virada parou depois da cópia final, sem ligar nada. Duas regras estavam erradas:

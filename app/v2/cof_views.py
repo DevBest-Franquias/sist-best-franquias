@@ -105,8 +105,8 @@ def data_cof_virada():
     AppSetting.put(VIRADA_EM, datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds"))
     AppSetting.put(VIRADA_POR, str(current_user.id))
     db.session.commit()
-    flash("Virada feita: cópia final conferida e o envio de COF ligado no BestPipe. Agora ligue o redirecionamento "
-          "do endereço antigo do envio-cof.", "success")
+    flash("Virada feita: cópia final conferida e o envio de COF ligado no BestPipe. Agora passe o domínio "
+          "do envio-cof para o projeto do BestPipe na Vercel (passos abaixo).", "success")
     return voltar
 
 
