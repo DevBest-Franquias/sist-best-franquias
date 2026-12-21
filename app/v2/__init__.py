@@ -349,6 +349,8 @@ def block_tab(block, tab="painel"):
     if block == "configuracoes":
         target = next((t["url"] for t in secoes.tabs("configuracoes")), None)
         return redirect(target) if target else abort(404)
+    if block == "comercial" and tab == "cof":
+        return redirect(url_for("v2.cof_envios"))  # telas próprias desde a 2.0.0-alfa.24
     info = BLOCK.get(block)
     if info is None or tab not in dict(info["tabs"]):
         abort(404)

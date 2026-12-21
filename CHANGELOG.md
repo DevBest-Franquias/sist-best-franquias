@@ -9,6 +9,22 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.24] — 21/12/2026 · COF no BestPipe (consulta)
+
+Fase 2 do envio de COF. A COF continua sendo criada e enviada no envio-cof até a virada; aqui o time consulta os
+dados trazidos de lá.
+
+- **COFs enviadas** (Comercial → COF): cards com enviadas, recebimento confirmado, prazo de 10 dias cumprido,
+  convertidas e canceladas; busca por nome, e-mail, telefone, CPF ou ID da COF; filtros de recebimento, modelo,
+  formulário, status da qualificação, negociação, quem enviou e período. O admin master traz os dados de novo pelo
+  botão da própria tela.
+- **Detalhe da COF**: data em que o candidato fica liberado para assinar (10 dias depois da confirmação), PDF da
+  COF enviada, formulário de qualificação, contratos e aditivos com os PDFs, dados do envio e histórico.
+- **Respostas do formulário** de qualificação, só com as perguntas que o candidato viu.
+- Os PDFs abrem por um link assinado do R2 que vale 2 minutos; COF, contrato ou aditivo excluído não aparece.
+- **Ficha do lead**: seção COF com as COFs do mesmo lead, e-mail ou telefone.
+- O closer passa a ver a COF no perfil padrão.
+
 ## [2.0.0-alfa.23] — 21/12/2026 · SDR e Closer no menu do Comercial
 
 - **Sanfonas SDR e Closer** no menu lateral do Comercial, uma para cada operação:

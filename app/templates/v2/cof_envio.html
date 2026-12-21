@@ -1,0 +1,85 @@
+{% extends "v2/layout.html" %}
+{% block title %}{{ e.nome_completo }} · COF{% endblock %}
+{% set libera = t.liberado(e.confirmado_em) %}
+{% block content %}
+<a class="v2-back-link muted" href="{{ url_for('v2.cof_envios') }}">{{ icon('arrow-left', 14) }} COFs enviadas</a>
+
+<div class="v2-cof-top">
+  <div class="v2-head">
+    <span class="overline">{{ icon('clipboard-check', 14) }} COF {% if e.id_cof %}· {{ e.id_cof }}{% endif %}</span>
+    <h1>{{ e.nome_completo }}</h1>
+    <p class="v2-cof-tags">
+      <span>Recebimento {% if e.confirmado_em %}<span class="badge badge-success">Confirmado</span>{% else %}<span class="badge badge-warning">Pendente</span>{% endif %}</span>
+      <span>Negociação <span class="badge {{ 'badge-success' if e.negociacao == 'convertida' else ('badge-danger' if e.negociacao == 'cancelada' else 'badge-neutral') }}">{{ t.NEGOCIACAO.get(e.negociacao, e.negociacao) }}</span></span>
+      {% if lead %}<a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ icon('user', 13) }} Ver o lead</a>{% endif %}
+    </p>
+  </div>
+  <div class="card v2-cof-release">
+    <span class="overline">Liberado para assinar em</span>
+    <strong>{{ t.br(libera, '%d/%m/%Y') if libera else 'Aguardando confirmação' }}</strong>
+  </div>
+</div>
+
+{% if e.status == 'falha_envio' and e.erro_envio %}
+<div class="bp-hint err">{{ icon('alert-triangle', 16) }}<span><b>Falha no envio do e-mail.</b> {{ e.erro_envio }}</span></div>
+{% endif %}
+
+<div class="v2-cof-actions">
+  <a class="btn btn-sm" href="{{ url_for('v2.cof_pdf', envio_id=e.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }}PDF da COF enviada</a>
+</div>
+
+<section class="card">
+  <div class="card-head"><h3>{{ icon('clipboard-check', 18) }} Formulário de qualificação</h3>
+    {% if e.qualificacao_preenchida_em %}<span class="badge badge-success">Preenchido</span>{% else %}<span class="badge badge-neutral">Não preenchido</span>{% endif %}</div>
+  <p class="muted">{% if e.qualificacao_preenchida_em %}Preenchido em {{ t.br(e.qualificacao_preenchida_em) }}.{% elif e.qualificacao_aberta_em %}O candidato abriu o formulário em {{ t.br(e.qualificacao_aberta_em) }}, mas ainda não enviou.{% else %}O candidato ainda não abriu o formulário.{% endif %}
+    Status da qualificação: <b>{{ t.STATUS_QUALIFICACAO.get(e.status_qualificacao, e.status_qualificacao) }}</b>.</p>
+  {% if e.qualificacao_preenchida_em %}<a class="btn btn-sm btn-primary" href="{{ url_for('v2.cof_respostas', envio_id=e.id) }}">{{ icon('file-text', 14) }}Ver respostas</a>{% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head"><h3>{{ icon('file-text', 18) }} Contratos e aditivos</h3></div>
+  {% if documentos %}
+  <ul class="v2-cof-docs">
+    {% for d in documentos %}
+    <li><span><b>{{ d.titulo }}</b> <small class="muted">v{{ d.versao }} · {{ t.br(d.gerado_em) }} · {{ d.por }}</small></span>
+      <a href="{{ url_for('v2.cof_documento_pdf', tipo=d.tipo ~ 's', doc_id=d.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }} Baixar PDF</a></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">Nenhum contrato ou aditivo gerado para este candidato.</p>{% endif %}
+</section>
+
+<div class="v2-cof-grid">
+  <section class="card">
+    <div class="card-head"><h3>Dados do envio</h3></div>
+    <dl class="v2-dl v2-cof-dl">
+      <dt>ID da COF</dt><dd>{% if e.id_cof %}<code>{{ e.id_cof }}</code>{% else %}—{% endif %}</dd>
+      <dt>CPF</dt><dd>{{ t.cpf(e.cpf) if e.cpf else '—' }}</dd>
+      <dt>E-mail</dt><dd>{{ e.email }}</dd>
+      <dt>Telefone</dt><dd>{{ t.telefone(e.telefone) }}</dd>
+      <dt>Modelo</dt><dd>{{ t.MODELO.get(modelo.tipo, modelo.tipo) if modelo else '—' }}{% if modelo %} (versão {{ modelo.versao }}){% endif %}</dd>
+      <dt>Enviada por</dt><dd>{{ t.nome_pessoa(people, e.enviado_por) }}</dd>
+      <dt>Enviada em</dt><dd>{{ t.br(e.enviado_em) }}</dd>
+      <dt>Link aberto em</dt><dd>{{ t.br(e.aberto_em) }}</dd>
+      <dt>Confirmada em</dt><dd>{{ t.br(e.confirmado_em) }}</dd>
+      <dt>COF visualizada em</dt><dd>{{ t.br(e.visualizado_em) if e.visualizado_em else 'Ainda não abriu o PDF' }}</dd>
+      <dt>Origem</dt><dd>{{ t.ORIGEM.get(e.origem, e.origem) }}</dd>
+      <dt>IP da confirmação</dt><dd>{{ e.confirmado_ip or '—' }}</dd>
+      <dt>Navegador da confirmação</dt><dd class="v2-break">{{ e.confirmado_user_agent or '—' }}</dd>
+      <dt>SHA-256 do PDF</dt><dd class="v2-break"><code>{{ e.pdf_sha256 }}</code></dd>
+    </dl>
+  </section>
+  <section class="card">
+    <div class="card-head"><h3>{{ icon('history', 18) }} Histórico</h3></div>
+    {% if eventos %}
+    <ol class="v2-cof-history">
+      {% for ev in eventos %}
+      <li><b>{{ t.EVENTO.get(ev.tipo, ev.tipo) }}</b>
+        <small class="muted">{{ t.br(ev.criado_em) }}{% if ev.admin_id %} · por {{ t.nome_pessoa(people, ev.admin_id) }}{% endif %}</small>
+        {% if ev.ip or ev.user_agent %}<small class="muted v2-break">{{ ev.ip or '' }}{% if ev.user_agent %} · {{ ev.user_agent }}{% endif %}</small>{% endif %}
+        {% if ev.detalhe %}<small class="v2-break">{{ ev.detalhe }}</small>{% endif %}</li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="muted">Sem eventos.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

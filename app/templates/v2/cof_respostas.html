@@ -1,0 +1,24 @@
+{% extends "v2/layout.html" %}
+{% block title %}Respostas · {{ e.nome_completo }}{% endblock %}
+{% block content %}
+<a class="v2-back-link muted" href="{{ url_for('v2.cof_envio', envio_id=e.id) }}">{{ icon('arrow-left', 14) }} {{ e.nome_completo }}</a>
+<div class="v2-head">
+  <span class="overline">{{ icon('clipboard-check', 14) }} Formulário de qualificação</span>
+  <h1>{{ e.nome_completo }}</h1>
+  <p class="muted">{{ e.email }} · {{ t.telefone(e.telefone) }}</p>
+</div>
+{% if not dados %}
+<section class="card"><p class="strong">O candidato ainda não enviou o formulário</p><p class="muted">Assim que ele enviar, as respostas aparecem aqui.</p></section>
+{% else %}
+<div class="bp-hint">{{ icon('check', 16) }}<span><b>Preenchido em {{ t.br(dados.preenchido_em) }}</b>{% if dados.versao %} · versão {{ dados.versao }} do formulário{% endif %}{% if dados.ip or dados.user_agent %}<br><small class="muted v2-break">{{ dados.ip or '' }}{% if dados.user_agent %} · {{ dados.user_agent }}{% endif %}</small>{% endif %}</span></div>
+{% for s in dados.secoes %}
+<section class="card">
+  <div class="card-head"><h3>{{ s.titulo }}</h3></div>
+  {% if s.descricao %}<p class="muted">{{ s.descricao|replace('**', '') }}</p>{% endif %}
+  <dl class="v2-dl v2-cof-dl">
+    {% for i in s.itens %}<dt>{{ i.titulo }}</dt><dd class="v2-break {{ '' if i.texto else 'muted' }}">{{ i.texto or 'Sem resposta' }}</dd>{% endfor %}
+  </dl>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

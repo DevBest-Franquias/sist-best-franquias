@@ -349,11 +349,12 @@ def test_set_master_command(app):
 def test_pages(app, client):
     make_master(app)
     master = login(app, "admin")
-    for path in ["/v2/andamento", "/v2/comercial/", "/v2/comercial/bestpipe", "/v2/comercial/prospeccao", "/v2/comercial/cof",
+    for path in ["/v2/andamento", "/v2/comercial/", "/v2/comercial/bestpipe", "/v2/comercial/prospeccao", "/v2/cof/",
                  "/v2/comercial/base", "/v2/comercial/comissoes", "/v2/gestao/", "/v2/gestao/simulador",
                  "/v2/gestao/metas", "/v2/marketing/", "/v2/marketing/copy", "/v2/onboarding/", "/v2/ongoing/",
                  "/v2/versoes"]:
         assert master.get(path).status_code == 200, path
+    assert master.get("/v2/comercial/cof").headers["Location"].endswith("/v2/cof/")  # telas próprias (alfa.24)
     home = master.get("/v2/andamento").get_data(as_text=True)
     for block in ["Marketing", "Comercial", "Onboarding", "Ongoing", "Gestão à Vista"]:
         assert block in home

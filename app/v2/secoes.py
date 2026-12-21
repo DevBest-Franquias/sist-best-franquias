@@ -71,8 +71,9 @@ PROFILES = {
             "cadências e as mensagens; e as próprias metas e ligações do Pipedrive (sistema atual).",
             ["atividades", "funil_sdr", "reunioes", "crm_metas", "cadencias", "mensagens", "metas", "ligacoes"]),
     "closer": ("Closer", "No CRM, as próprias atividades, o funil de vendas, as reuniões, metas e resultados, as "
-               "cadências e as mensagens; e as próprias metas e ligações do Pipedrive (sistema atual).",
-               ["atividades", "funil_vendas", "reunioes", "crm_metas", "cadencias", "mensagens", "metas",
+               "cadências e as mensagens; as COFs enviadas; e as próprias metas e ligações do Pipedrive (sistema "
+               "atual).",
+               ["atividades", "funil_vendas", "reunioes", "crm_metas", "cadencias", "mensagens", "cof", "metas",
                 "ligacoes"]),
     "implantador": ("Implantador", "O onboarding dos franqueados depois do contrato assinado: o funil de onboarding "
                     "e as próprias atividades.", ["onboarding", "atividades", "alertas"]),
@@ -130,6 +131,8 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             return "menu"
         if name.startswith("data_"):
             return "dados"
+        if name.startswith("cof_"):
+            return "cof"  # telas do envio de COF (cof_views.py)
         if name.startswith("lead_base"):
             return "crm_bases"  # Bases de leads da 2.0 (lead_bases_views.py)
         if name.startswith("crm_"):

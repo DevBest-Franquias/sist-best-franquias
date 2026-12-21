@@ -199,7 +199,10 @@ def crm_lead(lead_id):
         kinds = {a.kind for a in pending}
         phase = 3 if kinds & {"wa_send", "wa_wait"} else 2 if "t2" in kinds else 1 if "t1" in kinds else None
     cadence = atividades.default_cadence()
-    return render_template("v2/crm_lead.html", lead=lead, items=items, journey=crm.journey(items),
+    from . import cof_telas
+
+    cofs = cof_telas.do_lead(lead) if crm.secoes.can("cof") else []
+    return render_template("v2/crm_lead.html", lead=lead, cofs=cofs, cof=cof_telas, items=items, journey=crm.journey(items),
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,
                            sdr_targets=crm.sdr_targets(lead),
                            sales_targets=[] if lead.onb_stage else crm.sales_targets(lead),

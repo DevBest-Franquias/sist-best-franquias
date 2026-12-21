@@ -92,8 +92,8 @@ _PAGES = [
     Page("envios", "Envios", "upload", "v2_main.activity_uploads", {}, "envios", "",
          "Planilhas de atividades (fica dentro de Bases)"),
     # COF fica no time comercial e as comissões no Ongoing (2.0.0-alfa.17)
-    Page("cof", "COF", "clipboard-check", "v2.block_tab", _block("comercial", "cof"), "cof", "crm",
-         "Sistema próprio, em integração"),
+    Page("cof", "COF", "clipboard-check", "v2.cof_envios", {}, "cof", "crm",
+         "COFs enviadas, recebimento, formulário de qualificação, contratos e aditivos (consulta)"),
     Page("comissoes", "Comissões", "coins", "v2.block_tab", _block("comercial", "comissoes"),
          "comissoes", "ongoing", "Sistema próprio, em integração"),
     Page("gestao.painel", "Painel", "gauge", "v2.block_tab", _block("gestao"), "gestao", "gestao",
@@ -292,6 +292,8 @@ def current_key() -> str | None:
             if secoes.can(access):
                 return key
         return None
+    if endpoint and endpoint.startswith("v2.cof_"):
+        return "cof"
     if endpoint and endpoint.startswith("v2.lead_base"):
         return "crm.bases"
     if endpoint and endpoint.startswith("v2_main.") and secoes.section_of(endpoint, args) in ("envios", "bases"):

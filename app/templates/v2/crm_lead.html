@@ -145,6 +145,17 @@
         </div>
       </details>
 
+      {% if cofs %}
+      <details class="bp-sec" open id="cof">
+        <summary><span class="num">{{ icon('clipboard-check', 13) }}</span><span>COF</span><span class="bp-bd {{ 'green' if cofs[0].confirmado_em }}">{{ 'Confirmada' if cofs[0].confirmado_em else 'Pendente' }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+        <div class="bp-sb v2-cof-lead">
+          {% for c in cofs %}{% set libera = cof.liberado(c.confirmado_em) %}
+          <a href="{{ url_for('v2.cof_envio', envio_id=c.id) }}"><b>{{ c.id_cof or 'COF' }}</b><small class="muted">enviada {{ cof.br(c.enviado_em, '%d/%m/%Y') }} · {% if c.confirmado_em %}confirmada {{ cof.br(c.confirmado_em, '%d/%m') }} · assina a partir de {{ cof.br(libera, '%d/%m') }}{% else %}recebimento pendente{% endif %}{% if c.qualificacao_preenchida_em %} · formulário preenchido{% endif %}</small></a>
+          {% endfor %}
+        </div>
+      </details>
+      {% endif %}
+
       {% if lead.sdr_stage == 'perdido' or lead.sales_stage == 'perda' or lead.onb_stage == 'perda' %}
       <details class="bp-sec" open>
         <summary><span class="num">{{ icon('circle-x', 13) }}</span><span>Dados da perda</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>

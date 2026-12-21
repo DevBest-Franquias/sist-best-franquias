@@ -57,7 +57,7 @@ que existe hoje é desligado ou apagado durante a construção.
 | **BestPipe** (CRM próprio) | Espelho do Pipedrive + protótipo de referência | *Comercial → BestPipe*: quadro nativo com os negócios abertos de cada funil do Pipedrive (lidos do espelho do sistema atual); o protótipo clicável fica como referência do que vem |
 | **Gestão de comissões** (provisionamento) | Aguardando os arquivos | *Comercial → Comissões* (tela reservada) |
 | **Guia de copy e contratos** | Aguardando os arquivos | *Marketing → Guia de copy e contratos* (tela reservada) |
-| **Envio de COF** (sistema envio-cof, Next.js) | Vindo para dentro do BestPipe; o sistema separado vai ser desligado | *Time comercial → COF*. Decisão de 21/12/2026: um banco só (tabelas `v2_cof_` no banco do BestPipe, com os ids de lá), PDFs no mesmo bucket do R2, login do BestPipe. Fases: 1 dados e arquivos (2.0.0-alfa.19); 2 telas do time e envio pela ficha do lead; 3 páginas do candidato (COF, formulário, link de cadastro); 4 contratos, aditivos, editor do formulário e mensagens; 5 virada (cópia final, endereço antigo redireciona com o mesmo token, banco antigo guardado como arquivo) |
+| **Envio de COF** (sistema envio-cof, Next.js) | Vindo para dentro do BestPipe; o sistema separado vai ser desligado | *Time comercial → COF*. Decisão de 21/12/2026: um banco só (tabelas `v2_cof_` no banco do BestPipe, com os ids de lá), PDFs no mesmo bucket do R2, login do BestPipe. Fases: 1 dados e arquivos (2.0.0-alfa.19); 2 telas do time só para consulta (2.0.0-alfa.24), e o envio pela ficha do lead liga na virada; 3 páginas do candidato (COF, formulário, link de cadastro); 4 contratos, aditivos, editor do formulário e mensagens; 5 virada (cópia final, endereço antigo redireciona com o mesmo token, banco antigo guardado como arquivo) |
 
 Também em destaque: **Gestão de rendimento**, com o *Simulador de funil comercial* e as *Metas do time*,
 em *Gestão à Vista*, ambos telas nativas desde a 2.0.0-alfa.2 (V0). O simulador já abre com as taxas reais do
@@ -80,7 +80,7 @@ dela (desde a 2.0.0-alfa.5); cada seção recolhe e abre. O admin master muda se
 |---|---|
 | CRM | Painel do CRM · Leads (por base ou em tabela; Bases e Envios moram aqui) · Funil de prospecção · Funil de vendas · Reuniões · Fila · Ligações |
 | Dados do Pipedrive | Painel do mês · Quadro de negócios · Funil do Pipedrive · Metas de reuniões · Resumo do mês |
-| COF (em andamento) | Painel do COF |
+| COF (em andamento) | COFs enviadas (lista, detalhe, respostas do formulário, contratos e aditivos; só consulta até a virada) |
 | Comissões (em andamento) | Painel de comissões |
 | Gestão à Vista | Painel · Simulador de funil · Metas do time |
 | Marketing | Painel · Guia de copy e contratos |
