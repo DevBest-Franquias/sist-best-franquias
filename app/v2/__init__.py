@@ -349,7 +349,9 @@ def _gestao_metas() -> dict:
             "known": lambda role, label: resultados.ind_from_label(role, label) is not None,
             "same": lambda saved, label: bool(saved) and resultados.norm(saved) == resultados.norm(label),
             "team_names": {"sdr": [u.display_name for u in crm.sdr_choices()],
-                           "closer": [u.display_name for u in crm.closer_choices()]}}
+                           "closer": [u.display_name for u in crm.closer_choices()]},
+            # o que cada função vê em Metas e KPI’s (antes na aba de lá, aqui desde a 2.0.0-alfa.35)
+            "vis": resultados.config()["vis"], "ind": resultados.IND}
 
 
 def _pipeline_painel(*words: str):
@@ -468,6 +470,19 @@ def add_goal_person():
     else:
         flash("Colaborador adicionado. Preencha as metas e salve.", "success")
     return _back_to_goals(year, team)
+
+
+@bp.route("/gestao/metas/visibilidade", methods=["POST"])
+def save_goal_vis():
+    """O que o SDR e o closer veem nos próprios Metas e KPI’s (2.0.0-alfa.35; antes na aba de lá)."""
+    from . import crm, resultados
+
+    if not crm.is_team():
+        abort(403)
+    resultados.save_from_form(request.form, current_user.id)
+    flash("Salvo o que cada função vê.", "success")
+    return redirect(url_for("v2.block_tab", block="gestao", tab="metas", ano=request.form.get("ano", type=int))
+                    + "#o-que-cada-um-ve")
 
 
 @bp.route("/gestao/metas/remover", methods=["POST"])

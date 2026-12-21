@@ -416,10 +416,7 @@ def crm_metas():
         ("closer" if function == "closer" else "sdr")
     if team and request.args.get("funcao") == "operacao" and crm.secoes.can("gestao"):  # Gestão à Vista (alfa.35)
         return _metas_operacao(rs, cfg, months, month, today)
-    tab = "config" if team and request.args.get("aba") == "configurar" else "resultados"
-    if tab == "config":
-        return render_template("v2/crm_metas.html", tab=tab, role=role, cfg=cfg, ind=rs.IND, indk=rs.INDK,
-                               months=months, month=month, month_names=rs.MONTHS, **_common())
+    # o que cada função vê se configura em Gestão à Vista → Metas do time, junto com as metas (2.0.0-alfa.35)
     people_list = crm.sdr_choices() if role == "sdr" else crm.closer_choices()
     who = (request.args.get("pessoa", type=int) if team else current_user.id) or None
     group = {who} if who else {u.id for u in people_list}
@@ -435,7 +432,7 @@ def crm_metas():
     totals = {x["k"]: rs.total([r for _d, r in table], x["k"]) for x in cols}
     summary = _summary(rs, role, people_list, m, month, shown_days) if team and not who and len(people_list) > 1 \
         else []
-    return render_template("v2/crm_metas.html", tab=tab, role=role, people_list=people_list, who=who, cols=cols,
+    return render_template("v2/crm_metas.html", role=role, people_list=people_list, who=who, cols=cols,
                            cards=[card] if card else [], mirror=m, table=list(reversed(table)), day_goal={},
                            totals=totals, summary=summary, months=months, month=month, month_names=rs.MONTHS,
                            today=today, fmt=rs.fmt, value_of=rs.value_of, weekdays=rs.WEEKDAYS, ind=rs.IND,
@@ -471,17 +468,6 @@ def _metas_operacao(rs, cfg, months, month, today):
                       "summary": _summary(rs, role, people_list, m, month, shown_days)})
     return render_template("v2/crm_metas_operacao.html", parts=parts, months=months, month=month,
                            month_names=rs.MONTHS, fmt=rs.fmt, value_of=rs.value_of, indk=rs.INDK, **_common())
-
-
-@bp.route("/crm/metas/salvar", methods=["POST"])
-def crm_metas_salvar():
-    from . import resultados as rs
-
-    _team_only()
-    rs.save_from_form(request.form, current_user.id)
-    flash("Configuração salva.", "success")
-    role = request.form.get("funcoes") if request.form.get("funcoes") in rs.IND else "sdr"
-    return redirect(url_for("v2.crm_metas", funcao=role, aba="configurar"))
 
 
 # ------------------------------------------------------------------ Configurações → Dados e integrações

@@ -89,7 +89,7 @@ ENVIOS_ENDPOINTS = {"activity_uploads", "upload_activity", "activity_upload_dele
 # Telas do CRM próprio -> seção
 CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_direct_leads": "crm_bases", "crm_sdr": "funil_sdr",
                  "crm_vendas": "funil_vendas", "crm_reunioes": "reunioes", "crm_atividades": "atividades",
-                 "crm_metas": "crm_metas", "crm_metas_salvar": "crm_metas", "crm_cadencias": "cadencias",
+                 "crm_metas": "crm_metas", "crm_cadencias": "cadencias",
                  "crm_mensagens": "mensagens", "crm_onboarding": "onboarding"}
 # Endpoints que qualquer pessoa logada usa, de qualquer seção (sino de notificações)
 OPEN_ENDPOINTS = {"v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy",
@@ -117,7 +117,7 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             if tab == "base":
                 return "bases"  # gestão de base nativa: mesma seção das Bases
             return tab if tab in LABELS else None  # aba que não existe: a rota responde 404
-        if name in ("save_scenario", "save_goals", "add_goal_person", "remove_goal_person"):
+        if name in ("save_scenario", "save_goals", "add_goal_person", "remove_goal_person", "save_goal_vis"):
             return "gestao"
         if name == "bestpipe_files":
             return "bestpipe"
