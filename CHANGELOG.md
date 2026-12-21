@@ -9,6 +9,22 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.34] — 21/12/2026 · Envio de COF nativo no BestPipe, sem o sistema antigo
+
+O envio-cof deixa de ser necessário depois da virada: o domínio dele passa para o projeto do BestPipe na Vercel e
+tudo abre aqui, sem redirecionamento pelo sistema antigo.
+
+- **Links já mandados continuam valendo**: `/cof/{token}`, `/qualificacao/{token}` e `/c/{codigo}` já eram os mesmos
+  endereços do envio-cof, com o mesmo token.
+- **Endereços do painel antigo** (favoritos e atalhos na tela inicial do celular) levam à tela equivalente: `/mobile`
+  e `/rapido` na Nova COF (com os dados do endereço), `/envios`, `/envios/{id}`, as respostas, contratos, aditivos,
+  modelos, mensagens, formulário, minha conta e os PDFs de `/api/...`.
+- **Endereço dos links do candidato** (quadro da virada, só o admin master): com o domínio da COF preenchido (ex.:
+  `https://cof.bestfranquias.com.br`), os links novos de COF e de formulário saem nele, mesmo quando o time usa o
+  BestPipe pelo endereço da Vercel. Vazio, saem no endereço aberto.
+- Próximos passos da virada atualizados: passar o domínio, avisar o time, guardar a cópia do banco antigo e apagar o
+  banco e o projeto do envio-cof (o bucket do R2 fica: os PDFs estão nele).
+
 ## [2.0.0-alfa.33] — 21/12/2026 · Menu do Comercial, Metas e KPI’s, configurações no topo e fotos
 
 - **Atividades dentro de SDR e de Closer**: sai do menu solto do Comercial; cada uma mostra as atividades que a pessoa

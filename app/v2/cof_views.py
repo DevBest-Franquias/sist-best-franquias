@@ -54,7 +54,7 @@ def virada() -> dict:
     quem = AppSetting.get(VIRADA_POR)
     user = db.session.get(User, int(quem)) if quem and quem.isdigit() else None
     em = AppSetting.get(VIRADA_EM)
-    return {"ligado": cof_publico.ligado(), "itens": itens,
+    return {"ligado": cof_publico.ligado(), "itens": itens, "endereco": cof_publico.endereco_links(),
             "pronto": all(i["ok"] for i in itens if i["obrigatorio"]),
             "em": _br(em) if em else None, "por": user.display_name if user else None}
 
@@ -105,6 +105,27 @@ def data_cof_virada():
     flash("Virada feita: cópia final conferida e o envio de COF ligado no BestPipe. Agora ligue o redirecionamento "
           "do endereço antigo do envio-cof.", "success")
     return voltar
+
+
+@bp.route("/configuracoes/dados/cof/endereco", methods=["POST"])
+def data_cof_endereco():
+    """Domínio dos links mandados ao candidato (o do envio-cof, depois que ele passa a apontar para o BestPipe)."""
+    import re
+
+    from ..models import AppSetting
+    from . import cof_publico
+
+    if not current_user.is_master:
+        abort(403)
+    valor = (request.form.get("endereco") or "").strip().rstrip("/").lower()
+    if valor and not re.fullmatch(r"https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", valor):
+        flash("Use só o endereço, começando com https:// (ex.: https://cof.bestfranquias.com.br).", "error")
+    else:
+        AppSetting.put(cof_publico.ENDERECO_LINKS, valor)
+        db.session.commit()
+        flash(f"Os links novos para o candidato saem em {valor}." if valor else
+              "Os links novos para o candidato saem no endereço do BestPipe.", "success")
+    return redirect(url_for("v2.data_integrations") + "#virada")
 
 
 def _br(iso: str) -> str:

@@ -430,3 +430,71 @@ def _nao_encontrado(error):
         return render_template("v2/cof_publico_aviso.html", titulo="Link não encontrado",
                                texto="Este link não existe ou não está mais ativo. Fale com o seu consultor."), 404
     return error
+
+
+# --- endereços antigos do envio-cof -----------------------------------------------------------------------------
+# Com o domínio do envio-cof apontando para o BestPipe, os links já mandados (/cof, /qualificacao, /c) abrem direto,
+# com o mesmo token. Os endereços do painel de lá (favoritos, atalhos na tela inicial) levam à tela equivalente.
+
+ENDERECO_LINKS = "cof.endereco_links"
+
+
+def endereco_links() -> str:
+    """Domínio dos links mandados ao candidato (ex.: https://cof.bestfranquias.com.br); vazio = o endereço aberto."""
+    return (AppSetting.get(ENDERECO_LINKS) or "").rstrip("/")
+
+
+def _para(endpoint: str, **valores):
+    alvo = url_for(endpoint, **valores)
+    if request.query_string:
+        alvo += "?" + request.query_string.decode("latin-1")
+    return redirect(alvo)
+
+
+ANTIGOS = [
+    ("/mobile", "v2.cof_nova"), ("/rapido", "v2.cof_nova"), ("/envios", "v2.cof_envios"),
+    ("/contratos", "v2.cof_contratos"), ("/contratos/novo", "v2.cof_contrato_novo"), ("/aditivos", "v2.cof_aditivos"),
+    ("/aditivos/novo", "v2.cof_aditivo_novo"), ("/modelos", "v2.cof_modelos"), ("/mensagens", "v2.cof_mensagens_padrao"),
+    ("/formulario", "v2.cof_formulario_editar"), ("/minha-conta", "v2.account"),
+]
+
+
+def _registrar_antigos():
+    for caminho, endpoint in ANTIGOS:
+        bp.add_url_rule(caminho, f"antigo{caminho.replace('/', '_').replace('-', '_')}",
+                        lambda endpoint=endpoint: _para(endpoint))
+
+
+_registrar_antigos()
+
+
+@bp.route("/envios/<envio_id>")
+def antigo_envio(envio_id):
+    return _para("v2.cof_envio", envio_id=envio_id)
+
+
+@bp.route("/envios/<envio_id>/qualificacao")
+def antigo_respostas(envio_id):
+    return _para("v2.cof_respostas", envio_id=envio_id)
+
+
+@bp.route("/api/cof/<token>/pdf")
+def antigo_cof_pdf(token):
+    return _para("cof_publico.cof_pdf", token=token)
+
+
+@bp.route("/api/envios/<envio_id>/pdf")
+def antigo_envio_pdf(envio_id):
+    return _para("v2.cof_pdf", envio_id=envio_id)
+
+
+@bp.route("/api/envios/<envio_id>/qualificacao/pdf")
+def antigo_respostas_pdf(envio_id):
+    return _para("v2.cof_respostas_pdf", envio_id=envio_id)
+
+
+@bp.route("/api/<tipo>/<doc_id>/pdf")
+def antigo_documento_pdf(tipo, doc_id):
+    if tipo not in ("contratos", "aditivos"):
+        abort(404)
+    return _para("v2.cof_documento_pdf", tipo=tipo, doc_id=doc_id)

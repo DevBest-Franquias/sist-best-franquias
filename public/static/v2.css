@@ -1529,3 +1529,5 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 .v2-virada-check { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font-size: var(--fs-body-s); flex: 1 1 280px; }
 .v2-virada-check input { margin-top: 3px; accent-color: var(--text-brand); }
 #cof > .bp-row { flex-wrap: wrap; }
+.v2-virada-endereco { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0; }
+.v2-virada-endereco label.field { flex: 1 1 280px; margin: 0; }

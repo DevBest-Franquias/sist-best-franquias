@@ -241,12 +241,20 @@ def criar(dados: dict, pessoa: V2CofPessoa, origem: str = "painel", quem: tuple 
 
 # --- links e mensagem ------------------------------------------------------------------------------------------
 
+def _externo(endpoint: str, **valores) -> str:
+    """Link para o candidato: no domínio da COF, se configurado na virada; senão, no endereço aberto."""
+    from .cof_publico import endereco_links
+
+    base = endereco_links()
+    return base + url_for(endpoint, **valores) if base else url_for(endpoint, _external=True, **valores)
+
+
 def link(envio: V2CofEnvio) -> str:
-    return url_for("cof_publico.cof", token=envio.token, _external=True)
+    return _externo("cof_publico.cof", token=envio.token)
 
 
 def link_formulario(envio: V2CofEnvio) -> str:
-    return url_for("cof_publico.qualificacao", token=envio.token_qualificacao, _external=True)
+    return _externo("cof_publico.qualificacao", token=envio.token_qualificacao)
 
 
 def mensagem_whatsapp(envio: V2CofEnvio, tipo: str | None) -> str:
