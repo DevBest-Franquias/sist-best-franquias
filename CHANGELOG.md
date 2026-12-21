@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.14] — 21/12/2026 · Usuários sem a coluna de último acesso
+
+- **Usuários**: a lista não mostra mais a data e a hora do último acesso de cada pessoa. O sistema continua
+  registrando o acesso; só deixou de aparecer na tabela.
+
 ## [2.0.0-alfa.13] — 19/12/2026 · Funções de implantador e consultor estratégico
 
 - Perfis de acesso: as funções **Implantador** (vê o Onboarding) e **Consultor estratégico** (vê o Ongoing),

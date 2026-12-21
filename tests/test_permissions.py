@@ -185,6 +185,13 @@ def test_last_login_recorded(app):
         assert User.query.filter_by(username="comum").one().last_login_at is not None
 
 
+def test_users_list_hides_last_login(app, client):
+    login(app, "comum")
+    page = client.get("/usuarios").get_data(as_text=True)
+    assert "Usuários" in page
+    assert "Último acesso" not in page and "Nunca entrou" not in page
+
+
 # ------------------------------------------------------------------- migração
 
 def test_migrates_database_from_previous_version(tmp_path):
