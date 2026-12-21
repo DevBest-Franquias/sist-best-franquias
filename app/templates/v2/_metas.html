@@ -1,4 +1,4 @@
-{#- Peças de Metas e resultados: cartão de meta e o resumo do mês por pessoa (tela de cada função e a da operação) -#}
+{#- Peças de Metas e KPI’s: cartão de meta e o resumo do mês por pessoa (tela de cada função e a da operação) -#}
 {% macro gcard(c) -%}
 <div class="bp-gcard {{ 'main' if c.main }} {{ c.st }}">
   <div class="gh">{% if c.main %}<span class="bp-bd brand">{{ icon('star', 12) }}Meta principal</span>{% endif %}<span>{{ c.label }} · {{ 'no mês' if c.per == 'mes' else 'por dia' }}{% if c.team %} · equipe ({{ c.people }}){% endif %}</span></div>

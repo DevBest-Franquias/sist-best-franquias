@@ -280,12 +280,12 @@ def test_goals_and_data_pages(app, client):
     add_user(app, "sdr", pd_role="sdr")
     sdr = login(app, "sdr")
     page = client.get("/v2/crm/metas").get_data(as_text=True)
-    assert "Metas e resultados" in page and "Indicadores por dia" in page and "Meta principal" in page
+    assert "Metas e KPI’s" in page and "Indicadores por dia" in page and "Meta principal" in page
     assert "Configurar metas" in page
     # 2.0.0-alfa.22: SDR e closer têm cada um a sua tela (grupos SDR e Closer do menu), sem a troca SDRs/Closers
-    assert "Metas e resultados · SDR" in page and ">Closers<" not in page
+    assert "Metas e KPI’s · SDR" in page and ">Closers<" not in page
     closer_page = client.get("/v2/crm/metas?funcao=closer").get_data(as_text=True)
-    assert "Metas e resultados · Closer" in closer_page and "Resultados do closer por dia" in closer_page
+    assert "Metas e KPI’s · Closer" in closer_page and "Resultados do closer por dia" in closer_page
     cfg = client.get("/v2/crm/metas?aba=configurar").get_data(as_text=True)
     assert "Metas do SDR" in cfg and "O que o closer vê" not in cfg
     cfg = client.get("/v2/crm/metas?funcao=closer&aba=configurar").get_data(as_text=True)
@@ -431,22 +431,23 @@ def test_activities_inside_sdr_closer_and_onboarding(app, client):
 
 
 def test_goals_of_the_whole_operation_with_productivity_simulator(app, client):
-    """2.0.0-alfa.30: Metas e resultados de toda a operação no menu do Comercial (fora de SDR e Closer), com o
+    """2.0.0-alfa.30: Metas e KPI’s de toda a operação no menu do Comercial (fora de SDR e Closer), com o
     simulador de produtividade (antes simulador de funil, solto no menu) numa aba dela."""
     add_user(app, "sdr", pd_role="sdr")
     add_user(app, "closer", pd_role="closer")
     page = client.get("/v2/crm/metas?funcao=operacao").get_data(as_text=True)
-    assert "<h1>Metas e resultados</h1>" in page and "Comercial · toda a operação" in page
+    assert "<h1>Metas e KPI’s</h1>" in page and "Comercial · toda a operação" in page
     assert 'id="sdr"' in page and 'id="closer"' in page and "detalhe por dia" in page
     assert ">Resultados<" in page and ">Simulador de produtividade<" in page and 'href="/v2/gestao/simulador"' in page
     nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
     outside = nav.split('data-group="closer"')[1].split("</details>", 1)[1]
     assert 'is-active" href="/v2/crm/metas?funcao=operacao"' in outside
     assert "Simulador" not in nav
+    assert nav.count(">Metas e KPI’s<") == 3 and "Metas e resultados" not in nav  # SDR, Closer e a operação
     sim = client.get("/v2/gestao/simulador").get_data(as_text=True)
     assert "<title>Simulador de produtividade" in sim and 'aria-selected="true" href="/v2/gestao/simulador"' in sim
     sim_nav = sim.split('class="v2-nav"')[1].split("</nav>")[0]
-    assert 'is-active" href="/v2/crm/metas?funcao=operacao"' in sim_nav  # o simulador acende Metas e resultados
+    assert 'is-active" href="/v2/crm/metas?funcao=operacao"' in sim_nav  # o simulador acende Metas e KPI’s
     # SDR e closer não veem a operação: o item não aparece e o endereço mostra as metas da própria função
     sdr = login(app, "sdr")
     mine = sdr.get("/v2/crm/metas?funcao=operacao").get_data(as_text=True)

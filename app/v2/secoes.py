@@ -20,7 +20,7 @@ SECTIONS = {
         ("funil_sdr", "Pipeline SDR", "v2.crm_sdr", {}),
         ("funil_vendas", "Pipeline Closer", "v2.crm_vendas", {}),
         ("reunioes", "Reuniões", "v2.crm_painel", {"_anchor": "reunioes"}),
-        ("crm_metas", "Metas e resultados", "v2.crm_metas", {}),
+        ("crm_metas", "Metas e KPI’s", "v2.crm_metas", {}),
         ("cadencias", "Cadências", "v2.crm_cadencias", {}),
         ("mensagens", "Mensagens de WhatsApp", "v2.crm_mensagens", {}),
     ],
@@ -66,10 +66,10 @@ PROFILES = {
     "admin": ("Administrador", "Tudo, inclusive usuários, integração e configurações.", ALL),
     "gestor": ("Gestor comercial", "Todos os painéis e telas do comercial e da gestão; sem usuários, "
                "integração nem configurações.", [k for k in ALL if k not in CONFIG]),
-    "sdr": ("SDR", "No CRM, as próprias atividades, o funil de prospecção, as reuniões, metas e resultados, as "
+    "sdr": ("SDR", "No CRM, as próprias atividades, o funil de prospecção, as reuniões, metas e KPI’s, as "
             "cadências e as mensagens; e as próprias metas e ligações do Pipedrive (sistema atual).",
             ["atividades", "funil_sdr", "reunioes", "crm_metas", "cadencias", "mensagens", "metas", "ligacoes"]),
-    "closer": ("Closer", "No CRM, as próprias atividades, o funil de vendas, as reuniões, metas e resultados, as "
+    "closer": ("Closer", "No CRM, as próprias atividades, o funil de vendas, as reuniões, metas e KPI’s, as "
                "cadências e as mensagens; as COFs enviadas; e as próprias metas e ligações do Pipedrive (sistema "
                "atual).",
                ["atividades", "funil_vendas", "reunioes", "crm_metas", "cadencias", "mensagens", "cof", "metas",

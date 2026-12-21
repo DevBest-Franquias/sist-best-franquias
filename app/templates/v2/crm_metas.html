@@ -1,7 +1,7 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_metas.html" import gcard, summary_table with context %}
 {% set role_label = 'SDR' if role == 'sdr' else 'Closer' %}
-{% block title %}Metas e resultados · {{ role_label }}{% endblock %}
+{% block title %}Metas e KPI’s · {{ role_label }}{% endblock %}
 
 {% macro month_select(extra) -%}
 <form method="get" class="bp-row">
@@ -13,7 +13,7 @@
 
 {% block content %}
 <div class="v2-head bp-head">
-  <div class="grow"><h1>Metas e resultados · {{ role_label if team else current_user.display_name }}</h1></div>
+  <div class="grow"><h1>Metas e KPI’s · {{ role_label if team else current_user.display_name }}</h1></div>
   {% if team %}
   <div class="bp-seg" role="tablist" aria-label="Metas do {{ role_label }}">
     <a role="tab" class="{{ 'on' if tab == 'resultados' }}" aria-selected="{{ 'true' if tab == 'resultados' else 'false' }}" href="{{ url_for('v2.crm_metas', funcao=role) }}">{{ icon('bar-chart', 15) }}Resultados</a>

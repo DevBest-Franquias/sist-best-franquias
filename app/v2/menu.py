@@ -64,13 +64,13 @@ _PAGES = [
          "Funil de prospecção do SDR: o ganho é a reunião agendada", group="sdr"),
     Page("crm.vendas", "Pipeline Closer", "kanban", "v2.crm_vendas", {}, "funil_vendas", "crm",
          "Funil de vendas do closer, da reunião ao contrato", group="closer"),
-    Page("crm.metas", "Metas e resultados", "target", "v2.crm_metas", {"funcao": "sdr"}, "crm_metas", "crm",
+    Page("crm.metas", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "sdr"}, "crm_metas", "crm",
          "Indicadores do dia e do mês de cada SDR, com as metas do SDR", group="sdr"),
-    Page("crm.metas_closer", "Metas e resultados", "target", "v2.crm_metas", {"funcao": "closer"}, "crm_metas",
+    Page("crm.metas_closer", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "closer"}, "crm_metas",
          "crm", "Indicadores do dia e do mês de cada closer, com as metas do closer", group="closer"),
-    # Metas e resultados de toda a operação (SDRs e closers juntos), com o simulador de produtividade (2.0.0-alfa.30)
-    Page("crm.metas_operacao", "Metas e resultados", "target", "v2.crm_metas", {"funcao": "operacao"},
-         ("crm_metas", "gestao"), "crm", "Metas e resultados de toda a operação e o simulador de produtividade",
+    # Metas e KPI’s de toda a operação (SDRs e closers juntos), com o simulador de produtividade (2.0.0-alfa.30)
+    Page("crm.metas_operacao", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "operacao"},
+         ("crm_metas", "gestao"), "crm", "Metas e KPI’s de toda a operação e o simulador de produtividade",
          team=True),
     Page("crm.cadencias", "Cadências", "repeat", "v2.crm_cadencias", {}, "cadencias", "crm",
          "Tentativas de ligação (T1 e T2), reativação e horário de operação"),
@@ -103,7 +103,7 @@ _PAGES = [
          "comissoes", "ongoing", "Sistema próprio, em integração"),
     Page("gestao.painel", "Painel", "gauge", "v2.block_tab", _block("gestao"), "gestao", "gestao",
          "Planejado × real"),
-    # dentro de Metas e resultados da operação (aba), fora do menu desde a 2.0.0-alfa.30
+    # dentro de Metas e KPI’s da operação (aba), fora do menu desde a 2.0.0-alfa.30
     Page("gestao.simulador", "Simulador de produtividade", "calculator", "v2.block_tab", _block("gestao", "simulador"),
          "gestao", "", "Gestão de rendimento"),
     Page("gestao.metas", "Metas do time", "target", "v2.block_tab", _block("gestao", "metas"), "gestao", "gestao",
@@ -189,13 +189,13 @@ def current_key() -> str | None:
         if block == "comercial":
             return "bases" if tab == "base" else tab
         if (block, tab) == ("gestao", "simulador"):
-            return "crm.metas_operacao"  # aba de Metas e resultados da operação
+            return "crm.metas_operacao"  # aba de Metas e KPI’s da operação
         return f"{block}.{tab}"
     return secoes.section_of(endpoint, args)
 
 
 def _metas_key() -> str:
-    """Metas e resultados do SDR ou do closer: o que a tela mostra (funcao no endereço; sem ele, a função da pessoa
+    """Metas e KPI’s do SDR ou do closer: o que a tela mostra (funcao no endereço; sem ele, a função da pessoa
     quando ela só trabalha um dos funis)."""
     role = request.args.get("funcao")
     if role == "operacao" and _team():
