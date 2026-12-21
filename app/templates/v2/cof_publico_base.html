@@ -24,7 +24,9 @@
   </script>
 </head>
 <body class="cp-body">
-  {% if previa %}
+  {% if editor %}
+  <div class="cp-previa" role="status">{{ icon('eye', 16) }}<span><b>Prévia do editor.</b> Assim o candidato vê o formulário, já com as alterações ainda não publicadas. Nada é gravado aqui.</span></div>
+  {% elif previa %}
   <div class="cp-previa" role="status">{{ icon('eye', 16) }}<span><b>Prévia para o time.</b> As páginas do candidato ainda estão desligadas no BestPipe (o envio-cof continua em uso): nada do que é feito aqui fica gravado.</span></div>
   {% endif %}
   <header class="cp-top {% block top_class %}{% endblock %}">

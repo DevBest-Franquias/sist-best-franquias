@@ -12,7 +12,10 @@
   var current = 0;
 
   // A abertura é registrada pelo navegador (não conta pré-visualizações automáticas de links).
-  try { fetch(window.COF_ABERTO, {method: "POST", keepalive: true, headers: {"X-CSRFToken": csrf}}); } catch (e) {}
+  var editor = form.dataset.editor === "1";  // prévia dentro do editor do formulário: nada sai daqui
+  if (window.COF_ABERTO) {
+    try { fetch(window.COF_ABERTO, {method: "POST", keepalive: true, headers: {"X-CSRFToken": csrf}}); } catch (e) {}
+  }
 
   // --- máscaras ---
   function digits(v) { return (v || "").replace(/\D/g, ""); }
@@ -160,6 +163,13 @@
       var alert = step.querySelector("[data-cp-alert]");
       alert.hidden = false;
       alert.textContent = "Para enviar, marque a declaração no fim da página.";
+      return;
+    }
+    if (editor) {
+      ev.preventDefault();
+      var aviso = step.querySelector("[data-cp-alert]");
+      aviso.hidden = false;
+      aviso.textContent = "Prévia: tudo certo, mas nada foi enviado.";
       return;
     }
     // Perguntas ocultas não vão para o servidor (ele as descartaria de qualquer jeito).
