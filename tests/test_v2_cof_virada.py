@@ -90,3 +90,43 @@ def test_ligar_e_desligar(app, monkeypatch):
     admin.post(URL, data={"acao": "desligar"})
     with app.app_context():
         assert not cof_publico.ligado()
+
+
+def test_enderecos_antigos_do_envio_cof(app):
+    add_user(app, "closer", pd_role="closer")
+    closer = login(app, "closer")
+    casos = {
+        "/mobile?nome=Ana&modelo=home_office": "/v2/cof/nova?nome=Ana&modelo=home_office",
+        "/rapido": "/v2/cof/nova", "/envios": "/v2/cof/", "/envios/abc": "/v2/cof/envios/abc",
+        "/envios/abc/qualificacao": "/v2/cof/envios/abc/respostas", "/contratos": "/v2/cof/contratos",
+        "/contratos/novo?envio=abc": "/v2/cof/contratos/novo?envio=abc", "/aditivos/novo": "/v2/cof/aditivos/novo",
+        "/modelos": "/v2/cof/modelos", "/mensagens": "/v2/cof/mensagens", "/formulario": "/v2/cof/formulario",
+        "/minha-conta": "/v2/conta", "/api/cof/" + "t" * 43 + "/pdf": "/cof/" + "t" * 43 + "/pdf",
+        "/api/envios/abc/pdf": "/v2/cof/envios/abc/pdf", "/api/envios/abc/qualificacao/pdf":
+        "/v2/cof/envios/abc/respostas/pdf", "/api/contratos/x1/pdf": "/v2/cof/contratos/x1/pdf",
+        "/api/aditivos/x1/pdf": "/v2/cof/aditivos/x1/pdf",
+    }
+    for antigo, novo in casos.items():
+        r = closer.get(antigo)
+        assert r.status_code == 302 and r.headers["Location"].endswith(novo), antigo
+    assert closer.get("/api/outra/x1/pdf").status_code == 404
+
+
+def test_endereco_dos_links(app):
+    from app.v2 import cof_envio
+    from app.v2.cof_models import V2CofEnvio
+
+    make_master(app)
+    admin = login(app, "admin")
+    ruim = admin.post("/v2/configuracoes/dados/cof/endereco", data={"endereco": "cof.bestfranquias.com.br/x"},
+                      follow_redirects=True).get_data(as_text=True)
+    assert "Use só o endereço, começando com https://" in ruim
+    admin.post("/v2/configuracoes/dados/cof/endereco", data={"endereco": "https://COF.bestfranquias.com.br/"})
+    with app.test_request_context("/", base_url="https://sist-bestpipe.vercel.app"):
+        e = V2CofEnvio(token="t" * 43, token_qualificacao="a" * 64)
+        assert cof_envio.link(e) == "https://cof.bestfranquias.com.br/cof/" + "t" * 43
+        assert cof_envio.link_formulario(e) == "https://cof.bestfranquias.com.br/qualificacao/" + "a" * 64
+    admin.post("/v2/configuracoes/dados/cof/endereco", data={"endereco": ""})
+    with app.test_request_context("/", base_url="https://sist-bestpipe.vercel.app"):
+        assert cof_envio.link(V2CofEnvio(token="t" * 43)) == "https://sist-bestpipe.vercel.app/cof/" + "t" * 43
+    assert 'name="endereco"' in admin.get("/v2/configuracoes/dados").get_data(as_text=True)
