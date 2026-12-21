@@ -126,6 +126,8 @@ dela (desde a 2.0.0-alfa.5); cada seção recolhe e abre. O admin master muda se
   `app/v2/resultados.py` (documento `crm/metas/principal`). Configurações → Dados e integrações
   (`data_integrations`); a integração do Pipedrive fica no menu de Dados do Pipedrive. Nada do Pipedrive aparece
   mais nas telas do CRM.
+  Na 2.0.0-alfa.16 a migração 10 apagou do CRM os leads da carga antiga (os que têm alguma marca dela: `contact_id`,
+  `base_id`, `pd_*`, `touch_count`, `last_contact_on`), com o que é deles nas tabelas v2_.
 - **Dados do Pipedrive**: o que ainda chega do Pipedrive, para conferência enquanto ele estiver ativo, e a
   prospecção ativa com as bases do sistema atual (Bases, Fila e Ligações). O funil (antes "Pipeline") é a Lei da
   Substituição com esses dados.

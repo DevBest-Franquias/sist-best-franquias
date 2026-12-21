@@ -175,6 +175,22 @@ def _atividades(conn) -> None:
             return
 
 
+# Leads que vieram da carga antiga (bases do sistema atual e Pipedrive, de 2.0.0-alfa.7 a alfa.13): têm alguma das
+# marcas que só aquela carga gravava. Cadastro à mão e Bases de leads da 2.0 não têm nenhuma.
+OLD_LOAD = ("contact_id IS NOT NULL OR base_id IS NOT NULL OR pd_deal_id IS NOT NULL OR pd_status IS NOT NULL "
+            "OR pd_stage IS NOT NULL OR pd_mark IS NOT NULL OR pd_synced_at IS NOT NULL OR touch_count > 0 "
+            "OR last_contact_on IS NOT NULL")
+
+
+def _apagar_carga_antiga(conn) -> None:
+    """2.0.0-alfa.16: a 2.0 começa do zero. Apaga do CRM da 2.0 os leads da carga antiga, com o registro, as reuniões,
+    as atividades e os arquivos deles (só tabelas v2_; as bases do sistema atual e os dados do Pipedrive não mudam)."""
+    old = f"SELECT id FROM v2_lead WHERE {OLD_LOAD}"
+    for table in ("v2_lead_file", "v2_activity", "v2_meeting", "v2_lead_event"):
+        conn.execute(text(f"DELETE FROM {table} WHERE lead_id IN ({old})"))
+    conn.execute(text(f"DELETE FROM v2_lead WHERE {OLD_LOAD}"))
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -185,6 +201,7 @@ MIGRATIONS = [
     (7, "2.0.0-alfa.11 · carga dos funis do Pipedrive de novo, com o funil de cada SDR", _refazer_carga),
     (8, "2.0.0-alfa.14 · bases do sistema atual de volta em Dados do Pipedrive; Bases de leads da 2.0", _bases_de_volta),
     (9, "2.0.0-alfa.15 · atividades, cadências e mensagens de WhatsApp no CRM", _atividades),
+    (10, "2.0.0-alfa.16 · a 2.0 começa do zero: saem os leads da carga antiga do Pipedrive", _apagar_carga_antiga),
 ]
 
 

@@ -320,3 +320,43 @@ def test_no_pipedrive_in_v2_crm(app, client):
     assert ">Atividades<" in nav and ">Cadências<" in nav and ">Mensagens<" in nav
     with app.app_context():
         assert V2LeadEvent.query.filter_by(lead_id=lead.id).count() >= 1
+
+
+def test_old_load_leads_are_removed(app):
+    """2.0.0-alfa.16: a 2.0 começa do zero. Saem os leads da carga antiga (bases do sistema atual e Pipedrive), com
+    tudo o que é deles; ficam os cadastrados à mão e os das Bases de leads da 2.0. Nada fora das tabelas v2_ muda."""
+    from app.models import Base, Contact
+    from app.v2 import migrations
+
+    now = now_br()
+    with app.app_context():
+        base = Base(name="Base antiga")
+        db.session.add(base)
+        db.session.flush()
+        contact = Contact(base_id=base.id, full_name="Contato Antigo", first_name="Contato", phone="21999990000")
+        db.session.add(contact)
+        db.session.flush()
+        common = dict(category="inbound", sdr_stage="tentativa", sdr_stage_at=now, created_at=now, updated_at=now)
+        old = [V2Lead(name="Da base", phone="21999990000", contact_id=contact.id, base_id=base.id, **common),
+               V2Lead(name="Do Pipedrive", phone="21999990001", pd_deal_id=77, pd_status="aberto", **common),
+               V2Lead(name="Com toques", phone="21999990002", touch_count=3, **common)]
+        keep = [V2Lead(name="Manual", phone="21999990003", origin="Indicação", **common),
+                V2Lead(name="Base nova", phone="21999990004", lead_base_id=1, **common)]
+        db.session.add_all(old + keep)
+        db.session.flush()
+        for lead in old + keep:
+            db.session.add(V2LeadEvent(lead_id=lead.id, kind="criado", funnel="sdr", to_stage="novo", at=now))
+            db.session.add(V2Activity(lead_id=lead.id, type="ligacao", title="Ligar", due_at=now, created_at=now))
+        db.session.add(V2Meeting(lead_id=old[1].id, sdr_id=1, closer_id=1, starts_at=now, status="agendada",
+                                 created_at=now))
+        db.session.add(V2LeadFile(lead_id=old[0].id, filename="a.pdf", content=b"x", size=1, uploaded_at=now))
+        db.session.commit()
+        with db.engine.begin() as conn:
+            migrations._apagar_carga_antiga(conn)
+        assert sorted(l.name for l in V2Lead.query.all()) == ["Base nova", "Manual"]
+        ids = {l.id for l in V2Lead.query.all()}
+        for model in (V2LeadEvent, V2Activity, V2Meeting, V2LeadFile):
+            assert {row.lead_id for row in model.query.all()} <= ids, model
+        assert V2LeadEvent.query.count() == 2 and V2Activity.query.count() == 2
+        assert Contact.query.count() == 1 and Base.query.count() == 1  # sistema atual intacto
+    assert any(number == 10 for number, _name, _fn in migrations.MIGRATIONS)

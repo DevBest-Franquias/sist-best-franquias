@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.16] — 21/12/2026 · A 2.0 começa do zero
+
+- **Saem do CRM da 2.0 os leads da carga antiga** (contatos das bases do sistema atual e pessoas do Pipedrive,
+  trazidos de 2.0.0-alfa.7 a alfa.13), com o registro, as reuniões, as atividades e os arquivos deles (migração 10).
+  Ficam os leads cadastrados à mão e os das Bases de leads da 2.0. As bases do sistema atual e os dados do Pipedrive
+  não mudam: continuam em *Dados do Pipedrive*.
+
 ## [2.0.0-alfa.15] — 21/12/2026 · Atividades, ficha do lead, cadências, mensagens e metas
 
 A 2.0 começa do zero, como no protótipo do BestPipe. O que é do Pipedrive fica só em *Dados do Pipedrive*.
