@@ -9,6 +9,24 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.14] — 21/12/2026 · Bases de leads da 2.0 e Leads numa tabela só
+
+- **O CRM parou de puxar as bases do sistema atual e o Pipedrive**: contatos das bases e pessoas do Pipedrive não
+  viram mais leads, as etapas não avançam sozinhas e a carga dos funis não roda mais. Saíram o indicador
+  "Pipedrive · sincronizado" do topo, o botão *Atualizar com o Pipedrive* e o *Sincronizar agora* da ficha do lead.
+  Os leads que já estão no CRM ficam como estão (com o que a carga antiga trouxe, só para consulta).
+- **Bases, Fila e Ligações do sistema atual voltam para Dados do Pipedrive**, e a tela de Bases abre de novo (não
+  leva mais para Leads). No menu salvo pelo admin master, só essas três telas mudam de lugar (migração 8).
+- **Bases de leads** (CRM → Bases de leads), da própria 2.0 e começando vazia, com as funções das bases do sistema
+  atual: criar a base com uma planilha (.xlsx ou .csv), importar mais planilhas, nome, descrição, origem, categoria
+  e abordagens, prioridade A/B/C, foco do gestor com recado, planilhas originais para baixar, exportar e excluir
+  (confirmando o nome). Cada linha vira um lead em Lead novo, sem SDR; telefone que já é de um lead do CRM não
+  entra de novo. Direcionar para os SDRs fica aqui (por quantidade ou marcando na tabela da base).
+- **Leads numa tabela só**, como no desenho: busca no topo, *Importar leads* e *Novo lead*; filtros de funil (ou
+  etapa), origem e responsável com a contagem ao lado; colunas Nome, Telefone, Origem, Funil · etapa,
+  Responsável, Na etapa há e Próximo passo (a reunião agendada, com "Atrasada" em vermelho quando já passou; sem
+  reunião, "Sem próximo passo").
+
 ## [2.0.0-alfa.13] — 19/12/2026 · Funções de implantador e consultor estratégico
 
 - Perfis de acesso: as funções **Implantador** (vê o Onboarding) e **Consultor estratégico** (vê o Ongoing),

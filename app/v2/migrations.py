@@ -105,6 +105,41 @@ def _refazer_carga(conn) -> None:
     conn.execute(text("DELETE FROM v2_document WHERE space = 'crm' AND collection = 'sync' AND doc_id = 'carga_funis'"))
 
 
+# Telas das bases do sistema atual que voltam para a seção Dados do Pipedrive (2.0.0-alfa.14)
+LEGACY_BASE_PAGES = ["bases", "fila", "ligacoes"]
+
+
+def _bases_de_volta(conn) -> None:
+    """2.0.0-alfa.14: o CRM para de trazer os contatos das bases do sistema atual e as pessoas do Pipedrive (os leads
+    que já estão nele ficam como estão). Bases, Fila e Ligações voltam para a seção Dados do Pipedrive do menu e a
+    2.0 ganha as próprias Bases de leads (v2_lead_base, v2_lead_base_file, pelo create_all; v2_lead.lead_base_id pelo
+    NEW_COLUMNS). No menu salvo pelo master, só essas três telas mudam de lugar; o resto fica como ele deixou."""
+    row = conn.execute(text("SELECT id, data FROM v2_document WHERE space = 'menu' AND collection = 'config' "
+                            "AND doc_id = 'principal'")).first()
+    if row is None:
+        return
+    try:
+        data = json.loads(row[1] or "{}")
+    except ValueError:
+        data = {}
+    sections = data.get("sections") if isinstance(data.get("sections"), list) else None
+    if not sections:
+        conn.execute(text("DELETE FROM v2_document WHERE id = :i"), {"i": row[0]})
+        return
+    for section in sections:
+        if isinstance(section, dict) and isinstance(section.get("pages"), list):
+            section["pages"] = [k for k in section["pages"] if k not in LEGACY_BASE_PAGES]
+    hidden = data.get("hidden") if isinstance(data.get("hidden"), list) else []
+    data["hidden"] = [k for k in hidden if k not in LEGACY_BASE_PAGES]
+    target = next((s for s in sections if isinstance(s, dict) and s.get("id") == "pipedrive"), None)
+    if target is None:
+        target = {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "", "pages": []}
+        sections.append(target)
+    target.setdefault("pages", []).extend(LEGACY_BASE_PAGES)
+    conn.execute(text("UPDATE v2_document SET data = :d WHERE id = :i"),
+                 {"d": json.dumps(data, ensure_ascii=False), "i": row[0]})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -113,6 +148,7 @@ MIGRATIONS = [
     (5, "2.0.0-alfa.7 · bases da prospecção ativa dentro do CRM, alimentado pelo Pipedrive", _bases_no_crm),
     (6, "2.0.0-alfa.8 · Leads e Bases numa área só; Lead novo só para o SDR direcionado", _leads_sao_bases),
     (7, "2.0.0-alfa.11 · carga dos funis do Pipedrive de novo, com o funil de cada SDR", _refazer_carga),
+    (8, "2.0.0-alfa.14 · bases do sistema atual de volta em Dados do Pipedrive; Bases de leads da 2.0", _bases_de_volta),
 ]
 
 

@@ -144,8 +144,6 @@ def pipedrive_cron():
         refresh(force=True)  # o sino amanhece com os alertas do dia
     except PipedriveAPIError as exc:
         return jsonify(ok=False, error=str(exc)), 502
-    from .v2 import crm_sync
-    crm_sync.maybe_sync(force=True)  # CRM da 2.x com o que chegou agora (falha aqui não derruba a conferência)
     return jsonify(ok=True, **result)
 
 

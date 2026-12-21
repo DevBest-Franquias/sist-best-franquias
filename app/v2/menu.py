@@ -38,25 +38,21 @@ def _block(block: str, tab: str = "painel") -> dict:
 
 
 _PAGES = [
-    # CRM próprio: onde o time atua (leads das bases do sistema, os dois funis e as reuniões)
+    # CRM próprio: onde o time atua (leads, bases de leads da 2.0, os dois funis e as reuniões)
     Page("crm.painel", "Painel do CRM", "layout-dashboard", "v2.crm_painel", {}, "crm", "crm",
          "Funis, reuniões agendadas, comparecimento e no-show"),
     Page("crm.leads", "Leads", "users", "v2.crm_leads", {}, "crm", "crm",
-         "As bases são os leads: por base ou em tabela, e direcionar para os SDRs"),
+         "Todos os leads do CRM: funil, etapa, responsável e próximo passo"),
+    Page("crm.bases", "Bases de leads", "layers", "v2.lead_bases", {}, "crm_bases", "crm",
+         "Planilhas importadas que viram leads, e direcionar para os SDRs"),
     Page("crm.sdr", "Funil de prospecção", "funnel", "v2.crm_sdr", {}, "funil_sdr", "crm",
          "Funil do SDR: o ganho é a reunião agendada"),
     Page("crm.vendas", "Funil de vendas", "kanban", "v2.crm_vendas", {}, "funil_vendas", "crm",
          "Funil do closer, da reunião ao contrato"),
     Page("crm.reunioes", "Reuniões", "calendar", "v2.crm_reunioes", {}, "reunioes", "crm",
          "Agendadas, realizadas e no-show"),
-    # Prospecção ativa com as bases do sistema: dentro do CRM desde a 2.0.0-alfa.7 (os contatos são os leads)
-    Page("fila", "Fila", "list-checks", "v2_fila.index", {}, "fila", "crm", "Fila de contatos do dia"),
-    Page("bases", "Bases", "layers", "v2_main.dashboard", {}, "bases", "",
-         "Bases de contatos (desde a 2.0.0-alfa.8, dentro de Leads: as bases são os leads agrupados)"),
-    Page("ligacoes", "Ligações", "phone", "v2_calls.index", {}, "ligacoes", "crm", "Ligações e WhatsApp"),
-    Page("envios", "Envios", "upload", "v2_main.activity_uploads", {}, "envios", "",
-         "Planilhas de atividades (fica dentro de Bases)"),
-    # Dados que chegam do Pipedrive, para conferência enquanto ele estiver ativo
+    # Dados que chegam do Pipedrive, para conferência enquanto ele estiver ativo, e a prospecção ativa com as bases
+    # do sistema atual (de volta aqui desde a 2.0.0-alfa.14)
     Page("painel", "Painel do mês", "layout-dashboard", "v2.block_tab", _block("comercial"), "painel", "pipedrive",
          "Metas, conformidade, funil e ligações do mês"),
     Page("bestpipe", "Quadro de negócios", "kanban", "v2.block_tab", _block("comercial", "bestpipe"), "bestpipe",
@@ -67,6 +63,12 @@ _PAGES = [
          "Metas de reuniões pelo Pipedrive"),
     Page("prospeccao", "Resumo do mês", "calendar-range", "v2.block_tab", _block("comercial", "prospeccao"),
          "prospeccao", "pipedrive", "Metas, funil e ligações por mês"),
+    Page("bases", "Bases", "layers", "v2_main.dashboard", {}, "bases", "pipedrive",
+         "Bases de contatos do sistema atual (Envios fica dentro de Bases)"),
+    Page("fila", "Fila", "list-checks", "v2_fila.index", {}, "fila", "pipedrive", "Fila de contatos do dia"),
+    Page("ligacoes", "Ligações", "phone", "v2_calls.index", {}, "ligacoes", "pipedrive", "Ligações e WhatsApp"),
+    Page("envios", "Envios", "upload", "v2_main.activity_uploads", {}, "envios", "",
+         "Planilhas de atividades (fica dentro de Bases)"),
     Page("cof", "Painel do COF", "clipboard-check", "v2.block_tab", _block("comercial", "cof"), "cof", "cof",
          "Sistema próprio, em integração"),
     Page("comissoes", "Painel de comissões", "coins", "v2.block_tab", _block("comercial", "comissoes"),
@@ -97,9 +99,9 @@ STATUSES = {"": "No ar", "andamento": "Em andamento"}
 
 DEFAULT = [
     {"id": "crm", "label": "CRM", "icon": "kanban", "status": "",
-     "pages": ["crm.painel", "crm.leads", "crm.sdr", "crm.vendas", "crm.reunioes", "fila", "ligacoes"]},
+     "pages": ["crm.painel", "crm.leads", "crm.bases", "crm.sdr", "crm.vendas", "crm.reunioes"]},
     {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "",
-     "pages": ["painel", "bestpipe", "pipeline", "metas", "prospeccao"]},
+     "pages": ["painel", "bestpipe", "pipeline", "metas", "prospeccao", "bases", "fila", "ligacoes"]},
     {"id": "cof", "label": "COF", "icon": "clipboard-check", "status": "andamento", "pages": ["cof"]},
     {"id": "comissoes", "label": "Comissões", "icon": "coins", "status": "andamento", "pages": ["comissoes"]},
     {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
@@ -245,15 +247,17 @@ def current_key() -> str | None:
         name = endpoint[len("v2.crm_"):]
         if name in ("painel", "sdr", "vendas", "reunioes"):
             return f"crm.{name}"
-        if name in ("leads", "direct_base", "direct_leads", "sync_now"):
+        if name in ("leads", "lead_new"):
             return "crm.leads"
         # ficha do lead: o botão do menu de onde a pessoa costuma vir
         for key, access in (("crm.leads", "crm"), ("crm.sdr", "funil_sdr"), ("crm.vendas", "funil_vendas")):
             if secoes.can(access):
                 return key
         return None
+    if endpoint and endpoint.startswith("v2.lead_base"):
+        return "crm.bases"
     if endpoint and endpoint.startswith("v2_main.") and secoes.section_of(endpoint, args) in ("envios", "bases"):
-        return "crm.leads" if secoes.can("crm") else "bases"  # bases e envios moram dentro de Leads
+        return "bases"  # envios mora dentro de Bases
     if endpoint == "v2.block_tab":
         block, tab = args.get("block"), args.get("tab", "painel")
         if block == "comercial":

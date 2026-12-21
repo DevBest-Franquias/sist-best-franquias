@@ -29,7 +29,7 @@ DEFAULT = [
     ("COF integrado como sistema próprio", PHASES[1], "andamento"),
     ("Comissões integradas como sistema próprio", PHASES[1], "andamento"),
     ("Guia de copy e contratos dentro do sistema", PHASES[1], "fazer"),
-    ("CRM próprio: base de leads (das bases do sistema e cadastro à mão)", PHASES[2], "feito"),
+    ("CRM próprio: base de leads (Bases de leads da 2.0 e cadastro à mão)", PHASES[2], "feito"),
     ("CRM próprio: funil de prospecção e funil de vendas, com registro de cada movimento", PHASES[2], "feito"),
     ("Fluxo T1 → T2 → WhatsApp → 2 dias úteis → perdido", PHASES[2], "fazer"),
     ("Contador de capacidade diária (500 leads por SDR na semana, ~200 ligações por dia)", PHASES[2], "fazer"),
@@ -48,6 +48,8 @@ DEFAULT = [
     ("Funil de pré-vendas de cada SDR na carga do Pipedrive e conferência da carga", PHASES[2], "feito"),
     ("Registro do lead separado pela jornada (prospecção, closers, onboarding)", PHASES[2], "feito"),
     ("Datas pelo admin master, seta de voltar, fim da jornada e crachás de admin", PHASES[2], "feito"),
+    ("Bases de leads próprias da 2.0, separadas de Leads; bases do sistema atual de volta em Dados do Pipedrive",
+     PHASES[2], "feito"),
 ]
 
 

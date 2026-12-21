@@ -202,6 +202,8 @@
           if (!fresh) { location.href = url; return; }
           root.classList.remove("motion");  // atualização não é visita: nada de animar de novo
           area.innerHTML = fresh.innerHTML;
+          var count = form.querySelector("[data-live-count]"), freshCount = doc.querySelector("[data-live-count]");
+          if (count && freshCount) count.innerHTML = freshCount.innerHTML;  // contagem que fica fora da área
           history.replaceState(null, "", url);
           document.dispatchEvent(new CustomEvent("v2:live", { detail: { area: area } }));
         })

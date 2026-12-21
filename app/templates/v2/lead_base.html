@@ -1,0 +1,134 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import person, leads_table, pager, dialog_script with context %}
+{% block title %}{{ base.name }}{% endblock %}
+{% block content %}
+<div class="v2-head">
+  <span class="overline">{{ icon('layers', 14) }} <a href="{{ url_for('v2.lead_bases') }}">Bases de leads</a></span>
+  <h1>{{ base.name }}{% if base.is_focus %} <span class="badge">Foco do gestor</span>{% endif %}</h1>
+  {% if base.description %}<p class="muted">{{ base.description }}</p>{% endif %}
+  {% if base.is_focus and base.focus_note %}<p class="focus-note">“{{ base.focus_note }}”</p>{% endif %}
+</div>
+
+<div class="v2-toolbar">
+  <p class="muted">{{ categories.get(base.category, base.category) }} · origem {{ base.lead_origin }} · prioridade {{ base.priority }} · {% for c in base.channel_list %}{{ channels[c] }}{{ ', ' if not loop.last }}{% endfor %}</p>
+  <div class="actions">
+    {% if team and g.undirected %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="direcionar">{{ icon('user-check', 14) }}Direcionar {{ g.undirected|num }} sem SDR</button>{% endif %}
+    <button type="button" class="btn btn-sm" data-dialog-open="importar">{{ icon('upload', 14) }}Importar planilha</button>
+    <a class="btn btn-sm" href="{{ url_for('v2.lead_base_export', base_id=base.id) }}">{{ icon('download', 14) }}Exportar</a>
+    <button type="button" class="btn btn-sm files-btn" data-files-url="{{ url_for('v2.lead_base_files', base_id=base.id) }}">{{ icon('file-spreadsheet', 14) }}Arquivos ({{ files|length }})</button>
+    <button type="button" class="btn btn-sm" data-dialog-open="editar">{{ icon('pencil', 14) }}Editar</button>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat stat-brand"><span>{{ g.total|num }}</span>leads na base</div>
+  <div class="stat"><span>{{ g.undirected|num }}</span>sem SDR</div>
+  <div class="stat"><span>{{ g.in_progress|num }}</span>em contato</div>
+  <div class="stat"><span>{{ g.stages.get('reuniao', 0)|num }}</span>com reunião</div>
+  <div class="stat"><span>{{ g.stages.get('perdido', 0)|num }}</span>perdidos</div>
+</div>
+
+<form class="v2-filters v2-leads-filters" method="get" role="search" data-live>
+  <input type="search" name="busca" value="{{ search }}" placeholder="Nome ou telefone" aria-label="Nome ou telefone">
+  <select name="funil" aria-label="Funil">
+    <option value="">Todos os funis</option>
+    {% for group, options in funnels %}<optgroup label="{{ group }}">{% for k, v in options %}<option value="{{ k }}" {{ 'selected' if funnel == k }}>{{ v }}</option>{% endfor %}</optgroup>{% endfor %}
+  </select>
+  {% if team %}<select name="pessoa" aria-label="Responsável">
+    <option value="">Todos os responsáveis</option>
+    <option value="-1" {{ 'selected' if owner == -1 }}>Sem responsável</option>
+    {% for u in owners %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}
+  </select>{% endif %}
+  <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
+  <span class="v2-leads-count muted" data-live-count><b>{{ total|num }}</b> {{ 'lead' if total == 1 else 'leads' }}</span>
+</form>
+
+<div data-live-area>
+<section class="card v2-lead-table">
+  {% if rows %}
+  {% if team %}
+  <form id="direcionar-marcados" method="post" action="{{ url_for('v2.crm_direct_leads') }}" class="v2-bulk" data-bulk>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <span class="muted"><b data-bulk-count>0</b> marcado(s)</span>
+    <select name="sdr" aria-label="Direcionar para"><option value="" disabled selected>Direcionar para…</option>{% for u in sdrs %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}<option value="0">Sem SDR (só Lead novo)</option></select>
+    <button class="btn btn-primary btn-sm" type="submit" data-bulk-go disabled>{{ icon('user-check', 14) }}Direcionar</button>
+  </form>
+  {% endif %}
+  {{ leads_table(rows, steps, selectable=team, form_id='direcionar-marcados') }}
+  {{ pager('v2.lead_base', page, per_page, total) }}
+  {% else %}
+  <p class="muted">{{ 'Nenhum lead com esse filtro.' if filtered else 'Nenhum lead nesta base. Importe uma planilha.' }}</p>
+  {% endif %}
+</section>
+</div>
+
+{% if team %}
+<details class="card v2-base-admin">
+  <summary class="card-summary">{{ icon('settings', 18) }}<b>Prioridade, foco e exclusão</b><small>só o time de gestão</small></summary>
+  <div class="v2-base-admin-grid">
+    <form method="post" action="{{ url_for('v2.lead_base_priority', base_id=base.id) }}" class="v2-inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">Prioridade<select name="prioridade">{% for k, v in priorities.items() %}<option value="{{ k }}" {{ 'selected' if base.priority == k }}>{{ v }}</option>{% endfor %}</select></label>
+      <button class="btn btn-sm" type="submit">Salvar</button>
+    </form>
+    <form method="post" action="{{ url_for('v2.lead_base_focus', base_id=base.id) }}" class="v2-inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if base.is_focus %}<input type="hidden" name="acao" value="tirar"><button class="btn btn-sm" type="submit">{{ icon('target', 14) }}Tirar do foco</button>
+      {% else %}<label class="field">Recado para o time<input name="recado" maxlength="200" placeholder="Opcional"></label><button class="btn btn-sm" type="submit">{{ icon('target', 14) }}Marcar como foco</button>{% endif %}
+    </form>
+    <form method="post" action="{{ url_for('v2.lead_base_delete', base_id=base.id) }}" class="v2-inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">Para excluir, digite o nome da base<input name="confirm_name" autocomplete="off" placeholder="{{ base.name }}"></label>
+      <button class="btn btn-sm btn-danger" type="submit">{{ icon('trash', 14) }}Excluir base</button>
+    </form>
+  </div>
+  <p class="hint">Excluir apaga as planilhas e os leads que ninguém trabalhou ainda (Lead novo sem SDR). Lead já direcionado ou trabalhado continua no CRM, sem base.</p>
+</details>
+{% endif %}
+
+<dialog class="dialog dialog-md" id="importar" aria-labelledby="importar-titulo">
+  <form method="post" action="{{ url_for('v2.lead_base_import', base_id=base.id) }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="dialog-head"><div><h2 id="importar-titulo">Importar planilha</h2><p class="muted">{{ base.name }}: telefone que já é de um lead do CRM não entra de novo.</p></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <label class="field">Planilha (.xlsx ou .csv) <span class="req">*</span><input type="file" name="file" accept=".xlsx,.csv" required></label>
+    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('upload', 14) }}Importar</button></div>
+  </form>
+</dialog>
+
+<dialog class="dialog dialog-md" id="editar" aria-labelledby="editar-titulo">
+  <form method="post" action="{{ url_for('v2.lead_base_edit', base_id=base.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="dialog-head"><div><h2 id="editar-titulo">Editar base</h2><p class="muted">A origem e a categoria valem para os leads importados daqui em diante.</p></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <div class="v2-form-grid">
+      <label class="field">Nome da base <span class="req">*</span><input name="nome" required maxlength="200" value="{{ base.name }}"></label>
+      <label class="field">Origem dos leads<input name="origem" maxlength="120" value="{{ base.origin or '' }}" placeholder="Vazio = nome da base"></label>
+      <label class="field">Categoria<select name="categoria">{% for k, v in categories.items() %}<option value="{{ k }}" {{ 'selected' if base.category == k }}>{{ v }}</option>{% endfor %}</select></label>
+      <label class="field v2-span-2">Descrição<textarea name="descricao" rows="3" maxlength="2000">{{ base.description or '' }}</textarea></label>
+      <fieldset class="field v2-span-2 v2-channels"><legend>Abordagens da base</legend>
+        <input type="hidden" name="canais_enviados" value="1">
+        {% for k, v in channels.items() %}<label class="check"><input type="checkbox" name="canais" value="{{ k }}" {{ 'checked' if k in base.channel_list }}>{{ v }}</label>{% endfor %}
+      </fieldset>
+    </div>
+    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">Salvar</button></div>
+  </form>
+</dialog>
+
+{% if team and g.undirected %}
+<dialog class="dialog dialog-sm v2-direct-dialog" id="direcionar" aria-labelledby="direcionar-titulo">
+  <form method="post" action="{{ url_for('v2.lead_base_direct', base_id=base.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="dialog-head"><div><h2 id="direcionar-titulo">Direcionar leads</h2><p class="muted">{{ base.name }}</p></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <p class="hint">Quantos leads cada SDR recebe. Vão um para cada por vez, na ordem em que entraram na base. {{ g.undirected|num }} sem SDR.</p>
+    <div class="v2-direct-grid">
+      {% for u in sdrs %}<label class="field">{{ u.display_name }}<input type="number" name="qtd_{{ u.id }}" min="0" max="{{ max_direct }}" inputmode="numeric" placeholder="0"></label>{% endfor %}
+    </div>
+    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('send', 14) }}Direcionar</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% include "_files_dialog.html" %}
+{% endblock %}
+{% block scripts %}{{ super() }}<script src="{{ url_for('static', filename='files.js') }}"></script>{{ dialog_script() }}{% endblock %}

@@ -15,6 +15,7 @@ from flask_login import current_user
 SECTIONS = {
     "crm": [
         ("crm", "CRM: painel e leads", "v2.crm_painel", {}),
+        ("crm_bases", "Bases de leads", "v2.lead_bases", {}),
         ("funil_sdr", "Funil de prospecção", "v2.crm_sdr", {}),
         ("funil_vendas", "Funil de vendas", "v2.crm_vendas", {}),
         ("reunioes", "Reuniões", "v2.crm_reunioes", {}),
@@ -76,7 +77,7 @@ BLUEPRINT_SECTION = {"v2_fila": "fila", "v2_calls": "ligacoes", "v2_goals": "met
                      "v2_users": "usuarios", "v2_integration_admin": "integracao", "v2_alerts": "alertas"}
 ENVIOS_ENDPOINTS = {"activity_uploads", "upload_activity", "activity_upload_delete", "template_download"}
 # Telas do CRM próprio -> seção
-CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_direct_base": "crm", "crm_direct_leads": "crm", "crm_sdr": "funil_sdr",
+CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_direct_leads": "crm_bases", "crm_sdr": "funil_sdr",
                  "crm_vendas": "funil_vendas", "crm_reunioes": "reunioes"}
 # Endpoints que qualquer pessoa logada usa, de qualquer seção (sino de notificações)
 OPEN_ENDPOINTS = {"v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy"}
@@ -115,6 +116,8 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             return "andamento"
         if name.startswith("menu_"):
             return "menu"
+        if name.startswith("lead_base"):
+            return "crm_bases"  # Bases de leads da 2.0 (lead_bases_views.py)
         if name.startswith("crm_"):
             return CRM_ENDPOINTS.get(name)  # ficha e ações do lead: a tela confere quem vê o lead (crm_views.py)
     return None

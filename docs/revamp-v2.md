@@ -109,8 +109,17 @@ dela (desde a 2.0.0-alfa.5); cada seção recolhe e abre. O admin master muda se
   Na 2.0.0-alfa.12 admin e admin master viraram crachás: o acesso continua total (`secoes.profile_of`), mas a função
   no time (`secoes.function_of`, salva em `v2_user_access`) e o cargo escrito (`secoes.cargo_of`, em `v2_document`)
   ficam com a pessoa. O admin master muda a data dos registros do lead (`crm.change_event_date`).
-- **Dados do Pipedrive**: o que ainda chega do Pipedrive, para conferência enquanto ele estiver ativo. O funil
-  (antes "Pipeline") é a Lei da Substituição com esses dados.
+  **Na 2.0.0-alfa.14 a ligação com as bases do sistema atual e com o Pipedrive foi desfeita**: o `crm_sync.py` saiu
+  (nada mais cria lead a partir de contato ou pessoa do Pipedrive, nem mexe em etapa), e as colunas que ele
+  preenchia (`touch_count`, `pd_*`) ficam só para consulta nos leads antigos. A 2.0 tem as próprias **Bases de
+  leads** (`app/v2/lead_bases.py` e `lead_bases_views.py`, tabelas `v2_lead_base` e `v2_lead_base_file`, coluna
+  `v2_lead.lead_base_id`; seção de acesso `crm_bases`), com as funções das bases do sistema atual, e cada linha da
+  planilha vira lead. Leads é uma tabela só (`crm.leads_page`, `next_step`, `time_in_stage`); o próximo passo é a
+  reunião agendada até o CRM ter tarefas. Bases, Fila e Ligações do sistema atual voltaram para Dados do Pipedrive
+  (migração 8).
+- **Dados do Pipedrive**: o que ainda chega do Pipedrive, para conferência enquanto ele estiver ativo, e a
+  prospecção ativa com as bases do sistema atual (Bases, Fila e Ligações). O funil (antes "Pipeline") é a Lei da
+  Substituição com esses dados.
 - **Andamento da 2.0** (Configurações): porcentagem pronta (também no topo das telas), backlog e log de versões.
 
 Onde a tela ainda não existe, ela mostra o que vai entrar e o que falta (template `v2/placeholder.html`).

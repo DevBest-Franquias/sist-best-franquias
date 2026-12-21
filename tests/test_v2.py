@@ -96,7 +96,7 @@ def test_v0_profiles_limit_sections(app, client, user_client):
 def test_legacy_screens_inside_new_version(app, client):
     """As telas do sistema atual abertas em /v2 usam a moldura nova, e links e redirecionamentos ficam em /v2."""
     seed_mirror(app)
-    for path, text in [("/v2/comercial/fila", "Fila"), ("/v2/crm/leads", "Base Varejo"),
+    for path, text in [("/v2/comercial/fila", "Fila"), ("/v2/comercial/bases/", "Base Varejo"), ("/v2/crm/leads", "Leads"),
                        ("/v2/comercial/bases/bases/nova", "base"), ("/v2/comercial/ligacoes", "Ligações"), ("/v2/comercial/ligacoes/whatsapp", "WhatsApp"),
                        ("/v2/comercial/metas", "Metas"), ("/v2/comercial/pipeline", "Funil"),
                        ("/v2/comercial/bases/atividades", "Envios"), ("/v2/configuracoes/usuarios", "Usuários"),
@@ -703,18 +703,18 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert ">Dados do Pipedrive<" in nav and ">Leads<" in nav and ">Reuniões<" in nav
     assert ">Envios<" not in nav and ">Pipeline<" not in nav and ">BestPipe<" not in nav
     crm_sec = nav.split('data-sec="crm"')[1].split("</details>")[0]
-    assert ">Leads<" in crm_sec and ">Fila<" in crm_sec and ">Ligações<" in crm_sec
-    assert ">Bases<" not in nav  # as bases são os leads agrupados (2.0.0-alfa.8)
+    assert ">Leads<" in crm_sec and ">Bases de leads<" in crm_sec and ">Fila<" not in crm_sec
+    # 2.0.0-alfa.14: as bases do sistema atual (com Fila e Ligações) voltam para Dados do Pipedrive
     pipedrive = nav.split('data-sec="pipedrive"')[1].split("</details>")[0]
-    assert ">Metas de reuniões<" in pipedrive and ">Quadro de negócios<" in pipedrive and ">Fila<" not in pipedrive
+    assert ">Metas de reuniões<" in pipedrive and ">Quadro de negócios<" in pipedrive
+    assert ">Bases<" in pipedrive and ">Fila<" in pipedrive and ">Ligações<" in pipedrive
     assert "Subir atividade" not in page.split('class="v2-top"')[1].split("</header>")[0]
     assert 'data-side-resize' in page and 'data-side-toggle' not in page and "v2-brand" in page
-    # Bases mora em Leads (por base), com Envios, Subir atividade e Nova base; o endereço antigo leva para lá
-    assert client.get("/v2/comercial/bases/").headers["Location"].endswith("/v2/crm/leads")
-    bases = client.get("/v2/crm/leads").get_data(as_text=True)
-    assert "/v2/comercial/bases/atividades" in bases and "Nova base ou importar" in bases
+    # as bases do sistema atual abrem a tela delas de novo (não levam mais para Leads); Envios fica em Bases
+    bases = client.get("/v2/comercial/bases/")
+    assert bases.status_code == 200 and 'is-active" href="/v2/comercial/bases/"' in bases.get_data(as_text=True)
     envios = client.get("/v2/comercial/bases/atividades").get_data(as_text=True).split('class="v2-nav"')[1]
-    assert 'is-active" href="/v2/crm/leads"' in envios.split("</nav>")[0]
+    assert 'is-active" href="/v2/comercial/bases/"' in envios.split("</nav>")[0]
     # administrador comum vê o menu, mas não muda
     assert "Só o admin master muda o menu" in client.get("/v2/configuracoes/menu").get_data(as_text=True)
     assert client.post("/v2/configuracoes/menu", data={"secao": ["comercial"]}).status_code in (302, 403)

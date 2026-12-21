@@ -5,7 +5,7 @@
 <div class="v2-head">
   <span class="overline">{{ icon('kanban', 14) }} CRM próprio</span>
   <h1>Painel do CRM</h1>
-  <p class="muted">Onde o time atua: os leads vêm das bases do sistema (ou são criados à mão), passam pelo funil de prospecção do SDR, cujo ganho é a reunião agendada, e seguem no funil de vendas do closer. Toda mudança de etapa fica registrada no lead.</p>
+  <p class="muted">Onde o time atua: os leads vêm das Bases de leads (ou são criados à mão), passam pelo funil de prospecção do SDR, cujo ganho é a reunião agendada, e seguem no funil de vendas do closer. Toda mudança de etapa fica registrada no lead.</p>
 </div>
 
 <div class="v2-toolbar">
@@ -79,20 +79,4 @@
   </section>
 </div>
 <p class="hint">Agendadas e reagendadas contam pelo dia em que a reunião foi criada; realizadas, no-show e comparecimento, pelo dia da reunião (canceladas não contam). Comparecimento = realizadas ÷ (realizadas + no-show).</p>
-{% if load %}
-<details class="card v2-load-report">
-  <summary class="card-summary">{{ icon('refresh', 18) }}<b>Conferência da carga do Pipedrive</b><small>funis que contam e quem é quem</small></summary>
-  <p class="hint">Funis de pré-vendas que contam: <b>{{ load.pipelines|join(', ') or 'nenhum' }}</b> (a etapa de entrada de cada um fica de fora). Funil dos closers: <b>{{ load.closer or 'nenhum' }}</b>. Dono no Pipedrive sem login ligado fica sem SDR/closer no CRM: ligue em Configurações → Usuários.</p>
-  <div class="table-wrap"><table class="table">
-    <thead><tr><th>Dono no Pipedrive</th><th>Funil</th><th class="num">Negócios abertos</th><th class="num">Na entrada</th><th>Login no sistema</th></tr></thead>
-    <tbody>
-    {% for r in load.rows %}
-    <tr><td class="strong">{{ r.owner }}</td><td>{{ r.pipeline }} <small class="muted">· {{ r.kind }}</small></td><td class="num">{{ r.open|num }}</td><td class="num">{{ r.entry|num }}</td>
-      <td>{% if r.login %}{{ r.login }}{% else %}<span class="badge badge-warning">Sem login ligado</span>{% endif %}</td></tr>
-    {% else %}<tr><td colspan="5" class="muted">Nenhum negócio aberto nos funis que contam.</td></tr>{% endfor %}
-    </tbody>
-  </table></div>
-  <p class="hint">Leads por SDR no CRM: {% for name, n in load.leads_by_sdr %}{{ name }} {{ n|num }}{{ ' · ' if not loop.last }}{% endfor %}</p>
-</details>
-{% endif %}
 {% endblock %}

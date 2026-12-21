@@ -2,14 +2,12 @@
 lead. As regras ficam em crm.py; o acesso às telas, no perfil de cada pessoa (secoes.py: crm, funil_sdr,
 funil_vendas, reunioes). A ficha do lead e as ações abrem para quem tem alguma tela do CRM e vê aquele lead."""
 
-from datetime import timedelta
-
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from ..goals import today_br
 from ..models import db
-from . import bp, crm, crm_sync, espelho
+from . import bp, crm, espelho
 from .models import V2Lead, V2LeadEvent, V2Meeting
 
 
@@ -38,7 +36,7 @@ def _common() -> dict:
     return {"sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL, "meeting_status": crm.MEETING_STATUS,
             "modes": crm.MODES, "categories": crm.CATEGORIES, "people": crm.people(), "team": crm.is_team(),
             "now": crm.now_br(), "crm_can": crm.secoes.can,
-            "pd_status": crm_sync.PD_STATUS}
+            "pd_status": crm.PD_STATUS}
 
 
 def _by_person(per: dict) -> list:
@@ -48,15 +46,8 @@ def _by_person(per: dict) -> list:
                                                                    if item[0] in names else "")))
 
 
-def _fresh() -> None:
-    """Bases e Pipedrive em dia ao abrir as telas do CRM (no máximo a cada crm_sync.INTERVAL)."""
-    if crm.can_open():
-        crm_sync.maybe_sync()
-
-
 @bp.route("/crm/")
 def crm_painel():
-    _fresh()
     month = _month()
     total, by_sdr = crm.rates(month, "sdr_id")
     _total, by_closer = crm.rates(month, "closer_id")
@@ -65,49 +56,32 @@ def crm_painel():
                            next_month=espelho.shift_month(month, 1) if month < this_month else None,
                            rates=total, by_sdr=_by_person(by_sdr), by_closer=_by_person(by_closer), sdr_counts=crm.stage_counts("sdr"),
                            sales_counts=crm.stage_counts("vendas"), won=crm.won_in(month),
-                           created=crm.created_in(month), load=crm_sync.load_report() if crm.is_team() else None,
+                           created=crm.created_in(month),
                            **_common())
 
 
 @bp.route("/crm/leads")
 def crm_leads():
-    """As bases são os leads: a mesma lista, agrupada por base (padrão) ou em tabela."""
-    _fresh()
-    filters = ("base", "busca", "etapa", "pessoa", "pipedrive", "pagina")
-    if request.args.get("ver") != "tabela" and not any(request.args.get(k) for k in filters):
-        return _leads_by_base()
-    common = dict(pd_filters=crm.PD_FILTERS, sdr_stages=crm.SDR_STAGES, sdrs=crm.sdr_choices(), **_common())
-    if not any(request.args.get(k) for k in filters):
-        return _leads_sections(common)  # tabela em seções, uma por base (abre e carrega ao clicar)
+    """Todos os leads do CRM numa tabela: nome, telefone, origem, funil e etapa, responsável, tempo na etapa e o
+    próximo passo. As bases de leads têm tela própria (Bases de leads)."""
+    if not crm.can_open():
+        abort(404)
     page = max(request.args.get("pagina", type=int) or 1, 1)
-    stage = request.args.get("etapa", "")
     search = request.args.get("busca", "")
-    base_id = request.args.get("base", type=int)
-    pd = request.args.get("pipedrive", "")
+    funnel = request.args.get("funil", "")
+    origin = request.args.get("origem", "")
     owner = _owner_arg()
-    rows, total = crm.leads_page(stage, owner, search, page, base_id=base_id, pd=pd)
-    bases = crm.base_choices()
-    names = {b.id: b.name for b in bases}
-    table = dict(rows=rows, total=total, page=page, per_page=50, stage=stage, search=search, owner=owner,
-                 base_id=base_id, pd=pd, key=f"b{base_id}" if base_id else "todos")
-    if request.args.get("parcial"):  # só a tabela, para a seção da base que a pessoa abriu
-        return render_template("v2/_crm_leads_table.html", **table, **common)
-    return render_template("v2/crm_leads.html", sections=None, bases=bases, base_names=names,
-                           sync=crm_sync.last_run(), sync_text=crm_sync.describe(crm_sync.last_run().get("result")),
-                           **table, **common)
-
-
-def _leads_sections(common):
-    """Tabela sem filtro: em vez de uma tabelona, uma seção por base, que carrega os leads ao abrir."""
-    groups = crm.leads_by_base()
-    bases = crm.base_choices()
-    focus = {b.id for b in bases if b.is_focus}
-    sections = [(b, groups[b.id]) for b in sorted(bases, key=lambda b: b.id not in focus) if b.id in groups]
-    return render_template("v2/crm_leads.html", sections=sections, no_base=groups.get(None), bases=bases,
-                           base_names={b.id: b.name for b in bases}, rows=[], total=sum(g.total for g in groups.values()),
-                           page=1, per_page=50, stage="", search="", owner=None, base_id=None, pd="",
-                           sync=crm_sync.last_run(), sync_text=crm_sync.describe(crm_sync.last_run().get("result")),
-                           **common)
+    rows, total = crm.leads_page(search, funnel, origin, owner, page)
+    now = crm.now_br()
+    meetings = crm.meetings_by_lead([l.id for l in rows])
+    steps = {l.id: crm.next_step(meetings.get(l.id), now) for l in rows}
+    return render_template("v2/crm_leads.html", rows=rows, total=total, page=page, per_page=50, search=search,
+                           funnel=funnel, origin=origin, owner=owner, funnels=crm.funnel_choices(),
+                           origins=crm.origin_choices(), owners=crm.owner_choices() if crm.is_team() else [],
+                           steps=steps, now=now, stage_label=crm.stage_label, owner_of=crm.owner_of,
+                           time_in_stage=crm.time_in_stage, sdrs=crm.sdr_choices(),
+                           filtered=bool(search or funnel or origin or owner),
+                           **{k: v for k, v in _common().items() if k != "now"})
 
 
 @bp.route("/crm/leads/novo", methods=["POST"])
@@ -123,46 +97,10 @@ def crm_lead_new():
     return _back(lead)
 
 
-def _leads_by_base():
-    from ..metrics import base_summaries
-
-    summaries = sorted(base_summaries(), key=lambda s: not s.base.is_focus)  # foco do gestor primeiro
-    groups = crm.leads_by_base()
-    return render_template("v2/crm_bases.html", summaries=summaries, groups=groups, empty=crm.BaseLeads(),
-                           no_base=groups.get(None), sdrs=crm.sdr_choices(), max_direct=crm.MAX_DIRECT,
-                           sync=crm_sync.last_run(), sync_text=crm_sync.describe(crm_sync.last_run().get("result")),
-                           undirected_total=sum(g.undirected for g in groups.values()), **_common())
-
-
 def _given_text(given: dict) -> str:
     names = crm.people()
     return ", ".join(f"{names[uid].display_name if uid in names else 'não direcionado'}: {n}"
                      for uid, n in given.items())
-
-
-@bp.route("/crm/bases/<int:base_id>/direcionar", methods=["POST"])
-def crm_direct_base(base_id):
-    """Reparte os leads não direcionados da base entre os SDRs (quantos para cada)."""
-    if not crm.is_team():
-        abort(403)
-    quotas = {}
-    for key, raw in request.form.items():
-        if key.startswith("qtd_") and key[4:].isdigit():
-            try:
-                quotas[int(key[4:])] = max(int(raw or 0), 0)
-            except ValueError:
-                continue
-    try:
-        given = crm.direct_base(base_id, quotas, current_user.id)
-    except crm.Refused as refused:
-        flash(str(refused), "error")
-    else:
-        total = sum(given.values())
-        asked = sum(quotas.values())
-        rest = f" A base só tinha {total} para direcionar." if total < asked else ""
-        flash(f"{total} lead(s) direcionado(s) ({_given_text(given)}). Já estão no funil de prospecção, em Lead novo."
-              f"{rest}", "success")
-    return redirect(url_for("v2.crm_leads") + f"#base-{base_id}")
 
 
 @bp.route("/crm/leads/direcionar", methods=["POST"])
@@ -180,26 +118,7 @@ def crm_direct_leads():
         if skipped:
             text += f" {skipped} ficaram com o SDR: só lead em Lead novo volta para não direcionado."
         flash(text, "success" if total else "info")
-    return redirect(request.referrer or url_for("v2.crm_leads", ver="tabela"))
-
-
-@bp.route("/crm/atualizar", methods=["POST"])
-def crm_sync_now():
-    """Botão "Atualizar com o Pipedrive" (e o indicador do topo): traz contatos novos das bases e o que mudou no
-    Pipedrive. Qualquer pessoa do CRM pode pedir."""
-    if not crm.can_open():
-        abort(403)
-    try:
-        result = crm_sync.sync(current_user.id)
-    except Exception:  # noqa: BLE001 - a pessoa vê o aviso; o detalhe fica no log
-        db.session.rollback()
-        import logging
-
-        logging.getLogger(__name__).exception("Atualização do CRM falhou")
-        flash("Não deu para atualizar agora. Tente de novo em alguns minutos.", "error")
-    else:
-        flash(f"CRM atualizado com as bases e o Pipedrive: {crm_sync.describe(result)}.", "success")
-    return redirect(request.referrer or url_for("v2.crm_leads"))
+    return redirect(request.referrer or url_for("v2.lead_bases"))
 
 
 @bp.route("/crm/leads/<int:lead_id>")
@@ -214,34 +133,8 @@ def crm_lead(lead_id):
                            sales_targets=crm.sales_targets(lead), sdr_stages=crm.SDR_STAGES,
                            sales_stages=crm.SALES_STAGES, sdr_lost=crm.SDR_LOST, sales_lost=crm.SALES_LOST,
                            closers=crm.closer_choices(), sdrs=crm.sdr_choices(), show=show, times=times,
-                           can_record=crm.can_record, results=crm.RESULTS, lead_sync=_lead_sync(lead),
+                           can_record=crm.can_record, results=crm.RESULTS,
                            **_common())
-
-
-def _lead_sync(lead: V2Lead) -> dict:
-    """Quando o lead foi conferido com o Pipedrive: no botão da ficha ou na atualização geral (a mais recente)."""
-    general = crm_sync.last_run_at()
-    at = max([t for t in (lead.pd_synced_at, general) if t], default=None)
-    fresh = at is not None and crm.now_br() - at <= timedelta(minutes=30)
-    return {"at": at, "ago": crm_sync.ago_text(at), "level": "ok" if fresh else ("atrasado" if at else "nunca"),
-            "direct": lead.pd_synced_at is not None and lead.pd_synced_at == at}
-
-
-@bp.route("/crm/leads/<int:lead_id>/sincronizar", methods=["POST"])
-def crm_lead_sync(lead_id):
-    """Botão "Sincronizar agora" da ficha: busca no Pipedrive o que há desse lead e atualiza as informações."""
-    lead = _lead(lead_id)
-    try:
-        out = crm_sync.sync_lead(lead.id, current_user.id)
-    except Exception:  # noqa: BLE001 - a pessoa vê o aviso; o detalhe fica no log
-        db.session.rollback()
-        import logging
-
-        logging.getLogger(__name__).exception("Sincronizar lead %s falhou", lead_id)
-        flash("Não deu para sincronizar agora. Tente de novo em alguns minutos.", "error")
-    else:
-        flash(out.text(), "error" if out.error else "success")
-    return _back(lead)
 
 
 def _act(lead_id: int, who: str):
@@ -365,7 +258,6 @@ def crm_event_date(lead_id, event_id):
 
 
 def _board(funnel: str, template: str):
-    _fresh()
     owner = _owner_arg()
     search = request.args.get("busca", "")
     columns = crm.board(funnel, owner, search)

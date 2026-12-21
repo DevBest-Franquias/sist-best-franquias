@@ -357,12 +357,14 @@ NEW_COLUMNS = [
     ("v2_lead", "pd_mark", "VARCHAR(40)"),
     ("v2_lead", "pd_stage", "VARCHAR(160)"),
     ("v2_lead", "pd_synced_at", "TIMESTAMP"),
+    ("v2_lead", "lead_base_id", "INTEGER"),
 ]
 
 
 SCHEMA_KEY = "schema.versao"
 # Índices que ajudam as consultas mais usadas (criados também em bancos que já existiam)
 EXTRA_INDEXES = [
+    ("ix_v2_lead_lead_base_id", "v2_lead", "lead_base_id"),
     ("ix_activity_contact_date", "activity", "contact_date"),
     ("ix_deal_stage_change_to_stage", "deal_stage_change", "to_stage_id"),
     ("ix_pipedrive_activity_occurred", "pipedrive_activity", "occurred_at"),

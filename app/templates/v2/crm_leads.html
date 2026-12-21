@@ -1,67 +1,48 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_crm.html" import person, leads_views, leads_actions with context %}
+{% from "v2/_crm.html" import person, leads_table, pager, new_lead_dialog, dialog_script with context %}
 {% block title %}Leads{% endblock %}
-{% macro section(id, name, g, focus) -%}
-<details class="card v2-lead-section" data-lazy="{{ url_for('v2.crm_leads', ver='tabela', base=id, parcial=1) }}">
-  <summary class="v2-lead-section-head">
-    {{ icon('chevron-right', 16) }}
-    <span class="v2-lead-section-name"><b>{{ name }}</b>{% if focus %} <span class="badge">Foco</span>{% endif %}</span>
-    <span class="v2-lead-section-meta">
-      <span><b>{{ g.total|num }}</b> leads</span>
-      {% if g.undirected %}<span class="badge badge-warning">{{ g.undirected|num }} sem SDR</span>{% endif %}
-      <span class="v2-mini-bar" title="{{ g.worked|num }} trabalhados · {{ g.reached|num }} com SDR ou trabalhados"><span class="progress-ghost" style="width: {{ g.pct(g.reached)|round(1) }}%"></span><span class="fill-any" style="width: {{ g.pct(g.worked)|round(1) }}%"></span></span>
-      <span class="muted">{{ g.pct(g.worked)|pct }}</span>
-    </span>
-  </summary>
-  <div class="v2-lead-section-body" data-section-body><p class="muted v2-loading-line"><span class="v2-spin" aria-hidden="true"></span>Carregando os leads…</p></div>
-</details>
-{%- endmacro %}
-
 {% block content %}
-<div class="v2-head">
-  <span class="overline">{{ icon('kanban', 14) }} CRM próprio</span>
+<div class="v2-leads-head">
   <h1>Leads</h1>
-  <p class="muted">Os mesmos leads das bases, em tabela. Marque os leads e direcione para um SDR: só assim eles caem no funil de prospecção dele.</p>
+  <form class="v2-leads-search" method="get" role="search">
+    {{ icon('search', 16) }}
+    <input type="search" name="busca" value="{{ search }}" placeholder="Buscar lead por nome ou telefone" aria-label="Buscar lead por nome ou telefone">
+  </form>
+  <div class="v2-leads-head-actions">
+    {% if crm_can('crm_bases') %}<a class="btn btn-sm" href="{{ url_for('v2.lead_bases') }}#nova">{{ icon('upload', 14) }}Importar leads</a>{% endif %}
+    <button type="button" class="btn btn-primary btn-sm" data-dialog-open="novo-lead">{{ icon('plus', 14) }}Novo lead</button>
+  </div>
 </div>
 
-{{ leads_views('tabela') }}
-{{ leads_actions(team, sync, sync_text) }}
-
-<div class="v2-lead-add">
-  <details class="card">
-    <summary class="card-summary">{{ icon('user-plus', 18) }}<b>Novo lead</b><small>cadastro à mão</small></summary>
-    <form method="post" action="{{ url_for('v2.crm_lead_new') }}" class="v2-form-grid">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label class="field">Nome do potencial franqueado <span class="req">*</span><input name="nome" required maxlength="255" autocomplete="off"></label>
-      <label class="field">Telefone <span class="req">*</span><input name="telefone" required inputmode="tel" placeholder="(11) 98765-4321"></label>
-      <label class="field">E-mail<input name="email" type="email" maxlength="255"></label>
-      <label class="field">Categoria <span class="req">*</span><select name="categoria" required><option value="">Escolha</option>{% for k, v in categories.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
-      <label class="field">Origem<input name="origem" maxlength="120" placeholder="Indicação, evento, site…"></label>
-      {% if team %}<label class="field">SDR responsável<select name="sdr"><option value="">Eu</option>{% for u in sdrs %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
-      <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Criar lead</button></div>
-    </form>
-  </details>
-</div>
-
-<form class="v2-toolbar v2-filters" method="get" role="search" data-live>
-  <input type="hidden" name="ver" value="tabela">
-  <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
-  <select name="etapa" aria-label="Etapa"><option value="">Todas as etapas</option>{% for k, v in sdr_stages %}<option value="{{ k }}" {{ 'selected' if stage == k }}>{{ v }}</option>{% endfor %}</select>
-  <select name="base" aria-label="Base"><option value="">Todas as bases</option><option value="-1" {{ 'selected' if base_id == -1 }}>Sem base (Pipedrive e à mão)</option>{% for b in bases %}<option value="{{ b.id }}" {{ 'selected' if base_id == b.id }}>{{ b.name }}</option>{% endfor %}</select>
-  <select name="pipedrive" aria-label="Pipedrive"><option value="">Pipedrive: todos</option>{% for k, v in pd_filters.items() %}<option value="{{ k }}" {{ 'selected' if pd == k }}>{{ v }}</option>{% endfor %}</select>
-  {% if team %}<select name="pessoa" aria-label="SDR"><option value="">Todos os SDRs</option><option value="-1" {{ 'selected' if owner == -1 }}>Sem SDR (não direcionados)</option>{% for u in sdrs %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>{% endif %}
+<form class="v2-filters v2-leads-filters" method="get" role="search" data-live>
+  <input type="search" name="busca" value="{{ search }}" placeholder="Nome ou telefone" aria-label="Nome ou telefone">
+  <select name="funil" aria-label="Funil">
+    <option value="">Todos os funis</option>
+    {% for group, options in funnels %}<optgroup label="{{ group }}">{% for k, v in options %}<option value="{{ k }}" {{ 'selected' if funnel == k }}>{{ v }}</option>{% endfor %}</optgroup>{% endfor %}
+  </select>
+  <select name="origem" aria-label="Origem">
+    <option value="">Todas as origens</option>
+    {% for o in origins %}<option value="{{ o }}" {{ 'selected' if origin == o }}>{{ o }}</option>{% endfor %}
+  </select>
+  {% if team %}<select name="pessoa" aria-label="Responsável">
+    <option value="">Todos os responsáveis</option>
+    <option value="-1" {{ 'selected' if owner == -1 }}>Sem responsável</option>
+    {% for u in owners %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}
+  </select>{% endif %}
   <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
+  <span class="v2-leads-count muted" data-live-count><b>{{ total|num }}</b> {{ 'lead' if total == 1 else 'leads' }}</span>
 </form>
 
 <div data-live-area>
-{% if sections is not none %}
-<p class="hint v2-sections-hint">{{ icon('layers', 14) }} {{ total|num }} leads em {{ sections|length + (1 if no_base else 0) }} grupos. Abra uma base para ver os leads dela, ou use os filtros acima para buscar em todas.</p>
-<div class="v2-lead-sections">
-  {% for b, g in sections %}{{ section(b.id, b.name, g, b.is_focus) }}{% endfor %}
-  {% if no_base %}{{ section(-1, 'Sem base (Pipedrive e à mão)', no_base, False) }}{% endif %}
+<section class="card v2-lead-table">
+  {% if rows %}
+  {{ leads_table(rows, steps) }}
+  {{ pager('v2.crm_leads', page, per_page, total) }}
+  {% else %}
+  <p class="muted">{{ 'Nenhum lead com esse filtro.' if filtered else 'Nenhum lead ainda. Cadastre um em Novo lead ou importe uma planilha em Bases de leads.' }}</p>
+  {% endif %}
+</section>
 </div>
-{% else %}
-{% include "v2/_crm_leads_table.html" %}
-{% endif %}
-</div>
+{{ new_lead_dialog(categories, team, sdrs) }}
 {% endblock %}
+{% block scripts %}{{ super() }}{{ dialog_script() }}{% endblock %}

@@ -12,7 +12,8 @@ Regras (desenho inicial, combinado em 18/12/2026; o funil ainda vai ser redesenh
 - antes do horário, o SDR pode mandar para Reagendar ou Perdido (a reunião é cancelada);
 - o closer só avança no funil de vendas depois de registrar que o potencial franqueado compareceu;
 - toda mudança de etapa, reunião, resultado, troca de responsável e anotação vira um registro (v2_lead_event).
-Nada daqui escreve no Pipedrive nem nas tabelas do sistema atual (os contatos das bases só são lidos).
+Nada daqui escreve no Pipedrive nem nas tabelas do sistema atual. Desde a 2.0.0-alfa.14 o CRM também não lê mais as
+bases do sistema atual nem o Pipedrive: os leads entram à mão ou pelas Bases de leads da 2.0 (lead_bases.py).
 """
 
 import re
@@ -23,7 +24,7 @@ from flask_login import current_user
 from sqlalchemy import case, func, or_
 
 from ..goals import month_end, now_br
-from ..models import Base, User, db
+from ..models import User, db
 from ..normalize import normalize_email, normalize_name, normalize_phone
 from . import secoes
 from .models import V2Lead, V2LeadEvent, V2Meeting
@@ -206,16 +207,16 @@ class BaseLeads:
 
 
 def leads_by_base() -> dict[int | None, BaseLeads]:
-    """Leads agrupados pela base de onde vieram (None: sem base, do Pipedrive ou cadastrados à mão)."""
+    """Leads agrupados pela base de leads da 2.0 de onde vieram (None: sem base). Trabalhado = já saiu de Lead novo."""
     result: dict[int | None, BaseLeads] = {}
-    touched = func.sum(case((V2Lead.touch_count > 0, 1), else_=0))
-    rows = db.session.query(V2Lead.base_id, V2Lead.sdr_stage, V2Lead.sdr_id, func.count(V2Lead.id), touched) \
-        .group_by(V2Lead.base_id, V2Lead.sdr_stage, V2Lead.sdr_id).all()
-    for base_id, stage, sdr_id, n, worked in rows:
+    rows = db.session.query(V2Lead.lead_base_id, V2Lead.sdr_stage, V2Lead.sdr_id, func.count(V2Lead.id)) \
+        .group_by(V2Lead.lead_base_id, V2Lead.sdr_stage, V2Lead.sdr_id).all()
+    for base_id, stage, sdr_id, n in rows:
         item = result.setdefault(base_id, BaseLeads())
         item.total += n
-        item.worked += int(worked or 0)
-        item.reached += n if sdr_id is not None else int(worked or 0)
+        worked = n if stage != "novo" else 0
+        item.worked += worked
+        item.reached += n if sdr_id is not None else worked
         item.stages[stage] = item.stages.get(stage, 0) + n
         if sdr_id is None:
             if stage == "novo":
@@ -223,11 +224,6 @@ def leads_by_base() -> dict[int | None, BaseLeads]:
         else:
             item.by_sdr[sdr_id] = item.by_sdr.get(sdr_id, 0) + n
     return result
-
-
-def base_choices() -> list[Base]:
-    """Bases do sistema, para filtrar os leads pela base de onde vieram."""
-    return Base.query.order_by(Base.name).all()
 
 
 def update_data(lead: V2Lead, form, user_id: int) -> list[str]:
@@ -291,7 +287,7 @@ def set_owner(lead: V2Lead, role: str, value, user_id: int) -> bool:
 MAX_DIRECT = 5000  # leads direcionados de uma vez
 
 
-def _direct(leads: list[V2Lead], owner_of: dict[int, int | None], user_id: int, why: str) -> dict[int | None, int]:
+def direct_some(leads: list[V2Lead], owner_of: dict[int, int | None], user_id: int, why: str) -> dict[int | None, int]:
     names = people()
     now = now_br()
     given: dict[int | None, int] = {}
@@ -310,59 +306,10 @@ def _direct(leads: list[V2Lead], owner_of: dict[int, int | None], user_id: int, 
     return given
 
 
-def undirected(base_id: int | None = None):
+def undirected(lead_base_id: int | None = None):
     """Leads em Lead novo sem SDR (os que ainda não caíram para ninguém)."""
     query = V2Lead.query.filter(V2Lead.sdr_stage == "novo", V2Lead.sdr_id.is_(None))
-    return query.filter(V2Lead.base_id == base_id) if base_id else query
-
-
-def direct_base(base_id: int, quotas: dict[int, int], user_id: int) -> dict[int | None, int]:
-    """Reparte os leads não direcionados da base entre os SDRs (quantos para cada), um para cada por vez, na ordem
-    da pirâmide da base (A, B, C; dentro dela, quem teve menos tentativas): todos recebem leads da mesma qualidade."""
-    base = db.session.get(Base, base_id)
-    if base is None:
-        raise Refused("Base não encontrada.")
-    users = {u.id for u in sdr_choices()}
-    left = {uid: n for uid, n in quotas.items() if uid in users and n > 0}
-    if not left:
-        raise Refused("Diga quantos leads cada SDR recebe.")
-    if sum(left.values()) > MAX_DIRECT:
-        raise Refused(f"No máximo {MAX_DIRECT} leads de uma vez.")
-    leads = undirected(base.id).order_by(V2Lead.id).all()
-    if not leads:
-        raise Refused("Essa base não tem leads para direcionar: todos já são de algum SDR ou já foram trabalhados.")
-    leads.sort(key=_pyramid_key(base))
-    owners, owner_of, chosen, turn = list(left), {}, [], 0
-    for lead in leads:
-        if not owners:
-            break
-        owner = owners[turn % len(owners)]
-        owner_of[lead.id] = owner
-        chosen.append(lead)
-        left[owner] -= 1
-        if left[owner] == 0:
-            owners.remove(owner)
-        else:
-            turn += 1
-    return _direct(chosen, owner_of, user_id, f"base {base.name}")
-
-
-def _pyramid_key(base: Base):
-    """Ordem da pirâmide da base (a mesma do sistema atual); sem ela, a ordem de chegada."""
-    try:
-        from ..priority import contact_signals, contact_tiers
-
-        signals = contact_signals(base.id)
-        tiers = contact_tiers(base, signals)
-    except Exception:  # noqa: BLE001 - sem pirâmide, reparte na ordem de chegada
-        return lambda lead: (0, 0, lead.id)
-    order = {"A": 0, "B": 1, "C": 2}
-
-    def key(lead):
-        tier = tiers.get(lead.contact_id)
-        attempts = signals[lead.contact_id].attempts if lead.contact_id in signals else 0
-        return (order.get(tier.key, 3) if tier else 3, attempts, lead.id)
-    return key
+    return query.filter(V2Lead.lead_base_id == lead_base_id) if lead_base_id else query
 
 
 def direct_leads(ids, sdr_value, user_id: int) -> tuple[dict[int | None, int], int]:
@@ -381,7 +328,7 @@ def direct_leads(ids, sdr_value, user_id: int) -> tuple[dict[int | None, int], i
             raise Refused("Escolha o SDR.")
     leads = V2Lead.query.filter(V2Lead.id.in_(ids)).all()
     allowed = [l for l in leads if new_id is not None or l.sdr_stage == "novo"]
-    given = _direct(allowed, {l.id: new_id for l in allowed}, user_id, "escolhido na tabela")
+    given = direct_some(allowed, {l.id: new_id for l in allowed}, user_id, "escolhido na tabela")
     return given, len(leads) - len(allowed)
 
 
@@ -430,7 +377,8 @@ def sdr_targets(lead: V2Lead) -> list[tuple[str, str]]:
     if stage == "reuniao":
         meeting = open_meeting(lead)
         if meeting is None and last_meeting(lead) is None:
-            # Reunião marcada no Pipedrive (crm_sync): o CRM não tem a reunião, então o SDR ainda mexe no lead
+            # Reunião marcada no Pipedrive (carga antiga, até a 2.0.0-alfa.13): o CRM não tem a reunião, então o SDR
+            # ainda mexe no lead
             return [(k, v) for k, v in SDR_STAGES if k not in ("novo", "reuniao")]
         if meeting is None or meeting.starts_at <= now_br():
             return []  # reunião já começou (só o closer registra) ou já teve resultado (ganho do SDR)
@@ -694,34 +642,115 @@ def search_filter(query, search: str):
     return query.filter(or_(*terms))
 
 
-PD_FILTERS = {"aberto": "No pré-vendas", "reuniao": "Com os closers", "ganho": "Ganho no Pipedrive",
-              "perdido": "Perdido no Pipedrive", "entrada": "Só na entrada do Pipedrive", "sem": "Sem negócio no Pipedrive",
-              "sem_contato": "Nunca contatado"}
+# Situação no Pipedrive que a carga antiga (até a 2.0.0-alfa.13) deixou em alguns leads (só exibição)
+PD_STATUS = {"aberto": "No pré-vendas", "reuniao": "Com os closers", "ganho": "Ganho no Pipedrive",
+             "perdido": "Perdido no Pipedrive", "entrada": "Entrada do Pipedrive"}
 
 
-def leads_page(stage: str = "", owner_id: int | None = None, search: str = "", page: int = 1, per_page: int = 50,
-               base_id: int | None = None, pd: str = ""):
+def funnel_choices() -> list[tuple[str, list[tuple[str, str]]]]:
+    """Filtro "Todos os funis": o funil inteiro ou uma etapa dele."""
+    return [("Funil de prospecção (SDR)", [("sdr", "Prospecção: todas as etapas")]
+             + [(f"sdr:{k}", f"SDR · {v}") for k, v in SDR_STAGES]),
+            ("Funil de vendas", [("vendas", "Vendas: todas as etapas")]
+             + [(f"vendas:{k}", f"Vendas · {v}") for k, v in SALES_STAGES])]
+
+
+def origin_choices() -> list[str]:
+    rows = visible(db.session.query(V2Lead.origin)).filter(V2Lead.origin.isnot(None)).distinct().all()
+    return sorted({o for (o,) in rows if o}, key=str.lower)
+
+
+def owner_choices() -> list[User]:
+    """Filtro "Todos os responsáveis": quem tem algum lead, como SDR ou como closer."""
+    ids = {i for (i,) in db.session.query(V2Lead.sdr_id).distinct() if i} | \
+          {i for (i,) in db.session.query(V2Lead.closer_id).distinct() if i}
+    return sorted([u for u in people().values() if u.id in ids], key=lambda u: u.display_name.lower())
+
+
+def leads_page(search: str = "", funnel: str = "", origin: str = "", owner_id: int | None = None, page: int = 1,
+               per_page: int = 50, lead_base_id: int | None = None):
+    """Tabela de Leads: busca por nome ou telefone, funil (ou etapa), origem e responsável. Responsável é o closer
+    quando o lead está no funil de vendas; senão, o SDR."""
     query = visible()
-    if stage in SDR_LABEL:
-        query = query.filter(V2Lead.sdr_stage == stage)
-    if base_id == -1:
-        query = query.filter(V2Lead.base_id.is_(None))
-    elif base_id:
-        query = query.filter(V2Lead.base_id == base_id)
-    if pd == "sem":
-        query = query.filter(V2Lead.pd_status.is_(None))
-    elif pd == "sem_contato":
-        query = query.filter(V2Lead.touch_count == 0)
-    elif pd in PD_FILTERS:
-        query = query.filter(V2Lead.pd_status == pd)
+    kind, _, stage = (funnel or "").partition(":")
+    if kind == "sdr":
+        query = query.filter(V2Lead.sales_stage.is_(None))
+        if stage in SDR_LABEL:
+            query = query.filter(V2Lead.sdr_stage == stage)
+    elif kind == "vendas":
+        query = query.filter(V2Lead.sales_stage.isnot(None))
+        if stage in SALES_LABEL:
+            query = query.filter(V2Lead.sales_stage == stage)
+    if origin:
+        query = query.filter(V2Lead.origin == origin)
+    if lead_base_id:
+        query = query.filter(V2Lead.lead_base_id == lead_base_id)
     if owner_id == -1:
-        query = query.filter(V2Lead.sdr_id.is_(None))
+        query = query.filter(or_(V2Lead.sales_stage.is_(None), V2Lead.closer_id.is_(None)),
+                             or_(V2Lead.sales_stage.isnot(None), V2Lead.sdr_id.is_(None)))
     elif owner_id:
-        query = query.filter(V2Lead.sdr_id == owner_id)
+        query = query.filter(or_((V2Lead.sales_stage.isnot(None)) & (V2Lead.closer_id == owner_id),
+                                 (V2Lead.sales_stage.is_(None)) & (V2Lead.sdr_id == owner_id)))
     query = search_filter(query, search)
     total = query.count()
     rows = query.order_by(V2Lead.updated_at.desc(), V2Lead.id.desc()).offset((page - 1) * per_page).limit(per_page)
     return rows.all(), total
+
+
+def owner_of(lead: V2Lead) -> int | None:
+    return lead.closer_id if lead.sales_stage else lead.sdr_id
+
+
+def stage_label(lead: V2Lead) -> str:
+    if lead.sales_stage:
+        return f"Vendas · {SALES_LABEL.get(lead.sales_stage, lead.sales_stage)}"
+    return f"SDR · {SDR_LABEL.get(lead.sdr_stage, lead.sdr_stage)}"
+
+
+def time_in_stage(lead: V2Lead, now: datetime | None = None) -> str:
+    """Há quanto tempo o lead está na etapa atual: "3d 1h", "5h 20min", "12min"."""
+    since = lead.sales_stage_at if lead.sales_stage else lead.sdr_stage_at
+    if since is None:
+        return "—"
+    minutes = max(int(((now or now_br()) - since).total_seconds() // 60), 0)
+    days, rest = divmod(minutes, 24 * 60)
+    hours, mins = divmod(rest, 60)
+    if days:
+        return f"{days}d {hours}h"
+    if hours:
+        return f"{hours}h {mins}min"
+    return f"{mins}min"
+
+
+WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
+MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+
+
+@dataclass
+class NextStep:
+    text: str
+    late: bool = False
+    today: bool = False
+    icon: str = "calendar"
+
+
+def next_step(meeting: V2Meeting | None, now: datetime | None = None) -> NextStep | None:
+    """Próximo passo do lead: a reunião agendada que ainda não teve resultado (o CRM ainda não tem tarefas)."""
+    if meeting is None:
+        return None
+    now = now or now_br()
+    when = meeting.starts_at
+    day = when.date()
+    hour = when.strftime("%H:%M")
+    if day == now.date():
+        label = f"Hoje, {hour}"
+    elif day == now.date() + timedelta(days=1):
+        label = f"Amanhã, {hour}"
+    else:
+        label = f"{WEEKDAYS[day.weekday()]}, {day.day} {MONTHS[day.month - 1]}, {hour}"
+    late = when < now
+    return NextStep(text=f"Atrasada · {label}" if late else f"Reunião · {label}", late=late,
+                    today=day == now.date() and not late, icon="calendar")
 
 
 def meetings_by_lead(lead_ids) -> dict[int, V2Meeting]:

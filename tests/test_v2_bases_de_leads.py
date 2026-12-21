@@ -1,0 +1,194 @@
+"""2.0.0-alfa.14: o CRM para de trazer as bases do sistema atual e o Pipedrive; as bases do sistema atual voltam para
+Dados do Pipedrive; a 2.0 ganha as próprias Bases de leads; a tela de Leads vira uma tabela só, com funil e etapa,
+responsável, tempo na etapa e próximo passo."""
+
+import io
+import json
+from datetime import timedelta
+
+from openpyxl import load_workbook
+from sqlalchemy import text
+
+from app.goals import now_br
+from app.models import Base, Contact, db
+from app.v2 import migrations
+from app.v2.models import V2Document, V2Lead, V2LeadBase, V2LeadBaseFile, V2LeadEvent, V2Meeting
+
+from .conftest import login
+from .test_v2 import add_user
+
+
+def _csv(rows) -> io.BytesIO:
+    return io.BytesIO(("nome,telefone,email\n" + "".join(f"{n},{p},{e}\n" for n, p, e in rows)).encode())
+
+
+def _new_base(client, name="Varejo", rows=None, **extra):
+    rows = rows if rows is not None else [(f"Lead {chr(65 + i)}", f"1198765430{i}", "") for i in range(6)]
+    data = {"nome": name, "categoria": "outbound", "file": (_csv(rows), f"{name}.csv"), **extra}
+    return client.post("/v2/crm/bases/nova", data=data, content_type="multipart/form-data")
+
+
+def test_legacy_bases_no_longer_feed_the_crm(app, client):
+    """Contatos das bases do sistema atual não viram leads, nem ao abrir o CRM; a tela de Bases do sistema atual
+    abre de novo (não leva mais para Leads) e fica em Dados do Pipedrive."""
+    with app.app_context():
+        base = Base(name="Legado")
+        db.session.add(base)
+        db.session.flush()
+        db.session.add(Contact(base_id=base.id, full_name="Contato Legado", first_name="Contato", phone="11987650000"))
+        db.session.commit()
+    for path in ("/v2/crm/", "/v2/crm/leads", "/v2/crm/funil-prospeccao", "/v2/crm/bases"):
+        assert client.get(path).status_code == 200, path
+    with app.app_context():
+        assert V2Lead.query.count() == 0
+    legacy = client.get("/v2/comercial/bases/")
+    assert legacy.status_code == 200 and "Legado" in legacy.get_data(as_text=True)
+    assert client.post("/v2/crm/atualizar").status_code in (404, 405)  # o botão de sincronizar saiu
+    page = client.get("/v2/crm/leads").get_data(as_text=True)
+    assert "v2-sync-pill" not in page and "Atualizar com o Pipedrive" not in page
+
+
+def test_lead_bases_import_direct_and_manage(app, client):
+    ana = add_user(app, "ana", pd_role="sdr")
+    bia = add_user(app, "bia", pd_role="sdr")
+    empty = client.get("/v2/crm/bases").get_data(as_text=True)
+    assert "Nenhuma base de leads ainda" in empty and "Nova base de leads" in empty
+
+    rows = [(f"Lead {chr(65 + i)}", f"1198765430{i}", f"lead{i}@x.com") for i in range(6)]
+    rows += [("Repetido", "11987654300", ""), ("Sem Telefone", "123", "")]
+    response = _new_base(client, rows=rows, origem="Google Ads", canais=["ligacao", "whatsapp", "email"],
+                         canais_enviados="1")
+    with app.app_context():
+        base = V2LeadBase.query.one()
+        base_id = base.id
+        assert response.headers["Location"].endswith(f"/v2/crm/bases/{base_id}")
+        assert base.channel_list == ["ligacao", "whatsapp", "email"] and base.lead_origin == "Google Ads"
+        leads = V2Lead.query.order_by(V2Lead.id).all()
+        assert len(leads) == 6 and {l.lead_base_id for l in leads} == {base_id}
+        assert {l.sdr_id for l in leads} == {None} and {l.origin for l in leads} == {"Google Ads"}
+        assert leads[0].email == "lead0@x.com" and V2LeadEvent.query.filter_by(kind="criado").count() == 6
+        assert V2LeadBaseFile.query.one().imported == 6
+        assert Contact.query.count() == 0 and Base.query.count() == 0  # nada nas tabelas do sistema atual
+    detail = client.get(f"/v2/crm/bases/{base_id}").get_data(as_text=True)
+    assert "Lead A" in detail and "Direcionar 6 sem SDR" in detail and 'id="direcionar-marcados"' in detail
+
+    # outra planilha na mesma base: telefone que já é de lead do CRM não entra de novo
+    more = [("Lead A de novo", "11987654300", ""), ("Lead Novo", "21987654321", "")]
+    client.post(f"/v2/crm/bases/{base_id}/importar", data={"file": (_csv(more), "mais.csv")},
+                content_type="multipart/form-data")
+    with app.app_context():
+        assert V2Lead.query.count() == 7 and V2LeadBaseFile.query.count() == 2
+    files = client.get(f"/v2/crm/bases/{base_id}/arquivos").get_json()
+    assert [f["imported"] for f in files["files"]] == [1, 6]
+    assert client.get(files["files"][0]["url"]).data.startswith(b"nome,telefone")
+    # base só com telefones que já estão no CRM não é criada
+    _new_base(client, name="Copia", rows=[("Lead A", "11987654300", "")])
+    with app.app_context():
+        assert V2LeadBase.query.count() == 1
+
+    # direcionar: quantos para cada SDR, um para cada por vez
+    client.post(f"/v2/crm/bases/{base_id}/direcionar", data={f"qtd_{ana}": "3", f"qtd_{bia}": "2"})
+    with app.app_context():
+        counts = dict(db.session.query(V2Lead.sdr_id, db.func.count(V2Lead.id)).group_by(V2Lead.sdr_id).all())
+        assert counts == {ana: 3, bia: 2, None: 2}
+        free = [l.id for l in V2Lead.query.filter(V2Lead.sdr_id.is_(None)).order_by(V2Lead.id)]
+    client.post("/v2/crm/leads/direcionar", data={"lead": free[:1], "sdr": bia})
+    with app.app_context():
+        assert V2Lead.query.filter_by(sdr_id=bia).count() == 3
+    sdr_board = login(app, "ana").get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    assert sdr_board.count('class="v2-deal"') == 3
+
+    # o SDR não abre as bases nem direciona
+    sdr = login(app, "ana")
+    assert sdr.get("/v2/crm/bases").status_code == 302
+    assert sdr.post(f"/v2/crm/bases/{base_id}/direcionar", data={f"qtd_{ana}": "1"}).status_code in (302, 403, 404)
+    with app.app_context():
+        assert V2Lead.query.filter_by(sdr_id=ana).count() == 3
+
+    # editar, prioridade, foco, exportar
+    client.post(f"/v2/crm/bases/{base_id}/editar", data={"nome": "Varejo SP", "descricao": "Feira", "origem": "",
+                                                         "categoria": "inbound"})
+    client.post(f"/v2/crm/bases/{base_id}/prioridade", data={"prioridade": "A"})
+    client.post(f"/v2/crm/bases/{base_id}/foco", data={"recado": "Prioridade da semana"})
+    with app.app_context():
+        base = db.session.get(V2LeadBase, base_id)
+        assert (base.name, base.description, base.lead_origin, base.category, base.priority, base.is_focus) == (
+            "Varejo SP", "Feira", "Varejo SP", "inbound", "A", True)
+    listing = client.get("/v2/crm/bases").get_data(as_text=True)
+    assert "Varejo SP" in listing and "Foco do gestor" in listing and "Prioridade da semana" in listing
+    sheet = load_workbook(io.BytesIO(client.get(f"/v2/crm/bases/{base_id}/exportar.xlsx").data)).active
+    values = list(sheet.values)
+    assert values[0][0] == "Nome" and len(values) == 8
+
+    # excluir: confere o nome; leva os leads que ninguém trabalhou, os direcionados ficam no CRM sem base
+    client.post(f"/v2/crm/bases/{base_id}/excluir", data={"confirm_name": "errado"})
+    with app.app_context():
+        assert V2LeadBase.query.count() == 1
+    client.post(f"/v2/crm/bases/{base_id}/excluir", data={"confirm_name": "Varejo SP"})
+    with app.app_context():
+        assert V2LeadBase.query.count() == 0 and V2LeadBaseFile.query.count() == 0
+        assert V2Lead.query.count() == 6 and {l.lead_base_id for l in V2Lead.query} == {None}
+
+
+def test_leads_table_like_the_mockup(app, client):
+    """Leads: busca, Importar leads, Novo lead, filtros de funil, origem e responsável, contagem e as colunas Nome,
+    Telefone, Origem, Funil · etapa, Responsável, Na etapa há e Próximo passo."""
+    ana = add_user(app, "ana", pd_role="sdr")
+    closer = add_user(app, "carla", pd_role="closer")
+    _new_base(client, rows=[("Lead A", "11987654300", ""), ("Lead B", "11987654301", ""),
+                            ("Lead C", "11987654302", "")], origem="Instagram")
+    client.post("/v2/crm/leads/novo", data={"nome": "Lead Manual", "telefone": "21987654399", "categoria": "inbound",
+                                            "origem": "Indicação"})
+    now = now_br()
+    with app.app_context():
+        a, b, c = (V2Lead.query.filter_by(name=n).one() for n in ("Lead A", "Lead B", "Lead C"))
+        a.sdr_id, a.sdr_stage_at = ana, now - timedelta(days=3, hours=1, minutes=5)
+        b.sdr_id, b.sdr_stage, b.closer_id, b.sales_stage, b.sales_stage_at = ana, "reuniao", closer, "reuniao", now
+        c.sdr_id, c.sdr_stage, c.closer_id, c.sales_stage, c.sales_stage_at = ana, "reuniao", closer, "reuniao", now
+        db.session.add(V2Meeting(lead_id=b.id, sdr_id=ana, closer_id=closer, starts_at=now - timedelta(days=2),
+                                 status="agendada", created_at=now))
+        db.session.add(V2Meeting(lead_id=c.id, sdr_id=ana, closer_id=closer, starts_at=now + timedelta(days=9),
+                                 status="agendada", created_at=now))
+        db.session.commit()
+
+    page = client.get("/v2/crm/leads").get_data(as_text=True)
+    for text_ in ("Buscar lead por nome ou telefone", "Importar leads", "Novo lead", "Todos os funis",
+                  "Todas as origens", "Todos os responsáveis", "<b>4</b> leads", "<th>Nome</th>",
+                  "<th>Funil · etapa</th>", "<th>Na etapa há</th>", "<th>Próximo passo</th>", "SDR · Lead novo",
+                  "Vendas · Reunião agendada", "3d 1h", "Sem próximo passo", "Atrasada · ", "Reunião · ",
+                  "Instagram", "Indicação"):
+        assert text_ in page, text_
+    assert "Por base" not in page and 'name="lead"' not in page  # Leads não mistura as bases
+
+    def count(**args):
+        html = client.get("/v2/crm/leads", query_string=args).get_data(as_text=True)
+        return int(html.split("data-live-count><b>")[1].split("<")[0])
+
+    assert count(funil="sdr") == 2 and count(funil="vendas") == 2 and count(funil="sdr:novo") == 2
+    assert count(origem="Instagram") == 3 and count(origem="Indicação") == 1
+    assert count(pessoa=closer) == 2 and count(pessoa=ana) == 1 and count(busca="Manual") == 1
+    assert count(busca="987654301") == 1
+
+
+def test_menu_saved_by_master_gets_legacy_bases_back(app):
+    """Migração 8: no menu salvo pelo master, só Bases, Fila e Ligações mudam (para Dados do Pipedrive)."""
+    saved = {"sections": [{"id": "crm", "label": "Meu CRM", "icon": "kanban", "status": "",
+                           "pages": ["crm.leads", "fila", "ligacoes"]},
+                          {"id": "pipedrive", "label": "Pipe", "icon": "database", "status": "", "pages": ["metas"]}],
+             "hidden": ["bases", "envios"]}
+    with app.app_context():
+        db.session.add(V2Document(space="menu", collection="config", doc_id="principal", data=json.dumps(saved)))
+        db.session.commit()
+        with db.engine.begin() as conn:
+            migrations._bases_de_volta(conn)
+        data = json.loads(V2Document.query.filter_by(space="menu").one().data)
+        assert data["sections"][0] == {"id": "crm", "label": "Meu CRM", "icon": "kanban", "status": "",
+                                       "pages": ["crm.leads"]}
+        assert data["sections"][1]["pages"] == ["metas", "bases", "fila", "ligacoes"]
+        assert data["hidden"] == ["envios"]
+        from app.v2 import menu
+        sections, _hidden = menu.load()
+        crm_pages = next(s for s in sections if s["id"] == "crm")["pages"]
+        assert "crm.bases" in crm_pages  # tela nova cai na seção padrão dela
+        applied = {r[0] for r in db.session.execute(text("SELECT version FROM v2_schema_migration"))}
+        assert 8 in applied

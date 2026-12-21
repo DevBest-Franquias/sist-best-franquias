@@ -202,14 +202,13 @@ dados atuais nem nos que chegam do Pipedrive**. Plano completo: [`docs/revamp-v2
   /fila…) abrem a mesma tela nela. A chave *Sistema atual* em *Configurações → Versões* religa a 1.x sem deploy. O **perfil de acesso** de cada pessoa decide as seções (*Configurações → Perfis de
   acesso*): Administrador, Gestor (sub-admin, sem configurações), SDR e Closer (só as próprias metas e ligações),
   Usuário (telas de trabalho do comercial) ou Personalizado. Sem perfil salvo, vale o acesso que a pessoa já tinha.
-- **CRM próprio (desde a 2.0.0-alfa.6):** leads (desde a 2.0.0-alfa.7, todos os contatos das bases e as pessoas
-  com negócio no Pipedrive, atualizados pelo `app/v2/crm_sync.py`; ou cadastrados à mão), funil de prospecção
+- **CRM próprio (desde a 2.0.0-alfa.6):** leads (desde a 2.0.0-alfa.14, das Bases de leads da própria 2.0,
+  `app/v2/lead_bases.py`, ou cadastrados à mão; as bases do sistema atual e o Pipedrive não alimentam mais o CRM), funil de prospecção
   (o ganho do SDR é a reunião agendada), funil de vendas do closer e reuniões com comparecimento e no-show, com o
   registro de cada movimento do lead (`app/v2/crm.py`).
-- **Telas do sistema atual na 2.x:** o *CRM* tem Fila e Ligações, e Bases (com Envios) mora em *Leads*, que mostra os
-  leads por base ou em tabela (a lista de bases do sistema atual leva para lá); só cai no funil de prospecção o
-  lead direcionado para um SDR; *Dados do
-  Pipedrive* tem Metas, o funil e o resumo do mês; *Configurações* tem Usuários, Integração e Alertas. É o mesmo código, registrado de novo em `/v2/...` (`app/v2/shell.py`), com
+- **Telas do sistema atual na 2.x:** *Dados do Pipedrive* tem Bases (com Envios), Fila, Ligações, Metas, o funil e
+  o resumo do mês (desde a 2.0.0-alfa.14; o *CRM* tem Leads e as Bases de leads da própria 2.0, e só cai no funil
+  de prospecção o lead direcionado para um SDR); *Configurações* tem Usuários, Integração e Alertas. É o mesmo código, registrado de novo em `/v2/...` (`app/v2/shell.py`), com
   a moldura nova (menu lateral recolhível, seções na horizontal no topo, largura toda da tela).
 - **Admin master:** o nível mais alto. O primeiro se ativa em *Usuários → Admin master · nova versão →
   Tornar-me o primeiro admin master*; depois, só um master promove outro administrador. Opcional: a

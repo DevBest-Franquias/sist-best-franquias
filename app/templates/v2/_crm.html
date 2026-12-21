@@ -31,21 +31,66 @@
 </form>
 {%- endmacro %}
 
-{% macro leads_views(active) -%}
-<nav class="tabs v2-views" aria-label="Como ver os leads">
-  <a class="tab {{ 'is-active' if active == 'bases' }}" href="{{ url_for('v2.crm_leads') }}" {{ 'aria-current=page' if active == 'bases' }}>{{ icon('layers', 15) }}Por base</a>
-  <a class="tab {{ 'is-active' if active == 'tabela' }}" href="{{ url_for('v2.crm_leads', ver='tabela') }}" {{ 'aria-current=page' if active == 'tabela' }}>{{ icon('list-checks', 15) }}Tabela</a>
-</nav>
+{#- Tabela de leads (Leads e a tela de uma base de leads). selectable: caixas para direcionar (time) -#}
+{% macro leads_table(rows, steps, selectable=False, form_id='') -%}
+<div class="table-wrap"><table class="table v2-leads-grid">
+  <thead><tr>{% if selectable %}<th class="v2-check"><input type="checkbox" data-bulk-all="{{ form_id }}" aria-label="Marcar todos da página"></th>{% endif %}<th>Nome</th><th>Telefone</th><th>Origem</th><th>Funil · etapa</th><th>Responsável</th><th>Na etapa há</th><th>Próximo passo</th></tr></thead>
+  <tbody>
+  {% for l in rows %}
+  {% set step = steps.get(l.id) %}{% set who = owner_of(l) %}
+  <tr>
+    {% if selectable %}<td class="v2-check"><input type="checkbox" name="lead" value="{{ l.id }}" form="{{ form_id }}" data-bulk-item="{{ form_id }}" aria-label="Marcar {{ l.name }}"></td>{% endif %}
+    <td class="strong nowrap"><a href="{{ url_for('v2.crm_lead', lead_id=l.id) }}">{{ l.name }}</a></td>
+    <td class="nowrap">{{ l.phone|phone }}</td>
+    <td class="muted nowrap">{{ l.origin or '—' }}</td>
+    <td class="nowrap"><span class="v2-stage is-{{ l.sales_stage or l.sdr_stage }}">{{ stage_label(l) }}</span></td>
+    <td class="nowrap">{% if who %}{{ person(people, who) }}{% else %}<span class="badge badge-warning nowrap">Sem responsável</span>{% endif %}</td>
+    <td class="nowrap muted">{{ time_in_stage(l, now) }}</td>
+    <td class="nowrap">{% if step %}<span class="v2-next {{ 'is-late' if step.late }}{{ ' is-today' if step.today }}">{% if step.late %}<span class="v2-next-dot" aria-hidden="true"></span>{% endif %}{{ icon(step.icon, 13) }}{{ step.text }}</span>{% else %}<span class="badge badge-neutral nowrap">Sem próximo passo</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
 {%- endmacro %}
 
-{% macro leads_actions(team, sync, sync_text) -%}
-<div class="v2-leads-actions">
-  <p class="muted v2-sync-line">{{ icon('refresh', 14) }} Bases e Pipedrive {% if sync.at %}atualizados em {{ sync.at[8:10] }}/{{ sync.at[5:7] }} às {{ sync.at[11:16] }}{% if sync_text %} ({{ sync_text }}){% endif %}{% else %}ainda não atualizados{% endif %}. Atualiza sozinho a cada 10 minutos.</p>
-  <div class="v2-leads-buttons">
-    {% if crm_can('crm') %}<form method="post" action="{{ url_for('v2.crm_sync_now') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm" type="submit">{{ icon('refresh', 14) }}Atualizar com o Pipedrive</button></form>{% endif %}
-    {% if crm_can('envios') %}<a class="btn btn-sm" href="{{ url_for('main.activity_uploads') }}">{{ icon('history', 14) }}Envios</a>{% endif %}
-    {% if crm_can('bases') %}<a class="btn btn-sm" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 14) }}Subir atividade</a>
-    <a class="btn btn-sm btn-primary" href="{{ url_for('main.new_base') }}">{{ icon('plus', 14) }}Nova base ou importar</a>{% endif %}
-  </div>
-</div>
+{% macro pager(endpoint, page, per_page, total) -%}
+{% if total > per_page %}
+<nav class="v2-pager" aria-label="Páginas">
+  {% set args = dict(request.view_args or {}, **request.args.to_dict()) %}
+  {% if page > 1 %}{% set _ = args.update({'pagina': page - 1}) %}<a class="btn btn-sm" href="{{ url_for(endpoint, **args) }}">{{ icon('chevron-left', 14) }}Anterior</a>{% endif %}
+  <span class="muted">Página {{ page }} de {{ ((total - 1) // per_page) + 1 }}</span>
+  {% if page * per_page < total %}{% set _ = args.update({'pagina': page + 1}) %}<a class="btn btn-sm" href="{{ url_for(endpoint, **args) }}">Próxima{{ icon('chevron-right', 14) }}</a>{% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{% macro new_lead_dialog(categories, team, sdrs) -%}
+<dialog class="dialog dialog-md" id="novo-lead" aria-labelledby="novo-lead-titulo">
+  <form method="post" action="{{ url_for('v2.crm_lead_new') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="dialog-head"><div><h2 id="novo-lead-titulo">Novo lead</h2><p class="muted">Cadastro à mão: entra em Lead novo no funil de prospecção.</p></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <div class="v2-form-grid">
+      <label class="field">Nome do potencial franqueado <span class="req">*</span><input name="nome" required maxlength="255" autocomplete="off"></label>
+      <label class="field">Telefone <span class="req">*</span><input name="telefone" required inputmode="tel" placeholder="(11) 98765-4321"></label>
+      <label class="field">E-mail<input name="email" type="email" maxlength="255"></label>
+      <label class="field">Categoria <span class="req">*</span><select name="categoria" required><option value="">Escolha</option>{% for k, v in categories.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="field">Origem<input name="origem" maxlength="120" placeholder="Indicação, evento, site…"></label>
+      {% if team %}<label class="field">SDR responsável<select name="sdr"><option value="">Eu</option>{% for u in sdrs %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
+    </div>
+    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Criar lead</button></div>
+  </form>
+</dialog>
+{%- endmacro %}
+
+{% macro dialog_script() -%}
+<script>
+document.addEventListener("click", function (e) {
+  var open = e.target.closest("[data-dialog-open]");
+  if (open) { var d = document.getElementById(open.dataset.dialogOpen); if (d && d.showModal) { d.showModal(); var f = d.querySelector("input:not([type=hidden]), select"); if (f) f.focus(); } return; }
+  var close = e.target.closest("[data-dialog-close]");
+  if (close) { var dlg = close.closest("dialog"); if (dlg) dlg.close(); return; }
+  if (e.target.tagName === "DIALOG") e.target.close(); // clique fora fecha
+});
+</script>
 {%- endmacro %}
