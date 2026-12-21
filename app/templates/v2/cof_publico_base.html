@@ -1,0 +1,47 @@
+{#- Moldura das páginas do candidato da COF (sem login): marca no topo, aviso de privacidade no rodapé. -#}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Sua COF{% endblock %} · Best Franquias</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='brand/favicon.png') }}">
+  <link rel="preload" href="{{ url_for('static', filename='brand/ZalandoSans-Variable.ttf') }}" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='cof-publico.css') }}">
+  <script>
+    // Segue o modo claro/escuro do aparelho (não há botão de tema nas páginas do candidato).
+    (function () {
+      var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+      var saved = null;
+      try { saved = localStorage.getItem("theme"); } catch (e) {}
+      document.documentElement.dataset.theme = saved || (media && media.matches ? "dark" : "light");
+      document.documentElement.classList.add("js");
+    })();
+  </script>
+</head>
+<body class="cp-body">
+  {% if previa %}
+  <div class="cp-previa" role="status">{{ icon('eye', 16) }}<span><b>Prévia para o time.</b> As páginas do candidato ainda estão desligadas no BestPipe (o envio-cof continua em uso): nada do que é feito aqui fica gravado.</span></div>
+  {% endif %}
+  <header class="cp-top {% block top_class %}{% endblock %}">
+    <div class="cp-wrap">
+      <img src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias" width="72" height="51">
+      {% block hero %}{% endblock %}
+    </div>
+  </header>
+  <main class="cp-main {% block main_class %}{% endblock %}">
+    <div class="cp-wrap">
+      {% include "_flash.html" %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+  <footer class="cp-foot">
+    <p class="cp-wrap">{% block privacy %}<b>Privacidade (LGPD):</b> seus dados (nome, e-mail, telefone e o registro de acesso a este link, com data, hora, IP e navegador) são usados apenas no processo de franquia da Best Franquias, para comprovar a entrega da Circular de Oferta de Franquia conforme a Lei 13.966/2019.{% endblock %}</p>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

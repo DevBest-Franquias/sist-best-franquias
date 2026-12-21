@@ -26,6 +26,8 @@
 
 <div class="v2-cof-actions">
   <a class="btn btn-sm" href="{{ url_for('v2.cof_pdf', envio_id=e.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }}PDF da COF enviada</a>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('cof_publico.cof', token=e.token) }}" target="_blank" rel="noopener" title="A página que o candidato abre pelo link da COF">{{ icon('external-link', 14) }}Página do candidato</a>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('cof_publico.qualificacao', token=e.token_qualificacao) }}" target="_blank" rel="noopener" title="O formulário de qualificação que o candidato preenche">{{ icon('external-link', 14) }}Formulário do candidato</a>
 </div>
 
 <section class="card">

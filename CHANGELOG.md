@@ -9,6 +9,23 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.25] — 21/12/2026 · Páginas do candidato da COF
+
+Fase 3 do envio de COF. As páginas ficam **desligadas** até a virada: o envio-cof continua no ar e é ele que grava
+as confirmações e as respostas. Enquanto isso, quem tem a seção COF vê uma prévia, que não grava nada; para os outros
+o link não existe.
+
+- **COF do candidato** (`/cof/{token}`, o mesmo endereço do envio-cof): o candidato confirma que recebeu a COF e só
+  então o PDF abre (na página ou para baixar). Ficam registrados a data, a hora, o IP e o navegador da abertura, da
+  confirmação e de cada vez que o PDF é aberto.
+- **Formulário de qualificação** (`/qualificacao/{token}`): uma etapa por vez, perguntas que dependem de outra
+  resposta, máscaras de CPF, telefone e CEP, e as respostas guardadas no aparelho até o envio. Cada link aceita um
+  envio só, e as respostas ficam no mesmo formato das que vieram do envio-cof.
+- Na tela da COF, os botões **Página do candidato** e **Formulário do candidato** abrem a prévia.
+- Depois da virada, Trazer os dados deixa de rodar, para a cópia não sobrescrever o que foi gravado aqui.
+- O link de cadastro (o candidato preenche os próprios dados e recebe a COF) entra na fase 4, junto com a criação da
+  COF.
+
 ## [2.0.0-alfa.24] — 21/12/2026 · COF no BestPipe (consulta)
 
 Fase 2 do envio de COF. A COF continua sendo criada e enviada no envio-cof até a virada; aqui o time consulta os

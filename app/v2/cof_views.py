@@ -35,6 +35,11 @@ def data_cof_copy():
     """Traz (de novo) os dados do envio-cof. Só o admin master: lê o banco antigo e grava nas tabelas v2_cof_."""
     if not current_user.is_master:
         abort(403)
+    from . import cof_publico
+
+    if cof_publico.ligado():  # depois da virada o BestPipe é que grava: a cópia de lá sobrescreveria o que veio
+        flash("As páginas do candidato já estão ligadas no BestPipe: a cópia do envio-cof não roda mais.", "error")
+        return redirect(url_for("v2.data_integrations") + "#cof")
     try:
         report = cof_copia.copy(user_id=current_user.id)
     except cof_copia.CopyError as exc:

@@ -1,0 +1,46 @@
+{% extends "v2/cof_publico_base.html" %}
+{% block title %}Sua COF{% endblock %}
+{% block content %}
+{% if not envio.confirmado_em %}
+<section class="cp-card cp-center cp-narrow" aria-labelledby="cp-title">
+  <span class="cp-icon">{{ icon('file-text', 28) }}</span>
+  <h1 id="cp-title" class="cp-h2">Olá, {{ nome }}!</h1>
+  <p class="cp-lead">Esta é a Circular de Oferta de Franquia (COF) da Best Franquias, enviada para <b>{{ envio.nome_completo }}</b>. Para abrir o documento, confirme que você recebeu a COF.</p>
+  <p class="cp-note">Ao confirmar, registramos a data, a hora, o IP e o navegador como comprovante de entrega, conforme a Lei 13.966/2019.</p>
+  <form method="post" action="{{ url_for('cof_publico.cof_confirmar', token=token) }}" data-cp-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary btn-l btn-block" type="submit">{{ icon('check-circle', 18) }}Confirmo que recebi a COF</button>
+  </form>
+</section>
+{% else %}
+<section class="cp-doc">
+  <div class="cp-doc-head">
+    <div>
+      <h1 class="cp-h1">Sua Circular de Oferta de Franquia</h1>
+      <p class="cp-ok">{{ icon('check-circle', 16) }}Recebimento confirmado em {{ confirmado }}</p>
+    </div>
+    <div class="cp-actions">
+      <a class="btn" href="{{ url_for('cof_publico.cof_pdf', token=token) }}" target="_blank" rel="noopener">{{ icon('external-link', 16) }}Abrir em tela cheia</a>
+      <a class="btn btn-primary" href="{{ url_for('cof_publico.cof_pdf', token=token, download=1) }}">{{ icon('download', 16) }}Baixar PDF</a>
+    </div>
+  </div>
+  <div class="cp-card cp-frame"><iframe src="{{ url_for('cof_publico.cof_pdf', token=token) }}" title="COF da Best Franquias"></iframe></div>
+  <div class="cp-card cp-center cp-mobile-only">
+    <span class="cp-icon">{{ icon('file-text', 28) }}</span>
+    <p class="muted">No celular, toque em um dos botões acima para ler o documento.</p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  // A abertura é registrada pelo navegador, para não contar a pré-visualização automática de links dos filtros de e-mail.
+  (function () {
+    var token = document.querySelector('meta[name="csrf-token"]').content;
+    try { fetch({{ url_for('cof_publico.cof_aberto', token=token)|tojson }}, {method: "POST", keepalive: true, headers: {"X-CSRFToken": token}}); } catch (e) {}
+    document.querySelectorAll("[data-cp-once]").forEach(function (form) {
+      form.addEventListener("submit", function () { var b = form.querySelector("button"); setTimeout(function () { b.disabled = true; }, 0); });
+    });
+  })();
+</script>
+{% endblock %}

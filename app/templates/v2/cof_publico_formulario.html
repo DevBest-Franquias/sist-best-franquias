@@ -1,0 +1,138 @@
+{% extends "v2/cof_publico_base.html" %}
+{% block title %}Formulário de qualificação{% endblock %}
+{% block top_class %}cp-top-hero{% endblock %}
+{% block main_class %}cp-main-hero{% endblock %}
+{% macro negrito(texto) %}{% for t, b in F.negrito(texto) %}{% if b %}<b>{{ t }}</b>{% else %}{{ t }}{% endif %}{% endfor %}{% endmacro %}
+{% block hero %}
+  <p class="cp-overline">Processo de franquia</p>
+  <h1 class="cp-hero-title">{{ titulo }}</h1>
+  <p class="cp-hero-text">{% if concluido %}Obrigado, {{ nome }}! Já recebemos as suas respostas.{% else %}Olá, {{ nome }}! Queremos conhecer melhor o seu perfil para seguir com o seu processo de franquia.{% endif %}</p>
+{% endblock %}
+
+{% block content %}
+{% if concluido %}
+<section class="cp-card cp-center">
+  <span class="cp-icon cp-icon-ok">{{ icon('check-circle', 30) }}</span>
+  <h2 class="cp-h2">Formulário enviado</h2>
+  {% if mensagem %}<p class="cp-lead cp-pre">{{ mensagem }}</p>{% endif %}
+  <p class="muted small">Recebido em {{ recebido }}.</p>
+</section>
+{% else %}
+{% set secoes = e.secoes or [] %}
+<form class="cp-form" method="post" novalidate data-cp-form data-draft="cof-qualificacao-{{ token[:16] }}" data-start="{{ inicio }}" data-total="{{ secoes|length }}" data-posted="{{ 1 if request.method == 'POST' else 0 }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="formulario_id" value="{{ formulario.id }}">
+
+  <div class="cp-progress cp-card" data-cp-progress hidden>
+    <div class="cp-progress-head"><b data-cp-progress-title></b><span class="muted" data-cp-progress-count></span></div>
+    <div class="cp-progress-bars" aria-hidden="true">{% for s in secoes %}<span></span>{% endfor %}</div>
+  </div>
+
+  <section class="cp-card cp-step" data-step="0">
+    <span class="cp-icon">{{ icon('clipboard-check', 24) }}</span>
+    <h2 class="cp-h2">Antes de começar</h2>
+    {% if e.descricao %}<p class="cp-lead cp-pre">{{ negrito(e.descricao) }}</p>{% endif %}
+    <ol class="cp-sections">{% for s in secoes %}<li><span>{{ loop.index }}</span>{{ s.titulo or 'Etapa ' ~ loop.index }}</li>{% endfor %}</ol>
+    <p class="cp-note">{{ icon('lock', 14) }}<span>Os campos com <span class="cp-req">*</span> são obrigatórios. Suas respostas ficam guardadas neste aparelho até o envio, então você pode parar e continuar depois.</span></p>
+    <button class="btn btn-primary btn-l cp-js-only" type="button" data-go="1">Começar{{ icon('arrow-right', 18) }}</button>
+  </section>
+
+  {% for s in secoes %}
+  {% set etapa = loop.index %}
+  <section class="cp-card cp-step" data-step="{{ etapa }}" data-title="{{ s.titulo or 'Etapa ' ~ etapa }}">
+    <p class="cp-overline cp-overline-brand">Etapa {{ etapa }} de {{ secoes|length }}</p>
+    <h2 class="cp-h2">{{ s.titulo or 'Etapa ' ~ etapa }}</h2>
+    {% if s.descricao %}<p class="muted cp-pre">{{ negrito(s.descricao) }}</p>{% endif %}
+    <div class="cp-questions">
+    {% for p in s.perguntas or [] %}
+      {% set name = F.campo(p.id) %}
+      {% set v = valores.get(p.id) %}
+      {% set erro = erros.get(p.id) %}
+      {% set cond = p.condicao or {} %}
+      <div class="cp-q{{ ' cp-q-error' if erro }}" data-pergunta="{{ p.id }}"{% if cond.perguntaId %} data-cond="{{ F.campo(cond.perguntaId) }}" data-cond-opcao="{{ cond.opcao }}"{% endif %}{% if p.obrigatoria %} data-required="{{ p.tipo }}"{% endif %}>
+        {% set rotulo %}{{ p.titulo }}{% if p.obrigatoria %}<span class="cp-req" aria-hidden="true"> *</span>{% else %}<span class="cp-opt"> (opcional)</span>{% endif %}{% endset %}
+        {% if p.tipo in ('escolha_unica', 'caixas_selecao') %}
+        <fieldset>
+          <legend class="cp-label">{{ rotulo }}</legend>
+          {% if p.descricao %}<p class="cp-help">{{ negrito(p.descricao) }}</p>{% endif %}
+          <div class="cp-options">
+          {% for o in p.opcoes or [] %}
+            {% set on = (o in (v or [])) if p.tipo == 'caixas_selecao' else (v == o) %}
+            <label class="cp-option"><input type="{{ 'checkbox' if p.tipo == 'caixas_selecao' else 'radio' }}" name="{{ name }}" value="{{ o }}"{{ ' checked' if on }}><span>{{ o }}</span></label>
+          {% endfor %}
+          </div>
+        </fieldset>
+        {% elif p.tipo == 'endereco' %}
+        {% set end = v if v is mapping else {} %}
+        <fieldset>
+          <legend class="cp-label">{{ rotulo }}</legend>
+          {% if p.descricao %}<p class="cp-help">{{ negrito(p.descricao) }}</p>{% endif %}
+          <div class="cp-address">
+          {% for x in F.PARTES_ENDERECO %}
+            {% set xv = end.get(x.chave, '') %}
+            {% if x.chave == 'cep' and xv|length > 5 %}{% set xv = xv[:5] ~ '-' ~ xv[5:] %}{% endif %}
+            <label class="cp-addr-{{ x.chave }}">{{ x.rotulo }}{% if not x.obrigatoria %}<span class="cp-opt"> (opcional)</span>{% endif %}
+            {% if x.chave == 'uf' %}
+              <select name="{{ F.campo(p.id, 'uf') }}" autocomplete="{{ x.auto }}"><option value="">UF</option>{% for uf in F.UFS %}<option{{ ' selected' if xv == uf }}>{{ uf }}</option>{% endfor %}</select>
+            {% else %}
+              <input name="{{ F.campo(p.id, x.chave) }}" value="{{ xv }}" maxlength="200" autocomplete="{{ x.auto }}" placeholder="{{ x.dica or ' ' }}"{% if x.chave == 'cep' %} inputmode="numeric" data-mask="cep"{% endif %}{% if x.obrigatoria %} data-part-required{% endif %}>
+            {% endif %}</label>
+          {% endfor %}
+          </div>
+        </fieldset>
+        {% else %}
+        {% set val = v if v is string else '' %}
+        {% if p.tipo == 'cpf' and val|length == 11 %}{% set val = val[:3] ~ '.' ~ val[3:6] ~ '.' ~ val[6:9] ~ '-' ~ val[9:] %}{% endif %}
+        <label class="cp-label" for="{{ name }}">{{ rotulo }}</label>
+        {% if p.descricao %}<p class="cp-help">{{ negrito(p.descricao) }}</p>{% endif %}
+        {% if p.tipo == 'texto_longo' %}
+          <textarea id="{{ name }}" name="{{ name }}" rows="4" maxlength="{{ F.LIMITE_LONGO }}" placeholder="Insira sua resposta">{{ val }}</textarea>
+        {% elif p.tipo == 'lista_suspensa' %}
+          <select id="{{ name }}" name="{{ name }}"><option value="">Selecione</option>{% for o in p.opcoes or [] %}<option{{ ' selected' if val == o }}>{{ o }}</option>{% endfor %}</select>
+        {% elif p.tipo == 'data' %}
+          <input id="{{ name }}" name="{{ name }}" type="date" value="{{ val }}" min="1900-01-01" max="2100-12-31" class="cp-short">
+        {% elif p.tipo == 'numero' %}
+          <input id="{{ name }}" name="{{ name }}" value="{{ val }}" inputmode="decimal" placeholder="0" class="cp-short" data-mask="numero">
+        {% elif p.tipo == 'cpf' %}
+          <input id="{{ name }}" name="{{ name }}" value="{{ val }}" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" class="cp-short" data-mask="cpf">
+        {% elif p.tipo == 'telefone' %}
+          <input id="{{ name }}" name="{{ name }}" value="{{ val }}" type="tel" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" class="cp-short" data-mask="telefone">
+        {% elif p.tipo == 'email' %}
+          <input id="{{ name }}" name="{{ name }}" value="{{ val }}" type="email" inputmode="email" autocomplete="email" placeholder="nome@exemplo.com">
+        {% else %}
+          <input id="{{ name }}" name="{{ name }}" value="{{ val }}" maxlength="{{ F.LIMITE_CURTO }}" placeholder="Insira sua resposta">
+        {% endif %}
+        {% endif %}
+        <p class="cp-error" data-cp-error>{{ erro or '' }}</p>
+      </div>
+    {% endfor %}
+    </div>
+
+    {% if loop.last %}
+    <label class="cp-consent"><input type="checkbox" name="aceite" value="1"{{ ' checked' if aceite }}><span>Declaro que as informações são verdadeiras e concordo com o uso delas pela Best Franquias apenas para analisar o meu perfil no processo de franquia, conforme a LGPD.</span></label>
+    {% endif %}
+    {% if erro_geral and (inicio == etapa or (not inicio and loop.last)) %}<p class="cp-alert" role="alert">{{ erro_geral }}</p>{% endif %}
+    <p class="cp-alert" role="alert" data-cp-alert hidden></p>
+
+    <div class="cp-nav">
+      <button class="btn btn-ghost cp-js-only" type="button" data-go="{{ etapa - 1 }}">{{ icon('arrow-left', 16) }}Voltar</button>
+      {% if loop.last %}
+      <button class="btn btn-primary btn-l" type="submit" data-cp-submit>{{ icon('send', 16) }}Enviar formulário</button>
+      {% else %}
+      <button class="btn btn-primary btn-l cp-js-only" type="button" data-go="{{ etapa + 1 }}" data-check>Continuar{{ icon('arrow-right', 16) }}</button>
+      {% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</form>
+{% endif %}
+{% endblock %}
+{% block privacy %}<b>Privacidade (LGPD):</b> as informações deste formulário são confidenciais e usadas pela Best Franquias apenas para analisar o seu perfil no processo de franquia. Ao enviar, registramos a data, a hora, o IP e o navegador.{% endblock %}
+{% block scripts %}
+{% if concluido %}
+<script>try { localStorage.removeItem({{ ('cof-qualificacao-' ~ token[:16])|tojson }}); } catch (e) {}</script>
+{% else %}
+<script>window.COF_ABERTO = {{ url_for('cof_publico.qualificacao_aberta', token=token)|tojson }};</script>
+<script src="{{ url_for('static', filename='cof-publico.js') }}"></script>
+{% endif %}
+{% endblock %}

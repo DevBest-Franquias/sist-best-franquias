@@ -82,11 +82,14 @@ def _target(object_key: str | None) -> tuple[str, str, str]:
     return base, host, path
 
 
-def url(object_key: str, seconds: int = 300, method: str = "GET", filename: str | None = None) -> str:
-    """Link assinado para baixar (ou, com method="PUT", subir) um arquivo; vence em `seconds`."""
+def url(object_key: str, seconds: int = 300, method: str = "GET", filename: str | None = None,
+        disposition: str = "inline") -> str:
+    """Link assinado para baixar (ou, com method="PUT", subir) um arquivo; vence em `seconds`. Com `filename`, o
+    navegador abre o PDF na página (inline) ou baixa (disposition="attachment") com esse nome."""
     base, host, path = _target(object_key)
     s = settings()
-    extra = {"response-content-disposition": f'inline; filename="{filename}"'} if filename and method == "GET" else None
+    extra = ({"response-content-disposition": f'{disposition}; filename="{filename}"'}
+             if filename and method == "GET" else None)
     query = presign(method, host, path, s["key"], s["secret"], datetime.now(timezone.utc), seconds, extra=extra)
     return f"{base}{_uri(path)}?{query}"
 
