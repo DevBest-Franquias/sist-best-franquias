@@ -455,7 +455,7 @@ def _summary(rs, role, people_list, goals, month, shown_days) -> list[dict]:
 
 
 def _metas_operacao(rs, cfg, months, month, today):
-    """Metas e KPI’s de toda a operação (2.0.0-alfa.30): as metas do mês de SDRs e de closers somadas para a
+    """Metas e KPI’s de toda a operação (2.0.0-alfa.32): as metas do mês de SDRs e de closers somadas para a
     equipe e o resumo por pessoa de cada função; o detalhe por dia fica na tela de cada função."""
     shown_days = [d for d in rs.month_days(month) if d <= today]
     parts = []

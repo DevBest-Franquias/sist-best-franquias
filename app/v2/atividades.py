@@ -1049,7 +1049,7 @@ def next_step(activity: V2Activity | None, now: datetime | None = None) -> NextS
                     icon=TYPE_ICONS.get(activity.type, "calendar"))
 
 
-# Atividades por função (2.0.0-alfa.30): a tela abre dentro de SDR, de Closer ou do Onboarding no menu, e cada uma mostra
+# Atividades por função (2.0.0-alfa.32): a tela abre dentro de SDR, de Closer ou do Onboarding no menu, e cada uma mostra
 # as atividades que a pessoa faz naquele papel no lead (SDR, closer ou implantador dele)
 ROLES = {"sdr": "sdr_id", "closer": "closer_id", "onboarding": "impl_id"}
 

@@ -195,7 +195,7 @@ def test_badges_given_in_users(app, client):
         assert comum.is_master and comum.is_admin and comum.v2_badges == ["Admin master"]
     page = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
     assert page.count("Admin master</span>") >= 2
-    # 2.0.0-alfa.30: colunas com título; o que era cargo se chama função
+    # 2.0.0-alfa.32: colunas com título; o que era cargo se chama função
     head = page.split('class="v2-users-row v2-users-head"')[1].split("</div>")[0]
     assert head.index(">Pessoa<") < head.index(">Função<") < head.index(">Permissão<")
     assert "cargo" not in page.split('<div class="page-head">')[1].split("</dialog>")[0].replace('name="cargo"', "")
@@ -766,7 +766,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert ">SDR<" in sdr and ">Pipeline SDR<" in sdr and 'href="/v2/crm/metas?funcao=sdr"' in sdr
     assert ">Closer<" in closer and ">Pipeline Closer<" in closer and 'href="/v2/crm/metas?funcao=closer"' in closer
     assert sdr.count('class="v2-item') == 3 and closer.count('class="v2-item') == 3
-    # 2.0.0-alfa.30: Atividades dentro de cada grupo (as do SDR e as do closer), e não mais solta no menu
+    # 2.0.0-alfa.32: Atividades dentro de cada grupo (as do SDR e as do closer), e não mais solta no menu
     assert 'href="/v2/crm/atividades?funcao=sdr"' in sdr and 'href="/v2/crm/atividades?funcao=closer"' in closer
     outside = nav.split('data-group="closer"')[1].split("</details>", 1)[1]
     assert ">Atividades<" not in outside and nav.count(">Atividades<") == 2
@@ -899,7 +899,7 @@ def test_account_menu_and_profile_photo(app, client, user_client):
         photo = db.session.get(V2UserPhoto, admin.id)
         assert photo.mime == "image/jpeg" and photo.size == len(jpeg)
         admin_id = admin.id
-    # 2.0.0-alfa.30: a foto também aparece nas listas de pessoas (Usuários da 2.0 e do sistema atual); sem foto, a inicial
+    # 2.0.0-alfa.32: a foto também aparece nas listas de pessoas (Usuários da 2.0 e do sistema atual); sem foto, a inicial
     users = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
     mine = users.split(f'id="u{admin_id}"')[1].split("</li>")[0]
     assert f'v2-avatar has-photo" aria-hidden="true"><img src="/v2/fotos/{admin_id}?v=' in mine
@@ -932,7 +932,7 @@ def test_account_menu_and_profile_photo(app, client, user_client):
 
 
 def test_area_in_side_menu_and_settings_icon_on_top(app, client, user_client):
-    """2.0.0-alfa.30: a lista de áreas vira o cabeçalho do menu lateral (o nome da área não se repete no topo) e
+    """2.0.0-alfa.32: a lista de áreas vira o cabeçalho do menu lateral (o nome da área não se repete no topo) e
     Configurações sai do rodapé do menu: fica só o ícone no topo, com as telas numa lista."""
     page = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
     side = page.split('class="v2-side"')[1].split("</aside>")[0]

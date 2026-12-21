@@ -54,7 +54,7 @@
       <button type="button" class="icon-btn v2-menu-close" data-menu-close aria-label="Fechar o menu">{{ icon('x', 16) }}</button>
     </div>
     {% if nav.area %}
-    {#- Áreas da empresa, uma por vez (no topo do menu lateral desde a 2.0.0-alfa.30, no lugar do nome da área): escolher
+    {#- Áreas da empresa, uma por vez (no topo do menu lateral desde a 2.0.0-alfa.32, no lugar do nome da área): escolher
         uma abre a primeira tela dela e o menu passa a mostrar as telas dela. A lista abre dentro do menu, empurrando as telas -#}
     <details class="v2-area v2-area-side" data-area-menu>
       <summary class="v2-area-btn" title="Trocar de área" aria-label="Área: {{ nav.area.label }}. Trocar de área">
@@ -158,7 +158,7 @@
           </a>
           {% endif %}
           {% if nav.config %}
-          {#- Configurações (2.0.0-alfa.30): só o ícone no topo, com as telas numa lista; saiu do rodapé do menu lateral -#}
+          {#- Configurações (2.0.0-alfa.32): só o ícone no topo, com as telas numa lista; saiu do rodapé do menu lateral -#}
           <details class="v2-me v2-cfg" data-top-menu>
             <summary class="icon-btn {{ 'is-active' if nav.config_open }}" title="Configurações" aria-label="Configurações">{{ icon('settings', 16) }}</summary>
             <div class="v2-me-menu" aria-label="Configurações">

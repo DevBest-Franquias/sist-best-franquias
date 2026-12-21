@@ -187,7 +187,7 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-area-opt.is-current .v2-area-icon { background: var(--tint-2); color: var(--text-brand); }
 .v2-area-name { flex: 1; }
 .v2-area-check { display: grid; color: var(--text-brand); }
-/* no menu lateral (2.0.0-alfa.30): botão da largura do menu e a lista aberta dentro dele, empurrando as telas */
+/* no menu lateral (2.0.0-alfa.32): botão da largura do menu e a lista aberta dentro dele, empurrando as telas */
 .v2-area-side .v2-area-btn { display: flex; width: 100%; height: 52px; padding: 0 12px 0 8px; border-radius: 14px; }
 .v2-area-side .v2-area-text { flex: 1; min-width: 0; }
 .v2-area-side .v2-area-text b { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -238,7 +238,7 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-me-opt.is-danger:hover, .v2-me-opt.is-danger:focus-visible { color: var(--danger); }
 .v2-me-opt.is-danger:hover .icon, .v2-me-opt.is-danger:focus-visible .icon { color: currentColor; }
 .v2-me-menu form { margin: 0; }
-/* Configurações no topo (2.0.0-alfa.30): ícone com as telas numa lista, como o menu da conta */
+/* Configurações no topo (2.0.0-alfa.32): ícone com as telas numa lista, como o menu da conta */
 .v2-cfg > summary.is-active, .v2-cfg[open] > summary { color: var(--text-brand); border-color: var(--text-brand); }
 .v2-cfg .v2-me-menu { width: 240px; }
 .v2-cfg-title { margin: 0; padding: 8px 10px 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;

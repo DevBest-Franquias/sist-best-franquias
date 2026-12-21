@@ -333,7 +333,7 @@ def test_master_dates_steps_and_badges(app, client):
 
 
 def test_pipelines_without_explanations(app, client):
-    """2.0.0-alfa.30: os quadros dos funis (SDR, closer e onboarding) ficam só com o título, os filtros e as
+    """2.0.0-alfa.32: os quadros dos funis (SDR, closer e onboarding) ficam só com o título, os filtros e as
     colunas: saem o selo CRM próprio, a explicação, a nota de ordenação e o rodapé da versão."""
     for url in ("/v2/crm/funil-prospeccao", "/v2/crm/funil-vendas", "/v2/onboarding/funil"):
         page = client.get(url).get_data(as_text=True)

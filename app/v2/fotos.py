@@ -89,7 +89,7 @@ def url(user) -> str | None:
 
 
 def avatar(user, cls: str = "v2-avatar") -> Markup:
-    """Bolinha da pessoa (2.0.0-alfa.30): a foto, quando ela subiu uma; sem foto, a inicial do nome. Serve as telas da
+    """Bolinha da pessoa (2.0.0-alfa.32): a foto, quando ela subiu uma; sem foto, a inicial do nome. Serve as telas da
     nova versão (v2-avatar) e as do sistema atual (avatar)."""
     photo = url(user) if user is not None else None
     if photo:

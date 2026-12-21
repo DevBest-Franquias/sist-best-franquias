@@ -9,6 +9,24 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.32] — 21/12/2026 · Menu do Comercial, Metas e KPI’s, configurações no topo e fotos
+
+- **Atividades dentro de SDR e de Closer**: sai do menu solto do Comercial; cada uma mostra as atividades que a pessoa
+  faz naquele papel no lead (as reuniões de hoje e os leads sem próximo passo seguem o mesmo papel). O implantador
+  passa a achar as dele no Onboarding.
+- **Metas e KPI’s** (antes Metas e resultados), dentro de SDR e de Closer e, para quem vê o time, também um item da
+  operação inteira no Comercial: as metas do mês de SDRs e de closers somadas e o resumo por pessoa.
+- **Simulador de produtividade** (antes simulador de funil) sai do menu e vira a segunda aba de Metas e KPI’s da
+  operação.
+- **Funis sem textos de explicação**: Pipeline SDR, Pipeline Closer e o funil de onboarding ficam só com o título, os
+  filtros e as colunas.
+- **Usuários**: colunas com título (Pessoa, Função, Permissão); o que se chamava cargo agora é função.
+- **Área no topo do menu lateral**, no lugar do nome dela (o Comercial não aparece mais duas vezes); a lista abre
+  dentro do menu.
+- **Configurações no canto superior direito**: só o ícone de engrenagem, com as telas numa lista.
+- **Foto da pessoa** em toda bolinha com inicial (listas de Usuários da nova versão e do sistema atual); sem foto,
+  continua a inicial.
+
 ## [2.0.0-alfa.31] — 21/12/2026 · Editor do formulário de qualificação pelo BestPipe
 
 Fase 4 do envio de COF, última parte. Como no resto da COF, publicar fica **desligado até a virada**.

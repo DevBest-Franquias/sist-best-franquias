@@ -381,7 +381,7 @@ def test_old_load_leads_are_removed(app):
 
 
 def test_activities_inside_sdr_closer_and_onboarding(app, client):
-    """2.0.0-alfa.30: Atividades sai do menu solto do Comercial e entra em SDR e em Closer (e no Onboarding, para o
+    """2.0.0-alfa.32: Atividades sai do menu solto do Comercial e entra em SDR e em Closer (e no Onboarding, para o
     implantador): cada uma mostra as atividades que a pessoa faz naquele papel no lead."""
     sdr_id = add_user(app, "sdr", pd_role="sdr")
     closer_id = add_user(app, "closer", pd_role="closer")
@@ -431,7 +431,7 @@ def test_activities_inside_sdr_closer_and_onboarding(app, client):
 
 
 def test_goals_of_the_whole_operation_with_productivity_simulator(app, client):
-    """2.0.0-alfa.30: Metas e KPI’s de toda a operação no menu do Comercial (fora de SDR e Closer), com o
+    """2.0.0-alfa.32: Metas e KPI’s de toda a operação no menu do Comercial (fora de SDR e Closer), com o
     simulador de produtividade (antes simulador de funil, solto no menu) numa aba dela."""
     add_user(app, "sdr", pd_role="sdr")
     add_user(app, "closer", pd_role="closer")
