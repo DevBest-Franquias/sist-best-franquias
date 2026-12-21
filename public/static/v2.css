@@ -593,33 +593,6 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
   .v2-progress-big strong { font-size: 48px; }
 }
 
-/* ---------- configurações do menu */
-.v2-menu-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.v2-menu-sec-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: var(--space-3); }
-.v2-menu-sec-head strong { font-family: var(--font-display); font-size: 18px; color: var(--text-strong); }
-.v2-menu-del { margin: 0 0 0 auto; font-size: var(--fs-body-s); color: var(--text-muted); }
-.v2-menu-sec-fields { display: grid; grid-template-columns: 90px minmax(180px, 2fr) minmax(140px, 1fr) minmax(140px, 1fr); gap: var(--space-3); }
-.v2-menu-sec-fields label { margin: 0; }
-.v2-menu-pages { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.v2-menu-page { display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(170px, 240px) 90px; gap: var(--space-3); align-items: center;
-  padding: 8px 10px; border-radius: 12px; background: var(--surface-page); }
-.v2-menu-page-icon { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--tint-1); color: var(--text-brand); }
-.v2-menu-page-text { display: flex; flex-direction: column; min-width: 0; }
-.v2-menu-page-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.v2-menu-mini { margin: 0; font-size: var(--fs-caption); color: var(--text-muted); }
-.v2-menu-mini select, .v2-menu-mini input { margin-top: 2px; }
-.v2-menu-new { padding: var(--space-3) 0; border-top: 1px dashed var(--border-subtle); }
-.v2-menu-new > b { display: block; margin-bottom: var(--space-2); font-size: var(--fs-body-s); }
-.v2-menu-sec.is-hidden { opacity: .9; }
-.v2-menu-actions { position: sticky; bottom: 12px; z-index: 5; }
-.v2-menu-reset { margin-top: var(--space-4); }
-@media (max-width: 760px) {
-  .v2-menu-sec-fields { grid-template-columns: 90px minmax(0, 1fr); }
-  .v2-menu-page { grid-template-columns: 30px minmax(0, 1fr) 80px; }
-  .v2-menu-page .v2-menu-mini:not(.v2-menu-num) { grid-column: 1 / -1; }
-  .v2-menu-del { margin-left: 0; }
-}
-
 /* ---------- CRM próprio: painel, leads, ficha do lead, funis e reuniões */
 .v2-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-5); margin-bottom: var(--space-5); }
 .v2-grid-2 > .card { margin: 0; min-width: 0; }

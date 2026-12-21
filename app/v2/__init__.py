@@ -157,40 +157,7 @@ def backlog_remove():
     return redirect(url_for("v2.overview") + "#backlog")
 
 
-# ------------------------------------------------------------------ menu (Configurações → Menu)
-
-@bp.route("/configuracoes/menu")
-def menu_config():
-    sections, hidden = menu.load()
-    where = {key: s["id"] for s in sections for key in s["pages"]}
-    position = {key: i + 1 for s in sections for i, key in enumerate(s["pages"])}
-    return render_template("v2/menu_config.html", sections=sections, hidden=hidden, pages=menu.PAGES,
-                           groups=menu.GROUPS, where=where, position=position, icons=menu.SECTION_ICONS,
-                           statuses=menu.STATUSES,
-                           can_edit=bool(current_user.is_master), custom=menu.is_custom(),
-                           access_labels=secoes.LABELS)
-
-
-@bp.route("/configuracoes/menu", methods=["POST"])
-def menu_save():
-    if not current_user.is_master:
-        abort(403)
-    sections, hidden = menu.from_form(request.form)
-    if not sections:
-        flash("O menu precisa de pelo menos uma seção com nome.", "error")
-        return redirect(url_for("v2.menu_config"))
-    menu.save(sections, hidden, current_user.id)
-    flash("Menu salvo. Ele já vale para todo mundo (cada pessoa vê só as telas do seu perfil de acesso).", "success")
-    return redirect(url_for("v2.menu_config"))
-
-
-@bp.route("/configuracoes/menu/padrao", methods=["POST"])
-def menu_reset():
-    if not current_user.is_master:
-        abort(403)
-    flash("Menu de volta ao padrão." if menu.reset() else "O menu já estava no padrão.", "success")
-    return redirect(url_for("v2.menu_config"))
-
+# ------------------------------------------------------------------ Minha conta
 
 @bp.route("/conta", methods=["GET", "POST"])
 def account():

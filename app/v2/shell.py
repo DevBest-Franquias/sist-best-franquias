@@ -152,7 +152,7 @@ def _keep_in_shell(response):
 
 
 CONFIG_ICONS = {"usuarios": "users", "acessos": "shield", "integracao": "plug", "alertas": "bell", "dados": "database",
-                "versoes": "tag", "andamento": "sparkles", "menu": "sliders"}
+                "versoes": "tag", "andamento": "sparkles"}
 
 
 # Última área aberta (sessão do navegador): o menu lateral continua nela nas telas que não são de área nenhuma
