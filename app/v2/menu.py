@@ -44,7 +44,7 @@ def _block(block: str, tab: str = "painel") -> dict:
 _PAGES = [
     # CRM próprio: onde o time atua (atividades, leads, bases de leads da 2.0, os funis, reuniões, metas, cadências e
     # mensagens de WhatsApp, como no protótipo do BestPipe)
-    # Atividades dentro de SDR, de Closer e do Onboarding (2.0.0-alfa.32): cada uma com as atividades daquele papel
+    # Atividades dentro de SDR, de Closer e do Onboarding (2.0.0-alfa.33): cada uma com as atividades daquele papel
     Page("crm.atividades", "Atividades", "list-checks", "v2.crm_atividades", {"funcao": "sdr"}, "atividades", "crm",
          "O que o SDR faz hoje: atrasadas, para hoje, reuniões e leads sem próximo passo (lista e calendário)",
          group="sdr"),
@@ -68,7 +68,7 @@ _PAGES = [
          "Indicadores do dia e do mês de cada SDR, com as metas do SDR", group="sdr"),
     Page("crm.metas_closer", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "closer"}, "crm_metas",
          "crm", "Indicadores do dia e do mês de cada closer, com as metas do closer", group="closer"),
-    # Metas e KPI’s de toda a operação (SDRs e closers juntos), com o simulador de produtividade (2.0.0-alfa.32)
+    # Metas e KPI’s de toda a operação (SDRs e closers juntos), com o simulador de produtividade (2.0.0-alfa.33)
     Page("crm.metas_operacao", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "operacao"},
          ("crm_metas", "gestao"), "crm", "Metas e KPI’s de toda a operação e o simulador de produtividade",
          team=True),
@@ -103,7 +103,7 @@ _PAGES = [
          "comissoes", "ongoing", "Sistema próprio, em integração"),
     Page("gestao.painel", "Painel", "gauge", "v2.block_tab", _block("gestao"), "gestao", "gestao",
          "Planejado × real"),
-    # dentro de Metas e KPI’s da operação (aba), fora do menu desde a 2.0.0-alfa.32
+    # dentro de Metas e KPI’s da operação (aba), fora do menu desde a 2.0.0-alfa.33
     Page("gestao.simulador", "Simulador de produtividade", "calculator", "v2.block_tab", _block("gestao", "simulador"),
          "gestao", "", "Gestão de rendimento"),
     Page("gestao.metas", "Metas do time", "target", "v2.block_tab", _block("gestao", "metas"), "gestao", "gestao",

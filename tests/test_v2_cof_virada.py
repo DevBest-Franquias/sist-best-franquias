@@ -1,0 +1,92 @@
+"""Virada do envio de COF (fase 5): lista do que conferir, cópia final do envio-cof antes de ligar e o desfazer."""
+
+import json
+
+from app.models import AppSetting, db
+from app.v2 import cof_arquivos, cof_copia, cof_publico
+from app.v2.cof_models import V2CofFormulario, V2CofModelo
+
+from .conftest import login
+from .test_v2 import add_user, make_master
+
+URL = "/v2/configuracoes/dados/cof/virada"
+OK = {"ok": True, "problems": [], "tables": [], "people": [], "when": "2026-12-21T18:00:00"}
+
+
+def _pronto(app, monkeypatch, copia=OK, com_modelos=True):
+    monkeypatch.setenv(cof_copia.ENV, "postgresql://envio-cof")
+    monkeypatch.setattr(cof_arquivos, "configured", lambda: True)
+    chamadas = []
+
+    def copiar(url=None, user_id=None):
+        chamadas.append(user_id)
+        if com_modelos:  # os modelos e o formulário chegam com a cópia
+            with app.app_context():
+                for i, tipo in enumerate(("home_office", "sala_comercial")):
+                    db.session.add(V2CofModelo(id=f"00000000-0000-0000-0000-0000000000a{i}", tipo=tipo, versao=1,
+                                               r2_key=f"modelos/{tipo}.pdf", atual=True))
+                db.session.add(V2CofFormulario(versao=1, estrutura=json.dumps({"secoes": []}), atual=True))
+                db.session.commit()
+        return copia
+
+    monkeypatch.setattr(cof_copia, "copy", copiar)
+    with app.app_context():
+        cof_copia.save_report({**OK, "files": {"when": "2026-12-21T17:00:00", "checked": 10, "total": 10,
+                                               "missing_count": 0, "missing": []}}, None)
+    return chamadas
+
+
+def test_quadro_e_regras(app, monkeypatch):
+    add_user(app, "closer", pd_role="closer")
+    make_master(app)
+    admin = login(app, "admin")
+    tela = admin.get("/v2/configuracoes/dados").get_data(as_text=True)
+    assert "Fazer a cópia final e ligar" in tela and "Banco do envio-cof configurado" in tela
+    assert admin.post(URL, data={"acao": "ligar", "confirmo": "1"}, follow_redirects=True).status_code == 200
+    with app.app_context():
+        assert not cof_publico.ligado()  # faltam banco, R2 e arquivos conferidos
+
+    chamadas = _pronto(app, monkeypatch)
+    sem_confirmar = admin.post(URL, data={"acao": "ligar"}, follow_redirects=True).get_data(as_text=True)
+    assert "Confirme que ninguém está mais enviando" in sem_confirmar and chamadas == []
+    closer = login(app, "closer")
+    assert closer.post(URL, data={"acao": "ligar", "confirmo": "1"}).status_code in (302, 403, 404)
+    assert "Fazer a cópia final" not in closer.get("/v2/configuracoes/dados").get_data(as_text=True)
+    with app.app_context():
+        assert not cof_publico.ligado()
+
+
+def test_copia_com_diferenca_nao_liga(app, monkeypatch):
+    make_master(app)
+    _pronto(app, monkeypatch, copia={**OK, "ok": False, "problems": ["Envios: 3 lá, 2 aqui"]})
+    r = login(app, "admin").post(URL, data={"acao": "ligar", "confirmo": "1"}, follow_redirects=True)
+    assert "achou 1 diferença(s), então nada foi ligado" in r.get_data(as_text=True)
+    with app.app_context():
+        assert not cof_publico.ligado()
+
+
+def test_sem_modelos_depois_da_copia_nao_liga(app, monkeypatch):
+    make_master(app)
+    _pronto(app, monkeypatch, com_modelos=False)
+    r = login(app, "admin").post(URL, data={"acao": "ligar", "confirmo": "1"}, follow_redirects=True)
+    assert "ainda falta item obrigatório" in r.get_data(as_text=True)
+    with app.app_context():
+        assert not cof_publico.ligado()
+
+
+def test_ligar_e_desligar(app, monkeypatch):
+    make_master(app)
+    chamadas = _pronto(app, monkeypatch)
+    admin = login(app, "admin")
+    r = admin.post(URL, data={"acao": "ligar", "confirmo": "1"}, follow_redirects=True).get_data(as_text=True)
+    assert "Virada feita" in r and "Ligado no BestPipe" in r and "Desligar e voltar ao envio-cof" in r
+    assert len(chamadas) == 1  # a cópia final rodou uma vez
+    with app.app_context():
+        assert cof_publico.ligado() and AppSetting.get("cof.virada_em") and AppSetting.get("cof.virada_por")
+    # depois da virada, a cópia do envio-cof não roda mais
+    copia = admin.post("/v2/configuracoes/dados/cof/copiar", follow_redirects=True).get_data(as_text=True)
+    assert "a cópia do envio-cof não roda mais" in copia and len(chamadas) == 1
+
+    admin.post(URL, data={"acao": "desligar"})
+    with app.app_context():
+        assert not cof_publico.ligado()

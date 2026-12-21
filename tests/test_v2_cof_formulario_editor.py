@@ -125,3 +125,39 @@ def test_publicar(app):
         assert versoes[1].criado_por and cof_publico.formulario_atual().versao == 2
     tela = admin.get("/v2/cof/formulario").get_data(as_text=True)
     assert "Publicar versão 3" in tela and "Qual foi o neg\\u00f3cio?" in tela
+
+
+def test_pdf_das_respostas(app):
+    import io
+
+    from pypdf import PdfReader
+
+    from .test_v2_cof_contratos import ENVIO_ID
+    from .test_v2_cof_contratos import _seed as seed_envio
+
+    seed_envio(app)
+    with app.app_context():
+        f = V2CofFormulario.query.one()
+        f.estrutura = json.dumps({"titulo": "Qualificação - Best Franquias", "descricao": "", "mensagemFinal": "",
+                                  "secoes": [{"id": "s1", "titulo": "Dados", "perguntas": [
+                                      {"id": "nome_completo", "titulo": "Nome completo", "tipo": "texto_curto",
+                                       "obrigatoria": True},
+                                      {"id": "rg", "titulo": "RG", "tipo": "texto_curto", "obrigatoria": False}]}]})
+        db.session.commit()
+    closer = login(app, "closer")
+    assert "PDF das respostas" in closer.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(as_text=True)
+    resp = closer.get(f"/v2/cof/envios/{ENVIO_ID}/respostas/pdf")
+    assert resp.status_code == 200 and resp.mimetype == "application/pdf"
+    assert 'filename="Qualificacao-' in resp.headers["Content-Disposition"]
+    texto = PdfReader(io.BytesIO(resp.data)).pages[0].extract_text()
+    assert "Qualificação" in texto and "Best Franquias -" not in texto and "Paula Lima Souza" in texto
+    assert "12.345.678-9" in texto and "Página 1 de 1" in texto and "(21) 98765-4321" in texto
+    assert closer.get("/v2/cof/envios/00000000-0000-0000-0000-000000000000/respostas/pdf").status_code == 404
+
+
+def test_nova_cof_com_dados_no_endereco(app):
+    add_user(app, "closer", pd_role="closer")
+    pagina = login(app, "closer").get("/v2/cof/nova?nome=Ana+Paz&cpf=52998224725&email=ana@x.com&telefone=21987654321"
+                                      "&modelo=home_office").get_data(as_text=True)
+    assert 'value="Ana Paz"' in pagina and 'value="529.982.247-25"' in pagina and 'value="(21) 98765-4321"' in pagina
+    assert 'value="ana@x.com"' in pagina

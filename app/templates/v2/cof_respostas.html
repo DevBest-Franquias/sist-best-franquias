@@ -6,6 +6,7 @@
   <span class="overline">{{ icon('clipboard-check', 14) }} Formulário de qualificação</span>
   <h1>{{ e.nome_completo }}</h1>
   <p class="muted">{{ e.email }} · {{ t.telefone(e.telefone) }}</p>
+  {% if dados %}<div class="v2-head-actions"><a class="btn btn-sm" href="{{ url_for('v2.cof_respostas_pdf', envio_id=e.id) }}">{{ icon('download', 14) }}Baixar PDF</a></div>{% endif %}
 </div>
 {% if not dados %}
 <section class="card"><p class="strong">O candidato ainda não enviou o formulário</p><p class="muted">Assim que ele enviar, as respostas aparecem aqui.</p></section>

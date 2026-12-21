@@ -85,7 +85,7 @@ def logged_in():
 
 
 def _op_tabs() -> list[tuple]:
-    """Abas de Metas e KPI’s da operação inteira (2.0.0-alfa.32): os resultados de SDRs e closers juntos, para
+    """Abas de Metas e KPI’s da operação inteira (2.0.0-alfa.33): os resultados de SDRs e closers juntos, para
     quem vê o time, e o simulador de produtividade, para quem tem a Gestão à Vista."""
     from . import crm
 

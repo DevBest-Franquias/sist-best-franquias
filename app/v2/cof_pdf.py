@@ -607,3 +607,149 @@ def _desenhar_paragrafo(c, w: Widget, segmentos: list[dict], da_padrao: str) -> 
             x += vao
         base -= tamanho * ENTRELINHA
     c.restoreState()
+
+
+# --- PDF das respostas do formulário de qualificação (gerarPdfQualificacao do envio-cof) ------------------------
+
+_A4 = (595.28, 841.89)
+_MARGEM = 48
+_ROXO = (0x4E / 255, 0x00 / 255, 0x8E / 255)
+_ROXO_CLARO = (0x99 / 255, 0x66 / 255, 0xFF / 255)
+_CINZA = (0.42, 0.42, 0.45)
+_TEXTO = (0.1, 0.1, 0.12)
+_LINHA = (0.9, 0.9, 0.92)
+
+
+def quebrar_linhas(texto: str, fonte: str, tamanho: float, largura: float) -> list[str]:
+    """Linhas que cabem na largura (respeita as quebras do próprio texto; palavra maior que a linha é cortada)."""
+    linhas = []
+    for paragrafo in re.split(r"\r?\n", texto):
+        palavras = paragrafo.split()
+        if not palavras:
+            linhas.append("")
+            continue
+        atual = ""
+        for palavra in palavras:
+            tentativa = f"{atual} {palavra}" if atual else palavra
+            if stringWidth(tentativa, fonte, tamanho) <= largura:
+                atual = tentativa
+                continue
+            if atual:
+                linhas.append(atual)
+            resto = palavra
+            while stringWidth(resto, fonte, tamanho) > largura:
+                n = len(resto) - 1
+                while n > 1 and stringWidth(resto[:n], fonte, tamanho) > largura:
+                    n -= 1
+                linhas.append(resto[:n])
+                resto = resto[n:]
+            atual = resto
+        linhas.append(atual)
+    return linhas
+
+
+def gerar_pdf_qualificacao(titulo: str, candidato: str, email: str, telefone: str, preenchido_em: str, versao,
+                           secoes: list[dict]) -> bytes:
+    """secoes: [{"titulo", "descricao", "itens": [{"pergunta", "resposta"}]}]. Desenha duas vezes: a primeira só
+    conta as páginas, para o rodapé "Página N de T"."""
+    paginas = _desenhar_qualificacao(titulo, candidato, email, telefone, preenchido_em, versao, secoes, None)[1]
+    return _desenhar_qualificacao(titulo, candidato, email, telefone, preenchido_em, versao, secoes, paginas)[0]
+
+
+def _desenhar_qualificacao(titulo, candidato, email, telefone, preenchido_em, versao, secoes, total):
+    regular, negrito = "Helvetica", "Helvetica-Bold"
+    largura = _A4[0] - _MARGEM * 2
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=_A4)
+    c.setTitle(f"{titulo} - {candidato}")
+    c.setAuthor("Best Franquias")
+
+    def t(s: str) -> str:
+        return texto_compativel((s or "").replace("**", ""))
+
+    estado = {"y": 0.0, "pagina": 1}
+
+    def texto(x, y, s, fonte, tamanho, cor):
+        c.setFillColorRGB(*cor)
+        c.setFont(fonte, tamanho)
+        c.drawString(x, y, s)
+
+    def cabecalho(primeira: bool):
+        altura = 150 if primeira else 44
+        c.setFillColorRGB(*_ROXO)
+        c.rect(0, _A4[1] - altura, _A4[0], altura, stroke=0, fill=1)
+        texto(_MARGEM, _A4[1] - 30, "best", negrito, 18, (1, 1, 1))
+        texto(_MARGEM + stringWidth("best", negrito, 18) + 6, _A4[1] - 29, "FRANQUIAS", regular, 7, (1, 1, 1))
+        if primeira:
+            ty = _A4[1] - 74
+            for linha in quebrar_linhas(t(titulo), negrito, 20, largura):
+                texto(_MARGEM, ty, linha, negrito, 20, (1, 1, 1))
+                ty -= 24
+            texto(_MARGEM, ty - 2, t(candidato), regular, 12, (1, 1, 1))
+        else:
+            nome = t(candidato)
+            texto(_A4[0] - _MARGEM - stringWidth(nome, regular, 9), _A4[1] - 28, nome, regular, 9, (1, 1, 1))
+        estado["y"] = _A4[1] - altura - 28
+
+    def rodape():
+        if total:
+            texto(_MARGEM, 24, texto_compativel(
+                f"Best Franquias · Formulário de qualificação · Página {estado['pagina']} de {total}"), regular, 8, _CINZA)
+
+    def nova_pagina():
+        rodape()
+        c.showPage()
+        estado["pagina"] += 1
+        cabecalho(False)
+
+    def garantir(espaco: float):
+        if estado["y"] - espaco < _MARGEM + 20:
+            nova_pagina()
+
+    def paragrafo(s: str, fonte: str, tamanho: float, cor=_TEXTO, recuo: float = 0, entre: float = 1.35):
+        for linha in quebrar_linhas(t(s), fonte, tamanho, largura - recuo):
+            garantir(tamanho * entre)
+            estado["y"] -= tamanho
+            texto(_MARGEM + recuo, estado["y"], linha, fonte, tamanho, cor)
+            estado["y"] -= tamanho * (entre - 1)
+
+    cabecalho(True)
+    for k, v in [("E-mail", email), ("Telefone", telefone), ("Preenchido em", preenchido_em),
+                 ("Versão do formulário", str(versao))]:
+        garantir(16)
+        estado["y"] -= 10
+        texto(_MARGEM, estado["y"], t(k), regular, 10, _CINZA)
+        texto(_MARGEM + 130, estado["y"], t(v), negrito, 10, _TEXTO)
+        estado["y"] -= 6
+    estado["y"] -= 10
+
+    for secao in secoes:
+        garantir(70)
+        estado["y"] -= 14
+        topo, pagina_do_titulo = estado["y"], estado["pagina"]
+        paragrafo(secao.get("titulo") or "", negrito, 14, _ROXO, 10)
+        base = estado["y"] + 14 * 0.35 - 3
+        if estado["pagina"] == pagina_do_titulo:  # barrinha ao lado do título
+            c.setFillColorRGB(*_ROXO_CLARO)
+            c.rect(_MARGEM, base, 3, topo - 1 - base, stroke=0, fill=1)
+        if secao.get("descricao"):
+            estado["y"] -= 2
+            paragrafo(secao["descricao"], regular, 9, _CINZA, 10)
+        estado["y"] -= 6
+        for item in secao.get("itens") or []:
+            garantir(36)
+            estado["y"] -= 6
+            c.setStrokeColorRGB(*_LINHA)
+            c.setLineWidth(0.6)
+            c.line(_MARGEM, estado["y"], _MARGEM + largura, estado["y"])
+            estado["y"] -= 8
+            paragrafo(item.get("pergunta") or "", regular, 9, _CINZA)
+            estado["y"] -= 2
+            resposta = item.get("resposta") or ""
+            paragrafo(resposta or "Sem resposta", negrito if resposta else regular, 10.5, _TEXTO if resposta else _CINZA)
+            estado["y"] -= 2
+        estado["y"] -= 8
+    rodape()
+    c.showPage()
+    c.save()
+    return buf.getvalue(), estado["pagina"]

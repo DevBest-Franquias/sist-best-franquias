@@ -53,7 +53,7 @@
     {% if e.qualificacao_preenchida_em %}<span class="badge badge-success">Preenchido</span>{% else %}<span class="badge badge-neutral">Não preenchido</span>{% endif %}</div>
   <p class="muted">{% if e.qualificacao_preenchida_em %}Preenchido em {{ t.br(e.qualificacao_preenchida_em) }}.{% elif e.qualificacao_aberta_em %}O candidato abriu o formulário em {{ t.br(e.qualificacao_aberta_em) }}, mas ainda não enviou.{% else %}O candidato ainda não abriu o formulário.{% endif %}
     Status da qualificação: <b>{{ t.STATUS_QUALIFICACAO.get(e.status_qualificacao, e.status_qualificacao) }}</b>.</p>
-  {% if e.qualificacao_preenchida_em %}<a class="btn btn-sm btn-primary" href="{{ url_for('v2.cof_respostas', envio_id=e.id) }}">{{ icon('file-text', 14) }}Ver respostas</a>{% endif %}
+  {% if e.qualificacao_preenchida_em %}<a class="btn btn-sm btn-primary" href="{{ url_for('v2.cof_respostas', envio_id=e.id) }}">{{ icon('file-text', 14) }}Ver respostas</a> <a class="btn btn-sm" href="{{ url_for('v2.cof_respostas_pdf', envio_id=e.id) }}">{{ icon('download', 14) }}PDF das respostas</a>{% endif %}
 </section>
 
 {% if envio_link %}
