@@ -17,6 +17,7 @@ A primeira tentativa de virada parou depois da cópia final, sem ligar nada. Dua
   conferência continua valendo depois de cada cópia.
 - **Modelo de COF**: basta um tipo com modelo, como no envio-cof (a Nova COF mostra só os tipos com modelo). Ter
   modelo para os dois tipos (Home Office e Sala comercial/Loja física) virou recomendação.
+
 ## [2.0.0-alfa.36] — 21/12/2026 · Configuração das metas só na Gestão à Vista e uma sanfona aberta por vez
 
 - **Metas e KPI’s não configura mais nada**: sai a aba **O que cada um vê** (antes Configurar metas). A escolha dos
