@@ -116,8 +116,8 @@ def test_pd_link_progress_and_login_redirect(app, client):
     response = sdr.post("/login", data={"username": "comum@x.com", "password": "senha123"})
     assert response.headers["Location"].endswith("/v2/")  # o login cai na nova versão
     landing = sdr.get("/v2/")
-    assert landing.headers["Location"].endswith("/v2/comercial/metas")  # SDR começa pelas metas dele
-    assert sdr.get("/v2/comercial/fila").headers["Location"].endswith("/v2/comercial/metas")  # fila: fora do perfil
+    assert landing.headers["Location"].endswith("/v2/crm/atividades")  # SDR começa pelas atividades dele
+    assert sdr.get("/v2/comercial/fila").headers["Location"].endswith("/v2/crm/atividades")  # fila: fora do perfil
     assert sdr.get("/fila").headers["Location"].endswith("/metas")
     with app.app_context():  # admin ligado ao Pipedrive usa a fila com os próprios números
         db.session.get(User, user_id).is_admin = True

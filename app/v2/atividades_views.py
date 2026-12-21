@@ -1,0 +1,494 @@
+"""Telas de Atividades (lista e calendário), Cadências, Mensagens de WhatsApp e as ações de atividade do lead
+(concluir, agendar, editar, enviar WhatsApp). As regras ficam em atividades.py; o acesso às telas, no perfil
+(secoes.py: atividades, cadencias, mensagens). Editar cadências, mensagens, intensidade e horário de operação é do
+time (líder, admin e admin master)."""
+
+from datetime import date, datetime, time, timedelta
+
+from flask import abort, flash, redirect, render_template, request, url_for
+from flask_login import current_user
+
+from ..models import db
+from . import atividades as at
+from . import bp, crm
+from .models import V2Activity, V2Cadence, V2Lead, V2Meeting, V2Template
+
+
+def _safe_back(default: str) -> str:
+    target = request.form.get("voltar") or request.args.get("voltar") or ""
+    return target if target.startswith("/v2/") and "//" not in target else default
+
+
+def _activity(activity_id: int) -> tuple[V2Activity, V2Lead]:
+    if not crm.can_open() and not crm.secoes.can("atividades"):
+        abort(404)
+    activity = db.session.get(V2Activity, activity_id)
+    lead = db.session.get(V2Lead, activity.lead_id) if activity else None
+    if activity is None or lead is None or not crm.can_see(lead):
+        abort(404)
+    return activity, lead
+
+
+def _lead(lead_id: int) -> V2Lead:
+    if not crm.can_open() and not crm.secoes.can("atividades"):
+        abort(404)
+    lead = db.session.get(V2Lead, lead_id)
+    if lead is None or not crm.can_see(lead):
+        abort(404)
+    return lead
+
+
+def _team_only():
+    if not crm.is_team():
+        abort(403)
+
+
+def _common() -> dict:
+    return {"types": at.TYPES, "type_icons": at.TYPE_ICONS, "has_wa": at.HAS_WA, "has_call": at.HAS_CALL,
+            "act_state": at.state, "act_line": at.line, "when_label": at.when_label, "people": crm.people(),
+            "team": crm.is_team(), "sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL,
+            "stage_label": crm.stage_label, "wa_locked": at.wa_locked, "lock_tip": at.lock_tip}
+
+
+def ops_people():
+    """SDRs e closers (quem tem atividades e horário de operação)."""
+    users = crm.team_choices()
+    ops = [u for u in users if crm.secoes.function_of(u) in ("sdr", "closer")]
+    return ops or users
+
+
+# ------------------------------------------------------------------ Atividades
+
+@bp.route("/crm/atividades")
+def crm_atividades():
+    at.safe_expire()
+    now = crm.now_br()
+    team = crm.is_team()
+    owner = request.args.get("pessoa", type=int) if team else current_user.id
+    view = "calendario" if request.args.get("ver") == "calendario" else "lista"
+    common = _common()
+    if view == "calendario":
+        return _calendar(owner, now, common)
+    acts = at.visible_activities(owner).order_by(V2Activity.due_at, V2Activity.id).limit(2000).all()
+    leads = crm.leads_by_id(a.lead_id for a in acts)
+    acts = [a for a in acts if a.lead_id in leads and crm.can_see(leads[a.lead_id])]
+    end_today = datetime.combine(now.date() + timedelta(days=1), time())
+    late = [a for a in acts if a.due_at < now]
+    today = [a for a in acts if now <= a.due_at < end_today]
+    upcoming = [a for a in acts if end_today <= a.due_at < end_today + timedelta(days=7)]
+    meetings = _meetings_today(owner, now)
+    stale = at.stale_leads(owner)
+    meeting_leads = crm.leads_by_id(m.lead_id for m in meetings)
+    sdr = crm.secoes.function_of(current_user) == "sdr"
+    wa = None
+    if sdr:
+        ready = [crm.leads_by_id([a.lead_id]).get(a.lead_id) for a in
+                 V2Activity.query.filter_by(owner_id=current_user.id, kind="wa_send", done=False, cancelled=False)
+                 .limit(3).all()]
+        total = at.wa_every()
+        count = min(at.wa_count(current_user.id), total)
+        wa = {"count": count, "total": total, "ready": [l for l in ready if l], "pct": round(count * 100 / total)}
+    hour = now.hour
+    return render_template("v2/crm_atividades.html", view=view, owner=owner, late=late, today=today,
+                           upcoming=upcoming, meetings=meetings, meeting_leads=meeting_leads, stale=stale,
+                           leads=leads, wa=wa, now=now, ops=ops_people() if team else [],
+                           greeting="Bom dia" if hour < 12 else "Boa tarde" if hour < 18 else "Boa noite",
+                           first_name=current_user.display_name.split()[0], time_in_stage=crm.time_in_stage,
+                           **common)
+
+
+def _meetings_today(owner, now):
+    start = datetime.combine(now.date(), time())
+    query = V2Meeting.query.filter(V2Meeting.status == "agendada", V2Meeting.starts_at >= start,
+                                   V2Meeting.starts_at < start + timedelta(days=1))
+    if owner:
+        query = query.filter((V2Meeting.sdr_id == owner) | (V2Meeting.closer_id == owner))
+    return query.order_by(V2Meeting.starts_at).all()
+
+
+def _calendar(owner, now, common):
+    try:
+        month = datetime.strptime(request.args.get("mes", ""), "%Y-%m").date()
+    except ValueError:
+        month = now.date().replace(day=1)
+    try:
+        selected = datetime.strptime(request.args.get("dia", ""), "%Y-%m-%d").date()
+    except ValueError:
+        selected = now.date() if (now.year, now.month) == (month.year, month.month) else month
+    weeks = at.calendar_weeks(month.year, month.month)
+    start = datetime.combine(weeks[0][0], time())
+    end = datetime.combine(weeks[-1][-1] + timedelta(days=1), time())
+    query = V2Activity.query.filter(V2Activity.cancelled.is_(False), V2Activity.due_at >= start,
+                                    V2Activity.due_at < end)
+    if owner:
+        query = query.filter(V2Activity.owner_id == owner)
+    elif not crm.is_team():
+        query = query.filter(V2Activity.owner_id == current_user.id)
+    acts = query.order_by(V2Activity.due_at).limit(3000).all()
+    leads = crm.leads_by_id(a.lead_id for a in acts)
+    by_day: dict[date, list] = {}
+    for a in acts:
+        if a.lead_id in leads and crm.can_see(leads[a.lead_id]):
+            by_day.setdefault(a.due_at.date(), []).append(a)
+    prev_month = (month.replace(day=1) - timedelta(days=1)).replace(day=1)
+    next_month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return render_template("v2/crm_atividades.html", view="calendario", owner=owner, weeks=weeks, month=month,
+                           selected=selected, by_day=by_day, leads=leads, now=now, prev_month=prev_month,
+                           next_month=next_month, ops=ops_people() if crm.is_team() else [],
+                           month_names=["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
+                                        "agosto", "setembro", "outubro", "novembro", "dezembro"],
+                           weekdays_long=at.WEEKDAYS_LONG, **common)
+
+
+@bp.route("/crm/atividades/<int:activity_id>/concluir", methods=["GET", "POST"])
+def crm_atividade_concluir(activity_id):
+    activity, lead = _activity(activity_id)
+    back = _safe_back(url_for("v2.crm_lead", lead_id=lead.id))
+    if not at.can_complete(activity, lead):
+        if request.method == "POST":
+            abort(403)
+        flash("Somente o responsável pode concluir esta atividade.", "error")
+        return redirect(back)
+    if request.method == "POST":
+        try:
+            message = at.complete(activity, lead, request.form, current_user.id)
+        except (at.Refused, crm.Refused) as refused:
+            db.session.rollback()
+            flash(str(refused), "error")
+        else:
+            flash(message, "success")
+        return redirect(back)
+    if activity.kind == "wa_send":
+        return redirect(url_for("v2.crm_whatsapp", lead_id=lead.id, atividade=activity.id, voltar=back))
+    results = at.results_for(activity, lead)
+    suggestions = {r.id: at.suggestion(r, activity, lead) for r in results}
+    meeting = db.session.get(V2Meeting, activity.meeting_id) if activity.meeting_id else None
+    return render_template("v2/atividade_concluir.html", activity=activity, lead=lead, results=results,
+                           suggestions=suggestions, stage_name=at.stage_name, back=back, meeting=meeting,
+                           closers=crm.closer_choices(), modes=crm.MODES, now=crm.now_br(),
+                           can_record=crm.can_record(meeting) if meeting else False,
+                           qual_missing=crm.qual_missing(lead), qual_total=len(crm.QUAL_REQUIRED),
+                           meeting_status=crm.MEETING_STATUS, **_common())
+
+
+@bp.route("/crm/atividades/nova", methods=["GET", "POST"])
+def crm_atividade_nova():
+    """Agendar atividade: de um lead (lead=) ou escolhendo o lead (calendário)."""
+    lead_id = request.values.get("lead", type=int)
+    lead = _lead(lead_id) if lead_id else None
+    back = _safe_back(url_for("v2.crm_lead", lead_id=lead.id) if lead else url_for("v2.crm_atividades"))
+    if request.method == "POST":
+        if lead is None:
+            flash("Escolha o lead.", "error")
+            return redirect(back)
+        if not (crm.can_work_sdr(lead) or crm.can_work_sales(lead)):
+            abort(403)
+        try:
+            activity = at.schedule_from_form(lead, request.form, current_user.id)
+        except (at.Refused, crm.Refused) as refused:
+            flash(str(refused), "error")
+        else:
+            flash(f"{at.TYPES[activity.type]} agendada para {at.when_label(activity.due_at)}.", "success")
+        return redirect(back)
+    day = request.args.get("dia", "")
+    leads = [] if lead else crm.visible().filter(
+        (V2Lead.sales_stage.is_(None) & ~V2Lead.sdr_stage.in_(("novo", "perdido")))
+        | (V2Lead.sales_stage.isnot(None) & ~V2Lead.sales_stage.in_(("ganho", "perda")))
+    ).order_by(V2Lead.name).limit(500).all()
+    default_when = ""
+    if day:
+        default_when = f"{day}T10:00"
+    return render_template("v2/atividade_form.html", lead=lead, leads=leads, activity=None, back=back,
+                           default_when=default_when, templates=at.templates(), users=crm.team_choices(),
+                           why=request.args.get("motivo", ""), **_common())
+
+
+@bp.route("/crm/atividades/<int:activity_id>/editar", methods=["GET", "POST"])
+def crm_atividade_editar(activity_id):
+    activity, lead = _activity(activity_id)
+    back = _safe_back(url_for("v2.crm_lead", lead_id=lead.id))
+    if not at.can_complete(activity, lead) or not activity.is_open:
+        abort(403)
+    if request.method == "POST":
+        try:
+            if request.form.get("excluir"):
+                at.delete(activity, lead, current_user.id)
+                flash("Atividade excluída.", "success")
+            else:
+                at.schedule_from_form(lead, request.form, current_user.id, activity)
+                flash("Atividade reagendada.", "success")
+        except (at.Refused, crm.Refused) as refused:
+            flash(str(refused), "error")
+        return redirect(back)
+    return render_template("v2/atividade_form.html", lead=lead, leads=[], activity=activity, back=back,
+                           default_when=activity.due_at.strftime("%Y-%m-%dT%H:%M"), templates=at.templates(),
+                           users=crm.team_choices(), why="", **_common())
+
+
+# ------------------------------------------------------------------ WhatsApp
+
+@bp.route("/crm/leads/<int:lead_id>/whatsapp", methods=["GET", "POST"])
+def crm_whatsapp(lead_id):
+    lead = _lead(lead_id)
+    back = _safe_back(url_for("v2.crm_lead", lead_id=lead.id))
+    activity = None
+    if request.values.get("atividade", type=int):
+        activity = db.session.get(V2Activity, request.values.get("atividade", type=int))
+        if activity is None or activity.lead_id != lead.id:
+            abort(404)
+    if not (crm.can_work_sdr(lead) or crm.can_work_sales(lead)):
+        abort(403)
+    if activity is None or activity.kind != "wa_send":
+        send = next((a for a in at.open_of(lead) if a.kind == "wa_send"), None)
+        if send is not None and activity is None:
+            activity = send
+    if at.wa_locked(lead, activity):
+        if request.method == "POST":
+            abort(403)
+        flash(at.lock_tip(lead) + ".", "error")
+        return redirect(back)
+    templates = at.templates()
+    if request.method == "POST":
+        template = db.session.get(V2Template, request.form.get("modelo", type=int) or 0)
+        try:
+            message = at.register_whatsapp(lead, activity, template, current_user.id,
+                                           "copiado para envio" if request.form.get("como") == "copiado" else "enviado")
+        except at.Refused as refused:
+            flash(str(refused), "error")
+        else:
+            flash(message, "success")
+        return redirect(back)
+    chosen = activity.template_id if activity and activity.template_id else (templates[0].id if templates else None)
+    values = at.variables(lead)
+    return render_template("v2/whatsapp.html", lead=lead, activity=activity, templates=templates, chosen=chosen,
+                           filled={t.id: at.fill(t.text, values) for t in templates}, back=back,
+                           wa_base=at.wa_link(lead.phone, ""), **_common())
+
+
+# ------------------------------------------------------------------ Cadências e horário de operação
+
+@bp.route("/crm/cadencias")
+def crm_cadencias():
+    cadence_id = request.args.get("editar", type=int)
+    editing = db.session.get(V2Cadence, cadence_id) if cadence_id else None
+    people = ops_people()
+    return render_template("v2/crm_cadencias.html", cadences=at.cadences(), templates=at.templates(),
+                           editing=editing, new=request.args.get("nova") == "1", ops=people, op_of=at.op_of,
+                           op_summary=at.op_summary, weekdays=at.WEEKDAYS, wa_every=at.wa_every(), **_common())
+
+
+@bp.route("/crm/cadencias/salvar", methods=["POST"])
+def crm_cadencia_salvar():
+    _team_only()
+    cadence = db.session.get(V2Cadence, request.form.get("id", type=int) or 0)
+    try:
+        cadence = at.save_cadence(cadence, request.form, current_user.id)
+    except at.Refused as refused:
+        flash(str(refused), "error")
+        return redirect(url_for("v2.crm_cadencias", **({"editar": cadence.id} if cadence else {"nova": 1})))
+    flash(f"Cadência {cadence.name} salva.", "success")
+    return redirect(url_for("v2.crm_cadencias"))
+
+
+@bp.route("/crm/cadencias/<int:cadence_id>/excluir", methods=["POST"])
+def crm_cadencia_excluir(cadence_id):
+    _team_only()
+    cadence = db.session.get(V2Cadence, cadence_id) or abort(404)
+    try:
+        at.delete_cadence(cadence)
+    except at.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        flash("Cadência excluída.", "success")
+    return redirect(url_for("v2.crm_cadencias"))
+
+
+@bp.route("/crm/leads/<int:lead_id>/cadencia", methods=["POST"])
+def crm_cadencia_aplicar(lead_id):
+    lead = _lead(lead_id)
+    if not crm.can_work_sdr(lead):
+        abort(403)
+    cadence = db.session.get(V2Cadence, request.form.get("cadencia", type=int) or 0)
+    if cadence is None:
+        flash("Escolha a cadência.", "error")
+    elif lead.sdr_stage in ("novo", "perdido") or lead.sales_stage:
+        flash("A cadência vale para leads em contato no funil de prospecção (fora de Lead novo e Perdido).", "error")
+    else:
+        count = at.apply_cadence(lead, cadence, current_user.id)
+        flash(f"Cadência {cadence.name} aplicada: {count} atividade(s) criada(s).", "success")
+    return redirect(url_for("v2.crm_lead", lead_id=lead.id))
+
+
+@bp.route("/crm/cadencias/horario/<int:user_id>", methods=["POST"])
+def crm_horario(user_id):
+    _team_only()
+    try:
+        op = at.set_op(user_id, request.form.getlist("dia"), request.form.get("inicio", ""),
+                       request.form.get("fim", ""), current_user.id)
+    except at.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        names = crm.people()
+        who = names[user_id].display_name if user_id in names else "a pessoa"
+        flash(f"Horário de {who} atualizado: {at.op_summary(op)}.", "success")
+    return redirect(url_for("v2.crm_cadencias") + "#horario")
+
+
+# ------------------------------------------------------------------ Mensagens
+
+@bp.route("/crm/mensagens")
+def crm_mensagens():
+    template_id = request.args.get("editar", type=int)
+    editing = db.session.get(V2Template, template_id) if template_id else None
+    sdrs = crm.sdr_choices()
+    return render_template("v2/crm_mensagens.html", templates=at.templates(), editing=editing,
+                           new=request.args.get("nova") == "1", wa_every=at.wa_every(), choices=at.WA_CHOICES,
+                           progress=at.wa_progress(sdrs) if crm.is_team() else [], template_vars=at.template_vars,
+                           variables=at.VARS, **_common())
+
+
+@bp.route("/crm/mensagens/salvar", methods=["POST"])
+def crm_mensagem_salvar():
+    _team_only()
+    template = db.session.get(V2Template, request.form.get("id", type=int) or 0)
+    try:
+        template = at.save_template(template, request.form, current_user.id)
+    except at.Refused as refused:
+        flash(str(refused), "error")
+        return redirect(url_for("v2.crm_mensagens", **({"editar": template.id} if template else {"nova": 1})))
+    flash(f"Mensagem {template.title} salva.", "success")
+    return redirect(url_for("v2.crm_mensagens"))
+
+
+@bp.route("/crm/mensagens/<int:template_id>/excluir", methods=["POST"])
+def crm_mensagem_excluir(template_id):
+    _team_only()
+    template = db.session.get(V2Template, template_id) or abort(404)
+    at.delete_template(template)
+    flash("Mensagem excluída.", "success")
+    return redirect(url_for("v2.crm_mensagens"))
+
+
+@bp.route("/crm/mensagens/intensidade", methods=["POST"])
+def crm_intensidade():
+    _team_only()
+    try:
+        at.set_wa_every(request.form.get("tentativas"), current_user.id)
+    except at.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        flash(f"Intensidade atualizada: 1 envio de WhatsApp a cada {at.wa_every()} tentativas da T2.", "success")
+    return redirect(url_for("v2.crm_mensagens"))
+
+
+# ------------------------------------------------------------------ Metas e resultados
+
+@bp.route("/crm/metas")
+def crm_metas():
+    from . import resultados as rs
+
+    team = crm.is_team()
+    now = crm.now_br()
+    today = now.date()
+    this_month = today.replace(day=1)
+    months = [this_month]
+    for _ in range(2):
+        months.append((months[-1] - timedelta(days=1)).replace(day=1))
+    try:
+        month = datetime.strptime(request.args.get("mes", ""), "%Y-%m").date()
+    except ValueError:
+        month = this_month
+    if month not in months:
+        month = this_month
+    cfg = rs.config()
+    tab = "config" if team and request.args.get("aba") == "configurar" else "resultados"
+    if tab == "config":
+        return render_template("v2/crm_metas.html", tab=tab, cfg=cfg, ind=rs.IND, indk=rs.INDK, months=months,
+                               month=month, month_names=rs.MONTHS, **_common())
+    function = crm.secoes.function_of(current_user)
+    role = (request.args.get("funcao") if request.args.get("funcao") in rs.IND else "sdr") if team else \
+        ("closer" if function == "closer" else "sdr")
+    people_list = crm.sdr_choices() if role == "sdr" else crm.closer_choices()
+    who = (request.args.get("pessoa", type=int) if team else current_user.id) or None
+    group = {who} if who else {u.id for u in people_list}
+    vis = cfg["vis"][role]
+    cols = [x for x in rs.IND[role] if team or vis.get(x["k"], True)]
+    goals = [g for g in cfg["goals"][role] if team or vis.get(g["ind"], True) or g.get("main")]
+    rows = rs.compute(role, group, month)
+    shown_days = [d for d in rs.month_days(month) if d <= today]
+    table = [(d, rows[d]) for d in shown_days
+             if rs.is_business(d) or any((rows[d][x["k"]].d if x.get("pct") else rows[d][x["k"]]) for x in rs.IND[role])]
+    day_goal = {g["ind"]: rs.target(g, len(group)) for g in goals if g["per"] == "dia"}
+    cards = [rs.card(g, rows, len(group), month, today) for g in goals]
+    totals = {x["k"]: rs.total([r for _d, r in table], x["k"]) for x in cols}
+    summary = []
+    if team and not who and len(people_list) > 1:
+        mains = [g for g in goals if g.get("main")]
+        for u in people_list:
+            own = rs.compute(role, {u.id}, month)
+            own_rows = [own[d] for d in shown_days]
+            summary.append({"user": u, "mains": [(g, rs.total(own_rows, g["ind"]), rs.target(g, 1)) for g in mains],
+                            "others": [(x, rs.total(own_rows, x["k"])) for x in rs.IND[role]
+                                       if not any(g["ind"] == x["k"] for g in mains)]})
+    return render_template("v2/crm_metas.html", tab=tab, role=role, people_list=people_list, who=who, cols=cols,
+                           cards=cards, table=list(reversed(table)), day_goal=day_goal, totals=totals,
+                           summary=summary, months=months, month=month, month_names=rs.MONTHS, today=today,
+                           fmt=rs.fmt, value_of=rs.value_of, weekdays=rs.WEEKDAYS, ind=rs.IND, indk=rs.INDK,
+                           is_business=rs.is_business, mains=[g for g in goals if g.get("main")], **_common())
+
+
+@bp.route("/crm/metas/salvar", methods=["POST"])
+def crm_metas_salvar():
+    from . import resultados as rs
+
+    _team_only()
+    rs.save_from_form(request.form, current_user.id)
+    flash("Metas salvas." if not request.form.get("sdr_nova") and not request.form.get("closer_nova")
+          else "Meta adicionada: escolha o indicador, o período e a quantidade.", "success")
+    return redirect(url_for("v2.crm_metas", aba="configurar"))
+
+
+# ------------------------------------------------------------------ Configurações → Dados e integrações
+
+@bp.route("/configuracoes/dados")
+def data_integrations():
+    from . import resultados  # noqa: F401
+
+    counts = {"leads": V2Lead.query.count(), "atividades": V2Activity.query.count(),
+              "reunioes": V2Meeting.query.count(), "mensagens": V2Template.query.count(),
+              "cadencias": V2Cadence.query.count()}
+    return render_template("v2/dados_integracoes.html", counts=counts,
+                           can_pipedrive=crm.secoes.can("integracao"))
+
+
+@bp.route("/configuracoes/dados/exportar")
+def data_export():
+    """Os dados do CRM da 2.0 em JSON (leads, atividades, reuniões, cadências e mensagens)."""
+    import json
+
+    from flask import Response
+
+    def row(obj, cols):
+        out = {}
+        for col in cols:
+            value = getattr(obj, col)
+            out[col] = value.isoformat() if isinstance(value, (date, datetime)) else value
+        return out
+
+    lead_cols = ["id", "name", "phone", "email", "category", "origin", "sdr_id", "closer_id", "sdr_stage",
+                 "sdr_stage_at", "sales_stage", "sales_stage_at", "lost_reason", "sales_lost_reason", "lead_base_id",
+                 "created_at", "updated_at"]
+    act_cols = ["id", "lead_id", "owner_id", "type", "title", "due_at", "kind", "meeting_id", "done", "cancelled",
+                "done_at", "done_by", "result", "result_label", "note", "created_at"]
+    meet_cols = ["id", "lead_id", "sdr_id", "closer_id", "starts_at", "mode", "rescheduled", "status", "created_at",
+                 "result_at"]
+    data = {"exportado_em": crm.now_br().isoformat(),
+            "leads": [dict(row(l, lead_cols), dados=l.fields()) for l in V2Lead.query.order_by(V2Lead.id)],
+            "atividades": [row(a, act_cols) for a in V2Activity.query.order_by(V2Activity.id)],
+            "reunioes": [row(m, meet_cols) for m in V2Meeting.query.order_by(V2Meeting.id)],
+            "cadencias": [{"id": c.id, "nome": c.name, "padrao": c.is_default, "passos": c.steps} for c in at.cadences()],
+            "mensagens": [{"id": t.id, "titulo": t.title, "texto": t.text} for t in at.templates()]}
+    body = json.dumps(data, ensure_ascii=False, indent=1)
+    name = f"bestpipe-dados-{crm.now_br():%Y-%m-%d}.json"
+    return Response(body, mimetype="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})

@@ -11,7 +11,7 @@ from openpyxl import Workbook
 from ..models import CHANNELS, db
 from ..priority import BASE_PRIORITIES
 from ..spreadsheet import SpreadsheetError, read_spreadsheet
-from . import bp, crm
+from . import atividades, bp, crm
 from . import lead_bases as lb
 from .models import V2LeadBase, V2LeadBaseFile
 
@@ -78,11 +78,13 @@ def lead_base(base_id):
     rows, total = crm.leads_page(search, funnel, "", owner, page, lead_base_id=base.id)
     now = crm.now_br()
     meetings = crm.meetings_by_lead([l.id for l in rows])
+    nexts = atividades.next_by_lead([l.id for l in rows])
     group = crm.leads_by_base().get(base.id, crm.BaseLeads())
     return render_template("v2/lead_base.html", base=base, g=group, files=lb.files(base), rows=rows,
                            total=total, page=page, per_page=50, search=search, funnel=funnel, owner=owner,
                            funnels=crm.funnel_choices(), owners=crm.owner_choices() if crm.is_team() else [],
-                           steps={l.id: crm.next_step(meetings.get(l.id), now) for l in rows},
+                           steps={l.id: atividades.next_step(nexts.get(l.id), now) or crm.next_step(meetings.get(l.id), now)
+                                  for l in rows},
                            stage_label=crm.stage_label, owner_of=crm.owner_of, time_in_stage=crm.time_in_stage,
                            now=now, filtered=bool(search or funnel or owner), **_context())
 

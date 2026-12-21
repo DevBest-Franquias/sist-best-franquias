@@ -38,7 +38,10 @@ def _block(block: str, tab: str = "painel") -> dict:
 
 
 _PAGES = [
-    # CRM próprio: onde o time atua (leads, bases de leads da 2.0, os dois funis e as reuniões)
+    # CRM próprio: onde o time atua (atividades, leads, bases de leads da 2.0, os funis, reuniões, metas, cadências e
+    # mensagens de WhatsApp, como no protótipo do BestPipe)
+    Page("crm.atividades", "Atividades", "list-checks", "v2.crm_atividades", {}, "atividades", "crm",
+         "O que fazer hoje: atrasadas, para hoje, reuniões e leads sem próximo passo (lista e calendário)"),
     Page("crm.painel", "Painel do CRM", "layout-dashboard", "v2.crm_painel", {}, "crm", "crm",
          "Funis, reuniões agendadas, comparecimento e no-show"),
     Page("crm.leads", "Leads", "users", "v2.crm_leads", {}, "crm", "crm",
@@ -51,6 +54,12 @@ _PAGES = [
          "Funil do closer, da reunião ao contrato"),
     Page("crm.reunioes", "Reuniões", "calendar", "v2.crm_reunioes", {}, "reunioes", "crm",
          "Agendadas, realizadas e no-show"),
+    Page("crm.metas", "Metas e resultados", "target", "v2.crm_metas", {}, "crm_metas", "crm",
+         "Indicadores do dia e do mês de cada SDR e closer, com as metas"),
+    Page("crm.cadencias", "Cadências", "repeat", "v2.crm_cadencias", {}, "cadencias", "crm",
+         "Tentativas de ligação (T1 e T2), reativação e horário de operação"),
+    Page("crm.mensagens", "Mensagens", "message-circle", "v2.crm_mensagens", {}, "mensagens", "crm",
+         "Modelos de WhatsApp e intensidade de mensagens"),
     # Dados que chegam do Pipedrive, para conferência enquanto ele estiver ativo, e a prospecção ativa com as bases
     # do sistema atual (de volta aqui desde a 2.0.0-alfa.14)
     Page("painel", "Painel do mês", "layout-dashboard", "v2.block_tab", _block("comercial"), "painel", "pipedrive",
@@ -67,6 +76,8 @@ _PAGES = [
          "Bases de contatos do sistema atual (Envios fica dentro de Bases)"),
     Page("fila", "Fila", "list-checks", "v2_fila.index", {}, "fila", "pipedrive", "Fila de contatos do dia"),
     Page("ligacoes", "Ligações", "phone", "v2_calls.index", {}, "ligacoes", "pipedrive", "Ligações e WhatsApp"),
+    Page("integracao", "Integração com o Pipedrive", "plug", "v2_integration_admin.index", {}, "integracao",
+         "pipedrive", "Webhook, sincronização e usuários do Pipedrive (legado, saiu de Configurações)"),
     Page("envios", "Envios", "upload", "v2_main.activity_uploads", {}, "envios", "",
          "Planilhas de atividades (fica dentro de Bases)"),
     Page("cof", "Painel do COF", "clipboard-check", "v2.block_tab", _block("comercial", "cof"), "cof", "cof",
@@ -99,9 +110,10 @@ STATUSES = {"": "No ar", "andamento": "Em andamento"}
 
 DEFAULT = [
     {"id": "crm", "label": "CRM", "icon": "kanban", "status": "",
-     "pages": ["crm.painel", "crm.leads", "crm.bases", "crm.sdr", "crm.vendas", "crm.reunioes"]},
+     "pages": ["crm.atividades", "crm.painel", "crm.leads", "crm.bases", "crm.sdr", "crm.vendas", "crm.reunioes",
+               "crm.metas", "crm.cadencias", "crm.mensagens"]},
     {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "",
-     "pages": ["painel", "bestpipe", "pipeline", "metas", "prospeccao", "bases", "fila", "ligacoes"]},
+     "pages": ["painel", "bestpipe", "pipeline", "metas", "prospeccao", "bases", "fila", "ligacoes", "integracao"]},
     {"id": "cof", "label": "COF", "icon": "clipboard-check", "status": "andamento", "pages": ["cof"]},
     {"id": "comissoes", "label": "Comissões", "icon": "coins", "status": "andamento", "pages": ["comissoes"]},
     {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
@@ -245,8 +257,14 @@ def current_key() -> str | None:
     endpoint, args = request.endpoint, request.view_args or {}
     if endpoint and endpoint.startswith("v2.crm_"):
         name = endpoint[len("v2.crm_"):]
-        if name in ("painel", "sdr", "vendas", "reunioes"):
+        if name in ("painel", "sdr", "vendas", "reunioes", "atividades", "cadencias", "mensagens", "metas"):
             return f"crm.{name}"
+        if name.startswith(("cadencia", "horario")):
+            return "crm.cadencias"
+        if name.startswith(("mensage", "intensidade")):
+            return "crm.mensagens"
+        if name.startswith("metas_"):
+            return "crm.metas"
         if name in ("leads", "lead_new"):
             return "crm.leads"
         # ficha do lead: o botão do menu de onde a pessoa costuma vir

@@ -1,0 +1,1035 @@
+"""Atividades, cadências e mensagens de WhatsApp do CRM da 2.0 (2.0.0-alfa.15), como no protótipo do BestPipe.
+
+Regras (as mesmas do protótipo):
+- toda atividade tem tipo (Ligação, WhatsApp, Ligação + WhatsApp, Videoconferência), o que fazer, quando e dono;
+- ao concluir, a pessoa escolhe o resultado; o resultado pode mover o lead de etapa e cria o próximo passo;
+- Lead novo não tem atividade. Ao mover para Tentativa de contato, nasce a T1 - Primeira tentativa de ligação
+  (cadência de tentativas de ligação, a padrão). T1 não conectada cria a T2 pela regra manhã/tarde: T1 feita de
+  manhã → T2 à tarde do mesmo dia; feita à tarde → manhã do próximo dia de operação;
+- intensidade de mensagens: cada T2 não conectada conta para o SDR. Quando completa N tentativas (5, 6 ou 7,
+  configurável), a T2 não conectada libera 1 envio de WhatsApp (atividade Enviar WhatsApp); senão o lead vai para
+  Perdido. Depois do envio, contam 2 dias úteis do SDR: sem resposta, o lead vai sozinho para Perdido;
+- as atividades criadas pelo sistema caem dentro do horário de operação de cada pessoa (padrão: seg a sex, 9h às
+  18h) e ninguém agenda fora dele;
+- reunião agendada cria a Videoconferência do closer e a confirmação de presença do SDR; o resultado da reunião
+  fecha essas atividades e, no no-show, cria a atividade de reagendar para o SDR.
+Tudo fica em tabelas v2_ (v2_activity, v2_cadence, v2_template) e num documento de configuração (v2_document).
+"""
+
+import json
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+
+from flask_login import current_user
+
+from ..goals import now_br
+from ..models import User, db
+from .models import V2Activity, V2Cadence, V2Document, V2Lead, V2LeadEvent, V2Meeting, V2Template
+
+TYPES = {"ligacao": "Ligação", "whatsapp": "WhatsApp", "ligacao_whatsapp": "Ligação + WhatsApp",
+         "video": "Videoconferência"}
+TYPE_ICONS = {"ligacao": "phone", "whatsapp": "message-circle", "ligacao_whatsapp": "messages-square",
+              "video": "video"}
+HAS_CALL = {"ligacao", "ligacao_whatsapp"}
+HAS_WA = {"whatsapp", "ligacao_whatsapp"}
+T_KINDS = ("t1", "t2", "wa_send", "wa_wait")  # fases da Tentativa de contato
+WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
+WEEKDAYS_LONG = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
+MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+MAX_TITLE = 200
+MAX_NOTE = 2000
+WA_CHOICES = (5, 6, 7)
+
+
+class Refused(ValueError):
+    """Ação que as regras não deixam fazer (a mensagem vai para a pessoa)."""
+
+
+# ------------------------------------------------------------------ configuração (v2_document)
+
+SPACE, COLLECTION, DOC = "crm", "config", "atividades"
+OP_DEFAULT = {"days": [0, 1, 2, 3, 4], "start": "09:00", "end": "18:00"}
+
+
+def _doc() -> V2Document | None:
+    return V2Document.query.filter_by(space=SPACE, collection=COLLECTION, doc_id=DOC).first()
+
+
+def config() -> dict:
+    item = _doc()
+    data = item.as_dict() if item else {}
+    data.setdefault("wa_every", 5)
+    data.setdefault("wa_count", {})
+    data.setdefault("op", {})
+    return data
+
+
+def save_config(data: dict, user_id: int | None, commit: bool = True) -> None:
+    item = _doc()
+    if item is None:
+        item = V2Document(space=SPACE, collection=COLLECTION, doc_id=DOC)
+        db.session.add(item)
+    item.data = json.dumps(data, ensure_ascii=False)
+    item.updated_by = user_id
+    if commit:
+        db.session.commit()
+
+
+def wa_every() -> int:
+    value = config().get("wa_every")
+    return value if value in WA_CHOICES else 5
+
+
+def wa_count(user_id: int | None) -> int:
+    try:
+        return int(config()["wa_count"].get(str(user_id), 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_wa_every(value, user_id: int) -> None:
+    try:
+        value = int(value)
+    except (TypeError, ValueError):
+        raise Refused("Escolha 5, 6 ou 7 tentativas.") from None
+    if value not in WA_CHOICES:
+        raise Refused("Escolha 5, 6 ou 7 tentativas.")
+    data = config()
+    data["wa_every"] = value
+    save_config(data, user_id)
+
+
+# ------------------------------------------------------------------ horário de operação
+
+def _hm(value: str) -> int:
+    try:
+        hours, minutes = str(value).split(":")
+        return int(hours) * 60 + int(minutes)
+    except (TypeError, ValueError):
+        return 0
+
+
+def op_of(user_id: int | None) -> dict:
+    saved = config()["op"].get(str(user_id)) if user_id else None
+    if isinstance(saved, dict) and isinstance(saved.get("days"), list) and saved.get("start") and saved.get("end"):
+        return saved
+    return OP_DEFAULT
+
+
+def set_op(user_id: int, days, start: str, end: str, editor_id: int) -> dict:
+    try:
+        days = sorted({int(d) for d in days if 0 <= int(d) <= 6})
+    except (TypeError, ValueError):
+        days = []
+    if not days:
+        raise Refused("Escolha pelo menos um dia de operação.")
+    if not re.fullmatch(r"\d\d:\d\d", start or "") or not re.fullmatch(r"\d\d:\d\d", end or "") \
+            or _hm(start) >= _hm(end):
+        raise Refused("O início do expediente precisa ser antes do fim.")
+    data = config()
+    data["op"][str(user_id)] = {"days": days, "start": start, "end": end}
+    save_config(data, editor_id)
+    return data["op"][str(user_id)]
+
+
+def op_summary(op: dict) -> str:
+    days = sorted(op.get("days") or [])
+    if not days:
+        text = "Sem dias"
+    elif len(days) > 2 and all(b == a + 1 for a, b in zip(days, days[1:])):
+        text = f"{WEEKDAYS[days[0]]} a {WEEKDAYS[days[-1]].lower()}"
+    else:
+        text = ", ".join(WEEKDAYS[d] for d in days)
+    return f"{text} · {op.get('start')} às {op.get('end')}"
+
+
+def _at(day: date, minutes: int) -> datetime:
+    return datetime.combine(day, time(minutes // 60, minutes % 60))
+
+
+def _next_op_day(day: date, op: dict, n: int = 1) -> date:
+    count = 0
+    for _ in range(60):
+        day = day + timedelta(days=1)
+        if day.weekday() in op["days"]:
+            count += 1
+            if count >= n:
+                return day
+    return day
+
+
+def in_op(when: datetime, user_id: int | None) -> bool:
+    op = op_of(user_id)
+    minutes = when.hour * 60 + when.minute
+    return when.weekday() in op["days"] and _hm(op["start"]) <= minutes < _hm(op["end"])
+
+
+def op_error(when: datetime, user_id: int | None) -> str:
+    if when is None or in_op(when, user_id):
+        return ""
+    user = db.session.get(User, user_id) if user_id else None
+    who = user.display_name if user else "o responsável"
+    return (f"Fora do horário de operação de {who} ({op_summary(op_of(user_id))}). Escolha um dia e horário dentro "
+            "desse período.")
+
+
+def fit_op(when: datetime, user_id: int | None) -> datetime:
+    """Primeiro horário de operação a partir de when."""
+    op = op_of(user_id)
+    start, end = _hm(op["start"]), _hm(op["end"])
+    minutes = when.hour * 60 + when.minute
+    if when.weekday() in op["days"]:
+        if minutes < start:
+            return _at(when.date(), start)
+        if minutes < end:
+            return when.replace(second=0, microsecond=0)
+    return _at(_next_op_day(when.date(), op), start)
+
+
+def slot_next(user_id: int | None, start_from: datetime | None = None) -> datetime:
+    """Regra manhã/tarde: feita de manhã → tarde do mesmo dia (14h); à tarde → manhã do próximo dia de operação."""
+    start_from = start_from or now_br()
+    op = op_of(user_id)
+    begin, end = _hm(op["start"]), _hm(op["end"])
+    afternoon = max(14 * 60, begin)
+    if start_from.weekday() in op["days"] and start_from.hour < 12 and afternoon < end:
+        return _at(start_from.date(), afternoon)
+    return _at(_next_op_day(start_from.date(), op), begin)
+
+
+def wa_deadline(user_id: int | None, start_from: datetime | None = None) -> datetime:
+    """Prazo de resposta do WhatsApp: fim do expediente do 2º dia útil do SDR depois do envio."""
+    op = op_of(user_id)
+    return _at(_next_op_day((start_from or now_br()).date(), op, 2), _hm(op["end"]))
+
+
+# ------------------------------------------------------------------ textos de data
+
+def when_label(when: datetime, now: datetime | None = None) -> str:
+    now = now or now_br()
+    day, hour = when.date(), when.strftime("%H:%M")
+    if day == now.date():
+        return f"Hoje, {hour}"
+    if day == now.date() + timedelta(days=1):
+        return f"Amanhã, {hour}"
+    if day == now.date() - timedelta(days=1):
+        return f"Ontem, {hour}"
+    return f"{WEEKDAYS[day.weekday()]}, {day.day} {MONTHS[day.month - 1]}, {hour}"
+
+
+def state(activity: V2Activity, now: datetime | None = None) -> str:
+    """late (atrasada), today (hoje, ainda no horário) ou plan (mais para frente)."""
+    now = now or now_br()
+    if activity.due_at < now:
+        return "late"
+    return "today" if activity.due_at.date() == now.date() else "plan"
+
+
+def line(activity: V2Activity, now: datetime | None = None) -> str:
+    now = now or now_br()
+    text = when_label(activity.due_at, now)
+    return f"Atrasada · {text}" if state(activity, now) == "late" else text
+
+
+def duration(delta: timedelta) -> str:
+    minutes = max(int(delta.total_seconds() // 60), 0)
+    days, rest = divmod(minutes, 24 * 60)
+    hours, mins = divmod(rest, 60)
+    if days:
+        return f"{days}d {hours}h" if hours else f"{days}d"
+    if hours:
+        return f"{hours}h {mins}min" if mins else f"{hours}h"
+    return f"{mins}min"
+
+
+# ------------------------------------------------------------------ cadências e modelos
+
+CADENCES_SEED = [
+    ("tentativas", "Cadência de tentativas de ligação", True,
+     [{"day": 0, "type": "ligacao", "title": "T1 - Primeira tentativa de ligação"},
+      {"day": 0, "type": "ligacao", "title": "T2 - Segunda tentativa de ligação"}]),
+    ("reativacao", "Reativação de leads antigos", False,
+     [{"day": 0, "type": "ligacao", "title": "Ligação de reativação"},
+      {"day": 2, "type": "ligacao", "title": "Segunda ligação de reativação"},
+      {"day": 5, "type": "ligacao", "title": "Última ligação de reativação"}]),
+]
+TEMPLATES_SEED = [
+    ("t1", "Apresentação (primeiro contato)",
+     "{{saudacao}}, {{primeiro_nome}}! Aqui é {{sdr}}, da Best Franquias. {Vi que você|Recebi seu contato e vi que "
+     "você} demonstrou interesse em ter seu próprio negócio no mercado financeiro. Posso te ligar rapidinho para "
+     "explicar como funciona?"),
+    ("t2", "Follow-up sem resposta",
+     "Oi, {{primeiro_nome}}, tudo bem? Passando para saber se você conseguiu ver minha mensagem. Quando for um bom "
+     "momento para conversarmos?"),
+    ("t3", "Confirmação de reunião",
+     "{{saudacao}}, {{primeiro_nome}}! Confirmando nossa reunião {{data_reuniao}} às {{hora_reuniao}} com "
+     "{{closer}}, especialista em expansão da Best. Posso contar com você?"),
+    ("t4", "Encerramento da cadência",
+     "{{primeiro_nome}}, como não consegui falar com você, vou encerrar seu atendimento por aqui. Se quiser retomar "
+     "a conversa sobre a franquia, é só responder esta mensagem."),
+    ("t6", "Informações da reunião",
+     "{{saudacao}}, {{primeiro_nome}}! Hoje é o dia da nossa reunião: às {{hora_reuniao}}, com {{closer}}, "
+     "especialista em expansão da Best Franquias. Ela será por videoconferência e o link de acesso segue abaixo. "
+     "Qualquer dúvida, é só me chamar por aqui."),
+    ("t5", "Reativação de lead antigo",
+     "{{saudacao}}, {{primeiro_nome}}! Tudo bem? Aqui é {{sdr}}, da Best Franquias. {Há um tempo|Algum tempo atrás} "
+     "você {conversou com a gente|demonstrou interesse} sobre ter uma franquia. Ainda faz sentido para você?"),
+]
+VARS = [("primeiro_nome", "Primeiro nome"), ("nome_completo", "Nome completo"), ("saudacao", "Bom dia/Boa tarde"),
+        ("sdr", "Nome do SDR"), ("closer", "Nome do closer"), ("data_reuniao", "Data da reunião"),
+        ("hora_reuniao", "Hora da reunião")]
+
+
+def seed(conn=None) -> None:
+    """Cadências e mensagens que vêm prontas (migração 9). Só cria o que ainda não existe."""
+    now = now_br()
+    for key, name, default, steps in CADENCES_SEED:
+        if V2Cadence.query.filter_by(key=key).first() is None:
+            db.session.add(V2Cadence(key=key, name=name, funnel="sdr", is_default=default,
+                                     steps_json=json.dumps(steps, ensure_ascii=False), updated_at=now))
+    for key, title, text in TEMPLATES_SEED:
+        if V2Template.query.filter_by(key=key).first() is None:
+            db.session.add(V2Template(key=key, title=title, text=text, updated_at=now))
+    db.session.commit()
+
+
+def cadences() -> list[V2Cadence]:
+    return V2Cadence.query.order_by(V2Cadence.is_default.desc(), V2Cadence.id).all()
+
+
+def default_cadence() -> V2Cadence | None:
+    return V2Cadence.query.filter_by(is_default=True, funnel="sdr").first() or \
+        V2Cadence.query.filter_by(key="tentativas").first()
+
+
+def templates() -> list[V2Template]:
+    return V2Template.query.order_by(V2Template.id).all()
+
+
+def template_by_key(key: str) -> V2Template | None:
+    return V2Template.query.filter_by(key=key).first()
+
+
+def template_vars(text: str) -> list[str]:
+    seen = []
+    for name in re.findall(r"\{\{\s*(\w+)\s*\}\}", text or ""):
+        if name not in seen:
+            seen.append(name)
+    return seen
+
+
+def save_template(template: V2Template | None, form, user_id: int) -> V2Template:
+    title = " ".join((form.get("titulo") or "").split())[:120]
+    text = (form.get("texto") or "").strip()[:2000]
+    if not title or not text:
+        raise Refused("Informe o título e o texto da mensagem.")
+    if template is None:
+        template = V2Template()
+        db.session.add(template)
+    template.title, template.text, template.updated_at, template.updated_by = title, text, now_br(), user_id
+    db.session.commit()
+    return template
+
+
+def delete_template(template: V2Template) -> None:
+    db.session.delete(template)
+    db.session.commit()
+
+
+def steps_from_form(form) -> list[dict]:
+    """Passos do formulário de cadência: dia, tipo, o que fazer e mensagem (linhas vazias são ignoradas)."""
+    steps = []
+    days, types_, titles, tpls = (form.getlist("passo_dia"), form.getlist("passo_tipo"),
+                                  form.getlist("passo_titulo"), form.getlist("passo_msg"))
+    for i, title in enumerate(titles):
+        title = " ".join((title or "").split())[:MAX_TITLE]
+        if not title:
+            continue
+        try:
+            day = max(0, min(int(days[i]), 60))
+        except (IndexError, TypeError, ValueError):
+            day = 0
+        kind = types_[i] if i < len(types_) and types_[i] in TYPES else "ligacao"
+        step = {"day": day, "type": kind, "title": title}
+        try:
+            if tpls[i]:
+                step["template"] = int(tpls[i])
+        except (IndexError, TypeError, ValueError):
+            pass
+        steps.append(step)
+    steps.sort(key=lambda s: s["day"])
+    return steps
+
+
+def save_cadence(cadence: V2Cadence | None, form, user_id: int) -> V2Cadence:
+    name = " ".join((form.get("nome") or "").split())[:120]
+    if not name:
+        raise Refused("Dê um nome para a cadência.")
+    steps = steps_from_form(form)
+    if not steps:
+        raise Refused("A cadência precisa de pelo menos um passo.")
+    if cadence is None:
+        cadence = V2Cadence(funnel="sdr", is_default=False)
+        db.session.add(cadence)
+    cadence.name, cadence.steps_json = name, json.dumps(steps, ensure_ascii=False)
+    cadence.updated_at, cadence.updated_by = now_br(), user_id
+    db.session.commit()
+    return cadence
+
+
+def delete_cadence(cadence: V2Cadence) -> None:
+    if cadence.is_default:
+        raise Refused("A cadência padrão (tentativas de ligação) não pode ser excluída.")
+    db.session.delete(cadence)
+    db.session.commit()
+
+
+# ------------------------------------------------------------------ registro e criação
+
+def _log(lead: V2Lead, text: str, user_id: int | None, kind: str = "agenda", at: datetime | None = None):
+    db.session.add(V2LeadEvent(lead_id=lead.id, at=at or now_br(), user_id=user_id, kind=kind, text=text))
+
+
+def create(lead: V2Lead, type_: str, title: str, due: datetime, owner_id: int | None, user_id: int | None, *,
+           kind: str | None = None, template_id: int | None = None, meeting_id: int | None = None,
+           cadence_id: int | None = None, cadence_step: int | None = None, auto: bool = False,
+           fit: bool = True) -> V2Activity:
+    if fit and owner_id:
+        due = fit_op(due, owner_id)
+    activity = V2Activity(lead_id=lead.id, owner_id=owner_id, type=type_, title=title[:MAX_TITLE],
+                          due_at=due.replace(second=0, microsecond=0), kind=kind, template_id=template_id,
+                          meeting_id=meeting_id, cadence_id=cadence_id, cadence_step=cadence_step,
+                          created_at=now_br(), created_by=user_id)
+    db.session.add(activity)
+    verb = "Criou automaticamente" if auto else "Agendou"
+    _log(lead, f"{verb} {TYPES[type_]}: {activity.title} para {when_label(activity.due_at)}", user_id)
+    return activity
+
+
+def open_of(lead: V2Lead) -> list[V2Activity]:
+    return (V2Activity.query.filter_by(lead_id=lead.id, done=False, cancelled=False)
+            .order_by(V2Activity.due_at, V2Activity.id).all())
+
+
+def closed_of(lead: V2Lead) -> list[V2Activity]:
+    return (V2Activity.query.filter(V2Activity.lead_id == lead.id,
+                                    (V2Activity.done.is_(True)) | (V2Activity.cancelled.is_(True)))
+            .order_by(V2Activity.done_at.desc()).all())
+
+
+def cancel_open(lead: V2Lead, why: str, *, kinds=None, owner_id: int | None = None, keep: int | None = None,
+                exclude_kinds=()) -> int:
+    now, count = now_br(), 0
+    for activity in open_of(lead):
+        if activity.id == keep or (kinds is not None and activity.kind not in kinds) or activity.kind in exclude_kinds:
+            continue
+        if owner_id is not None and activity.owner_id != owner_id:
+            continue
+        activity.cancelled, activity.done_at, activity.result_label = True, now, why
+        count += 1
+    return count
+
+
+def start_contact(lead: V2Lead, user_id: int | None) -> V2Activity | None:
+    """Lead novo → Tentativa de contato: cria a T1 (primeiro passo da cadência padrão)."""
+    if any(a.kind in T_KINDS for a in open_of(lead)):
+        return None
+    cadence = default_cadence()
+    step = (cadence.steps[0] if cadence and cadence.steps else
+            {"type": "ligacao", "title": "T1 - Primeira tentativa de ligação"})
+    owner = lead.sdr_id or user_id
+    return create(lead, step.get("type", "ligacao"), step["title"], now_br() + timedelta(minutes=15), owner, user_id,
+                  kind="t1", cadence_id=cadence.id if cadence else None, cadence_step=0, auto=True)
+
+
+def _t2_step() -> dict:
+    cadence = default_cadence()
+    steps = cadence.steps if cadence else []
+    return steps[1] if len(steps) > 1 else {"type": "ligacao", "title": "T2 - Segunda tentativa de ligação"}
+
+
+# ------------------------------------------------------------------ ganchos nas mudanças do funil (crm.py)
+
+def on_stage(lead: V2Lead, funnel: str, from_stage: str | None, to_stage: str | None, user_id: int | None) -> None:
+    if funnel == "sdr":
+        if from_stage == "novo" and to_stage == "tentativa":
+            db.session.flush()
+            start_contact(lead, user_id)
+        if from_stage == "tentativa" and to_stage != "tentativa":
+            cancel_open(lead, "Encerrada: lead saiu de Tentativa de contato", kinds=T_KINDS)
+        if from_stage == "reuniao" and to_stage != "reuniao":
+            cancel_open(lead, "Encerrada: reunião desmarcada", kinds=("meeting", "confirm"))
+        if to_stage == "perdido":
+            cancel_open(lead, "Cancelada: lead perdido")
+    else:
+        if to_stage in ("ganho", "perda"):
+            cancel_open(lead, "Encerrada: contrato assinado" if to_stage == "ganho" else "Cancelada: lead perdido")
+        if to_stage is None and lead.closer_id:
+            cancel_open(lead, "Encerrada: saiu do funil de vendas", owner_id=lead.closer_id,
+                        exclude_kinds=("meeting",))
+
+
+def confirm_due(starts_at: datetime, now: datetime | None = None) -> datetime | None:
+    """Confirmação de presença: às 9h do dia da reunião (ou 2h antes, se a reunião for cedo)."""
+    now = now or now_br()
+    due = datetime.combine(starts_at.date(), time(9, 0))
+    if due >= starts_at - timedelta(hours=1):
+        due = starts_at - timedelta(hours=2)
+    if due < now:
+        due = now + timedelta(minutes=15)
+    return due if due < starts_at else None
+
+
+def on_meeting(lead: V2Lead, meeting: V2Meeting, user_id: int | None, keep: int | None = None) -> None:
+    """Reunião agendada: fecha as atividades abertas do SDR, cria a reunião do closer e a confirmação do SDR."""
+    db.session.flush()
+    cancel_open(lead, "Encerrada: reunião agendada", keep=keep, exclude_kinds=("meeting",))
+    first = lead.name.split()[0] if lead.name else "o potencial franqueado"
+    create(lead, "video", f"Reunião com {first}", meeting.starts_at, meeting.closer_id, user_id, kind="meeting",
+           meeting_id=meeting.id, auto=True, fit=False)
+    due = confirm_due(meeting.starts_at)
+    if due is not None:
+        tpl = template_by_key("t3")
+        create(lead, "ligacao_whatsapp", "Confirmar presença na reunião", due, meeting.sdr_id, user_id,
+               kind="confirm", meeting_id=meeting.id, template_id=tpl.id if tpl else None, auto=True, fit=False)
+
+
+MEETING_LABEL = {"compareceu": "Compareceu", "noshow_lead": "Não compareceu · No-show potencial franqueado",
+                 "noshow_closer": "No-show closer"}
+
+
+def on_meeting_result(lead: V2Lead, meeting: V2Meeting, status: str, user_id: int | None) -> None:
+    """Resultado registrado pelo closer: a reunião do closer fica concluída e a confirmação do SDR, encerrada."""
+    now = now_br()
+    for activity in V2Activity.query.filter_by(meeting_id=meeting.id, done=False, cancelled=False):
+        if activity.kind == "meeting":
+            activity.done, activity.done_at, activity.done_by = True, now, user_id
+            activity.result, activity.result_label = f"meet_{status}", MEETING_LABEL.get(status)
+        else:
+            activity.cancelled, activity.done_at = True, now
+            activity.result_label = "Encerrada: reunião registrada pelo closer"
+
+
+def after_no_show(lead: V2Lead, status: str, user_id: int | None) -> None:
+    label = "No-show potencial franqueado" if status == "noshow_lead" else "No-show closer"
+    create(lead, "ligacao_whatsapp", f"Reagendar reunião ({label})", now_br() + timedelta(hours=1), lead.sdr_id,
+           user_id, auto=True)
+
+
+# ------------------------------------------------------------------ resultados
+
+@dataclass
+class Result:
+    id: str
+    label: str
+    to: str | None = None  # etapa de destino
+    loss: str | None = None  # motivo da perda
+    next: dict | None = None  # {"type", "title", "hours" | "days"}
+    meet: bool = False  # agenda a reunião (ganho do SDR)
+    ret: bool = False  # retorno de contato: a pessoa informa quando
+    no_next: bool = False
+    auto: bool = False  # próximo passo criado pelo sistema (T2, envio de WhatsApp)
+    hint: str = ""
+    funnel: str = "sdr"
+
+
+def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
+    stage, kind = lead.sdr_stage, activity.kind
+    is_call = activity.type in HAS_CALL and kind != "wa_wait"
+    out = []
+    if kind == "wa_wait":
+        out.append(Result("agendou", "Respondeu · reunião agendada com o closer", to="reuniao", meet=True,
+                          no_next=True))
+        out.append(Result("ligar_depois", "Respondeu · pediu para conversar depois", to="retorno", ret=True))
+        out.append(Result("sem_interesse", "Respondeu · sem interesse", to="perdido",
+                          loss="Sem interesse no momento"))
+        out.append(Result("invalido", "Respondeu · número errado / não é a pessoa", to="perdido",
+                          loss="Contato inválido"))
+        out.append(Result("wa_nao", "Não respondeu ao WhatsApp", to="perdido", loss="Não atende / sem retorno",
+                          hint="Encerrar agora, sem esperar o fim do prazo"))
+        return out
+    if kind == "confirm" or stage == "reuniao":
+        out.append(Result("confirmou", "Presença confirmada pelo potencial franqueado", no_next=True))
+        out.append(Result("reagendar", "Potencial franqueado pediu para reagendar (antes da reunião)", to="reagendar",
+                          next={"type": "ligacao", "hours": 1, "title": "Reagendar reunião"}))
+        out.append(Result("sem_interesse", "Sem interesse", to="perdido", loss="Sem interesse no momento"))
+        out.append(Result("invalido", "Número inválido / não é a pessoa", to="perdido", loss="Contato inválido"))
+        return out
+    if stage not in ("tentativa", "retorno", "reagendar"):
+        return out
+    if is_call:
+        nao = Result("nao_con", "Não conectada", auto=True, hint="Não conseguimos falar com ninguém")
+        if stage == "tentativa" and kind == "t1":
+            nao.hint += " · cria a T2 - Segunda tentativa de ligação"
+        elif stage == "tentativa" and kind == "t2":
+            total, count = wa_every(), wa_count(lead.sdr_id) + 1
+            if count >= total:
+                nao.hint += (f" · {total} de {total} tentativas da T2: WhatsApp liberado, cria a atividade de "
+                             "envio")
+            else:
+                nao.to, nao.loss, nao.auto = "perdido", "Não atende / sem retorno", False
+                nao.hint += (f" · {count} de {total} tentativas da T2: WhatsApp não liberado "
+                             f"(faltam {total - count})")
+        else:
+            nao.hint += " · cria a próxima tentativa (regra manhã/tarde)"
+        out.append(nao)
+    prefix = "Conectada · " if is_call else ""
+    out.append(Result("agendou", f"{prefix}reunião agendada com o closer" if prefix else
+                      "Reunião agendada com o closer", to="reuniao", meet=True, no_next=True))
+    out.append(Result("ligar_depois", f"{prefix}pediu para ligar depois" if prefix else "Pediu para falar depois",
+                      to="retorno", ret=True))
+    out.append(Result("sem_interesse", f"{prefix}sem interesse" if prefix else "Sem interesse", to="perdido",
+                      loss="Sem interesse no momento"))
+    out.append(Result("invalido", f"{prefix}número errado / não é a pessoa" if prefix else
+                      "Número inválido / não é a pessoa", to="perdido", loss="Contato inválido"))
+    for result in out:
+        if result.label and result.label[0].islower():
+            result.label = result.label[0].upper() + result.label[1:]
+    return out
+
+
+def _sales_results(lead: V2Lead) -> list[Result]:
+    from . import crm
+
+    stage = lead.sales_stage
+    meeting = crm.last_meeting(lead)
+    held = meeting is not None and meeting.status == "compareceu"
+    items = []
+    if held:
+        items += [
+            Result("realizada", "Reunião realizada · COF enviada", to="cof", funnel="vendas",
+                   next={"type": "ligacao_whatsapp", "days": 10, "title": "Prazo da COF: verificar liberação para CFE"}),
+            Result("cfe", "Prazo da COF cumprido · apto para CFE", to="apto_cfe", funnel="vendas",
+                   next={"type": "video", "days": 2, "title": "Reunião de alinhamentos finais"}),
+            Result("alinhado", "Alinhamentos finais feitos", to="alinhamentos", funnel="vendas",
+                   next={"type": "whatsapp", "days": 1, "title": "Enviar contrato para assinatura"}),
+            Result("contrato", "Contrato enviado para assinatura", to="assinatura", funnel="vendas",
+                   next={"type": "ligacao_whatsapp", "days": 2, "title": "Acompanhar assinatura do contrato"}),
+            Result("assinou", "Contrato assinado", to="ganho", funnel="vendas"),
+        ]
+    allowed_from = {"realizada": ("reuniao",), "cfe": ("cof",), "alinhado": ("apto_cfe",),
+                    "contrato": ("apto_cfe", "alinhamentos"), "assinou": ("assinatura",)}
+    items = [r for r in items if stage in allowed_from[r.id]]
+    items.append(Result("seguir", "Conversa feita, segue na mesma etapa", funnel="vendas",
+                        next={"type": "ligacao_whatsapp", "days": 2, "title": "Follow-up"}))
+    if held:
+        items.append(Result("desistiu", "Desistiu / sem fit", to="perda", loss="Desistiu do negócio", funnel="vendas"))
+    return items
+
+
+def funnel_of(activity: V2Activity, lead: V2Lead) -> str:
+    if activity.kind in ("confirm", "wa_wait", "wa_send", "t1", "t2"):
+        return "sdr"
+    if lead.sales_stage and lead.sales_stage not in ("ganho", "perda") and activity.owner_id == lead.closer_id:
+        return "vendas"
+    if lead.sales_stage and lead.sdr_stage == "reuniao" and activity.owner_id != lead.sdr_id:
+        return "vendas"
+    return "sdr"
+
+
+def results_for(activity: V2Activity, lead: V2Lead) -> list[Result]:
+    if activity.kind == "meeting":
+        return []
+    if funnel_of(activity, lead) == "vendas":
+        return _sales_results(lead)
+    return _sdr_results(activity, lead)
+
+
+def stage_name(result: Result) -> str:
+    from . import crm
+
+    labels = crm.SDR_LABEL if result.funnel == "sdr" else crm.SALES_LABEL
+    return labels.get(result.to, result.to or "")
+
+
+def next_due(spec: dict, owner_id: int | None, now: datetime | None = None) -> datetime:
+    now = now or now_br()
+    if spec.get("hours"):
+        due = now + timedelta(hours=spec["hours"])
+        if due.hour >= 19:
+            due = datetime.combine(now.date() + timedelta(days=1), time(9, 0))
+    elif spec.get("days"):
+        due = datetime.combine(now.date() + timedelta(days=spec["days"]), time(10, 0))
+    else:
+        due = now + timedelta(hours=2)
+    return fit_op(due, owner_id)
+
+
+def suggestion(result: Result, activity: V2Activity, lead: V2Lead) -> dict | None:
+    """Próximo passo sugerido pelo resultado (o formulário mostra e a pessoa pode mudar, menos no automático)."""
+    if result.no_next or (result.to in ("perdido", "perda", "ganho")):
+        return None
+    owner = lead.closer_id if result.funnel == "vendas" else (lead.sdr_id or activity.owner_id)
+    if result.id == "nao_con":
+        due = slot_next(owner)
+        if lead.sdr_stage == "tentativa" and activity.kind == "t1":
+            step = _t2_step()
+            return {"type": step.get("type", "ligacao"), "title": step["title"], "due": due, "auto": True,
+                    "kind": "t2", "info": "Criada automaticamente · regra manhã/tarde no horário de operação"}
+        if lead.sdr_stage == "tentativa" and activity.kind == "t2":
+            tpl = template_by_key("t1")
+            return {"type": "whatsapp", "title": "Enviar WhatsApp", "due": due, "auto": True, "kind": "wa_send",
+                    "template": tpl.id if tpl else None,
+                    "info": "Criada automaticamente · WhatsApp liberado pela intensidade de mensagens"}
+        title = "Nova tentativa: reagendar reunião" if lead.sdr_stage == "reagendar" else \
+            "Nova tentativa de retorno de contato" if lead.sdr_stage == "retorno" else "Nova tentativa de contato"
+        return {"type": "ligacao", "title": title, "due": due, "auto": True,
+                "info": "Criada automaticamente · regra manhã/tarde no horário de operação"}
+    if result.ret:
+        return {"type": "ligacao", "title": "Retorno de contato", "due": None, "need": True,
+                "info": "Quando o potencial franqueado pediu para falar de novo?"}
+    if result.next:
+        return {"type": result.next["type"], "title": result.next["title"], "due": next_due(result.next, owner),
+                "info": "Sugerido pela regra deste resultado"}
+    return {"type": "ligacao_whatsapp", "title": "Follow-up", "due": next_due({"days": 1}, owner),
+            "info": "Sugerido pela regra deste resultado"}
+
+
+def parse_when(value) -> datetime | None:
+    try:
+        return datetime.strptime(str(value or "")[:16], "%Y-%m-%dT%H:%M")
+    except ValueError:
+        return None
+
+
+def can_complete(activity: V2Activity, lead: V2Lead) -> bool:
+    from . import crm
+
+    return crm.is_team() or activity.owner_id == current_user.id or \
+        (activity.owner_id is None and (crm.can_work_sdr(lead) or crm.can_work_sales(lead)))
+
+
+def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
+    """Conclui a atividade com o resultado escolhido. Devolve a mensagem para a pessoa."""
+    from . import crm
+
+    if not activity.is_open:
+        raise Refused("Essa atividade já foi concluída.")
+    if activity.kind == "meeting":
+        raise Refused("Registre o resultado da reunião (compareceu ou no-show).")
+    if activity.kind == "wa_send":
+        raise Refused("Envie o WhatsApp para concluir esta atividade.")
+    options = {r.id: r for r in results_for(activity, lead)}
+    result = options.get(form.get("resultado", ""))
+    if result is None:
+        raise Refused("Escolha o resultado da atividade.")
+    note = (form.get("obs") or "").strip()[:MAX_NOTE]
+    sug = suggestion(result, activity, lead)
+    next_spec = None
+    if sug is not None and not sug.get("auto"):
+        type_ = form.get("prox_tipo") if form.get("prox_tipo") in TYPES else sug["type"]
+        title = " ".join((form.get("prox_titulo") or sug["title"] or "").split())[:MAX_TITLE]
+        due = parse_when(form.get("prox_quando")) or sug.get("due")
+        if not title or due is None:
+            raise Refused("Informe a data e a hora do retorno de contato." if sug.get("need") else
+                          "Defina o próximo passo: o lead não pode ficar sem atividade.")
+        if sug.get("need") and due <= now_br():
+            raise Refused("O retorno de contato precisa ser em uma data e hora futuras.")
+        owner = lead.closer_id if result.funnel == "vendas" else (lead.sdr_id or activity.owner_id)
+        error = op_error(due, owner) if form.get("prox_quando") else ""
+        if error:
+            raise Refused(error)
+        next_spec = {"type": type_, "title": title, "due": due, "owner": owner, "template": sug.get("template")}
+    now = now_br()
+    t2_count_msg = ""
+    stage_before = lead.sdr_stage if result.funnel == "sdr" else lead.sales_stage
+    # 1) mover de etapa (pode recusar: nada muda)
+    if result.meet:
+        crm.schedule(lead, form, user_id, keep_activity=activity.id, commit=False)
+    elif result.to and result.to != stage_before:
+        if result.funnel == "sdr":
+            crm.move_sdr(lead, result.to, user_id, result.loss or "", note, commit=False, auto=result.id == "nao_con")
+        else:
+            crm.move_sales(lead, result.to, user_id, result.loss or "", note, commit=False)
+    # 2) concluir (a mudança de etapa cancela as atividades abertas; esta foi concluída, não cancelada)
+    activity.done, activity.done_at, activity.done_by, activity.cancelled = True, now, user_id, False
+    activity.result, activity.note = result.id, note or None
+    activity.result_label = result.label
+    # 3) intensidade de mensagens (T2 não conectada)
+    if result.id == "nao_con" and activity.kind == "t2" and stage_before == "tentativa":
+        data = config()
+        total, key = wa_every(), str(lead.sdr_id)
+        count = int(data["wa_count"].get(key, 0)) + 1
+        if count >= total:
+            data["wa_count"][key] = 0
+            t2_count_msg = " · WhatsApp liberado (intensidade de mensagens)"
+            _log(lead, f"WhatsApp liberado pela intensidade de mensagens: 1 envio a cada {total} tentativas de "
+                       "ligação da T2", None, kind="whatsapp")
+        else:
+            data["wa_count"][key] = count
+            t2_count_msg = f" · WhatsApp: {count} de {total} tentativas da T2"
+        save_config(data, user_id, commit=False)
+    # 4) próximo passo
+    created = None
+    lead_open = lead.sdr_stage != "perdido" and lead.sales_stage not in ("ganho", "perda")
+    if sug is not None and sug.get("auto") and lead_open:
+        owner = lead.sdr_id or activity.owner_id
+        created = create(lead, sug["type"], sug["title"], sug["due"], owner, user_id, kind=sug.get("kind"),
+                         template_id=sug.get("template"), auto=True, fit=False)
+    elif next_spec is not None and lead_open:
+        created = create(lead, next_spec["type"], next_spec["title"], next_spec["due"], next_spec["owner"], user_id,
+                         template_id=next_spec["template"] if next_spec["type"] in HAS_WA else None,
+                         fit=not form.get("prox_quando"))
+    lead.updated_at = now
+    db.session.commit()
+    message = "Atividade concluída"
+    stage_now = lead.sdr_stage if result.funnel == "sdr" else lead.sales_stage
+    if stage_now != stage_before:
+        labels = crm.SDR_LABEL if result.funnel == "sdr" else crm.SALES_LABEL
+        message += f" · lead movido para {labels.get(stage_now, stage_now)}"
+    if created is not None and sug and sug.get("auto"):
+        message += f" · {created.title} criada para {when_label(created.due_at)}"
+    return message + t2_count_msg + "."
+
+
+def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | None = None) -> V2Activity:
+    """Agendar (ou editar) uma atividade à mão: tipo, o que fazer, quando e, para o time, o responsável."""
+    from . import crm
+
+    type_ = form.get("tipo", "")
+    if type_ not in TYPES:
+        raise Refused("Escolha o tipo da atividade: WhatsApp, Ligação, Ligação + WhatsApp ou Videoconferência.")
+    title = " ".join((form.get("titulo") or "").split())[:MAX_TITLE]
+    due = parse_when(form.get("quando"))
+    if not title or due is None:
+        raise Refused("Informe o que fazer e quando.")
+    owner = crm.owner_of(lead) or user_id
+    if crm.is_team() and form.get("responsavel"):
+        owner = crm._user_id(form.get("responsavel")) or owner
+    if activity is not None and not crm.is_team():
+        owner = activity.owner_id
+    error = op_error(due, owner)
+    if error:
+        raise Refused(error)
+    template_id = None
+    if type_ in HAS_WA and form.get("mensagem"):
+        try:
+            template_id = int(form.get("mensagem"))
+        except ValueError:
+            template_id = None
+    if activity is None:
+        activity = create(lead, type_, title, due, owner, user_id, template_id=template_id, fit=False)
+    else:
+        activity.type, activity.title, activity.due_at = type_, title, due
+        activity.owner_id, activity.template_id = owner, template_id
+        _log(lead, f"Reagendou {TYPES[type_]}: {title} para {when_label(due)}", user_id)
+    lead.updated_at = now_br()
+    db.session.commit()
+    return activity
+
+
+def delete(activity: V2Activity, lead: V2Lead, user_id: int) -> None:
+    activity.cancelled, activity.done_at, activity.result_label = True, now_br(), "Excluída"
+    _log(lead, f"Excluiu a atividade {activity.title}", user_id)
+    db.session.commit()
+
+
+def apply_cadence(lead: V2Lead, cadence: V2Cadence, user_id: int) -> int:
+    """Cria as atividades de uma cadência (dia 0 = agora; os outros dias às 10h), no horário do SDR."""
+    owner = lead.sdr_id or user_id
+    now = now_br()
+    for index, step in enumerate(cadence.steps):
+        day = int(step.get("day") or 0)
+        due = now + timedelta(minutes=15) if day == 0 else datetime.combine(now.date() + timedelta(days=day),
+                                                                            time(10, 0))
+        create(lead, step.get("type") if step.get("type") in TYPES else "ligacao", step.get("title") or "Passo",
+               due, owner, user_id, cadence_id=cadence.id, cadence_step=index, template_id=step.get("template"),
+               auto=True)
+    _log(lead, f"Cadência aplicada: {cadence.name} ({len(cadence.steps)} passos)", user_id)
+    lead.updated_at = now
+    db.session.commit()
+    return len(cadence.steps)
+
+
+# ------------------------------------------------------------------ WhatsApp
+
+def wa_locked(lead: V2Lead, activity: V2Activity | None = None) -> bool:
+    """No funil de prospecção, enquanto o lead não respondeu (Lead novo e Tentativa de contato), o contato é só por
+    ligação: o WhatsApp só sai pela atividade de envio liberada pela intensidade de mensagens."""
+    if activity is not None and activity.kind == "wa_send":
+        return False
+    return not lead.sales_stage and lead.sdr_stage in ("novo", "tentativa")
+
+
+def lock_tip(lead: V2Lead) -> str:
+    if any(a.kind == "wa_wait" for a in open_of(lead)):
+        return "WhatsApp já enviado para este lead: aguardando a resposta (prazo de 2 dias úteis)"
+    return ("WhatsApp bloqueado nesta etapa: o contato é só por ligação. O envio só é liberado quando a T2 não conecta, "
+            f"pela intensidade de mensagens (1 envio a cada {wa_every()} tentativas de ligação da T2)")
+
+
+def variables(lead: V2Lead, now: datetime | None = None) -> dict:
+    from . import crm
+
+    now = now or now_br()
+    names = crm.people()
+    sdr = names.get(lead.sdr_id)
+    closer = names.get(lead.closer_id)
+    meeting = crm.open_meeting(lead)
+    if meeting is not None:
+        day = meeting.starts_at.date()
+        data = "hoje" if day == now.date() else "amanhã" if day == now.date() + timedelta(days=1) else \
+            f"{WEEKDAYS_LONG[day.weekday()].lower()}, {day:%d/%m}"
+        hora = meeting.starts_at.strftime("%Hh%M").replace("h00", "h")
+    else:
+        data, hora = "[data da reunião]", "[hora]"
+    return {"primeiro_nome": (lead.name or "").split()[0] if lead.name else "",
+            "nome_completo": lead.name or "",
+            "saudacao": "Bom dia" if now.hour < 12 else "Boa tarde" if now.hour < 18 else "Boa noite",
+            "sdr": sdr.display_name.split()[0] if sdr else "",
+            "closer": closer.display_name if closer else "nosso especialista",
+            "data_reuniao": data, "hora_reuniao": hora}
+
+
+def fill(text: str, values: dict) -> str:
+    return re.sub(r"\{\{\s*(\w+)\s*\}\}", lambda m: values.get(m.group(1), m.group(0)), text or "")
+
+
+def wa_link(phone: str, text: str) -> str:
+    from urllib.parse import quote
+
+    digits = re.sub(r"\D", "", phone or "")
+    if not digits.startswith("55"):
+        digits = "55" + digits
+    return f"https://wa.me/{digits}?text={quote(text)}"
+
+
+def register_whatsapp(lead: V2Lead, activity: V2Activity | None, template: V2Template | None, user_id: int,
+                      how: str = "enviado") -> str:
+    """Registra o envio. Na atividade de envio liberada pela intensidade: conclui e abre o prazo de 2 dias úteis."""
+    now = now_br()
+    title = template.title if template else "mensagem livre"
+    if activity is None and wa_locked(lead):
+        raise Refused(lock_tip(lead) + ".")
+    _log(lead, f"WhatsApp {how}: {title}", user_id, kind="whatsapp")
+    if activity is not None and activity.kind == "wa_send" and activity.is_open:
+        due = wa_deadline(lead.sdr_id, now)
+        activity.done, activity.done_at, activity.done_by = True, now, user_id
+        activity.result, activity.result_label = "wa_env", f"WhatsApp {how}"
+        create(lead, "whatsapp", "Aguardando resposta do WhatsApp", due, lead.sdr_id, user_id, kind="wa_wait",
+               auto=True, fit=False)
+        _log(lead, f"Prazo de resposta do WhatsApp: {due:%d/%m} às {due:%H:%M} (2 dias úteis). Sem resposta até lá, "
+                   "o lead vai automaticamente para Perdido.", None, kind="whatsapp")
+        lead.updated_at = now
+        db.session.commit()
+        return f"WhatsApp registrado · prazo de resposta até {due:%d/%m} às {due:%H:%M}."
+    lead.updated_at = now
+    db.session.commit()
+    return "Mensagem registrada. Conclua a atividade e informe o resultado."
+
+
+def expire_whatsapp() -> int:
+    """Sem resposta em 2 dias úteis do SDR: o lead sai de Tentativa de contato e vai sozinho para Perdido."""
+    from . import crm
+
+    now = now_br()
+    waiting = (V2Activity.query.filter(V2Activity.kind == "wa_wait", V2Activity.done.is_(False),
+                                       V2Activity.cancelled.is_(False), V2Activity.due_at <= now).all())
+    count = 0
+    for activity in waiting:
+        lead = db.session.get(V2Lead, activity.lead_id)
+        if lead is None or lead.sdr_stage != "tentativa":
+            continue
+        activity.done, activity.done_at = True, now
+        activity.result, activity.result_label = "wa_nao", "Sem resposta em 2 dias úteis (automático)"
+        lead.lost_reason = "Não atende / sem retorno"
+        crm._set_sdr(lead, "perdido", None, "Motivo: Não atende / sem retorno · sem resposta ao WhatsApp em 2 dias "
+                                            "úteis (automático)", now)
+        count += 1
+    if count:
+        db.session.commit()
+    return count
+
+
+def safe_expire() -> None:
+    try:
+        expire_whatsapp()
+    except Exception:  # noqa: BLE001 - a tela não pode cair por causa da rotina
+        db.session.rollback()
+
+
+def wa_progress(sdrs: list[User]) -> list[dict]:
+    total = wa_every()
+    ready = dict(db.session.query(V2Activity.owner_id, db.func.count(V2Activity.id))
+                 .filter(V2Activity.kind == "wa_send", V2Activity.done.is_(False), V2Activity.cancelled.is_(False))
+                 .group_by(V2Activity.owner_id).all())
+    return [{"user": u, "count": min(wa_count(u.id), total), "total": total, "ready": ready.get(u.id, 0),
+             "pct": round(min(wa_count(u.id), total) * 100 / total)} for u in sdrs]
+
+
+# ------------------------------------------------------------------ telas: listas e próximo passo
+
+@dataclass
+class NextStep:
+    text: str
+    late: bool = False
+    today: bool = False
+    icon: str = "calendar"
+
+
+def next_by_lead(lead_ids) -> dict[int, V2Activity]:
+    ids = list(lead_ids)
+    if not ids:
+        return {}
+    rows = (V2Activity.query.filter(V2Activity.lead_id.in_(ids), V2Activity.done.is_(False),
+                                    V2Activity.cancelled.is_(False))
+            .order_by(V2Activity.due_at, V2Activity.id).all())
+    out = {}
+    for activity in rows:
+        out.setdefault(activity.lead_id, activity)
+    return out
+
+
+def next_step(activity: V2Activity | None, now: datetime | None = None) -> NextStep | None:
+    if activity is None:
+        return None
+    now = now or now_br()
+    st = state(activity, now)
+    return NextStep(text=line(activity, now), late=st == "late", today=st == "today",
+                    icon=TYPE_ICONS.get(activity.type, "calendar"))
+
+
+def visible_activities(owner_id: int | None = None):
+    """Atividades abertas que a pessoa vê: as dela; o time vê todas (ou as de uma pessoa)."""
+    from . import crm
+
+    query = V2Activity.query.filter(V2Activity.done.is_(False), V2Activity.cancelled.is_(False))
+    if crm.is_team():
+        return query.filter(V2Activity.owner_id == owner_id) if owner_id else query
+    return query.filter(V2Activity.owner_id == current_user.id)
+
+
+def is_new(lead: V2Lead) -> bool:
+    return not lead.sales_stage and lead.sdr_stage == "novo"
+
+
+def is_open_lead(lead: V2Lead) -> bool:
+    if lead.sales_stage:
+        return lead.sales_stage not in ("ganho", "perda")
+    return lead.sdr_stage != "perdido"
+
+
+def stale_leads(owner_id: int | None = None, limit: int = 50) -> list[V2Lead]:
+    """Leads em aberto (fora de Lead novo) sem nenhuma atividade aberta: etapa sem atividade é negócio parado."""
+    from sqlalchemy import exists, or_
+
+    from . import crm
+
+    has_open = exists().where((V2Activity.lead_id == V2Lead.id) & V2Activity.done.is_(False)
+                              & V2Activity.cancelled.is_(False))
+    query = crm.visible().filter(~has_open, V2Lead.sdr_id.isnot(None))
+    query = query.filter(or_(V2Lead.sales_stage.is_(None) & ~V2Lead.sdr_stage.in_(("novo", "perdido")),
+                             V2Lead.sales_stage.isnot(None) & ~V2Lead.sales_stage.in_(("ganho", "perda"))))
+    if not crm.is_team():
+        owner_id = current_user.id
+    if owner_id:
+        query = query.filter(or_(V2Lead.sales_stage.is_(None) & (V2Lead.sdr_id == owner_id),
+                                 V2Lead.sales_stage.isnot(None) & (V2Lead.closer_id == owner_id)))
+    return query.order_by(V2Lead.updated_at).limit(limit).all()
+
+
+def calendar_weeks(year: int, month: int) -> list[list[date]]:
+    first = date(year, month, 1)
+    start = first - timedelta(days=first.weekday())
+    return [[start + timedelta(days=w * 7 + d) for d in range(7)] for w in range(6)]

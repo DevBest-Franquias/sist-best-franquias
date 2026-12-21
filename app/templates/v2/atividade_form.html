@@ -1,0 +1,37 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import act_type_choice with context %}
+{% block title %}{{ 'Editar atividade' if activity else 'Agendar atividade' }}{% endblock %}
+{% block content %}
+<div class="bp-modal" data-modal-body>
+  <header class="dialog-head">
+    <div><h2>{{ 'Editar ou reagendar atividade' if activity else 'Agendar atividade' }}</h2>
+      <p class="muted">{% if lead %}<a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ lead.name }}</a> · {{ stage_label(lead) }}{% else %}Escolha o lead e o que fazer{% endif %}{% if why %} · {{ why }}{% endif %}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
+  </header>
+  <form method="post" action="{{ url_for('v2.crm_atividade_editar', activity_id=activity.id) if activity else url_for('v2.crm_atividade_nova') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back }}">
+    {% if lead %}<input type="hidden" name="lead" value="{{ lead.id }}">
+    {% else %}
+    <label class="field">Lead <span class="req">*</span>
+      <select name="lead" required><option value="">Escolha o lead</option>{% for l in leads %}<option value="{{ l.id }}">{{ l.name }} · {{ stage_label(l) }}</option>{% endfor %}</select>
+    </label>
+    {% if not leads %}<p class="muted small">Nenhum lead em andamento para agendar.</p>{% endif %}
+    {% endif %}
+    {{ act_type_choice(types, type_icons, has_wa, selected=activity.type if activity else 'ligacao') }}
+    <div class="bp-g2">
+      <label class="field">O que fazer <span class="req">*</span><input name="titulo" required maxlength="200" value="{{ activity.title if activity else '' }}" placeholder="Ex.: Ligar para apresentar a franquia"></label>
+      <label class="field">Quando <span class="req">*</span><input type="datetime-local" name="quando" required value="{{ default_when }}"></label>
+    </div>
+    <div class="bp-g2">
+      <label class="field" data-wa-only hidden>Mensagem de WhatsApp sugerida<select name="mensagem"><option value="">Nenhuma</option>{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if activity and activity.template_id == t.id }}>{{ t.title }}</option>{% endfor %}</select></label>
+      {% if team %}<label class="field">Responsável<select name="responsavel"><option value="">Responsável pelo lead</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if activity and activity.owner_id == u.id }}>{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
+    </div>
+    <p class="muted small">{{ icon('clock', 12) }} Fora do horário de operação do responsável, a atividade não é agendada. O horário fica em Cadências.</p>
+    <div class="form-actions">
+      {% if activity %}<button class="btn btn-danger btn-sm" type="submit" name="excluir" value="1" formnovalidate data-confirm="Excluir esta atividade?">{{ icon('trash', 14) }}Excluir</button><span class="grow"></span>{% endif %}
+      <a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}{{ 'Salvar' if activity else 'Agendar' }}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

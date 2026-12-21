@@ -205,7 +205,9 @@ dados atuais nem nos que chegam do Pipedrive**. Plano completo: [`docs/revamp-v2
 - **CRM próprio (desde a 2.0.0-alfa.6):** leads (desde a 2.0.0-alfa.14, das Bases de leads da própria 2.0,
   `app/v2/lead_bases.py`, ou cadastrados à mão; as bases do sistema atual e o Pipedrive não alimentam mais o CRM), funil de prospecção
   (o ganho do SDR é a reunião agendada), funil de vendas do closer e reuniões com comparecimento e no-show, com o
-  registro de cada movimento do lead (`app/v2/crm.py`).
+  registro de cada movimento do lead (`app/v2/crm.py`). Desde a 2.0.0-alfa.15, atividades (T1, T2, WhatsApp com
+  intensidade de mensagens, reuniões), cadências, mensagens de WhatsApp, metas e resultados e a ficha do lead no
+  desenho do protótipo (`app/v2/atividades.py`, `atividades_views.py`, `resultados.py`).
 - **Telas do sistema atual na 2.x:** *Dados do Pipedrive* tem Bases (com Envios), Fila, Ligações, Metas, o funil e
   o resumo do mês (desde a 2.0.0-alfa.14; o *CRM* tem Leads e as Bases de leads da própria 2.0, e só cai no funil
   de prospecção o lead direcionado para um SDR); *Configurações* tem Usuários, Integração e Alertas. É o mesmo código, registrado de novo em `/v2/...` (`app/v2/shell.py`), com

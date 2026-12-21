@@ -102,6 +102,21 @@ class V2Lead(db.Model):
     # Base de leads da 2.0 (v2_lead_base) de onde o lead veio, desde a 2.0.0-alfa.14. base_id é a base do sistema
     # atual (das cargas antigas, que pararam na 2.0.0-alfa.14).
     lead_base_id = db.Column(db.Integer, index=True)
+    # Campos da ficha que não têm coluna própria (qualificação do SDR, gravação da ligação…), em JSON. 2.0.0-alfa.15
+    data = db.Column(db.Text)
+
+    def field(self, key: str, default=None):
+        return self.fields().get(key, default)
+
+    def fields(self) -> dict:
+        try:
+            value = json.loads(self.data or "{}")
+        except ValueError:
+            return {}
+        return value if isinstance(value, dict) else {}
+
+    def set_fields(self, values: dict) -> None:
+        self.data = json.dumps(values, ensure_ascii=False)
 
 
 class V2LeadEvent(db.Model):
@@ -196,5 +211,90 @@ class V2LeadBaseFile(db.Model):
     size = db.Column(db.Integer, nullable=False)
     total_rows = db.Column(db.Integer, nullable=False, default=0)
     imported = db.Column(db.Integer, nullable=False, default=0)
+    uploaded_at = db.Column(db.DateTime, nullable=False)
+    uploaded_by = db.Column(db.Integer)
+
+
+# ------------------------------------------------------------------ Atividades, cadências e mensagens (2.0.0-alfa.15)
+
+class V2Activity(db.Model):
+    """Atividade de um lead (ligação, WhatsApp, ligação + WhatsApp ou videoconferência), com dono e prazo. Concluir
+    registra o resultado; cancelada = saiu da fila sem ser feita (lead perdido, reunião agendada…)."""
+
+    __tablename__ = "v2_activity"
+
+    id = db.Column(db.Integer, primary_key=True)
+    lead_id = db.Column(db.Integer, db.ForeignKey("v2_lead.id"), nullable=False, index=True)
+    owner_id = db.Column(db.Integer, index=True)
+    type = db.Column(db.String(20), nullable=False)  # ligacao | whatsapp | ligacao_whatsapp | video
+    title = db.Column(db.String(200), nullable=False)
+    due_at = db.Column(db.DateTime, nullable=False, index=True)
+    kind = db.Column(db.String(20))  # wa_send | wa_wait | meeting | confirm | info (vazio = comum)
+    meeting_id = db.Column(db.Integer, index=True)
+    cadence_id = db.Column(db.Integer)
+    cadence_step = db.Column(db.Integer)
+    template_id = db.Column(db.Integer)
+    done = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    cancelled = db.Column(db.Boolean, nullable=False, default=False)
+    done_at = db.Column(db.DateTime, index=True)
+    done_by = db.Column(db.Integer)
+    result = db.Column(db.String(30), index=True)
+    result_label = db.Column(db.String(200))
+    note = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False)
+    created_by = db.Column(db.Integer)
+
+    @property
+    def is_open(self) -> bool:
+        return not self.done and not self.cancelled
+
+
+class V2Cadence(db.Model):
+    """Sequência de atividades de um funil. A padrão começa sozinha quando o lead sai de Lead novo."""
+
+    __tablename__ = "v2_cadence"
+
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(20), unique=True)  # cadências que vieram prontas ("tentativas": T1 e T2)
+    name = db.Column(db.String(120), nullable=False)
+    funnel = db.Column(db.String(10), nullable=False, default="sdr")
+    is_default = db.Column(db.Boolean, nullable=False, default=False)
+    steps_json = db.Column(db.Text, nullable=False, default="[]")  # [{"day": 0, "type": "ligacao", "title": "", "template": id}]
+    updated_at = db.Column(db.DateTime)
+    updated_by = db.Column(db.Integer)
+
+    @property
+    def steps(self) -> list[dict]:
+        try:
+            value = json.loads(self.steps_json or "[]")
+        except ValueError:
+            return []
+        return [s for s in value if isinstance(s, dict)] if isinstance(value, list) else []
+
+
+class V2Template(db.Model):
+    """Modelo de mensagem de WhatsApp, com variáveis ({{primeiro_nome}}) e alternativas ({opção 1|opção 2})."""
+
+    __tablename__ = "v2_template"
+
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(20), unique=True)  # modelos que vieram prontos (t1 a t6)
+    title = db.Column(db.String(120), nullable=False)
+    text = db.Column(db.Text, nullable=False)
+    updated_at = db.Column(db.DateTime)
+    updated_by = db.Column(db.Integer)
+
+
+class V2LeadFile(db.Model):
+    """Arquivo anexado a uma anotação do lead (fica no banco: a Vercel não tem disco)."""
+
+    __tablename__ = "v2_lead_file"
+
+    id = db.Column(db.Integer, primary_key=True)
+    lead_id = db.Column(db.Integer, db.ForeignKey("v2_lead.id"), nullable=False, index=True)
+    event_id = db.Column(db.Integer, index=True)
+    filename = db.Column(db.String(255), nullable=False)
+    content = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    size = db.Column(db.Integer, nullable=False)
     uploaded_at = db.Column(db.DateTime, nullable=False)
     uploaded_by = db.Column(db.Integer)

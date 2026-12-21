@@ -151,7 +151,7 @@ def _keep_in_shell(response):
     return response
 
 
-CONFIG_ICONS = {"usuarios": "users", "acessos": "shield", "integracao": "plug", "alertas": "bell",
+CONFIG_ICONS = {"usuarios": "users", "acessos": "shield", "integracao": "plug", "alertas": "bell", "dados": "database",
                 "versoes": "tag", "andamento": "sparkles", "menu": "sliders"}
 
 
@@ -162,7 +162,7 @@ def nav() -> dict:
     side = menu.sidebar()
     here = side["here"]
     config = [dict(t, icon=CONFIG_ICONS.get(t["key"], "settings"), active=t["key"] == here)
-              for t in secoes.tabs("configuracoes")]
+              for t in secoes.tabs("configuracoes") if t["key"] not in secoes.CONFIG_ELSEWHERE]
     config_open = any(t["active"] for t in config)
     if side["section"]:
         header = {"icon": side["section"]["icon"], "section": side["section"]["label"],

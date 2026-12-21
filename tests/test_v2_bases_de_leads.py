@@ -155,7 +155,7 @@ def test_leads_table_like_the_mockup(app, client):
     for text_ in ("Buscar lead por nome ou telefone", "Importar leads", "Novo lead", "Todos os funis",
                   "Todas as origens", "Todos os responsáveis", "<b>4</b> leads", "<th>Nome</th>",
                   "<th>Funil · etapa</th>", "<th>Na etapa há</th>", "<th>Próximo passo</th>", "SDR · Lead novo",
-                  "Vendas · Reunião agendada", "3d 1h", "Sem próximo passo", "Atrasada · ", "Reunião · ",
+                  "Vendas · Reunião agendada", "3d 1h", "Aguardando iniciar o contato", "Atrasada · ", "Reunião · ",
                   "Instagram", "Indicação"):
         assert text_ in page, text_
     assert "Por base" not in page and 'name="lead"' not in page  # Leads não mistura as bases

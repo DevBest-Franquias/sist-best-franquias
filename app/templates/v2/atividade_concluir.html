@@ -1,0 +1,75 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import person, result_form, schedule_fields with context %}
+{% block title %}Concluir atividade{% endblock %}
+{% block content %}
+<div class="bp-modal" data-modal-body>
+  <header class="dialog-head">
+    <div><h2>Concluir atividade</h2>
+      <p class="muted">{{ icon(type_icons[activity.type], 14) }} {{ activity.title }} · <a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ lead.name }}</a> · {{ when_label(activity.due_at, now) }}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
+  </header>
+
+  {% if activity.kind == 'meeting' %}
+    {% if meeting and meeting.status == 'agendada' and meeting.starts_at <= now and can_record %}
+    <p class="muted small">Registre o que aconteceu na reunião de {{ meeting.starts_at.strftime('%d/%m às %H:%M') }}.</p>
+    {{ result_form(meeting, back) }}
+    {% elif meeting and meeting.status == 'agendada' and meeting.starts_at > now %}
+    <div class="bp-hint">{{ icon('hourglass', 16) }}<span>A reunião é em {{ when_label(meeting.starts_at, now) }}. O resultado é registrado depois do horário.</span></div>
+    {% else %}
+    <div class="bp-hint">{{ icon('eye', 16) }}<span>Só o closer da reunião registra se ela aconteceu.</span></div>
+    {% endif %}
+  {% else %}
+  <form method="post" action="{{ url_for('v2.crm_atividade_concluir', activity_id=activity.id) }}" data-complete>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back }}">
+    <fieldset class="field">
+      <legend>Resultado <span class="req">*</span></legend>
+      <div class="bp-res" role="radiogroup">
+        {% for r in results %}
+        <label class="bp-ropt {{ 'neg' if r.to in ('perdido', 'perda') }}">
+          <input type="radio" name="resultado" value="{{ r.id }}" required data-res="{{ r.id }}" {{ 'data-meet' if r.meet }}>
+          <span><b>{{ r.label }}</b>
+            <small>{% if r.hint %}{{ r.hint }} · {% endif %}{% if r.to %}Move para {{ stage_name(r) }}{% if r.loss %} ({{ r.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}</small></span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    {% if results|selectattr('meet')|list %}
+    <div class="bp-meetbox" data-meet-fields hidden>
+      <p class="overline">Agendamento da reunião</p>
+      {% if qual_missing %}<div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>Para agendar a reunião, a qualificação do SDR precisa estar completa. Faltam {{ qual_missing }} de {{ qual_total }} respostas. <a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">Preencher na ficha do lead</a>.</span></div>{% endif %}
+      {{ schedule_fields(lead, closers, modes, now, required=False) }}
+    </div>
+    {% endif %}
+
+    <label class="field">Observação<textarea name="obs" rows="2" maxlength="2000" placeholder="Opcional: o que foi conversado"></textarea></label>
+
+    {% for r in results %}{% set s = suggestions[r.id] %}
+    <div class="bp-next" data-next-for="{{ r.id }}" hidden>
+      {% if s is none %}
+        {% if not r.meet %}<p class="muted small">{{ icon('circle-x' if r.to in ('perdido', 'perda') else 'check', 13) }} Sem próximo passo: {{ 'o lead sai do funil e as atividades em aberto são canceladas' if r.to in ('perdido', 'perda', 'ganho') else 'a reunião cria as atividades do closer e a confirmação de presença' }}.</p>
+        {% else %}<p class="muted small">{{ icon('calendar', 13) }} A reunião cria a videoconferência na agenda do closer e a confirmação de presença na sua.</p>{% endif %}
+      {% else %}
+      <p class="overline">Próximo passo</p>
+      {% if s.auto %}
+      <div class="bp-hint">{{ icon(type_icons[s.type], 16) }}<span><b>{{ s.title }}</b> · {{ when_label(s.due, now) }}<br><small class="muted">{{ s.info }}</small></span></div>
+      {% else %}
+      <p class="muted small">{{ s.info }}</p>
+      <div class="bp-g3">
+        <label class="field">Tipo<select name="prox_tipo" disabled>{% for k, v in types.items() %}<option value="{{ k }}" {{ 'selected' if k == s.type }}>{{ v }}</option>{% endfor %}</select></label>
+        <label class="field">O que fazer<input name="prox_titulo" value="{{ s.title }}" maxlength="200" disabled required></label>
+        <label class="field">Quando {% if s.need %}<span class="req">*</span>{% endif %}<input type="datetime-local" name="prox_quando" value="{{ s.due.strftime('%Y-%m-%dT%H:%M') if s.due else '' }}" min="{{ now.strftime('%Y-%m-%dT%H:%M') }}" disabled {{ 'required' if s.need }}></label>
+      </div>
+      {% endif %}
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="form-actions">
+      <a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Concluir</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

@@ -2,13 +2,16 @@
 lead. As regras ficam em crm.py; o acesso às telas, no perfil de cada pessoa (secoes.py: crm, funil_sdr,
 funil_vendas, reunioes). A ficha do lead e as ações abrem para quem tem alguma tela do CRM e vê aquele lead."""
 
-from flask import abort, flash, redirect, render_template, request, url_for
+import io
+from dataclasses import dataclass
+
+from flask import abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user
 
 from ..goals import today_br
 from ..models import db
-from . import bp, crm, espelho
-from .models import V2Lead, V2LeadEvent, V2Meeting
+from . import atividades, bp, crm, espelho
+from .models import V2Lead, V2LeadEvent, V2LeadFile, V2Meeting
 
 
 def _lead(lead_id: int) -> V2Lead:
@@ -35,8 +38,9 @@ def _owner_arg() -> int | None:
 def _common() -> dict:
     return {"sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL, "meeting_status": crm.MEETING_STATUS,
             "modes": crm.MODES, "categories": crm.CATEGORIES, "people": crm.people(), "team": crm.is_team(),
-            "now": crm.now_br(), "crm_can": crm.secoes.can,
-            "pd_status": crm.PD_STATUS}
+            "now": crm.now_br(), "crm_can": crm.secoes.can, "type_icons": atividades.TYPE_ICONS,
+            "types": atividades.TYPES, "act_state": atividades.state, "act_line": atividades.line,
+            "has_wa": atividades.HAS_WA, "has_call": atividades.HAS_CALL, "when_label": atividades.when_label}
 
 
 def _by_person(per: dict) -> list:
@@ -73,8 +77,9 @@ def crm_leads():
     owner = _owner_arg()
     rows, total = crm.leads_page(search, funnel, origin, owner, page)
     now = crm.now_br()
+    nexts = atividades.next_by_lead([l.id for l in rows])
     meetings = crm.meetings_by_lead([l.id for l in rows])
-    steps = {l.id: crm.next_step(meetings.get(l.id), now) for l in rows}
+    steps = {l.id: atividades.next_step(nexts.get(l.id), now) or crm.next_step(meetings.get(l.id), now) for l in rows}
     return render_template("v2/crm_leads.html", rows=rows, total=total, page=page, per_page=50, search=search,
                            funnel=funnel, origin=origin, owner=owner, funnels=crm.funnel_choices(),
                            origins=crm.origin_choices(), owners=crm.owner_choices() if crm.is_team() else [],
@@ -121,20 +126,102 @@ def crm_direct_leads():
     return redirect(request.referrer or url_for("v2.lead_bases"))
 
 
+@dataclass
+class _Done:
+    """Atividade concluída ou cancelada no registro do lead (entra nas fases da jornada como os outros registros)."""
+    act: object
+    at: object
+    kind: str = "atividade"
+    funnel: str | None = None
+    to_stage: str | None = None
+    id: int = 0
+
+
+SDR_BAR = ["novo", "tentativa", "retorno", "reuniao", "reagendar"]
+SALES_BAR = ["reuniao", "cof", "apto_cfe", "alinhamentos", "assinatura"]
+NEG_RESULTS = ("nao_con", "wa_nao", "meet_noshow_lead", "meet_noshow_closer")
+
+
 @bp.route("/crm/leads/<int:lead_id>")
 def crm_lead(lead_id):
     lead = _lead(lead_id)
-    meetings = V2Meeting.query.filter_by(lead_id=lead.id).order_by(V2Meeting.id.desc()).all()
+    atividades.safe_expire()
+    meetings = V2Meeting.query.filter_by(lead_id=lead.id).order_by(V2Meeting.id).all()
     show = {"sdr": crm.can_work_sdr(lead), "sales": crm.can_work_sales(lead)}
-    times = {"sdr": crm.stage_times(lead, "sdr"), "vendas": crm.stage_times(lead, "vendas")} if crm.is_team() else None
+    team = crm.is_team()
+    funnel = "vendas" if lead.sales_stage and (show["sales"] or team) else "sdr"
+    if team and lead.sales_stage and request.args.get("funil") == "sdr":
+        funnel = "sdr"
     events = crm.events(lead)
-    return render_template("v2/crm_lead.html", lead=lead, events=events, journey=crm.journey(events), meetings=meetings,
-                           open_meeting=crm.open_meeting(lead), sdr_targets=crm.sdr_targets(lead),
-                           sales_targets=crm.sales_targets(lead), sdr_stages=crm.SDR_STAGES,
-                           sales_stages=crm.SALES_STAGES, sdr_lost=crm.SDR_LOST, sales_lost=crm.SALES_LOST,
-                           closers=crm.closer_choices(), sdrs=crm.sdr_choices(), show=show, times=times,
-                           can_record=crm.can_record, results=crm.RESULTS,
-                           **_common())
+    done = atividades.closed_of(lead)
+    items = sorted(events + [_Done(a, a.done_at or a.due_at) for a in done], key=lambda e: e.at, reverse=True)
+    pending = atividades.open_of(lead)
+    files = {}
+    for f in V2LeadFile.query.filter_by(lead_id=lead.id).order_by(V2LeadFile.id).all():
+        files.setdefault(f.event_id, []).append(f)
+    acts_kinds = ("agenda", "whatsapp")
+    counts = {"all": len(items), "act": sum(1 for i in items if i.kind == "atividade" or i.kind in acts_kinds),
+              "note": sum(1 for i in items if i.kind == "nota"),
+              "sys": sum(1 for i in items if i.kind not in ("atividade", "nota") + acts_kinds)}
+    totals = crm.stage_totals(lead, funnel)
+    bar_keys = SDR_BAR if funnel == "sdr" else SALES_BAR
+    current = lead.sdr_stage if funnel == "sdr" else lead.sales_stage
+    targets = dict(crm.sdr_targets(lead) if funnel == "sdr" else crm.sales_targets(lead))
+    can_move = show["sdr"] if funnel == "sdr" else show["sales"]
+    labels = crm.SDR_LABEL if funnel == "sdr" else crm.SALES_LABEL
+    index = bar_keys.index(current) if current in bar_keys else len(bar_keys)
+    bar = [{"key": k, "label": labels[k], "time": atividades.duration(totals[k]).split(" ")[0] if k in totals else "",
+            "full": atividades.duration(totals[k]) if k in totals else "", "current": k == current,
+            "done": i < index and k in totals,
+            "can": can_move and (k in targets or (funnel == "sdr" and k == "reuniao" and current in
+                                                  ("tentativa", "retorno", "reagendar")
+                                                  and crm.open_meeting(lead) is None))}
+           for i, k in enumerate(bar_keys)]
+    data = lead.fields()
+    cliente_req = [lead.name, lead.phone, lead.email, lead.category, lead.origin]
+    origins = list(dict.fromkeys(crm.ORIGINS + ([lead.origin] if lead.origin else [])))
+    times = {"sdr": crm.stage_times(lead, "sdr"), "vendas": crm.stage_times(lead, "vendas")} if team else None
+    open_lead = atividades.is_open_lead(lead)
+    phase = None
+    if funnel == "sdr" and lead.sdr_stage == "tentativa":
+        kinds = {a.kind for a in pending}
+        phase = 3 if kinds & {"wa_send", "wa_wait"} else 2 if "t2" in kinds else 1 if "t1" in kinds else None
+    cadence = atividades.default_cadence()
+    return render_template("v2/crm_lead.html", lead=lead, items=items, journey=crm.journey(items),
+                           meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,
+                           sdr_targets=crm.sdr_targets(lead), sales_targets=crm.sales_targets(lead),
+                           sdr_lost=crm.SDR_LOST, sales_lost=crm.SALES_LOST, closers=crm.closer_choices(),
+                           sdrs=crm.sdr_choices(), show=show, times=times, can_record=crm.can_record,
+                           results=crm.RESULTS, pending=pending, files=files, counts=counts, data=data,
+                           qual_fields=crm.QUAL_FIELDS, qual_count=crm.qual_count(lead),
+                           qual_total=len(crm.QUAL_REQUIRED), cliente_count=sum(1 for v in cliente_req if v),
+                           origins=origins, open_lead=open_lead, phase=phase, cadence=cadence,
+                           cadences=atividades.cadences(), templates=atividades.templates(),
+                           can_act=show["sdr"] or show["sales"], neg_results=NEG_RESULTS,
+                           users=crm.team_choices(), can_complete=atividades.can_complete,
+                           wa_locked=atividades.wa_locked, lock_tip=atividades.lock_tip,
+                           duration=atividades.duration, **_common())
+
+
+@bp.route("/crm/leads/<int:lead_id>/arquivos/<int:file_id>")
+def crm_lead_file(lead_id, file_id):
+    lead = _lead(lead_id)
+    item = db.session.get(V2LeadFile, file_id)
+    if item is None or item.lead_id != lead.id:
+        abort(404)
+    return send_file(io.BytesIO(item.content), download_name=item.filename, as_attachment=True)
+
+
+@bp.route("/crm/leads/<int:lead_id>/qualificacao", methods=["POST"])
+def crm_qualificacao(lead_id):
+    lead = _act(lead_id, "sdr")
+    try:
+        crm.save_qualification(lead, request.form, current_user.id)
+    except crm.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        flash(f"Qualificação salva: {crm.qual_count(lead)} de {len(crm.QUAL_REQUIRED)} respostas.", "success")
+    return _back(lead)
 
 
 def _act(lead_id: int, who: str):
@@ -206,6 +293,10 @@ def crm_edit(lead_id):
     lead = _act(lead_id, "sdr")
     try:
         changes = crm.update_data(lead, request.form, current_user.id)
+        if crm.is_team():
+            for role in ("sdr", "closer"):
+                if role in request.form and crm.set_owner(lead, role, request.form.get(role), current_user.id):
+                    changes.append(role)
     except crm.Refused as refused:
         flash(str(refused), "error")
     else:
@@ -228,7 +319,8 @@ def crm_note(lead_id):
     lead = _act(lead_id, "any")
     try:
         when = crm.parse_past(request.form.get("quando")) if current_user.is_master else None
-        crm.add_note(lead, request.form.get("texto", ""), current_user.id, at=when)
+        crm.add_note(lead, request.form.get("texto", ""), current_user.id, at=when,
+                     files=request.files.getlist("arquivos"))
     except crm.Refused as refused:
         flash(str(refused), "error")
     else:
@@ -263,8 +355,9 @@ def _board(funnel: str, template: str):
     columns = crm.board(funnel, owner, search)
     ids = [lead.id for col in columns for lead in col.leads]
     choices = crm.sdr_choices() if funnel == "sdr" else crm.closer_choices()
+    atividades.safe_expire()
     return render_template(template, columns=columns, owner=owner, search=search, choices=choices,
-                           open_meetings=crm.meetings_by_lead(ids), max_cards=crm.MAX_CARDS, funnel=funnel,
+                           open_meetings=crm.meetings_by_lead(ids), nexts=atividades.next_by_lead(ids), max_cards=crm.MAX_CARDS, funnel=funnel,
                            me=current_user, **_common())
 
 

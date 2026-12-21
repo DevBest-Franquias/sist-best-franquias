@@ -57,7 +57,7 @@ def test_v0_profiles_limit_sections(app, client, user_client):
     anonymous = app.test_client().get("/v2/")
     assert anonymous.status_code == 302 and "/login" in anonymous.headers["Location"]
     # administrador: entra pelo painel do CRM e vê as configurações
-    assert client.get("/v2/").headers["Location"].endswith("/v2/crm/")
+    assert client.get("/v2/").headers["Location"].endswith("/v2/crm/atividades")
     page = client.get("/v2/comercial/painel").get_data(as_text=True)
     assert "Administrador" in page and "Configurações" in page and "/v2/comercial/fila" in page
     # usuário comum: fila, bases, ligações, metas, pipeline, envios e alertas; nada de painel, gestão ou usuários
@@ -76,13 +76,13 @@ def test_v0_profiles_limit_sections(app, client, user_client):
     # SDR e closer: só metas e ligações (com os próprios números, pelo mesmo código do sistema atual)
     sdr, closer = login(app, "sdr"), login(app, "closer")
     for restricted in [sdr, closer]:
-        assert restricted.get("/v2/").headers["Location"].endswith("/v2/comercial/metas")
+        assert restricted.get("/v2/").headers["Location"].endswith("/v2/crm/atividades")
         assert restricted.get("/v2/comercial/metas").status_code == 200
         assert restricted.get("/v2/comercial/ligacoes").status_code == 200
         for path in ["/v2/comercial/fila", "/v2/comercial/bases/", "/v2/comercial/painel", "/v2/gestao/",
                      "/v2/configuracoes/alertas"]:
             response = restricted.get(path)
-            assert response.headers["Location"].endswith("/v2/comercial/metas"), path
+            assert response.headers["Location"].endswith("/v2/crm/atividades"), path
         # no sistema atual continua igual
         assert restricted.get("/fila").headers["Location"].endswith("/metas")
     assert "SDR" in sdr.get("/v2/comercial/metas").get_data(as_text=True)
@@ -134,7 +134,7 @@ def test_access_profiles_saved_per_person(app, client, user_client):
     assert "Gestor (sub-admin)" in page and "Personalizado" in page
     # gestor: todos os painéis, sem configurações
     client.post(f"/v2/configuracoes/acessos/{comum_id}", data={"perfil": "gestor"})
-    assert user_client.get("/v2/").headers["Location"].endswith("/v2/crm/")
+    assert user_client.get("/v2/").headers["Location"].endswith("/v2/crm/atividades")
     assert user_client.get("/v2/gestao/simulador").status_code == 200
     assert user_client.get("/v2/configuracoes/usuarios").status_code == 302
     assert user_client.get("/v2/configuracoes/acessos").status_code == 302
@@ -247,7 +247,7 @@ def test_team_profiles_migration(app):
             login_user(db.session.get(User, logins["mikael"]))
             assert sdr_owner_id() == 11  # SDR: só os próprios
     leina = login(app, "leina@best.com")
-    assert leina.get("/v2/").headers["Location"].endswith("/v2/crm/")
+    assert leina.get("/v2/").headers["Location"].endswith("/v2/crm/atividades")
     assert leina.get("/v2/gestao/simulador").status_code == 200
     assert leina.get("/v2/configuracoes/usuarios").status_code == 302
 

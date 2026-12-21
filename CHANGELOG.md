@@ -9,6 +9,40 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.15] — 21/12/2026 · Atividades, ficha do lead, cadências, mensagens e metas
+
+A 2.0 começa do zero, como no protótipo do BestPipe. O que é do Pipedrive fica só em *Dados do Pipedrive*.
+
+- **Atividades** (primeira tela do CRM e entrada de quem é SDR ou closer): saudação, quadros de atrasadas, para
+  hoje, reuniões de hoje e leads sem próximo passo, e as listas de atrasadas, hoje e próximos 7 dias, com concluir,
+  WhatsApp e ligar em cada linha. O time escolhe de quem é a agenda. Ao lado, o **calendário do mês**, com o dia
+  escolhido embaixo e *Agendar atividade*.
+- **Regras do protótipo**: mover de Lead novo para Tentativa de contato cria a **T1**; a T1 que não conecta cria a
+  **T2** (manhã → tarde do mesmo dia, tarde → manhã do próximo dia de operação); na T2 vale a **intensidade de
+  mensagens** (1 envio de WhatsApp a cada 5, 6 ou 7 tentativas da T2): sem completar, o lead vai para Perdido;
+  completando, nasce a atividade *Enviar WhatsApp*. Depois do envio, contam 2 dias úteis do SDR: sem resposta, o
+  lead vai sozinho para Perdido. Reunião agendada cria a videoconferência na agenda do closer e a confirmação de
+  presença na do SDR; o resultado da reunião fecha as duas e o no-show pede o reagendamento. Concluir uma
+  atividade pede o resultado, que move a etapa e sugere o próximo passo (o lead não fica sem atividade). Tudo
+  respeita o **horário de operação** de cada pessoa (seg a sex, 9h às 18h, mudável em Cadências).
+- **Ficha do lead como na imagem**: nome e etapas em setas no topo (com o tempo em cada uma), Ganho e Perdido; à
+  esquerda, *Dados do potencial franqueado*, *1 Qualificação SDR* (formulário, relatório automático da ligação para
+  a API4COM, gravação e tempo da ligação) e *2 Agendamento de reunião*; no centro, anotação (com até 5 arquivos)
+  ou atividade, *Foco* com o próximo passo e *Registros* com os filtros Tudo, Atividades, Anotações e Movimentações
+  no card, mantendo a divisão por fase da jornada (prospecção, closers, onboarding) com as cores. Para agendar a
+  reunião, a qualificação do SDR precisa estar completa.
+- **Cadências**: a de tentativas de ligação (padrão) e outras que o SDR aplica pela ficha; o time cria e edita.
+- **Mensagens de WhatsApp**: modelos com variáveis ({{primeiro_nome}}…) e alternativas sorteadas; cada envio sai
+  com pequenas variações. O time ajusta a intensidade de mensagens e vê o andamento de cada SDR.
+- **Metas e resultados** do CRM: indicadores do SDR (ligações, conectadas, contatos únicos, reuniões agendadas,
+  reagendadas, realizadas e comparecimento) e do closer (reuniões, comparecimento, COFs e contratos), por dia e no
+  mês, com metas por dia ou por mês e uma principal. O time configura as metas e o que cada função vê.
+- **Configurações → Dados e integrações**: números do CRM e os dados em JSON; API4COM (em breve), WhatsApp (ativo)
+  e a integração legado do Pipedrive, que voltou para *Dados do Pipedrive* no menu.
+- Os cartões dos funis e a tabela de Leads mostram a próxima atividade, "Aguardando iniciar o contato" ou "Sem
+  próximo passo". Tabelas novas: `v2_activity`, `v2_cadence`, `v2_template`, `v2_lead_file`; coluna `v2_lead.data`;
+  migração 9 (cadências e mensagens prontas).
+
 ## [2.0.0-alfa.14] — 21/12/2026 · Bases de leads da 2.0 e Leads numa tabela só
 
 - **O CRM parou de puxar as bases do sistema atual e o Pipedrive**: contatos das bases e pessoas do Pipedrive não

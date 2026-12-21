@@ -290,3 +290,233 @@
     }
   });
 })();
+
+// ------------------------------------------------------------------------------------------------
+// BestPipe (2.0.0-alfa.15): diálogos, janelas carregadas (concluir atividade, agendar, WhatsApp), abas da ficha,
+// filtro dos registros e os campos que aparecem conforme a escolha. Tudo funciona também sem JavaScript: as
+// janelas são páginas comuns e os formulários são enviados do jeito normal.
+(function () {
+  var modal = null;
+  function shared() {
+    if (modal) return modal;
+    modal = document.createElement("dialog");
+    modal.className = "dialog bp-dlg";
+    modal.setAttribute("aria-label", "Janela");
+    document.body.appendChild(modal);
+    return modal;
+  }
+  function openDialog(d) {
+    if (!d || !d.showModal) return;
+    if (!d.open) d.showModal();
+    var f = d.querySelector("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])");
+    if (f) f.focus();
+  }
+  function load(url) {
+    var d = shared();
+    fetch(url, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); url = r.url || url; return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        var body = doc.querySelector("[data-modal-body]");
+        if (!body) throw new Error("sem conteúdo");
+        d.className = "dialog bp-dlg" + (body.classList.contains("bp-modal-wide") ? " wide" : "");
+        d.innerHTML = "";
+        d.appendChild(document.importNode(body, true));
+        var h = d.querySelector("h2");
+        if (h) { h.id = "bp-modal-title"; d.setAttribute("aria-labelledby", "bp-modal-title"); }
+        init(d);
+        openDialog(d);
+      })
+      .catch(function () { location.href = url; });
+  }
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest("a[data-modal]");
+    if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); load(link.href); return; }
+    var open = e.target.closest("[data-dialog-open]");
+    if (open) {
+      var target = document.getElementById(open.dataset.dialogOpen);
+      var inside = open.closest("dialog");
+      if (inside && inside !== target) inside.close();
+      if (target) { e.preventDefault(); openDialog(target); }
+      return;
+    }
+    var close = e.target.closest("[data-dialog-close]");
+    if (close) { var dlg = close.closest("dialog"); if (dlg) { e.preventDefault(); dlg.close(); } return; }
+    if (e.target.tagName === "DIALOG") e.target.close(); // clique fora fecha
+    var ask = e.target.closest("button[data-confirm]");
+    if (ask && !window.confirm(ask.dataset.confirm)) e.preventDefault();
+  });
+
+  function setEnabled(box, on) {
+    box.hidden = !on;
+    box.querySelectorAll("input, select, textarea").forEach(function (f) { f.disabled = !on; });
+  }
+
+  // vary: pequenas mudanças no texto do WhatsApp para as mensagens não saírem idênticas (como no protótipo)
+  var SYN = [["Oi", "Olá"], ["tudo bem", "tudo certo", "como vai"], ["rapidinho", "rapidamente", "em poucos minutos"],
+    ["Posso te ligar", "Consigo te ligar", "Posso te fazer uma ligação"], ["para explicar", "pra te explicar", "para te mostrar"],
+    ["conversarmos", "falarmos", "batermos um papo"], ["Passando para saber", "Passando aqui para saber", "Queria saber"],
+    ["conseguiu ver", "chegou a ver"], ["minha mensagem", "a mensagem que te enviei", "minha última mensagem"],
+    ["é só responder", "basta responder", "é só me chamar"], ["Confirmando", "Passando para confirmar"],
+    ["Posso contar com você", "Posso confirmar sua presença", "Fica confirmado"], ["demonstrou interesse", "mostrou interesse"],
+    ["vou encerrar", "vou finalizar"], ["Ainda faz sentido para você", "Isso ainda faz sentido para você", "Ainda tem interesse"],
+    ["quando for um bom momento", "qual o melhor horário"], ["negócio próprio", "próprio negócio"]];
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function vary(t) {
+    var o = t.replace(/\{([^{}]*\|[^{}]*)\}/g, function (m, g) { return pick(g.split("|")); }), n = 0;
+    SYN.forEach(function (g) {
+      for (var i = 0; i < g.length; i++) {
+        var re = new RegExp("(^|[^\\p{L}])(" + escRe(g[i]) + ")(?![\\p{L}])", "iu"), mm = o.match(re);
+        if (mm) {
+          if (Math.random() < 0.65) {
+            var alt = pick(g.filter(function (x) { return x.toLowerCase() !== g[i].toLowerCase(); }));
+            alt = /^\p{Lu}/u.test(mm[2]) ? alt[0].toUpperCase() + alt.slice(1) : alt[0].toLowerCase() + alt.slice(1);
+            o = o.replace(re, function (x, a) { return a + alt; }); n++;
+          }
+          break;
+        }
+      }
+    });
+    if (Math.random() < 0.4 && /^(Oi|Olá|Bom dia|Boa tarde|Boa noite), /.test(o)) { o = o.replace(/^(Oi|Olá|Bom dia|Boa tarde|Boa noite), /, "$1 "); n++; }
+    if (Math.random() < 0.35 && /!(?=\s)/.test(o)) { o = o.replace(/!(?=\s)/, "."); n++; }
+    if (Math.random() < 0.3 && /\?$/.test(o)) { o = o.replace(/\?$/, "? Fico no aguardo."); n++; }
+    return { text: o, changes: n };
+  }
+
+  function init(root) {
+    // abas (ficha do lead: anotação ou atividade)
+    root.querySelectorAll("[data-tabs]").forEach(function (box) {
+      var tabs = box.querySelectorAll("[data-tab]");
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          tabs.forEach(function (t) { var on = t === tab; t.classList.toggle("on", on); t.setAttribute("aria-selected", on ? "true" : "false"); });
+          box.querySelectorAll("[data-panel]").forEach(function (p) { p.hidden = p.dataset.panel !== tab.dataset.tab; });
+        });
+      });
+    });
+    root.querySelectorAll("[data-tab-go]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var tab = document.querySelector('[data-tab="' + btn.dataset.tabGo + '"]');
+        if (!tab) return;
+        tab.click(); tab.scrollIntoView({ behavior: "smooth", block: "center" });
+        var f = document.querySelector('[data-panel="' + btn.dataset.tabGo + '"] input:not([type=hidden]):not([type=radio])');
+        if (f) setTimeout(function () { f.focus(); }, 300);
+      });
+    });
+    // registros: Tudo / Atividades / Anotações / Movimentações
+    root.querySelectorAll("[data-hfilter]").forEach(function (chips) {
+      var sec = chips.closest("section");
+      chips.querySelectorAll("button[data-k]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          chips.querySelectorAll("button").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on ? "true" : "false"); });
+          var k = b.dataset.k, any = false;
+          sec.querySelectorAll(".bp-tline > li").forEach(function (li) { li.hidden = k !== "all" && li.dataset.k !== k; });
+          sec.querySelectorAll(".v2-journey-step").forEach(function (step) {
+            var items = step.querySelectorAll(".bp-tline > li"), shown = 0;
+            items.forEach(function (li) { if (!li.hidden) shown++; });
+            step.hidden = k !== "all" && !shown;
+            if (shown) any = true;
+          });
+          var empty = sec.querySelector("[data-hempty]");
+          if (empty) empty.hidden = k === "all" || any;
+        });
+      });
+    });
+    // tipo de atividade: a mensagem sugerida só vale para WhatsApp
+    root.querySelectorAll("[data-act-type]").forEach(function (box) {
+      var form = box.closest("form");
+      var sync = function () {
+        var c = box.querySelector("input:checked"), wa = c && c.dataset.wa === "1";
+        form.querySelectorAll("[data-wa-only]").forEach(function (el) { el.hidden = !wa; });
+      };
+      box.addEventListener("change", sync); sync();
+    });
+    // reunião: link da sala só na online
+    root.querySelectorAll("[data-schedule]").forEach(function (box) {
+      var mode = box.querySelector("[data-mode]"), link = box.querySelector("[data-link]");
+      if (!mode || !link) return;
+      var sync = function () { var on = mode.value === "online"; link.hidden = !on; link.querySelector("input").required = on && !link.querySelector("input").disabled; };
+      mode.addEventListener("change", sync); sync();
+    });
+    // anexos: nomes dos arquivos escolhidos
+    root.querySelectorAll("[data-file-list]").forEach(function (input) {
+      input.addEventListener("change", function () {
+        var out = document.getElementById(input.dataset.fileList);
+        if (out) out.textContent = Array.prototype.map.call(input.files, function (f) { return f.name; }).join(", ");
+      });
+    });
+    // concluir atividade: o resultado escolhido mostra o próximo passo e, em "reunião agendada", os campos da reunião
+    root.querySelectorAll("form[data-complete]").forEach(function (form) {
+      var meet = form.querySelector("[data-meet-fields]");
+      var sync = function () {
+        var c = form.querySelector("input[name=resultado]:checked");
+        form.querySelectorAll("[data-next-for]").forEach(function (box) { setEnabled(box, !!c && box.dataset.nextFor === c.value); });
+        if (meet) {
+          var on = !!c && c.hasAttribute("data-meet");
+          setEnabled(meet, on);
+          meet.querySelectorAll("[name=quando], [name=closer], [name=email]").forEach(function (f) { f.required = on; });
+          var mode = meet.querySelector("[data-mode]"); if (mode) mode.dispatchEvent(new Event("change"));
+        }
+      };
+      form.addEventListener("change", function (e) { if (e.target.name === "resultado") sync(); });
+      sync();
+    });
+    // WhatsApp: modelo → texto com variação; Enviar abre a conversa; Copiar copia o texto
+    root.querySelectorAll("form[data-wa-form]").forEach(function (form) {
+      var area = form.querySelector("[data-wa-textarea]"), note = form.querySelector("[data-wa-changes]"), how = form.querySelector("[data-wa-how]");
+      var gen = function () {
+        var c = form.querySelector("input[name=modelo]:checked");
+        if (!c) return;
+        var v = vary(c.dataset.waText || "");
+        area.value = v.text;
+        if (note) note.textContent = "Variação automática: " + v.changes + (v.changes === 1 ? " ajuste" : " ajustes") + " em relação ao modelo. Você pode editar antes de enviar.";
+      };
+      form.addEventListener("change", function (e) { if (e.target.name === "modelo") gen(); });
+      var again = form.querySelector("[data-wa-vary]"); if (again) again.addEventListener("click", gen);
+      gen();
+      form.querySelector("[data-wa-send]").addEventListener("click", function (e) {
+        how.value = "enviado";
+        var w = window.open(form.dataset.waBase + encodeURIComponent(area.value), "_blank");
+        if (w) { try { w.opener = null; } catch (err) { /* outra origem */ } }
+        if (w === null && !window.confirm("O navegador bloqueou a abertura do WhatsApp. Registrar o envio mesmo assim?")) e.preventDefault();
+      });
+      form.querySelector("[data-wa-copy]").addEventListener("click", function (e) {
+        how.value = "copiado";
+        if (navigator.clipboard) {
+          e.preventDefault();
+          navigator.clipboard.writeText(area.value).then(function () { form.submit(); }, function () {
+            area.select(); window.alert("Não deu para copiar. Selecione o texto e copie manualmente.");
+          });
+        }
+      });
+    });
+    // cadência: adicionar e remover passos
+    root.querySelectorAll("form[data-steps]").forEach(function (form) {
+      var body = form.querySelector("[data-steps-body]");
+      form.querySelector("[data-step-add]").addEventListener("click", function () {
+        var rows = body.querySelectorAll("[data-step]"), last = rows[rows.length - 1], row = last.cloneNode(true);
+        row.querySelectorAll("input[name=passo_titulo]").forEach(function (f) { f.value = ""; });
+        var day = row.querySelector("input[name=passo_dia]"); day.value = (parseInt(last.querySelector("input[name=passo_dia]").value, 10) || 0) + 1;
+        body.appendChild(row); row.querySelector("input[name=passo_titulo]").focus();
+      });
+      body.addEventListener("click", function (e) {
+        var rm = e.target.closest("[data-step-remove]");
+        if (!rm) return;
+        var rows = body.querySelectorAll("[data-step]");
+        if (rows.length > 1) rm.closest("[data-step]").remove(); else rm.closest("[data-step]").querySelector("input[name=passo_titulo]").value = "";
+      });
+    });
+    // mensagens: inserir variável no texto
+    root.querySelectorAll("[data-tpl-var]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var area = document.querySelector("[data-tpl-text]");
+        if (!area) return;
+        var s = area.selectionStart || area.value.length;
+        area.value = area.value.slice(0, s) + b.dataset.tplVar + area.value.slice(area.selectionEnd || s);
+        area.focus(); area.selectionStart = area.selectionEnd = s + b.dataset.tplVar.length;
+      });
+    });
+  }
+  init(document);
+})();

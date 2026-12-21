@@ -1,0 +1,85 @@
+{% extends "v2/layout.html" %}
+{% block title %}Cadências{% endblock %}
+{% block content %}
+<div class="v2-head bp-head">
+  <div class="grow"><h1>Cadências</h1><p class="muted">Sequências de atividades que o sistema cria para o SDR.</p></div>
+  {% if team and not (editing or new) %}<a class="btn btn-sm" href="{{ url_for('v2.crm_cadencias', nova=1) }}">{{ icon('plus', 14) }}Nova cadência</a>{% endif %}
+</div>
+
+<div class="bp-hint">{{ icon('info', 16) }}<span><b>Cadência de tentativas de ligação (automática):</b> ao mover um lead de Lead novo para <b>Tentativa de contato</b>, o sistema cria a <b>T1 - Primeira tentativa de ligação</b>. Se a T1 não conectar, cria a <b>T2 - Segunda tentativa de ligação</b> na mesma etapa: T1 feita de manhã → T2 à tarde do mesmo dia; T1 feita à tarde → T2 na manhã do próximo dia de operação. Na T2 vale a <b>intensidade de mensagens</b>: se a T2 não conectar e completar as tentativas configuradas ({{ wa_every }} hoje), o sistema cria a atividade <b>Enviar WhatsApp</b> na mesma etapa; se não completar, o lead vai para <b>Perdido</b>. Depois do envio, contam 2 dias úteis do SDR: sem resposta, o lead vai sozinho para <b>Perdido</b>. Tudo respeita o horário de operação de cada colaborador.</span></div>
+
+{% if team and (editing or new) %}
+{% set steps = editing.steps if editing else [] %}
+<section class="bp-panel" id="editar">
+  <div class="bp-ph"><h3>{{ 'Editar ' ~ editing.name if editing else 'Nova cadência' }}</h3>{% if editing and editing.is_default %}<span class="bp-bd brand">Padrão para novos leads</span>{% endif %}</div>
+  <form method="post" action="{{ url_for('v2.crm_cadencia_salvar') }}" data-steps>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}">{% endif %}
+    <label class="field">Nome <span class="req">*</span><input name="nome" required maxlength="120" value="{{ editing.name if editing else '' }}"></label>
+    {% if editing and editing.is_default %}<p class="muted small">Na cadência padrão, o primeiro passo é a T1 e o segundo é a T2 (os títulos e tipos valem para as próximas atividades criadas).</p>{% endif %}
+    <div class="table-wrap"><table class="table bp-steps-table">
+      <thead><tr><th>Dia</th><th>Tipo</th><th>O que fazer</th><th>Mensagem</th><th><span class="sr-only">Remover</span></th></tr></thead>
+      <tbody data-steps-body>
+        {% for s in steps + [{}] * (1 if steps else 3) %}
+        <tr data-step>
+          <td><input type="number" name="passo_dia" min="0" max="60" value="{{ s.get('day', loop.index0) }}" aria-label="Dia" class="bp-num"></td>
+          <td><select name="passo_tipo" aria-label="Tipo">{% for k, v in types.items() %}<option value="{{ k }}" {{ 'selected' if s.get('type', 'ligacao') == k }}>{{ v }}</option>{% endfor %}</select></td>
+          <td><input name="passo_titulo" maxlength="200" value="{{ s.get('title', '') }}" aria-label="O que fazer" placeholder="Ex.: Ligar de novo"></td>
+          <td><select name="passo_msg" aria-label="Mensagem"><option value="">Nenhuma</option>{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if s.get('template') == t.id }}>{{ t.title }}</option>{% endfor %}</select></td>
+          <td><button type="button" class="icon-btn" data-step-remove aria-label="Remover passo">{{ icon('x', 14) }}</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-ghost btn-sm" data-step-add>{{ icon('plus', 14) }}Adicionar passo</button><span class="grow"></span>
+      <a class="btn btn-sm" href="{{ url_for('v2.crm_cadencias') }}">Cancelar</a>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar cadência</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+{% for c in cadences %}
+{% set st = c.steps %}
+<section class="bp-panel">
+  <div class="bp-ph">
+    <div class="bp-row"><h3>{{ c.name }}</h3>{% if c.is_default %}<span class="bp-bd brand">Padrão para novos leads</span>{% endif %}<span class="bp-bd">{{ st|length }} {{ 'passo' if st|length == 1 else 'passos' }} · {{ (st[-1].day + 1) if st else 0 }} {{ 'dia' if st and st[-1].day == 0 else 'dias' }}</span></div>
+    {% if team %}<span class="bp-row">
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.crm_cadencias', editar=c.id) }}#editar">{{ icon('pencil', 14) }}Editar</a>
+      {% if not c.is_default %}<form method="post" action="{{ url_for('v2.crm_cadencia_excluir', cadence_id=c.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" aria-label="Excluir cadência {{ c.name }}" data-confirm="Excluir a cadência {{ c.name }}?">{{ icon('trash', 14) }}</button></form>{% endif %}
+    </span>{% endif %}
+  </div>
+  <div class="bp-tl2">
+    {% for s in st %}
+    <div class="bp-stepc"><b>{{ icon(type_icons.get(s.type, 'phone'), 14) }}Dia {{ s.day }} · {{ types.get(s.type, s.type) }}</b><span>{{ s.title }}</span>{% if s.template %}{% for t in templates if t.id == s.template %}<span class="muted">Msg: {{ t.title }}</span>{% endfor %}{% endif %}</div>
+    {% if not loop.last %}<span class="muted" aria-hidden="true">{{ icon('arrow-right', 14) }}</span>{% endif %}
+    {% endfor %}
+  </div>
+  {% if not c.is_default %}<p class="muted small">Aplicada pela ficha do lead (Foco → Aplicar outra cadência) a leads em contato no funil de prospecção.</p>{% endif %}
+</section>
+{% endfor %}
+
+<section class="bp-panel" id="horario">
+  <div class="bp-ph"><h3>Horário de operação</h3><span class="muted small">As atividades automáticas e os prazos respeitam o horário de cada pessoa</span></div>
+  <div class="bp-list">
+    {% for u in ops %}{% set op = op_of(u.id) %}
+    <div class="bp-oprow">
+      <span class="grow"><b>{{ u.display_name }}</b><br><span class="muted small">{{ op_summary(op) }}</span></span>
+      {% if team %}
+      <details class="bp-more">
+        <summary>{{ icon('pencil', 13) }}Alterar</summary>
+        <form method="post" action="{{ url_for('v2.crm_horario', user_id=u.id) }}" class="bp-opform">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <fieldset class="bp-days"><legend class="sr-only">Dias de operação</legend>{% for d in weekdays %}<label><input type="checkbox" name="dia" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 in op.days }}><span>{{ d }}</span></label>{% endfor %}</fieldset>
+          <label class="field">Início<input type="time" name="inicio" value="{{ op.start }}" required></label>
+          <label class="field">Fim<input type="time" name="fim" value="{{ op.end }}" required></label>
+          <button class="btn btn-sm btn-primary" type="submit">Salvar</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+    {% else %}<p class="muted small">Ninguém com perfil de SDR ou closer ainda.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

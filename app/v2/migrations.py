@@ -140,6 +140,41 @@ def _bases_de_volta(conn) -> None:
                  {"d": json.dumps(data, ensure_ascii=False), "i": row[0]})
 
 
+def _atividades(conn) -> None:
+    """2.0.0-alfa.15: atividades, cadências e mensagens de WhatsApp (v2_activity, v2_cadence, v2_template,
+    v2_lead_file, pelo create_all; v2_lead.data pelo NEW_COLUMNS). Cria as cadências e as mensagens que vêm prontas
+    (as do protótipo) e, no menu salvo pelo master, põe Atividades no topo da seção CRM (as outras telas novas entram
+    no fim da seção dela sozinhas)."""
+    from datetime import datetime
+
+    from .atividades import CADENCES_SEED, TEMPLATES_SEED
+
+    now = datetime.now()
+    for key, name, default, steps in CADENCES_SEED:
+        if conn.execute(text("SELECT 1 FROM v2_cadence WHERE key = :k"), {"k": key}).first() is None:
+            conn.execute(text("INSERT INTO v2_cadence (key, name, funnel, is_default, steps_json, updated_at) "
+                              "VALUES (:k, :n, 'sdr', :d, :s, :u)"),
+                         {"k": key, "n": name, "d": default, "s": json.dumps(steps, ensure_ascii=False), "u": now})
+    for key, title, body in TEMPLATES_SEED:
+        if conn.execute(text("SELECT 1 FROM v2_template WHERE key = :k"), {"k": key}).first() is None:
+            conn.execute(text("INSERT INTO v2_template (key, title, text, updated_at) VALUES (:k, :t, :x, :u)"),
+                         {"k": key, "t": title, "x": body, "u": now})
+    row = conn.execute(text("SELECT id, data FROM v2_document WHERE space = 'menu' AND collection = 'config' "
+                            "AND doc_id = 'principal'")).first()
+    if row is None:
+        return
+    try:
+        data = json.loads(row[1] or "{}")
+    except ValueError:
+        return
+    for section in data.get("sections") or []:
+        if isinstance(section, dict) and section.get("id") == "crm" and isinstance(section.get("pages"), list):
+            section["pages"] = ["crm.atividades"] + [k for k in section["pages"] if k != "crm.atividades"]
+            conn.execute(text("UPDATE v2_document SET data = :d WHERE id = :i"),
+                         {"d": json.dumps(data, ensure_ascii=False), "i": row[0]})
+            return
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -149,6 +184,7 @@ MIGRATIONS = [
     (6, "2.0.0-alfa.8 · Leads e Bases numa área só; Lead novo só para o SDR direcionado", _leads_sao_bases),
     (7, "2.0.0-alfa.11 · carga dos funis do Pipedrive de novo, com o funil de cada SDR", _refazer_carga),
     (8, "2.0.0-alfa.14 · bases do sistema atual de volta em Dados do Pipedrive; Bases de leads da 2.0", _bases_de_volta),
+    (9, "2.0.0-alfa.15 · atividades, cadências e mensagens de WhatsApp no CRM", _atividades),
 ]
 
 

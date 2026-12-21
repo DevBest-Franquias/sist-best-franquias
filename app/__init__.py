@@ -358,6 +358,7 @@ NEW_COLUMNS = [
     ("v2_lead", "pd_stage", "VARCHAR(160)"),
     ("v2_lead", "pd_synced_at", "TIMESTAMP"),
     ("v2_lead", "lead_base_id", "INTEGER"),
+    ("v2_lead", "data", "TEXT"),
 ]
 
 

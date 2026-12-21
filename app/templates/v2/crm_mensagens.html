@@ -1,0 +1,65 @@
+{% extends "v2/layout.html" %}
+{% block title %}Mensagens de WhatsApp{% endblock %}
+{% block content %}
+<div class="v2-head bp-head">
+  <div class="grow"><h1>Mensagens de WhatsApp</h1><p class="muted">Modelos que o SDR e o closer usam para enviar pelo WhatsApp.</p></div>
+  {% if team and not (editing or new) %}<a class="btn btn-sm" href="{{ url_for('v2.crm_mensagens', nova=1) }}#editar">{{ icon('plus', 14) }}Nova mensagem</a>{% endif %}
+</div>
+
+{% if team %}
+<section class="bp-panel">
+  <div class="bp-ph"><h3>Intensidade de mensagens no WhatsApp</h3><span class="muted small">Protege os números contra bloqueio por excesso de mensagens</span></div>
+  <form method="post" action="{{ url_for('v2.crm_intensidade') }}" class="bp-row bp-wrap">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <span>Liberar <b>1 envio de WhatsApp</b> a cada</span>
+    <select name="tentativas" aria-label="Tentativas de ligação da T2 por envio" onchange="this.form.submit()">{% for v in choices %}<option value="{{ v }}" {{ 'selected' if v == wa_every }}>{{ v }}</option>{% endfor %}</select>
+    <span>tentativas de ligação da <b>T2</b> do SDR</span>
+    <noscript><button class="btn btn-sm" type="submit">Salvar</button></noscript>
+  </form>
+  <p class="muted small">Vale só para a T2 - Segunda tentativa de ligação (a T1 não conta). Cada ligação da T2 conta como tentativa. Quando a T2 que completa as tentativas não conecta, o sistema cria a atividade de envio do WhatsApp na própria etapa Tentativa de contato (regra manhã/tarde). Se a T2 não conectar e o WhatsApp não estiver liberado, o lead vai para Perdido.</p>
+  {% if progress %}
+  <div class="bp-list">
+    {% for p in progress %}
+    <div class="bp-oprow">
+      <span class="grow"><b>{{ p.user.display_name }}</b><br><span class="muted small">{{ p.count }} de {{ p.total }} tentativas da T2 para a próxima liberação{% if p.ready %} · {{ p.ready }} {{ 'WhatsApp liberado' if p.ready == 1 else 'WhatsApps liberados' }} aguardando envio{% endif %}</span></span>
+      <span class="bp-gbar" aria-hidden="true"><i style="width:{{ p.pct }}%"></i></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<div class="bp-hint">{{ icon('sparkles', 16) }}<span>Cada envio parte do modelo padrão e o sistema faz pequenas alterações automáticas (sinônimos, saudação e pontuação) para as mensagens não saírem idênticas. Use <b>{{ '{{primeiro_nome}}' }}</b> e outras variáveis, e <b>{opção 1|opção 2}</b> para alternativas sorteadas.</span></div>
+
+{% if team and (editing or new) %}
+<section class="bp-panel" id="editar">
+  <div class="bp-ph"><h3>{{ 'Editar mensagem' if editing else 'Nova mensagem' }}</h3></div>
+  <form method="post" action="{{ url_for('v2.crm_mensagem_salvar') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if editing %}<input type="hidden" name="id" value="{{ editing.id }}">{% endif %}
+    <label class="field">Título <span class="req">*</span><input name="titulo" required maxlength="120" value="{{ editing.title if editing else '' }}"></label>
+    <label class="field">Texto <span class="req">*</span><textarea name="texto" rows="6" required maxlength="2000" data-tpl-text>{{ editing.text if editing else '' }}</textarea></label>
+    <div class="bp-vars"><span class="muted small">Inserir variável:</span>{% for k, label in variables %}<button type="button" class="bp-bd brand" data-tpl-var="{{ '{{' ~ k ~ '}}' }}" title="{{ label }}">{{ k }}</button>{% endfor %}</div>
+    <div class="form-actions"><a class="btn btn-sm" href="{{ url_for('v2.crm_mensagens') }}">Cancelar</a><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar mensagem</button></div>
+  </form>
+</section>
+{% endif %}
+
+<div class="bp-tpls">
+  {% for t in templates %}
+  <article class="bp-tplc">
+    <div class="bp-ph"><h3>{{ t.title }}</h3>
+      {% if team %}<span class="bp-row">
+        <a class="icon-btn" href="{{ url_for('v2.crm_mensagens', editar=t.id) }}#editar" aria-label="Editar mensagem {{ t.title }}">{{ icon('pencil', 14) }}</a>
+        <form method="post" action="{{ url_for('v2.crm_mensagem_excluir', template_id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" aria-label="Excluir mensagem {{ t.title }}" data-confirm="Excluir a mensagem {{ t.title }}?">{{ icon('trash', 14) }}</button></form>
+      </span>{% endif %}
+    </div>
+    <p>{{ t.text }}</p>
+    <div class="bp-vars">{% for v in template_vars(t.text) %}<span class="bp-bd brand">{{ v }}</span>{% endfor %}</div>
+  </article>
+  {% else %}
+  <p class="muted">Nenhuma mensagem cadastrada.</p>
+  {% endfor %}
+</div>
+{% endblock %}

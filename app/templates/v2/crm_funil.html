@@ -34,10 +34,12 @@
             {% if team %}<span>{{ icon('briefcase', 12) }}{{ person(people, l.closer_id) }}</span>{% endif %}
           {% endif %}
           {% if m %}<span class="{{ 'text-danger' if m.starts_at <= now }}">{{ icon('calendar', 12) }}{{ m.starts_at.strftime('%d/%m %H:%M') }}{{ ' · registrar' if m.starts_at <= now }}</span>
-          {% elif l.pd_stage and l.pd_status in ('aberto', 'reuniao') %}<span title="Onde estava no Pipedrive">{{ icon('database', 12) }}{{ l.pd_stage.split(' · ')[-1] }}{% if l.touch_count %} · {{ l.touch_count|num }} {{ 'contato' if l.touch_count == 1 else 'contatos' }}{% endif %}</span>
-          {% elif sdr and l.touch_count %}<span>{{ icon('phone', 12) }}{{ l.touch_count|num }} {{ 'contato' if l.touch_count == 1 else 'contatos' }}{% if l.last_contact_on %} · último {{ l.last_contact_on.strftime('%d/%m') }}{% endif %}</span>
-          {% elif col.key == 'novo' %}<span>{{ icon('clock', 12) }}Aguardando iniciar o contato</span>
-          {% else %}<span>{{ icon('layers', 12) }}{{ l.origin or categories[l.category] }}</span>{% endif %}
+          {% elif col.key == 'novo' %}<span>{{ icon('play', 12) }}Aguardando iniciar o contato</span>
+          {% elif col.key in ('perdido', 'perda') %}<span>{{ icon('circle-x', 12) }}{{ (l.lost_reason if sdr else l.sales_lost_reason) or 'Perdido' }}</span>
+          {% elif col.key == 'ganho' %}<span>{{ icon('trophy', 12) }}Ganho</span>
+          {% elif nexts.get(l.id) %}{% set a = nexts[l.id] %}{% set st = act_state(a, now) %}<span class="v2-next {{ 'is-late' if st == 'late' }}{{ ' is-today' if st == 'today' }}">{% if st == 'late' %}<span class="v2-next-dot" aria-hidden="true"></span>{% endif %}{{ icon(type_icons[a.type], 12) }}{{ act_line(a, now) }}</span>
+          {% elif not (sdr and col.key == 'reuniao') %}<span class="v2-next is-none">{{ icon('alert-triangle', 12) }}Sem próximo passo</span>
+          {% endif %}
         </span>
       </a>
       {% else %}

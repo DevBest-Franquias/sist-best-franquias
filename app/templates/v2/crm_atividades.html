@@ -1,0 +1,152 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import person, act_buttons with context %}
+{% block title %}Atividades{% endblock %}
+{% set here = request.full_path.rstrip('?') %}
+
+{% macro act_row(a, show_owner) -%}
+{% set l = leads.get(a.lead_id) %}{% set st = act_state(a, now) %}
+<div class="bp-arow {{ st }}">
+  {% if a.kind == 'meeting' %}
+  <a class="bp-chk" href="{{ url_for('v2.crm_lead', lead_id=l.id) }}#agendamento" aria-label="Abrir a reunião de {{ l.name }}">{{ icon('check', 15) }}</a>
+  {% else %}
+  <a class="bp-chk" href="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, voltar=here) }}" data-modal aria-label="Concluir: {{ a.title }}">{{ icon('check', 15) }}</a>
+  {% endif %}
+  <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
+  <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id) }}"><b>{{ a.title }}</b><span>{{ l.name }} · {{ stage_label(l) }}{% if show_owner %} · {{ person(people, a.owner_id) }}{% endif %}</span></a>
+  <span class="bp-when">{{ when_label(a.due_at, now) if st != 'today' else a.due_at.strftime('%H:%M') }}</span>
+  <span class="bp-ab">{{ act_buttons(a, l, here) }}</span>
+</div>
+{%- endmacro %}
+
+{% block content %}
+<div class="v2-head bp-head">
+  <div class="grow"><h1>Atividades</h1></div>
+  <div class="bp-seg" role="group" aria-label="Ver atividades como">
+    <a class="{{ 'on' if view == 'lista' }}" aria-pressed="{{ 'true' if view == 'lista' else 'false' }}" href="{{ url_for('v2.crm_atividades', pessoa=owner) }}">{{ icon('list', 15) }}Lista</a>
+    <a class="{{ 'on' if view == 'calendario' }}" aria-pressed="{{ 'true' if view == 'calendario' else 'false' }}" href="{{ url_for('v2.crm_atividades', ver='calendario', pessoa=owner) }}">{{ icon('calendar', 15) }}Calendário</a>
+  </div>
+</div>
+
+{% macro owner_select(extra={}) -%}
+{% if ops %}
+<form method="get" class="bp-owner">
+  {% for k, v in extra.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <label class="small"><span class="muted">Ver agenda de</span>
+    <select name="pessoa" onchange="this.form.submit()"><option value="">Toda a equipe</option>{% for u in ops %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>
+  </label>
+  <noscript><button class="btn btn-sm" type="submit">Ver</button></noscript>
+</form>
+{% endif %}
+{%- endmacro %}
+
+{% if view == 'lista' %}
+  {% if wa %}
+  <div class="bp-hint {{ 'ok' if wa.ready }} bp-wabar">{{ icon('message-circle', 16) }}
+    <span class="grow"><b>Intensidade do WhatsApp (T2):</b> {{ wa.count }} de {{ wa.total }} tentativas de ligação da T2.
+      {% if wa.count >= wa.total - 1 %}A próxima T2 não conectada libera 1 envio de WhatsApp.{% else %}Faltam {{ wa.total - wa.count }} tentativas da T2 para liberar o próximo envio. Até lá, a T2 não conectada leva o lead para Perdido.{% endif %}
+      {% if wa.ready %}WhatsApp liberado para enviar: {% for l in wa.ready %}<a href="{{ url_for('v2.crm_lead', lead_id=l.id) }}">{{ l.name.split()[0] }}</a>{{ ', ' if not loop.last else '.' }}{% endfor %}{% endif %}</span>
+    <span class="bp-gbar" aria-hidden="true"><i style="width:{{ wa.pct }}%"></i></span>
+  </div>
+  {% endif %}
+
+  <div class="bp-row bp-greet">
+    <div class="grow"><h2>{{ greeting }}, {{ first_name }}.</h2>
+      <p class="muted">{% if late %}Você tem {{ late|length }} {{ 'atividade atrasada' if late|length == 1 else 'atividades atrasadas' }}. Comece por {{ 'ela' if late|length == 1 else 'elas' }}.{% else %}Nada atrasado. Siga o plano do dia.{% endif %}</p></div>
+    {{ owner_select() }}
+  </div>
+
+  <div class="bp-tiles">
+    <div class="bp-tile {{ 'red' if late }}"><b>{{ late|length }}</b><span>Atrasadas</span></div>
+    <div class="bp-tile amber"><b>{{ today|length }}</b><span>Para hoje</span></div>
+    <div class="bp-tile"><b>{{ meetings|length }}</b><span>Reuniões hoje</span></div>
+    <div class="bp-tile {{ 'amber' if stale }}"><b>{{ stale|length }}</b><span>Leads sem próximo passo</span></div>
+  </div>
+
+  {% if stale %}
+  <section class="bp-panel">
+    <div class="bp-ph"><h3>Leads sem próximo passo</h3><span class="muted small">Etapa sem atividade é negócio parado</span></div>
+    <div class="bp-list">
+      {% for l in stale %}
+      <div class="bp-arow">
+        <span class="bp-ai warn">{{ icon('alert-triangle', 16) }}</span>
+        <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id) }}"><b>{{ l.name }}</b><span>{{ stage_label(l) }} há {{ time_in_stage(l, now) }}</span></a>
+        <a class="btn btn-sm" href="{{ url_for('v2.crm_atividade_nova', lead=l.id, voltar=here) }}" data-modal>{{ icon('plus', 14) }}Agendar</a>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if meetings %}
+  <section class="bp-panel">
+    <div class="bp-ph"><h3>Reuniões de hoje</h3></div>
+    <div class="bp-list">
+      {% for m in meetings %}{% set l = meeting_leads.get(m.lead_id) %}{% if l %}
+      <div class="bp-arow">
+        <span class="bp-ai">{{ icon('video', 16) }}</span>
+        <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id) }}"><b>{{ l.name }}</b><span>Reunião agendada · closer {{ person(people, m.closer_id) }} · SDR {{ person(people, m.sdr_id) }}</span></a>
+        <span class="bp-when">{{ m.starts_at.strftime('%H:%M') }}</span>
+        {% if m.link %}<span class="bp-ab"><a class="btn btn-sm" href="{{ m.link }}" target="_blank" rel="noopener">{{ icon('video', 13) }}Entrar</a></span>{% endif %}
+      </div>
+      {% endif %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="bp-panel">
+    <div class="bp-ph"><h3>Atrasadas</h3>{% if late %}<span class="bp-bd red">{{ late|length }}</span>{% endif %}</div>
+    {% if late %}<div class="bp-list">{% for a in late %}{{ act_row(a, not owner) }}{% endfor %}</div>{% else %}<p class="muted small">Nenhuma atividade atrasada.</p>{% endif %}
+  </section>
+  <section class="bp-panel">
+    <div class="bp-ph"><h3>Hoje</h3></div>
+    {% if today %}<div class="bp-list">{% for a in today %}{{ act_row(a, not owner) }}{% endfor %}</div>{% else %}<p class="muted small">Nenhuma outra atividade para hoje.</p>{% endif %}
+  </section>
+  <section class="bp-panel">
+    <div class="bp-ph"><h3>Próximos 7 dias</h3></div>
+    {% if upcoming %}<div class="bp-list">{% for a in upcoming %}{{ act_row(a, not owner) }}{% endfor %}</div>{% else %}<p class="muted small">Nada agendado para os próximos dias.</p>{% endif %}
+  </section>
+
+{% else %}
+  {% set mes = month.strftime('%Y-%m') %}
+  <div class="bp-row bp-calnav">
+    <a class="icon-btn" href="{{ url_for('v2.crm_atividades', ver='calendario', mes=prev_month.strftime('%Y-%m'), pessoa=owner) }}" aria-label="Mês anterior">{{ icon('chevron-left', 16) }}</a>
+    <h2>{{ month_names[month.month - 1]|capitalize }} {{ month.year }}</h2>
+    <a class="icon-btn" href="{{ url_for('v2.crm_atividades', ver='calendario', mes=next_month.strftime('%Y-%m'), pessoa=owner) }}" aria-label="Próximo mês">{{ icon('chevron-right', 16) }}</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.crm_atividades', ver='calendario', pessoa=owner) }}">Hoje</a>
+    <span class="grow"></span>
+    {{ owner_select({'ver': 'calendario', 'mes': mes}) }}
+  </div>
+  <div class="bp-cal" role="grid" aria-label="Calendário de {{ month_names[month.month - 1] }}">
+    {% for d in ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'] %}<div class="bp-dow" role="columnheader">{{ d }}</div>{% endfor %}
+    {% for week in weeks %}{% for d in week %}
+    {% set items = by_day.get(d, []) %}
+    <a class="bp-day {{ 'out' if d.month != month.month }} {{ 'today' if d == now.date() }} {{ 'sel' if d == selected }}" role="gridcell"
+       href="{{ url_for('v2.crm_atividades', ver='calendario', mes=mes, dia=d.isoformat(), pessoa=owner) }}"
+       aria-label="{{ d.day }} de {{ month_names[d.month - 1] }}, {{ items|length }} {{ 'atividade' if items|length == 1 else 'atividades' }}">
+      <span class="n">{{ d.day }}</span>
+      {% for a in items[:3] %}{% set l = leads[a.lead_id] %}<span class="bp-chip {{ 'done' if a.done else ('meet' if a.type == 'video' else ('late' if act_state(a, now) == 'late' else '')) }}" title="{{ a.title }} · {{ l.name }}">{{ a.due_at.strftime('%H:%M') }} {{ l.name.split()[0] }}</span>{% endfor %}
+      {% if items|length > 3 %}<span class="bp-chip mo">+{{ items|length - 3 }}</span>{% endif %}
+      {% if items %}<span class="cn">{{ items|length }}</span>{% endif %}
+    </a>
+    {% endfor %}{% endfor %}
+  </div>
+  {% set di = by_day.get(selected, []) %}
+  <section class="bp-panel">
+    <div class="bp-ph"><h3>{{ weekdays_long[selected.weekday()] }}, {{ selected.strftime('%d/%m/%Y') }}</h3>
+      <a class="btn btn-sm" href="{{ url_for('v2.crm_atividade_nova', dia=selected.isoformat(), voltar=here) }}" data-modal>{{ icon('plus', 14) }}Agendar atividade</a></div>
+    {% if di %}
+    <div class="bp-list">
+      {% for a in di %}
+        {% if a.done %}{% set l = leads[a.lead_id] %}
+        <div class="bp-arow">
+          <span class="bp-chk ok">{{ icon('check', 15) }}</span><span class="bp-ai">{{ icon(type_icons[a.type], 16) }}</span>
+          <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id) }}"><b class="strike">{{ a.title }}</b><span>{{ l.name }} · {{ a.result_label or 'Concluída' }}</span></a>
+          <span class="bp-when">{{ a.due_at.strftime('%H:%M') }}</span>
+        </div>
+        {% else %}{{ act_row(a, not owner) }}{% endif %}
+      {% endfor %}
+    </div>
+    {% else %}<p class="muted small">Nenhuma atividade neste dia.</p>{% endif %}
+  </section>
+{% endif %}
+{% endblock %}

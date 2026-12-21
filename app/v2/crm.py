@@ -54,6 +54,16 @@ SALES_LOST = ["Sem capital para investir", "Desistiu do negócio", "Escolheu out
 
 MAX_NOTE = 2000
 
+# Qualificação do SDR (sessão 1 da ficha, como no protótipo): fica em v2_lead.data
+QUAL_FIELDS = [("q_vendas", "Já trabalhou com vendas?", "yesno"),
+               ("q_atual", "Trabalha com o que atualmente?", "text"),
+               ("q_fin", "Tem experiência no mercado financeiro ou com produtos financeiros?", "yesno"),
+               ("q_empreender", "Já pensou em empreender e ter seu próprio negócio?", "yesno"),
+               ("q_desafio", "Qual seu principal desafio ou necessidade atualmente?", "textarea"),
+               ("s2_info", "Informações relevantes do SDR", "textarea")]
+QUAL_REQUIRED = [k for k, _l, _t in QUAL_FIELDS if k != "s2_info"]
+ORIGINS = ["Indicação", "Instagram", "Facebook Ads", "Google Ads", "Site", "Evento", "Lista fria", "Outro"]
+
 
 class Refused(ValueError):
     """Movimento que as regras do funil não deixam fazer (a mensagem vai para a pessoa)."""
@@ -123,16 +133,24 @@ def _log(lead: V2Lead, kind: str, *, funnel: str | None = None, from_stage: str 
 
 
 def _set_sdr(lead: V2Lead, to: str, user_id: int | None, text: str | None = None, at: datetime | None = None):
+    from . import atividades
+
     at = at or now_br()
+    before = lead.sdr_stage
     _log(lead, "etapa", funnel="sdr", from_stage=lead.sdr_stage, to_stage=to, text=text, user_id=user_id, at=at)
     lead.sdr_stage, lead.sdr_stage_at, lead.updated_at = to, at, at
+    atividades.on_stage(lead, "sdr", before, to, user_id)
 
 
 def _set_sales(lead: V2Lead, to: str | None, user_id: int | None, text: str | None = None,
                at: datetime | None = None):
+    from . import atividades
+
     at = at or now_br()
+    before = lead.sales_stage
     _log(lead, "etapa", funnel="vendas", from_stage=lead.sales_stage, to_stage=to, text=text, user_id=user_id, at=at)
     lead.sales_stage, lead.sales_stage_at, lead.updated_at = to, (at if to else None), at
+    atividades.on_stage(lead, "vendas", before, to, user_id)
 
 
 # ------------------------------------------------------------------ criar e importar
@@ -280,6 +298,45 @@ def set_owner(lead: V2Lead, role: str, value, user_id: int) -> bool:
     return True
 
 
+def qual_count(lead: V2Lead) -> int:
+    data = lead.fields()
+    return sum(1 for k in QUAL_REQUIRED if str(data.get(k) or "").strip())
+
+
+def qual_missing(lead: V2Lead) -> int:
+    return len(QUAL_REQUIRED) - qual_count(lead)
+
+
+def save_qualification(lead: V2Lead, form, user_id: int) -> int:
+    """Respostas da conversa com o potencial franqueado (o closer vê em forma de resumo)."""
+    data = lead.fields()
+    changed = 0
+    for key, _label, kind in QUAL_FIELDS:
+        if key not in form:
+            continue
+        value = (form.get(key) or "").strip()[:MAX_NOTE]
+        if kind == "yesno" and value not in ("", "Sim", "Não"):
+            value = ""
+        if (data.get(key) or "") != value:
+            data[key] = value
+            changed += 1
+    recording = (form.get("s2_grav") or "").strip()[:500]
+    if recording and not recording.startswith(("https://", "http://")):
+        raise Refused("A gravação da ligação precisa ser um link (https://).")
+    if "s2_grav" in form and (data.get("s2_grav") or "") != recording:
+        data["s2_grav"] = recording
+        changed += 1
+    if changed:
+        if any(k in form for k in QUAL_REQUIRED):
+            data["qual_at"], data["qual_by"] = now_br().strftime("%Y-%m-%dT%H:%M"), user_id
+        lead.set_fields(data)
+        lead.updated_at = now_br()
+        _log(lead, "dados", text=f"Qualificação do SDR: {qual_count(lead)} de {len(QUAL_REQUIRED)} respostas",
+             user_id=user_id)
+        db.session.commit()
+    return changed
+
+
 # ------------------------------------------------------------------ direcionar leads para os SDRs
 # Só cai no funil de prospecção do SDR o lead que o time direciona para ele (por base, em quantidade, ou escolhendo
 # na tabela). Lead sem SDR fica em Leads, como "não direcionado".
@@ -349,12 +406,34 @@ def parse_past(value: str | None) -> datetime | None:
     return when.replace(second=0, microsecond=0, tzinfo=None)
 
 
-def add_note(lead: V2Lead, text: str, user_id: int, at: datetime | None = None) -> None:
-    """Anotação. at: data passada (só o admin master, para lançar dados antigos)."""
+MAX_FILES = 5
+MAX_FILE_MB = 5
+
+
+def add_note(lead: V2Lead, text: str, user_id: int, at: datetime | None = None, files=()) -> None:
+    """Anotação, com arquivos anexados (até 5, de até 5 MB cada; ficam no banco). at: data passada (só o admin
+    master, para lançar dados antigos)."""
+    from .models import V2LeadFile
+
     text = (text or "").strip()[:MAX_NOTE]
-    if not text:
+    files = [f for f in files if f and f.filename]
+    if not text and not files:
         raise Refused("Escreva a anotação.")
-    _log(lead, "nota", text=text, user_id=user_id, at=at)
+    if len(files) > MAX_FILES:
+        raise Refused(f"Anexe no máximo {MAX_FILES} arquivos por anotação.")
+    contents = []
+    for upload in files:
+        content = upload.read()
+        if len(content) > MAX_FILE_MB * 1024 * 1024:
+            raise Refused(f"O arquivo {upload.filename} passa de {MAX_FILE_MB} MB.")
+        contents.append((upload.filename[-255:], content))
+    event = V2LeadEvent(lead_id=lead.id, at=at or now_br(), user_id=user_id, kind="nota",
+                        text=text or "Arquivo anexado")
+    db.session.add(event)
+    db.session.flush()
+    for name, content in contents:
+        db.session.add(V2LeadFile(lead_id=lead.id, event_id=event.id, filename=name, content=content,
+                                  size=len(content), uploaded_at=now_br(), uploaded_by=user_id))
     lead.updated_at = now_br()
     db.session.commit()
 
@@ -376,17 +455,14 @@ def sdr_targets(lead: V2Lead) -> list[tuple[str, str]]:
         return [("tentativa", SDR_LABEL["tentativa"])]
     if stage == "reuniao":
         meeting = open_meeting(lead)
-        if meeting is None and last_meeting(lead) is None:
-            # Reunião marcada no Pipedrive (carga antiga, até a 2.0.0-alfa.13): o CRM não tem a reunião, então o SDR
-            # ainda mexe no lead
-            return [(k, v) for k, v in SDR_STAGES if k not in ("novo", "reuniao")]
         if meeting is None or meeting.starts_at <= now_br():
             return []  # reunião já começou (só o closer registra) ou já teve resultado (ganho do SDR)
         return [("reagendar", SDR_LABEL["reagendar"]), ("perdido", SDR_LABEL["perdido"])]
     return [(k, v) for k, v in SDR_STAGES if k not in ("novo", "reuniao", stage)]
 
 
-def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "") -> None:
+def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True,
+             auto: bool = False) -> None:
     if to not in SDR_LABEL:
         raise Refused("Etapa desconhecida.")
     if to == "reuniao":
@@ -411,16 +487,26 @@ def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = 
         _log(lead, "resultado", funnel="vendas", text=f"Reunião de {meeting.starts_at:%d/%m %H:%M} cancelada "
                                                      f"pelo SDR ({SDR_LABEL[to]})", user_id=user_id, at=now)
         _set_sales(lead, None, user_id, "Saiu do funil de vendas (reunião cancelada)", now)
+    if auto and text:
+        text += " · T2 não conectada e WhatsApp não liberado pela intensidade de mensagens"
     _set_sdr(lead, to, user_id, text, now)
-    db.session.commit()
+    if commit:
+        db.session.commit()
 
 
-def schedule(lead: V2Lead, form, user_id: int) -> V2Meeting:
-    """Agenda a reunião: ganho do SDR. O lead vai para Reunião agendada nos dois funis."""
+def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None, commit: bool = True) -> V2Meeting:
+    """Agenda a reunião: ganho do SDR. O lead vai para Reunião agendada nos dois funis. A qualificação do SDR
+    precisa estar completa (regra do protótipo)."""
+    from . import atividades
+
     if lead.sdr_stage in ("novo", "perdido") or open_meeting(lead) is not None:
         raise Refused("Só dá para agendar a partir de Tentativa de contato, Retorno de contato ou Reagendar.")
     if lead.sales_stage and lead.sales_stage != "reuniao":
         raise Refused("O lead já está no funil de vendas.")
+    missing = qual_missing(lead)
+    if missing:
+        raise Refused(f"Para agendar a reunião, a qualificação do SDR precisa estar completa. Faltam {missing} de "
+                      f"{len(QUAL_REQUIRED)} respostas.")
     when = parse_when(form.get("quando"))
     if when is None:
         raise Refused("Informe a data e a hora da reunião.")
@@ -457,7 +543,9 @@ def schedule(lead: V2Lead, form, user_id: int) -> V2Meeting:
     _set_sdr(lead, "reuniao", user_id, "Ganho do SDR: reunião agendada", now)
     if lead.sales_stage != "reuniao":
         _set_sales(lead, "reuniao", user_id, f"Entrou no funil de vendas de {closer.display_name}", now)
-    db.session.commit()
+    atividades.on_meeting(lead, meeting, user_id, keep=keep_activity)
+    if commit:
+        db.session.commit()
     return meeting
 
 
@@ -483,7 +571,10 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int) -> N
     now = now_br()
     if meeting.starts_at > now:
         raise Refused("A reunião ainda não começou: o resultado é registrado depois do horário de início.")
+    from . import atividades
+
     lead = db.session.get(V2Lead, meeting.lead_id)
+    atividades.on_meeting_result(lead, meeting, status, user_id)
     meeting.status, meeting.result_at, meeting.result_by = status, now, user_id
     meeting.note = (note or "").strip()[:MAX_NOTE] or None
     text = f"Reunião de {meeting.starts_at:%d/%m %H:%M}: {MEETING_STATUS[status]}"
@@ -493,6 +584,7 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int) -> N
     if status in NO_SHOW:
         _set_sdr(lead, "reagendar", user_id, MEETING_STATUS[status], now)
         _set_sales(lead, None, user_id, "Saiu do funil de vendas (no-show)", now)
+        atividades.after_no_show(lead, status, user_id)
     db.session.commit()
 
 
@@ -507,7 +599,7 @@ def sales_targets(lead: V2Lead) -> list[tuple[str, str]]:
     return [(k, v) for k, v in SALES_STAGES if k != lead.sales_stage]
 
 
-def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "") -> None:
+def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True) -> None:
     if to not in SALES_LABEL:
         raise Refused("Etapa desconhecida.")
     if not lead.sales_stage:
@@ -522,7 +614,8 @@ def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str 
     if note.strip():
         text = f"{text} · {note.strip()[:MAX_NOTE]}" if text else note.strip()[:MAX_NOTE]
     _set_sales(lead, to, user_id, text)
-    db.session.commit()
+    if commit:
+        db.session.commit()
 
 
 # ------------------------------------------------------------------ telas
@@ -600,6 +693,20 @@ def stage_times(lead: V2Lead, funnel: str) -> list[dict]:
     return out
 
 
+def stage_totals(lead: V2Lead, funnel: str) -> dict[str, timedelta]:
+    """Tempo somado em cada etapa de um funil (a barra de etapas da ficha mostra embaixo do nome)."""
+    rows = (V2LeadEvent.query.filter_by(lead_id=lead.id, funnel=funnel)
+            .filter(V2LeadEvent.kind.in_(("criado", "etapa"))).order_by(V2LeadEvent.at, V2LeadEvent.id).all())
+    out: dict[str, timedelta] = {}
+    now = now_br()
+    for i, row in enumerate(rows):
+        if not row.to_stage:
+            continue
+        end = rows[i + 1].at if i + 1 < len(rows) else now
+        out[row.to_stage] = out.get(row.to_stage, timedelta()) + max(end - row.at, timedelta())
+    return out
+
+
 @dataclass
 class Column:
     key: str
@@ -640,11 +747,6 @@ def search_filter(query, search: str):
     if len(digits) >= 4:
         terms.append(V2Lead.phone.like(f"%{digits.lstrip('0')}%"))
     return query.filter(or_(*terms))
-
-
-# Situação no Pipedrive que a carga antiga (até a 2.0.0-alfa.13) deixou em alguns leads (só exibição)
-PD_STATUS = {"aberto": "No pré-vendas", "reuniao": "Com os closers", "ganho": "Ganho no Pipedrive",
-             "perdido": "Perdido no Pipedrive", "entrada": "Entrada do Pipedrive"}
 
 
 def funnel_choices() -> list[tuple[str, list[tuple[str, str]]]]:

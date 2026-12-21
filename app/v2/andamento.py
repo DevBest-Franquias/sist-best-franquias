@@ -31,7 +31,7 @@ DEFAULT = [
     ("Guia de copy e contratos dentro do sistema", PHASES[1], "fazer"),
     ("CRM próprio: base de leads (Bases de leads da 2.0 e cadastro à mão)", PHASES[2], "feito"),
     ("CRM próprio: funil de prospecção e funil de vendas, com registro de cada movimento", PHASES[2], "feito"),
-    ("Fluxo T1 → T2 → WhatsApp → 2 dias úteis → perdido", PHASES[2], "fazer"),
+    ("Fluxo T1 → T2 → WhatsApp → 2 dias úteis → perdido", PHASES[2], "feito"),
     ("Contador de capacidade diária (500 leads por SDR na semana, ~200 ligações por dia)", PHASES[2], "fazer"),
     ("Onboarding e Ongoing com etapas próprias", PHASES[2], "fazer"),
     ("WhatsApp oficial (API do Meta Business)", PHASES[2], "fazer"),
@@ -39,7 +39,7 @@ DEFAULT = [
     ("Pipedrive deixa de ser a fonte (depois do CRM validado com o time)", PHASES[3], "fazer"),
     ("Seção Dados do Pipedrive, para conferência enquanto ele estiver ativo", PHASES[0], "feito"),
     ("Reuniões no CRM: agendada é o ganho do SDR, comparecimento e no-show", PHASES[2], "feito"),
-    ("CRM próprio: atividades, cadências e metas do lead", PHASES[2], "fazer"),
+    ("CRM próprio: atividades, cadências e metas do lead", PHASES[2], "feito"),
     ("Desenho final dos funis com o time", PHASES[2], "andamento"),
     ("Bases da prospecção ativa dentro do CRM, alimentado pelo Pipedrive", PHASES[2], "feito"),
     ("Leads e bases numa área só; Lead novo só para o SDR direcionado", PHASES[2], "feito"),
@@ -50,6 +50,8 @@ DEFAULT = [
     ("Datas pelo admin master, seta de voltar, fim da jornada e crachás de admin", PHASES[2], "feito"),
     ("Bases de leads próprias da 2.0, separadas de Leads; bases do sistema atual de volta em Dados do Pipedrive",
      PHASES[2], "feito"),
+    ("Ficha do lead como no desenho, mensagens de WhatsApp e Configurações → Dados e integrações", PHASES[2], "feito"),
+    ("Integração com a API4COM (ligação, gravação e relatório automático na ficha)", PHASES[2], "fazer"),
 ]
 
 

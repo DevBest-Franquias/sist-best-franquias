@@ -46,7 +46,7 @@
     <td class="nowrap"><span class="v2-stage is-{{ l.sales_stage or l.sdr_stage }}">{{ stage_label(l) }}</span></td>
     <td class="nowrap">{% if who %}{{ person(people, who) }}{% else %}<span class="badge badge-warning nowrap">Sem responsável</span>{% endif %}</td>
     <td class="nowrap muted">{{ time_in_stage(l, now) }}</td>
-    <td class="nowrap">{% if step %}<span class="v2-next {{ 'is-late' if step.late }}{{ ' is-today' if step.today }}">{% if step.late %}<span class="v2-next-dot" aria-hidden="true"></span>{% endif %}{{ icon(step.icon, 13) }}{{ step.text }}</span>{% else %}<span class="badge badge-neutral nowrap">Sem próximo passo</span>{% endif %}</td>
+    <td class="nowrap">{% if step %}<span class="v2-next {{ 'is-late' if step.late }}{{ ' is-today' if step.today }}">{% if step.late %}<span class="v2-next-dot" aria-hidden="true"></span>{% endif %}{{ icon(step.icon, 13) }}{{ step.text }}</span>{% elif not l.sales_stage and l.sdr_stage == 'novo' %}<span class="muted">{{ icon('play', 12) }} Aguardando iniciar o contato</span>{% elif l.sdr_stage == 'perdido' and not l.sales_stage or l.sales_stage in ('ganho', 'perda') %}<span class="muted">—</span>{% else %}<span class="badge badge-warning nowrap">Sem próximo passo</span>{% endif %}</td>
   </tr>
   {% endfor %}
   </tbody>
@@ -83,14 +83,38 @@
 </dialog>
 {%- endmacro %}
 
-{% macro dialog_script() -%}
-<script>
-document.addEventListener("click", function (e) {
-  var open = e.target.closest("[data-dialog-open]");
-  if (open) { var d = document.getElementById(open.dataset.dialogOpen); if (d && d.showModal) { d.showModal(); var f = d.querySelector("input:not([type=hidden]), select"); if (f) f.focus(); } return; }
-  var close = e.target.closest("[data-dialog-close]");
-  if (close) { var dlg = close.closest("dialog"); if (dlg) dlg.close(); return; }
-  if (e.target.tagName === "DIALOG") e.target.close(); // clique fora fecha
-});
-</script>
+{#- Os diálogos ([data-dialog-open], [data-dialog-close]) agora são tratados em v2.js, em todas as telas. Fica a
+    macro vazia para as telas que ainda a chamam. -#}
+{% macro dialog_script() -%}{%- endmacro %}
+
+{#- Tipo de atividade (ligação, WhatsApp, ligação + WhatsApp, videoconferência) -#}
+{% macro act_type_choice(types, type_icons, has_wa, name='tipo', selected='ligacao') -%}
+<fieldset class="field bp-types" data-act-type>
+  <legend>Tipo de atividade <span class="req">*</span></legend>
+  <div class="bp-typegrid">
+    {% for k, v in types.items() %}
+    <label class="bp-type"><input type="radio" name="{{ name }}" value="{{ k }}" {{ 'checked' if k == selected }} required data-wa="{{ '1' if k in has_wa else '0' }}"><span>{{ icon(type_icons[k], 16) }}{{ v }}</span></label>
+    {% endfor %}
+  </div>
+</fieldset>
+{%- endmacro %}
+
+{#- Campos de agendamento de reunião (ficha do lead e concluir atividade com "reunião agendada") -#}
+{% macro schedule_fields(lead, closers, modes, now, required=True) -%}
+<div class="bp-g2" data-schedule>
+  <label class="field">Data e hora da reunião {% if required %}<span class="req">*</span>{% endif %}<input type="datetime-local" name="quando" {{ 'required' if required }} min="{{ now.strftime('%Y-%m-%dT%H:%M') }}"></label>
+  <label class="field">Closer {% if required %}<span class="req">*</span>{% endif %}<select name="closer" {{ 'required' if required }}><option value="">Escolha</option>{% for u in closers %}<option value="{{ u.id }}" {{ 'selected' if lead.closer_id == u.id }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+  <label class="field">Tipo de reunião <span class="req">*</span><select name="tipo" data-mode>{% for k, v in modes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+  <label class="field" data-link>Link da sala <span class="req">*</span><input type="url" name="link" placeholder="https://" maxlength="500"></label>
+  {% if not lead.email %}<label class="field bp-span2">E-mail do potencial franqueado <span class="req">*</span><input type="email" name="email" {{ 'required' if required }} maxlength="255"></label>{% endif %}
+</div>
+{%- endmacro %}
+
+{#- Botões de contato de uma atividade aberta: WhatsApp (ou travado) e ligar -#}
+{% macro act_buttons(a, lead, back_url) -%}
+{% if a.type in has_wa %}
+  {% if wa_locked(lead, a) %}<button type="button" class="btn btn-sm bp-wa" disabled title="{{ lock_tip(lead) }}">{{ icon('lock', 13) }}WhatsApp</button>
+  {% else %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=a.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 13) }}WhatsApp</a>{% endif %}
+{% endif %}
+{% if a.type in has_call and lead.phone %}<a class="btn btn-sm" href="tel:{{ lead.phone }}">{{ icon('phone', 13) }}Ligar</a>{% endif %}
 {%- endmacro %}

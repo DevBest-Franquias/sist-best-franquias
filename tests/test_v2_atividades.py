@@ -1,0 +1,322 @@
+"""Atividades, cadências, mensagens de WhatsApp, metas e a ficha do lead da 2.0 (2.0.0-alfa.15), com as regras do
+protótipo do BestPipe: T1 → T2 → intensidade do WhatsApp → prazo de 2 dias úteis, reunião com as atividades do
+closer e do SDR, próximo passo obrigatório."""
+
+import io
+import json
+from datetime import datetime, time, timedelta
+
+from app.goals import now_br
+from app.models import db
+from app.v2 import atividades as at
+from app.v2 import crm
+from app.v2.models import V2Activity, V2Cadence, V2Lead, V2LeadEvent, V2LeadFile, V2Meeting, V2Template
+
+from .conftest import login
+from .test_v2 import add_user
+from .test_v2_crm import QUAL, _lead
+
+
+def _business(days_ahead: int = 1, hour: int = 10) -> datetime:
+    """Um horário dentro do horário de operação padrão (seg a sex, 9h às 18h), daqui a alguns dias úteis."""
+    day, left = now_br().date(), days_ahead
+    while left:
+        day += timedelta(days=1)
+        if day.weekday() < 5:
+            left -= 1
+    return datetime.combine(day, time(hour, 0))
+
+
+def _fmt(when: datetime) -> str:
+    return when.strftime("%Y-%m-%dT%H:%M")
+
+
+def _open(app, lead_id, kind=None):
+    with app.app_context():
+        query = V2Activity.query.filter_by(lead_id=lead_id, done=False, cancelled=False)
+        if kind:
+            query = query.filter_by(kind=kind)
+        items = query.order_by(V2Activity.id).all()
+        for item in items:
+            db.session.expunge(item)
+        return items
+
+
+def _new_lead(app, client, name="Carla Souza", phone="(21) 98765-2222"):
+    client.post("/v2/crm/leads/novo", data={"nome": name, "telefone": phone, "categoria": "inbound",
+                                            "origem": "Indicação"})
+    return _lead(app, name)
+
+
+def test_seed_cadences_and_templates(app):
+    with app.app_context():
+        default = at.default_cadence()
+        assert default is not None and default.is_default and default.steps[0]["title"].startswith("T1")
+        assert V2Cadence.query.count() >= 2
+        keys = {t.key for t in V2Template.query.all()}
+        assert {"t1", "t3"} <= keys
+
+
+def test_t1_t2_and_whatsapp_intensity(app):
+    sdr_id = add_user(app, "sdr", pd_role="sdr")
+    sdr = login(app, "sdr")
+    lead = _new_lead(app, sdr)
+    url = f"/v2/crm/leads/{lead.id}"
+    assert _open(app, lead.id) == []  # Lead novo: aguardando iniciar o contato
+    sdr.post(f"{url}/etapa", data={"etapa": "tentativa"})
+    [t1] = _open(app, lead.id)
+    assert t1.kind == "t1" and t1.owner_id == sdr_id and t1.title.startswith("T1")
+    # concluir: a T1 que não conecta cria a T2 (regra manhã/tarde), o lead fica em Tentativa
+    page = sdr.get(f"/v2/crm/atividades/{t1.id}/concluir").get_data(as_text=True)
+    assert "data-modal-body" in page and "Não conectada" in page and "cria a T2" in page
+    sdr.post(f"/v2/crm/atividades/{t1.id}/concluir", data={"resultado": "nao_con"})
+    [t2] = _open(app, lead.id)
+    assert t2.kind == "t2" and _lead(app, "Carla Souza").sdr_stage == "tentativa"
+    # T2 não conectada sem completar a intensidade: Perdido
+    sdr.post(f"/v2/crm/atividades/{t2.id}/concluir", data={"resultado": "nao_con"})
+    lead = _lead(app, "Carla Souza")
+    assert lead.sdr_stage == "perdido" and lead.lost_reason == "Não atende / sem retorno"
+    with app.app_context():
+        assert at.wa_count(sdr_id) == 1
+
+    # segundo lead: a T2 que completa as tentativas libera o WhatsApp
+    other = _new_lead(app, sdr, "Diego Prado", "(21) 98765-3333")
+    with app.app_context():
+        data = at.config()
+        data["wa_count"][str(sdr_id)] = at.wa_every() - 1
+        at.save_config(data, sdr_id)
+    url = f"/v2/crm/leads/{other.id}"
+    sdr.post(f"{url}/etapa", data={"etapa": "tentativa"})
+    [t1] = _open(app, other.id)
+    sdr.post(f"/v2/crm/atividades/{t1.id}/concluir", data={"resultado": "nao_con"})
+    [t2] = _open(app, other.id)
+    sdr.post(f"/v2/crm/atividades/{t2.id}/concluir", data={"resultado": "nao_con"})
+    [send] = _open(app, other.id)
+    assert send.kind == "wa_send" and _lead(app, "Diego Prado").sdr_stage == "tentativa"
+    with app.app_context():
+        assert at.wa_count(sdr_id) == 0
+    # a ficha mostra o aviso e o envio; o WhatsApp abre com as mensagens preenchidas
+    page = sdr.get(url).get_data(as_text=True)
+    assert "A T2 não conectou: envie o WhatsApp" in page
+    wa = sdr.get(f"{url}/whatsapp?atividade={send.id}").get_data(as_text=True)
+    assert "WhatsApp para Diego" in wa and "data-wa-text" in wa and "https://wa.me/5521987653333?text=" in wa
+    with app.app_context():
+        template_id = V2Template.query.filter_by(key="t1").one().id
+    sdr.post(f"{url}/whatsapp", data={"atividade": send.id, "modelo": template_id, "como": "enviado"})
+    [wait] = _open(app, other.id)
+    assert wait.kind == "wa_wait" and wait.due_at > now_br()
+    # sem resposta no prazo: vai sozinho para Perdido
+    with app.app_context():
+        db.session.get(V2Activity, wait.id).due_at = now_br() - timedelta(minutes=1)
+        db.session.commit()
+    sdr.get("/v2/crm/atividades")
+    lead = _lead(app, "Diego Prado")
+    assert lead.sdr_stage == "perdido" and lead.lost_reason == "Não atende / sem retorno"
+    assert _open(app, other.id) == []
+
+
+def test_whatsapp_locked_before_contact(app):
+    add_user(app, "sdr", pd_role="sdr")
+    sdr = login(app, "sdr")
+    lead = _new_lead(app, sdr)
+    response = sdr.post(f"/v2/crm/leads/{lead.id}/whatsapp", data={"como": "enviado"})
+    assert response.status_code in (302, 403)  # Lead novo e Tentativa: só ligação (403 vira aviso para o SDR)
+    with app.app_context():
+        assert V2LeadEvent.query.filter_by(lead_id=lead.id, kind="whatsapp").count() == 0
+
+
+def test_schedule_meeting_from_activity(app):
+    add_user(app, "sdr", pd_role="sdr")
+    closer_id = add_user(app, "closer", pd_role="closer")
+    sdr, closer = login(app, "sdr"), login(app, "closer")
+    lead = _new_lead(app, sdr)
+    url = f"/v2/crm/leads/{lead.id}"
+    sdr.post(f"{url}/etapa", data={"etapa": "tentativa"})
+    [t1] = _open(app, lead.id)
+    when = _fmt(_business(3))
+    meeting = {"resultado": "agendou", "quando": when, "closer": closer_id, "tipo": "online",
+               "link": "https://meet.example.com/a", "email": "carla@exemplo.com"}
+    # sem a qualificação completa, não agenda
+    sdr.post(f"/v2/crm/atividades/{t1.id}/concluir", data=meeting)
+    assert _lead(app, "Carla Souza").sdr_stage == "tentativa" and len(_open(app, lead.id)) == 1
+    sdr.post(f"{url}/qualificacao", data=QUAL)
+    with app.app_context():
+        assert crm.qual_missing(db.session.get(V2Lead, lead.id)) == 0
+    sdr.post(f"/v2/crm/atividades/{t1.id}/concluir", data=meeting)
+    lead = _lead(app, "Carla Souza")
+    assert lead.sdr_stage == "reuniao" and lead.sales_stage == "reuniao" and lead.closer_id == closer_id
+    kinds = {a.kind: a for a in _open(app, lead.id)}
+    assert kinds["meeting"].owner_id == closer_id and kinds["meeting"].type == "video"
+    assert "confirm" in kinds  # o SDR confirma a presença
+    # closer: atividade na agenda dele
+    page = closer.get("/v2/crm/atividades").get_data(as_text=True)
+    assert "Atividades" in page and "Boa" in page or "Bom dia" in page
+    cal = closer.get("/v2/crm/atividades?ver=calendario&mes=" + when[:7] + "&dia=" + when[:10]).get_data(as_text=True)
+    assert "Carla" in cal and "Reunião com Carla" in cal
+    # resultado da reunião fecha a atividade do closer
+    with app.app_context():
+        m = V2Meeting.query.filter_by(lead_id=lead.id).one()
+        m.starts_at = now_br() - timedelta(minutes=5)
+        db.session.commit()
+        meeting_id = m.id
+    closer.post(f"/v2/crm/reunioes/{meeting_id}/resultado", data={"resultado": "compareceu"})
+    assert not any(a.kind in ("meeting", "confirm") for a in _open(app, lead.id))
+    # closer: próximo passo obrigatório nas atividades do funil de vendas
+    closer.post("/v2/crm/atividades/nova", data={"lead": lead.id, "tipo": "ligacao", "titulo": "Follow-up",
+                                                  "quando": _fmt(_business(1))})
+    [follow] = _open(app, lead.id)
+    page = closer.get(f"/v2/crm/atividades/{follow.id}/concluir").get_data(as_text=True)
+    assert "Reunião realizada · COF enviada" in page
+    closer.post(f"/v2/crm/atividades/{follow.id}/concluir", data={
+        "resultado": "realizada", "prox_tipo": "ligacao_whatsapp", "prox_titulo": "Prazo da COF",
+        "prox_quando": _fmt(_business(5))})
+    assert _lead(app, "Carla Souza").sales_stage == "cof"
+    [nxt] = _open(app, lead.id)
+    assert nxt.title == "Prazo da COF" and nxt.owner_id == closer_id
+
+
+def test_activity_form_and_operating_hours(app):
+    sdr_id = add_user(app, "sdr", pd_role="sdr")
+    sdr = login(app, "sdr")
+    lead = _new_lead(app, sdr)
+    url = f"/v2/crm/leads/{lead.id}"
+    sdr.post(f"{url}/etapa", data={"etapa": "tentativa"})
+    assert "Agendar atividade" in sdr.get(f"/v2/crm/atividades/nova?lead={lead.id}").get_data(as_text=True)
+    # fora do horário de operação (domingo): recusa
+    sunday = _business(1)
+    while sunday.weekday() != 6:
+        sunday += timedelta(days=1)
+    sdr.post("/v2/crm/atividades/nova", data={"lead": lead.id, "tipo": "ligacao", "titulo": "Ligar no domingo",
+                                               "quando": _fmt(sunday)})
+    assert not any(a.title == "Ligar no domingo" for a in _open(app, lead.id))
+    sdr.post("/v2/crm/atividades/nova", data={"lead": lead.id, "tipo": "ligacao", "titulo": "Ligar de novo",
+                                               "quando": _fmt(_business(2))})
+    mine = [a for a in _open(app, lead.id) if a.title == "Ligar de novo"]
+    assert len(mine) == 1 and mine[0].owner_id == sdr_id
+    edit = sdr.get(f"/v2/crm/atividades/{mine[0].id}/editar").get_data(as_text=True)
+    assert "Editar ou reagendar" in edit and "Excluir" in edit
+    sdr.post(f"/v2/crm/atividades/{mine[0].id}/editar", data={"excluir": "1"})
+    assert not any(a.title == "Ligar de novo" for a in _open(app, lead.id))
+
+
+def test_lead_page_like_the_image(app, client):
+    add_user(app, "sdr", pd_role="sdr")
+    sdr = login(app, "sdr")
+    lead = _new_lead(app, sdr)
+    url = f"/v2/crm/leads/{lead.id}"
+    page = sdr.get(url).get_data(as_text=True)
+    for text in ("Dados do potencial franqueado", "SDR responsável", "Canal de origem", "Qualificação SDR",
+                 "Preencher qualificação", "Relatório automático da ligação", "Gravação da ligação",
+                 "Tempo total da ligação", "Agendamento de reunião", "Nenhuma reunião agendada ainda.",
+                 "Anotação", "Anexar arquivo", "Salvar anotação", "Foco", "Iniciar contato", "Registros",
+                 "Movimentações no card", 'class="bp-steps"', "Lead novo", "Tentativa de contato",
+                 "Retorno de contato", "Reunião agendada", "Reagendar", "v2-journey-step is-prospeccao"):
+        assert text in page, text
+    # anotação com arquivo
+    sdr.post(f"{url}/nota", data={"texto": "Prefere falar à tarde",
+                                  "arquivos": (io.BytesIO(b"conteudo"), "proposta.pdf")},
+             content_type="multipart/form-data")
+    with app.app_context():
+        stored = V2LeadFile.query.filter_by(lead_id=lead.id).one()
+        file_id = stored.id
+        assert stored.filename == "proposta.pdf" and stored.size == 8
+    page = sdr.get(url).get_data(as_text=True)
+    assert "Prefere falar à tarde" in page and "proposta.pdf" in page
+    download = sdr.get(f"{url}/arquivos/{file_id}")
+    assert download.status_code == 200 and download.data == b"conteudo"
+    # qualificação parcial: só o que veio no formulário muda
+    sdr.post(f"{url}/qualificacao", data={"q_vendas": "Sim"})
+    sdr.post(f"{url}/qualificacao", data={"s2_grav": "https://gravacao.example.com/1"})
+    with app.app_context():
+        fields = db.session.get(V2Lead, lead.id).fields()
+        assert fields["q_vendas"] == "Sim" and fields["s2_grav"].startswith("https://")
+        assert crm.qual_count(db.session.get(V2Lead, lead.id)) == 1
+    # o time vê o tempo em cada etapa
+    assert "Tempo em cada etapa" in client.get(url).get_data(as_text=True)
+
+
+def test_cadences_messages_and_access(app, client):
+    add_user(app, "sdr", pd_role="sdr")
+    sdr = login(app, "sdr")
+    page = client.get("/v2/crm/cadencias").get_data(as_text=True)
+    assert "Cadência de tentativas de ligação" in page and "Horário de operação" in page and "Nova cadência" in page
+    client.post("/v2/crm/cadencias/salvar", data={"nome": "Reengajar", "passo_dia": ["0", "3"],
+                                                   "passo_tipo": ["ligacao", "whatsapp"],
+                                                   "passo_titulo": ["Ligar", "Mandar mensagem"],
+                                                   "passo_msg": ["", ""]})
+    with app.app_context():
+        cad = V2Cadence.query.filter_by(name="Reengajar").one()
+        assert [s["day"] for s in cad.steps] == [0, 3]
+        cad_id = cad.id
+    assert "Reengajar" in client.get(f"/v2/crm/cadencias?editar={cad_id}").get_data(as_text=True)
+    client.post(f"/v2/crm/cadencias/{cad_id}/excluir")
+    with app.app_context():
+        assert db.session.get(V2Cadence, cad_id) is None
+    # mensagens e intensidade
+    page = client.get("/v2/crm/mensagens").get_data(as_text=True)
+    assert "Intensidade de mensagens no WhatsApp" in page and "primeiro_nome" in page
+    client.post("/v2/crm/mensagens/salvar", data={"titulo": "Teste", "texto": "Oi {{primeiro_nome}}!"})
+    client.post("/v2/crm/mensagens/intensidade", data={"tentativas": "7"})
+    with app.app_context():
+        assert V2Template.query.filter_by(title="Teste").count() == 1 and at.wa_every() == 7
+    # SDR vê, mas não edita
+    assert sdr.get("/v2/crm/cadencias").status_code == 200
+    assert "Nova cadência" not in sdr.get("/v2/crm/cadencias").get_data(as_text=True)
+    sdr.post("/v2/crm/mensagens/intensidade", data={"tentativas": "5"})
+    sdr.post("/v2/crm/cadencias/horario/1", data={"dia": ["0"], "inicio": "08:00", "fim": "17:00"})
+    with app.app_context():
+        assert at.wa_every() == 7 and at.op_of(1) == at.OP_DEFAULT  # recusado
+    # horário de operação pelo time
+    with app.app_context():
+        from app.models import User
+        sdr_id = User.query.filter_by(username="sdr").one().id
+    client.post(f"/v2/crm/cadencias/horario/{sdr_id}", data={"dia": ["0", "1", "2"], "inicio": "08:00",
+                                                            "fim": "14:00"})
+    with app.app_context():
+        assert at.op_of(sdr_id) == {"days": [0, 1, 2], "start": "08:00", "end": "14:00"}
+
+
+def test_goals_and_data_pages(app, client):
+    add_user(app, "sdr", pd_role="sdr")
+    sdr = login(app, "sdr")
+    page = client.get("/v2/crm/metas").get_data(as_text=True)
+    assert "Metas e resultados" in page and "Indicadores por dia" in page and "Meta principal" in page
+    assert "Configurar metas" in page
+    cfg = client.get("/v2/crm/metas?aba=configurar").get_data(as_text=True)
+    assert "Metas do SDR" in cfg and "O que o closer vê" in cfg
+    client.post("/v2/crm/metas/salvar", data={"sdr_ind": ["show", "calls"], "sdr_per": ["mes", "dia"],
+                                               "sdr_qty": ["30", "50"], "sdr_main": "0", "sdr_vis_calls": "1",
+                                               "closer_ind": ["c_won"], "closer_per": ["mes"], "closer_qty": ["5"],
+                                               "closer_main": "0"})
+    from app.v2 import resultados as rs
+    with app.app_context():
+        saved = rs.config()
+        assert saved["goals"]["sdr"][0] == {"ind": "show", "per": "mes", "qty": 30, "main": True}
+        assert saved["vis"]["sdr"]["calls"] and not saved["vis"]["sdr"]["conv"]
+    mine = sdr.get("/v2/crm/metas").get_data(as_text=True)
+    assert "Configurar metas" not in mine and "Ligações realizadas" in mine and "Ligações conectadas" not in mine
+    assert sdr.get("/v2/crm/metas?aba=configurar").status_code == 200  # cai nos resultados
+    sdr.post("/v2/crm/metas/salvar", data={})
+    with app.app_context():
+        assert rs.config()["goals"]["sdr"][0]["qty"] == 30  # recusado
+    # Configurações → Dados e integrações (admin)
+    page = client.get("/v2/configuracoes/dados").get_data(as_text=True)
+    assert "API4COM" in page and "Em breve" in page and "Pipedrive (sistema legado)" in page
+    export = client.get("/v2/configuracoes/dados/exportar")
+    data = json.loads(export.data)
+    assert export.status_code == 200 and {"leads", "atividades", "reunioes", "cadencias", "mensagens"} <= set(data)
+    assert sdr.get("/v2/configuracoes/dados").status_code == 302
+
+
+def test_no_pipedrive_in_v2_crm(app, client):
+    """A 2.0 começa do zero: nada do Pipedrive nas telas do CRM (o legado fica em Dados do Pipedrive)."""
+    add_user(app, "sdr", pd_role="sdr")
+    sdr = login(app, "sdr")
+    lead = _new_lead(app, sdr)
+    for path in ("/v2/crm/leads", f"/v2/crm/leads/{lead.id}", "/v2/crm/funil-prospeccao", "/v2/crm/atividades"):
+        page = client.get(path).get_data(as_text=True)
+        assert "Antes do CRM" not in page and "v2-pd" not in page, path
+    nav = client.get("/v2/crm/atividades").get_data(as_text=True).split('class="v2-nav"')[1].split("</nav>")[0]
+    assert ">Atividades<" in nav and ">Cadências<" in nav and ">Mensagens<" in nav
+    with app.app_context():
+        assert V2LeadEvent.query.filter_by(lead_id=lead.id).count() >= 1

@@ -33,6 +33,15 @@ def _past(app, meeting_id):
         db.session.commit()
 
 
+QUAL = {"q_vendas": "Sim", "q_atual": "Corretor de imóveis", "q_fin": "Sim", "q_empreender": "Sim",
+        "q_desafio": "Captar clientes"}
+
+
+def _qualify(client, url):
+    """A reunião só é agendada com a qualificação do SDR completa (2.0.0-alfa.15)."""
+    assert client.post(f"{url}/qualificacao", data=QUAL).status_code == 302
+
+
 def test_crm_lead_through_both_funnels(app, client):
     """Lead novo → tentativa → reunião agendada (ganho do SDR, entra no funil de vendas) → no-show (volta para
     Reagendar, sai do funil de vendas) → reagendada → compareceu → closer avança até o ganho. Tudo registrado."""
@@ -55,7 +64,7 @@ def test_crm_lead_through_both_funnels(app, client):
 
     url = f"/v2/crm/leads/{lead.id}"
     page = sdr.get(url).get_data(as_text=True)
-    assert "Maria Silva" in page and "Funil de prospecção" in page and "ganho do SDR" in page
+    assert "Maria Silva" in page and "funil de prospecção" in page and "Iniciar contato" in page
     # de Lead novo só vai para Tentativa de contato; Perdido não aparece
     sdr.post(f"{url}/etapa", data={"etapa": "perdido", "motivo": crm.SDR_LOST[0]})
     assert _lead(app, "Maria Silva").sdr_stage == "novo"
@@ -66,6 +75,7 @@ def test_crm_lead_through_both_funnels(app, client):
     assert _lead(app, "Maria Silva").sdr_stage == "tentativa"
     sdr.post(f"{url}/reuniao", data={"quando": _when(24), "closer": closer_id, "tipo": "online", "link": "zoom"})
     assert _lead(app, "Maria Silva").sdr_stage == "tentativa"  # link inválido e sem e-mail
+    _qualify(sdr, url)
     sdr.post(f"{url}/reuniao", data={"quando": _when(24), "closer": closer_id, "tipo": "online",
                                      "link": "https://meet.example.com/x", "email": "maria@exemplo.com"})
     lead = _lead(app, "Maria Silva")
@@ -262,9 +272,9 @@ def test_master_dates_steps_and_badges(app, client):
         created = V2LeadEvent.query.filter_by(lead_id=lead.id, kind="criado").one()
 
     page = client.get(url).get_data(as_text=True)
-    steps = page.split('class="v2-steps is-even"')[1].split("</ol>")[0]
-    assert "is-current is-lost is-end" in steps and steps.count("<li") == 5  # Perdido ocupa a casa do ganho
-    assert "Reunião agendada" not in steps and "v2-mark is-lost" in page
+    # lead perdido: a ficha mostra a perda no topo (sem a barra de etapas) e a marca no registro
+    assert 'class="bp-steps"' not in page and "<b>Perdido</b>" in page and crm.SDR_LOST[0] in page
+    assert "v2-mark is-lost" in page
     assert "Alterar data" not in page  # admin comum não muda datas
 
     # só o admin master

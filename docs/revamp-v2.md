@@ -117,6 +117,15 @@ dela (desde a 2.0.0-alfa.5); cada seção recolhe e abre. O admin master muda se
   planilha vira lead. Leads é uma tabela só (`crm.leads_page`, `next_step`, `time_in_stage`); o próximo passo é a
   reunião agendada até o CRM ter tarefas. Bases, Fila e Ligações do sistema atual voltaram para Dados do Pipedrive
   (migração 8).
+  **Na 2.0.0-alfa.15 o CRM ganhou atividades** (`app/v2/atividades.py` com as regras e `atividades_views.py` com as
+  telas; tabelas `v2_activity`, `v2_cadence`, `v2_template` e `v2_lead_file`, coluna `v2_lead.data` para os campos
+  do lead e a qualificação; migração 9 com as cadências e mensagens prontas), como no protótipo do BestPipe: T1 →
+  T2 → intensidade de mensagens → WhatsApp → 2 dias úteis → perdido, atividades da reunião para o closer e o SDR,
+  próximo passo obrigatório e horário de operação por pessoa (documento `crm/config/atividades`). A ficha do lead
+  segue a imagem combinada, com os registros ainda divididos pela jornada. Metas e resultados do CRM em
+  `app/v2/resultados.py` (documento `crm/metas/principal`). Configurações → Dados e integrações
+  (`data_integrations`); a integração do Pipedrive fica no menu de Dados do Pipedrive. Nada do Pipedrive aparece
+  mais nas telas do CRM.
 - **Dados do Pipedrive**: o que ainda chega do Pipedrive, para conferência enquanto ele estiver ativo, e a
   prospecção ativa com as bases do sistema atual (Bases, Fila e Ligações). O funil (antes "Pipeline") é a Lei da
   Substituição com esses dados.

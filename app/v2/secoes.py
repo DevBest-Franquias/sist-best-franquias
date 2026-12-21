@@ -14,11 +14,15 @@ from flask_login import current_user
 # Seções de cada bloco, na ordem das abas. endpoint/args: para onde a aba leva.
 SECTIONS = {
     "crm": [
+        ("atividades", "Atividades", "v2.crm_atividades", {}),
         ("crm", "CRM: painel e leads", "v2.crm_painel", {}),
         ("crm_bases", "Bases de leads", "v2.lead_bases", {}),
         ("funil_sdr", "Funil de prospecção", "v2.crm_sdr", {}),
         ("funil_vendas", "Funil de vendas", "v2.crm_vendas", {}),
         ("reunioes", "Reuniões", "v2.crm_reunioes", {}),
+        ("crm_metas", "Metas e resultados", "v2.crm_metas", {}),
+        ("cadencias", "Cadências", "v2.crm_cadencias", {}),
+        ("mensagens", "Mensagens de WhatsApp", "v2.crm_mensagens", {}),
     ],
     "comercial": [
         ("painel", "Painel", "v2.block_tab", {"block": "comercial", "tab": "painel"}),
@@ -36,6 +40,7 @@ SECTIONS = {
     "configuracoes": [
         ("usuarios", "Usuários", "v2_users.index", {}),
         ("acessos", "Perfis de acesso", "v2.access", {}),
+        ("dados", "Dados e integrações", "v2.data_integrations", {}),
         ("integracao", "Integração", "v2_integration_admin.index", {}),
         ("alertas", "Alertas", "v2_alerts.index", {}),
         ("versoes", "Versões", "v2.versions", {}),
@@ -44,7 +49,9 @@ SECTIONS = {
     ],
 }
 CONFIG_BLOCK = {"key": "configuracoes", "label": "Configurações", "icon": "settings",
-                "summary": "Usuários, perfis de acesso, integração com o Pipedrive, alertas, versões e menu."}
+                "summary": "Usuários, perfis de acesso, dados e integrações, alertas, versões e menu."}
+# Ficam no perfil de acesso, mas o botão mora em outro lugar do menu (a integração legada foi para Dados do Pipedrive)
+CONFIG_ELSEWHERE = {"integracao"}
 
 # Blocos que, por enquanto, são uma seção só (todas as abas juntas)
 WHOLE_BLOCKS = ["gestao", "marketing", "onboarding", "ongoing"]
@@ -61,10 +68,13 @@ PROFILES = {
     "admin": ("Administrador", "Tudo, inclusive usuários, integração e configurações.", ALL),
     "gestor": ("Gestor (sub-admin)", "Todos os painéis e telas do comercial e da gestão; sem usuários, "
                "integração nem configurações.", [k for k in ALL if k not in CONFIG]),
-    "sdr": ("SDR", "As próprias metas e ligações (como no sistema atual) e, no CRM, o funil de prospecção e as "
-            "reuniões dos próprios leads.", ["metas", "ligacoes", "funil_sdr", "reunioes"]),
-    "closer": ("Closer", "As próprias metas e ligações (como no sistema atual) e, no CRM, o funil de vendas e as "
-               "reuniões dos próprios leads.", ["metas", "ligacoes", "funil_vendas", "reunioes"]),
+    "sdr": ("SDR", "No CRM, as próprias atividades, o funil de prospecção, as reuniões, metas e resultados, as "
+            "cadências e as mensagens; e as próprias metas e ligações do Pipedrive (sistema atual).",
+            ["atividades", "funil_sdr", "reunioes", "crm_metas", "cadencias", "mensagens", "metas", "ligacoes"]),
+    "closer": ("Closer", "No CRM, as próprias atividades, o funil de vendas, as reuniões, metas e resultados, as "
+               "cadências e as mensagens; e as próprias metas e ligações do Pipedrive (sistema atual).",
+               ["atividades", "funil_vendas", "reunioes", "crm_metas", "cadencias", "mensagens", "metas",
+                "ligacoes"]),
     "implantador": ("Implantador", "O onboarding dos franqueados depois do contrato assinado.", ["onboarding", "alertas"]),
     "consultor": ("Consultor estratégico", "O acompanhamento dos franqueados no Ongoing.", ["ongoing", "alertas"]),
     "usuario": ("Usuário", "As telas de trabalho do comercial (fila, bases, ligações, metas, funil e envios) "
@@ -78,7 +88,9 @@ BLUEPRINT_SECTION = {"v2_fila": "fila", "v2_calls": "ligacoes", "v2_goals": "met
 ENVIOS_ENDPOINTS = {"activity_uploads", "upload_activity", "activity_upload_delete", "template_download"}
 # Telas do CRM próprio -> seção
 CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_direct_leads": "crm_bases", "crm_sdr": "funil_sdr",
-                 "crm_vendas": "funil_vendas", "crm_reunioes": "reunioes"}
+                 "crm_vendas": "funil_vendas", "crm_reunioes": "reunioes", "crm_atividades": "atividades",
+                 "crm_metas": "crm_metas", "crm_metas_salvar": "crm_metas", "crm_cadencias": "cadencias",
+                 "crm_mensagens": "mensagens"}
 # Endpoints que qualquer pessoa logada usa, de qualquer seção (sino de notificações)
 OPEN_ENDPOINTS = {"v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy"}
 
@@ -116,6 +128,8 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             return "andamento"
         if name.startswith("menu_"):
             return "menu"
+        if name.startswith("data_"):
+            return "dados"
         if name.startswith("lead_base"):
             return "crm_bases"  # Bases de leads da 2.0 (lead_bases_views.py)
         if name.startswith("crm_"):
@@ -177,7 +191,7 @@ def can(section: str | None) -> bool:
     return section is None or section in allowed()
 
 
-LANDING = ["crm", "painel", "fila", "metas"]
+LANDING = ["atividades", "crm", "painel", "fila", "metas"]
 
 
 def first_url() -> str | None:

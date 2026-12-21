@@ -1,247 +1,386 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_crm.html" import person, meeting_badge, result_form with context %}
+{% from "v2/_crm.html" import person, meeting_badge, result_form, schedule_fields, act_buttons, act_type_choice with context %}
 {% block title %}{{ lead.name }}{% endblock %}
-{#- Etapas de um funil, todas do mesmo tamanho. A última é o fim da jornada naquele funil: ganho (verde) ou, se
-    o lead foi perdido, a mesma casa vira Perdido/Perda (vermelho). -#}
-{% macro steps(stages, current, win, lost, win_note, reason) -%}
-<ol class="v2-steps is-even">
-  {% for k, v in stages if k != lost %}
-  {% if loop.last and current == lost %}
-  <li class="is-current is-lost is-end" aria-current="step" title="{{ reason or '' }}">{{ dict(stages)[lost] }}<small>{{ reason or 'fim da jornada' }}</small></li>
-  {% else %}
-  <li class="{{ 'is-current' if current == k }} {{ 'is-win' if k == win }} {{ 'is-end' if loop.last }}" {{ 'aria-current=step' if current == k }}>{{ v }}{% if k == win and win_note %}<small>{{ win_note }}</small>{% endif %}</li>
-  {% endif %}
-  {% endfor %}
-</ol>
+{% set back_url = url_for('v2.crm_lead', lead_id=lead.id) %}
+{% set sdr_ctx = funnel == 'sdr' %}
+{% set closed = not open_lead %}
+{% set sdr_target_keys = sdr_targets|map('first')|list %}
+{% set sales_target_keys = sales_targets|map('first')|list %}
+{% set can_lose = (sdr_ctx and 'perdido' in sdr_target_keys) or (not sdr_ctx and 'perda' in sales_target_keys) %}
+
+{% macro edit_date(e) -%}
+{% if current_user.is_master and e.kind != 'atividade' %}
+<details class="v2-edit-date">
+  <summary title="Alterar a data deste registro (admin master)">{{ icon('calendar', 12) }}Alterar data</summary>
+  <form method="post" action="{{ url_for('v2.crm_event_date', lead_id=lead.id, event_id=e.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="datetime-local" name="quando" value="{{ e.at.strftime('%Y-%m-%dT%H:%M') }}" max="{{ now.strftime('%Y-%m-%dT%H:%M') }}" required aria-label="Nova data do registro">
+    <button class="btn btn-sm" type="submit">Salvar</button>
+  </form>
+</details>
+{% endif %}
 {%- endmacro %}
 
 {% block content %}
-<div class="v2-head v2-lead-head">
-  <span class="overline">{{ icon('user', 14) }} Lead #{{ lead.id }} · {{ categories[lead.category] }}{% if lead.origin %} · {{ lead.origin }}{% endif %}</span>
-  <h1>{{ lead.name }}</h1>
-  <p class="muted">SDR: <b>{{ person(people, lead.sdr_id, 'sem SDR') }}</b>{% if lead.closer_id %} · Closer: <b>{{ person(people, lead.closer_id) }}</b>{% endif %} · desde {{ lead.created_at.strftime('%d/%m/%Y') }}</p>
-  {% if lead.touch_count or lead.pd_status %}<p class="muted">{{ icon('database', 14) }} Antes do CRM{% if lead.touch_count %}: {{ lead.touch_count|num }} {{ 'contato registrado' if lead.touch_count == 1 else 'contatos registrados' }} nas bases e no Pipedrive{% if lead.last_contact_on %}, o último em {{ lead.last_contact_on.strftime('%d/%m/%Y') }}{% endif %}{% endif %}{% if lead.pd_status %} · <span class="badge nowrap v2-pd is-{{ lead.pd_status }}">{{ pd_status[lead.pd_status] }}</span>{% if lead.pd_stage %} <small>{{ lead.pd_stage }}{% if lead.pd_deal_id %} (negócio {{ lead.pd_deal_id }}){% endif %}</small>{% endif %}{% endif %}</p>{% endif %}
-</div>
-
-{#- etapas: só a atual tem destaque -#}
-<section class="card v2-funnels">
-  <div class="v2-steps-row">
-    <span class="v2-steps-title">{{ icon('funnel', 14) }} Funil de prospecção</span>
-    {{ steps(sdr_stages, lead.sdr_stage, 'reuniao', 'perdido', 'ganho do SDR', lead.lost_reason) }}
-  </div>
-  <div class="v2-steps-row">
-    <span class="v2-steps-title">{{ icon('kanban', 14) }} Funil de vendas</span>
-    {% if lead.sales_stage %}
-    {{ steps(sales_stages, lead.sales_stage, 'ganho', 'perda', '', lead.sales_lost_reason) }}
-    {% else %}<p class="muted v2-steps-empty">Entra quando a reunião for agendada.</p>{% endif %}
-  </div>
-  {% if lead.sdr_stage == 'perdido' and lead.lost_reason %}<p class="hint">Perdido na prospecção: {{ lead.lost_reason }}</p>{% endif %}
-  {% if lead.sales_stage == 'perda' and lead.sales_lost_reason %}<p class="hint">Perda no funil de vendas: {{ lead.sales_lost_reason }}</p>{% endif %}
-</section>
-
-<div class="v2-lead-grid">
-  <div class="v2-lead-main">
-    {#- reunião em aberto: resultado (closer, depois do horário) -#}
-    {% if open_meeting %}
-    {% set m = open_meeting %}
-    <section class="card v2-meeting-now {{ 'is-due' if m.starts_at <= now }}">
-      <div class="card-head">
-        <h3>{{ icon('calendar', 18) }} Reunião {{ 'reagendada' if m.rescheduled }} {{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</h3>
-        {{ meeting_badge(m) }}
+<div class="bp-lead">
+  <header class="bp-dh">
+    <div class="bp-dtop">
+      <a class="icon-btn" href="{{ request.referrer if request.referrer and '/v2/crm/' in request.referrer and '/crm/leads/' ~ lead.id not in request.referrer else url_for('v2.crm_leads') }}" aria-label="Fechar">{{ icon('x', 18) }}</a>
+      <div class="grow">
+        <h1>{{ lead.name }}</h1>
+        <p class="muted small">Lead #{{ lead.id }} · {{ categories[lead.category] }}{% if lead.origin %} · {{ lead.origin }}{% endif %} · desde {{ lead.created_at.strftime('%d/%m/%Y') }}</p>
       </div>
-      <p class="muted">Com {{ person(people, m.closer_id) }} · {{ modes[m.mode] }}{% if m.link %} · <a href="{{ m.link }}" target="_blank" rel="noopener">link da sala {{ icon('external-link', 12) }}</a>{% endif %}</p>
-      {% if m.starts_at <= now %}
-        {% if can_record(m) %}
-        <p><b>A reunião já começou.</b> Registre o que aconteceu:</p>
-        {{ result_form(m) }}
-        {% else %}
-        <p class="muted">A reunião já começou: só o closer dela registra o resultado.</p>
-        {% endif %}
-      {% else %}
-      <p class="hint">Até o horário, o SDR pode mandar para Reagendar ou Perdido (a reunião é cancelada). Depois, só o closer registra Compareceu ou No-show.</p>
+      {% if team and lead.sales_stage %}
+      <div class="bp-seg" role="group" aria-label="Ver no funil">
+        <a class="{{ 'on' if sdr_ctx }}" href="{{ url_for('v2.crm_lead', lead_id=lead.id, funil='sdr') }}" aria-pressed="{{ 'true' if sdr_ctx else 'false' }}">Prospecção · {{ sdr_label[lead.sdr_stage] }}</a>
+        <a class="{{ 'on' if not sdr_ctx }}" href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}" aria-pressed="{{ 'false' if sdr_ctx else 'true' }}">Vendas · {{ sales_label[lead.sales_stage] }}</a>
+      </div>
       {% endif %}
-    </section>
+    </div>
+    {% if not closed %}
+    <div class="bp-steprow">
+      <div class="bp-steps" role="group" aria-label="Etapas do {{ 'funil de prospecção' if sdr_ctx else 'funil de vendas' }}">
+        {% for b in bar %}
+          {% if b.can and b.key == 'reuniao' and sdr_ctx %}
+          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}" data-dialog-open="agendar" title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}">{{ b.label }}{% if b.time %}<small>{{ b.time }}</small>{% endif %}</button>
+          {% elif b.can %}
+          <form method="post" action="{{ url_for('v2.crm_move_sdr' if sdr_ctx else 'v2.crm_move_sales', lead_id=lead.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="{{ b.key }}">
+            <button type="submit" class="{{ 'done' if b.done }}" title="Mover para {{ b.label }}{% if b.full %} · {{ b.full }} nesta etapa{% endif %}">{{ b.label }}{% if b.time %}<small>{{ b.time }}</small>{% endif %}</button>
+          </form>
+          {% else %}
+          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}" disabled title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}" {{ 'aria-current=step' if b.current }}>{{ b.label }}{% if b.time %}<small>{{ b.time }}</small>{% endif %}</button>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% if not sdr_ctx and 'ganho' in sales_target_keys %}
+      <form method="post" action="{{ url_for('v2.crm_move_sales', lead_id=lead.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="ganho"><button class="btn btn-sm bp-win" type="submit">{{ icon('trophy', 14) }}Ganho</button></form>
+      {% endif %}
+      {% if can_lose %}<button type="button" class="btn btn-sm bp-lose" data-dialog-open="perdido">{{ icon('circle-x', 14) }}Perdido</button>{% endif %}
+    </div>
     {% endif %}
+  </header>
 
-    {% if show.sdr and (sdr_targets or lead.sdr_stage in ('tentativa', 'retorno', 'reagendar')) %}
-    <section class="card">
-      <h3>{{ icon('funnel', 18) }} Funil de prospecção</h3>
-      {% if sdr_targets %}
-      <form method="post" action="{{ url_for('v2.crm_move_sdr', lead_id=lead.id) }}" class="v2-form-grid" data-move>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label class="field">Mover para<select name="etapa" required data-move-stage>{% for k, v in sdr_targets %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
-        <label class="field" data-lost hidden>Motivo da perda <span class="req">*</span><select name="motivo"><option value="">Escolha</option>{% for r in sdr_lost %}<option>{{ r }}</option>{% endfor %}</select></label>
-        <label class="field v2-span-2">Observação<input name="obs" maxlength="2000" placeholder="Opcional"></label>
-        <div class="form-actions"><button class="btn btn-sm" type="submit">{{ icon('arrow-right', 14) }}Mover</button></div>
-      </form>
-      {% endif %}
-      {% if lead.sdr_stage in ('tentativa', 'retorno', 'reagendar') and not open_meeting %}
-      <details class="v2-schedule" id="agendar" {{ 'open' if lead.sdr_stage == 'reagendar' }}>
-        <summary class="btn btn-primary btn-sm">{{ icon('calendar', 14) }}{{ 'Reagendar reunião' if meetings else 'Agendar reunião' }} · ganho do SDR</summary>
-        <form method="post" action="{{ url_for('v2.crm_schedule', lead_id=lead.id) }}" class="v2-form-grid" data-schedule>
+  <div class="bp-db">
+    <aside class="bp-dleft" aria-label="Dados do lead">
+      {#- Dados do potencial franqueado -#}
+      <details class="bp-sec" open>
+        <summary><span class="num">{{ icon('user', 13) }}</span><span>Dados do potencial franqueado</span><span class="bp-bd {{ 'green' if cliente_count == 5 }}">{{ cliente_count }}/5</span>{% if not show.sdr %}<span class="bp-bd" title="Somente leitura">leitura</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+        {% if show.sdr %}
+        <form class="bp-sb" method="post" action="{{ url_for('v2.crm_edit', lead_id=lead.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <label class="field">Data e hora <span class="req">*</span><input type="datetime-local" name="quando" required min="{{ now.strftime('%Y-%m-%dT%H:%M') }}"></label>
-          <label class="field">Closer <span class="req">*</span><select name="closer" required><option value="">Escolha</option>{% for u in closers %}<option value="{{ u.id }}" {{ 'selected' if lead.closer_id == u.id }}>{{ u.display_name }}</option>{% endfor %}</select></label>
-          <label class="field">Tipo de reunião <span class="req">*</span><select name="tipo" required data-mode>{% for k, v in modes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
-          <label class="field" data-link>Link da sala <span class="req">*</span><input type="url" name="link" placeholder="https://" maxlength="500"></label>
-          {% if not lead.email %}<label class="field v2-span-2">E-mail do potencial franqueado <span class="req">*</span><input type="email" name="email" required maxlength="255"></label>{% endif %}
-          <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar</button></div>
+          {% if team %}
+          <label class="field">SDR responsável<select name="sdr"><option value="">Ninguém</option>{% for u in sdrs %}<option value="{{ u.id }}" {{ 'selected' if lead.sdr_id == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if lead.sdr_id and lead.sdr_id not in sdrs|map(attribute='id')|list %}<option value="{{ lead.sdr_id }}" selected>{{ person(people, lead.sdr_id) }}</option>{% endif %}</select></label>
+          {% if lead.closer_id %}<label class="field">Closer responsável<select name="closer"><option value="">Ninguém</option>{% for u in closers %}<option value="{{ u.id }}" {{ 'selected' if lead.closer_id == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if lead.closer_id not in closers|map(attribute='id')|list %}<option value="{{ lead.closer_id }}" selected>{{ person(people, lead.closer_id) }}</option>{% endif %}</select></label>{% endif %}
+          {% else %}
+          <label class="field">SDR responsável<input value="{{ person(people, lead.sdr_id, 'sem SDR') }}" disabled></label>
+          {% endif %}
+          <label class="field">Nome do potencial franqueado<input name="nome" value="{{ lead.name }}" required maxlength="255"></label>
+          <label class="field">Telefone / WhatsApp<input name="telefone" value="{{ lead.phone|phone }}" required inputmode="tel"></label>
+          <label class="field">E-mail<input name="email" type="email" value="{{ lead.email or '' }}" maxlength="255"></label>
+          <label class="field">Categoria do lead<select name="categoria">{% for k, v in categories.items() %}<option value="{{ k }}" {{ 'selected' if lead.category == k }}>{{ v }}</option>{% endfor %}</select></label>
+          <label class="field">Canal de origem<select name="origem"><option value="">Selecione…</option>{% for o in origins %}<option {{ 'selected' if lead.origin == o }}>{{ o }}</option>{% endfor %}</select></label>
+          <div class="form-actions"><button class="btn btn-sm" type="submit">Salvar dados</button></div>
         </form>
+        {% else %}
+        <dl class="bp-sb v2-dl"><dt>SDR</dt><dd>{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% if lead.closer_id %}<dt>Closer</dt><dd>{{ person(people, lead.closer_id) }}</dd>{% endif %}<dt>Telefone</dt><dd>{{ lead.phone|phone }}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd><dt>Categoria</dt><dd>{{ categories[lead.category] }}</dd><dt>Canal de origem</dt><dd>{{ lead.origin or '—' }}</dd></dl>
+        {% endif %}
+      </details>
+
+      {#- 1 Qualificação SDR -#}
+      <details class="bp-sec" {{ 'open' if sdr_ctx }}>
+        <summary><span class="num">1</span><span>Qualificação SDR</span><span class="bp-bd {{ 'green' if qual_count == qual_total }}">{{ qual_count }}/{{ qual_total }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+        <div class="bp-sb">
+          <div class="bp-qbox">
+            {% if not data.get('qual_at') %}
+            <p class="muted small">{% if show.sdr %}Registre aqui as respostas da conversa com o potencial franqueado. O closer vê tudo em forma de resumo.{% else %}O SDR ainda não preencheu a qualificação.{% endif %}</p>
+            {% if show.sdr %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="qualificacao">{{ icon('clipboard-check', 14) }}Preencher qualificação</button>{% endif %}
+            {% else %}
+            {% set qa = data.get('qual_at', '') %}
+            <p class="small muted">{{ icon('clipboard-check', 14) }} {{ qual_count }} de {{ qual_total }} respostas{% if data.get('qual_by') %} · {{ person(people, data.get('qual_by')) }}, {{ qa[8:10] }}/{{ qa[5:7] }} {{ qa[11:16] }}{% endif %}</p>
+            <button type="button" class="btn btn-sm" data-dialog-open="qualificacao">{{ icon('list', 14) }}{{ 'Ver ou editar qualificação' if show.sdr else 'Ver qualificação' }}</button>
+            {% endif %}
+          </div>
+          <label class="field">Relatório automático da ligação<textarea rows="3" disabled placeholder="Preenchido automaticamente após cada ligação pela API4COM (integração futura)"></textarea></label>
+          {% if show.sdr %}
+          <form method="post" action="{{ url_for('v2.crm_qualificacao', lead_id=lead.id) }}" class="bp-inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="field grow">Gravação da ligação<input name="s2_grav" type="url" placeholder="https://" value="{{ data.get('s2_grav', '') }}" maxlength="500"></label>
+            <button class="btn btn-sm" type="submit" aria-label="Salvar gravação">{{ icon('check', 14) }}</button>
+          </form>
+          {% else %}
+          <div class="field">Gravação da ligação{% if data.get('s2_grav') %}<a href="{{ data.get('s2_grav') }}" target="_blank" rel="noopener">{{ data.get('s2_grav') }}</a>{% else %}<span class="bp-locked">—</span>{% endif %}</div>
+          {% endif %}
+          <div class="field">Tempo total da ligação<span class="bp-locked">{{ icon('lock', 13) }}Preenchido ao informar a gravação</span></div>
+        </div>
+      </details>
+
+      {#- 2 Agendamento de reunião -#}
+      <details class="bp-sec" {{ 'open' if sdr_ctx or open_meeting }} id="agendamento">
+        <summary><span class="num">2</span><span>Agendamento de reunião</span>{% if meetings %}<span class="bp-bd">{{ meetings|length }}</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+        <div class="bp-sb">
+          {% for m in meetings %}
+          <div class="bp-meet is-{{ m.status }}">
+            <div class="bp-meet-head"><span>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</span>{{ meeting_badge(m) }}</div>
+            <div class="bp-locked">{{ icon('calendar', 13) }}<b>{{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</b></div>
+            <small class="muted">Closer {{ person(people, m.closer_id) }} · {{ modes[m.mode] }}{% if m.link %} · <a href="{{ m.link }}" target="_blank" rel="noopener">link da sala</a>{% endif %}</small>
+            {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}
+            {% if m.status == 'agendada' and m.starts_at <= now and can_record(m) %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Registrar o que aconteceu</button>
+            {% elif m.status == 'agendada' and m.starts_at <= now %}<small class="muted">Só o closer da reunião registra se ela aconteceu.</small>
+            {% elif m.status == 'agendada' %}<small class="muted">Até o horário, o SDR pode mandar para Reagendar ou Perdido (a reunião é cancelada). Depois, só o closer registra o que aconteceu.</small>{% endif %}
+          </div>
+          {% else %}
+          <p class="muted small">Nenhuma reunião agendada ainda.</p>
+          {% endfor %}
+          {% if show.sdr and lead.sdr_stage in ('tentativa', 'retorno', 'reagendar') and not open_meeting %}
+          <button type="button" class="btn btn-sm" data-dialog-open="agendar">{{ icon('calendar-plus', 14) }}{{ 'Reagendar reunião' if meetings else 'Agendar reunião' }}</button>
+          {% endif %}
+        </div>
+      </details>
+
+      {% if lead.sdr_stage == 'perdido' or lead.sales_stage == 'perda' %}
+      <details class="bp-sec" open>
+        <summary><span class="num">{{ icon('circle-x', 13) }}</span><span>Dados da perda</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+        <dl class="bp-sb v2-dl">
+          {% if lead.sdr_stage == 'perdido' %}<dt>Perdido na prospecção</dt><dd>{{ lead.lost_reason or 'sem motivo' }}</dd>{% endif %}
+          {% if lead.sales_stage == 'perda' %}<dt>Perda no funil de vendas</dt><dd>{{ lead.sales_lost_reason or 'sem motivo' }}</dd>{% endif %}
+        </dl>
       </details>
       {% endif %}
-    </section>
-    {% endif %}
+    </aside>
 
-    {% if lead.sales_stage and show.sales %}
-    <section class="card">
-      <h3>{{ icon('kanban', 18) }} Funil de vendas</h3>
-      {% if sales_targets %}
-      <form method="post" action="{{ url_for('v2.crm_move_sales', lead_id=lead.id) }}" class="v2-form-grid" data-move>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label class="field">Mover para<select name="etapa" required data-move-stage>{% for k, v in sales_targets %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
-        <label class="field" data-lost hidden>Motivo da perda <span class="req">*</span><select name="motivo"><option value="">Escolha</option>{% for r in sales_lost %}<option>{{ r }}</option>{% endfor %}</select></label>
-        <label class="field v2-span-2">Observação<input name="obs" maxlength="2000" placeholder="Opcional"></label>
-        <div class="form-actions"><button class="btn btn-sm" type="submit">{{ icon('arrow-right', 14) }}Mover</button></div>
-      </form>
-      {% else %}
-      <p class="muted">O closer avança no funil de vendas depois de registrar que o potencial franqueado compareceu à reunião.</p>
+    <div class="bp-dcenter"><div class="bp-cw">
+      {#- avisos -#}
+      {% if lead.sales_stage == 'ganho' %}
+      <div class="bp-hint ok">{{ icon('trophy', 16) }}<span><b>Ganho</b> · contrato assinado em {{ lead.sales_stage_at.strftime('%d/%m/%Y') }}.</span></div>
+      {% elif lead.sales_stage == 'perda' or (lead.sdr_stage == 'perdido' and not lead.sales_stage) %}
+      <div class="bp-hint err">{{ icon('circle-x', 16) }}<span class="grow"><b>Perdido</b> em {{ (lead.sales_stage_at if lead.sales_stage else lead.sdr_stage_at).strftime('%d/%m/%Y') }} · {{ (lead.sales_lost_reason if lead.sales_stage else lead.lost_reason) or 'sem motivo' }}</span></div>
       {% endif %}
-    </section>
-    {% endif %}
+      {% if open_meeting and open_meeting.starts_at <= now %}
+        {% if can_record(open_meeting) %}
+        <div class="bp-hint warn">{{ icon('clipboard-check', 16) }}<span class="grow">A reunião de <b>{{ open_meeting.starts_at.strftime('%d/%m às %H:%M') }}</b> já começou. Registre o que aconteceu: Compareceu, No-show potencial franqueado ou No-show closer.</span><button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ open_meeting.id }}">{{ icon('clipboard-check', 14) }}Registrar</button></div>
+        {% else %}
+        <div class="bp-hint">{{ icon('hourglass', 16) }}<span>A reunião de <b>{{ open_meeting.starts_at.strftime('%d/%m às %H:%M') }}</b> já começou. Aguardando o closer {{ person(people, open_meeting.closer_id) }} registrar o que aconteceu.</span></div>
+        {% endif %}
+      {% elif open_meeting and lead.sales_stage %}
+      <div class="bp-hint">{{ icon('repeat', 16) }}<span>Card espelhado: está em <b>Reunião agendada</b> no funil de prospecção ({{ person(people, lead.sdr_id) }}) e no funil de vendas ({{ person(people, lead.closer_id) }}).</span></div>
+      {% endif %}
+      {% if phase == 3 %}
+        {% set wait = pending|selectattr('kind', 'equalto', 'wa_wait')|first %}
+        {% set send = pending|selectattr('kind', 'equalto', 'wa_send')|first %}
+        {% if wait %}
+        <div class="bp-hint warn">{{ icon('hourglass', 16) }}<span class="grow"><b>WhatsApp enviado.</b> Prazo de resposta: <b>{{ wait.due_at.strftime('%d/%m às %H:%M') }}</b> (2 dias úteis de {{ person(people, lead.sdr_id) }}). Se não houver resposta até lá, o lead vai automaticamente para Perdido.</span>{% if can_complete(wait, lead) %}<a class="btn btn-primary btn-sm" href="{{ url_for('v2.crm_atividade_concluir', activity_id=wait.id, voltar=back_url) }}" data-modal>{{ icon('send', 14) }}Registrar resposta</a>{% endif %}</div>
+        {% elif send %}
+        <div class="bp-hint">{{ icon('message-circle', 16) }}<span class="grow"><b>A T2 não conectou: envie o WhatsApp.</b> Ao enviar, começam a contar 2 dias úteis para a resposta. Sem resposta, o lead vai automaticamente para Perdido.</span>{% if can_complete(send, lead) %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=send.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 14) }}Enviar WhatsApp</a>{% endif %}</div>
+        {% endif %}
+      {% endif %}
+      {% if not can_act %}<div class="bp-hint">{{ icon('eye', 16) }}<span>Você está vendo este lead em modo leitura{% if lead.sales_stage and not show.sales %}: ele já está com o closer{% endif %}.</span></div>{% endif %}
 
-    <section class="card" id="registros">
-      <div class="card-head"><h3>{{ icon('history', 18) }} Registros</h3><span class="muted">{{ events|length }}</span></div>
-      {% if show.sdr or show.sales %}
-      <form method="post" action="{{ url_for('v2.crm_note', lead_id=lead.id) }}" class="v2-note-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input name="texto" maxlength="2000" required placeholder="Escrever uma anotação" aria-label="Anotação">
-        {% if current_user.is_master %}<input type="datetime-local" name="quando" max="{{ now.strftime('%Y-%m-%dT%H:%M') }}" aria-label="Quando (vazio = agora)" title="Quando aconteceu (vazio = agora). Só o admin master lança com data passada." class="v2-when">{% endif %}
-        <button class="btn btn-sm" type="submit">{{ icon('plus', 14) }}Anotar</button>
-      </form>
+      {#- registrar: anotação ou atividade -#}
+      {% if can_act %}
+      {% set act_tab = open_lead and not (lead.sdr_stage == 'novo' and not lead.sales_stage) %}
+      <section class="bp-comp" data-tabs>
+        <div class="bp-ctabs" role="tablist" aria-label="Registrar">
+          <button type="button" role="tab" class="on" aria-selected="true" data-tab="nota">{{ icon('sticky-note', 16) }}Anotação</button>
+          {% if act_tab %}<button type="button" role="tab" aria-selected="false" data-tab="atividade">{{ icon('calendar-plus', 16) }}Atividade</button>{% endif %}
+        </div>
+        <form class="bp-cbody note-c" data-panel="nota" method="post" action="{{ url_for('v2.crm_note', lead_id=lead.id) }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="sr-only" for="nt">Nova anotação</label>
+          <textarea id="nt" name="texto" rows="4" maxlength="2000" placeholder="Escreva uma anotação sobre este lead…"></textarea>
+          <div class="bp-row">
+            <label class="btn btn-ghost btn-sm bp-file">{{ icon('paperclip', 14) }}Anexar arquivo<input type="file" name="arquivos" multiple class="sr-only" data-file-list="nfl"></label>
+            <span id="nfl" class="muted small grow"></span>
+            {% if current_user.is_master %}<input type="datetime-local" name="quando" max="{{ now.strftime('%Y-%m-%dT%H:%M') }}" aria-label="Quando (vazio = agora)" title="Quando aconteceu (vazio = agora). Só o admin master lança com data passada." class="v2-when">{% endif %}
+            <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar anotação</button>
+          </div>
+        </form>
+        {% if act_tab %}
+        <form class="bp-cbody" data-panel="atividade" hidden method="post" action="{{ url_for('v2.crm_atividade_nova') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lead" value="{{ lead.id }}"><input type="hidden" name="voltar" value="{{ back_url }}">
+          {{ act_type_choice(types, type_icons, has_wa) }}
+          <div class="bp-g2">
+            <label class="field">O que fazer <span class="req">*</span><input name="titulo" required maxlength="200" placeholder="Ex.: Ligar para apresentar a franquia"></label>
+            <label class="field">Quando <span class="req">*</span><input type="datetime-local" name="quando" required></label>
+          </div>
+          <div class="bp-g2">
+            <label class="field" data-wa-only hidden>Mensagem de WhatsApp sugerida<select name="mensagem"><option value="">Nenhuma</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}</select></label>
+            {% if team %}<label class="field">Responsável<select name="responsavel">{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if u.id == (lead.closer_id if lead.sales_stage else lead.sdr_id) }}>{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
+          </div>
+          <div class="bp-row"><span class="grow"></span><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar atividade</button></div>
+        </form>
+        {% endif %}
+      </section>
       {% endif %}
-      <div class="v2-journey">
-        {% for seg in journey %}
-        <section class="v2-journey-step is-{{ seg.phase }}" aria-label="{{ seg.label }}">
-          <header class="v2-journey-head">
-            <span class="v2-journey-name">{{ icon({'prospeccao': 'funnel', 'vendas': 'briefcase', 'onboarding': 'sparkles'}[seg.phase], 15) }}{{ seg.label }}</span>
-            <small class="muted">{% if seg.events %}{{ seg.start.strftime('%d/%m/%Y') }}{% if seg.end and seg.end.date() != seg.start.date() %} a {{ seg.end.strftime('%d/%m/%Y') }}{% endif %} · {{ seg.events|length }} {{ 'registro' if seg.events|length == 1 else 'registros' }}{% else %}começou agora{% endif %}</small>
-          </header>
-          {% if seg.events %}
-          <ol class="v2-timeline">
-            {% for e in seg.events %}
-            {% set won = e.kind == 'etapa' and ((e.funnel == 'sdr' and e.to_stage == 'reuniao') or (e.funnel == 'vendas' and e.to_stage == 'ganho')) %}
-            {% set lost = e.kind == 'etapa' and e.to_stage in ('perdido', 'perda') %}
-            <li class="is-{{ e.kind }} {{ 'is-lost' if lost or (e.text and 'No-show' in e.text) }} {{ 'is-won is-mark' if won }} {{ 'is-mark' if lost }}">
-              <span class="v2-timeline-dot" aria-hidden="true"></span>
-              <div>
-                <p>
-                  {% if won %}<span class="v2-mark is-won">{{ icon('check', 12) }}{{ 'Ganho do SDR' if e.funnel == 'sdr' else 'Contrato ganho' }}</span>{% elif lost %}<span class="v2-mark is-lost">{{ icon('x', 12) }}{{ 'Perdido' if e.funnel == 'sdr' else 'Perda' }}</span>{% endif %}
-                  {% if e.kind == 'etapa' %}
-                    <b>{{ 'Prospecção' if e.funnel == 'sdr' else 'Vendas' }}:</b>
-                    {% set labels = sdr_label if e.funnel == 'sdr' else sales_label %}
-                    {{ labels.get(e.from_stage, '—') if e.from_stage else 'fora do funil' }} → <b>{{ labels.get(e.to_stage, '') if e.to_stage else 'fora do funil' }}</b>
-                    {% if e.text %}<span class="muted"> · {{ e.text }}</span>{% endif %}
-                  {% elif e.kind == 'criado' %}<b>Lead criado</b> em {{ sdr_label[e.to_stage] }}{% if e.text %}<span class="muted"> · {{ e.text }}</span>{% endif %}
-                  {% elif e.kind == 'nota' %}<b>Anotação:</b> {{ e.text }}
-                  {% elif e.kind == 'responsavel' %}<b>Responsável</b> · {{ e.text }}
-                  {% elif e.kind == 'pipedrive' %}<b>Pipedrive</b> · {{ e.text }}
-                  {% elif e.kind == 'dados' %}<b>Dados</b> · {{ e.text }}
-                  {% else %}<b>{{ 'Reunião' if e.kind == 'reuniao' else 'Resultado' }}:</b> {{ e.text }}{% endif %}
-                </p>
-                <small class="muted">{{ e.at.strftime('%d/%m/%Y %H:%M') }} · {{ person(people, e.user_id, 'BestPipe (automático)') }}</small>
-                {% if current_user.is_master %}
-                <details class="v2-edit-date">
-                  <summary title="Alterar a data deste registro (admin master)">{{ icon('calendar', 12) }}Alterar data</summary>
-                  <form method="post" action="{{ url_for('v2.crm_event_date', lead_id=lead.id, event_id=e.id) }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <input type="datetime-local" name="quando" value="{{ e.at.strftime('%Y-%m-%dT%H:%M') }}" max="{{ now.strftime('%Y-%m-%dT%H:%M') }}" required aria-label="Nova data do registro">
-                    <button class="btn btn-sm" type="submit">Salvar</button>
-                  </form>
-                </details>
-                {% endif %}
-              </div>
-            </li>
-            {% endfor %}
-          </ol>
-          {% else %}<p class="muted v2-journey-empty">{{ seg.hint }}. O que acontecer daqui em diante aparece aqui.</p>{% endif %}
-        </section>
+
+      {#- foco: atividades em aberto -#}
+      {% if open_lead %}
+      <section class="bp-tlsec" id="foco">
+        <div class="bp-tlh"><h2>Foco</h2>
+          {% if phase in (1, 2) and cadence %}<span class="bp-bd brand" title="{{ cadence.name }}">{{ icon('repeat', 12) }}Cadência {{ phase }}/{{ cadence.steps|length }}</span>{% endif %}
+          <span class="grow"></span>
+          {% if times %}<button type="button" class="bp-lnk" data-dialog-open="tempos">{{ icon('timer', 14) }}Tempo em cada etapa</button>{% endif %}
+        </div>
+        {% for a in pending %}
+        {% set st = act_state(a, now) %}{% set mine = can_complete(a, lead) %}
+        <div class="bp-fitem {{ 'first' if loop.first }} {{ st }}">
+          {% if mine and a.kind == 'meeting' and open_meeting and open_meeting.id == a.meeting_id and open_meeting.starts_at <= now and can_record(open_meeting) %}
+          <button type="button" class="bp-chk" data-dialog-open="resultado-{{ a.meeting_id }}" aria-label="Registrar o resultado da reunião">{{ icon('check', 15) }}</button>
+          {% elif mine and a.kind != 'meeting' %}
+          <a class="bp-chk" href="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Concluir {{ a.title }}">{{ icon('check', 15) }}</a>
+          {% else %}
+          <span class="bp-chk ro" role="img" aria-label="Pendente" title="{{ 'O resultado da reunião é registrado pelo closer depois do horário' if a.kind == 'meeting' else 'Só ' ~ person(people, a.owner_id) ~ ' pode concluir esta atividade' }}"></span>
+          {% endif %}
+          <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}" title="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
+          <div class="bp-fx grow">
+            <b>{{ a.title }}{% if loop.first %}<span class="bp-bd brand nxt">Próximo passo</span>{% endif %}</b>
+            <span>{% if st == 'late' %}<em class="late">Atrasada</em> · {% endif %}{{ when_label(a.due_at, now) }}</span>
+            <span class="bp-fown">{{ icon('user', 12) }}{{ person(people, a.owner_id) }}{% if a.owner_id == current_user.id %} (você){% endif %}</span>
+          </div>
+          {% if mine %}<div class="bp-fa">{{ act_buttons(a, lead, back_url) }}{% if a.kind not in ('meeting', 'wa_wait') %}<a class="icon-btn" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
+        </div>
+        {% else %}
+          {% if lead.sdr_stage == 'novo' and not lead.sales_stage %}
+          <div class="bp-hint">{{ icon('play', 16) }}<span class="grow"><b>Lead novo.</b> Para começar, mova para <b>Tentativa de contato</b>: a atividade {{ cadence.steps[0].title if cadence and cadence.steps else 'T1 - Primeira tentativa de ligação' }} é criada automaticamente.</span>
+            {% if show.sdr %}<form method="post" action="{{ url_for('v2.crm_move_sdr', lead_id=lead.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="tentativa"><button class="btn btn-primary btn-sm" type="submit">{{ icon('play', 14) }}Iniciar contato</button></form>{% endif %}
+          </div>
+          {% else %}
+          <div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span class="grow">Nenhuma atividade agendada. Etapa sem atividade é negócio parado.</span>{% if can_act %}<button type="button" class="btn btn-primary btn-sm" data-tab-go="atividade">{{ icon('plus', 14) }}Agendar próximo passo</button>{% endif %}</div>
+          {% endif %}
         {% endfor %}
-      </div>
-    </section>
+        {% if show.sdr and not lead.sales_stage and lead.sdr_stage in ('retorno', 'reagendar', 'tentativa') and cadences|length > 1 %}
+        <details class="bp-more">
+          <summary>{{ icon('repeat', 13) }}Aplicar outra cadência</summary>
+          <form method="post" action="{{ url_for('v2.crm_cadencia_aplicar', lead_id=lead.id) }}" class="bp-row">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="cadencia" aria-label="Cadência">{% for c in cadences if not c.is_default %}<option value="{{ c.id }}">{{ c.name }} · {{ c.steps|length }} passos</option>{% endfor %}</select>
+            <button class="btn btn-sm" type="submit">Aplicar</button>
+          </form>
+        </details>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      {#- registros, divididos nas fases da jornada (prospecção, closers, onboarding) -#}
+      <section class="bp-tlsec" id="registros">
+        <div class="bp-tlh"><h2>Registros</h2><span class="bp-bd">{{ counts.all }}</span></div>
+        <div class="bp-hchips" role="tablist" aria-label="Filtrar registros" data-hfilter>
+          {% for k, t in [('all', 'Tudo'), ('act', 'Atividades'), ('note', 'Anotações'), ('sys', 'Movimentações no card')] %}
+          <button type="button" role="tab" aria-selected="{{ 'true' if k == 'all' else 'false' }}" class="{{ 'on' if k == 'all' }}" data-k="{{ k }}">{{ t }}<span>{{ counts[k] }}</span></button>
+          {% endfor %}
+        </div>
+        <div class="v2-journey bp-journey">
+          {% for seg in journey %}
+          <section class="v2-journey-step is-{{ seg.phase }}" aria-label="{{ seg.label }}">
+            <header class="v2-journey-head">
+              <span class="v2-journey-name">{{ icon({'prospeccao': 'funnel', 'vendas': 'briefcase', 'onboarding': 'sparkles'}[seg.phase], 15) }}{{ seg.label }}</span>
+              <small class="muted">{% if seg.events %}{{ seg.start.strftime('%d/%m/%Y') }}{% if seg.end and seg.end.date() != seg.start.date() %} a {{ seg.end.strftime('%d/%m/%Y') }}{% endif %} · {{ seg.events|length }} {{ 'registro' if seg.events|length == 1 else 'registros' }}{% else %}começou agora{% endif %}</small>
+            </header>
+            {% if seg.events %}
+            <ol class="bp-tline">
+              {% for e in seg.events %}
+              {% if e.kind == 'atividade' %}
+                {% set a = e.act %}{% set neg = not a.cancelled and a.result in neg_results %}
+                <li data-k="act"><span class="bp-tdot {{ '' if a.cancelled else ('bad' if neg else 'ok') }}">{{ icon(type_icons[a.type], 15) }}</span>
+                  <div class="bp-tcard"><div class="th"><b>{{ a.title }}</b>{% if a.cancelled %}<span class="bp-bd">{{ 'Excluída' if a.result_label == 'Excluída' else 'Cancelada' }}</span>{% else %}<span class="bp-bd {{ 'neg' if neg else 'green' }}">{{ icon('x' if neg else 'check', 12) }}{{ a.result_label or 'Concluída' }}</span>{% endif %}</div>
+                  <small>{{ types[a.type] }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }} · {{ person(people, a.done_by or a.owner_id, 'BestPipe (automático)') }}</small>
+                  {% if a.note %}<p class="q">“{{ a.note }}”</p>{% endif %}
+                  {% if a.cancelled and a.result_label and a.result_label != 'Excluída' %}<small>{{ a.result_label }}</small>{% endif %}</div></li>
+              {% elif e.kind == 'nota' %}
+                <li data-k="note"><span class="bp-tdot nt">{{ icon('sticky-note', 15) }}</span>
+                  <div class="bp-note"><div class="nh"><b>{{ person(people, e.user_id, 'BestPipe') }}</b><small>{{ e.at.strftime('%d/%m/%Y %H:%M') }}</small></div>
+                  <div class="nt">{{ e.text }}</div>
+                  {% if files.get(e.id) %}<div class="bp-files">{% for f in files[e.id] %}<a class="bp-file-chip" href="{{ url_for('v2.crm_lead_file', lead_id=lead.id, file_id=f.id) }}">{{ icon('paperclip', 12) }}{{ f.filename }} · {{ [1, (f.size / 1024)|round|int]|max }} KB</a>{% endfor %}</div>{% endif %}
+                  {{ edit_date(e) }}</div></li>
+              {% else %}
+                {% set won = e.kind == 'etapa' and ((e.funnel == 'sdr' and e.to_stage == 'reuniao') or (e.funnel == 'vendas' and e.to_stage == 'ganho')) %}
+                {% set lost = e.kind == 'etapa' and e.to_stage in ('perdido', 'perda') %}
+                <li data-k="{{ 'act' if e.kind in ('agenda', 'whatsapp') else 'sys' }}"><span class="bp-tdot sm {{ 'ok' if won }} {{ 'bad' if lost }}">{{ icon({'agenda': 'calendar-plus', 'whatsapp': 'message-circle', 'etapa': 'arrow-right', 'criado': 'user-plus', 'responsavel': 'users', 'dados': 'pencil', 'reuniao': 'calendar', 'resultado': 'clipboard-check'}.get(e.kind, 'history'), 12) }}</span>
+                  <div class="bp-tsys"><span>
+                    {% if won %}<span class="v2-mark is-won">{{ icon('check', 12) }}{{ 'Ganho do SDR' if e.funnel == 'sdr' else 'Contrato ganho' }}</span>{% elif lost %}<span class="v2-mark is-lost">{{ icon('x', 12) }}{{ 'Perdido' if e.funnel == 'sdr' else 'Perda' }}</span>{% endif %}
+                    {% if e.kind == 'etapa' %}{% set labels = sdr_label if e.funnel == 'sdr' else sales_label %}Moveu para <b>{{ labels.get(e.to_stage, '') if e.to_stage else 'fora do funil' }}</b> ({{ 'funil de prospecção' if e.funnel == 'sdr' else 'funil de vendas' }}){% if e.text %} · {{ e.text }}{% endif %}
+                    {% elif e.kind == 'criado' %}Lead criado{% if e.text %} · {{ e.text|replace('Criado à mão · ', '') }}{% endif %}
+                    {% elif e.kind == 'responsavel' %}Responsável · {{ e.text }}
+                    {% else %}{{ e.text }}{% endif %}
+                  </span><small>{{ person(people, e.user_id, 'BestPipe (automático)') }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }}</small>{{ edit_date(e) }}</div></li>
+              {% endif %}
+              {% endfor %}
+            </ol>
+            {% else %}<p class="muted v2-journey-empty">{{ seg.hint }}. O que acontecer daqui em diante aparece aqui.</p>{% endif %}
+          </section>
+          {% endfor %}
+          <p class="muted small" data-hempty hidden>Nada por aqui ainda.</p>
+        </div>
+      </section>
+    </div></div>
   </div>
-
-  <aside class="v2-lead-side">
-    <section class="card">
-      <h3>{{ icon('user', 18) }} Dados do potencial franqueado</h3>
-      {% if show.sdr %}
-      <form method="post" action="{{ url_for('v2.crm_edit', lead_id=lead.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label class="field">Nome do potencial franqueado<input name="nome" value="{{ lead.name }}" required maxlength="255"></label>
-        <label class="field">Telefone<input name="telefone" value="{{ lead.phone|phone }}" required inputmode="tel"></label>
-        <label class="field">E-mail<input name="email" type="email" value="{{ lead.email or '' }}" maxlength="255"></label>
-        <label class="field">Categoria<select name="categoria">{% for k, v in categories.items() %}<option value="{{ k }}" {{ 'selected' if lead.category == k }}>{{ v }}</option>{% endfor %}</select></label>
-        <label class="field">Origem<input name="origem" value="{{ lead.origin or '' }}" maxlength="120"></label>
-        <div class="form-actions"><button class="btn btn-sm" type="submit">Salvar dados</button></div>
-      </form>
-      {% else %}
-      <dl class="v2-dl"><dt>Telefone</dt><dd>{{ lead.phone|phone }}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd><dt>Origem</dt><dd>{{ lead.origin or '—' }}</dd></dl>
-      {% endif %}
-    </section>
-
-    {% if team %}
-    <section class="card">
-      <h3>{{ icon('users', 18) }} Responsáveis</h3>
-      {% for role, label, current, options in [('sdr', 'SDR', lead.sdr_id, sdrs), ('closer', 'Closer', lead.closer_id, closers)] %}
-      <form method="post" action="{{ url_for('v2.crm_owner', lead_id=lead.id) }}" class="v2-owner-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="papel" value="{{ role }}">
-        <label class="field">{{ label }}<select name="pessoa"><option value="">Ninguém</option>{% for u in options %}<option value="{{ u.id }}" {{ 'selected' if current == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if current and current not in options|map(attribute='id') %}<option value="{{ current }}" selected>{{ person(people, current) }}</option>{% endif %}</select></label>
-        <button class="btn btn-sm" type="submit">Trocar</button>
-      </form>
-      {% endfor %}
-    </section>
-    {% endif %}
-
-    <section class="card">
-      <h3>{{ icon('calendar', 18) }} Reuniões</h3>
-      {% if meetings %}
-      <ul class="v2-meetings">
-        {% for m in meetings %}
-        <li>
-          <div><b>{{ m.starts_at.strftime('%d/%m/%Y %H:%M') }}</b>{% if m.rescheduled %} <small class="muted">reagendada</small>{% endif %}<br><small class="muted">{{ person(people, m.closer_id) }} · {{ modes[m.mode] }} · agendada por {{ person(people, m.created_by) }}</small>{% if m.note %}<br><small>“{{ m.note }}”</small>{% endif %}</div>
-          {{ meeting_badge(m) }}
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}<p class="muted">Nenhuma reunião ainda. Cada agendamento fica registrado separado, com o resultado.</p>{% endif %}
-    </section>
-
-    {% if times %}
-    <section class="card">
-      <h3>{{ icon('clock', 18) }} Tempo em cada etapa</h3>
-      {% for funnel, label in [('sdr', 'Prospecção'), ('vendas', 'Vendas')] if times[funnel] %}
-      <p class="overline">{{ label }}</p>
-      <ul class="v2-times">
-        {% for t in times[funnel] %}<li class="{{ 'is-current' if t.current }}"><span>{{ t.stage }}</span><b>{{ (t.days ~ ' d') if t.days else (t.hours ~ ' h') }}</b></li>{% endfor %}
-      </ul>
-      {% endfor %}
-      <p class="hint">Só líder e admin veem este quadro.</p>
-    </section>
-    {% endif %}
-  </aside>
 </div>
-{% endblock %}
-{% block scripts %}
-<script>
-  // motivo da perda aparece quando o destino é Perdido/Perda; link da sala só na reunião online
-  document.querySelectorAll("[data-move]").forEach(function (form) {
-    var stage = form.querySelector("[data-move-stage]"), lost = form.querySelector("[data-lost]");
-    var sync = function () { var on = stage.value === "perdido" || stage.value === "perda"; lost.hidden = !on; lost.querySelector("select").required = on; };
-    stage.addEventListener("change", sync); sync();
-  });
-  document.querySelectorAll("[data-schedule]").forEach(function (form) {
-    var mode = form.querySelector("[data-mode]"), link = form.querySelector("[data-link]");
-    var sync = function () { var on = mode.value === "online"; link.hidden = !on; link.querySelector("input").required = on; };
-    mode.addEventListener("change", sync); sync();
-  });
-</script>
+
+{#- diálogos -#}
+<dialog class="dialog dialog-md" id="qualificacao" aria-labelledby="qual-titulo">
+  {% if show.sdr %}
+  <form method="post" action="{{ url_for('v2.crm_qualificacao', lead_id=lead.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="dialog-head"><div><h2 id="qual-titulo">Qualificação SDR</h2><p class="muted">{{ lead.name }} · {{ qual_count }} de {{ qual_total }} respostas. Para agendar a reunião, todas precisam estar preenchidas.</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <div class="bp-qform">
+      {% for key, label, kind in qual_fields %}
+      {% if kind == 'yesno' %}
+      <fieldset class="field"><legend>{{ label }} <span class="req">*</span></legend><div class="bp-yesno">{% for v in ('Sim', 'Não') %}<label><input type="radio" name="{{ key }}" value="{{ v }}" {{ 'checked' if data.get(key) == v }}><span>{{ v }}</span></label>{% endfor %}</div></fieldset>
+      {% elif kind == 'textarea' %}
+      <label class="field">{{ label }}{% if key != 's2_info' %} <span class="req">*</span>{% else %} <small class="muted">(opcional)</small>{% endif %}<textarea name="{{ key }}" rows="3" maxlength="2000">{{ data.get(key, '') }}</textarea></label>
+      {% else %}
+      <label class="field">{{ label }} <span class="req">*</span><input name="{{ key }}" value="{{ data.get(key, '') }}" maxlength="300"></label>
+      {% endif %}
+      {% endfor %}
+    </div>
+    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar qualificação</button></div>
+  </form>
+  {% else %}
+  <header class="dialog-head"><div><h2 id="qual-titulo">Qualificação SDR</h2><p class="muted">{{ lead.name }} · resumo da conversa com o SDR</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+  <dl class="v2-dl">{% for key, label, kind in qual_fields %}<dt>{{ label }}</dt><dd>{{ data.get(key) or '—' }}</dd>{% endfor %}</dl>
+  {% endif %}
+</dialog>
+
+{% if show.sdr and lead.sdr_stage in ('tentativa', 'retorno', 'reagendar') and not open_meeting %}
+<dialog class="dialog dialog-md" id="agendar" aria-labelledby="agendar-titulo">
+  <form method="post" action="{{ url_for('v2.crm_schedule', lead_id=lead.id) }}" data-schedule>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="dialog-head"><div><h2 id="agendar-titulo">{{ 'Reagendar reunião' if meetings else 'Agendar reunião' }}</h2><p class="muted">{{ lead.name }} · ganho do SDR</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    {% if qual_count < qual_total %}<div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>Para agendar a reunião, a qualificação do SDR precisa estar completa. Faltam {{ qual_total - qual_count }} de {{ qual_total }} respostas. <button type="button" class="bp-lnk" data-dialog-open="qualificacao">Preencher agora</button></span></div>{% endif %}
+    {{ schedule_fields(lead, closers, modes, now) }}
+    <div class="bp-hint">{{ icon('repeat', 16) }}<span>O card aparece também em <b>Reunião agendada</b> no funil de vendas do closer escolhido, com a videoconferência na agenda dele e a confirmação de presença na sua.</span></div>
+    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar</button></div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if can_lose %}
+<dialog class="dialog dialog-sm" id="perdido" aria-labelledby="perdido-titulo">
+  <form method="post" action="{{ url_for('v2.crm_move_sdr' if sdr_ctx else 'v2.crm_move_sales', lead_id=lead.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="{{ 'perdido' if sdr_ctx else 'perda' }}">
+    <header class="dialog-head"><div><h2 id="perdido-titulo">Marcar como perdido</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <label class="field">Motivo da perda <span class="req">*</span><select name="motivo" required><option value="">Escolha</option>{% for r in (sdr_lost if sdr_ctx else sales_lost) %}<option>{{ r }}</option>{% endfor %}</select></label>
+    <label class="field">Descrição da perda<textarea name="obs" rows="3" maxlength="2000" placeholder="Opcional"></textarea></label>
+    <p class="muted small">As atividades em aberto deste lead são canceladas.</p>
+    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-danger btn-sm" type="submit">Marcar perda</button></div>
+  </form>
+</dialog>
+{% endif %}
+
+{% for m in meetings if m.status == 'agendada' and m.starts_at <= now and can_record(m) %}
+<dialog class="dialog dialog-md" id="resultado-{{ m.id }}" aria-labelledby="resultado-titulo-{{ m.id }}">
+  <header class="dialog-head"><div><h2 id="resultado-titulo-{{ m.id }}">O que aconteceu na reunião?</h2><p class="muted">{{ lead.name }} · {{ m.starts_at.strftime('%d/%m às %H:%M') }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+  {{ result_form(m) }}
+</dialog>
+{% endfor %}
+
+{% if times %}
+<dialog class="dialog dialog-sm" id="tempos" aria-labelledby="tempos-titulo">
+  <header class="dialog-head"><div><h2 id="tempos-titulo">Tempo em cada etapa</h2><p class="muted">{{ lead.name }} · só líder e admin veem</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+  {% for f, label in [('sdr', 'Funil de prospecção'), ('vendas', 'Funil de vendas')] if times[f] %}
+  <p class="overline">{{ label }}</p>
+  <ul class="v2-times">{% for t in times[f] %}<li class="{{ 'is-current' if t.current }}"><span>{{ t.stage }} <small class="muted">desde {{ t.start.strftime('%d/%m %H:%M') }}</small></span><b>{{ (t.days ~ ' d') if t.days else (t.hours ~ ' h') }}</b></li>{% endfor %}</ul>
+  {% endfor %}
+</dialog>
+{% endif %}
 {% endblock %}
