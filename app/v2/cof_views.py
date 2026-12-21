@@ -114,7 +114,11 @@ def cof_envio(envio_id):
         msg_form = cof_envio.mensagem_formulario(item)
         envio_link = {"cof": cof_envio.link(item), "formulario": cof_envio.link_formulario(item), "mensagem": msg,
                       "whatsapp": cof_mensagens.link_whatsapp(item.telefone, msg),
-                      "whatsapp_formulario": cof_mensagens.link_whatsapp(item.telefone, msg_form)}
+                      "whatsapp_formulario": cof_mensagens.link_whatsapp(item.telefone, msg_form),
+                      # sem o link do formulário quando já foi preenchido: o parágrafo dele sai do e-mail
+                      "email": cof_mensagens.email_cof(
+                          item.nome_completo, cof_envio.link(item), cof_envio.MODELO.get(modelo.tipo) if modelo else None,
+                          None if item.qualificacao_preenchida_em else cof_envio.link_formulario(item))}
     return render_template("v2/cof_envio.html", e=item, modelo=modelo, eventos=cof_telas.eventos(item),
                            documentos=cof_telas.documentos(item, people), people=people, t=cof_telas, lead=lead,
                            envio_link=envio_link, novo=request.args.get("novo") == "1")

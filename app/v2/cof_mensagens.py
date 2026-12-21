@@ -100,8 +100,9 @@ def atual(chave: str) -> dict:
 
 
 def variaveis() -> list[dict]:
-    linhas = V2CofVariavel.query.order_by(V2CofVariavel.nome).all()
-    if not linhas:
+    """Variáveis personalizadas. Enquanto ninguém mexeu nelas (tabela vazia e nunca editada), valem as iniciais."""
+    linhas = V2CofVariavel.query.order_by(V2CofVariavel.criado_em, V2CofVariavel.nome).all()
+    if not linhas and not _semeadas():
         return [dict(v) for v in VARIAVEIS_INICIAIS]
     return [{"nome": v.nome, "texto": v.texto, "url": v.url} for v in linhas]
 
@@ -149,3 +150,262 @@ def link_whatsapp(telefone: str, texto: str) -> str:
         return f"https://wa.me/?text={q}"
     numero = f"55{digitos}" if len(digitos) <= 11 else digitos
     return f"https://wa.me/{numero}?text={q}"
+
+
+# --- edição pelo admin master (tela Mensagens) -----------------------------------------------------------------
+
+VARIAVEIS_MENSAGEM = [
+    ("primeiro_nome", "Primeiro nome do candidato"),
+    ("nome_completo", "Nome completo do candidato"),
+    ("link", "Link individual do candidato (obrigatório)"),
+    ("modelo", "Modelo da COF (Home Office ou Sala comercial/Loja física)"),
+    ("link_formulario", "Link do formulário de qualificação do candidato"),
+]
+VARIAVEIS_POR_CHAVE = {
+    "whatsapp_cof": ["primeiro_nome", "nome_completo", "link", "modelo", "link_formulario"],
+    "email_cof": ["primeiro_nome", "nome_completo", "link", "modelo", "link_formulario"],
+    "whatsapp_qualificacao": ["primeiro_nome", "nome_completo", "link"],
+}
+TITULOS = {
+    "whatsapp_cof": ("WhatsApp da COF", 'Mensagem do botão "Enviar pelo WhatsApp" depois de gerar a COF.'),
+    "email_cof": ("E-mail da COF", 'Texto do botão "Copiar e-mail", para colar no Outlook ou no Gmail. A assinatura '
+                  "de quem envia entra depois."),
+    "whatsapp_qualificacao": ("WhatsApp do formulário de qualificação",
+                              "Mensagem do botão do WhatsApp para mandar o link do formulário de qualificação."),
+}
+ASSUNTO_EMAIL = "Sua Circular de Oferta de Franquia (COF) | Best Franquias"
+LIMITE_TEXTO, LIMITE_ASSUNTO = 4000, 200
+LIMITE_NOME_VARIAVEL, LIMITE_TEXTO_VARIAVEL, LIMITE_URL_VARIAVEL = 40, 200, 500
+EXEMPLO = {"nome": "Maria da Silva", "link": "https://sist-bestpipe.vercel.app/cof/exemplo",
+           "modelo": "Home Office", "link_formulario": "https://sist-bestpipe.vercel.app/qualificacao/exemplo"}
+_CHAVE_SEMEADAS = "cof.variaveis_editadas"
+
+
+def _semeadas() -> bool:
+    from ..models import AppSetting
+
+    return AppSetting.get(_CHAVE_SEMEADAS) == "sim"
+
+
+def _semear(pessoa_id: str | None) -> None:
+    """Antes da primeira edição, as variáveis iniciais viram linhas (para poderem ser editadas e excluídas)."""
+    from ..models import AppSetting, db
+
+    if _semeadas():
+        return
+    if V2CofVariavel.query.count() == 0:
+        for v in VARIAVEIS_INICIAIS:
+            db.session.add(V2CofVariavel(nome=v["nome"], texto=v["texto"], url=v["url"], criado_por=pessoa_id))
+    AppSetting.put(_CHAVE_SEMEADAS, "sim")
+    db.session.flush()
+
+
+def info() -> dict:
+    """Mensagem em uso de cada chave, com quando e por quem foi alterada (None: texto original)."""
+    out = {}
+    for chave in CHAVES:
+        linha = V2CofMensagem.query.filter_by(chave=chave).order_by(V2CofMensagem.criado_em.desc()).first()
+        if linha is None:
+            out[chave] = dict(ORIGINAIS[chave], alterado_em=None, alterado_por=None)
+        else:
+            out[chave] = {"texto": linha.texto, "assunto": linha.assunto, "alterado_em": linha.criado_em,
+                          "alterado_por": linha.criado_por}
+    return out
+
+
+def normalizar_nome_variavel(s: str) -> str:
+    import unicodedata
+
+    t = "".join(c for c in unicodedata.normalize("NFD", s or "") if not unicodedata.combining(c)).lower()
+    t = re.sub(r"[{}]", "", t).strip()
+    t = re.sub(r"[\s-]+", "_", t)
+    return re.sub(r"[^a-z0-9_]", "", t)[:LIMITE_NOME_VARIAVEL]
+
+
+def problemas_na_variavel(v: dict, outros: list[str] = ()) -> list[str]:
+    erros = []
+    nome = v.get("nome") or ""
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", nome) or not 2 <= len(nome) <= LIMITE_NOME_VARIAVEL:
+        erros.append("O nome da variável precisa começar com letra e ter só letras minúsculas, números e _ (de 2 a 40 "
+                     "caracteres).")
+    if nome in dict(VARIAVEIS_MENSAGEM):
+        erros.append(f"{{{nome}}} já é uma variável do sistema. Escolha outro nome.")
+    elif nome in outros:
+        erros.append(f"Já existe a variável {{{nome}}}.")
+    texto = (v.get("texto") or "").strip()
+    if not texto:
+        erros.append("Preencha o texto que aparece na mensagem.")
+    if len(texto) > LIMITE_TEXTO_VARIAVEL:
+        erros.append(f"O texto passou de {LIMITE_TEXTO_VARIAVEL} caracteres.")
+    if re.search(r"[\[\]{}\n\r]", texto):
+        erros.append("O texto não pode ter colchetes, chaves nem quebra de linha.")
+    url = (v.get("url") or "").strip()
+    if url and (not re.fullmatch(r'https?://[^\s()<>"]+', url) or len(url) > LIMITE_URL_VARIAVEL):
+        erros.append("O link precisa começar com https:// e não pode ter espaços.")
+    return erros
+
+
+def variaveis_desconhecidas(chave: str, texto: str, personalizadas: list[str]) -> list[str]:
+    aceitas = set(VARIAVEIS_POR_CHAVE[chave]) | set(personalizadas)
+    vistas = []
+    for nome in re.findall(r"\{([^{}\s]+)\}", texto):
+        if nome not in aceitas and nome not in vistas:
+            vistas.append(nome)
+    return vistas
+
+
+def problemas_na_mensagem(chave: str, texto: str, assunto: str | None, personalizadas: list[str]) -> list[str]:
+    erros = []
+    t = texto.strip()
+    if not t:
+        erros.append("A mensagem não pode ficar vazia.")
+    if len(t) > LIMITE_TEXTO:
+        erros.append(f"A mensagem passou de {LIMITE_TEXTO} caracteres.")
+    if t and "{link}" not in t:
+        erros.append("A mensagem precisa ter a variável {link}. Sem ela o candidato não consegue abrir a página.")
+    desconhecidas = variaveis_desconhecidas(chave, texto, personalizadas)
+    if desconhecidas:
+        erros.append("Variável não reconhecida: " + ", ".join(f"{{{n}}}" for n in desconhecidas) + ".")
+    if chave == "email_cof":
+        a = (assunto or "").strip()
+        if not a:
+            erros.append("O assunto do e-mail não pode ficar vazio.")
+        if len(a) > LIMITE_ASSUNTO:
+            erros.append(f"O assunto passou de {LIMITE_ASSUNTO} caracteres.")
+        if re.search(r"[{}]", a):
+            erros.append("O assunto não aceita variáveis.")
+    return erros
+
+
+def salvar(chave: str, texto: str, assunto: str | None, pessoa) -> list[str]:
+    """Grava uma versão nova (as anteriores ficam no histórico). Devolve os problemas (lista vazia = salvou)."""
+    from ..models import db
+
+    texto = (texto or "").replace("\r\n", "\n").strip()
+    assunto = (assunto or "").strip() if chave == "email_cof" else None
+    problemas = problemas_na_mensagem(chave, texto, assunto, [v["nome"] for v in variaveis()])
+    if problemas:
+        return problemas
+    db.session.add(V2CofMensagem(chave=chave, texto=texto, assunto=assunto, criado_por=pessoa.id))
+    db.session.commit()
+    return []
+
+
+def criar_variavel(nome: str, texto: str, url: str, pessoa) -> list[str]:
+    from ..models import db
+
+    _semear(pessoa.id)
+    v = {"nome": normalizar_nome_variavel(nome), "texto": (texto or "").strip(), "url": (url or "").strip() or None}
+    problemas = problemas_na_variavel(v, [x.nome for x in V2CofVariavel.query.all()])
+    if problemas:
+        db.session.rollback()
+        return problemas
+    db.session.add(V2CofVariavel(nome=v["nome"], texto=v["texto"], url=v["url"], criado_por=pessoa.id))
+    db.session.commit()
+    return []
+
+
+def atualizar_variavel(nome: str, texto: str, url: str, pessoa) -> list[str]:
+    """Muda o texto e o link (o nome fica, porque as mensagens usam ele)."""
+    from ..models import db, utcnow
+
+    _semear(pessoa.id)
+    linha = V2CofVariavel.query.filter_by(nome=nome).first()
+    if linha is None:
+        db.session.rollback()
+        return ["Variável não encontrada. Atualize a página."]
+    v = {"nome": linha.nome, "texto": (texto or "").strip(), "url": (url or "").strip() or None}
+    problemas = problemas_na_variavel(v)
+    if problemas:
+        db.session.rollback()
+        return problemas
+    linha.texto, linha.url, linha.atualizado_por, linha.atualizado_em = v["texto"], v["url"], pessoa.id, utcnow()
+    db.session.commit()
+    return []
+
+
+def excluir_variavel(nome: str, pessoa) -> list[str]:
+    """Só se nenhuma mensagem em uso tiver a variável (senão o candidato veria {nome} no texto)."""
+    from ..models import db
+
+    _semear(pessoa.id)
+    linha = V2CofVariavel.query.filter_by(nome=nome).first()
+    if linha is None:
+        db.session.commit()
+        return []
+    atuais = info()
+    usam = [f'"{TITULOS[c][0]}"' for c in CHAVES if f"{{{nome}}}" in atuais[c]["texto"]]
+    if usam:
+        db.session.rollback()
+        return [f"A variável {{{nome}}} está em uso em {' e '.join(usam)}. Tire ela da mensagem e salve antes de "
+                "excluir."]
+    db.session.delete(linha)
+    db.session.commit()
+    return []
+
+
+# --- e-mail pronto para colar (texto simples e HTML com links clicáveis) ----------------------------------------
+
+def _escapar(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def _links(linha: str) -> list[tuple[str, str | None]]:
+    trechos, fim = [], 0
+    for m in re.finditer(r'\[([^\]\n]+)\]\((https?://[^\s)]+)\)|(https?://[^\s<>"]+)', linha):
+        solto, sobra = m[3], ""
+        if solto:
+            p = re.search(r"[.,;:!?)]+$", solto)
+            if p:
+                sobra, solto = p[0], solto[:-len(p[0])]
+        if m.start() > fim:
+            trechos.append((linha[fim:m.start()], None))
+        trechos.append((solto, solto) if solto else (m[1], m[2]))
+        if sobra:
+            trechos.append((sobra, None))
+        fim = m.end()
+    if fim < len(linha):
+        trechos.append((linha[fim:], None))
+    return trechos
+
+
+def _trechos(linha: str) -> list[tuple[str, str | None]]:
+    partes = re.split("\u0002([^\u0003]*)\u0003", linha)
+    out = []
+    for i, parte in enumerate(partes):
+        out += [(parte, None)] if i % 2 else _links(re.sub("[\u0002\u0003]", "", parte))
+    return out
+
+
+def montar_email(texto_final: str) -> tuple[str, str]:
+    """(texto simples, HTML) do e-mail; parágrafos separados por linha em branco."""
+    paragrafos = [[_trechos(l) for l in p.split("\n")]
+                  for p in re.split(r"\n[ \t]*\n+", texto_final.replace("\r\n", "\n").strip())]
+    texto = "\n\n".join("\n".join("".join(t for t, _ in l) for l in linhas) for linhas in paragrafos)
+    html = "".join("<p>" + "<br>".join("".join(f'<a href="{_escapar(u)}">{_escapar(t)}</a>' if u else _escapar(t)
+                                                  for t, u in l) for l in linhas) + "</p>" for linhas in paragrafos)
+    return texto, html
+
+
+def email_cof(nome: str, link: str, modelo: str | None, link_formulario: str | None,
+              mensagem: dict | None = None, personalizadas: list[dict] | None = None) -> dict:
+    """Assunto, texto e HTML do e-mail da COF de um candidato (botão Copiar e-mail)."""
+    m = mensagem or atual("email_cof")
+    final = aplicar(m["texto"], nome, link, modelo, link_formulario,
+                    personalizadas if personalizadas is not None else variaveis(), canal="email")
+    texto, html = montar_email(final)
+    return {"assunto": (m.get("assunto") or "").strip() or ASSUNTO_EMAIL, "texto": texto, "html": html}
+
+
+def previa(chave: str, texto: str, assunto: str | None, personalizadas: list[dict]) -> dict:
+    """Como a mensagem fica para a candidata de exemplo, e os problemas que impedem salvar."""
+    link = EXEMPLO["link"].replace("/cof/", "/qualificacao/") if chave == "whatsapp_qualificacao" else EXEMPLO["link"]
+    out = {"problemas": problemas_na_mensagem(chave, texto, assunto, [v["nome"] for v in personalizadas])}
+    if chave == "email_cof":
+        e = email_cof(EXEMPLO["nome"], link, EXEMPLO["modelo"], EXEMPLO["link_formulario"],
+                      {"texto": texto, "assunto": assunto}, personalizadas)
+        out.update(assunto=(assunto or "").strip(), html=e["html"])
+    else:
+        out["texto"] = aplicar(texto, EXEMPLO["nome"], link, EXEMPLO["modelo"], EXEMPLO["link_formulario"],
+                               personalizadas)
+    return out

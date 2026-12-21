@@ -1,0 +1,138 @@
+"""Mensagens padrão do envio de COF: regras de edição, prévia, variáveis personalizadas e o botão Copiar e-mail.
+Todos do time veem a tela; só o admin master edita, e só depois da virada."""
+
+from app.models import AppSetting
+from app.v2 import cof_mensagens as m
+from app.v2 import cof_publico
+from app.v2.cof_models import V2CofMensagem, V2CofVariavel
+
+from .conftest import login
+from .test_v2 import add_user, make_master
+from .test_v2_cof_contratos import ENVIO_ID, _seed
+
+
+def test_problemas_na_mensagem():
+    iniciais = [v["nome"] for v in m.VARIAVEIS_INICIAIS]
+    assert m.problemas_na_mensagem("whatsapp_cof", m.ORIGINAIS["whatsapp_cof"]["texto"], None, iniciais) == []
+    assert m.problemas_na_mensagem("email_cof", m.ORIGINAIS["email_cof"]["texto"],
+                                   m.ORIGINAIS["email_cof"]["assunto"], iniciais) == []
+    sem_link = m.problemas_na_mensagem("whatsapp_cof", "Olá {primeiro_nome}", None, [])
+    assert any("{link}" in p for p in sem_link)
+    estranha = m.problemas_na_mensagem("whatsapp_qualificacao", "{link} {modelo} {extra}", None, ["extra"])
+    assert estranha == ["Variável não reconhecida: {modelo}."]  # {modelo} não existe na do formulário
+    assunto = m.problemas_na_mensagem("email_cof", "{link}", "Oi {nome_completo}", [])
+    assert assunto == ["O assunto não aceita variáveis."]
+    assert m.problemas_na_mensagem("email_cof", "{link}", " ", []) == ["O assunto do e-mail não pode ficar vazio."]
+    assert m.problemas_na_mensagem("whatsapp_cof", "  ", None, []) == ["A mensagem não pode ficar vazia."]
+
+
+def test_variavel_regras():
+    assert m.normalizar_nome_variavel(" Instagram Loja ") == "instagram_loja"
+    assert m.problemas_na_variavel({"nome": "loja", "texto": "@loja", "url": "https://x.com/loja"}) == []
+    assert m.problemas_na_variavel({"nome": "link", "texto": "a"}) == [
+        "{link} já é uma variável do sistema. Escolha outro nome."]
+    assert m.problemas_na_variavel({"nome": "loja", "texto": "a"}, ["loja"]) == ["Já existe a variável {loja}."]
+    assert len(m.problemas_na_variavel({"nome": "1x", "texto": "{a}", "url": "ftp://x"})) == 3
+
+
+def test_email_montado(app):
+    texto, html = m.montar_email("Olá, Ana!\n\nAcesse: https://exemplo.com/cof.\nVeja [o site](https://best.com) <b>")
+    assert texto == "Olá, Ana!\n\nAcesse: https://exemplo.com/cof.\nVeja o site <b>"
+    assert html == ('<p>Olá, Ana!</p><p>Acesse: <a href="https://exemplo.com/cof">https://exemplo.com/cof</a>.<br>'
+                    'Veja <a href="https://best.com">o site</a> &lt;b&gt;</p>')
+    with app.app_context():
+        e = m.email_cof("Paula Lima Souza", "https://l/cof/x", "Home Office", None, personalizadas=[])
+    assert e["assunto"] == m.ORIGINAIS["email_cof"]["assunto"]
+    assert "Olá, Paula! Tudo bem?" in e["texto"] and "modelo Home Office" in e["texto"]
+    assert "Formulário de Qualificação" not in e["texto"]  # sem o link do formulário, o parágrafo sai
+    assert '<a href="https://l/cof/x">https://l/cof/x</a>' in e["html"] and "—" not in e["texto"]
+
+
+def test_tela_e_previa_antes_da_virada(app):
+    add_user(app, "closer", pd_role="closer")
+    closer = login(app, "closer")
+    tela = closer.get("/v2/cof/mensagens").get_data(as_text=True)
+    assert "Mensagens padrão" in tela and "Só consulta por enquanto" in tela
+    assert "Salvar mensagem" not in tela and "Criar variável" not in tela and "{instagram_ceo}" in tela
+    assert "/v2/cof/mensagens" in closer.get("/v2/cof/").get_data(as_text=True)
+
+    previa = closer.post("/v2/cof/mensagens/previa", json={"chave": "whatsapp_cof", "texto": "Oi {primeiro_nome}"})
+    assert previa.json["texto"] == "Oi Maria" and any("{link}" in p for p in previa.json["problemas"])
+    email = closer.post("/v2/cof/mensagens/previa",
+                        json={"chave": "email_cof", "texto": "{link}\n\n{instagram_ceo}", "assunto": "Oi"}).json
+    assert email["problemas"] == [] and email["assunto"] == "Oi"
+    assert '<a href="https://www.instagram.com/samyr_castro/">@samyr_castro</a>' in email["html"]
+    assert closer.post("/v2/cof/mensagens/previa", json={"chave": "x"}).status_code == 400
+
+    make_master(app)
+    admin = login(app, "admin")
+    assert "Salvar mensagem" not in admin.get("/v2/cof/mensagens").get_data(as_text=True)
+    assert admin.post("/v2/cof/mensagens/whatsapp_cof", data={"texto": "{link}"}).status_code in (302, 403)
+    assert admin.post("/v2/cof/mensagens/variaveis", data={"acao": "criar", "nome": "loja", "texto": "a"}
+                      ).status_code in (302, 403)
+    with app.app_context():
+        assert V2CofMensagem.query.count() == 0 and V2CofVariavel.query.count() == 0
+
+
+def test_editar_depois_da_virada(app):
+    add_user(app, "closer", pd_role="closer")
+    make_master(app)
+    with app.app_context():
+        cof_publico.ligar(True)
+    closer = login(app, "closer")
+    assert "Salvar mensagem" not in closer.get("/v2/cof/mensagens").get_data(as_text=True)
+    assert closer.post("/v2/cof/mensagens/whatsapp_cof", data={"texto": "{link}"}).status_code in (302, 403)
+
+    admin = login(app, "admin")
+    tela = admin.get("/v2/cof/mensagens").get_data(as_text=True)
+    assert "Salvar mensagem" in tela and "Criar variável" in tela and "Usando o texto original" in tela
+
+    ruim = admin.post("/v2/cof/mensagens/whatsapp_cof", data={"texto": "Oi"}, follow_redirects=True)
+    assert "precisa ter a variável {link}" in ruim.get_data(as_text=True)
+    ok = admin.post("/v2/cof/mensagens/whatsapp_cof", data={"texto": "Oi {primeiro_nome}: {link} {instagram_ceo}"},
+                    follow_redirects=True).get_data(as_text=True)
+    assert "WhatsApp da COF salva" in ok and "Última alteração em" in ok
+    admin.post("/v2/cof/mensagens/email_cof", data={"texto": "Link: {link}", "assunto": "COF nova"})
+    with app.app_context():
+        assert m.atual("whatsapp_cof")["texto"] == "Oi {primeiro_nome}: {link} {instagram_ceo}"
+        assert m.atual("email_cof") == {"texto": "Link: {link}", "assunto": "COF nova"}
+        assert m.atual("whatsapp_qualificacao") == m.ORIGINAIS["whatsapp_qualificacao"]
+
+    # variáveis: as iniciais viram linhas na primeira edição; em uso não pode excluir
+    nova = admin.post("/v2/cof/mensagens/variaveis", data={"acao": "criar", "nome": "Loja Centro", "texto": "@loja",
+                                                           "url": "https://exemplo.com/loja"}, follow_redirects=True)
+    assert "{loja_centro}" in nova.get_data(as_text=True)
+    with app.app_context():
+        assert AppSetting.get("cof.variaveis_editadas") == "sim"
+        assert sorted(v["nome"] for v in m.variaveis()) == ["instagram_be_smart", "instagram_ceo",
+                                                            "instagram_investsmart", "loja_centro"]
+    dup = admin.post("/v2/cof/mensagens/variaveis", data={"acao": "criar", "nome": "loja_centro", "texto": "x"},
+                     follow_redirects=True)
+    assert "Já existe a variável {loja_centro}" in dup.get_data(as_text=True)
+    admin.post("/v2/cof/mensagens/variaveis", data={"acao": "atualizar", "nome": "loja_centro", "texto": "@centro",
+                                                    "url": ""})
+    em_uso = admin.post("/v2/cof/mensagens/variaveis", data={"acao": "excluir", "nome": "instagram_ceo"},
+                        follow_redirects=True)
+    assert "está em uso em" in em_uso.get_data(as_text=True)
+    admin.post("/v2/cof/mensagens/variaveis", data={"acao": "excluir", "nome": "instagram_be_smart"})
+    with app.app_context():
+        nomes = {v["nome"]: v for v in m.variaveis()}
+        assert "instagram_be_smart" not in nomes and "instagram_ceo" in nomes
+        assert nomes["loja_centro"]["texto"] == "@centro" and not nomes["loja_centro"]["url"]
+    # todas excluídas não voltam as iniciais
+    admin.post("/v2/cof/mensagens/whatsapp_cof", data={"texto": "{link}"})
+    for nome in ("instagram_ceo", "instagram_investsmart", "loja_centro"):
+        admin.post("/v2/cof/mensagens/variaveis", data={"acao": "excluir", "nome": nome})
+    with app.app_context():
+        assert m.variaveis() == []
+
+
+def test_copiar_email_no_envio(app):
+    _seed(app)  # formulário de qualificação já preenchido
+    with app.app_context():
+        cof_publico.ligar(True)
+    pagina = login(app, "closer").get(f"/v2/cof/envios/{ENVIO_ID}").get_data(as_text=True)
+    assert "Copiar e-mail" in pagina and "Olá, Paula! Tudo bem?" in pagina
+    assert "modelo Home Office" in pagina
+    trecho = pagina.split("var email = ", 1)[1].split(";\n", 1)[0]
+    assert "Formulário de Qualificação" not in trecho  # já preenchido: o e-mail não pede de novo

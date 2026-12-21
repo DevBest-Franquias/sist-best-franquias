@@ -9,6 +9,21 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.30] — 21/12/2026 · Mensagens padrão da COF pelo BestPipe
+
+Fase 4 do envio de COF, quarta parte. Como no resto da COF, editar fica **desligado até a virada**.
+
+- **Mensagens** (botão na tela COF): as três mensagens prontas (WhatsApp da COF, e-mail da COF e WhatsApp do formulário
+  de qualificação), cada uma com a prévia ao lado para uma candidata de exemplo, enquanto se digita. As variáveis entram
+  com um clique onde está o cursor; a tela avisa o que impede salvar (sem `{link}`, variável que não existe, assunto
+  vazio) e há "Restaurar texto original". Cada mensagem mostra quando e quem mudou por último.
+- **Variáveis personalizadas** (como `{instagram_ceo}`): texto fixo com link opcional; no e-mail o texto vira link
+  clicável. O admin master cria, muda e exclui; uma variável em uso numa mensagem não pode ser excluída.
+- **Copiar e-mail** (na tela da COF do candidato, em Mandar ao candidato): copia o e-mail pronto com os links clicáveis
+  para colar no Outlook ou no Gmail. Se o formulário de qualificação já foi preenchido, o e-mail não pede de novo.
+- Todos do time veem a tela; só o admin master edita, e só depois da virada (até lá os textos vêm do envio-cof com
+  Trazer os dados).
+
 ## [2.0.0-alfa.29] — 21/12/2026 · Aditivos pelo BestPipe
 
 Fase 4 do envio de COF, terceira parte. Como na COF e nos contratos, o que grava fica **desligado até a virada**.

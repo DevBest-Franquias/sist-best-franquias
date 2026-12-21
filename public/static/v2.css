@@ -1396,3 +1396,32 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 .v2-cof-model-delete { display: flex; justify-content: flex-end; margin: var(--space-2) 0 0; }
 .v2-cof-upload-new { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
 .v2-cof-section-row { margin-top: var(--space-2); }
+
+/* COF: mensagens padrão */
+.v2-msg-vars { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.v2-msg-vars > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle); }
+.v2-msg-vars > li > code { flex: 0 0 200px; font-weight: 600; color: var(--text-brand); overflow-wrap: anywhere; }
+.v2-msg-var-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); flex: 1 1 400px; margin: 0; min-width: 0; }
+.v2-msg-var-form label.field { flex: 1 1 180px; margin: 0; min-width: 0; }
+.v2-msg-var-acoes { display: flex; gap: var(--space-2); }
+.v2-msg-var-new { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.v2-msg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: var(--space-3) 0 0; }
+.v2-msg-edit label.field:first-child { margin-top: 0; }
+.v2-msg-edit textarea { width: 100%; resize: vertical; line-height: 1.5; }
+.v2-msg-label { margin: var(--space-3) 0 var(--space-2); font-weight: 600; font-size: var(--fs-body-s); }
+.v2-msg-preview-wrap .v2-msg-label { margin-top: 0; }
+.v2-msg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.v2-msg-chip { font: inherit; font-family: var(--font-mono, monospace); font-size: var(--fs-caption); font-weight: 600; padding: 4px 10px; border-radius: var(--radius-pill); border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-brand); cursor: pointer; }
+.v2-msg-chip.is-custom { border-style: dashed; border-color: var(--text-brand); }
+.v2-msg-legend { list-style: none; padding: 0; margin: var(--space-2) 0 0; }
+.v2-msg-preview { border-radius: var(--radius-md, 10px); padding: var(--space-3); font-size: var(--fs-body-s); line-height: 1.55; overflow-wrap: anywhere; }
+.v2-msg-preview.is-whatsapp { white-space: pre-wrap; background: #E7FFDB; color: #111; }
+.v2-msg-preview.is-email { border: 1px solid var(--border-subtle); background: var(--surface-card); }
+.v2-msg-preview.is-email p { margin: 0 0 var(--space-3); }
+.v2-msg-preview.is-email a { color: var(--text-brand); font-weight: 600; }
+.v2-msg-subject { padding-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-caption); }
+.v2-msg-foot { grid-column: 1 / -1; }
+.v2-msg-foot .form-actions { justify-content: flex-end; }
+.v2-msg-problems { margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6); border-radius: var(--radius-md, 10px); background: var(--danger-soft); font-size: var(--fs-body-s); }
+.v2-msg-problems[hidden] { display: none; }
+@media (max-width: 860px) { .v2-msg-grid { grid-template-columns: minmax(0, 1fr); } .v2-msg-vars > li > code { flex-basis: 100%; } }

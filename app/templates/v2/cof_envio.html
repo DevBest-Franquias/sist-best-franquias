@@ -36,6 +36,7 @@
   <div class="v2-cof-actions">
     <a class="btn btn-primary btn-sm v2-wa" href="{{ envio_link.whatsapp }}" target="_blank" rel="noopener">{{ icon('message-circle', 14) }}Enviar pelo WhatsApp</a>
     <button class="btn btn-sm" type="button" data-copy="{{ envio_link.mensagem }}">{{ icon('copy', 14) }}Copiar mensagem</button>
+    <button class="btn btn-sm" type="button" data-copy-email title="Assunto: {{ envio_link.email.assunto }}">{{ icon('mail', 14) }}Copiar e-mail</button>
     <a class="btn btn-ghost btn-sm" href="{{ envio_link.whatsapp_formulario }}" target="_blank" rel="noopener" title="Só o link do formulário de qualificação">{{ icon('message-circle', 14) }}Reenviar só o formulário</a>
   </div>
 </section>
@@ -136,6 +137,19 @@
       var text = b.dataset.copy, label = b.lastChild, old = label.textContent;
       (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(function () { window.prompt('Copie:', text); })
         .finally(function () { label.textContent = 'Copiado'; setTimeout(function () { label.textContent = old; }, 2000); });
+    });
+  });
+  var email = {{ envio_link.email|tojson }};
+  document.querySelectorAll('[data-copy-email]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var label = b.lastChild, old = label.textContent;
+      function simples() { return navigator.clipboard ? navigator.clipboard.writeText(email.texto) : Promise.reject(); }
+      var p = (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write)
+        ? navigator.clipboard.write([new ClipboardItem({'text/plain': new Blob([email.texto], {type: 'text/plain'}),
+                                                        'text/html': new Blob([email.html], {type: 'text/html'})})]).catch(simples)
+        : simples();
+      p.catch(function () { window.prompt('Copie o texto do e-mail:', email.texto); })
+        .finally(function () { label.textContent = 'E-mail copiado'; setTimeout(function () { label.textContent = old; }, 2500); });
     });
   });
   document.querySelectorAll('[data-autosubmit]').forEach(function (s) { s.addEventListener('change', function () { s.form.submit(); }); });
