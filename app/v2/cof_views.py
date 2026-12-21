@@ -1,10 +1,12 @@
 """Envio de COF no BestPipe. Fase 1: trazer os dados do envio-cof e conferir o acesso aos arquivos no R2
-(Configurações → Dados e integrações). Fase 2: as telas do time, só para consulta (Comercial → COF; regras em
-cof_telas.py). As páginas do candidato e o envio chegam na virada."""
+(Configurações → Dados e integrações). Fase 2: as telas do time (Comercial → COF; regras em cof_telas.py). Fase 4:
+criar a COF, mandar o link, mudar negociação e status e excluir (regras em cof_envio.py). O que grava só funciona
+depois da virada (chave das páginas do candidato); antes dela "Nova COF" só gera a prévia do PDF."""
 
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from ..models import db
 from . import bp, cof_arquivos, cof_copia, cof_telas
 
 
@@ -95,20 +97,27 @@ def cof_envios():
     return render_template("v2/cof_envios.html", rows=rows, total=total, f=f, resumo=cof_telas.resumo(f),
                            people=cof_telas.pessoas(), remetentes=cof_telas.remetentes(), t=cof_telas,
                            per_page=cof_telas.POR_PAGINA, report=cof_copia.last_report(), status=status(),
-                           filtered=any(v for k, v in f.items() if k != "pagina"))
+                           filtered=any(v for k, v in f.items() if k != "pagina"), ligado=_ligado())
 
 
 @bp.route("/cof/envios/<envio_id>")
 def cof_envio(envio_id):
+    from . import cof_envio, cof_mensagens
+
     item = _envio(envio_id)
     people = cof_telas.pessoas()
-    from .models import V2Lead
-    from ..models import db
-
-    lead = db.session.get(V2Lead, item.lead_id) if item.lead_id else None
-    return render_template("v2/cof_envio.html", e=item, modelo=db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id),
-                           eventos=cof_telas.eventos(item), documentos=cof_telas.documentos(item, people),
-                           people=people, t=cof_telas, lead=lead)
+    lead = _lead(item.lead_id)
+    modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
+    envio_link = None
+    if _ligado():  # depois da virada: o link que o time manda ao candidato
+        msg = cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None)
+        msg_form = cof_envio.mensagem_formulario(item)
+        envio_link = {"cof": cof_envio.link(item), "formulario": cof_envio.link_formulario(item), "mensagem": msg,
+                      "whatsapp": cof_mensagens.link_whatsapp(item.telefone, msg),
+                      "whatsapp_formulario": cof_mensagens.link_whatsapp(item.telefone, msg_form)}
+    return render_template("v2/cof_envio.html", e=item, modelo=modelo, eventos=cof_telas.eventos(item),
+                           documentos=cof_telas.documentos(item, people), people=people, t=cof_telas, lead=lead,
+                           envio_link=envio_link, novo=request.args.get("novo") == "1")
 
 
 @bp.route("/cof/envios/<envio_id>/respostas")
@@ -138,3 +147,161 @@ def cof_documento_pdf(tipo, doc_id):
     if found is None:
         abort(404)
     return _pdf(*found)
+
+
+# ------------------------------------------------------------------ criar e acompanhar (fase 4)
+
+def _ligado() -> bool:
+    from . import cof_publico
+
+    return cof_publico.ligado()
+
+
+def _lead(lead_id):
+    from .models import V2Lead
+
+    try:
+        return db.session.get(V2Lead, int(lead_id)) if lead_id else None
+    except (TypeError, ValueError):
+        return None
+
+
+@bp.route("/cof/nova", methods=["GET", "POST"])
+def cof_nova():
+    """Nova COF. Antes da virada, só gera a prévia do PDF (nada é gravado nem enviado)."""
+    from flask import make_response
+
+    from . import cof_envio
+
+    ligado = _ligado()
+    lead = _lead(request.values.get("lead"))
+    if request.method == "GET":
+        dados = {"nome_completo": lead.name if lead else "", "email": (lead.email or "") if lead else "",
+                 "telefone": cof_telas.telefone(lead.phone) if lead and lead.phone else "", "cpf": "", "modelo": ""}
+        return render_template("v2/cof_nova.html", dados=dados, erros={}, lead=lead, ligado=ligado,
+                               disponiveis=cof_envio.disponiveis(), t=cof_telas)
+
+    dados, erros = cof_envio.validar(request.form)
+    if not erros:
+        try:
+            if not ligado:
+                pdf = cof_envio.previa(dados)
+                resp = make_response(pdf)
+                resp.headers["Content-Type"] = "application/pdf"
+                resp.headers["Content-Disposition"] = (
+                    f'inline; filename="Previa-COF-{cof_telas.arquivo(dados["nome_completo"])}.pdf"')
+                resp.headers["Cache-Control"] = "no-store"
+                return resp
+            envio = cof_envio.criar(dados, cof_envio.pessoa_de(current_user), lead_id=lead.id if lead else None)
+        except cof_envio.ErroEnvio as exc:
+            erros["geral"] = str(exc)
+        else:
+            flash("COF gerada. Agora mande o link ao candidato pelo WhatsApp ou copie.", "success")
+            return redirect(url_for("v2.cof_envio", envio_id=envio.id, novo=1))
+    shown = dict(dados, cpf=request.form.get("cpf", ""), telefone=request.form.get("telefone", ""))
+    return render_template("v2/cof_nova.html", dados=shown, erros=erros, lead=lead, ligado=ligado,
+                           disponiveis=cof_envio.disponiveis(), t=cof_telas), 400
+
+
+@bp.route("/cof/envios/<envio_id>/situacao", methods=["POST"])
+def cof_situacao(envio_id):
+    from . import cof_envio
+
+    item = _envio(envio_id)
+    if not _ligado():
+        abort(404)
+    campo = request.form.get("campo", "")
+    if cof_envio.alterar_situacao(item, campo, request.form.get("valor", ""), cof_envio.pessoa_de(current_user)):
+        flash("Negociação atualizada." if campo == "negociacao" else "Status da qualificação atualizado.", "success")
+    else:
+        flash("Opção inválida.", "error")
+    return redirect(url_for("v2.cof_envio", envio_id=item.id))
+
+
+@bp.route("/cof/envios/<envio_id>/excluir", methods=["POST"])
+def cof_excluir(envio_id):
+    from . import cof_envio
+
+    if not current_user.is_master:
+        abort(403)
+    item = _envio(envio_id)
+    if not _ligado():
+        abort(404)
+    cof_envio.excluir(item, cof_envio.pessoa_de(current_user))
+    flash(f"Solicitação de {item.nome_completo} excluída. O registro e o PDF ficam guardados como prova de entrega.",
+          "success")
+    return redirect(url_for("v2.cof_envios"))
+
+
+# ------------------------------------------------------------------ modelos de COF
+
+@bp.route("/cof/modelos")
+def cof_modelos():
+    from . import cof_envio
+
+    return render_template("v2/cof_modelos.html", versoes=cof_envio.versoes(), people=cof_telas.pessoas(),
+                           t=cof_telas, ligado=_ligado(), r2=cof_arquivos.configured())
+
+
+@bp.route("/cof/modelos/<modelo_id>/pdf")
+def cof_modelo_pdf(modelo_id):
+    modelo = db.session.get(cof_telas.V2CofModelo, modelo_id) if cof_telas.UUID.match(modelo_id or "") else None
+    if modelo is None:
+        abort(404)
+    return _pdf(modelo.r2_key, f"Modelo-COF-{modelo.tipo}-v{modelo.versao}.pdf")
+
+
+def _upload_permitido():
+    from flask import jsonify
+
+    if not current_user.is_master:
+        return jsonify(erro="Só o admin master sobe modelos de COF."), 403
+    if not _ligado():
+        return jsonify(erro="A troca de modelo abre na virada. Até lá, suba o PDF no envio-cof."), 409
+    return None
+
+
+@bp.route("/cof/modelos/upload", methods=["POST"])
+def cof_modelo_upload():
+    """1º passo: o link assinado para o navegador subir o PDF direto ao R2."""
+    from flask import jsonify
+
+    from . import cof_envio
+
+    if (negado := _upload_permitido()) is not None:
+        return negado
+    dados = request.get_json(silent=True) or {}
+    try:
+        chave, link = cof_envio.iniciar_upload(str(dados.get("tipo") or ""), int(dados.get("tamanho") or 0))
+    except (TypeError, ValueError):
+        return jsonify(erro="Arquivo inválido."), 400
+    except cof_envio.ErroEnvio as exc:
+        return jsonify(erro=str(exc)), 400
+    return jsonify(key=chave, url=link)
+
+
+@bp.route("/cof/modelos/concluir", methods=["POST"])
+def cof_modelo_concluir():
+    """2º passo: confere o PDF que chegou ao R2 e grava a versão nova."""
+    from flask import jsonify
+    from sqlalchemy.exc import IntegrityError
+
+    from . import cof_envio
+
+    if (negado := _upload_permitido()) is not None:
+        return negado
+    dados = request.get_json(silent=True) or {}
+    tipo = str(dados.get("tipo") or "")
+    try:
+        modelo, paginas, campos = cof_envio.concluir_upload(tipo, str(dados.get("key") or ""),
+                                                            str(dados.get("nome") or ""),
+                                                            cof_envio.pessoa_de(current_user))
+    except cof_envio.ErroEnvio as exc:
+        db.session.rollback()
+        return jsonify(erro=str(exc)), 400
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify(erro="Outra versão foi enviada ao mesmo tempo. Recarregue a página e tente de novo."), 409
+    flash(f"Modelo {cof_telas.MODELO[tipo]} versão {modelo.versao} no ar: {paginas} página(s), campos "
+          f"{', '.join(campos)}. As próximas COFs já saem com ele.", "success")
+    return jsonify(ok=True, versao=modelo.versao)

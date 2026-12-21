@@ -111,3 +111,19 @@
 .js .cp-steps .cp-step.is-on { display: block; }
 .js .cp-steps .cp-step[data-step="0"] .cp-js-only { display: inline-flex; }
 .cp-q[hidden] { display: none; }
+
+/* Link de cadastro (/c/codigo): o candidato preenche os próprios dados */
+.cp-signup { max-width: 520px; display: flex; flex-direction: column; gap: 24px; }
+.cp-signup .cp-form { gap: 16px; }
+.cp-field { display: flex; flex-direction: column; gap: 6px; margin: 0; border: 0; padding: 0; min-width: 0; font-size: var(--fs-body-s); font-weight: var(--weight-semibold); color: var(--text-strong); }
+.cp-field legend { padding: 0; margin-bottom: 6px; }
+.cp-field input:not([type=radio]) { width: 100%; box-sizing: border-box; margin: 0; }
+.cp-field input[aria-invalid=true] { border-color: var(--danger); }
+.cp-field .cp-error { margin: 0; }
+.cp-options-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+@media (max-width: 479px) { .cp-options-2 { grid-template-columns: minmax(0, 1fr); } }
+.cp-option.cp-off { opacity: .55; cursor: not-allowed; }
+.cp-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.cp-consent.cp-consent-tight { margin: 8px 0 0 !important; }
+.cp-consent input { flex-shrink: 0; margin-top: 3px; accent-color: var(--btn-primary-bg); width: 16px; height: 16px; }
+.cp-signup .cp-alert { margin: 0; }

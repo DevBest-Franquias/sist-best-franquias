@@ -201,8 +201,12 @@ def crm_lead(lead_id):
     cadence = atividades.default_cadence()
     from . import cof_telas
 
-    cofs = cof_telas.do_lead(lead) if crm.secoes.can("cof") else []
-    return render_template("v2/crm_lead.html", lead=lead, cofs=cofs, cof=cof_telas, items=items, journey=crm.journey(items),
+    cof_pode = crm.secoes.can("cof")
+    cofs = cof_telas.do_lead(lead) if cof_pode else []
+    from . import cof_publico
+
+    return render_template("v2/crm_lead.html", lead=lead, cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
+                           cof_ligado=cof_pode and cof_publico.ligado(), items=items, journey=crm.journey(items),
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,
                            sdr_targets=crm.sdr_targets(lead),
                            sales_targets=[] if lead.onb_stage else crm.sales_targets(lead),

@@ -10,7 +10,10 @@ Regras que vêm do envio-cof:
   13.966/2019);
 - a abertura do link é registrada pelo navegador (não conta a pré-visualização automática de filtros de e-mail);
 - envio excluído (`excluido_em`) não abre;
-- cada link de formulário aceita um único envio de respostas.
+- cada link de formulário aceita um único envio de respostas;
+- link de cadastro (/c/{codigo}): o próprio candidato preenche os dados e recebe a COF na hora, em nome do dono do
+  link (origem "link_cadastro"). Aceite da LGPD obrigatório, campo-armadilha para robôs e no máximo 5 cadastros por
+  IP e 40 por link a cada hora. `?m=home_office` ou `?m=sala_comercial` fixa o modelo.
 """
 
 from __future__ import annotations
@@ -26,13 +29,14 @@ from flask_login import current_user
 from ..models import AppSetting, db, utcnow
 from ..pipedrive import to_brasilia
 from . import cof_arquivos, cof_formulario
-from .cof_models import V2CofEnvio, V2CofEvento, V2CofFormulario, V2CofResposta
+from .cof_models import V2CofEnvio, V2CofEvento, V2CofFormulario, V2CofPessoa, V2CofResposta
 
 bp = Blueprint("cof_publico", __name__)
 
 CHAVE = "cof.paginas_candidato"
 TOKEN_COF = re.compile(r"^[A-Za-z0-9_-]{43}$")
 TOKEN_FORM = re.compile(r"^[0-9a-f]{64}$")
+CODIGO_LINK = re.compile(r"^[A-Za-z0-9]{12}$")
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
          "novembro", "dezembro"]
 
@@ -74,8 +78,11 @@ _janelas: dict[str, list[float]] = {}
 
 def permitir(rota: str, limite: int = 60, janela: int = 60) -> bool:
     """Limite simples por IP, em memória (vale por instância da função, como no envio-cof)."""
+    return permitir_chave(f"{rota}:{origem()[0] or 'sem-ip'}", limite, janela)
+
+
+def permitir_chave(chave: str, limite: int, janela: int) -> bool:
     agora = time.monotonic()
-    chave = f"{rota}:{origem()[0] or 'sem-ip'}"
     lista = [t for t in _janelas.get(chave, []) if t > agora - janela]
     if len(_janelas) > 5000:
         _janelas.clear()
@@ -358,6 +365,62 @@ def qualificacao_aberta(token):
     if m == "real":
         registrar_abertura_formulario(envio)
     return jsonify(ok=True)
+
+
+# --- link de cadastro ------------------------------------------------------------------------------------------
+
+def dono_do_link(codigo: str) -> V2CofPessoa | None:
+    if not CODIGO_LINK.match(codigo or ""):
+        return None
+    return V2CofPessoa.query.filter_by(codigo_link=codigo, ativo=True).first()
+
+
+@bp.route("/c/<codigo>", methods=["GET", "POST"])
+def cadastro(codigo):
+    """O candidato preenche os próprios dados e recebe a COF na hora (link de cadastro de um closer)."""
+    from . import cof_envio
+    from .cof_telas import MODELO
+
+    m = modo()
+    if not permitir("cadastro-pagina"):
+        return _muitas()
+    dono = dono_do_link(codigo)
+    if dono is None:
+        abort(404)
+    disponiveis = cof_envio.disponiveis()
+    fixo = request.args.get("m")
+    fixo = fixo if fixo in MODELO and disponiveis.get(fixo) else None
+    dados, erros, erro = {"modelo": fixo or ""}, {}, None
+    if request.method == "POST":
+        form = request.form.to_dict()
+        if fixo:
+            form["modelo"] = fixo
+        dados, erros = cof_envio.validar(form)
+        dados["cpf"], dados["telefone"] = form.get("cpf", ""), form.get("telefone", "")
+        if not (permitir_chave(f"cadastro-ip:{origem()[0] or 'sem-ip'}", 5, 3600)
+                and permitir_chave(f"cadastro-link:{codigo}", 40, 3600)):
+            erro = "Muitos cadastros em pouco tempo. Tente de novo mais tarde ou fale com o seu consultor."
+        elif form.get("site"):  # campo invisível: pessoas não preenchem, robôs sim
+            erro = "Não foi possível concluir o cadastro."
+        elif not form.get("aceite"):
+            erro = "Para continuar, aceite o uso dos seus dados no processo de franquia."
+        elif erros:
+            erro = "Confira os campos destacados."
+        elif m == "previa":
+            flash("Prévia: os dados estão certos, mas a COF não foi gerada (as páginas do candidato ainda estão "
+                  "desligadas).", "info")
+        else:
+            limpos, _ = cof_envio.validar(form)
+            try:
+                envio = cof_envio.criar(limpos, dono, origem="link_cadastro", quem=origem())
+            except cof_envio.ErroEnvio:
+                db.session.rollback()
+                erro = "Não foi possível gerar a sua COF agora. Tente de novo em instantes."
+            else:
+                return redirect(url_for("cof_publico.cof", token=envio.token))
+    return render_template("v2/cof_publico_cadastro.html", previa=m == "previa", dono=dono, codigo=codigo,
+                           disponiveis=disponiveis, fixo=fixo, modelos=MODELO, dados=dados, erros=erros, erro=erro,
+                           primeiro=primeiro_nome(dono.nome or "")), (400 if erro else 200)
 
 
 @bp.app_errorhandler(404)

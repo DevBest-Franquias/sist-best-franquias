@@ -9,6 +9,25 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.26] — 21/12/2026 · Criar e mandar a COF pelo BestPipe
+
+Fase 4 do envio de COF, primeira parte. Tudo o que grava fica **desligado até a virada**, junto com as páginas do
+candidato: até lá a COF continua sendo enviada no envio-cof.
+
+- **Gerador do PDF da COF** em Python: preenche nome, CPF, e-mail, data e ID da COF no modelo, achata o formulário e
+  carimba o ID em todas as páginas, na mesma posição e no mesmo tamanho que o envio-cof (conferido lado a lado).
+- **Nova COF** (tela COF e ficha do lead, que já vem com nome, e-mail e telefone do lead): as mesmas regras do
+  envio-cof para nome, CPF, e-mail, telefone e modelo. Antes da virada o botão se chama **Prévia de COF** e só abre o
+  PDF como o candidato receberia, para conferir os modelos; nada é gravado.
+- Depois da virada, na tela da COF: **Mandar ao candidato** (link da COF e do formulário para copiar, Enviar pelo
+  WhatsApp com a mensagem padrão, reenviar só o formulário), **negociação** e **status da qualificação** com registro
+  no histórico, e **Excluir solicitação** para o admin master (o registro, o PDF e o histórico ficam guardados).
+- **Link de cadastro** (`/c/{codigo}`, o mesmo endereço do envio-cof): o candidato preenche os próprios dados, aceita
+  o aviso da LGPD e recebe a COF na hora, em nome do dono do link. Os links que já existem continuam valendo; como no
+  envio-cof, eles não aparecem em nenhuma tela.
+- **Modelos de COF** (botão Modelos na tela COF): as versões de cada modelo, com o PDF. Depois da virada, o admin
+  master sobe uma versão nova, que é conferida (campos obrigatórios) e passa a valer para as próximas COFs.
+
 ## [2.0.0-alfa.25] — 21/12/2026 · Páginas do candidato da COF
 
 Fase 3 do envio de COF. As páginas ficam **desligadas** até a virada: o envio-cof continua no ar e é ele que grava

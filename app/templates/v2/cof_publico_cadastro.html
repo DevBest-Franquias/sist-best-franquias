@@ -1,0 +1,65 @@
+{% extends "v2/cof_publico_base.html" %}
+{% block title %}Receba a sua COF{% endblock %}
+{% block content %}
+<section class="cp-card cp-narrow cp-signup" aria-labelledby="cp-title">
+  <div class="cp-center">
+    <span class="cp-icon">{{ icon('file-text', 28) }}</span>
+    <h1 id="cp-title" class="cp-h2">Receba a sua Circular de Oferta de Franquia</h1>
+    <p class="cp-lead">Preencha seus dados para acessar a COF da Best Franquias{% if fixo %}, modelo {{ modelos[fixo] }}{% endif %}.{% if dono.nome %} Seu consultor: {{ dono.nome }}.{% endif %}</p>
+  </div>
+  {% if not disponiveis.values()|select|list %}
+  <p class="cp-alert">O envio da COF está indisponível no momento. Fale com o seu consultor.</p>
+  {% endif %}
+  <form class="cp-form" method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="cp-field">Seu nome completo
+      <input name="nome_completo" value="{{ dados.nome_completo or '' }}" maxlength="120" autocomplete="name" required {{ 'aria-invalid=true' if erros.nome_completo }}>
+      {% if erros.nome_completo %}<span class="cp-error">{{ erros.nome_completo }}</span>{% endif %}
+    </label>
+    <label class="cp-field">Seu CPF
+      <input name="cpf" value="{{ dados.cpf or '' }}" inputmode="numeric" placeholder="000.000.000-00" maxlength="14" autocomplete="off" data-mascara="cpf" required {{ 'aria-invalid=true' if erros.cpf }}>
+      {% if erros.cpf %}<span class="cp-error">{{ erros.cpf }}</span>{% endif %}
+    </label>
+    <label class="cp-field">Seu e-mail
+      <input name="email" type="email" value="{{ dados.email or '' }}" inputmode="email" autocomplete="email" required {{ 'aria-invalid=true' if erros.email }}>
+      {% if erros.email %}<span class="cp-error">{{ erros.email }}</span>{% endif %}
+    </label>
+    <label class="cp-field">Seu WhatsApp
+      <input name="telefone" type="tel" value="{{ dados.telefone or '' }}" inputmode="numeric" placeholder="(11) 91234-5678" maxlength="15" autocomplete="tel-national" data-mascara="telefone" required {{ 'aria-invalid=true' if erros.telefone }}>
+      {% if erros.telefone %}<span class="cp-error">{{ erros.telefone }}</span>{% endif %}
+    </label>
+    {% if not fixo %}
+    <fieldset class="cp-field">
+      <legend>Modelo de franquia</legend>
+      <div class="cp-options cp-options-2">
+        {% for k, v in modelos.items() %}
+        <label class="cp-option {{ 'cp-off' if not disponiveis[k] }}"><input type="radio" name="modelo" value="{{ k }}" {{ 'checked' if dados.modelo == k }} {{ 'disabled' if not disponiveis[k] }}><span>{{ v }}{% if not disponiveis[k] %} <small>(indisponível)</small>{% endif %}</span></label>
+        {% endfor %}
+      </div>
+      {% if erros.modelo %}<span class="cp-error">{{ erros.modelo }}</span>{% endif %}
+    </fieldset>
+    {% endif %}
+    {# Armadilha para robôs: fora da tela e da navegação por teclado. #}
+    <input class="cp-trap" type="text" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <label class="cp-consent cp-consent-tight"><input type="checkbox" name="aceite" value="1" {{ 'checked' if request.form.get('aceite') }}>
+      <span>Concordo que meus dados sejam usados pela Best Franquias apenas no processo de franquia, inclusive para registrar a entrega da COF (data, hora, IP e navegador), conforme a LGPD e a Lei 13.966/2019.</span></label>
+    {% if erro %}<p class="cp-alert" role="alert">{{ erro }}</p>{% endif %}
+    <button class="btn btn-primary btn-l btn-block" type="submit" data-cp-once>{{ icon('send', 18) }}Receber minha COF</button>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    var masks = {
+      cpf: function (d) { d = d.slice(0, 11); return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1-$2'); },
+      telefone: function (d) { d = d.slice(0, 11); if (d.length <= 2) return d.length ? '(' + d : ''; var n = d.slice(2), cut = d.length === 11 ? 5 : 4; return '(' + d.slice(0, 2) + ') ' + (n.length > cut ? n.slice(0, cut) + '-' + n.slice(cut) : n); }
+    };
+    document.querySelectorAll('[data-mascara]').forEach(function (el) {
+      el.addEventListener('input', function () { el.value = masks[el.dataset.mascara](el.value.replace(/\D/g, '')); });
+    });
+    var form = document.querySelector('.cp-form'), btn = form.querySelector('[data-cp-once]');
+    form.addEventListener('submit', function () { setTimeout(function () { btn.disabled = true; btn.lastChild.textContent = 'Gerando a sua COF...'; }, 0); });
+  })();
+</script>
+{% endblock %}
