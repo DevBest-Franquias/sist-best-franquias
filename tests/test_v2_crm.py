@@ -330,3 +330,14 @@ def test_master_dates_steps_and_badges(app, client):
         assert secoes.function_of(admin) == "implantador" and admin.v2_level == "Implantador"
         assert admin_id not in [u.id for u in crm.sdr_choices()]
     assert 'value="implantador"' in client.get(f"/v2/configuracoes/usuarios/{admin_id}/editar").get_data(as_text=True)
+
+
+def test_pipelines_without_explanations(app, client):
+    """2.0.0-alfa.30: os quadros dos funis (SDR, closer e onboarding) ficam só com o título, os filtros e as
+    colunas: saem o selo CRM próprio, a explicação, a nota de ordenação e o rodapé da versão."""
+    for url in ("/v2/crm/funil-prospeccao", "/v2/crm/funil-vendas", "/v2/onboarding/funil"):
+        page = client.get(url).get_data(as_text=True)
+        assert 'class="v2-col' in page or "Nenhum lead" in page, url
+        for text in ("CRM próprio", "Clique num lead", "fica em cima", 'class="app-version"'):
+            assert text not in page, (url, text)
+    assert 'class="app-version"' in client.get("/v2/crm/").get_data(as_text=True)  # as outras telas mantêm

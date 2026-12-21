@@ -212,7 +212,7 @@
     <main class="container v2-page {% block main_class %}{% endblock %}">
       {% include "_flash.html" %}
       {% block content %}{% endblock %}
-      <footer class="app-version">Nova versão {{ app_version }}{% if build %} · {{ build }}{% endif %}{% if nav.can_versions %} · <a href="{{ url_for('v2.versions') }}">ver versões</a>{% endif %}</footer>
+      {% block version_footer %}<footer class="app-version">Nova versão {{ app_version }}{% if build %} · {{ build }}{% endif %}{% if nav.can_versions %} · <a href="{{ url_for('v2.versions') }}">ver versões</a>{% endif %}</footer>{% endblock %}
     </main>
   </div>
 </div>
