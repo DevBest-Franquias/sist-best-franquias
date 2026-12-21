@@ -64,15 +64,15 @@
       {% if virada.ligado %}<span class="bp-bd green">Ligado no BestPipe</span>{% else %}<span class="bp-bd amber">Envio-cof em uso</span>{% endif %}
     </div>
     <form method="post" action="{{ url_for('v2.data_cof_endereco') }}" class="v2-virada-endereco"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label class="field">Endereço dos links do candidato<input name="endereco" type="url" value="{{ virada.endereco }}" placeholder="https://cof.bestfranquias.com.br" maxlength="200"><small class="muted">O domínio do envio-cof, depois que ele passar para o projeto do BestPipe na Vercel. Vazio: os links saem em {{ request.host_url.rstrip('/') }}.</small></label>
+      <label class="field">Endereço dos links do candidato<input name="endereco" type="url" value="{{ virada.endereco }}" placeholder="Vazio: endereço do BestPipe" maxlength="200"><small class="muted">Deixe vazio para os links saírem em {{ request.host_url.rstrip('/') }}. Preencha só se o BestPipe ganhar um domínio próprio para o candidato (ex.: https://cof.seudominio.com.br, já apontado para o projeto na Vercel).</small></label>
       <button class="btn btn-sm" type="submit">Salvar</button>
     </form>
     {% if virada.ligado %}
     <p class="small">O envio de COF roda no BestPipe{% if virada.em %} desde {{ virada.em }}{% if virada.por %}, ligado por {{ virada.por }}{% endif %}{% endif %}: criar e mandar a COF, páginas do candidato, contratos, aditivos, modelos, mensagens e formulário. A cópia do envio-cof não roda mais.</p>
     <ol class="small v2-virada-passos">
-      <li>Na Vercel, passe o domínio do envio-cof para o projeto do BestPipe e preencha o endereço acima: os links já mandados abrem aqui com o mesmo token, e os novos saem no mesmo domínio.</li>
+      <li>Publique o envio-cof só com o redirecionamento para o BestPipe: os links já mandados (e os atalhos do painel antigo) abrem aqui com o mesmo token. O projeto dele fica na Vercel só para isso; os links novos já saem no endereço do BestPipe.</li>
       <li>Avise o time: COF agora só pelo BestPipe (Comercial → COF ou a ficha do lead).</li>
-      <li>Guarde uma cópia do banco do envio-cof como arquivo; depois, apague o banco e o projeto antigo (o bucket do R2 fica, os PDFs estão nele).</li>
+      <li>Guarde uma cópia do banco do envio-cof como arquivo e depois apague o banco. Não apague o projeto (ele faz o redirecionamento) nem o bucket do R2 (os PDFs estão nele).</li>
     </ol>
     <form method="post" action="{{ url_for('v2.data_cof_virada') }}" class="bp-row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-ghost btn-sm" name="acao" value="desligar" type="submit" data-confirm="Desligar o envio de COF no BestPipe e voltar a usar o envio-cof? O que foi criado aqui desde a virada (COFs, confirmações, respostas, contratos) não existe lá.">{{ icon('undo', 14) }}Desligar e voltar ao envio-cof</button></form>

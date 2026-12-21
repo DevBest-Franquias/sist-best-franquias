@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.39] — 21/12/2026 · Virada da COF: endereço do BestPipe e envio-cof só redirecionando
+
+O envio-cof não tem domínio próprio (só `envio-cof-bestfranquias.vercel.app`, que não muda de projeto). Por isso ele
+fica de pé na Vercel só redirecionando para o BestPipe, e os links novos saem no endereço do BestPipe.
+
+- **Endereço dos links do candidato**: o exemplo cinza no campo (`cof.bestfranquias.com.br`) parecia valor preenchido.
+  Agora diz que vazio é o endereço do BestPipe, e o campo é só para um domínio próprio, se um dia houver.
+- **Próximos passos da virada**: publicar o redirecionamento no envio-cof, avisar o time, guardar e apagar o banco
+  antigo. O projeto e o bucket do R2 ficam.
+
 ## [2.0.0-alfa.38] — 21/12/2026 · Aviso da virada da COF com o próximo passo certo
 
 - Depois de ligar, o aviso pede para passar o domínio do envio-cof para o projeto do BestPipe na Vercel (antes falava

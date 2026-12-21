@@ -105,8 +105,8 @@ def data_cof_virada():
     AppSetting.put(VIRADA_EM, datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds"))
     AppSetting.put(VIRADA_POR, str(current_user.id))
     db.session.commit()
-    flash("Virada feita: cópia final conferida e o envio de COF ligado no BestPipe. Agora passe o domínio "
-          "do envio-cof para o projeto do BestPipe na Vercel (passos abaixo).", "success")
+    flash("Virada feita: cópia final conferida e o envio de COF ligado no BestPipe. Agora faça o envio-cof "
+          "redirecionar para o BestPipe (passos abaixo).", "success")
     return voltar
 
 
@@ -122,7 +122,7 @@ def data_cof_endereco():
         abort(403)
     valor = (request.form.get("endereco") or "").strip().rstrip("/").lower()
     if valor and not re.fullmatch(r"https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", valor):
-        flash("Use só o endereço, começando com https:// (ex.: https://cof.bestfranquias.com.br).", "error")
+        flash("Use só o endereço, começando com https:// (ex.: https://cof.seudominio.com.br).", "error")
     else:
         AppSetting.put(cof_publico.ENDERECO_LINKS, valor)
         db.session.commit()

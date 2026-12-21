@@ -440,7 +440,7 @@ ENDERECO_LINKS = "cof.endereco_links"
 
 
 def endereco_links() -> str:
-    """Domínio dos links mandados ao candidato (ex.: https://cof.bestfranquias.com.br); vazio = o endereço aberto."""
+    """Domínio dos links mandados ao candidato (ex.: https://cof.seudominio.com.br); vazio = o endereço aberto."""
     return (AppSetting.get(ENDERECO_LINKS) or "").rstrip("/")
 
 
