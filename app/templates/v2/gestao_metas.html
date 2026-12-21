@@ -83,6 +83,21 @@
 </section>
 {% endfor %}
 
+<section class="card" id="o-que-cada-um-ve">
+  <div class="card-head"><h3>{{ icon('eye', 18) }} O que cada um vê em Metas e KPI’s</h3></div>
+  <p class="muted">O SDR e o closer veem só os próprios números, sem configurar nada. Marque os indicadores que aparecem para cada um.</p>
+  <form method="post" action="{{ url_for('v2.save_goal_vis') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="ano" value="{{ year }}">
+    {% for role, who_label in [('sdr', 'SDR'), ('closer', 'Closer')] %}
+    <input type="hidden" name="funcoes" value="{{ role }}">
+    <h4 class="v2-vis-role">{{ who_label }}</h4>
+    <div class="bp-vgrid">{% for x in ind[role] %}<label class="bp-ckl"><input type="checkbox" name="{{ role }}_vis_{{ x.k }}" value="1" {{ 'checked' if vis[role][x.k] }}> {{ x.l }}</label>{% endfor %}</div>
+    {% endfor %}
+    <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button></div>
+  </form>
+</section>
+
 {% if panel and panel.sdrs %}
 <div class="card card-soft">
   <div class="card-head"><h3>{{ icon('refresh', 18) }} Realizado no sistema atual · {{ month_label(panel.month) }}</h3><a class="muted" href="{{ url_for('goals.index') }}">tela Metas {{ icon('external-link', 12) }}</a></div>

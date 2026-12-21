@@ -82,7 +82,8 @@
     describe();
   }
 
-  // grupos do menu lateral (SDR, Closer): sanfonas; os que a pessoa abre ficam abertos nas próximas telas
+  // grupos do menu lateral (SDR, Closer): sanfonas, uma aberta por vez (2.0.0-alfa.36): a do grupo da tela aberta;
+  // fora deles, a última que a pessoa abriu
   var GROUP_KEY = "v2-grupos-abertos";
   var groupEls = document.querySelectorAll(".v2-nav details[data-group]");
   var restoringGroups = false;
@@ -92,7 +93,9 @@
   function groups() {
     restoringGroups = true;
     var mini = root.dataset.side === "mini", opened = openedGroups();
-    groupEls.forEach(function (d) { d.open = mini || d.classList.contains("is-active") || opened.indexOf(d.dataset.group) >= 0; });
+    var active = Array.prototype.some.call(groupEls, function (d) { return d.classList.contains("is-active"); });
+    var last = active ? null : opened[opened.length - 1];
+    groupEls.forEach(function (d) { d.open = mini || d.classList.contains("is-active") || d.dataset.group === last; });
     setTimeout(function () { restoringGroups = false; }, 0);
   }
   groupEls.forEach(function (d) {
@@ -100,11 +103,25 @@
     if (head) head.addEventListener("click", function (e) { if (root.dataset.side === "mini") e.preventDefault(); });
     d.addEventListener("toggle", function () {
       if (restoringGroups || root.dataset.side === "mini") return;
-      var opened = openedGroups().filter(function (id) { return id !== d.dataset.group; });
-      if (d.open) opened.push(d.dataset.group);
+      var opened = d.open ? [d.dataset.group] : openedGroups().filter(function (id) { return id !== d.dataset.group; });
       try { localStorage.setItem(GROUP_KEY, JSON.stringify(opened)); } catch (e) {}
     });
   });
+
+  // Sanfonas no sistema todo (2.0.0-alfa.36): abrir uma fecha as outras do mesmo conjunto (as irmãs dela; no menu
+  // lateral, os grupos e os Dados do Pipedrive). Listas que abrem por cima (menus do topo, filtros) não são sanfonas.
+  var POPUP = "[data-area-menu], [data-me-menu], [data-bell], [data-top-menu], .multiselect, .help-pop, .v2-edit-date";
+  var SIDE = ".v2-nav details[data-group], details[data-legacy]";
+  document.addEventListener("toggle", function (e) {
+    var d = e.target;
+    if (!d || d.tagName !== "DETAILS" || !d.open || d.matches(POPUP)) return;
+    var side = d.matches(SIDE);
+    if (side && root.dataset.side === "mini") return; // só ícones: os grupos ficam todos abertos
+    var peers = side ? document.querySelectorAll(SIDE) : (d.parentElement ? d.parentElement.children : []);
+    Array.prototype.forEach.call(peers, function (x) {
+      if (x !== d && x.tagName === "DETAILS" && x.open && !x.matches(POPUP)) x.open = false;
+    });
+  }, true);
 
   // listas do topo (Configurações): fecham ao clicar fora e com Esc
   document.querySelectorAll("[data-top-menu]").forEach(function (menu) {

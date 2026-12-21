@@ -98,14 +98,16 @@
       {% endif %}
     </nav>
     <script>
-      // grupos que a pessoa deixou abertos (antes de desenhar, para não piscar); só ícones abre todos
+      // uma sanfona aberta por vez: a do grupo da tela aberta; fora deles, a última que a pessoa abriu (antes de
+      // desenhar, para não piscar); só ícones abre todos
       (function () {
         var opened = [];
         try { opened = JSON.parse(localStorage.getItem("v2-grupos-abertos") || "[]"); } catch (e) {}
         var mini = document.documentElement.dataset.side === "mini";
-        document.querySelectorAll(".v2-nav details[data-group]").forEach(function (d) {
-          if (mini || (Array.isArray(opened) && opened.indexOf(d.dataset.group) >= 0)) d.open = true;
-        });
+        var groups = document.querySelectorAll(".v2-nav details[data-group]");
+        var active = document.querySelector(".v2-nav details[data-group].is-active");
+        var last = Array.isArray(opened) ? opened[opened.length - 1] : null;
+        groups.forEach(function (d) { if (mini || (!active && d.dataset.group === last)) d.open = true; });
       })();
     </script>
     {#- Dados do Pipedrive (legado) ficam na tela de Andamento da 2.0 (botão Versão 2.0 do topo); aqui no rodapé só

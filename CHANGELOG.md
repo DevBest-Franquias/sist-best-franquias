@@ -9,7 +9,7 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.36] — 21/12/2026 · Virada da COF: correções na lista do que conferir
+## [2.0.0-alfa.37] — 21/12/2026 · Virada da COF: correções na lista do que conferir
 
 A primeira tentativa de virada parou depois da cópia final, sem ligar nada. Duas regras estavam erradas:
 
@@ -17,6 +17,13 @@ A primeira tentativa de virada parou depois da cópia final, sem ligar nada. Dua
   conferência continua valendo depois de cada cópia.
 - **Modelo de COF**: basta um tipo com modelo, como no envio-cof (a Nova COF mostra só os tipos com modelo). Ter
   modelo para os dois tipos (Home Office e Sala comercial/Loja física) virou recomendação.
+## [2.0.0-alfa.36] — 21/12/2026 · Configuração das metas só na Gestão à Vista e uma sanfona aberta por vez
+
+- **Metas e KPI’s não configura mais nada**: sai a aba **O que cada um vê** (antes Configurar metas). A escolha dos
+  indicadores que o SDR e o closer veem foi para **Gestão à Vista → Metas do time**, embaixo das metas de cada time.
+- **Uma sanfona aberta por vez, no sistema todo**: abrir uma fecha a que estava aberta (no menu lateral, os grupos SDR
+  e Closer; nas telas, as seções irmãs, como as da ficha do lead). No menu, ao trocar de tela, fica aberto só o grupo
+  da tela aberta.
 
 ## [2.0.0-alfa.35] — 21/12/2026 · Metas e KPI’s espelham a Gestão à Vista, menu do Comercial mais enxuto
 

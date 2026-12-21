@@ -283,27 +283,28 @@ def test_goals_and_data_pages(app, client):
     assert "Metas e KPI’s" in page and "Indicadores por dia" in page
     # 2.0.0-alfa.35: as metas vêm de Gestão à Vista; sem nada lá, nenhum cartão inventado, só o aviso
     assert "Meta principal" not in page and "Nenhuma meta de" in page and "Gestão à Vista → Metas do time" in page
-    assert "O que cada um vê" in page and "Configurar metas" not in page
+    # 2.0.0-alfa.35: nada se configura aqui; o que cada um vê fica em Gestão à Vista → Metas do time
+    assert "O que cada um vê" not in page and "Configurar metas" not in page and "aba=configurar" not in page
     # 2.0.0-alfa.22: SDR e closer têm cada um a sua tela (grupos SDR e Closer do menu), sem a troca SDRs/Closers
     assert "Metas e KPI’s · SDR" in page and ">Closers<" not in page
     closer_page = client.get("/v2/crm/metas?funcao=closer").get_data(as_text=True)
     assert "Metas e KPI’s · Closer" in closer_page and "Resultados do closer por dia" in closer_page
-    cfg = client.get("/v2/crm/metas?aba=configurar").get_data(as_text=True)
-    assert "O que o SDR vê" in cfg and "O que o closer vê" not in cfg and "Adicionar meta" not in cfg
-    assert "As metas vêm de" in cfg
-    cfg = client.get("/v2/crm/metas?funcao=closer&aba=configurar").get_data(as_text=True)
-    assert "O que o closer vê" in cfg and "O que o SDR vê" not in cfg
+    assert "O que o SDR vê" not in client.get("/v2/crm/metas?aba=configurar").get_data(as_text=True)
+    gestao = client.get("/v2/gestao/metas").get_data(as_text=True)
+    assert "O que cada um vê em Metas e KPI’s" in gestao and 'name="sdr_vis_calls"' in gestao
+    assert 'name="closer_vis_' in gestao
     from app.v2 import resultados as rs
-    answer = client.post("/v2/crm/metas/salvar", data={"funcoes": "sdr", "sdr_vis_calls": "1"})
-    assert answer.headers["Location"].endswith("funcao=sdr&aba=configurar")
+    answer = client.post("/v2/gestao/metas/visibilidade",
+                         data={"funcoes": ["sdr", "closer"], "sdr_vis_calls": "1", "closer_vis_c_won": "1", "ano": 2027})
+    assert answer.headers["Location"].endswith("/v2/gestao/metas?ano=2027#o-que-cada-um-ve")
     with app.app_context():
         saved = rs.config()
         assert saved["vis"]["sdr"]["calls"] and not saved["vis"]["sdr"]["conv"]
-        assert all(saved["vis"]["closer"].values())  # salvar a tela do SDR não mexe no closer
+        assert saved["vis"]["closer"]["c_won"] and not all(saved["vis"]["closer"].values())
     mine = sdr.get("/v2/crm/metas").get_data(as_text=True)
     assert "O que cada um vê" not in mine and "Ligações realizadas" in mine and "Ligações conectadas" not in mine
-    assert sdr.get("/v2/crm/metas?aba=configurar").status_code == 200  # cai nos resultados
-    sdr.post("/v2/crm/metas/salvar", data={})
+    sdr.post("/v2/gestao/metas/visibilidade", data={"funcoes": "sdr"})
+    assert client.post("/v2/crm/metas/salvar", data={}).status_code == 404  # a rota antiga saiu
     with app.app_context():
         assert rs.config()["vis"]["sdr"]["calls"]  # recusado
     # Configurações → Dados e integrações (admin)
