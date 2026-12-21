@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.17] — 21/12/2026 · Menu por área
+
+- **Uma seção por área**, na ordem da jornada: Time comercial (o antigo CRM), Onboarding, Ongoing, Marketing e
+  Gestão à Vista. O **COF** entrou no Time comercial e as **Comissões** no Ongoing; as seções COF e Comissões saíram.
+- **Dados do Pipedrive** (legado) saiu do meio do menu: fica compacto no rodapé, com borda tracejada, longe das
+  áreas da 2.0, e só abre sozinho quando a tela aberta é dele.
+- No menu salvo pelo admin master, só essas mudanças entram (migração 11); o resto fica como ele deixou.
+
 ## [2.0.0-alfa.16] — 21/12/2026 · A 2.0 começa do zero
 
 - **Saem do CRM da 2.0 os leads da carga antiga** (contatos das bases do sistema atual e pessoas do Pipedrive,

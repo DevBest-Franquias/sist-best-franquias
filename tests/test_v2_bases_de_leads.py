@@ -192,3 +192,32 @@ def test_menu_saved_by_master_gets_legacy_bases_back(app):
         assert "crm.bases" in crm_pages  # tela nova cai na seção padrão dela
         applied = {r[0] for r in db.session.execute(text("SELECT version FROM v2_schema_migration"))}
         assert 8 in applied
+
+
+def test_menu_by_area(app, client):
+    """Migração 11: menu por área. CRM vira Time comercial com o COF; Comissões vão para o Ongoing."""
+    saved = {"sections": [{"id": "crm", "label": "CRM", "icon": "kanban", "status": "", "pages": ["crm.leads"]},
+                          {"id": "cof", "label": "COF", "icon": "clipboard-check", "status": "andamento",
+                           "pages": ["cof"]},
+                          {"id": "comissoes", "label": "Comissões", "icon": "coins", "status": "andamento",
+                           "pages": ["comissoes"]},
+                          {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "",
+                           "pages": ["ongoing.painel"]}],
+             "hidden": []}
+    with app.app_context():
+        db.session.add(V2Document(space="menu", collection="config", doc_id="principal", data=json.dumps(saved)))
+        db.session.commit()
+        with db.engine.begin() as conn:
+            migrations._menu_por_area(conn)
+        data = json.loads(V2Document.query.filter_by(space="menu").one().data)
+        assert [s["id"] for s in data["sections"]] == ["crm", "ongoing"]
+        assert data["sections"][0]["label"] == "Time comercial" and data["sections"][0]["pages"] == ["crm.leads", "cof"]
+        assert data["sections"][1]["pages"] == ["ongoing.painel", "comissoes"]
+        V2Document.query.filter_by(space="menu").delete()
+        db.session.commit()
+        from app.v2 import menu
+        sections, _hidden = menu.load()  # menu padrão: o mesmo desenho
+        by_id = {s["id"]: s for s in sections}
+        assert "cof" not in by_id and "comissoes" not in by_id
+        assert by_id["crm"]["label"] == "Time comercial" and by_id["crm"]["pages"][-1] == "cof"
+        assert by_id["ongoing"]["pages"] == ["ongoing.painel", "comissoes"]

@@ -689,23 +689,29 @@ def test_version_tags_skip_workflow_refusal(tmp_path):
 
 
 def test_sidebar_sections_configured_by_master(app, client, user_client):
-    """Menu em seções (CRM, Prospecção ativa, Dados do Pipedrive, COF, Comissões…) com os botões embaixo; cada
+    """Menu em seções por área (Time comercial, Onboarding, Ongoing…; Dados do Pipedrive à parte, no rodapé) com os botões embaixo; cada
     seção recolhe; só o admin master muda (Configurações → Menu), e cada pessoa continua vendo só as telas do perfil
     dela. Envios sai do menu (mora dentro de Bases) e o botão Subir atividade sai do topo."""
     page = client.get("/v2/comercial/metas").get_data(as_text=True)
-    for sec in ("crm", "pipedrive", "cof", "comissoes"):
-        assert f'data-sec="{sec}"' in page
-    assert 'data-sec="comercial"' not in page  # a prospecção ativa entrou no CRM (2.0.0-alfa.7)
-    assert "Em andamento" in page.split('data-sec="cof"')[1][:400]
     nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
+    # 2.0.0-alfa.17: uma seção por área; COF no Time comercial, Comissões no Ongoing
+    for sec in ("crm", "ongoing", "onboarding", "gestao", "marketing"):
+        assert f'data-sec="{sec}"' in nav
+    for sec in ("comercial", "cof", "comissoes", "pipedrive"):
+        assert f'data-sec="{sec}"' not in page
+    assert ">Time comercial<" in nav and ">COF<" in nav.split('data-sec="crm"')[1].split("</details>")[0]
+    assert ">Comissões<" in nav.split('data-sec="ongoing"')[1].split("</details>")[0]
+    # Dados do Pipedrive: legado, compacto no rodapé do menu, fora das áreas da 2.0
+    foot = page.split('class="v2-side-foot"')[1]
+    pipedrive = foot.split("data-legacy")[1].split("</details>")[0]
+    assert ">Dados do Pipedrive<" not in nav and ">Dados do Pipedrive<" in pipedrive and "legado" in pipedrive
     assert "<summary" in nav and "v2-sec-chevron" in nav  # seções recolhíveis
-    assert ">Funil do Pipedrive<" in nav and ">Funil de prospecção<" in nav and ">Funil de vendas<" in nav
-    assert ">Dados do Pipedrive<" in nav and ">Leads<" in nav and ">Reuniões<" in nav
-    assert ">Envios<" not in nav and ">Pipeline<" not in nav and ">BestPipe<" not in nav
+    assert ">Funil do Pipedrive<" in pipedrive and ">Funil de prospecção<" in nav and ">Funil de vendas<" in nav
+    assert ">Leads<" in nav and ">Reuniões<" in nav
+    assert ">Envios<" not in page and ">Pipeline<" not in nav and ">BestPipe<" not in nav
     crm_sec = nav.split('data-sec="crm"')[1].split("</details>")[0]
     assert ">Leads<" in crm_sec and ">Bases de leads<" in crm_sec and ">Fila<" not in crm_sec
     # 2.0.0-alfa.14: as bases do sistema atual (com Fila e Ligações) voltam para Dados do Pipedrive
-    pipedrive = nav.split('data-sec="pipedrive"')[1].split("</details>")[0]
     assert ">Metas de reuniões<" in pipedrive and ">Quadro de negócios<" in pipedrive
     assert ">Bases<" in pipedrive and ">Fila<" in pipedrive and ">Ligações<" in pipedrive
     assert "Subir atividade" not in page.split('class="v2-top"')[1].split("</header>")[0]
@@ -713,8 +719,8 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     # as bases do sistema atual abrem a tela delas de novo (não levam mais para Leads); Envios fica em Bases
     bases = client.get("/v2/comercial/bases/")
     assert bases.status_code == 200 and 'is-active" href="/v2/comercial/bases/"' in bases.get_data(as_text=True)
-    envios = client.get("/v2/comercial/bases/atividades").get_data(as_text=True).split('class="v2-nav"')[1]
-    assert 'is-active" href="/v2/comercial/bases/"' in envios.split("</nav>")[0]
+    envios = client.get("/v2/comercial/bases/atividades").get_data(as_text=True).split('data-legacy')[1]
+    assert 'is-active" href="/v2/comercial/bases/"' in envios.split("</details>")[0]
     # administrador comum vê o menu, mas não muda
     assert "Só o admin master muda o menu" in client.get("/v2/configuracoes/menu").get_data(as_text=True)
     assert client.post("/v2/configuracoes/menu", data={"secao": ["comercial"]}).status_code in (302, 403)
@@ -732,7 +738,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
     assert ">Vendas<" in nav and ">Contratos<" in nav and 'data-sec="cof"' not in nav
     assert nav.index(">Metas de reuniões<") < nav.index(">Fila<")  # ordem escolhida
-    assert ">Funil do Pipedrive<" not in nav and ">Painel do COF<" not in nav  # oculta e seção apagada
+    assert ">Funil do Pipedrive<" not in page and ">COF<" not in page  # oculta e seção apagada
     assert ">Gestão à Vista<" in nav  # seção que não veio no formulário continua (tela não some do menu sozinha)
     assert client.get("/v2/comercial/pipeline").status_code == 200  # fora do menu, mas abre pelo endereço
     # o perfil de acesso segue valendo: o usuário comum não vê Contratos (comissões fora do perfil dele)
@@ -740,7 +746,8 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert ">Contratos<" not in other and ">Fila<" in other
     # voltar ao padrão
     client.post("/v2/configuracoes/menu/padrao")
-    assert 'data-sec="cof"' in client.get("/v2/comercial/metas").get_data(as_text=True)
+    assert 'data-sec="cof"' not in client.get("/v2/comercial/metas").get_data(as_text=True)
+    assert ">COF<" in client.get("/v2/comercial/metas").get_data(as_text=True)
 
 
 def test_progress_backlog_and_log(app, client, user_client):

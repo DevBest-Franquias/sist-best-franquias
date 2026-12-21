@@ -191,6 +191,39 @@ def _apagar_carga_antiga(conn) -> None:
     conn.execute(text(f"DELETE FROM v2_lead WHERE {OLD_LOAD}"))
 
 
+def _menu_por_area(conn) -> None:
+    """2.0.0-alfa.17: menu por área. No menu salvo pelo master, a seção CRM vira Time comercial e recebe o COF, as
+    Comissões vão para o Ongoing e as seções COF e Comissões, vazias, saem. O resto fica como ele deixou."""
+    row = conn.execute(text("SELECT id, data FROM v2_document WHERE space = 'menu' AND collection = 'config' "
+                            "AND doc_id = 'principal'")).first()
+    if row is None:
+        return
+    try:
+        data = json.loads(row[1] or "{}")
+    except ValueError:
+        return
+    sections = [s for s in data.get("sections") or [] if isinstance(s, dict) and isinstance(s.get("pages"), list)]
+    if not sections:
+        return
+    moves = {"cof": ("crm", "Time comercial", "briefcase"), "comissoes": ("ongoing", "Ongoing", "repeat")}
+    for page, (target_id, label, icon) in moves.items():
+        for section in sections:
+            section["pages"] = [k for k in section["pages"] if k != page]
+        target = next((s for s in sections if s.get("id") == target_id), None)
+        if target is None:
+            target = {"id": target_id, "label": label, "icon": icon, "status": "", "pages": []}
+            sections.append(target)
+        target["pages"].append(page)
+    for section in sections:
+        if section.get("id") == "crm" and section.get("label") == "CRM":
+            section["label"], section["icon"] = "Time comercial", "briefcase"
+    data["sections"] = [s for s in sections if s["pages"] or s.get("id") not in ("cof", "comissoes")]
+    if isinstance(data.get("hidden"), list):
+        data["hidden"] = [k for k in data["hidden"] if k not in moves]
+    conn.execute(text("UPDATE v2_document SET data = :d WHERE id = :i"),
+                 {"d": json.dumps(data, ensure_ascii=False), "i": row[0]})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -202,6 +235,7 @@ MIGRATIONS = [
     (8, "2.0.0-alfa.14 · bases do sistema atual de volta em Dados do Pipedrive; Bases de leads da 2.0", _bases_de_volta),
     (9, "2.0.0-alfa.15 · atividades, cadências e mensagens de WhatsApp no CRM", _atividades),
     (10, "2.0.0-alfa.16 · a 2.0 começa do zero: saem os leads da carga antiga do Pipedrive", _apagar_carga_antiga),
+    (11, "2.0.0-alfa.17 · menu por área: COF no Time comercial e Comissões no Ongoing", _menu_por_area),
 ]
 
 

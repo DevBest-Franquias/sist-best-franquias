@@ -69,6 +69,17 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 :root[data-side="mini"] details.v2-sec > summary { cursor: default; }
 :root[data-side="mini"] details.v2-sec > summary:hover { background: transparent; }
 .v2-side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+/* Dados do Pipedrive (legado): compacto e destacado no rodapé, separado das áreas da 2.0 */
+.v2-sec-legacy { padding: 4px; margin-bottom: var(--space-2); border: 1px dashed var(--border-strong, var(--border-subtle)); border-radius: 12px;
+  background: var(--surface-subtle); }
+.v2-sec-legacy.is-active { background: var(--surface-subtle); border-color: var(--text-brand); }
+.v2-sec-legacy .v2-sec-head { padding: 2px 6px; font-size: 12px; }
+.v2-sec-legacy .v2-sec-icon { width: 22px; height: 22px; border-radius: 6px; background: var(--surface-card); color: var(--text-muted); }
+.v2-sec-legacy .v2-sec-badge { background: var(--surface-card); color: var(--text-muted); border: 1px solid var(--border-subtle); }
+.v2-sec-legacy .v2-sec-items { max-height: 40vh; overflow-y: auto; }
+.v2-sec-legacy .v2-item { height: 30px; font-size: 12px; font-weight: 500; padding: 0 8px 0 10px; }
+.v2-sec-legacy .v2-item.is-active::before { left: -4px; }
+:root[data-side="mini"] .v2-sec-legacy { padding: 4px 0; }
 .v2-user { display: flex; align-items: center; gap: 10px; margin-top: 4px; padding: 8px 8px; border-radius: 12px; text-decoration: none; color: inherit;
   transition: background .2s ease; }
 .v2-user:hover, .v2-user.is-active { background: var(--tint-1); }

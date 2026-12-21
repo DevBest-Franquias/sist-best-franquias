@@ -82,6 +82,17 @@
       })();
     </script>
     <div class="v2-side-foot">
+      {% if nav.pipedrive %}{% set p = nav.pipedrive %}
+      {#- Dados do Pipedrive: legado, fora das áreas da 2.0; recolhido, a não ser que a tela aberta seja dele -#}
+      <details class="v2-sec v2-sec-legacy {{ 'is-active' if p.active }}" data-legacy {{ 'open' if p.active }}>
+        <summary class="v2-sec-head" title="{{ p.label }} · legado, só para consulta"><span class="v2-sec-icon">{{ icon(p.icon, 14) }}</span><span class="v2-sec-name">{{ p.label }}</span><span class="v2-sec-chevron">{{ icon('chevron-right', 14) }}</span></summary>
+        <ul class="v2-sec-items">
+          {% for i in p['items'] %}
+          <li><a class="v2-item {{ 'is-active' if i.active }}" href="{{ i.url }}" title="{{ p.label }} · {{ i.label }}" {{ 'aria-current=page' if i.active }}>{{ icon(i.icon, 14) }}<span>{{ i.label }}</span></a></li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
       {% if nav.config %}
       <details class="v2-sec v2-sec-config {{ 'is-active' if nav.config_open }}" {{ 'open' if nav.config_open }}>
         <summary class="v2-sec-head" title="Configurações"><span class="v2-sec-icon">{{ icon('settings', 16) }}</span><span class="v2-sec-name">Configurações</span><span class="v2-sec-chevron">{{ icon('chevron-right', 14) }}</span></summary>

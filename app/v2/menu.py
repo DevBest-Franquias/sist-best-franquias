@@ -1,4 +1,4 @@
-"""Menu lateral da nova versão: seções (Comercial, COF, Comissões, Gestão à Vista…) e, embaixo de cada uma, os
+"""Menu lateral da nova versão: uma seção por área (Time comercial, Onboarding, Ongoing, Gestão à Vista…) e, embaixo de cada uma, os
 botões das telas.
 
 O admin master decide quais seções existem, o nome, o ícone, a ordem e quais telas ficam em cada uma
@@ -80,10 +80,11 @@ _PAGES = [
          "pipedrive", "Webhook, sincronização e usuários do Pipedrive (legado, saiu de Configurações)"),
     Page("envios", "Envios", "upload", "v2_main.activity_uploads", {}, "envios", "",
          "Planilhas de atividades (fica dentro de Bases)"),
-    Page("cof", "Painel do COF", "clipboard-check", "v2.block_tab", _block("comercial", "cof"), "cof", "cof",
+    # COF fica no time comercial e as comissões no Ongoing (2.0.0-alfa.17)
+    Page("cof", "COF", "clipboard-check", "v2.block_tab", _block("comercial", "cof"), "cof", "crm",
          "Sistema próprio, em integração"),
-    Page("comissoes", "Painel de comissões", "coins", "v2.block_tab", _block("comercial", "comissoes"),
-         "comissoes", "comissoes", "Sistema próprio, em integração"),
+    Page("comissoes", "Comissões", "coins", "v2.block_tab", _block("comercial", "comissoes"),
+         "comissoes", "ongoing", "Sistema próprio, em integração"),
     Page("gestao.painel", "Painel", "gauge", "v2.block_tab", _block("gestao"), "gestao", "gestao",
          "Planejado × real"),
     Page("gestao.simulador", "Simulador de funil", "calculator", "v2.block_tab", _block("gestao", "simulador"),
@@ -108,21 +109,22 @@ SECTION_ICONS = {"briefcase": "Maleta", "kanban": "Quadro", "clipboard-check": "
 # "andamento": sistema próprio que ainda está sendo integrado (selo no menu e no andamento da 2.0)
 STATUSES = {"": "No ar", "andamento": "Em andamento"}
 
+# Uma seção por área da empresa, na ordem da jornada do franqueado; os dados do Pipedrive (legado) no fim
 DEFAULT = [
-    {"id": "crm", "label": "CRM", "icon": "kanban", "status": "",
+    {"id": "crm", "label": "Time comercial", "icon": "briefcase", "status": "",
      "pages": ["crm.atividades", "crm.painel", "crm.leads", "crm.bases", "crm.sdr", "crm.vendas", "crm.reunioes",
-               "crm.metas", "crm.cadencias", "crm.mensagens"]},
-    {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "",
-     "pages": ["painel", "bestpipe", "pipeline", "metas", "prospeccao", "bases", "fila", "ligacoes", "integracao"]},
-    {"id": "cof", "label": "COF", "icon": "clipboard-check", "status": "andamento", "pages": ["cof"]},
-    {"id": "comissoes", "label": "Comissões", "icon": "coins", "status": "andamento", "pages": ["comissoes"]},
-    {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
-     "pages": ["gestao.painel", "gestao.simulador", "gestao.metas"]},
+               "crm.metas", "crm.cadencias", "crm.mensagens", "cof"]},
+    {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "", "pages": ["onboarding.painel"]},
+    {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
     {"id": "marketing", "label": "Marketing", "icon": "megaphone", "status": "",
      "pages": ["marketing.painel", "marketing.copy"]},
-    {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "", "pages": ["onboarding.painel"]},
-    {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel"]},
+    {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
+     "pages": ["gestao.painel", "gestao.simulador", "gestao.metas"]},
+    {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "",
+     "pages": ["painel", "bestpipe", "pipeline", "metas", "prospeccao", "bases", "fila", "ligacoes", "integracao"]},
 ]
+# Seção do legado: o menu desenha ela à parte, compacta, no rodapé (longe das áreas da 2.0)
+LEGACY_SECTION = "pipedrive"
 MAX_SECTIONS = 20
 MAX_LABEL = 40
 SECTION_ID = re.compile(r"^[a-z0-9-]{1,24}$")

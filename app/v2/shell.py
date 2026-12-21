@@ -174,7 +174,10 @@ def nav() -> dict:
     else:
         header = None
     can_progress = secoes.can("andamento")
-    return {"sections": side["sections"], "config": config, "config_open": config_open, "header": header,
+    # Dados do Pipedrive (legado): fora das áreas da 2.0, compacto no rodapé do menu
+    legacy = next((sec for sec in side["sections"] if sec["id"] == menu.LEGACY_SECTION), None)
+    sections = [sec for sec in side["sections"] if sec is not legacy]
+    return {"sections": sections, "pipedrive": legacy, "config": config, "config_open": config_open, "header": header,
             "progress": andamento.progress() if can_progress else None,
             "can_alerts": secoes.can("alertas"),
             "can_versions": secoes.can("versoes"), "legacy_on": legacy_on()}
