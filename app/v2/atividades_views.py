@@ -400,13 +400,14 @@ def crm_metas():
     if month not in months:
         month = this_month
     cfg = rs.config()
-    tab = "config" if team and request.args.get("aba") == "configurar" else "resultados"
-    if tab == "config":
-        return render_template("v2/crm_metas.html", tab=tab, cfg=cfg, ind=rs.IND, indk=rs.INDK, months=months,
-                               month=month, month_names=rs.MONTHS, **_common())
+    # SDR ou closer: cada um tem a sua tela de metas no menu (grupos SDR e Closer, 2.0.0-alfa.22)
     function = crm.secoes.function_of(current_user)
     role = (request.args.get("funcao") if request.args.get("funcao") in rs.IND else "sdr") if team else \
         ("closer" if function == "closer" else "sdr")
+    tab = "config" if team and request.args.get("aba") == "configurar" else "resultados"
+    if tab == "config":
+        return render_template("v2/crm_metas.html", tab=tab, role=role, cfg=cfg, ind=rs.IND, indk=rs.INDK,
+                               months=months, month=month, month_names=rs.MONTHS, **_common())
     people_list = crm.sdr_choices() if role == "sdr" else crm.closer_choices()
     who = (request.args.get("pessoa", type=int) if team else current_user.id) or None
     group = {who} if who else {u.id for u in people_list}
@@ -444,7 +445,8 @@ def crm_metas_salvar():
     rs.save_from_form(request.form, current_user.id)
     flash("Metas salvas." if not request.form.get("sdr_nova") and not request.form.get("closer_nova")
           else "Meta adicionada: escolha o indicador, o período e a quantidade.", "success")
-    return redirect(url_for("v2.crm_metas", aba="configurar"))
+    role = request.form.get("funcoes") if request.form.get("funcoes") in rs.IND else "sdr"
+    return redirect(url_for("v2.crm_metas", funcao=role, aba="configurar"))
 
 
 # ------------------------------------------------------------------ Configurações → Dados e integrações

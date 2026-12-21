@@ -155,8 +155,9 @@ def menu_config():
     sections, hidden = menu.load()
     where = {key: s["id"] for s in sections for key in s["pages"]}
     position = {key: i + 1 for s in sections for i, key in enumerate(s["pages"])}
-    return render_template("v2/menu_config.html", sections=sections, hidden=hidden, pages=menu.PAGES, where=where,
-                           position=position, icons=menu.SECTION_ICONS, statuses=menu.STATUSES,
+    return render_template("v2/menu_config.html", sections=sections, hidden=hidden, pages=menu.PAGES,
+                           groups=menu.GROUPS, where=where, position=position, icons=menu.SECTION_ICONS,
+                           statuses=menu.STATUSES,
                            can_edit=bool(current_user.is_master), custom=menu.is_custom(),
                            access_labels=secoes.LABELS)
 

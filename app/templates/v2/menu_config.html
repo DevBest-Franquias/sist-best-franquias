@@ -4,9 +4,9 @@
 {% set p = pages[key] %}
 <li class="v2-menu-page">
   <span class="v2-menu-page-icon">{{ icon(p.icon, 16) }}</span>
-  <span class="v2-menu-page-text"><b>{{ p.label }}</b><small class="muted">{{ p.hint or ('acesso: ' ~ access_labels.get(p.access, p.access)) }}</small></span>
+  <span class="v2-menu-page-text"><b>{% if p.group %}{{ groups[p.group].label }} · {% endif %}{{ p.label }}</b><small class="muted">{{ p.hint or ('acesso: ' ~ access_labels.get(p.access, p.access)) }}</small></span>
   <label class="v2-menu-mini">Seção
-    <select name="tela:{{ key }}" aria-label="Seção de {{ p.label }}">
+    <select name="tela:{{ key }}" aria-label="Seção de {% if p.group %}{{ groups[p.group].label }} · {% endif %}{{ p.label }}">
       {% for s in sections %}<option value="{{ s.id }}" {{ 'selected' if s.id == sid }}>{{ s.label }}</option>{% endfor %}
       <option value="novo-1">Nova seção 1</option>
       <option value="novo-2">Nova seção 2</option>

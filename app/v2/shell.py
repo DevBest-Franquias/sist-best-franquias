@@ -181,7 +181,9 @@ def nav() -> dict:
               for t in secoes.tabs("configuracoes") if t["key"] not in secoes.CONFIG_ELSEWHERE]
     config_open = any(t["active"] for t in config)
     if side["section"]:
-        header = {"icon": side["section"]["icon"], "section": side["section"]["label"],
+        group = side["page"]["group_label"]
+        header = {"icon": side["section"]["icon"],
+                  "section": side["section"]["label"] + (f" · {group}" if group else ""),
                   "page": side["page"]["label"], "status": side["section"]["status_label"]
                   if side["section"]["status"] else ""}
     elif config_open:

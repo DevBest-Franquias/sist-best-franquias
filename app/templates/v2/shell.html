@@ -62,13 +62,36 @@
           {% if s.status %}<em class="v2-sec-badge">{{ s.status_label }}</em>{% endif %}
         </p>
         <ul class="v2-sec-items">
-          {% for i in s['items'] %}
+          {% for b in s.blocks %}
+          {% if b.kind == 'group' %}
+          {#- Grupo (SDR, Closer): sanfona com as telas dele; a do grupo da tela aberta vem aberta -#}
+          <li><details class="v2-group {{ 'is-active' if b.active }}" data-group="{{ b.id }}" {{ 'open' if b.active }}>
+            <summary class="v2-group-head" title="{{ s.label }} · {{ b.label }}"><span class="v2-group-icon">{{ icon(b.icon, 16) }}</span><span class="v2-group-name">{{ b.label }}</span><span class="v2-sec-chevron">{{ icon('chevron-right', 14) }}</span></summary>
+            <ul class="v2-group-items">
+              {% for i in b['items'] %}
+              <li><a class="v2-item {{ 'is-active' if i.active }}" href="{{ i.url }}" title="{{ s.label }} · {{ b.label }} · {{ i.label }}" {{ 'aria-current=page' if i.active }}>{{ icon(i.icon, 16) }}<span>{{ i.label }}</span></a></li>
+              {% endfor %}
+            </ul>
+          </details></li>
+          {% else %}{% set i = b.item %}
           <li><a class="v2-item {{ 'is-active' if i.active }}" href="{{ i.url }}" title="{{ s.label }} · {{ i.label }}" {{ 'aria-current=page' if i.active }}>{{ icon(i.icon, 16) }}<span>{{ i.label }}</span></a></li>
+          {% endif %}
           {% endfor %}
         </ul>
       </div>
       {% endif %}
     </nav>
+    <script>
+      // grupos que a pessoa deixou abertos (antes de desenhar, para não piscar); só ícones abre todos
+      (function () {
+        var opened = [];
+        try { opened = JSON.parse(localStorage.getItem("v2-grupos-abertos") || "[]"); } catch (e) {}
+        var mini = document.documentElement.dataset.side === "mini";
+        document.querySelectorAll(".v2-nav details[data-group]").forEach(function (d) {
+          if (mini || (Array.isArray(opened) && opened.indexOf(d.dataset.group) >= 0)) d.open = true;
+        });
+      })();
+    </script>
     <div class="v2-side-foot">
       {% if nav.pipedrive %}{% set p = nav.pipedrive %}
       {#- Dados do Pipedrive: legado, fora das áreas da 2.0; recolhido, a não ser que a tela aberta seja dele -#}

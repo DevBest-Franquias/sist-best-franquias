@@ -873,9 +873,9 @@ def search_filter(query, search: str):
 
 def funnel_choices() -> list[tuple[str, list[tuple[str, str]]]]:
     """Filtro "Todos os funis": o funil inteiro ou uma etapa dele."""
-    return [("Funil de prospecção (SDR)", [("sdr", "Prospecção: todas as etapas")]
+    return [("Pipeline SDR", [("sdr", "Pipeline SDR: todas as etapas")]
              + [(f"sdr:{k}", f"SDR · {v}") for k, v in SDR_STAGES]),
-            ("Funil de vendas", [("vendas", "Vendas: todas as etapas")]
+            ("Pipeline Closer", [("vendas", "Pipeline Closer: todas as etapas")]
              + [(f"vendas:{k}", f"Vendas · {v}") for k, v in SALES_STAGES]),
             ("Onboarding", [("onboarding", "Onboarding: todas as etapas")]
              + [(f"onboarding:{k}", f"Onboarding · {v}") for k, v in ONB_STAGES])]

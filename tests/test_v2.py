@@ -745,9 +745,23 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert 'is-current" href="/v2/crm/atividades"' in top  # a área da tela aberta; cada opção abre a 1ª tela dela
     assert 'href="/v2/marketing/painel"' in top
     # menu lateral: só o Comercial (com o COF); nada das outras áreas, e sem seções que recolhem
-    assert 'data-area="crm"' in nav and nav.count("data-area=") == 1 and "<details" not in nav
+    assert 'data-area="crm"' in nav and nav.count("data-area=") == 1 and "data-sec=" not in nav
     assert ">Leads<" in nav and ">Bases de leads<" in nav and ">Reuniões<" in nav and ">COF<" in nav
-    assert ">Funil de prospecção<" in nav and ">Funil de vendas<" in nav and ">Fila<" not in nav
+    assert ">Fila<" not in nav
+    # 2.0.0-alfa.22: no Comercial, as duas operações em sanfonas: SDR (Pipeline SDR e as metas do SDR) e Closer
+    # (Pipeline Closer e as metas do closer); as outras telas ficam fora dos grupos
+    sdr = nav.split('data-group="sdr"')[1].split("</details>")[0]
+    closer = nav.split('data-group="closer"')[1].split("</details>")[0]
+    assert ">SDR<" in sdr and ">Pipeline SDR<" in sdr and 'href="/v2/crm/metas?funcao=sdr"' in sdr
+    assert ">Closer<" in closer and ">Pipeline Closer<" in closer and 'href="/v2/crm/metas?funcao=closer"' in closer
+    assert sdr.count('class="v2-item') == 2 and closer.count('class="v2-item') == 2
+    assert ">Leads<" not in sdr + closer and ">Reuniões<" not in sdr + closer
+    assert ' open>' not in nav.split('data-group="sdr"')[1].split(">")[0] + ">"  # fechadas fora delas
+    metas = client.get("/v2/crm/metas?funcao=closer").get_data(as_text=True)
+    side = metas.split('class="v2-nav"')[1].split("</nav>")[0]
+    opened = side.split('data-group="closer"')[1].split(">")[0]
+    assert "open" in opened and 'is-active" href="/v2/crm/metas?funcao=closer"' in side
+    assert "Comercial · Closer" in metas.split('class="v2-where"')[1].split("</div>")[0]
     assert ">Comissões<" not in nav and ">Simulador de funil<" not in nav and ">Guia de copy e contratos<" not in nav
     # escolher outra área: abre a primeira tela dela e o menu lateral troca
     ongoing = client.get("/v2/ongoing/painel").get_data(as_text=True)

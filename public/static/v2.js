@@ -15,6 +15,7 @@
     if (mini === (root.dataset.side === "mini")) return;
     if (mini) root.dataset.side = "mini"; else delete root.dataset.side;
     try { localStorage.setItem("v2-side", mini ? "mini" : "open"); } catch (e) {}
+    groups(); // só ícones mostra todas as telas; aberto volta aos grupos que a pessoa tinha deixado abertos
   };
   var setWidth = function (w, save) {
     w = Math.round(Math.min(Math.max(w, MIN_W), maxW()));
@@ -80,6 +81,30 @@
     setWidth(currentW(), false); // largura salva numa tela maior respeita o limite desta
     describe();
   }
+
+  // grupos do menu lateral (SDR, Closer): sanfonas; os que a pessoa abre ficam abertos nas próximas telas
+  var GROUP_KEY = "v2-grupos-abertos";
+  var groupEls = document.querySelectorAll(".v2-nav details[data-group]");
+  var restoringGroups = false;
+  var openedGroups = function () {
+    try { var v = JSON.parse(localStorage.getItem(GROUP_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  };
+  function groups() {
+    restoringGroups = true;
+    var mini = root.dataset.side === "mini", opened = openedGroups();
+    groupEls.forEach(function (d) { d.open = mini || d.classList.contains("is-active") || opened.indexOf(d.dataset.group) >= 0; });
+    setTimeout(function () { restoringGroups = false; }, 0);
+  }
+  groupEls.forEach(function (d) {
+    var head = d.querySelector("summary");
+    if (head) head.addEventListener("click", function (e) { if (root.dataset.side === "mini") e.preventDefault(); });
+    d.addEventListener("toggle", function () {
+      if (restoringGroups || root.dataset.side === "mini") return;
+      var opened = openedGroups().filter(function (id) { return id !== d.dataset.group; });
+      if (d.open) opened.push(d.dataset.group);
+      try { localStorage.setItem(GROUP_KEY, JSON.stringify(opened)); } catch (e) {}
+    });
+  });
 
   // lista de áreas do topo: fecha ao clicar fora, com Esc (o foco volta para o botão) e ao escolher uma área
   var areaMenu = document.querySelector("[data-area-menu]");

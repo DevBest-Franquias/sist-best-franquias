@@ -31,6 +31,15 @@ class Page:
     access: str = ""  # chave do perfil de acesso (secoes.py)
     home: str = ""  # seção padrão
     hint: str = ""  # descrição curta (tela de configuração do menu)
+    group: str = ""  # grupo (sanfona) dentro da área: GROUPS
+
+
+# Grupos dentro de uma área (2.0.0-alfa.22): as duas operações do comercial. Cada grupo vira uma sanfona no menu
+# lateral, no lugar da primeira tela dele; quem não tem o funil do grupo no perfil não vê o grupo.
+GROUPS = {
+    "sdr": {"label": "SDR", "icon": "phone", "access": "funil_sdr"},
+    "closer": {"label": "Closer", "icon": "trophy", "access": "funil_vendas"},
+}
 
 
 def _block(block: str, tab: str = "painel") -> dict:
@@ -48,14 +57,16 @@ _PAGES = [
          "Todos os leads do CRM: funil, etapa, responsável e próximo passo"),
     Page("crm.bases", "Bases de leads", "layers", "v2.lead_bases", {}, "crm_bases", "crm",
          "Planilhas importadas que viram leads, e direcionar para os SDRs"),
-    Page("crm.sdr", "Funil de prospecção", "funnel", "v2.crm_sdr", {}, "funil_sdr", "crm",
-         "Funil do SDR: o ganho é a reunião agendada"),
-    Page("crm.vendas", "Funil de vendas", "kanban", "v2.crm_vendas", {}, "funil_vendas", "crm",
-         "Funil do closer, da reunião ao contrato"),
+    Page("crm.sdr", "Pipeline SDR", "funnel", "v2.crm_sdr", {}, "funil_sdr", "crm",
+         "Funil de prospecção do SDR: o ganho é a reunião agendada", group="sdr"),
+    Page("crm.vendas", "Pipeline Closer", "kanban", "v2.crm_vendas", {}, "funil_vendas", "crm",
+         "Funil de vendas do closer, da reunião ao contrato", group="closer"),
     Page("crm.reunioes", "Reuniões", "calendar", "v2.crm_reunioes", {}, "reunioes", "crm",
          "Agendadas, realizadas e no-show"),
-    Page("crm.metas", "Metas e resultados", "target", "v2.crm_metas", {}, "crm_metas", "crm",
-         "Indicadores do dia e do mês de cada SDR e closer, com as metas"),
+    Page("crm.metas", "Metas e resultados", "target", "v2.crm_metas", {"funcao": "sdr"}, "crm_metas", "crm",
+         "Indicadores do dia e do mês de cada SDR, com as metas do SDR", group="sdr"),
+    Page("crm.metas_closer", "Metas e resultados", "target", "v2.crm_metas", {"funcao": "closer"}, "crm_metas",
+         "crm", "Indicadores do dia e do mês de cada closer, com as metas do closer", group="closer"),
     Page("crm.cadencias", "Cadências", "repeat", "v2.crm_cadencias", {}, "cadencias", "crm",
          "Tentativas de ligação (T1 e T2), reativação e horário de operação"),
     Page("crm.mensagens", "Mensagens", "message-circle", "v2.crm_mensagens", {}, "mensagens", "crm",
@@ -118,8 +129,8 @@ DEFAULT = [
     {"id": "marketing", "label": "Marketing", "icon": "megaphone", "status": "",
      "pages": ["marketing.painel", "marketing.copy"]},
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
-     "pages": ["crm.atividades", "crm.painel", "crm.leads", "crm.bases", "crm.sdr", "crm.vendas", "crm.reunioes",
-               "crm.metas", "crm.cadencias", "crm.mensagens", "cof"]},
+     "pages": ["crm.atividades", "crm.painel", "crm.leads", "crm.bases", "crm.sdr", "crm.metas", "crm.vendas",
+               "crm.metas_closer", "crm.reunioes", "crm.cadencias", "crm.mensagens", "cof"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "", "pages": ["onboarding.funil", "onboarding.painel"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
     {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
@@ -263,7 +274,7 @@ def current_key() -> str | None:
     endpoint, args = request.endpoint, request.view_args or {}
     if endpoint and endpoint.startswith("v2.crm_"):
         name = endpoint[len("v2.crm_"):]
-        if name in ("painel", "sdr", "vendas", "reunioes", "atividades", "cadencias", "mensagens", "metas"):
+        if name in ("painel", "sdr", "vendas", "reunioes", "atividades", "cadencias", "mensagens"):
             return f"crm.{name}"
         if name in ("onboarding", "move_onb"):
             return "onboarding.funil"
@@ -271,8 +282,8 @@ def current_key() -> str | None:
             return "crm.cadencias"
         if name.startswith(("mensage", "intensidade")):
             return "crm.mensagens"
-        if name.startswith("metas_"):
-            return "crm.metas"
+        if name == "metas" or name.startswith("metas_"):
+            return _metas_key()
         if name in ("leads", "lead_new"):
             return "crm.leads"
         # ficha do lead: o botão do menu de onde a pessoa costuma vir
@@ -293,6 +304,36 @@ def current_key() -> str | None:
     return secoes.section_of(endpoint, args)
 
 
+def _metas_key() -> str:
+    """Metas e resultados do SDR ou do closer: o que a tela mostra (funcao no endereço; sem ele, a função da pessoa
+    quando ela só trabalha um dos funis)."""
+    role = request.args.get("funcao")
+    if role not in ("sdr", "closer"):
+        role = "closer" if secoes.can("funil_vendas") and not secoes.can("funil_sdr") else "sdr"
+    return "crm.metas_closer" if role == "closer" else "crm.metas"
+
+
+def _visible(page: Page) -> bool:
+    return secoes.can(page.access) and (not page.group or secoes.can(GROUPS[page.group]["access"]))
+
+
+def _blocks(items: list[dict]) -> list[dict]:
+    """Telas da seção na ordem do menu; as de um grupo entram juntas numa sanfona, no lugar da primeira delas."""
+    blocks, by_group = [], {}
+    for item in items:
+        group = item["group"]
+        if not group:
+            blocks.append({"kind": "item", "item": item})
+            continue
+        if group not in by_group:
+            by_group[group] = {"kind": "group", "id": group, "label": GROUPS[group]["label"],
+                               "icon": GROUPS[group]["icon"], "items": [], "active": False}
+            blocks.append(by_group[group])
+        by_group[group]["items"].append(item)
+        by_group[group]["active"] = by_group[group]["active"] or item["active"]
+    return blocks
+
+
 def sidebar() -> dict:
     """Seções com os botões que a pessoa pode abrir, a seção e a tela abertas."""
     sections, _hidden = load()
@@ -302,16 +343,17 @@ def sidebar() -> dict:
         items = []
         for key in section["pages"]:
             page = PAGES[key]
-            if not secoes.can(page.access):
+            if not _visible(page):
                 continue
             item = {"key": key, "label": page.label, "icon": page.icon, "url": url_for(page.endpoint, **page.args),
-                    "active": key == here}
+                    "active": key == here, "group": page.group,
+                    "group_label": GROUPS[page.group]["label"] if page.group else ""}
             items.append(item)
             if item["active"]:
                 current_page = item
         if not items:
             continue
-        entry = dict(section, items=items, active=any(i["active"] for i in items),
+        entry = dict(section, items=items, blocks=_blocks(items), active=any(i["active"] for i in items),
                      status_label=STATUSES.get(section["status"], ""))
         if entry["active"]:
             current_section = entry

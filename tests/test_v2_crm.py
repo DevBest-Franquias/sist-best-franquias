@@ -88,7 +88,7 @@ def test_crm_lead_through_both_funnels(app, client):
 
     # o closer vê o lead no funil de vendas dele; o resultado só depois do horário
     board = closer.get("/v2/crm/funil-vendas").get_data(as_text=True)
-    assert "Maria Silva" in board and "Funil de vendas – Closer" in board
+    assert "Maria Silva" in board and "Pipeline Closer – Closer" in board
     closer.post(f"/v2/crm/reunioes/{first_id}/resultado", data={"resultado": "compareceu"})
     with app.app_context():
         assert db.session.get(V2Meeting, first_id).status == "agendada"
@@ -249,7 +249,8 @@ def test_crm_visibility_by_owner(app, client):
     assert sdr.get("/v2/crm/bases").status_code == 302
     # menu do SDR: funil de prospecção e reuniões; sem funil de vendas
     nav = sdr.get("/v2/crm/funil-prospeccao").get_data(as_text=True).split('class="v2-nav"')[1].split("</nav>")[0]
-    assert ">Funil de prospecção<" in nav and ">Reuniões<" in nav and ">Funil de vendas<" not in nav
+    assert ">Pipeline SDR<" in nav and ">Reuniões<" in nav and ">Pipeline Closer<" not in nav
+    assert 'data-group="sdr"' in nav and 'data-group="closer"' not in nav  # o SDR não vê o grupo Closer
 
 
 def test_crm_tables_are_v2_only(app):

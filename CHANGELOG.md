@@ -9,6 +9,17 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.23] — 21/12/2026 · SDR e Closer no menu do Comercial
+
+- **Sanfonas SDR e Closer** no menu lateral do Comercial, uma para cada operação:
+  - **SDR**: Pipeline SDR (o antigo Funil de prospecção) e Metas e resultados, só com as metas do SDR;
+  - **Closer**: Pipeline Closer (o antigo Funil de vendas) e Metas e resultados, só com as metas do closer.
+  A sanfona da tela aberta vem aberta, e as que a pessoa abre ficam abertas nas próximas telas. Quem não tem o
+  funil de um grupo no perfil não vê o grupo. As outras telas do Comercial continuam fora das sanfonas.
+- **Metas e resultados** separada por função: sai a troca SDRs/Closers da tela, e Configurar metas mostra e salva
+  só as metas da função aberta (as da outra continuam como estavam).
+- O topo da tela mostra o grupo junto da área (ex.: Comercial · Closer).
+
 ## [2.0.0-alfa.22] — 21/12/2026 · Onboarding no CRM
 
 Regras do protótipo do BestPipe (5.1). Feito na branch `onboarding`.

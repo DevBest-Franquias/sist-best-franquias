@@ -282,8 +282,14 @@ def test_goals_and_data_pages(app, client):
     page = client.get("/v2/crm/metas").get_data(as_text=True)
     assert "Metas e resultados" in page and "Indicadores por dia" in page and "Meta principal" in page
     assert "Configurar metas" in page
+    # 2.0.0-alfa.22: SDR e closer têm cada um a sua tela (grupos SDR e Closer do menu), sem a troca SDRs/Closers
+    assert "Metas e resultados · SDR" in page and ">Closers<" not in page
+    closer_page = client.get("/v2/crm/metas?funcao=closer").get_data(as_text=True)
+    assert "Metas e resultados · Closer" in closer_page and "Resultados do closer por dia" in closer_page
     cfg = client.get("/v2/crm/metas?aba=configurar").get_data(as_text=True)
-    assert "Metas do SDR" in cfg and "O que o closer vê" in cfg
+    assert "Metas do SDR" in cfg and "O que o closer vê" not in cfg
+    cfg = client.get("/v2/crm/metas?funcao=closer&aba=configurar").get_data(as_text=True)
+    assert "O que o closer vê" in cfg and "Metas do SDR" not in cfg
     client.post("/v2/crm/metas/salvar", data={"sdr_ind": ["show", "calls"], "sdr_per": ["mes", "dia"],
                                                "sdr_qty": ["30", "50"], "sdr_main": "0", "sdr_vis_calls": "1",
                                                "closer_ind": ["c_won"], "closer_per": ["mes"], "closer_qty": ["5"],
@@ -293,6 +299,18 @@ def test_goals_and_data_pages(app, client):
         saved = rs.config()
         assert saved["goals"]["sdr"][0] == {"ind": "show", "per": "mes", "qty": 30, "main": True}
         assert saved["vis"]["sdr"]["calls"] and not saved["vis"]["sdr"]["conv"]
+    # cada tela salva só a sua função: salvar as metas do SDR não mexe nas do closer
+    answer = client.post("/v2/crm/metas/salvar", data={"funcoes": "sdr", "sdr_ind": ["calls"], "sdr_per": ["dia"],
+                                                        "sdr_qty": ["40"], "sdr_main": "0"})
+    assert answer.headers["Location"].endswith("funcao=sdr&aba=configurar")
+    with app.app_context():
+        saved = rs.config()
+        assert saved["goals"]["sdr"] == [{"ind": "calls", "per": "dia", "qty": 40, "main": True}]
+        assert saved["goals"]["closer"] == [{"ind": "c_won", "per": "mes", "qty": 5, "main": True}]
+        client.post("/v2/crm/metas/salvar", data={"sdr_ind": ["show", "calls"], "sdr_per": ["mes", "dia"],
+                                                  "sdr_qty": ["30", "50"], "sdr_main": "0", "sdr_vis_calls": "1",
+                                                  "closer_ind": ["c_won"], "closer_per": ["mes"], "closer_qty": ["5"],
+                                                  "closer_main": "0"})
     mine = sdr.get("/v2/crm/metas").get_data(as_text=True)
     assert "Configurar metas" not in mine and "Ligações realizadas" in mine and "Ligações conectadas" not in mine
     assert sdr.get("/v2/crm/metas?aba=configurar").status_code == 200  # cai nos resultados

@@ -2,7 +2,7 @@
 {% from "v2/_crm.html" import person with context %}
 {% set sdr = funnel == 'sdr' %}
 {% set onb = funnel == 'onboarding' %}
-{% set board_title = 'Funil de prospecção' if sdr else ('Funil de onboarding' if onb else 'Funil de vendas') %}
+{% set board_title = 'Pipeline SDR' if sdr else ('Funil de onboarding' if onb else 'Pipeline Closer') %}
 {% block title %}{{ board_title }}{% endblock %}
 {% block content %}
 <div class="v2-head">

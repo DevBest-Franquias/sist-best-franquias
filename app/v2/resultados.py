@@ -79,9 +79,12 @@ def config() -> dict:
 
 def save_from_form(form, user_id: int) -> None:
     """Configurar metas: para cada função, as linhas (indicador, período, quantidade, principal) e o que a função
-    vê. Linhas com "remover" marcado ou sem quantidade saem."""
-    goals, vis = {}, {}
-    for role in IND:
+    vê. Linhas com "remover" marcado ou sem quantidade saem. Só mudam as funções que vieram no formulário
+    ("funcoes"; desde a 2.0.0-alfa.22 cada tela de metas configura a sua); as outras ficam como estavam."""
+    current = config()
+    goals, vis = dict(current["goals"]), dict(current["vis"])
+    sent = [r for r in form.getlist("funcoes") if r in IND] or list(IND)
+    for role in sent:
         rows = []
         inds, pers, qtys = (form.getlist(f"{role}_ind"), form.getlist(f"{role}_per"), form.getlist(f"{role}_qty"))
         removed = set(form.getlist(f"{role}_remover"))
