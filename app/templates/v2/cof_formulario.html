@@ -1,0 +1,66 @@
+{% extends "v2/layout.html" %}
+{% block title %}Formulário de qualificação{% endblock %}
+{% block content %}
+<a class="v2-back-link muted" href="{{ url_for('v2.cof_envios') }}">{{ icon('arrow-left', 14) }} COFs enviadas</a>
+<div class="v2-head">
+  <span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
+  <h1>Formulário de qualificação</h1>
+  <p class="muted">Perguntas que o candidato responde no link do formulário. Cada publicação cria uma versão nova: quem já respondeu continua com as respostas ligadas à versão que preencheu, e os links ainda não preenchidos passam a mostrar a versão nova.</p>
+</div>
+
+{% if not ligado %}
+<div class="bp-hint">{{ icon('info', 16) }}<span><b>Só consulta e prévia por enquanto.</b> Até a virada, o formulário em uso é o do envio-cof (e chega aqui com Trazer os dados). Dá para mexer e pré-visualizar, mas não publicar.</span></div>
+{% elif not pode %}
+<div class="bp-hint">{{ icon('info', 16) }}<span>Dá para mexer e pré-visualizar; só o admin master publica versões novas.</span></div>
+{% endif %}
+
+<div class="v2-fe-abas" role="tablist" aria-label="Modo">
+  <button type="button" role="tab" aria-selected="true" data-fe-aba="editar">{{ icon('pencil', 14) }}Editar</button>
+  <button type="button" role="tab" aria-selected="false" data-fe-aba="previa">{{ icon('eye', 14) }}Pré-visualizar</button>
+</div>
+
+<div id="fe" class="v2-fe"></div>
+<div id="fe-previa" class="v2-fe-previa" hidden>
+  <iframe title="Prévia do formulário do candidato"></iframe>
+</div>
+
+<section class="card v2-fe-versoes">
+  <div class="card-head"><h3>{{ icon('history', 18) }} Versões publicadas</h3></div>
+  {% if versoes %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Versão</th><th>Publicada em</th><th>Por</th><th>Respostas</th></tr></thead>
+      <tbody>
+        {% for v in versoes %}
+        <tr>
+          <td><b>{{ v.f.versao }}</b>{% if v.f.atual %} <span class="badge badge-success">Atual</span>{% endif %}</td>
+          <td>{{ t.br(v.f.criado_em) }}</td>
+          <td>{{ t.nome_pessoa(people, v.f.criado_por) if v.f.criado_por else 'Versão inicial (Microsoft Forms)' }}</td>
+          <td>{{ v.respostas }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">Nenhuma versão publicada ainda.</p>{% endif %}
+</section>
+
+<div class="v2-fe-bar">
+  <span id="fe-status" class="v2-fe-status" role="status"></span>
+  {% if pode %}
+  <span class="v2-fe-bar-actions">
+    <button type="button" class="btn btn-ghost btn-sm" id="fe-descartar" hidden>{{ icon('undo', 14) }}Descartar</button>
+    <button type="button" class="btn btn-primary btn-sm" id="fe-publicar" disabled>{{ icon('upload', 14) }}Publicar versão {{ versao + 1 }}</button>
+  </span>
+  {% endif %}
+</div>
+
+<script type="application/json" id="fe-dados">{{ {
+  'estrutura': estrutura, 'versao': versao, 'tipos': ed.ROTULO_TIPO, 'csrf': csrf_token(),
+  'previa': url_for('v2.cof_formulario_previa'), 'publicar': url_for('v2.cof_formulario_publicar'),
+  'icones': {'up': icon('arrow-up', 16)|string, 'down': icon('arrow-down', 16)|string, 'copy': icon('copy', 16)|string,
+             'trash': icon('trash', 16)|string, 'x': icon('x', 16)|string, 'plus': icon('plus', 14)|string,
+             'chev': icon('chevron-down', 16)|string}
+}|tojson }}</script>
+<script src="{{ url_for('static', filename='cof-formulario-editor.js') }}"></script>
+{% endblock %}

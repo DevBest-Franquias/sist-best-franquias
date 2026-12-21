@@ -1,0 +1,138 @@
+{% extends "v2/layout.html" %}
+{% block title %}Mensagens padrão{% endblock %}
+{% block content %}
+<a class="v2-back-link muted" href="{{ url_for('v2.cof_envios') }}">{{ icon('arrow-left', 14) }} COFs enviadas</a>
+<div class="v2-head">
+  <span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
+  <h1>Mensagens padrão</h1>
+  <p class="muted">Textos que aparecem prontos ao mandar a COF e o formulário de qualificação. As variáveis entre chaves são trocadas pelos dados de cada candidato.</p>
+</div>
+
+{% if not ligado %}
+<div class="bp-hint">{{ icon('info', 16) }}<span><b>Só consulta por enquanto.</b> Até a virada, os textos são editados no envio-cof (e chegam aqui com Trazer os dados).</span></div>
+{% elif not pode %}
+<div class="bp-hint">{{ icon('info', 16) }}<span>Só o admin master edita as mensagens e as variáveis.</span></div>
+{% endif %}
+
+<section class="card" id="variaveis">
+  <div class="card-head"><h3>{{ icon('tag', 18) }} Variáveis personalizadas</h3></div>
+  <p class="muted small">Um texto fixo para usar em qualquer mensagem. Com link, no e-mail o texto vira link clicável; no WhatsApp entra o próprio link (o WhatsApp não esconde links atrás de texto).</p>
+  {% if variaveis %}
+  <ul class="v2-msg-vars">
+    {% for v in variaveis %}
+    <li>
+      <code>{{ '{' ~ v.nome ~ '}' }}</code>
+      {% if pode %}
+      <form method="post" action="{{ url_for('v2.cof_variavel_salvar') }}" class="v2-msg-var-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="nome" value="{{ v.nome }}">
+        <label class="field"><span>Texto</span><input name="texto" value="{{ v.texto }}" maxlength="200" required></label>
+        <label class="field"><span>Link (opcional)</span><input name="url" value="{{ v.url or '' }}" maxlength="500" placeholder="https://"></label>
+        <span class="v2-msg-var-acoes">
+          <button class="btn btn-sm" name="acao" value="atualizar" type="submit">Salvar</button>
+          <button class="btn btn-sm btn-ghost v2-danger-text" name="acao" value="excluir" type="submit" aria-label="Excluir {{ v.nome }}" data-confirm="Excluir a variável {{ '{' ~ v.nome ~ '}' }}?">{{ icon('trash', 14) }}</button>
+        </span>
+      </form>
+      {% else %}
+      <span>{% if v.url %}<a href="{{ v.url }}" target="_blank" rel="noopener noreferrer">{{ v.texto }}</a> <small class="muted">{{ v.url }}</small>{% else %}{{ v.texto }}{% endif %}</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">Nenhuma variável personalizada.</p>{% endif %}
+  {% if pode %}
+  <form method="post" action="{{ url_for('v2.cof_variavel_salvar') }}" class="v2-msg-var-form v2-msg-var-new">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field"><span>Nome</span><input name="nome" maxlength="40" required placeholder="ex.: instagram_loja"></label>
+    <label class="field"><span>Texto</span><input name="texto" maxlength="200" required placeholder="@loja"></label>
+    <label class="field"><span>Link (opcional)</span><input name="url" maxlength="500" placeholder="https://"></label>
+    <span class="v2-msg-var-acoes"><button class="btn btn-primary btn-sm" name="acao" value="criar" type="submit">{{ icon('plus', 14) }}Criar variável</button></span>
+  </form>
+  {% endif %}
+</section>
+
+{% for chave in m.CHAVES %}
+{% set atual = info[chave] %}{% set titulo, descricao = m.TITULOS[chave] %}
+<section class="card v2-msg" id="{{ chave }}" data-chave="{{ chave }}" data-original="{{ m.ORIGINAIS[chave]|tojson|forceescape }}">
+  <div class="card-head"><h3>{{ icon('message-circle' if chave != 'email_cof' else 'mail', 18) }} {{ titulo }}</h3></div>
+  <p class="muted small">{{ descricao }} {% if atual.alterado_em %}Última alteração em {{ t.br(atual.alterado_em) }}{% if atual.alterado_por %} por {{ t.nome_pessoa(people, atual.alterado_por) }}{% endif %}.{% else %}Usando o texto original.{% endif %}</p>
+  <form method="post" action="{{ url_for('v2.cof_mensagem_salvar', chave=chave) }}" class="v2-msg-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="v2-msg-edit">
+      {% if chave == 'email_cof' %}
+      <label class="field"><span>Assunto</span><input name="assunto" value="{{ atual.assunto or '' }}" maxlength="200" {{ 'readonly' if not pode }}></label>
+      {% endif %}
+      <label class="field"><span>Mensagem</span><textarea name="texto" rows="{{ 16 if chave == 'email_cof' else 11 }}" {{ 'readonly' if not pode }}>{{ atual.texto }}</textarea></label>
+      {% if chave == 'email_cof' %}<p class="muted small">Deixe uma linha em branco entre os parágrafos. Endereços que começam com https:// viram link. Para um link com outro texto, use [texto](https://endereco).</p>{% endif %}
+      {% if pode %}
+      <p class="v2-msg-label">Variáveis (clique para inserir onde está o cursor)</p>
+      <div class="v2-msg-chips">
+        {% for nome, desc in m.VARIAVEIS_MENSAGEM if nome in m.VARIAVEIS_POR_CHAVE[chave] %}<button type="button" class="v2-msg-chip" data-var="{{ nome }}" title="{{ desc }}">{{ '{' ~ nome ~ '}' }}</button>{% endfor %}
+        {% for v in variaveis %}<button type="button" class="v2-msg-chip is-custom" data-var="{{ v.nome }}" title="{{ v.texto }}">{{ '{' ~ v.nome ~ '}' }}</button>{% endfor %}
+      </div>
+      {% endif %}
+      <ul class="v2-msg-legend muted small">
+        {% for nome, desc in m.VARIAVEIS_MENSAGEM if nome in m.VARIAVEIS_POR_CHAVE[chave] %}<li><code>{{ '{' ~ nome ~ '}' }}</code>: {{ desc }}</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="v2-msg-preview-wrap">
+      <p class="v2-msg-label">Prévia (candidata de exemplo: {{ m.EXEMPLO.nome }})</p>
+      {% if chave == 'email_cof' %}
+      <div class="v2-msg-preview is-email"><p class="v2-msg-subject">Assunto: <b data-assunto></b></p><div data-html></div></div>
+      {% else %}
+      <div class="v2-msg-preview is-whatsapp" data-texto></div>
+      {% endif %}
+    </div>
+    <div class="v2-msg-foot">
+      <ul class="v2-msg-problems" role="alert" hidden></ul>
+      {% if pode %}
+      <div class="form-actions">
+        <button class="btn btn-sm btn-ghost" type="button" data-restaurar>{{ icon('undo', 14) }}Restaurar texto original</button>
+        <button class="btn btn-primary btn-sm" type="submit" data-salvar>Salvar mensagem</button>
+      </div>
+      {% endif %}
+    </div>
+  </form>
+</section>
+{% endfor %}
+<input type="hidden" id="cof-csrf" value="{{ csrf_token() }}">
+<script>
+(function () {
+  var csrf = document.getElementById('cof-csrf').value, url = {{ url_for('v2.cof_mensagem_previa')|tojson }};
+  document.querySelectorAll('.v2-msg').forEach(function (card) {
+    var area = card.querySelector('textarea[name=texto]'), assunto = card.querySelector('input[name=assunto]');
+    var problemas = card.querySelector('.v2-msg-problems'), salvar = card.querySelector('[data-salvar]'), timer;
+    function atualizar() {
+      fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+        body: JSON.stringify({chave: card.dataset.chave, texto: area.value, assunto: assunto ? assunto.value : ''})})
+        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          var t = card.querySelector('[data-texto]'), h = card.querySelector('[data-html]'), a = card.querySelector('[data-assunto]');
+          if (t) t.textContent = r.texto || '';
+          if (h) h.innerHTML = r.html || '';  // montado no servidor, com tudo escapado
+          if (a) a.textContent = r.assunto || '(vazio)';
+          problemas.innerHTML = '';
+          (r.problemas || []).forEach(function (p) { var li = document.createElement('li'); li.textContent = p; problemas.appendChild(li); });
+          problemas.hidden = !(r.problemas || []).length;
+          if (salvar) salvar.disabled = !!(r.problemas || []).length;
+        }).catch(function () {});
+    }
+    function agendar() { clearTimeout(timer); timer = setTimeout(atualizar, 250); }
+    area.addEventListener('input', agendar);
+    if (assunto) assunto.addEventListener('input', agendar);
+    card.querySelectorAll('[data-var]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var marca = '{' + b.dataset['var'] + '}', ini = area.selectionStart, fim = area.selectionEnd;
+        area.value = area.value.slice(0, ini) + marca + area.value.slice(fim);
+        area.focus(); area.setSelectionRange(ini + marca.length, ini + marca.length); agendar();
+      });
+    });
+    var restaurar = card.querySelector('[data-restaurar]');
+    if (restaurar) restaurar.addEventListener('click', function () {
+      var o = JSON.parse(card.dataset.original);
+      area.value = o.texto; if (assunto) assunto.value = o.assunto || ''; agendar();
+    });
+    atualizar();
+  });
+})();
+</script>
+{% endblock %}
