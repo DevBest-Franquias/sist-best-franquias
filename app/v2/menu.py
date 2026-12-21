@@ -69,7 +69,7 @@ _PAGES = [
     Page("crm.metas_closer", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "closer"}, "crm_metas",
          "crm", "Indicadores do dia e do mês de cada closer, com as metas do closer", group="closer"),
     # Metas e KPI’s de toda a operação (SDRs e closers juntos), com o simulador de produtividade (2.0.0-alfa.33); na
-    # Gestão à Vista desde a 2.0.0-alfa.34 (antes no Comercial)
+    # Gestão à Vista desde a 2.0.0-alfa.35 (antes no Comercial)
     Page("crm.metas_operacao", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "operacao"}, "gestao", "gestao",
          "Metas e KPI’s de toda a operação e o simulador de produtividade", team=True),
     Page("crm.cadencias", "Cadências", "repeat", "v2.crm_cadencias", {}, "cadencias", "crm",
@@ -128,7 +128,7 @@ MENU = [
     {"id": "marketing", "label": "Marketing", "icon": "megaphone", "status": "",
      "pages": ["marketing.painel", "marketing.copy"]},
     # Comercial (2.0.0-alfa.28): Painel, SDR e Closer em cima; as outras telas embaixo, ainda sem ordem decidida. Leads
-    # saiu do menu na 2.0.0-alfa.34 (os leads se veem nos pipelines e em Bases de leads; a lista abre pelo pipeline)
+    # saiu do menu na 2.0.0-alfa.35 (os leads se veem nos pipelines e em Bases de leads; a lista abre pelo pipeline)
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
      "pages": ["crm.painel", "crm.atividades", "crm.sdr", "crm.metas", "crm.atividades_closer", "crm.vendas",
                "crm.metas_closer", "crm.bases", "crm.cadencias", "crm.mensagens",
@@ -172,7 +172,7 @@ def current_key() -> str | None:
             return "crm.mensagens"
         if name == "metas" or name.startswith("metas_"):
             return _metas_key()
-        # lista e ficha do lead (Leads está fora do menu desde a 2.0.0-alfa.34): o funil de onde a pessoa costuma vir
+        # lista e ficha do lead (Leads está fora do menu desde a 2.0.0-alfa.35): o funil de onde a pessoa costuma vir
         for key, access in (("crm.sdr", "funil_sdr"), ("crm.vendas", "funil_vendas"),
                             ("onboarding.funil", "onboarding")):
             if secoes.can(access):

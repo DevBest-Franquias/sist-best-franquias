@@ -1,4 +1,4 @@
-{#- De onde vem a meta (2.0.0-alfa.34): Gestão à Vista → Metas do time. Sem meta no mês, o aviso no lugar do cartão.
+{#- De onde vem a meta (2.0.0-alfa.35): Gestão à Vista → Metas do time. Sem meta no mês, o aviso no lugar do cartão.
     Usa: cards (do time) e mirror (indicador e metas), month e, na operação, label. -#}
 {% set gestao_link %}{% if crm_can('gestao') %}<a href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ano=month.year) }}">Gestão à Vista → Metas do time</a>{% else %}Gestão à Vista → Metas do time{% endif %}{% endset %}
 {% if cards %}

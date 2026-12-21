@@ -56,7 +56,7 @@
 {{ summary_table(role, summary, month) }}
 
 <section class="bp-panel">
-  <div class="bp-ph"><h3>Indicadores por dia</h3><span class="muted small">{{ 'Os KPIs que levam à meta de reuniões realizadas no mês' if role == 'sdr' else 'Resultados do closer por dia' }}</span></div>
+  <div class="bp-ph"><h3>Indicadores por dia</h3><span class="muted small">{{ 'Resultados do SDR por dia' if role == 'sdr' else 'Resultados do closer por dia' }}</span></div>
   <div class="table-wrap"><table class="table bp-mt">
     <thead><tr><th>Dia</th>{% for x in cols %}<th title="{{ x.h or x.l }}">{{ x.s }}{% if x.k in day_goal %}<small>meta {{ day_goal[x.k] }}{{ '%' if x.pct }}/dia</small>{% endif %}</th>{% endfor %}</tr></thead>
     <tbody>

@@ -342,7 +342,7 @@ def _gestao_metas() -> dict:
     panel = espelho.panel() if year == today.year else None
     from . import crm, resultados
 
-    # 2.0.0-alfa.34: Metas e KPI’s espelha estas metas; o indicador sai da lista do que o BestPipe mede e o nome do
+    # 2.0.0-alfa.35: Metas e KPI’s espelha estas metas; o indicador sai da lista do que o BestPipe mede e o nome do
     # colaborador sugere as pessoas do time (é pelo nome que a meta chega a cada um)
     return {"year": year, "teams": metas.load(year), "months": metas.MONTHS, "hints": metas.INDICATOR_HINT,
             "panel": panel, "kpis": {role: [x["l"] for x in items] for role, items in resultados.IND.items()},

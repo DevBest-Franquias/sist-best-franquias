@@ -10,7 +10,7 @@ De onde vem cada número (só dados da 2.0, nada do Pipedrive):
 - reuniões realizadas: as marcadas como Compareceu, no dia da reunião;
 - comparecimento: realizadas ÷ reuniões que estavam marcadas para o dia (sem as canceladas);
 - COFs e contratos: entradas em COF enviada e em Ganho no funil de vendas, pelo registro do lead.
-As metas vêm de Gestão à Vista → Metas do time (desde a 2.0.0-alfa.34; ver mirror): a meta do mês de cada time e de
+As metas vêm de Gestão à Vista → Metas do time (desde a 2.0.0-alfa.35; ver mirror): a meta do mês de cada time e de
 cada colaborador, no indicador escolhido lá. O documento v2_document (space "crm", "metas") guarda só o que cada função
 vê (vis); as metas antigas dele (goals) não são mais usadas.
 """

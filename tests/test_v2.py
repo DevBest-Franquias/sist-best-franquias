@@ -513,7 +513,7 @@ def test_team_goals(app):
     response = master.post("/v2/gestao/metas/salvar", data=form, follow_redirects=True)
     page = response.get_data(as_text=True)
     assert "salvas" in page and 'value="12,5"' in page and 'value="1.000"' in page and "-7,5" in page
-    assert '<option value="Reuniões agendadas" selected>' in page  # 2.0.0-alfa.34: indicador numa lista (o que o BestPipe mede)
+    assert '<option value="Reuniões agendadas" selected>' in page  # 2.0.0-alfa.35: indicador numa lista (o que o BestPipe mede)
     with app.app_context():
         team = V2Document.query.filter_by(doc_id="2027-sdr-time").one().as_dict()
         assert team["m"][0] == 20 and team["tipo"] == "time" and team["equipe"] == "sdr"
@@ -756,7 +756,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert 'data-area="crm"' in nav and nav.count("data-area=") == 1 and "data-sec=" not in nav
     assert ">Bases de leads<" in nav and ">COF<" in nav
     assert ">Fila<" not in nav
-    # 2.0.0-alfa.34: Leads sai do menu (os leads se veem nos pipelines e em Bases de leads) e Metas e KPI’s da operação
+    # 2.0.0-alfa.35: Leads sai do menu (os leads se veem nos pipelines e em Bases de leads) e Metas e KPI’s da operação
     # vai para a Gestão à Vista
     assert ">Leads<" not in nav and "funcao=operacao" not in nav
     assert "funcao=operacao" in _area_list(client.get("/v2/gestao/metas").get_data(as_text=True))[1]

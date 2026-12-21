@@ -281,7 +281,7 @@ def test_goals_and_data_pages(app, client):
     sdr = login(app, "sdr")
     page = client.get("/v2/crm/metas").get_data(as_text=True)
     assert "Metas e KPI’s" in page and "Indicadores por dia" in page
-    # 2.0.0-alfa.34: as metas vêm de Gestão à Vista; sem nada lá, nenhum cartão inventado, só o aviso
+    # 2.0.0-alfa.35: as metas vêm de Gestão à Vista; sem nada lá, nenhum cartão inventado, só o aviso
     assert "Meta principal" not in page and "Nenhuma meta de" in page and "Gestão à Vista → Metas do time" in page
     assert "O que cada um vê" in page and "Configurar metas" not in page
     # 2.0.0-alfa.22: SDR e closer têm cada um a sua tela (grupos SDR e Closer do menu), sem a troca SDRs/Closers
@@ -421,7 +421,7 @@ def test_activities_inside_sdr_closer_and_onboarding(app, client):
 
 def test_goals_of_the_whole_operation_with_productivity_simulator(app, client):
     """2.0.0-alfa.33: Metas e KPI’s de toda a operação, com o simulador de produtividade (antes simulador de funil,
-    solto no menu) numa aba dela. Na Gestão à Vista desde a 2.0.0-alfa.34 (antes no menu do Comercial)."""
+    solto no menu) numa aba dela. Na Gestão à Vista desde a 2.0.0-alfa.35 (antes no menu do Comercial)."""
     add_user(app, "sdr", pd_role="sdr")
     add_user(app, "closer", pd_role="closer")
     page = client.get("/v2/crm/metas?funcao=operacao").get_data(as_text=True)
@@ -445,7 +445,7 @@ def test_goals_of_the_whole_operation_with_productivity_simulator(app, client):
 
 
 def test_goals_mirror_gestao_a_vista(app, client):
-    """2.0.0-alfa.34: Metas e KPI’s espelha Gestão à Vista → Metas do time: o indicador do time, a meta do mês do time
+    """2.0.0-alfa.35: Metas e KPI’s espelha Gestão à Vista → Metas do time: o indicador do time, a meta do mês do time
     e a de cada colaborador (pelo nome do usuário). Indicador que o BestPipe não mede mostra só a meta."""
     from app.v2 import metas
     from app.v2 import resultados as rs

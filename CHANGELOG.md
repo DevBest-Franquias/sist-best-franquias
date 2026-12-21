@@ -9,6 +9,22 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.35] — 21/12/2026 · Metas e KPI’s espelham a Gestão à Vista, menu do Comercial mais enxuto
+
+- **Metas e KPI’s (SDR, closer e operação) espelham Gestão à Vista → Metas do time**: saem as metas fixas que
+  apareciam quando ninguém tinha configurado nada (ligações por dia, reuniões no mês…). Cada função mostra a meta do
+  mês configurada lá: a do time, ou a da pessoa quando ela é escolhida (o colaborador é ligado ao usuário pelo nome).
+  Sem meta configurada, a tela avisa e leva até lá. Metas por dia e as cores dos dias saíram junto.
+- **Indicador da meta numa lista** em Gestão à Vista → Metas do time, com os indicadores que o BestPipe mede, para o
+  realizado ser calculado; o nome do colaborador sugere as pessoas do time. Indicador antigo escrito à mão continua,
+  marcado como sem medição.
+- A aba **Configurar metas** virou **O que cada um vê**: só a escolha dos indicadores que cada função vê.
+- **Metas e KPI’s de toda a operação** (com o simulador de produtividade) saiu do Comercial e foi para a **Gestão à
+  Vista**.
+- **Leads** saiu do menu do Comercial: os leads se veem nos pipelines e em Bases de leads (a lista continua abrindo
+  pelo Novo lead e pelo "ver todos" do Pipeline SDR).
+- Sem a **seta de voltar** no topo: o menu lateral leva direto a cada tela.
+
 ## [2.0.0-alfa.34] — 21/12/2026 · Envio de COF nativo no BestPipe, sem o sistema antigo
 
 O envio-cof deixa de ser necessário depois da virada: o domínio dele passa para o projeto do BestPipe na Vercel e

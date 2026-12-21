@@ -414,7 +414,7 @@ def crm_metas():
     function = crm.secoes.function_of(current_user)
     role = (request.args.get("funcao") if request.args.get("funcao") in rs.IND else "sdr") if team else \
         ("closer" if function == "closer" else "sdr")
-    if team and request.args.get("funcao") == "operacao" and crm.secoes.can("gestao"):  # Gestão à Vista (alfa.34)
+    if team and request.args.get("funcao") == "operacao" and crm.secoes.can("gestao"):  # Gestão à Vista (alfa.35)
         return _metas_operacao(rs, cfg, months, month, today)
     tab = "config" if team and request.args.get("aba") == "configurar" else "resultados"
     if tab == "config":
@@ -429,7 +429,7 @@ def crm_metas():
     shown_days = [d for d in rs.month_days(month) if d <= today]
     table = [(d, rows[d]) for d in shown_days
              if rs.is_business(d) or any((rows[d][x["k"]].d if x.get("pct") else rows[d][x["k"]]) for x in rs.IND[role])]
-    # meta do mês espelhada de Gestão à Vista → Metas do time (2.0.0-alfa.34): a do time ou a da pessoa escolhida
+    # meta do mês espelhada de Gestão à Vista → Metas do time (2.0.0-alfa.35): a do time ou a da pessoa escolhida
     m = rs.mirror(role, month, people_list)
     card = rs.mirror_card(m, m["people"].get(who) if who else m["team"], rows, len(group), month, today)
     totals = {x["k"]: rs.total([r for _d, r in table], x["k"]) for x in cols}
@@ -459,7 +459,7 @@ def _summary(rs, role, people_list, m, month, shown_days) -> list[dict]:
 
 def _metas_operacao(rs, cfg, months, month, today):
     """Metas e KPI’s de toda a operação (2.0.0-alfa.33): a meta do mês de cada time, espelhada de Gestão à Vista
-    (2.0.0-alfa.34), e o resumo por pessoa de cada função; o detalhe por dia fica na tela de cada função."""
+    (2.0.0-alfa.35), e o resumo por pessoa de cada função; o detalhe por dia fica na tela de cada função."""
     shown_days = [d for d in rs.month_days(month) if d <= today]
     parts = []
     for role, label, people_list in (("sdr", "SDR", crm.sdr_choices()), ("closer", "Closer", crm.closer_choices())):
