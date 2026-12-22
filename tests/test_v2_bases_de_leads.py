@@ -301,3 +301,22 @@ def test_lead_bases_is_the_legacy_screen_with_manual_leads(app, client):
     # as bases do CRM continuam abrindo pelo endereço (Importar leads, ver todos do pipeline) e acendem Bases de leads
     crm_bases = client.get("/v2/crm/bases").get_data(as_text=True)
     assert 'is-active" href="/v2/comercial/bases/"' in crm_bases and 'role="tablist"' not in crm_bases
+
+
+def test_novo_lead_pelo_pipeline(app, client):
+    """2.0.0-alfa.54: Novo lead no Pipeline SDR abre o cadastro ali mesmo (sem a lista de leads), volta para o
+    pipeline e o lead entra na base Inseridos individualmente no sistema."""
+    page = client.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    assert 'data-dialog-open="novo-lead"' in page and 'id="novo-lead"' in page
+    assert 'name="voltar" value="/v2/crm/funil-prospeccao"' in page and 'href="/v2/crm/leads"' not in page
+    resp = client.post("/v2/crm/leads/novo", data={"nome": "Lead Do Pipeline", "telefone": "21987654311",
+                                                   "categoria": "inbound", "voltar": "/v2/crm/funil-prospeccao"})
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/v2/crm/funil-prospeccao")
+    assert "Inseridos individualmente no sistema" in client.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    with app.app_context():
+        lead = V2Lead.query.filter_by(name="Lead Do Pipeline").one()
+        assert lead.lead_base_id is None and lead.base_id is None and lead.sdr_stage == "novo"
+    # endereço de volta de fora do sistema é ignorado (vai para a ficha do lead)
+    resp = client.post("/v2/crm/leads/novo", data={"nome": "Outro Lead", "telefone": "21987654312",
+                                                   "categoria": "inbound", "voltar": "https://exemplo.com/"})
+    assert "/v2/crm/leads/" in resp.headers["Location"]

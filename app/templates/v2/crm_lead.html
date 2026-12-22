@@ -29,7 +29,7 @@
 <div class="bp-lead">
   <header class="bp-dh">
     <div class="bp-dtop">
-      <a class="icon-btn" href="{{ request.referrer if request.referrer and '/v2/crm/' in request.referrer and '/crm/leads/' ~ lead.id not in request.referrer else url_for('v2.crm_leads') }}" aria-label="Fechar">{{ icon('x', 18) }}</a>
+      <a class="icon-btn" href="{{ request.referrer if request.referrer and '/v2/crm/' in request.referrer and '/crm/leads/' ~ lead.id not in request.referrer else url_for('v2.crm_vendas' if lead.sales_stage else 'v2.crm_sdr') }}" aria-label="Fechar">{{ icon('x', 18) }}</a>
       <div class="grow">
         <h1>{{ lead.name }}</h1>
         <p class="muted small">Lead #{{ lead.id }} · {{ categories[lead.category] }}{% if lead.origin %} · {{ lead.origin }}{% endif %} · desde {{ lead.created_at.strftime('%d/%m/%Y') }}</p>

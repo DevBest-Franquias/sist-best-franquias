@@ -1,5 +1,5 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_crm.html" import person with context %}
+{% from "v2/_crm.html" import person, new_lead_dialog with context %}
 {% set sdr = funnel == 'sdr' %}
 {% set onb = funnel == 'onboarding' %}
 {% set board_title = 'Pipeline SDR' if sdr else ('Funil de onboarding' if onb else 'Pipeline Closer') %}
@@ -14,7 +14,8 @@
   <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
   {% if team %}<select name="pessoa" aria-label="{{ 'SDR' if sdr else ('Implantador' if onb else 'Closer') }}"><option value="">{{ 'Todos os SDRs' if sdr else ('Todos os implantadores' if onb else 'Todos os closers') }}</option>{% for u in choices %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>{% endif %}
   <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
-  {% if sdr and crm_can('crm') %}<a class="btn btn-sm btn-primary" href="{{ url_for('v2.crm_leads') }}">{{ icon('user-plus', 14) }}Novo lead</a>{% endif %}
+  {#- 2.0.0-alfa.54: Novo lead abre o cadastro aqui mesmo (sem passar pela lista de leads) -#}
+  {% if sdr %}<button type="button" class="btn btn-sm btn-primary" data-dialog-open="novo-lead">{{ icon('user-plus', 14) }}Novo lead</button>{% endif %}
 </form>
 
 <div data-live-area>
@@ -57,4 +58,5 @@
   {% endfor %}
 </div>
 </div>
+{% if sdr %}{{ new_lead_dialog(categories, team, choices, voltar=request.full_path.rstrip('?')) }}{% endif %}
 {% endblock %}

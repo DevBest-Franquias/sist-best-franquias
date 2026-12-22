@@ -64,11 +64,12 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro new_lead_dialog(categories, team, sdrs) -%}
+{% macro new_lead_dialog(categories, team, sdrs, voltar='') -%}
 <dialog class="dialog dialog-md" id="novo-lead" aria-labelledby="novo-lead-titulo">
   <form method="post" action="{{ url_for('v2.crm_lead_new') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <header class="dialog-head"><div><h2 id="novo-lead-titulo">Novo lead</h2><p class="muted">Cadastro à mão: entra em Lead novo no funil de prospecção.</p></div>
+    {% if voltar %}<input type="hidden" name="voltar" value="{{ voltar }}">{% endif %}
+    <header class="dialog-head"><div><h2 id="novo-lead-titulo">Novo lead</h2><p class="muted">Cadastro à mão: entra em Lead novo no funil de prospecção e na base Inseridos individualmente no sistema.</p></div>
       <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <div class="v2-form-grid">
       <label class="field">Nome do potencial franqueado <span class="req">*</span><input name="nome" required maxlength="255" autocomplete="off"></label>

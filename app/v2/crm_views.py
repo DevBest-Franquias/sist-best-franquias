@@ -105,7 +105,12 @@ def crm_lead_new():
         lead = crm.create(request.form, current_user.id)
     except crm.Refused as refused:
         flash(str(refused), "error")
-        return redirect(request.referrer or url_for("v2.crm_leads"))
+        return redirect(request.referrer or url_for("v2.crm_sdr"))
+    # cadastro pelo pipeline (2.0.0-alfa.54): volta para ele; o lead fica na base Inseridos individualmente no sistema
+    voltar = request.form.get("voltar", "")
+    if voltar.startswith("/v2/") and "//" not in voltar:
+        flash(f"Lead {lead.name} criado em Lead novo, na base Inseridos individualmente no sistema.", "success")
+        return redirect(voltar)
     flash(f"Lead {lead.name} criado em Lead novo.", "success")
     return _back(lead)
 
