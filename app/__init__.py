@@ -149,8 +149,10 @@ def create_app(config: dict | None = None) -> Flask:
     from .v2.cof_publico import bp as cof_publico_bp
 
     from .v2.com_publico import bp as com_publico_bp
+    from .v2.confirmacao import bp as reuniao_publica_bp
 
     app.register_blueprint(com_publico_bp)  # anexo da nota por link (sem login; só depois de a gravação abrir)
+    app.register_blueprint(reuniao_publica_bp)  # confirmação de presença na reunião, por link (sem login)
     app.register_blueprint(cof_publico_bp)  # páginas do candidato da COF (sem login; desligadas até a virada)
     app.register_blueprint(v2_bp)  # nova versão (revamp); o perfil de acesso decide o que cada pessoa vê
     from .v2 import shell as v2_shell
@@ -158,6 +160,7 @@ def create_app(config: dict | None = None) -> Flask:
     # As mesmas telas do sistema atual também em /v2/... (moldura da nova versão), sem mudar nada nelas
     v2_shell.register(app, [main_bp, fila_bp, calls_bp, goals_bp, pipeline_bp, users_bp, integration_admin_bp,
                             alerts_bp])
+    csrf.exempt(reuniao_publica_bp)  # sem sessão: a chave do link é a autorização (confirmacao.py)
     csrf.exempt(com_publico_bp)  # API do franqueado: exige cabeçalho próprio (com_publico.py)
     csrf.exempt(integrations_bp)  # webhook e agendador: chamados por fora, sem formulário
 
@@ -214,7 +217,7 @@ def create_app(config: dict | None = None) -> Flask:
         (v2/secoes.py), que para o SDR é o mesmo: metas e ligações."""
         from .permissions import SDR_BLUEPRINTS, sdr_owner_id
 
-        if g.get("v2_shell") or request.blueprint in ("cof_publico", "com_publico"):  # páginas sem login: regras próprias
+        if g.get("v2_shell") or request.blueprint in ("cof_publico", "com_publico", "reuniao_publica"):  # páginas sem login: regras próprias
             return None
         if request.endpoint and request.blueprint not in SDR_BLUEPRINTS and request.endpoint != "static" \
                 and sdr_owner_id() is not None:
@@ -404,6 +407,8 @@ NEW_COLUMNS = [
     ("v2_onb_step", "checklist", "TEXT"),
     ("v2_lead_event", "activity_id", "INTEGER"),  # atividade em que a qualificação ou o agendamento foi feito
     ("v2_meeting", "place", "VARCHAR(500)"),  # local da reunião presencial
+    ("v2_meeting", "confirm_token", "VARCHAR(40)"),  # link de confirmação de presença (2.0.0-alfa.93)
+    ("v2_meeting", "confirmed_at", "TIMESTAMP"),
     ("v2_lead", "entrada", "VARCHAR(20)"),  # card criado direto em COF enviada (2.0.0-alfa.77)
 ]
 
@@ -416,6 +421,7 @@ EXTRA_INDEXES = [
     ("ix_v2_lead_onb_stage", "v2_lead", "onb_stage"),
     ("ix_v2_lead_consultor_id", "v2_lead", "consultor_id"),
     ("ix_v2_lead_event_activity_id", "v2_lead_event", "activity_id"),
+    ("ix_v2_meeting_confirm_token", "v2_meeting", "confirm_token"),
     ("ix_activity_contact_date", "activity", "contact_date"),
     ("ix_deal_stage_change_to_stage", "deal_stage_change", "to_stage_id"),
     ("ix_pipedrive_activity_occurred", "pipedrive_activity", "occurred_at"),

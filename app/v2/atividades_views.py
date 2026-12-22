@@ -276,7 +276,7 @@ def crm_whatsapp(lead_id):
     chosen = activity.template_id if activity and activity.template_id else (templates[0].id if templates else None)
     values = at.variables(lead)
     return render_template("v2/whatsapp.html", lead=lead, activity=activity, templates=templates, chosen=chosen,
-                           filled={t.id: at.fill(t.text, values) for t in templates}, back=back,
+                           filled={t.id: at.fill(at.message_text(t, activity), values) for t in templates}, back=back,
                            wa_base=at.wa_link(lead.phone, ""),
                            loses=bool(activity) and at.loses_without_reply(activity, lead), **_common())
 

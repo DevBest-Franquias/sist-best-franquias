@@ -1,0 +1,98 @@
+"""2.0.0-alfa.93: confirmação de presença pelo link da reunião."""
+
+import html
+import re
+
+from app.goals import now_br
+from app.models import db
+from app.v2 import atividades
+from app.v2.migrations import _link_confirmacao
+from app.v2.models import V2Activity, V2LeadEvent, V2Meeting, V2Template
+
+from .test_v2_ajustes_alfa85 import _setup
+from .test_v2_ajustes_alfa91 import _form
+
+
+def _message(client, app, lead):
+    with app.app_context():
+        act = V2Activity.query.filter_by(lead_id=lead.id, kind="confirm", done=False, cancelled=False).one().id
+    page = html.unescape(client.get(f"/v2/crm/leads/{lead.id}/whatsapp?atividade={act}").get_data(as_text=True))
+    return page.split("data-wa-textarea")[1].split("</textarea>")[0]
+
+
+def _path(text):
+    return "/" + re.search(r"https?://[^/]+/(reuniao/[\w-]{22})", text).group(1)
+
+
+def _chip(client, lead):
+    page = client.get(f"/v2/crm/leads/{lead.id}?funil=vendas").get_data(as_text=True)
+    found = re.search(r'bp-confirm is-(\w+)', page)
+    return found and found.group(1)
+
+
+def test_cliente_confirma_pelo_link(app):
+    admin, lead, meeting_id = _setup(app)
+    text = _message(admin, app, lead)
+    assert "Clique no link ao lado para confirmar e manter a agenda com Carla" in text
+    path = _path(text)
+    assert _path(_message(admin, app, lead)) == path  # o mesmo link a cada abertura
+    assert _chip(admin, lead) == "aguardando"
+    guest = app.test_client()
+    page = guest.get(path)
+    assert page.headers["X-Robots-Tag"] == "noindex, nofollow" and "Confirmando sua reunião" in page.get_data(as_text=True)
+    with app.app_context():
+        assert db.session.get(V2Meeting, meeting_id).confirmed_at is None  # abrir sem navegador (prévia) não confirma
+    assert admin.post(f"{path}/confirmar").get_json()["ok"] is False  # nem o time abrindo para conferir
+    assert "Você está no BestPipe" in admin.get(path).get_data(as_text=True)
+    assert guest.post(f"{path}/confirmar").get_json() == {"ok": True}
+    assert guest.post(f"{path}/confirmar").get_json() == {"ok": True}  # recarregar não duplica
+    page = guest.get(path).get_data(as_text=True)
+    assert "Reunião confirmada!" in page and "Carla" in page and "https://meet.example.com/x" in page
+    assert "Sergio" not in page and lead.phone not in page
+    with app.app_context():
+        assert db.session.get(V2Meeting, meeting_id).confirmed_at is not None
+        act = V2Activity.query.filter_by(meeting_id=meeting_id, kind="confirm").one()
+        assert act.done and act.result_label == "Presença confirmada pelo link"
+        assert V2LeadEvent.query.filter(V2LeadEvent.lead_id == lead.id,
+                                        V2LeadEvent.text.like("Presença confirmada pelo potencial%")).count() == 1
+    assert _chip(admin, lead) == "confirmada"
+    assert "bp-confirm is-confirmada" in admin.get("/v2/crm/atividades?funcao=closer").get_data(as_text=True)
+
+
+def test_confirmacao_e_de_cada_reuniao(app):
+    admin, lead, meeting_id = _setup(app)
+    path = _path(_message(admin, app, lead))
+    guest = app.test_client()
+    guest.post(f"{path}/confirmar")
+    admin.post(f"/v2/crm/reunioes/{meeting_id}/remarcar", data=_form(app))
+    assert _chip(admin, lead) == "aguardando"
+    assert "Esta reunião foi remarcada" in guest.get(path).get_data(as_text=True)
+    assert guest.post(f"{path}/confirmar").get_json() == {"ok": False}
+    assert _path(_message(admin, app, lead)) != path
+    assert guest.get("/reuniao/" + "x" * 22).status_code == 404
+    assert guest.post("/reuniao/" + "x" * 22 + "/confirmar").status_code == 404
+
+
+def test_confirmar_a_mao_tambem_muda_o_status(app):
+    admin, lead, _meeting_id = _setup(app)
+    with app.app_context():
+        act = V2Activity.query.filter_by(lead_id=lead.id, kind="confirm").one().id
+    admin.post(f"/v2/crm/atividades/{act}/concluir", data={"resultado": "confirmou"})
+    assert _chip(admin, lead) == "confirmada"
+
+
+def test_link_vai_mesmo_com_o_modelo_sem_a_variavel(app):
+    admin, lead, _meeting_id = _setup(app)
+    with app.app_context():
+        template = V2Template.query.filter_by(key="t3").one()
+        assert template.text.count(atividades.CONFIRM_VAR) == 1
+        template.text = "Texto da equipe."
+        template.updated_at = now_br()
+        db.session.commit()
+    assert _path(_message(admin, app, lead))
+    with app.app_context():
+        for _ in range(2):
+            _link_confirmacao(db.session.connection())
+        db.session.commit()
+        db.session.expire_all()
+        assert V2Template.query.filter_by(key="t3").one().text == "Texto da equipe." + atividades.CONFIRM_TEXT

@@ -2077,3 +2077,7 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 .bp-meet .bp-meet-acts .btn { align-self: stretch; justify-content: center; }
 .bp-meet-acts .bp-lose { border-color: var(--danger); }
 .bp-meet-acts .bp-lose:hover { background: var(--danger-soft); color: var(--danger); }
+
+/* 2.0.0-alfa.93: presença na reunião (Aguardando confirmação / Confirmada) */
+.bp-confirm { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 12px; border-radius: 999px; background: var(--warning-soft); color: var(--warning-text, var(--warning)); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.bp-confirm.is-confirmada { background: var(--success-soft); color: var(--success-text, var(--success)); }

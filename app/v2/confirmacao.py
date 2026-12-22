@@ -1,0 +1,148 @@
+"""Confirmação de presença por link (2.0.0-alfa.93): /reuniao/{token}, página aberta pelo potencial franqueado.
+
+- O link é de uma reunião (`v2_meeting.confirm_token`): remarcada, a nova tem outro link e começa sem confirmação.
+- Abrir a página confirma, mas quem grava é o navegador (POST pelo script da página): o WhatsApp e os filtros de e-mail
+  abrem o link sozinhos para montar a prévia, e isso não pode valer como confirmação. Sem script, há um botão.
+- Pessoa do time logada vê a página como o cliente vê, sem confirmar nada.
+- A página não usa sessão: a chave do link é a autorização (por isso fica fora do CSRF)."""
+
+from __future__ import annotations
+
+import re
+import secrets
+
+from flask import Blueprint, abort, jsonify, make_response, render_template, url_for
+from flask_login import current_user
+
+from ..goals import now_br
+from ..models import User, db
+from . import atividades, crm, fotos
+from .cof_publico import MESES, permitir, primeiro_nome
+from .models import V2Activity, V2Lead, V2Meeting
+
+bp = Blueprint("reuniao_publica", __name__)
+
+TOKEN = re.compile(r"^[A-Za-z0-9_-]{22}$")
+
+
+# ------------------------------------------------------------------ regras
+
+def link(meeting: V2Meeting) -> str:
+    """Endereço de confirmação da reunião (a chave nasce no primeiro uso)."""
+    if not meeting.confirm_token:
+        meeting.confirm_token = secrets.token_urlsafe(16)
+        db.session.commit()
+    return url_for("reuniao_publica.pagina", token=meeting.confirm_token, _external=True)
+
+
+def status(meeting: V2Meeting | None) -> str | None:
+    """Situação para o time: confirmada, aguardando ou None (reunião encerrada, ou já começou sem confirmação)."""
+    if meeting is None or meeting.status != "agendada":
+        return None
+    if meeting.confirmed_at:
+        return "confirmada"
+    return "aguardando" if meeting.starts_at > now_br() else None
+
+
+def of_activity(activity: V2Activity) -> V2Meeting | None:
+    """Reunião de uma atividade de reunião (para o status na ficha e em Atividades)."""
+    if activity.kind != "meeting" or not activity.meeting_id:
+        return None
+    return db.session.get(V2Meeting, activity.meeting_id)
+
+
+def confirm_by_link(meeting: V2Meeting) -> bool:
+    """O potencial franqueado abriu o link: a presença fica confirmada e a atividade Confirmar presença, concluída."""
+    if meeting.status != "agendada":
+        return False
+    if meeting.confirmed_at:
+        return True
+    now = now_br()
+    if meeting.starts_at <= now:
+        return False
+    lead = db.session.get(V2Lead, meeting.lead_id)
+    closer = db.session.get(User, meeting.closer_id)
+    meeting.confirmed_at = now
+    for activity in V2Activity.query.filter_by(meeting_id=meeting.id, kind="confirm", done=False, cancelled=False):
+        activity.done, activity.done_at = True, now
+        activity.result, activity.result_label = "confirmou", "Presença confirmada pelo link"
+    crm._log(lead, "reuniao", at=now, text=f"Presença confirmada pelo potencial franqueado, pelo link: reunião de "
+                                           f"{meeting.starts_at:%d/%m às %H:%M}"
+                                           f"{' com ' + closer.display_name if closer else ''}")
+    lead.updated_at = now
+    db.session.commit()
+    return True
+
+
+# ------------------------------------------------------------------ páginas
+
+@bp.after_request
+def _private(response):
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _meeting(token: str) -> V2Meeting | None:
+    return V2Meeting.query.filter_by(confirm_token=token).first() if TOKEN.match(token or "") else None
+
+
+def _notice(title: str, text: str, code: int = 200):
+    return render_template("v2/reuniao_publica.html", state="aviso", title=title, text=text), code
+
+
+@bp.route("/reuniao/<token>")
+def pagina(token):
+    if not permitir("reuniao-pagina"):
+        return _notice("Muitas tentativas", "Aguarde um minuto e recarregue a página.", 429)
+    meeting = _meeting(token)
+    if meeting is None:
+        return _notice("Link não encontrado", "Confira se o endereço foi copiado inteiro ou peça um novo link pelo "
+                                              "WhatsApp.", 404)
+    if meeting.status == "compareceu":
+        return _notice("Esta reunião já aconteceu", "Obrigado pela conversa! Qualquer dúvida, fale com a gente pelo "
+                                                    "WhatsApp.")
+    if meeting.status != "agendada":
+        lead = db.session.get(V2Lead, meeting.lead_id)
+        if crm.open_meeting(lead) is not None:
+            return _notice("Esta reunião foi remarcada", "Use o link mais recente que enviamos pelo WhatsApp.")
+        return _notice("Esta reunião não está mais marcada", "Fale com a gente pelo WhatsApp para escolher um novo "
+                                                             "horário.")
+    team = current_user.is_authenticated
+    if not team and not meeting.confirmed_at and meeting.starts_at <= now_br():
+        return _notice("O horário desta reunião já passou", "Fale com a gente pelo WhatsApp para escolher um novo "
+                                                            "horário.")
+    lead = db.session.get(V2Lead, meeting.lead_id)
+    closer = db.session.get(User, meeting.closer_id)
+    at = meeting.starts_at
+    return render_template(
+        "v2/reuniao_publica.html", state="confirmada" if team or meeting.confirmed_at else "abrindo", team=team,
+        token=token, meeting=meeting, mode=crm.MODES[meeting.mode], closer=closer,
+        first=primeiro_nome(lead.name), has_photo=closer is not None and fotos.load(closer.id) is not None,
+        day=f"{atividades.WEEKDAYS_LONG[at.weekday()]}, {at.day} de {MESES[at.month - 1]} de {at.year}")
+
+
+@bp.route("/reuniao/<token>/confirmar", methods=["POST"])
+def confirmar(token):
+    if not permitir("reuniao-confirmar", 20):
+        return jsonify(ok=False), 429
+    meeting = _meeting(token)
+    if meeting is None:
+        return jsonify(ok=False), 404
+    if current_user.is_authenticated:  # o time abrindo para conferir não confirma pelo cliente
+        return jsonify(ok=False, team=True)
+    return jsonify(ok=confirm_by_link(meeting))
+
+
+@bp.route("/reuniao/<token>/foto")
+def foto(token):
+    """Foto do closer, só de quem está na reunião deste link."""
+    meeting = _meeting(token)
+    photo = fotos.load(meeting.closer_id) if meeting is not None else None
+    if photo is None:
+        abort(404)
+    response = make_response(photo.content)
+    response.headers["Content-Type"] = photo.mime
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response

@@ -194,6 +194,9 @@ class V2Meeting(db.Model):
     created_by = db.Column(db.Integer)
     result_at = db.Column(db.DateTime)
     result_by = db.Column(db.Integer)
+    # 2.0.0-alfa.93: link de confirmação de presença (confirmacao.py) e quando a presença foi confirmada
+    confirm_token = db.Column(db.String(40), index=True)
+    confirmed_at = db.Column(db.DateTime)
 
 
 # ------------------------------------------------------------------ Bases de leads (2.0.0-alfa.14)

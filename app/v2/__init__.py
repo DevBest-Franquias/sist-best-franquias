@@ -141,6 +141,13 @@ def photo_context():
     return {"photo_url": fotos.url, "avatar": fotos.avatar, "person_option": fotos.person_option}
 
 
+@bp.app_context_processor
+def meeting_context():
+    from . import confirmacao
+
+    return {"meeting_of": confirmacao.of_activity, "confirm_status": confirmacao.status}
+
+
 @bp.route("/")
 def home():
     """Entrada da nova versão (o login cai aqui): a primeira seção que a pessoa pode abrir, começando pelo

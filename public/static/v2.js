@@ -557,6 +557,8 @@
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
   function vary(t) {
+    var links = [];  // endereço não varia: uma palavra trocada dentro dele quebraria o link (2.0.0-alfa.93)
+    t = t.replace(/https?:\/\/\S+/g, function (u) { links.push(u); return "\u0001" + (links.length - 1) + "\u0001"; });
     var o = t.replace(/\{([^{}]*\|[^{}]*)\}/g, function (m, g) { return pick(g.split("|")); }), n = 0;
     SYN.forEach(function (g) {
       for (var i = 0; i < g.length; i++) {
@@ -574,6 +576,7 @@
     if (Math.random() < 0.4 && /^(Oi|Olá|Bom dia|Boa tarde|Boa noite), /.test(o)) { o = o.replace(/^(Oi|Olá|Bom dia|Boa tarde|Boa noite), /, "$1 "); n++; }
     if (Math.random() < 0.35 && /!(?=\s)/.test(o)) { o = o.replace(/!(?=\s)/, "."); n++; }
     if (Math.random() < 0.3 && /\?$/.test(o)) { o = o.replace(/\?$/, "? Fico no aguardo."); n++; }
+    o = o.replace(/\u0001(\d+)\u0001/g, function (m, i) { return links[+i]; });
     return { text: o, changes: n };
   }
 

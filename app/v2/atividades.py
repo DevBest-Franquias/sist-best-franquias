@@ -254,6 +254,8 @@ CADENCES_SEED = [
       {"day": 2, "type": "ligacao", "title": "Segunda ligação de reativação"},
       {"day": 5, "type": "ligacao", "title": "Última ligação de reativação"}]),
 ]
+CONFIRM_VAR = "{{link_confirmacao}}"
+CONFIRM_TEXT = "\n\nClique no link ao lado para confirmar e manter a agenda com {{closer}}: " + CONFIRM_VAR
 TEMPLATES_SEED = [
     ("t1", "Apresentação (primeiro contato)",
      "{{saudacao}}, {{primeiro_nome}}! Aqui é {{sdr}}, da Best Franquias. {Vi que você|Recebi seu contato e vi que "
@@ -264,7 +266,7 @@ TEMPLATES_SEED = [
      "momento para conversarmos?"),
     ("t3", "Confirmação de reunião",
      "{{saudacao}}, {{primeiro_nome}}! Confirmando nossa reunião {{data_reuniao}} às {{hora_reuniao}} com "
-     "{{closer}}, especialista em expansão da Best. Posso contar com você?"),
+     "{{closer}}, especialista em expansão da Best. Posso contar com você?" + CONFIRM_TEXT),
     ("t4", "Encerramento da cadência",
      "{{primeiro_nome}}, como não consegui falar com você, vou encerrar seu atendimento por aqui. Se quiser retomar "
      "a conversa sobre a franquia, é só responder esta mensagem."),
@@ -278,7 +280,7 @@ TEMPLATES_SEED = [
 ]
 VARS = [("primeiro_nome", "Primeiro nome"), ("nome_completo", "Nome completo"), ("saudacao", "Bom dia/Boa tarde"),
         ("sdr", "Nome do SDR"), ("closer", "Nome do closer"), ("data_reuniao", "Data da reunião"),
-        ("hora_reuniao", "Hora da reunião")]
+        ("hora_reuniao", "Hora da reunião"), ("link_confirmacao", "Link para confirmar a reunião")]
 
 
 def seed(conn=None) -> None:
@@ -826,6 +828,10 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     activity.done, activity.done_at, activity.done_by, activity.cancelled = True, now, user_id, False
     activity.result, activity.note = result.id, note or None
     activity.result_label = result.label
+    if result.id == "confirmou":  # confirmou por telefone ou mensagem: vale como o link (2.0.0-alfa.93)
+        meeting = db.session.get(V2Meeting, activity.meeting_id) if activity.meeting_id else crm.open_meeting(lead)
+        if meeting is not None and meeting.status == "agendada" and not meeting.confirmed_at:
+            meeting.confirmed_at = now
     # 3) intensidade de mensagens (T2 não conectada)
     if result.id == "nao_con" and activity.kind == "t2" and stage_before == "tentativa":
         data = config()
@@ -995,7 +1001,7 @@ def lock_tip(lead: V2Lead) -> str:
 
 
 def variables(lead: V2Lead, now: datetime | None = None) -> dict:
-    from . import crm
+    from . import confirmacao, crm
 
     now = now or now_br()
     names = crm.people()
@@ -1007,14 +1013,22 @@ def variables(lead: V2Lead, now: datetime | None = None) -> dict:
         data = "hoje" if day == now.date() else "amanhã" if day == now.date() + timedelta(days=1) else \
             f"{WEEKDAYS_LONG[day.weekday()].lower()}, {day:%d/%m}"
         hora = meeting.starts_at.strftime("%Hh%M").replace("h00", "h")
+        link = confirmacao.link(meeting)
     else:
-        data, hora = "[data da reunião]", "[hora]"
+        data, hora, link = "[data da reunião]", "[hora]", "[link de confirmação]"
     return {"primeiro_nome": (lead.name or "").split()[0] if lead.name else "",
             "nome_completo": lead.name or "",
             "saudacao": "Bom dia" if now.hour < 12 else "Boa tarde" if now.hour < 18 else "Boa noite",
             "sdr": sdr.display_name.split()[0] if sdr else "",
             "closer": closer.display_name if closer else "nosso especialista",
-            "data_reuniao": data, "hora_reuniao": hora}
+            "data_reuniao": data, "hora_reuniao": hora, "link_confirmacao": link}
+
+
+def message_text(template: V2Template, activity: V2Activity | None) -> str:
+    """Texto do modelo; em Confirmar presença, o link de confirmação vai sempre, mesmo que o modelo não o tenha."""
+    if activity is not None and activity.kind == "confirm" and CONFIRM_VAR not in re.sub(r"\s", "", template.text or ""):
+        return (template.text or "").rstrip() + CONFIRM_TEXT
+    return template.text
 
 
 def fill(text: str, values: dict) -> str:

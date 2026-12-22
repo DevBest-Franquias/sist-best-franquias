@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.93] — 22/12/2026 · Confirmação da reunião por link
+
+- A mensagem da atividade **Confirmar presença na reunião** leva um link só daquela reunião: "Clique no link ao lado para
+  confirmar e manter a agenda com (nome do closer)". O texto se edita em Mensagens, com a variável `link_confirmacao`.
+- Ao abrir, o potencial franqueado vê **Reunião confirmada!**, com a foto e o nome do closer, data, horário, formato, local
+  e, na online, o botão para entrar na sala.
+- A atividade da reunião mostra **Aguardando confirmação** ou **Confirmada**, na ficha e em Atividades. Remarcada, a nova
+  reunião tem outro link e volta a aguardar.
+- Com a confirmação, a atividade Confirmar presença é concluída sozinha e o registro fica no histórico. Concluir essa
+  atividade à mão como presença confirmada também muda o status.
+- A prévia automática do WhatsApp e a página aberta por alguém logado no BestPipe não confirmam a reunião.
+
 ## [2.0.0-alfa.92] — 22/12/2026 · Cancelar reunião e Pipeline Closer só com reunião de verdade
 
 - Ficha → Agendamento de reunião: ao lado de **Remarcar** (antes Remarcar reunião), o botão **Cancelar**. Ele registra o

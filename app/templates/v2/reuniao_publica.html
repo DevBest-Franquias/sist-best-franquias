@@ -1,0 +1,68 @@
+{#- Confirmação de presença na reunião, aberta pelo potencial franqueado (2.0.0-alfa.93, confirmacao.py) -#}
+{% extends "v2/cof_publico_base.html" %}
+{% block title %}{{ title if state == 'aviso' else 'Sua reunião' }}{% endblock %}
+{% block privacy %}<b>Privacidade (LGPD):</b> usamos seu nome e o registro desta confirmação apenas para organizar a sua reunião com a Best Franquias.{% endblock %}
+{% block content %}
+{% if state == 'aviso' %}
+<section class="cp-card cp-center cp-narrow">
+  <span class="cp-icon">{{ icon('calendar', 28) }}</span>
+  <h1 class="cp-h2">{{ title }}</h1>
+  <p class="cp-lead">{{ text }}</p>
+</section>
+{% else %}
+{% if team %}<div class="cp-meet-team" role="status">{{ icon('eye', 16) }}<span><b>Você está no BestPipe.</b> O cliente vê a página assim. Aberta por você, ela não confirma a reunião{% if meeting.confirmed_at %}, que já foi confirmada pelo cliente{% endif %}.</span></div>{% endif %}
+<section class="cp-card cp-meet" data-state="{{ state }}">
+  <div class="cp-meet-top">
+    <span class="cp-meet-photo">
+      {% if has_photo %}<img src="{{ url_for('reuniao_publica.foto', token=token) }}" alt="{{ closer.display_name }}" width="112" height="112">
+      {% else %}<span aria-hidden="true">{{ (closer.display_name if closer else 'B')[:1]|upper }}</span>{% endif %}
+      {% if state == 'confirmada' %}<i aria-hidden="true">{{ icon('check', 18) }}</i>{% endif %}
+    </span>
+    <div role="status" aria-live="polite">
+    {% if state == 'confirmada' %}
+    <h1 class="cp-h1">Reunião confirmada!</h1>
+    <p class="cp-lead">{{ first }}, sua agenda com <b>{{ closer.display_name if closer else 'a Best Franquias' }}</b> está garantida.</p>
+    {% else %}
+    <h1 class="cp-h1" data-title>Confirmando sua reunião…</h1>
+    <p class="cp-lead" data-text>{{ first }}, é só um instante.</p>
+    <button class="btn btn-primary btn-l" type="button" data-again hidden>{{ icon('check', 18) }}Confirmar reunião</button>
+    <noscript><p class="cp-lead">Para confirmar, responda a mensagem no WhatsApp.</p></noscript>
+    {% endif %}
+    </div>
+  </div>
+  <dl class="cp-meet-list">
+    <div><dt>{{ icon('calendar', 18) }}Data</dt><dd>{{ day }}</dd></div>
+    <div><dt>{{ icon('clock', 18) }}Horário</dt><dd>{{ meeting.starts_at.strftime('%H:%M') }} <small>(horário de Brasília)</small></dd></div>
+    <div><dt>{{ icon('user', 18) }}Com</dt><dd>{{ closer.display_name if closer else 'Best Franquias' }}</dd></div>
+    <div><dt>{{ icon('video' if meeting.mode == 'online' else 'map-pin', 18) }}Formato</dt><dd>{{ mode }}{% if meeting.place %}<small class="cp-meet-place">{{ meeting.place }}</small>{% endif %}</dd></div>
+  </dl>
+  {% if state == 'confirmada' and meeting.mode == 'online' and meeting.link %}
+  <a class="btn btn-primary btn-l btn-block" href="{{ meeting.link }}" target="_blank" rel="noopener noreferrer">{{ icon('video', 18) }}Entrar na sala</a>
+  <p class="cp-meet-tip">Guarde este link: no horário da reunião, é por aqui que você entra.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if state == 'abrindo' %}
+<script>
+  // Quem confirma é o navegador: a prévia automática do WhatsApp abre a página, mas não roda isto.
+  (function () {
+    var title = document.querySelector("[data-title]"), text = document.querySelector("[data-text]"), again = document.querySelector("[data-again]");
+    function send() {
+      again.hidden = true;
+      fetch({{ url_for('reuniao_publica.confirmar', token=token)|tojson }}, {method: "POST"})
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (!d.ok) throw new Error("recusada"); location.reload(); })
+        .catch(function () {
+          title.textContent = "Falta confirmar sua reunião";
+          text.textContent = "Não conseguimos registrar agora. Confira sua internet e toque no botão.";
+          again.hidden = false;
+        });
+    }
+    again.addEventListener("click", send);
+    send();
+  })();
+</script>
+{% endif %}
+{% endblock %}

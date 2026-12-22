@@ -1,5 +1,5 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_crm.html" import person, meeting_badge, result_form, schedule_fields, act_buttons, reply_chip, act_type_choice with context %}
+{% from "v2/_crm.html" import person, meeting_badge, result_form, schedule_fields, act_buttons, reply_chip, confirm_chip, act_type_choice with context %}
 {% from "v2/_ligacoes.html" import call_row with context %}
 {% from "v2/_qualificacao.html" import qual_summary, qual_head with context %}
 {% block title %}{{ lead.name }}{% endblock %}
@@ -280,6 +280,7 @@
           {#- 2.0.0-alfa.80: na reunião de apresentação, sempre a qualificação do SDR e onde a reunião acontece -#}
           {% set mt = meetings|selectattr('id', 'equalto', a.meeting_id)|first %}
           <div class="bp-fa bp-fmeet">
+            {{- confirm_chip(mt) -}}
             {%- if data.get('qual_at') -%}
             <button type="button" class="btn btn-primary btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('clipboard-check', 13) }}Qualificação SDR</button>
             {%- endif -%}

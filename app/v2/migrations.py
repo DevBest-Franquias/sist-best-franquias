@@ -359,6 +359,16 @@ def _onboarding_dias_uteis(conn) -> None:
     stretch_company_model(conn, datetime.now())
 
 
+def _link_confirmacao(conn) -> None:
+    """2.0.0-alfa.93: a mensagem Confirmação de reunião ganha a frase com o link, no fim; o resto do texto fica."""
+    from .atividades import CONFIRM_TEXT, CONFIRM_VAR
+
+    for template_id, body in conn.execute(text("SELECT id, text FROM v2_template WHERE key = 't3'")).all():
+        if CONFIRM_VAR not in (body or ""):
+            conn.execute(text("UPDATE v2_template SET text = :t WHERE id = :i"),
+                         {"t": (body or "").rstrip() + CONFIRM_TEXT, "i": template_id})
+
+
 def _ligacoes(conn) -> None:
     """2.0.0-alfa.82: tabelas v2_call e v2_call_user (create_all) e a tela Ligações para quem tem as sessões marcadas
     uma a uma e já via as Atividades, com o mesmo nível."""
@@ -403,6 +413,7 @@ MIGRATIONS = [
     (22, "2.0.0-alfa.72 · telefone de cada pessoa (Usuários)", _perfil_usuario),
     (23, "2.0.0-alfa.74 · funil de prospecção: etapa Reunião realizada (ganho do SDR)", _reuniao_realizada),
     (24, "2.0.0-alfa.82 · ligações pela API4COM", _ligacoes),
+    (25, "2.0.0-alfa.93 · mensagem Confirmação de reunião com o link de confirmação", _link_confirmacao),
 ]
 
 

@@ -149,6 +149,11 @@
 {% endif %}
 {%- endmacro %}
 
+{#- Presença na reunião (2.0.0-alfa.93): Aguardando confirmação ou Confirmada, da reunião desta atividade -#}
+{% macro confirm_chip(meeting) -%}
+{% set st = confirm_status(meeting) %}{% if st %}<span class="bp-confirm is-{{ st }}"{% if st == 'confirmada' %} title="Presença confirmada em {{ meeting.confirmed_at.strftime('%d/%m às %H:%M') }}"{% endif %}>{{ icon('check' if st == 'confirmada' else 'clock', 14) }}{{ 'Confirmada' if st == 'confirmada' else 'Aguardando confirmação' }}</span>{% endif %}
+{%- endmacro %}
+
 {#- Botões de contato de uma atividade aberta: enviar mensagem (ou travado, ou o status da enviada) e ligar -#}
 {% macro act_buttons(a, lead, back_url) -%}
 {{ reply_chip(a, lead, back_url) }}
