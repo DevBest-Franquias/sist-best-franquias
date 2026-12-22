@@ -218,7 +218,6 @@
           <div class="bp-row">
             <label class="btn btn-ghost btn-sm bp-file">{{ icon('paperclip', 14) }}Anexar arquivo<input type="file" name="arquivos" multiple class="sr-only" data-file-list="nfl"></label>
             <span id="nfl" class="muted small grow"></span>
-            {% if current_user.is_master %}<input type="datetime-local" name="quando" max="{{ now.strftime('%Y-%m-%dT%H:%M') }}" aria-label="Quando (vazio = agora)" title="Quando aconteceu (vazio = agora). Só o admin master lança com data passada." class="v2-when">{% endif %}
             <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar anotação</button>
           </div>
         </form>

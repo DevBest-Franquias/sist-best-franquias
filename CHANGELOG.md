@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.61] — 22/12/2026 · Anotação sem campo de data
+
+- Na ficha do lead, **Salvar anotação** não tem mais o campo de data e hora (aparecia para o admin master): a
+  anotação leva a data e a hora em que foi registrada. Se precisar, o master ainda corrige a data depois, em
+  Alterar data no próprio registro.
+
 ## [2.0.0-alfa.60] — 22/12/2026 · Bases de leads: + Cadastrar (lead individualmente ou importar base)
 
 - O botão **Nova base ou importar** virou **+ Cadastrar**, com duas opções, cada uma numa janela:

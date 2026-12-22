@@ -303,13 +303,19 @@ def test_master_dates_steps_and_badges(app, client):
     client.post(f"{url}/registros/{lost.id}/data", data={"quando": "2025-03-10T09:30"})
     future = (now_br() + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
     client.post(f"{url}/registros/{lost.id}/data", data={"quando": future})  # futuro: recusa
+    # a anotação leva a data e hora do registro, sem campo de data (2.0.0-alfa.61); uma data enviada é ignorada
+    assert 'class="v2-when"' not in page
     client.post(f"{url}/nota", data={"texto": "Ligação antiga", "quando": "2025-03-05T14:00"})
     with app.app_context():
         fresh = db.session.get(V2Lead, lead.id)
         assert fresh.created_at == datetime(2025, 3, 1, 8, 0) and fresh.sdr_stage_at == datetime(2025, 3, 10, 9, 30)
         note = V2LeadEvent.query.filter_by(lead_id=lead.id, kind="nota").one()
-        assert note.at == datetime(2025, 3, 5, 14, 0)
-        assert V2LeadEvent.query.filter_by(lead_id=lead.id, kind="dados").count() == 2  # cada mudança registrada
+        assert note.at.year != 2025 and abs((now_br() - note.at).total_seconds()) < 120
+        note_id = note.id
+    client.post(f"{url}/registros/{note_id}/data", data={"quando": "2025-03-05T14:00"})  # o master corrige depois
+    with app.app_context():
+        assert db.session.get(V2LeadEvent, note_id).at == datetime(2025, 3, 5, 14, 0)
+        assert V2LeadEvent.query.filter_by(lead_id=lead.id, kind="dados").count() == 3  # cada mudança registrada (a da nota também)
 
     # crachá não tira o cargo: admin master com cargo de SDR (dado em Usuários)
     with app.app_context():

@@ -887,13 +887,12 @@ body *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .v2-mark.is-won { background: var(--success-soft); color: var(--success); }
 .v2-mark.is-lost { background: var(--danger-soft); color: var(--danger); }
 /* Admin master: data dos registros (lançar dados antigos) */
-.v2-note-form .v2-when { flex: 0 1 210px; width: auto; }
 .v2-edit-date { display: inline-block; margin-left: 8px; font-size: var(--fs-caption); }
 .v2-edit-date > summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none; color: var(--text-brand); }
 .v2-edit-date > summary::-webkit-details-marker { display: none; }
 .v2-edit-date form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .v2-edit-date input { width: auto; padding-top: 4px; padding-bottom: 4px; }
-@media (max-width: 600px) { .v2-note-form { flex-wrap: wrap; } .v2-note-form .v2-when { flex: 1 1 100%; } }
+@media (max-width: 600px) { .v2-note-form { flex-wrap: wrap; } }
 
 /* Leads (2.0.0-alfa.14): cabeçalho com busca e botões, filtros com contagem, próximo passo */
 .v2-leads-head { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-5); }

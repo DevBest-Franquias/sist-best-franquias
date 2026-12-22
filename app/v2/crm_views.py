@@ -429,9 +429,8 @@ def crm_owner(lead_id):
 def crm_note(lead_id):
     lead = _act(lead_id, "any")
     try:
-        when = crm.parse_past(request.form.get("quando")) if current_user.is_master else None
-        crm.add_note(lead, request.form.get("texto", ""), current_user.id, at=when,
-                     files=request.files.getlist("arquivos"))
+        # a data é a do registro (2.0.0-alfa.61); o master ainda corrige depois em Alterar data, no registro
+        crm.add_note(lead, request.form.get("texto", ""), current_user.id, files=request.files.getlist("arquivos"))
     except crm.Refused as refused:
         flash(str(refused), "error")
     else:
