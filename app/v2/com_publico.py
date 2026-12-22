@@ -6,11 +6,14 @@ caminhos da API de origem: na virada, o endereço de sempre (comissoes-best-fran
   unidade da sessão, nunca a que vier na requisição.
 - **Sem login:** link de venda da unidade e anexo da nota.
 
-Fechado até a virada: antes disso o franqueado continua no sistema atual, e abrir os dois dividiria os registros. Só o
+Fechado até a virada: antes disso responde "em atualização" (é o que o franqueado vê nos minutos entre o endereço
+antigo passar a buscar aqui e a cópia final terminar). Só o
 anexo da nota abre também no teste de gravação, porque o PDF gerado nele leva o link.
 """
 
+import base64
 import hashlib
+import hmac
 import secrets
 import time
 from functools import wraps
@@ -26,9 +29,15 @@ from .com_tabelas import SENHAS, SESSOES, TABELAS
 
 bp = Blueprint("com_publico", __name__)
 
+BESTPIPE, ENDERECO = "https://sist-bestpipe.vercel.app", "https://comissoes-best-franquias.vercel.app"
+SITES = (BESTPIPE, ENDERECO)  # as duas páginas que mandam arquivo direto ao bucket
+MARCA = "X-Comissoes"  # por ela a virada sabe que o endereço antigo já busca aqui
+FECHADO = "O sistema está em atualização. Volte daqui a alguns minutos."
 COOKIE = "com_sid"
 SESSAO_SEGUNDOS = 7 * 86400
 ESPERA = 15 * 60
+PEDE_LOGIN = (f"Para abrir este arquivo, entre com a conta da sua unidade em {ENDERECO} e abra o link de novo.\n"
+              "Equipe da Best Franquias: abra o arquivo pela venda, no sistema interno.")
 ACEITOS = ("application/pdf", *TIPOS_FOTO)
 VENDAS_POR_DIA = 50
 
@@ -38,6 +47,7 @@ def _cabecalhos(resposta):
     resposta.headers["Cache-Control"] = "private, no-store"
     resposta.headers["X-Content-Type-Options"] = "nosniff"
     resposta.headers["X-Robots-Tag"] = "noindex, nofollow"
+    resposta.headers[MARCA] = "bestpipe"
     return resposta
 
 
@@ -59,6 +69,15 @@ def _da_sessao() -> dict | None:
     return {k: linha[k] for k in ("id", "nome", "email", "perfil", "franquia_id", "foto_id")} if linha else None
 
 
+def _confere(guardada: str, senha: str) -> bool:
+    """Confere a senha; a que veio do sistema de origem está no formato de lá (pbkdf2$voltas$sal$código)."""
+    if not guardada.startswith("pbkdf2$"):
+        return check_password_hash(guardada, senha)
+    _, voltas, sal, codigo = guardada.split("$")
+    calculado = hashlib.pbkdf2_hmac("sha256", senha.encode(), base64.b64decode(sal), int(voltas))
+    return hmac.compare_digest(calculado, base64.b64decode(codigo))
+
+
 def _abrir_sessao(usuario_id: str) -> str:
     token, agora = secrets.token_urlsafe(32), int(time.time())
     db.session.execute(SESSOES.delete().where(SESSOES.c.expira_em < agora))
@@ -77,7 +96,7 @@ def _rota(metodo: str, caminho: str, login: bool = True, trava: bool = True):
 
             try:
                 if com_escrita.situacao() != com_escrita.LIGADO:
-                    raise Erro(404, "Não encontrado.")
+                    raise Erro(503, FECHADO)
                 if metodo != "GET":
                     # outro site não consegue mandar este cabeçalho (e o cookie é SameSite=Lax)
                     if request.headers.get("X-Requested-With") != "comissoes":
@@ -85,9 +104,12 @@ def _rota(metodo: str, caminho: str, login: bool = True, trava: bool = True):
                     if trava:
                         com_escrita.travar()
                     if com_escrita.situacao() != com_escrita.LIGADO:
-                        raise Erro(404, "Não encontrado.")
+                        raise Erro(503, FECHADO)
                 g.com_franqueado = _da_sessao()
                 if login and g.com_franqueado is None:
+                    if metodo == "GET" and "text/html" in request.headers.get("Accept", ""):
+                        # link de arquivo aberto direto, como nos PDFs de análise já enviados
+                        return Response(PEDE_LOGIN, 401, mimetype="text/plain")
                     raise Erro(401, "Sua sessão expirou. Faça login de novo." if request.cookies.get(COOKIE)
                                else "Faça login.")
                 saida = fn(**args)
@@ -113,8 +135,9 @@ def nao_existe(_caminho):
     """O que não é do franqueado (nem existe aqui): recusa em JSON, como as telas esperam."""
     from .com_views import _responder
 
-    ligado = com_escrita.situacao() == com_escrita.LIGADO
-    if ligado and _da_sessao():
+    if com_escrita.situacao() != com_escrita.LIGADO:
+        return _responder({"erro": FECHADO}, 503)
+    if _da_sessao():
         return _responder({"erro": "Seu acesso é só de consulta da sua unidade."}, 403)
     return _responder({"erro": "Não encontrado."}, 404)
 
@@ -142,7 +165,7 @@ def entrar():
     if u["bloqueado_ate"] > agora:
         raise Erro(429, "Muitas tentativas. Espere 15 minutos e tente de novo.")
     conta = SENHAS.update().where(SENHAS.c.usuario_id == u["id"])
-    if len(senha) > 200 or not check_password_hash(u["senha_hash"], senha):
+    if len(senha) > 200 or not _confere(u["senha_hash"], senha):
         falhas = u["falhas"] + 1
         db.session.execute(conta.values(falhas=0, bloqueado_ate=agora + ESPERA) if falhas >= 5
                            else conta.values(falhas=falhas))
@@ -171,7 +194,7 @@ def sair():
 def minha_senha():
     b, u = _corpo(), g.com_franqueado
     atual = db.session.execute(select(SENHAS.c.senha_hash).where(SENHAS.c.usuario_id == u["id"])).scalar()
-    if not atual or not check_password_hash(atual, str(b.get("atual") or "")[:200]):
+    if not atual or not _confere(atual, str(b.get("atual") or "")[:200]):
         raise Erro(400, "A senha atual está errada.")
     from .com_views import _responder
 

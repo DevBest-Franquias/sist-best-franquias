@@ -169,6 +169,19 @@ def size(object_key: str, origem: str = "cof") -> int | None:
         raise R2Error(f"R2 respondeu {exc.code} ao conferir {object_key}.") from exc
 
 
+def aceita_envio_de(site: str, origem: str = "cof") -> bool:
+    """O bucket deixa o navegador, na página `site`, subir arquivo direto? (regra CORS; é a pergunta que ele faz antes)"""
+    request = urllib.request.Request(
+        url("teste/cors.txt", 60, method="PUT", origem=origem), method="OPTIONS",
+        headers={"Origin": site, "Access-Control-Request-Method": "PUT",
+                 "Access-Control-Request-Headers": "content-type"})
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            return response.headers.get("Access-Control-Allow-Origin") in (site, "*")
+    except (urllib.error.URLError, OSError):  # sem regra, o R2 recusa
+        return False
+
+
 def listar(origem: str) -> dict[str, int]:
     """Todos os arquivos do bucket: caminho -> tamanho (de mil em mil, numa requisição só cada)."""
     s = settings(origem)

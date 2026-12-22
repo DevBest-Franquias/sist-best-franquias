@@ -3,11 +3,14 @@ Configurações → Dados e integrações (só o admin master). Fase 2: as telas
 
 As telas são as do sistema de comissões (scripts/comissoes_telas.py), abertas num quadro dentro da moldura do BestPipe
 para os estilos não se misturarem; elas leem a API daqui (com_api.py). Fase 3: gravação (com_escrita.py), travada até a
-virada, com um modo de teste só para o admin master; a trava é daqui e não depende da tela. São dados financeiros: além da seção Comissões no perfil, a pessoa precisa ter acesso ativo de administrador ou
-operador no sistema de comissões (com_api.pessoa). Franqueado não entra."""
+virada, com um modo de teste só para o admin master; a trava é daqui e não depende da tela. Fase 5: a virada
+(data_com_virada). São dados financeiros: além da seção Comissões no perfil, a pessoa precisa ter acesso ativo de
+administrador ou operador no sistema de comissões (com_api.pessoa). Franqueado não entra."""
 
 import gzip
 import json
+import urllib.error
+import urllib.request
 from functools import wraps
 from urllib.parse import quote
 
@@ -18,9 +21,11 @@ from sqlalchemy.exc import IntegrityError
 from ..version import NEXT
 from .. import csrf
 from ..models import AppSetting, db
-from . import bp, cof_arquivos, com_api, com_copia, com_escrita
+from . import bp, cof_arquivos, com_api, com_copia, com_escrita, com_publico
 
-SISTEMA_ATUAL = "https://comissoes-best-franquias.vercel.app/"
+SISTEMA_ATUAL = com_publico.ENDERECO + "/"
+CORS = json.dumps([{"AllowedOrigins": list(com_publico.SITES), "AllowedMethods": ["GET", "PUT"],
+                    "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 3600}], indent=2)
 SO_CONSULTA = "Aqui é só consulta por enquanto. Para alterar, use o sistema de comissões atual."
 MAX_RESPOSTA = 4_000_000  # a Vercel corta respostas acima de 4,5 MB
 
@@ -42,7 +47,93 @@ def quadro() -> dict | None:
             item["when_br"] = _br(item["when"])
     return {"d1": com_copia.configurado(), "env": com_copia.ENV_TOKEN, "r2": cof_arquivos.configured("com"),
             "bucket": cof_arquivos.settings("com")["bucket"], "report": relatorio, "reais": reais,
-            "situacao": com_escrita.situacao()}
+            "situacao": com_escrita.situacao(), "virada": virada(relatorio or {})}
+
+
+def virada(relatorio: dict) -> dict:
+    """O que conferir antes de ligar as comissões aqui (fase 5), e desde quando estão ligadas."""
+    from ..models import User
+    from .cof_views import _br
+
+    f = relatorio.get("files") or {}
+    sem_login = [p["nome"] for p in relatorio.get("people") or [] if not p.get("user_id")]
+    quem = AppSetting.get(com_copia.VIRADA_POR)
+    user = db.session.get(User, int(quem)) if quem and quem.isdigit() else None
+    em = AppSetting.get(com_copia.VIRADA_EM)
+    faltando = f.get("missing_count", 0) + f.get("different_count", 0)
+    itens = [
+        {"ok": bool(relatorio.get("ok")), "obrigatorio": True, "titulo": "Dados trazidos e iguais",
+         "detalhe": "A cópia final roda de novo na hora de ligar."},
+        {"ok": bool(f) and not faltando, "obrigatorio": True, "titulo": "Arquivos conferidos no R2",
+         "detalhe": f"{faltando} com problema na última conferência." if faltando else
+                    "Todos no bucket." if f else "Use Conferir arquivos no R2."},
+        {"ok": bool(f.get("grava")), "obrigatorio": True, "titulo": "Chave do R2 com gravação",
+         "detalhe": "A chave grava no bucket." if f.get("grava") else
+                    "A chave precisa de Object Read & Write no bucket. Depois de trocar, use Conferir arquivos no R2."},
+        {"ok": f.get("sem_cors") == [], "obrigatorio": False, "titulo": "Arquivos acima de 4 MB",
+         "detalhe": "Os dois endereços podem enviar." if f.get("sem_cors") == [] else
+                    "Falta a regra CORS no bucket (abaixo). Sem ela, só arquivos de até 4 MB sobem."},
+        {"ok": not sem_login, "obrigatorio": False, "titulo": "Time com login no BestPipe",
+         "detalhe": "Sem login: " + ", ".join(sem_login) + "." if sem_login else "Mesmo e-mail nos dois sistemas."},
+    ]
+    return {"itens": itens, "pronto": all(i["ok"] for i in itens if i["obrigatorio"]), "cors": CORS,
+            "falta_cors": bool(f.get("sem_cors", True)), "em": _br(em) if em else None,
+            "por": user.display_name if user else None}
+
+
+def _endereco_antigo_aponta_para_ca() -> bool:
+    """O endereço do franqueado já busca aqui? Antes disso o sistema antigo ainda grava, e o que entrasse lá depois da
+    cópia final se perderia."""
+    try:
+        with urllib.request.urlopen(f"{com_publico.ENDERECO}/api/sessao", timeout=15) as r:
+            return r.headers.get(com_publico.MARCA) == "bestpipe"
+    except urllib.error.HTTPError as exc:  # fechado até a virada: responde 503, com a marca
+        return exc.headers.get(com_publico.MARCA) == "bestpipe"
+    except OSError:
+        return False
+
+
+@bp.route("/configuracoes/dados/comissoes/virada", methods=["POST"])
+def data_com_virada():
+    """Liga as comissões no BestPipe: confere, faz a cópia final (com as senhas dos franqueados) e só liga se tudo
+    bater. Desligar volta para consulta; o que foi gravado aqui fica até a próxima cópia, e não vai para lá."""
+    if not current_user.is_master:
+        abort(403)
+    if request.form.get("acao") == "desligar":
+        com_escrita.travar()
+        if com_escrita.situacao() == com_escrita.LIGADO:
+            AppSetting.put(com_escrita.CHAVE, com_escrita.CONSULTA)
+            flash("Comissões desligadas no BestPipe: aqui voltou a ser só consulta. Desfaça também a mudança do endereço "
+                  "antigo, para o sistema de comissões voltar a funcionar.", "success")
+        db.session.commit()
+        return _voltar()
+    if com_escrita.situacao() == com_escrita.LIGADO:
+        return _voltar()
+    if request.form.get("confirmo") != "1":
+        flash("Confirme que o time já parou de usar o sistema de comissões.", "error")
+        return _voltar()
+    if not _endereco_antigo_aponta_para_ca():
+        flash("O endereço antigo ainda usa o sistema de comissões, então nada foi ligado: o que entrasse lá depois da "
+              "cópia final se perderia. Publique a mudança dele primeiro.", "error")
+        return _voltar()
+    try:
+        com_copia.conferir_arquivos(user_id=current_user.id)
+        falta = [i["titulo"] for i in virada(com_copia.ultimo_relatorio() or {})["itens"][1:]
+                 if i["obrigatorio"] and not i["ok"]]
+        if falta:
+            flash(f"Nada foi ligado. Falta: {', '.join(falta)}.", "error")
+            return _voltar()
+        r = com_copia.copiar(user_id=current_user.id, virada=True)
+    except (com_copia.ErroCopia, cof_arquivos.R2Error) as exc:
+        flash(f"Nada foi ligado. {exc}", "error")
+        return _voltar()
+    if r["ok"]:
+        flash("Virada feita: cópia final conferida, e as comissões agora valem no BestPipe. O franqueado já entra no "
+              "endereço de sempre, com a mesma senha.", "success")
+    else:
+        flash(f"A cópia final achou {r['problems_count']} diferença(s), então nada foi ligado. Veja a lista abaixo.",
+              "error")
+    return _voltar()
 
 
 def _voltar():

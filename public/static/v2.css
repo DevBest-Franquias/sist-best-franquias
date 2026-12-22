@@ -1794,3 +1794,5 @@ dialog { overscroll-behavior: contain; }
 .v2-avatar.v2-cand-av { width: 26px; height: 26px; font-size: 11px; }
 .v2-cand-form { justify-self: end; }
 @media (max-width: 720px) { .v2-cof-pick a.v2-cand { grid-template-columns: minmax(0, 1fr) auto; } .v2-cand-model, .v2-cand-closer { grid-column: 1; } }
+.v2-virada details { margin-top: var(--space-3); }
+.v2-virada-cors { margin: 6px 0 0; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }

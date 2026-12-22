@@ -4,8 +4,8 @@ Plano para o sistema de comissões (`DevBest-Franquias/comissoes-best-franquias`
 caminho usado na COF. Levantado em 22/12/2026, a partir do código (último commit lido: `a18163e`).
 
 **Situação (22/12/2026):** fases 1 e 2 prontas, com os dados reais conferidos ao centavo e os 82 arquivos no bucket.
-Fases 3 (gravação) e 4 (franqueado e links) prontas e travadas: o sistema atual continua valendo, e só o admin master
-grava, num teste que se desfaz. Falta a virada (fase 5).
+Tudo pronto e travado: o sistema atual continua valendo, e só o admin master grava, num teste que se desfaz. Falta fazer a
+virada (fase 5, passo a passo no fim).
 
 ## O que existe hoje
 
@@ -133,7 +133,7 @@ Em Configurações → Dados e integrações → Comissões (só o admin master)
 ## Fase 4: como funciona
 
 - `app/v2/com_publico.py` responde em `/comissoes/api/...` com os mesmos caminhos da API de lá. Antes da virada, tudo ali
-  dá 404 (menos o anexo da nota, que abre também no teste de gravação).
+  responde "em atualização" (503), menos o anexo da nota, que abre também no teste de gravação.
 - **Conta própria:** e-mail e senha do franqueado ficam em `v2_com_usuarios` e `v2_com_senhas`; a sessão, em
   `v2_com_sessoes`, com cookie próprio (`com_sid`, 7 dias). Entrar ali não abre nada do BestPipe, e o login do BestPipe
   não vale ali. Cinco senhas erradas bloqueiam o acesso por 15 minutos.
@@ -148,13 +148,32 @@ Em Configurações → Dados e integrações → Comissões (só o admin master)
   tabelas; fora as diferenças acima, só mudam textos de recusa. A tela atual dele também foi aberta no navegador lendo a
   API daqui.
 
-## Fase 5: o que a virada precisa fazer
+## Fase 5: a virada, passo a passo
 
-1. Cópia final conferida e `v2.comissoes` em "ligado".
-2. **Senhas dos franqueados:** a cópia não lê senhas. Ou a virada traz os códigos (PBKDF2-SHA256, 100 mil iterações, a
-   conferência precisa aceitar esse formato) e ninguém troca nada, ou o administrador define uma senha nova para cada um.
-3. No projeto antigo da Vercel (`frontend/vercel.json`), `/api/:path*` passa a apontar para
-   `https://sist-bestpipe.vercel.app/comissoes/api/:path*`. A tela dele precisa do envio direto para arquivos acima de
-   4 MB (`/arquivos/envio` e `/publico/<token>/envio`) e de avisar o time para usar o BestPipe.
-4. CORS do bucket com `PUT` dos dois endereços: o do BestPipe e o do franqueado.
-5. `/api/arquivos/<id>` dos PDFs antigos só abre para o franqueado; o time abre pelo BestPipe.
+**Antes, sem pressa:**
+
+1. Chave do R2 com *Object Read & Write* em `comissoes-best-arquivos` (`COM_R2_ACCESS_KEY_ID` e
+   `COM_R2_SECRET_ACCESS_KEY` na Vercel, e publicar de novo).
+2. Regra CORS do bucket (o texto está no quadro da virada). Sem ela, só arquivos de até 4 MB sobem.
+3. *Trazer de novo* e *Conferir arquivos no R2* em Dados e integrações: a lista da virada mostra o que ainda falta.
+4. *Testar gravação* e, no fim, *Encerrar teste*.
+
+**No dia, em poucos minutos:**
+
+1. O time para de usar o sistema de comissões.
+2. `python scripts/comissoes_endereco_antigo.py ../comissoes-best-franquias` e commit na `main` de lá. A Vercel publica, e o
+   endereço passa a buscar em `/comissoes/api` do BestPipe. Até o passo 3 ele mostra "em atualização", e nada mais entra no
+   sistema antigo.
+3. *Fazer a cópia final e ligar*. O BestPipe confere se o endereço antigo já aponta para cá (cabeçalho `X-Comissoes`),
+   confere os arquivos e a chave, copia tudo com os códigos das senhas dos franqueados e liga na mesma transação. Se algo
+   não bater, ou se apareceu tabela ou coluna que a cópia não conhece, nada é ligado.
+4. O time passa a usar *Ongoing → Comissões*; o franqueado entra no endereço de sempre, com a mesma senha.
+
+**Para voltar atrás:** *Desligar* no mesmo quadro e `git revert` do commit do endereço antigo. O que foi gravado no BestPipe
+não existe lá; fica aqui, em consulta, até a próxima cópia (que avisa antes de apagar).
+
+**Depois:** guardar o banco D1 e a API antiga por algumas semanas. O projeto da Vercel do endereço antigo e o bucket ficam.
+Os PDFs antigos com link `/api/arquivos/<id>` abrem para o franqueado; o time abre o arquivo pela venda, no BestPipe.
+
+Ensaio feito com dados fictícios no navegador: endereço antigo em atualização, virada pelo botão e entrada do franqueado
+com a senha antiga.
