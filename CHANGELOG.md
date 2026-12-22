@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.83] — 22/12/2026 · Importar contatos também dentro de cada base
+
+- Em **Bases de leads**, o botão "+ Cadastrar" passou a se chamar **Importar contatos**. As opções são as mesmas (Lead
+  individualmente e Importar base).
+- O botão também aparece **dentro de cada base**, com Lead individualmente e Importar planilha. Aberto de lá, a base já
+  vem escolhida e não muda: o lead ou os contatos da planilha entram direto nela. Quem só visualiza não vê o botão.
+
 ## [2.0.0-alfa.82] - 22/12/2026 · Ligações pela API4COM
 
 - **Tela Ligações** (menu Comercial): cada pessoa conecta a própria API4COM com um token criado no portal dela. O ramal é

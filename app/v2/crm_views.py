@@ -139,21 +139,33 @@ def _can_create_lead() -> bool:
     return crm.can_open() and (crm.is_team() or crm.secoes.can("funil_sdr") or crm.secoes.can("crm"))
 
 
+def _opened_base():
+    """Base em que o Importar contatos foi aberto (?base=, 2.0.0-alfa.83) e para onde a janela volta: a própria base,
+    ou Bases de leads quando aberto de lá."""
+    from ..models import Base
+
+    if not request.args.get("base"):
+        return None, url_for("v2_main.dashboard")
+    base = db.session.get(Base, request.args.get("base", type=int) or 0) or abort(404)
+    return base, url_for("v2_main.base_detail", base_id=base.id)
+
+
 @bp.route("/crm/bases/cadastrar-lead")
 def crm_cadastrar_lead():
-    """+ Cadastrar → Lead individualmente (Bases de leads, 2.0.0-alfa.60): o Novo lead numa janela; ao salvar, volta
-    para Bases de leads."""
-    back = url_for("v2_main.dashboard")
-    return render_template("v2/bases_cadastrar_lead.html", back=back, can_create=_can_create_lead(),
+    """Importar contatos → Lead individualmente (Bases de leads, 2.0.0-alfa.60): o Novo lead numa janela; ao salvar,
+    volta para Bases de leads ou, aberto dentro de uma base, para ela (o lead já entra nela)."""
+    fixed, back = _opened_base()
+    return render_template("v2/bases_cadastrar_lead.html", back=back, can_create=_can_create_lead(), fixed=fixed,
                            sdrs=crm.sdr_choices(), bases=crm.origin_bases(), **_common())
 
 
 @bp.route("/crm/bases/importar")
 def crm_importar_base():
-    """+ Cadastrar → Importar base (Bases de leads, 2.0.0-alfa.60): planilha padrão para baixar, a planilha para anexar
-    e a base que recebe os contatos (ou uma nova). Envia para a importação de sempre (main.new_base)."""
-    return render_template("v2/bases_importar.html", back=url_for("v2_main.dashboard"), bases=crm.origin_bases(),
-                           **_common())
+    """Importar contatos → Importar base (Bases de leads, 2.0.0-alfa.60): planilha padrão para baixar, a planilha para
+    anexar e a base que recebe os contatos (ou uma nova; aberto dentro de uma base, é ela). Envia para a importação de
+    sempre (main.new_base)."""
+    fixed, back = _opened_base()
+    return render_template("v2/bases_importar.html", back=back, fixed=fixed, bases=crm.origin_bases(), **_common())
 
 
 @bp.route("/crm/leads/<int:lead_id>/excluir", methods=["POST"])

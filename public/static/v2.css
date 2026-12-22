@@ -1910,3 +1910,10 @@ dialog { overscroll-behavior: contain; }
 .bp-fplace { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--tint-1);
   color: var(--text-body); font-size: 13px; font-weight: 600; }
 .bp-fplace .icon { color: var(--text-brand); flex: none; }
+
+/* 2.0.0-alfa.83: Importar contatos dentro da base. O bloco roxo corta o que passa dele; aqui o menu precisa sair, então
+   quem arredonda é o brilho do fundo, e o bloco fica acima dos cards de baixo */
+.hero.v2-hero-menu { overflow: visible; z-index: 5; }
+.hero.v2-hero-menu::before { border-radius: inherit; }
+.v2-hero-menu .v2-dropdown-menu { color: var(--text-body); text-align: left; left: 0; right: auto; max-width: calc(100vw - 80px); }
+input.v2-fixed { background: var(--tint-1); color: var(--text-muted); cursor: default; }
