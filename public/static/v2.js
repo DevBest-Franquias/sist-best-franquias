@@ -647,6 +647,7 @@
     closeAll(e.target.closest("details.v2-dropdown"));
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
+})();
 
 /* Implantação: arrastar o franqueado entre as semanas (ou escolher a semana no card, que também serve no celular). */
 (function () {
