@@ -70,6 +70,7 @@
 {% if focused %}
 <p class="focus-strip">{{ icon('target', 16) }}<span><strong>Foco do momento:</strong> {% for s in focused %}<a href="{{ url_for('main.base_detail', base_id=s.base.id) }}">{{ s.base.name }}</a>{{ ', ' if not loop.last }}{% endfor %}. Comece por {{ 'ela' if focused|length == 1 else 'elas' }}.</span></p>
 {% endif %}
+{% set in_pipe = pipeline_by_base() if g.v2_shell else {} %}
 <div class="grid">
   {% for s in summaries %}
   <div class="card base-card {{ 'is-focus' if s.base.is_focus }}">
@@ -93,6 +94,8 @@
     {% if s.base.description %}<p class="base-card-description" title="{{ s.base.description }}">{{ s.base.description }}</p>{% endif %}
     <div class="base-card-total"><strong>{{ s.total|num }}</strong><span class="muted">contatos</span></div>
     {% include "_channel_progress.html" %}
+    {#- 2.0.0-alfa.75: contatos que já têm card no Pipeline (pelo telefone) -#}
+    {% if g.v2_shell %}{% set pc = in_pipe.get(s.base.id, 0) %}{% with label="No Pipeline", value=(100.0 * pc / s.total if s.total else 0), worked=pc, total=s.total, css="fill-any", ico='kanban', is_total=False %}{% include "_progress.html" %}{% endwith %}{% endif %}
     <div class="base-card-foot">
       <button type="button" class="btn btn-ghost btn-sm files-btn" data-files-url="{{ url_for('main.base_files', base_id=s.base.id) }}"
               title="Ver as planilhas importadas">{{ icon('file-spreadsheet', 14) }}Arquivos</button>

@@ -1825,3 +1825,49 @@ dialog { overscroll-behavior: contain; }
 .bp-meet .bp-meet-room { align-self: stretch; justify-content: center; }
 /* WhatsApp: a borda na mesma cor verde do texto */
 .btn.bp-wa:not([disabled]) { border-color: var(--bp-wa); }
+
+/* 2.0.0-alfa.75: Bases de leads → Pipeline SDR */
+.v2-in-pipe { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px; border-radius: var(--radius-pill);
+  background: var(--tint-2); color: var(--tint-text); font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; vertical-align: 1px; }
+.v2-in-pipe:hover { background: var(--tint-3, var(--tint-2)); }
+.v2-pipe-empty { padding: var(--space-4) 0; color: var(--text-muted); }
+.v2-pipe-form { display: flex; flex-direction: column; gap: var(--space-5); margin-top: var(--space-4); }
+.v2-pipe-form fieldset.field { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.v2-pipe-form legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
+.v2-pipe-form label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; margin: 0; }
+.v2-pipe-ddds { display: flex; flex-wrap: wrap; gap: 6px; max-height: 168px; overflow-y: auto; }
+.v2-pipe-ddd input { position: absolute; opacity: 0; }
+.v2-pipe-ddd span { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border-radius: 12px; border: 1.5px solid var(--border-subtle); cursor: pointer; font-weight: 400; }
+.v2-pipe-ddd small { color: var(--text-muted); font-size: 11.5px; }
+.v2-pipe-ddd input:checked + span { background: var(--btn-primary-bg); border-color: transparent; color: #fff; }
+.v2-pipe-ddd input:checked + span small { color: rgba(255, 255, 255, .8); }
+.v2-pipe-ddd input:focus-visible + span { outline: 2px solid var(--focus-ring, var(--accent)); }
+.v2-pipe-qty { display: flex; align-items: center; gap: 10px; font-weight: 400; }
+.v2-pipe-qty input { width: 140px; }
+.v2-pipe-sdrs { display: flex; flex-direction: column; gap: 8px; padding: var(--space-3); border-radius: 14px; border: 1px solid var(--border-subtle); background: var(--tint-1); }
+.v2-pipe-sdrs[hidden], #pipeline-cards [hidden] { display: none !important; }
+.v2-pipe-sdr { display: grid; grid-template-columns: auto 1fr 110px; align-items: center; gap: 10px; font-weight: 600; margin: 0; }
+.v2-pipe-av { width: 28px; height: 28px; font-size: 12px; }
+.v2-pipe-sum { display: flex; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border-subtle); font-size: 13px; color: var(--text-muted); }
+.v2-pipe-sum .btn { margin-left: auto; }
+.v2-pipe-sum.is-off b:first-of-type { color: var(--danger); }
+/* Pipeline SDR: escolher cards de Lead novo para voltar para a base */
+.v2-col-pick { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
+.v2-col-pick:hover, .v2-col.is-picking .v2-col-pick { background: var(--tint-2); color: var(--tint-text); }
+.v2-pick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-subtle); background: var(--tint-1); font-size: 12.5px; }
+
+.v2-pick-bar[hidden], .v2-deal-check[hidden] { display: none !important; }
+.v2-deal-check { position: relative; z-index: 2; align-self: flex-end; display: grid; place-items: center; width: 20px; height: 20px;
+  margin: 10px 10px calc(-30px - var(--space-2)) 0; }
+.v2-deal-check input { width: 18px; height: 18px; accent-color: var(--purple-600, #6d28d9); cursor: pointer; }
+.v2-col.is-picking .v2-deal[data-pick-card] { padding-right: 38px; cursor: pointer; }
+.v2-col.is-picking .v2-deal[data-pick-off] { opacity: .55; cursor: not-allowed; }
+.v2-col.is-picking .v2-deal-check:has(input:checked) + .v2-deal { border-color: var(--purple-400); box-shadow: 0 0 0 2px var(--tint-2); }
+.v2-pick-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+.v2-pick-bar > .btn { justify-content: center; }
+.v2-pick-bar small { font-size: 11px; line-height: 1.35; }
+.v2-pick-line { display: flex; align-items: center; gap: 8px; }
+.v2-pick-line > span { margin-right: auto; }
+.v2-pick-link { border: 0; background: none; padding: 0; color: var(--link, var(--tint-text)); font-weight: 600; font-size: 12.5px; cursor: pointer; }
+.v2-pick-x { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 7px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.v2-pick-x:hover { background: var(--tint-2); }

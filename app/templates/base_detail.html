@@ -13,7 +13,9 @@
       <button type="button" class="btn btn-glass" onclick="document.getElementById('focus-dialog').showModal()">{{ icon('target', 16) }}Marcar como foco</button>
       {% endif %}
       <button type="button" class="btn btn-glass" data-files-url="{{ url_for('main.base_files', base_id=base.id) }}">{{ icon('file-spreadsheet', 16) }}Arquivos</button>
-      <a class="btn btn-inverse" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>
+      {#- 2.0.0-alfa.75: na nova versão, a base manda contatos para o Pipeline SDR (no lugar de Subir atividade) -#}
+      {% if g.v2_shell %}{% if crm_team() %}<button type="button" class="btn btn-inverse" data-dialog-open="pipeline-cards">{{ icon('kanban', 16) }}Criar cards no Pipeline</button>{% endif %}
+      {% else %}<a class="btn btn-inverse" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>{% endif %}
     </div>
   </div>
   <div class="hero-stats">
@@ -21,11 +23,20 @@
       <span class="overline">{{ icon('users', 14) }}Contatos</span>
       <span class="glass-value">{{ summary.total|num }}</span>
     </div>
+    {% if g.v2_shell %}{% set ps = pipeline_summary(base.id) %}
+    {#- 2.0.0-alfa.75: trabalhado = já tem card no Pipeline (pelo telefone) -#}
+    <div class="glass">
+      <span class="overline">{{ icon('activity', 14) }}Trabalhado</span>
+      <span class="glass-value">{{ ps.pct|pct }}</span>
+      <span class="glass-note">{{ ps.with_card|num }} de {{ ps.total|num }} contatos já têm card no Pipeline · {{ ps.free|num }} sem card</span>
+    </div>
+    {% else %}
     <div class="glass">
       <span class="overline">{{ icon('activity', 14) }}Trabalhado</span>
       <span class="glass-value">{{ summary.percent()|pct }}</span>
       <span class="glass-note">{{ summary.worked_any|num }} de {{ summary.total|num }} contatos já trabalhados</span>
     </div>
+    {% endif %}
   </div>
 </section>
 
@@ -164,10 +175,11 @@
       </tr>
     </thead>
     <tbody>
+      {% set cards = pipeline_cards(rows|map(attribute='Contact')) if g.v2_shell else {} %}
       {% for row in rows %}
       {% set c = row.Contact %}
       <tr>
-        <td class="strong c-name">{{ c.full_name }}</td>
+        <td class="strong c-name">{{ c.full_name }}{% set card = cards.get(c.id) %}{% if card %} <a class="v2-in-pipe" href="{{ url_for('v2.crm_lead', lead_id=card.id) }}" title="Já tem card: #{{ card.id }}">{{ icon('kanban', 11) }}No Pipeline</a>{% endif %}</td>
         {% set tier = tiers_by_contact.get(c.id) %}
         <td class="c-tier">{% if tier %}<span class="tier tier-{{ tier.key }}" title="{{ tier.reason }}" data-tip="{{ tier.reason }}">{{ tier.label }}</span>{% endif %}</td>
         <td class="col-optional c-ddd">{{ c.phone[:2] }}</td>
@@ -360,5 +372,38 @@
 <template id="channel-icons">
   {% for key in CHANNELS %}<span data-channel="{{ key }}">{{ icon(CHANNEL_ICONS[key], 16) }}</span>{% endfor %}
 </template>
+{% if g.v2_shell and crm_team() %}{% set ps = pipeline_summary(base.id) %}
+{#- Criar cards no Pipeline (2.0.0-alfa.75) -#}
+<dialog class="dialog dialog-md" id="pipeline-cards" aria-labelledby="pipeline-cards-title">
+  <form method="post" action="{{ url_for('v2.crm_base_pipeline', base_id=base.id) }}" data-pipeline-form data-wait="Criando os cards no Pipeline…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="dialog-head"><div><h2 id="pipeline-cards-title">Criar cards no Pipeline</h2><p class="muted">{{ base.name }} · {{ ps.free|num }} de {{ ps.total|num }} contatos ainda sem card. Os cards entram em Lead novo, com nome, telefone e e-mail; vão primeiro os contatos A da pirâmide, depois B e C.</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    {% if not ps.free %}
+    <p class="v2-pipe-empty">Todos os contatos desta base já têm card no Pipeline.</p>
+    <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Fechar</button></div>
+    {% else %}
+    <div class="v2-pipe-form">
+      <fieldset class="field">
+        <legend>DDD <small class="muted">(nenhum marcado: todos os DDDs)</small></legend>
+        <div class="v2-pipe-ddds">{% for ddd, n in ps.ddds %}<label class="v2-pipe-ddd"><input type="checkbox" name="ddd" value="{{ ddd }}" data-count="{{ n }}"><span><b>{{ ddd }}</b><small>{{ n|num }}</small></span></label>{% endfor %}</div>
+      </fieldset>
+      <label class="field">Quantos leads vão virar card?
+        <span class="v2-pipe-qty"><input type="number" name="quantidade" min="1" max="{{ ps.free }}" required inputmode="numeric" data-pipe-qty><small class="muted">de <b data-pipe-max data-all="{{ ps.free }}">{{ ps.free|num }}</b> disponíveis</small><button type="button" class="btn btn-ghost btn-sm" data-pipe-all>Todos</button></span>
+      </label>
+      <fieldset class="field">
+        <legend>Já distribuir os leads para os SDRs?</legend>
+        <div class="bp-yesno"><label><input type="radio" name="distribuir" value="nao" checked><span>Não</span></label><label><input type="radio" name="distribuir" value="sim"><span>Sim</span></label></div>
+        <small class="muted" data-pipe-no>Os cards ficam em Lead novo sem SDR; o time direciona depois.</small>
+      </fieldset>
+      <div class="v2-pipe-sdrs" data-pipe-sdrs hidden>
+        {% for u in sdr_choices() %}<label class="v2-pipe-sdr">{{ avatar(u, 'v2-avatar v2-pipe-av') }}<span>{{ u.display_name }}</span><input type="number" name="qtd_{{ u.id }}" min="0" inputmode="numeric" placeholder="0" aria-label="Leads para {{ u.display_name }}" data-pipe-quota></label>{% endfor %}
+        <div class="v2-pipe-sum" data-pipe-sum>Soma: <b data-pipe-given>0</b> de <b data-pipe-want>0</b><button type="button" class="btn btn-ghost btn-sm" data-pipe-split>Dividir igualmente</button></div>
+      </div>
+    </div>
+    <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit" data-pipe-go>{{ icon('send', 14) }}Transferir para o Pipeline</button></div>
+    {% endif %}
+  </form>
+</dialog>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='app.js') }}"></script><script src="{{ url_for('static', filename='files.js') }}"></script>{% endblock %}

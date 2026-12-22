@@ -12,7 +12,7 @@
 
 <form class="v2-toolbar v2-filters" method="get" role="search" data-live>
   <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
-  {% if team %}<select name="pessoa" aria-label="{{ 'SDR' if sdr else ('Implantador' if onb else 'Closer') }}"><option value="">{{ 'Todos os SDRs' if sdr else ('Todos os implantadores' if onb else 'Todos os closers') }}</option>{% for u in choices %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>{% endif %}
+  {% if team %}<select name="pessoa" aria-label="{{ 'SDR' if sdr else ('Implantador' if onb else 'Closer') }}"><option value="">{{ 'Todos os SDRs' if sdr else ('Todos os implantadores' if onb else 'Todos os closers') }}</option>{% for u in choices %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if sdr %}<option value="-1" {{ 'selected' if owner == -1 }}>Sem SDR</option>{% endif %}</select>{% endif %}
   <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
   {#- 2.0.0-alfa.54: Novo lead abre o cadastro aqui mesmo (sem passar pela lista de leads) -#}
   {% if sdr %}<button type="button" class="btn btn-sm btn-primary" data-dialog-open="novo-lead">{{ icon('user-plus', 14) }}Novo lead</button>{% endif %}
@@ -22,11 +22,19 @@
 <div class="v2-board" role="list" aria-label="Etapas">
   {% for col in columns %}
   <section id="etapa-{{ col.key }}" class="v2-col {{ 'is-win' if col.key in ('realizada' if sdr else 'ganho',) }} {{ 'is-lost' if col.key in ('perdido', 'perda') }}" role="listitem" aria-label="{{ col.label }}: {{ col.count }} leads">
-    <header class="v2-col-head"><strong>{{ col.label }}{% if sdr and col.key == 'realizada' %} <small>ganho</small>{% endif %}</strong><span class="v2-col-count">{{ col.count|num }}</span></header>
+    {% set picking = sdr and team and col.key == 'novo' and col.leads %}
+    <header class="v2-col-head"><strong>{{ col.label }}{% if sdr and col.key == 'realizada' %} <small>ganho</small>{% endif %}</strong>{% if picking %}<button type="button" class="v2-col-pick" data-pick-start title="Selecionar cards para voltar para a base">{{ icon('list-checks', 14) }}<span class="visually-hidden">Selecionar</span></button>{% endif %}<span class="v2-col-count">{{ col.count|num }}</span></header>
+    {#- 2.0.0-alfa.75: cards de Lead novo que vieram de uma base podem voltar para ela (o card é desfeito) -#}
+    {% if picking %}<div class="v2-pick-bar" data-pick-bar hidden>
+      <span class="v2-pick-line"><span><b data-pick-count>0</b> selecionado(s)</span><button type="button" class="v2-pick-link" data-pick-all>Marcar todos</button><button type="button" class="v2-pick-x" data-pick-stop aria-label="Cancelar seleção">{{ icon('x', 14) }}</button></span>
+      <button type="submit" form="devolver-base" class="btn btn-sm btn-danger" data-pick-go disabled data-confirm="Desfazer os cards selecionados? Os contatos voltam a ficar só na base.">{{ icon('undo', 13) }}Devolver para a base</button>
+      <small class="muted">Só os cards que vieram de uma base e ainda não foram trabalhados.</small>
+    </div>{% endif %}
     <div class="v2-col-body">
       {% for l in col.leads %}
       {% set m = open_meetings.get(l.id) %}
-      <a class="v2-deal" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=funnel) }}">
+      {% if picking %}<label class="v2-deal-check" hidden><input type="checkbox" name="lead" value="{{ l.id }}" form="devolver-base" data-pick-box {{ 'disabled' if not l.base_id }}><span class="visually-hidden">Selecionar {{ l.name }}</span></label>{% endif %}
+      <a class="v2-deal" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=funnel) }}"{% if picking %} data-pick-card{% if not l.base_id %} data-pick-off title="Cadastrado à mão: não veio de uma base"{% endif %}{% endif %}>
         <strong>{{ l.name }}</strong>
         <span class="v2-deal-meta">
           {% if sdr %}
@@ -58,5 +66,6 @@
   {% endfor %}
 </div>
 </div>
+{% if sdr and team %}<form id="devolver-base" method="post" action="{{ url_for('v2.crm_devolver_base') }}" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ request.full_path.rstrip('?') }}"></form>{% endif %}
 {% if sdr %}{{ new_lead_dialog(categories, team, choices, voltar=request.full_path.rstrip('?'), bases=bases) }}{% endif %}
 {% endblock %}

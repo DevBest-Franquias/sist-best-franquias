@@ -23,6 +23,27 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
   com visual, o sistema tenta de outro jeito e, em último caso, avisa "Copiado sem formatação", com os endereços dos links.
 - **Página da COF**: "Ver o e-mail" mostra o texto pronto do candidato e tem o botão Copiar assunto.
 
+## [2.0.0-alfa.75] — 22/12/2026 · Das Bases de leads para o Pipeline SDR
+
+- **Contato já trabalhado = já tem card no Pipeline**, pelo telefone (ou pelo próprio contato). Na tela da base, o
+  quadro **Trabalhado** passa a contar isso ("N de T contatos já têm card no Pipeline · X sem card"); na tabela, o
+  contato com card ganha a etiqueta **No Pipeline**, que abre o card; na lista de bases, cada base mostra a barra **No
+  Pipeline**. O sistema atual (1.x) continua com a contagem de antes.
+- **Criar cards no Pipeline** (no lugar de Subir atividade, na tela da base; só líder e admin) abre uma janela com:
+  - **DDD**: os DDDs dos contatos sem card, com quantos tem em cada; nenhum marcado = todos;
+  - **quantos leads** viram card, até o total disponível (botão Todos);
+  - **já distribuir para os SDRs?** Não: os cards ficam em Lead novo sem SDR. Sim: cada SDR com o campo de quantos
+    recebe (Dividir igualmente); a soma tem de ser igual ao total, senão o botão não libera (e o servidor recusa).
+  - **Transferir para o Pipeline** cria os cards em Lead novo com nome, telefone e e-mail do contato. Vão primeiro os
+    contatos A da pirâmide da base, depois B e C; repartidos, os SDRs recebem um de cada vez, para todos ficarem com
+    leads do topo. Contato que já tem card nunca vira um segundo card.
+- **Pipeline SDR**: os cards sem SDR aparecem em Lead novo (o filtro de SDR ganha a opção **Sem SDR**). No título de
+  Lead novo, o líder ou admin liga a seleção, marca os cards (ou Marcar todos) e usa **Devolver para a base**: o card
+  é desfeito e o contato volta a ficar só na base, disponível de novo. Só volta o card que veio de uma base e ainda não
+  teve nada feito (atividade, anotação, reunião, arquivo, COF ou mudança de etapa); os outros ficam e o aviso diz
+  quantos.
+- Os dados das bases (tabelas do sistema atual) só são lidos: os cards são leads novos do CRM da 2.0.
+
 ## [2.0.0-alfa.74] — 22/12/2026 · Reunião realizada é o ganho do SDR, ficha do lead mais limpa e Liderança
 
 - **Pipeline SDR**: nova coluna **Reunião realizada**, entre Reunião agendada e Perdido. Ela é o ganho do SDR (antes o

@@ -190,6 +190,54 @@ def crm_direct_leads():
     return redirect(request.referrer or url_for("v2.lead_bases"))
 
 
+@bp.route("/crm/bases-de-leads/<int:base_id>/pipeline", methods=["POST"])
+def crm_base_pipeline(base_id):
+    """Criar cards no Pipeline (2.0.0-alfa.75): contatos sem card da base viram leads em Lead novo."""
+    from ..models import Base
+    from . import base_pipeline
+
+    if not crm.is_team():
+        abort(403)
+    base = db.session.get(Base, base_id) or abort(404)
+    back = url_for("v2_main.base_detail", base_id=base.id)
+    quotas = {}
+    for key, raw in request.form.items():
+        if key.startswith("qtd_") and key[4:].isdigit():
+            quotas[int(key[4:])] = raw
+    try:
+        given = base_pipeline.transfer(base, request.form.getlist("ddd"), request.form.get("quantidade"),
+                                       request.form.get("distribuir") == "sim", quotas, current_user.id)
+    except crm.Refused as refused:
+        flash(str(refused), "error")
+        return redirect(back)
+    total = sum(given.values())
+    to_sdr = {uid: n for uid, n in given.items() if uid}
+    detail = f" ({_given_text(to_sdr)})" if to_sdr else ", sem SDR (direcione no Pipeline SDR)"
+    flash(f"{total} card(s) criado(s) em Lead novo no Pipeline SDR{detail}.", "success")
+    return redirect(back)
+
+
+@bp.route("/crm/funil-prospeccao/devolver", methods=["POST"])
+def crm_devolver_base():
+    """Desfaz cards de Lead novo que vieram de uma base e ainda não foram trabalhados (voltam para a base)."""
+    from . import base_pipeline
+
+    if not crm.is_team():
+        abort(403)
+    try:
+        done, kept = base_pipeline.return_to_base(request.form.getlist("lead"))
+    except crm.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        text = f"{done} card(s) desfeito(s): os contatos voltaram a ficar só na base."
+        if kept:
+            text += (f" {kept} ficaram no Pipeline: só volta o card que veio de uma base e ainda não teve nada "
+                     "feito (atividade, anotação, mudança de etapa).")
+        flash(text, "success" if done else "info")
+    back = request.form.get("voltar") or ""
+    return redirect(back if back.startswith("/v2/") else url_for("v2.crm_sdr"))
+
+
 @dataclass
 class _Done:
     """Atividade concluída ou cancelada no registro do lead (entra nas fases da jornada como os outros registros)."""
