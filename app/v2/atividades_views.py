@@ -48,6 +48,7 @@ def _common() -> dict:
             "act_state": at.state, "act_line": at.line, "when_label": at.when_label, "people": crm.people(),
             "team": crm.is_team(), "sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL,
             "stage_label": crm.stage_label, "wa_locked": at.wa_locked, "lock_tip": at.lock_tip,
+            "reply_status": at.reply_status, "reply_tip": at.reply_tip,
             "crm_can": crm.secoes.can}
 
 
@@ -247,6 +248,8 @@ def crm_whatsapp(lead_id):
             abort(404)
     if not (crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead)):
         abort(403)
+    if activity is not None and activity.is_open and not at.can_complete(activity, lead):
+        abort(403)  # a mensagem muda o status da atividade: só o responsável por ela, líder ou admin
     if activity is None or activity.kind != "wa_send":
         send = next((a for a in at.open_of(lead) if a.kind == "wa_send"), None)
         if send is not None and activity is None:
@@ -255,6 +258,9 @@ def crm_whatsapp(lead_id):
         if request.method == "POST":
             abort(403)
         flash(at.lock_tip(lead) + ".", "error")
+        return redirect(back)
+    if request.method == "GET" and activity is not None and at.reply_status(activity) == "aguardando":
+        flash("A mensagem desta atividade já foi enviada e está aguardando resposta.", "error")
         return redirect(back)
     templates = at.templates()
     if request.method == "POST":
@@ -271,7 +277,21 @@ def crm_whatsapp(lead_id):
     values = at.variables(lead)
     return render_template("v2/whatsapp.html", lead=lead, activity=activity, templates=templates, chosen=chosen,
                            filled={t.id: at.fill(t.text, values) for t in templates}, back=back,
-                           wa_base=at.wa_link(lead.phone, ""), **_common())
+                           wa_base=at.wa_link(lead.phone, ""),
+                           loses=bool(activity) and at.loses_without_reply(activity, lead), **_common())
+
+
+@bp.route("/crm/atividades/<int:activity_id>/resposta", methods=["POST"])
+def crm_atividade_resposta(activity_id):
+    """Status da mensagem enviada: Aguardando resposta ou Respondido (2.0.0-alfa.87)."""
+    activity, lead = _activity(activity_id)
+    if not at.can_complete(activity, lead):
+        abort(403)
+    try:
+        flash(at.set_reply(activity, lead, request.form.get("status", ""), current_user.id), "success")
+    except at.Refused as refused:
+        flash(str(refused), "error")
+    return redirect(_safe_back(url_for("v2.crm_lead", lead_id=lead.id)))
 
 
 # ------------------------------------------------------------------ Cadências e horário de operação
@@ -508,7 +528,7 @@ def data_export():
                  "sdr_stage_at", "sales_stage", "sales_stage_at", "lost_reason", "sales_lost_reason", "lead_base_id",
                  "created_at", "updated_at"]
     act_cols = ["id", "lead_id", "owner_id", "type", "title", "due_at", "kind", "meeting_id", "done", "cancelled",
-                "done_at", "done_by", "result", "result_label", "note", "created_at"]
+                "done_at", "done_by", "result", "result_label", "note", "created_at", "wait_from", "replied_at"]
     meet_cols = ["id", "lead_id", "sdr_id", "closer_id", "starts_at", "mode", "rescheduled", "status", "created_at",
                  "result_at"]
     data = {"exportado_em": crm.now_br().isoformat(),

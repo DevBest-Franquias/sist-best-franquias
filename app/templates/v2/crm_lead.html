@@ -1,5 +1,5 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_crm.html" import person, meeting_badge, result_form, schedule_fields, act_buttons, act_type_choice with context %}
+{% from "v2/_crm.html" import person, meeting_badge, result_form, schedule_fields, act_buttons, reply_chip, act_type_choice with context %}
 {% from "v2/_ligacoes.html" import call_row with context %}
 {% block title %}{{ lead.name }}{% endblock %}
 {% set back_url = url_for('v2.crm_lead', lead_id=lead.id) %}
@@ -208,10 +208,9 @@
       {% if phase == 3 %}
         {% set wait = pending|selectattr('kind', 'equalto', 'wa_wait')|first %}
         {% set send = pending|selectattr('kind', 'equalto', 'wa_send')|first %}
-        {% if wait %}
-        <div class="bp-hint warn">{{ icon('hourglass', 16) }}<span class="grow"><b>WhatsApp enviado.</b> Prazo de resposta: <b>{{ wait.due_at.strftime('%d/%m às %H:%M') }}</b> (2 dias úteis de {{ person(people, lead.sdr_id) }}). Se não houver resposta até lá, o lead vai automaticamente para Perdido.</span>{% if can_complete(wait, lead) %}<a class="btn btn-primary btn-sm" href="{{ url_for('v2.crm_atividade_concluir', activity_id=wait.id, voltar=back_url) }}" data-modal>{{ icon('send', 14) }}Registrar resposta</a>{% endif %}</div>
-        {% elif send %}
-        <div class="bp-hint">{{ icon('message-circle', 16) }}<span class="grow"><b>A T2 não conectou: envie o WhatsApp.</b> Ao enviar, começam a contar 2 dias úteis para a resposta. Sem resposta, o lead vai automaticamente para Perdido.</span>{% if can_complete(send, lead) %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=send.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 14) }}Enviar WhatsApp</a>{% endif %}</div>
+        {#- o prazo da mensagem enviada aparece na própria atividade, no Foco (2.0.0-alfa.87) -#}
+        {% if send and not wait %}
+        <div class="bp-hint">{{ icon('message-circle', 16) }}<span class="grow"><b>A T2 não conectou: envie o WhatsApp.</b> Ao enviar, começam a contar 2 dias úteis para a resposta. Sem resposta, o lead vai automaticamente para Perdido.</span>{% if can_complete(send, lead) %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=send.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 14) }}Enviar mensagem</a>{% endif %}</div>
         {% endif %}
       {% endif %}
       {% if not can_act %}<div class="bp-hint">{{ icon('eye', 16) }}<span>Você está vendo este lead em modo leitura{% if lead.onb_stage and not show.onb %}: ele já está no onboarding, com o implantador {{ person(people, lead.impl_id) }}{% elif lead.sales_stage and not show.sales %}: ele já está com o closer{% endif %}.</span></div>{% endif %}
@@ -273,7 +272,7 @@
           <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}" title="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
           <div class="bp-fx grow">
             <b>{{ a.title }}{% if loop.first %}<span class="bp-bd brand nxt">Próximo passo</span>{% endif %}</b>
-            <span>{% if st == 'late' %}<em class="late">Atrasada</em> · {% endif %}{{ when_label(a.due_at, now) }}</span>
+            {% set waits = reply_status(a) == 'aguardando' %}<span>{% if st == 'late' %}<em class="late">{{ 'Prazo vencido' if waits else 'Atrasada' }}</em> · {% endif %}{{ 'Resposta até ' if waits }}{{ when_label(a.due_at, now) }}</span>
             <span class="bp-fown">{{ avatar(people.get(a.owner_id), 'v2-avatar bp-fav') }}{{ person(people, a.owner_id) }}{% if a.owner_id == current_user.id %} (você){% endif %}</span>
           </div>
           {% if a.kind == 'meeting' %}
@@ -292,6 +291,7 @@
             {%- endif -%}
           </div>
           {% endif %}
+          {% if not mine and reply_status(a) %}<div class="bp-fa">{{ reply_chip(a, lead, back_url, False) }}</div>{% endif %}
           {% if mine and a.kind != 'meeting' %}<div class="bp-fa">
             {%- if show.sdr and sdr_ctx and not lead.sales_stage and a.kind != 'meeting' -%}
             {#- 2.0.0-alfa.65: as ações do SDR moram na atividade; o id dela vai junto e fica no registro -#}
@@ -309,7 +309,7 @@
             {%- endif -%}
             {{ act_buttons(a, lead, back_url) }}</div>
           {#- 2.0.0-alfa.84: editar no canto superior direito do card, separado das ações -#}
-          {% if a.kind != 'wa_wait' %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}{% endif %}
+          {% if a.kind != 'wa_wait' and not waits %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}{% endif %}
         </div>
         {% else %}
           {% if lead.sdr_stage == 'novo' and not lead.sales_stage %}

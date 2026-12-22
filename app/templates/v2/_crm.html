@@ -138,11 +138,23 @@
 </div>
 {%- endmacro %}
 
-{#- Botões de contato de uma atividade aberta: WhatsApp (ou travado) e ligar -#}
+{#- Status da mensagem enviada pela atividade (2.0.0-alfa.87): Aguardando resposta ou Respondido, com a explicação -#}
+{% macro reply_chip(a, lead, back_url, can_change=True) -%}
+{% set st = reply_status(a) %}{% if st %}
+<span class="bp-reply is-{{ st }}">
+  {% if can_change %}<form method="post" action="{{ url_for('v2.crm_atividade_resposta', activity_id=a.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back_url }}">{{ icon('hourglass' if st == 'aguardando' else 'check', 13) }}<select name="status" aria-label="Status da mensagem" onchange="this.form.submit()"><option value="aguardando" {{ 'selected' if st == 'aguardando' }}>Aguardando resposta</option><option value="respondido" {{ 'selected' if st == 'respondido' }}>Respondido</option></select></form>
+  {% else %}<span class="bp-reply-ro">{{ icon('hourglass' if st == 'aguardando' else 'check', 13) }}{{ 'Aguardando resposta' if st == 'aguardando' else 'Respondido' }}</span>{% endif %}
+  {% if st == 'aguardando' %}<button type="button" class="bp-tip" aria-label="O que é Aguardando resposta" aria-describedby="dica-{{ a.id }}">{{ icon('info', 15) }}<span class="bp-tip-box" role="tooltip" id="dica-{{ a.id }}">{{ reply_tip(a, lead) }}</span></button>{% endif %}
+</span>
+{% endif %}
+{%- endmacro %}
+
+{#- Botões de contato de uma atividade aberta: enviar mensagem (ou travado, ou o status da enviada) e ligar -#}
 {% macro act_buttons(a, lead, back_url) -%}
-{% if a.type in has_wa %}
-  {% if wa_locked(lead, a) %}<button type="button" class="btn btn-sm bp-wa" disabled title="{{ lock_tip(lead) }}">{{ icon('lock', 13) }}WhatsApp</button>
-  {% else %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=a.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 13) }}WhatsApp</a>{% endif %}
+{{ reply_chip(a, lead, back_url) }}
+{% if a.type in has_wa and reply_status(a) != 'aguardando' %}
+  {% if wa_locked(lead, a) %}<button type="button" class="btn btn-sm bp-wa" disabled title="{{ lock_tip(lead) }}">{{ icon('lock', 13) }}Enviar mensagem</button>
+  {% else %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=a.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 13) }}Enviar mensagem</a>{% endif %}
 {% endif %}
 {% if a.type in has_call and lead.phone and a.kind != 'confirm' %}<a class="btn btn-sm" href="tel:{{ lead.phone }}"{% if dial_on() %} data-dial="{{ url_for('v2.crm_ligar', lead_id=lead.id) }}" data-dial-act="{{ a.id }}"{% endif %}>{{ icon('phone', 13) }}Ligar</a>{% endif %}
 {%- endmacro %}

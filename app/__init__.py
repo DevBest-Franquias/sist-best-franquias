@@ -367,6 +367,8 @@ NEW_COLUMNS = [
     ("v2_lead", "lead_base_id", "INTEGER"),
     ("v2_lead", "data", "TEXT"),
     ("v2_lead", "impl_id", "INTEGER"),
+    ("v2_activity", "wait_from", "TIMESTAMP"),
+    ("v2_activity", "replied_at", "TIMESTAMP"),
     ("v2_lead", "onb_stage", "VARCHAR(20)"),
     ("v2_lead", "onb_stage_at", "TIMESTAMP"),
     ("v2_lead", "onb_lost_reason", "VARCHAR(80)"),

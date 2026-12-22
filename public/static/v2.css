@@ -1975,3 +1975,17 @@ label.field:has(> .req) > .bp-when-field { margin-top: var(--space-4); }
 
 /* 2.0.0-alfa.85: lugar da bolinha em atividade que a pessoa não pode concluir */
 .bp-chk-none { width: 30px; height: 30px; flex: none; }
+
+/* 2.0.0-alfa.87: status da mensagem enviada (Aguardando resposta ou Respondido) com a explicação ao lado */
+.bp-reply { display: inline-flex; align-items: center; gap: 4px; }
+.bp-reply form, .bp-reply-ro { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 0 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--warning-soft); color: var(--warning-text, var(--warning)); }
+.bp-reply-ro { padding-right: 14px; }
+.bp-reply.is-respondido form, .bp-reply.is-respondido .bp-reply-ro { background: var(--success-soft); color: var(--success-text, var(--success)); }
+.bp-reply select { width: auto; height: 34px; min-height: 0; margin: 0; padding: 0 32px 0 0; border: 0; border-radius: 999px; background-color: transparent; background-position: right 10px center; color: inherit; font-size: 13px; font-weight: 600; box-shadow: none; }
+.bp-reply select option { background: var(--surface-card); color: var(--text-strong); }
+.bp-reply form:focus-within { outline: 2px solid var(--focus-ring, var(--primary)); outline-offset: 2px; }
+.bp-reply select:focus { outline: none; box-shadow: none; }
+.bp-tip { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); font-family: inherit; cursor: help; }
+.bp-tip:hover, .bp-tip:focus-visible { color: var(--text-strong); }
+.bp-tip-box { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 30; width: 280px; max-width: 74vw; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-body); box-shadow: 0 10px 30px rgba(0, 0, 0, .28); font-size: 13px; font-weight: 500; line-height: 1.45; text-align: left; white-space: normal; opacity: 0; visibility: hidden; transition: opacity var(--dur-base) var(--ease-standard); }
+.bp-tip:hover .bp-tip-box, .bp-tip:focus .bp-tip-box { opacity: 1; visibility: visible; }

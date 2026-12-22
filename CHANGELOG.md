@@ -9,6 +9,19 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.87] — 22/12/2026 · Mensagem aguardando resposta e Ganho só na Assinatura e pagamento
+
+- O botão WhatsApp das atividades se chama **Enviar mensagem** (mesmo ícone).
+- Ao enviar (ou copiar) a mensagem, a atividade ganha o status **Aguardando resposta**, com o prazo de 2 dias úteis e a
+  explicação ao lado. Se o cliente responder, a pessoa muda para **Respondido**: o prazo deixa de valer e a atividade
+  segue aberta para receber o resultado. O histórico guarda o envio, o prazo e a resposta.
+- Sem resposta no prazo, o lead que está na **prospecção do SDR** vai sozinho para **Perdido**, com o motivo "Não atende
+  / sem retorno" (até aqui isso só valia para a mensagem liberada depois da T2). Com reunião marcada, com o closer ou no
+  onboarding, o status e o prazo aparecem, mas o lead não é perdido sozinho.
+- Enquanto aguarda, a atividade não pode ser reagendada nem reenviada. Mensagens enviadas antes desta versão não mudam.
+- Pipeline Closer: a etapa Assinatura se chama **Assinatura e pagamento**, e o botão **Ganho** só aparece nela. O lead
+  também não vai para Ganho a partir de outra etapa.
+
 ## [2.0.0-alfa.86] — 22/12/2026 · Trocar o SDR ou o closer leva as atividades junto
 
 - Ao trocar o **SDR** ou o **closer** de um lead (na ficha ou direcionando vários de uma vez), as atividades em aberto do

@@ -38,7 +38,7 @@ SDR_LABEL = dict(SDR_STAGES)
 SDR_WIN = "realizada"
 
 SALES_STAGES = [("reuniao", "Reunião agendada"), ("cof", "COF enviada"), ("apto_cfe", "Apto para CFE"),
-                ("alinhamentos", "Alinhamentos finais"), ("assinatura", "Assinatura"), ("ganho", "Ganho"),
+                ("alinhamentos", "Alinhamentos finais"), ("assinatura", "Assinatura e pagamento"), ("ganho", "Ganho"),
                 ("perda", "Perda")]
 SALES_LABEL = dict(SALES_STAGES)
 # Onboarding (2.0.0-alfa.22): o lead entra em Início do onboarding quando o closer marca Ganho e escolhe o
@@ -902,7 +902,8 @@ def sales_targets(lead: V2Lead) -> list[tuple[str, str]]:
         return []  # depois do ganho com o implantador, o funil de vendas fica só para leitura
     if not held(lead):
         return []  # primeiro o resultado da reunião
-    return [(k, v) for k, v in SALES_STAGES if k != lead.sales_stage]
+    # o Ganho só sai de Assinatura e pagamento (2.0.0-alfa.87)
+    return [(k, v) for k, v in SALES_STAGES if k != lead.sales_stage and (k != "ganho" or lead.sales_stage == "assinatura")]
 
 
 def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True,
@@ -914,6 +915,8 @@ def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str 
         raise Refused("O lead não está no funil de vendas.")
     if lead.onb_stage:
         raise Refused("O contrato já foi ganho e o lead está no onboarding.")
+    if to == "ganho" and held(lead) and lead.sales_stage != "assinatura":
+        raise Refused(f"O Ganho só sai da etapa {SALES_LABEL['assinatura']}.")
     if to not in dict(sales_targets(lead)):
         raise Refused("Registre que o potencial franqueado compareceu à reunião antes de mover no funil de vendas.")
     if to == "perda":
