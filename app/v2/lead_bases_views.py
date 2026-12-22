@@ -43,7 +43,7 @@ def _report(report: lb.ImportReport, title: str) -> None:
 def _context() -> dict:
     return {"categories": crm.CATEGORIES, "channels": CHANNELS, "team": crm.is_team(), "people": crm.people(),
             "sdrs": crm.sdr_choices(), "max_direct": crm.MAX_DIRECT, "priorities": BASE_PRIORITIES,
-            "sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL}
+            "sheet_columns": lb.SHEET_COLUMNS, "sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL}
 
 
 @bp.route("/crm/bases")
@@ -66,6 +66,15 @@ def lead_base_new():
         return redirect(url_for("v2.lead_bases") + "#nova")
     _report(report, f"Base {base.name} criada")
     return _back(base)
+
+
+@bp.route("/crm/bases/modelo.xlsx")
+def lead_base_model():
+    buffer = io.BytesIO()
+    lb.model_workbook().save(buffer)
+    buffer.seek(0)
+    return send_file(buffer, as_attachment=True, download_name="modelo-base-de-leads.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @bp.route("/crm/bases/<int:base_id>")

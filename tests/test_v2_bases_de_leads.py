@@ -246,3 +246,22 @@ def test_areas_in_top_list_order(app):
         by_id = {s["id"]: s for s in data["sections"]}
         assert by_id["crm"]["label"] == "Comercial" and by_id["crm"]["pages"] == ["crm.leads", "cof"]
         assert by_id["onboarding"]["label"] == "Implantação" and data["hidden"] == ["pipeline"]
+
+
+def test_sheet_model(app, client):
+    """O formulário mostra as colunas que o sistema lê; o modelo baixado, preenchido, importa sem levar o exemplo."""
+    page = client.get("/v2/crm/bases").get_data(as_text=True)
+    assert "Como montar a planilha" in page and "/v2/crm/bases/modelo.xlsx" in page
+    wb = load_workbook(io.BytesIO(client.get("/v2/crm/bases/modelo.xlsx").data))
+    assert wb.sheetnames == ["Leads", "Exemplo"] and wb["Leads"].max_row == 1
+    wb["Leads"].append(["Ana Lima", "(11) 98888-7777", "ana@exemplo.com"])
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    client.post("/v2/crm/bases/nova", data={"nome": "Do modelo", "categoria": "outbound", "file": (buffer, "m.xlsx")},
+                content_type="multipart/form-data")
+    with app.app_context():
+        lead = V2Lead.query.one()
+        assert (lead.name, lead.phone, lead.email) == ("Ana Lima", "11988887777", "ana@exemplo.com")
+        base_id = lead.lead_base_id
+    assert "Como montar a planilha" in client.get(f"/v2/crm/bases/{base_id}").get_data(as_text=True)

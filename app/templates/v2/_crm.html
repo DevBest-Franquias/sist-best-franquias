@@ -118,3 +118,21 @@
 {% endif %}
 {% if a.type in has_call and lead.phone %}<a class="btn btn-sm" href="tel:{{ lead.phone }}">{{ icon('phone', 13) }}Ligar</a>{% endif %}
 {%- endmacro %}
+
+{#- Como a planilha de leads é lida (colunas de lead_bases.SHEET_COLUMNS) e o modelo para baixar -#}
+{% macro sheet_model(columns) -%}
+<div class="v2-sheet-model">
+  <div class="v2-sheet-head"><strong>Como montar a planilha</strong>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.lead_base_model') }}">{{ icon('download', 14) }}Baixar modelo</a></div>
+  <div class="v2-sheet-scroll"><table>
+    <thead><tr>{% for c in columns %}<th scope="col">{{ c.title }}{% if c.required %} <span class="req">*</span>{% endif %}</th>{% endfor %}</tr></thead>
+    <tbody>{% for i in range(2) %}<tr>{% for c in columns %}<td>{{ c.examples[i] or '(vazio)' }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  <ul>
+    <li>A primeira linha preenchida é o cabeçalho; cada linha abaixo vira um lead. No Excel, só a primeira aba é lida.</li>
+    <li>A ordem das colunas não importa. Colunas a mais são ignoradas.</li>
+    <li>Telefone sempre com DDD. Linha sem nome ou com telefone inválido fica de fora, e telefone repetido entra uma vez.</li>
+    <li>Também valem: {% for c in columns %}{{ c.also }} ({{ c.title }}){{ '; ' if not loop.last else '.' }}{% endfor %}</li>
+  </ul>
+</div>
+{%- endmacro %}
