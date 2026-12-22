@@ -378,7 +378,7 @@ def test_novo_lead_com_origem_na_base(app, client):
 
 
 def test_excluir_lead_inserido_que_ainda_nao_andou(app, client):
-    """2.0.0-alfa.58: em Inseridos individualmente, o lead que ainda não andou (Lead novo, sem atividade, reunião,
+    """2.0.0-alfa.59: em Inseridos individualmente, o lead que ainda não andou (Lead novo, sem atividade, reunião,
     registro de contato nem COF) pode ser excluído; o que já andou mostra o cadeado e o servidor recusa."""
     for name, phone in (("Lead Livre", "21987654501"), ("Lead Andou", "21987654502")):
         client.post("/v2/crm/leads/novo", data={"nome": name, "telefone": phone, "categoria": "inbound"})
@@ -415,7 +415,7 @@ def test_excluir_lead_inserido_que_ainda_nao_andou(app, client):
 
 
 def test_telefone_digitado_sem_zero_depois_do_ddd(app, client):
-    """2.0.0-alfa.58: depois do DDD não vem 0 nem 1, e o celular (11 dígitos) começa com 9."""
+    """2.0.0-alfa.59: depois do DDD não vem 0 nem 1, e o celular (11 dígitos) começa com 9."""
     from app.v2 import crm
 
     assert crm.typed_phone("(21) 09790-7097") is None and crm.typed_phone("(21) 1876-4321") is None

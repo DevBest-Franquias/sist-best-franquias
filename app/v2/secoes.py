@@ -131,6 +131,8 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             return "dados"
         if name.startswith("cof_"):
             return "cof"  # telas do envio de COF (cof_views.py)
+        if name.startswith("com_"):
+            return "comissoes"  # telas e API de comissões (com_views.py)
         if name.startswith("lead_base"):
             return "crm_bases"  # Bases de leads da 2.0 (lead_bases_views.py)
         if name == "crm_painel":

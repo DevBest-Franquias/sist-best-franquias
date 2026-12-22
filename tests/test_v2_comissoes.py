@@ -1,6 +1,7 @@
 """Comissões no BestPipe, fase 1: tabelas v2_com_, cópia espelho do D1, conferência em centavos e bucket do R2."""
 
 import io
+import re
 import sqlite3
 
 import pytest
@@ -188,3 +189,118 @@ def test_arquivos_do_bucket(app, origem, monkeypatch):
     monkeypatch.setenv("COM_R2_ACCESS_KEY_ID", "outra")
     assert cof_arquivos.settings("com")["key"] == "outra" and cof_arquivos.settings()["key"] == "k"
     assert cof_arquivos.settings()["bucket"] == "bucket-da-cof"
+
+
+# ------------------------------------------------------------------ fase 2: telas do time, só consulta
+
+API = "/v2/comissoes/api"
+
+
+def _com_dados(app, papel="admin"):
+    """Traz os dados com o admin dos testes ligado a um acesso de lá (Ana, com o papel pedido)."""
+    with app.app_context():
+        User.query.filter_by(username="admin").one().email = "admin@best.com"
+        db.session.commit()
+        com_copia.copiar()
+        db.session.execute(TABELAS["usuarios"].update().where(TABELAS["usuarios"].c.id == "u1").values(perfil=papel))
+        db.session.commit()
+
+
+def test_dados_no_formato_das_telas(app, client, origem):
+    origem.con.execute("UPDATE vendas SET apolice_id = 'a1' WHERE id = 'v1'")
+    origem.con.execute("UPDATE franquias SET link_token = 'segredo', data_contrato = '2026-01-31' WHERE id = 'f1'")
+    _com_dados(app)
+    d = client.get(f"{API}/dados").json
+    assert d["me"]["perfil"] == "admin" and [v["id"] for v in d["vendas"]] == ["v2", "v1"]
+    v1 = d["vendas"][1]
+    assert v1["apolice"] == {"id": "a1", "nome": "apolice.pdf", "tamanho": 0}
+    assert [(p["mes"], p["bruto"], p["liquido"]) for p in v1["parcelas"]] == [("2026-11", 100.01, 79.01),
+                                                                            ("2026-12", 100.01, 79.01)]
+    assert d["franquias"][0]["dataInicio"] == "2026-03-02" and d["franquias"][0]["linkToken"] == "segredo"
+    assert len(d["usuarios"]) == 3 and "senha" not in client.get(f"{API}/dados").get_data(as_text=True)
+
+
+def test_operador_nao_ve_o_que_e_do_administrador(app, client, origem):
+    _com_dados(app, papel="operador")
+    d = client.get(f"{API}/dados").json
+    assert [u["id"] for u in d["usuarios"]] == ["u1"] and "linkToken" not in d["franquias"][0]
+    assert client.get(f"{API}/regras-comissao").status_code == 403
+    assert client.get(f"{API}/produtos-parceiro").status_code == 200
+
+
+@pytest.mark.parametrize("mudanca", [{"ativo": 0}, {"perfil": "franqueado"}, {"user_id": None}])
+def test_sem_acesso_ativo_do_time_nao_abre(app, client, origem, mudanca):
+    """Nem crachá de administrador do BestPipe abre: vale o acesso no sistema de comissões. Franqueado nunca entra."""
+    _com_dados(app)
+    with app.app_context():
+        db.session.execute(TABELAS["usuarios"].update().where(TABELAS["usuarios"].c.id == "u1").values(**mudanca))
+        db.session.commit()
+    rotas = [r.rule for r in app.url_map.iter_rules() if r.rule.startswith("/v2/comissoes/") and
+             r.rule != "/v2/comissoes/"]
+    assert len(rotas) >= 10
+    for rota in rotas:
+        resposta = client.get(re.sub("<.*?>", "a1", rota))
+        assert resposta.status_code == (403 if "/api/" in rota else 302), rota  # a página volta para o início
+    tela = client.get("/v2/comissoes/").get_data(as_text=True)
+    assert "Sem acesso" in tela and "iframe" not in tela
+
+
+def test_sem_a_secao_no_perfil_nao_abre(app, user_client, origem):
+    _com_dados(app)
+    with app.app_context():
+        comum = User.query.filter(User.is_admin.is_(False)).first().id
+        db.session.execute(TABELAS["usuarios"].update().where(TABELAS["usuarios"].c.id == "u1").values(user_id=comum))
+        db.session.commit()
+    assert user_client.get(f"{API}/dados").status_code != 200
+
+
+def test_nada_grava(app):
+    """Nenhuma rota de comissões aceita gravação nesta fase, seja qual for a tela que chame."""
+    for r in app.url_map.iter_rules():
+        if r.rule.startswith("/v2/comissoes/"):
+            assert r.methods <= {"GET", "HEAD", "OPTIONS"}, r.rule
+
+
+def test_master_entra_sem_cadastro_la(app, origem):
+    with app.app_context():
+        com_copia.copiar()
+    make_master(app)
+    master = login(app, "admin")
+    assert master.get(f"{API}/dados").json["me"]["perfil"] == "admin"
+    tela = master.get("/v2/comissoes/").get_data(as_text=True)
+    assert "Só consulta" in tela and "/v2/comissoes/telas" in tela
+    assert "comissoes/app.js" in master.get("/v2/comissoes/telas").get_data(as_text=True)
+    assert master.get("/v2/comercial/comissoes").headers["Location"].endswith("/v2/comissoes/")
+
+
+def test_arquivo(app, client, origem, monkeypatch):
+    lidos = []
+    monkeypatch.setattr(cof_arquivos, "read", lambda chave, origem="cof": lidos.append((chave, origem)) or b"%PDF")
+    for nome in ("COM_R2_ACCOUNT_ID", "COM_R2_ACCESS_KEY_ID", "COM_R2_SECRET_ACCESS_KEY"):
+        monkeypatch.setenv(nome, "x")
+    _com_dados(app)
+    r = client.get(f"{API}/arquivos/a1")
+    assert r.data == b"%PDF" and r.headers["Content-Disposition"].startswith("inline")
+    assert lidos == [("anexos/a1.pdf", "com")]
+    assert client.get(f"{API}/arquivos/a1?baixar=1").headers["Content-Disposition"].startswith("attachment")
+    assert client.get(f"{API}/arquivos/nada").status_code == 404
+    with app.app_context():  # grande demais para passar pela Vercel: link assinado do bucket certo
+        db.session.execute(TABELAS["arquivos"].update().values(tamanho=9_000_000))
+        db.session.commit()
+    destino = client.get(f"{API}/arquivos/a1").headers["Location"]
+    assert "/comissoes-best-arquivos/anexos/a1.pdf?" in destino and "X-Amz-Expires=120" in destino
+
+
+def test_regras_ficam_no_servidor():
+    """A tabela de percentuais é confidencial: só sai pela rota de administrador, nunca nos arquivos públicos."""
+    from pathlib import Path
+
+    from app.v2 import com_api
+
+    publico = Path(__file__).parent.parent / "public" / "static" / "comissoes"
+    js = (publico / "app.js").read_text(encoding="utf-8")
+    assert 'fetch("/api' not in js and "BESTPIPE.consulta" in js
+    assert not list(publico.rglob("*regras*"))
+    assert com_api.regras_comissao()["consorcio"][0]["parcelas"] and str(
+        com_api.regras_comissao()["consorcio"][0]["parcelas"][0]) not in js
+    assert "parcelas" not in str(com_api.produtos_parceiro())

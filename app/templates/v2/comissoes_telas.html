@@ -1,0 +1,18 @@
+{#- As telas do sistema de comissões, sozinhas numa página: abrem no quadro de v2/comissoes.html -#}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Comissões · BestPipe</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='comissoes/styles.css') }}?v={{ versao }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='comissoes.css') }}?v={{ versao }}">
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+<script>window.BESTPIPE = {{ config|tojson }};</script>
+<script src="{{ url_for('static', filename='comissoes/app.js') }}?v={{ versao }}"></script>
+</body>
+</html>

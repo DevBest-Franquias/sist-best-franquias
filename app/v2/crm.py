@@ -217,7 +217,7 @@ def typed_phone(value) -> str | None:
     if len(digits) == 10:
         return digits if digits[0] != "0" and digits[1] != "0" and digits[2] not in "01" else None
     phone = clean_phone(value)
-    # depois do DDD não vem 0 nem 1; com 11 dígitos é celular, que começa com 9 (2.0.0-alfa.58)
+    # depois do DDD não vem 0 nem 1; com 11 dígitos é celular, que começa com 9 (2.0.0-alfa.59)
     if phone and (phone[2] in "01" or (len(phone) == 11 and phone[2] != "9")):
         return None
     return phone
@@ -312,7 +312,7 @@ _SETUP_EVENTS = ("criado", "responsavel", "dados")
 
 
 def delete_blocker(lead: V2Lead) -> str | None:
-    """Por que o lead não pode ser excluído (None: pode). Só sai o lead que ainda não andou (2.0.0-alfa.58): parado em
+    """Por que o lead não pode ser excluído (None: pode). Só sai o lead que ainda não andou (2.0.0-alfa.59): parado em
     Lead novo, sem atividade, reunião, anotação, arquivo, mensagem, COF nem mudança de etapa."""
     from .cof_models import V2CofEnvio
     from .models import V2Activity, V2LeadFile

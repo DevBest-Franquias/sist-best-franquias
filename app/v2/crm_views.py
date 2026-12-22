@@ -131,7 +131,7 @@ def _given_text(given: dict) -> str:
 
 @bp.route("/crm/leads/<int:lead_id>/excluir", methods=["POST"])
 def crm_lead_delete(lead_id):
-    """Exclui um lead inserido individualmente que ainda não andou (2.0.0-alfa.58): pela tela dele em Bases de leads."""
+    """Exclui um lead inserido individualmente que ainda não andou (2.0.0-alfa.59): pela tela dele em Bases de leads."""
     lead = db.session.get(V2Lead, lead_id)
     if lead is None or not crm.can_see(lead):
         abort(404)
