@@ -251,6 +251,19 @@ dados atuais nem nos que chegam do Pipedrive**. Plano completo: [`docs/revamp-v2
 - **Distribuição para o Pipedrive (via API):** na base, *Enviar leads para o Pipedrive* reparte os contatos entre os SDRs (quantos para cada; um para cada por vez, na ordem da pirâmide) e cria pessoa + negócio no nome de cada SDR, com a **etiqueta do negócio = nome da base** (criada no Pipedrive se não existir). Sem chave da API, dá para baixar a planilha de importação com a etiqueta preenchida. A Fila fica congelada (lógica mantida, sem uso no dia a dia).
 - **Filtros flutuantes** em Ligações, Metas e Pipeline: painel por cima do conteúdo (que fica centralizado), recolhível (lembrado no navegador); a página volta para o mesmo ponto da rolagem ao refiltrar.
 
+## Ligações pela API4COM (2.0)
+
+Tela **Comercial → Ligações** (`app/v2/telefonia.py`). Cada pessoa cola o próprio token, criado no portal da API4COM em
+*Tokens de acesso → Novo Token de Acesso → Nunca expira*. O sistema busca o ramal e cadastra o aviso das ligações sozinho.
+
+- **Botão Ligar** (atividades e ficha do lead): a API4COM chama o Webphone, que precisa estar aberto e online em um só
+  navegador, e depois o lead. O aviso de fim (`/webhooks/api4com/<chave da pessoa>`) registra duração, resultado e gravação.
+- **Discadas direto no Webphone e recebidas** não geram aviso: entram pela lista de chamadas, buscada enquanto a pessoa usa
+  o sistema (no máximo a cada 5 minutos) e uma vez por dia por `/tarefas/ligacoes` (usa `CRON_SECRET`). O lead é achado
+  pelo telefone; sem lead, a ligação fica em *Ligações sem lead*.
+- O token fica criptografado com uma chave derivada da `SECRET_KEY`: se ela mudar, cada pessoa conecta de novo.
+- Trocar a senha na API4COM invalida o token; a tela pede um novo.
+
 ## Integração com o Pipedrive (espelho de atividades)
 
 O sistema espelha as atividades do Pipedrive, onde a extensão da API4COM registra cada ligação, e calcula as métricas na tela **Ligações**.

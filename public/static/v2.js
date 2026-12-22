@@ -1011,3 +1011,103 @@
     if (form.querySelector("[data-pipe-qty]")) refresh(form);
   });
 })();
+
+/* Ligações pela API4COM: botão Ligar, painel da chamada e busca das ligações do Webphone (2.0.0-alfa.82) */
+(function () {
+  var dock, timer, turn = 0;
+  function post(url, data) {
+    var body = new FormData();
+    Object.keys(data || {}).forEach(function (k) { if (data[k]) body.append(k, data[k]); });
+    body.append("csrf_token", document.querySelector('meta[name="csrf-token"]').content);
+    return fetch(url, { method: "POST", body: body, credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) {
+        return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ""); return j; },
+          function () { throw new Error(""); });
+      });
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+  function show(title, text, bad, buttons) {
+    if (!dock) {
+      dock = el("section", "v2-dock");
+      dock.setAttribute("role", "status");
+      dock.setAttribute("aria-live", "polite");
+      document.body.appendChild(dock);
+    }
+    dock.textContent = "";
+    dock.appendChild(el("strong", "", title));
+    dock.appendChild(el("p", bad ? "is-bad" : "", text));
+    var foot = el("div", "v2-dock-foot");
+    (buttons || []).forEach(function (b) { foot.appendChild(b); });
+    var close = el("button", "btn btn-ghost btn-sm", "Fechar");
+    close.type = "button";
+    close.onclick = function () { clearTimeout(timer); turn++; dock.remove(); dock = null; };
+    foot.appendChild(close);
+    dock.appendChild(foot);
+  }
+  function time(s) { return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
+  function draw(call) {
+    var buttons = [];
+    if (call.finish) {
+      var a = el("a", "btn btn-primary btn-sm", "Registrar resultado");
+      a.href = call.finish + "?voltar=" + encodeURIComponent(location.pathname + location.search);
+      a.setAttribute("data-modal", "");
+      buttons.push(a);
+    }
+    if (call.hangup) {
+      var h = el("button", "btn btn-sm", "Desligar");
+      h.type = "button";
+      h.onclick = function () {
+        h.disabled = true;
+        post(call.hangup_url).catch(function (e) { h.disabled = false; dock.querySelector("p").textContent = e.message || "Desligue pelo Webphone."; });
+      };
+      buttons.push(h);
+    }
+    show(call.lead || "Ligação", call.label + (call.clock ? " · " + call.clock : "")
+      + (call.talking !== null ? " · " + time(call.talking) : ""), false, buttons);
+  }
+  function watch(url, mine, n) {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      fetch(url, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (call) {
+          if (mine !== turn) return;
+          draw(call);
+          if (!call.ended) watch(url, mine, n + 1);
+        })
+        .catch(function () { if (mine === turn && n < 400) watch(url, mine, n + 5); });
+    }, n < 20 ? 3000 : 10000);
+  }
+  var busy = false;
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest("[data-dial]");
+    if (!link || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    clearTimeout(timer);
+    var mine = ++turn;
+    link.setAttribute("aria-disabled", "true");
+    show("Ligando", "Abrindo o Webphone. Fale por ele quando o lead atender.");
+    post(link.dataset.dial, { atividade: link.dataset.dialAct })
+      .then(function (call) { if (mine === turn) { draw(call); watch(call.url, mine, 0); } })
+      .catch(function (err) {
+        if (mine === turn) show("Não ligou", err.message || "Não deu para confirmar a ligação. Confira o Webphone antes de tentar de novo.", true);
+      })
+      .then(function () { busy = false; link.removeAttribute("aria-disabled"); });
+  });
+  var auto = document.querySelector("[data-calls-sync]");
+  if (auto) setTimeout(function () { post(auto.dataset.callsSync).catch(function () {}); }, 1500);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-calls-now]");
+    if (!b) return;
+    b.disabled = true;
+    post(b.dataset.callsNow, { agora: "1" }).then(function () { location.reload(); })
+      .catch(function (err) { b.disabled = false; show("Ligações", err.message || "Não deu para buscar agora.", true); });
+  });
+})();

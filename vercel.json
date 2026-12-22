@@ -7,6 +7,10 @@
     {
       "path": "/tarefas/pipedrive",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/tarefas/ligacoes",
+      "schedule": "30 8 * * *"
     }
   ]
 }

@@ -19,6 +19,7 @@ from datetime import date
 from flask import (Blueprint, abort, flash, jsonify, make_response, redirect, render_template, request,
                    send_from_directory, url_for)
 from flask_login import current_user, login_required
+from markupsafe import Markup
 
 from .. import version
 from . import andamento, espelho, fotos, menu, metas, secoes
@@ -112,6 +113,26 @@ def _msg_tabs() -> list[tuple]:
 def v2_context():
     return {"month_label": espelho.month_label, "goal_num": metas.format_number, "op_tabs": _op_tabs,
             "msg_tabs": _msg_tabs}
+
+
+@bp.app_context_processor
+def _calls_context():
+    """Ligações (telefonia.py): se a pessoa pode ligar por aqui e os textos de uma ligação."""
+    from flask import g
+
+    from . import telefonia
+
+    def dial_on() -> bool:
+        if "_v2_dial_on" not in g:
+            g._v2_dial_on = current_user.is_authenticated and telefonia.is_on(current_user.id)
+        return g._v2_dial_on
+
+    def calls_sync() -> Markup:
+        """Marca a tela que, aberta, busca em segundo plano as ligações discadas direto no Webphone."""
+        return Markup('<i hidden data-calls-sync="{}"></i>').format(url_for("v2.crm_ligar_sync")) if dial_on() else ""
+
+    return {"dial_on": dial_on, "calls_sync": calls_sync, "call_label": telefonia.result_label,
+            "call_clock": telefonia.clock, "calls_of": telefonia.of_lead}
 
 
 @bp.app_context_processor
@@ -651,6 +672,7 @@ from . import crm_views  # noqa: E402,F401 (rotas do CRM próprio, no mesmo blue
 from . import onboarding_views  # noqa: E402,F401 (implantação do franqueado: painel, cronograma e modelos)
 from . import lead_bases_views  # noqa: E402,F401 (Bases de leads da 2.0, no mesmo blueprint)
 from . import atividades_views  # noqa: E402,F401 (atividades, cadências, mensagens e metas do CRM)
+from . import telefonia_views  # noqa: E402,F401 (ligações pela API4COM)
 from . import cof_views  # noqa: E402,F401 (envio de COF: dados trazidos do envio-cof, 2.0.0-alfa.19)
 from . import cof_contratos_views  # noqa: E402,F401 (contratos, 2.0.0-alfa.27)
 from . import cof_mensagens_views  # noqa: E402,F401 (mensagens padrão do envio de COF)

@@ -1,5 +1,6 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person, meeting_badge, result_form, schedule_fields, act_buttons, act_type_choice with context %}
+{% from "v2/_ligacoes.html" import call_row with context %}
 {% block title %}{{ lead.name }}{% endblock %}
 {% set back_url = url_for('v2.crm_lead', lead_id=lead.id) %}
 {% set sdr_ctx = funnel == 'sdr' %}
@@ -105,6 +106,16 @@
       </details>
       {% endif %}
 
+      {#- ligações pela API4COM (2.0.0-alfa.82) -#}
+      {% set lead_calls = calls_of(lead) %}{% set talked = lead_calls|sum(attribute='duration') %}
+      <details class="bp-sec" id="ligacoes" {{ 'open' if lead_calls and not lead.sales_stage }}>
+        <summary><span class="num">{{ icon('phone', 13) }}</span><span>Ligações</span><span class="bp-bd">{{ lead_calls|length }}{% if talked %} · {{ call_clock(talked) }}{% endif %}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+        <div class="bp-sb">
+          {% if lead.phone %}<div>{% if dial_on() %}<a class="btn btn-sm" href="tel:{{ lead.phone }}" data-dial="{{ url_for('v2.crm_ligar', lead_id=lead.id) }}">{{ icon('phone', 14) }}Ligar</a>{% else %}<a class="btn btn-sm" href="{{ url_for('v2.crm_ligacoes') }}">{{ icon('plug', 14) }}Conectar a API4COM</a>{% endif %}</div>{% endif %}
+          <div class="bp-list">{% for c in lead_calls %}{{ call_row(c, people) }}{% else %}<p class="muted small">As ligações aparecem aqui sozinhas, com resultado, duração e gravação.</p>{% endfor %}</div>
+        </div>
+      </details>
+
       {#- 1 Qualificação SDR -#}
       <details class="bp-sec" {{ 'open' if sdr_ctx }}>
         <summary><span class="num">1</span><span>Qualificação SDR</span><span class="bp-bd {{ 'green' if qual_count == qual_total }}">{{ qual_count }}/{{ qual_total }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
@@ -115,7 +126,6 @@
           <div><button type="button" class="btn btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('list', 14) }}Ver qualificação</button></div>
           {% elif not show.sdr %}<p class="muted small">O SDR ainda não preencheu a qualificação.</p>
           {% endif %}
-          <label class="field">Relatório automático da ligação<textarea rows="3" disabled placeholder="Preenchido automaticamente após cada ligação pela API4COM (integração futura)"></textarea></label>
           {% if show.sdr %}
           <form method="post" action="{{ url_for('v2.crm_qualificacao', lead_id=lead.id) }}" class="bp-inline-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -125,7 +135,6 @@
           {% else %}
           <div class="field">Gravação da ligação{% if data.get('s2_grav') %}<a href="{{ data.get('s2_grav') }}" target="_blank" rel="noopener">{{ data.get('s2_grav') }}</a>{% else %}<span class="bp-locked">—</span>{% endif %}</div>
           {% endif %}
-          <div class="field">Tempo total da ligação<span class="bp-locked">{{ icon('lock', 13) }}Preenchido ao informar a gravação</span></div>
         </div>
       </details>
 
@@ -355,7 +364,7 @@
               {% else %}
                 {% set won = e.kind == 'etapa' and ((e.funnel == 'sdr' and e.to_stage == 'realizada') or (e.funnel in ('vendas', 'onboarding') and e.to_stage == 'ganho')) %}
                 {% set lost = e.kind == 'etapa' and e.to_stage in ('perdido', 'perda') %}
-                <li data-k="{{ 'act' if e.kind in ('agenda', 'whatsapp') else 'sys' }}"><span class="bp-tdot sm {{ 'ok' if won }} {{ 'bad' if lost }}">{{ icon({'agenda': 'calendar-plus', 'whatsapp': 'message-circle', 'etapa': 'arrow-right', 'criado': 'user-plus', 'responsavel': 'users', 'dados': 'pencil', 'reuniao': 'calendar', 'resultado': 'clipboard-check'}.get(e.kind, 'history'), 12) }}</span>
+                <li data-k="{{ 'act' if e.kind in ('agenda', 'whatsapp', 'ligacao') else 'sys' }}"><span class="bp-tdot sm {{ 'ok' if won }} {{ 'bad' if lost }}">{{ icon({'agenda': 'calendar-plus', 'ligacao': 'phone', 'whatsapp': 'message-circle', 'etapa': 'arrow-right', 'criado': 'user-plus', 'responsavel': 'users', 'dados': 'pencil', 'reuniao': 'calendar', 'resultado': 'clipboard-check'}.get(e.kind, 'history'), 12) }}</span>
                   <div class="bp-tsys"><span>
                     {% if won %}<span class="v2-mark is-won">{{ icon('check', 12) }}{{ 'Ganho do SDR' if e.funnel == 'sdr' else ('Onboarding concluído' if e.funnel == 'onboarding' else 'Contrato ganho') }}</span>{% elif lost %}<span class="v2-mark is-lost">{{ icon('x', 12) }}{{ 'Perdido' if e.funnel == 'sdr' else 'Perda' }}</span>{% endif %}
                     {% if e.kind == 'etapa' %}{% set labels = sdr_label if e.funnel == 'sdr' else (onb_label if e.funnel == 'onboarding' else sales_label) %}Moveu para <b>{{ labels.get(e.to_stage, '') if e.to_stage else 'fora do funil' }}</b> ({{ funnel_name.get(e.funnel, 'funil de vendas') }}){% if e.text %} · {{ e.text }}{% endif %}
@@ -466,4 +475,5 @@
   {% endfor %}
 </dialog>
 {% endif %}
+{{ calls_sync() }}
 {% endblock %}

@@ -207,8 +207,8 @@ def test_lead_page_like_the_image(app, client):
     url = f"/v2/crm/leads/{lead.id}"
     page = sdr.get(url).get_data(as_text=True)
     for text in ("Dados do potencial franqueado", "SDR responsável", "Canal de origem", "Qualificação SDR",
-                 "Relatório automático da ligação", "Gravação da ligação",
-                 "Tempo total da ligação", "Agendamento de reunião",
+                 "As ligações aparecem aqui sozinhas", "Conectar a API4COM", "Gravação da ligação",
+                 "Agendamento de reunião",
                  "Anotação", "Anexar arquivo", "Salvar anotação", "Foco", "Iniciar contato", "Registros",
                  "Movimentações no card", 'class="bp-steps"', "Lead novo", "Tentativa de contato",
                  "Retorno de contato", "Reunião agendada", "Reagendar", "v2-journey-step is-prospeccao"):
@@ -310,7 +310,7 @@ def test_goals_and_data_pages(app, client):
         assert rs.config()["vis"]["sdr"]["calls"]  # recusado
     # Configurações → Dados e integrações (admin)
     page = client.get("/v2/configuracoes/dados").get_data(as_text=True)
-    assert "API4COM" in page and "Em breve" in page and "Pipedrive (sistema legado)" in page
+    assert "API4COM" in page and "0 pessoas conectadas" in page and "Pipedrive (sistema legado)" in page
     export = client.get("/v2/configuracoes/dados/exportar")
     data = json.loads(export.data)
     assert export.status_code == 200 and {"leads", "atividades", "reunioes", "cadencias", "mensagens"} <= set(data)

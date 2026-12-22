@@ -365,6 +365,53 @@ class V2UserPhoto(db.Model):
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
 
+# ------------------------------------------------------------------ Ligações pela API4COM (telefonia.py)
+
+class V2CallUser(db.Model):
+    """API4COM de cada pessoa: o token (criptografado), o ramal e o aviso das ligações."""
+
+    __tablename__ = "v2_call_user"
+    __table_args__ = (db.UniqueConstraint("extension", "domain", name="uq_v2_call_user_ramal"),)
+
+    user_id = db.Column(db.Integer, primary_key=True, autoincrement=False)  # User.id
+    token_enc = db.Column(db.Text, nullable=False)
+    hook_hash = db.Column(db.String(64), unique=True, nullable=False)  # SHA-256 da chave do endereço do aviso
+    extension = db.Column(db.String(20), nullable=False)
+    domain = db.Column(db.String(120), nullable=False, default="")
+    email = db.Column(db.String(255))  # usuário da API4COM dono do token
+    integration_id = db.Column(db.String(40))  # integração criada lá, para retirar ao desconectar
+    active = db.Column(db.Boolean, nullable=False, default=True)  # falso: o token deixou de valer
+    connected_at = db.Column(db.DateTime, nullable=False)
+    synced_at = db.Column(db.DateTime)  # última busca na lista de chamadas
+    synced_until = db.Column(db.DateTime)  # até onde a lista já foi lida
+
+
+class V2Call(db.Model):
+    """Uma ligação, feita pelo botão Ligar (bestpipe) ou trazida da lista da API4COM (webphone)."""
+
+    __tablename__ = "v2_call"
+
+    id = db.Column(db.Integer, primary_key=True)
+    ref = db.Column(db.String(32), unique=True, nullable=False)  # callRef: identificador que vai na chamada e volta
+    api_id = db.Column(db.String(80), unique=True)  # id na API4COM
+    user_id = db.Column(db.Integer, nullable=False, index=True)  # User.id
+    lead_id = db.Column(db.Integer, index=True)  # V2Lead.id; vazio: ligação sem lead
+    activity_id = db.Column(db.Integer, index=True)
+    phone = db.Column(db.String(11), nullable=False, index=True)
+    source = db.Column(db.String(10), nullable=False)  # bestpipe | webphone
+    direction = db.Column(db.String(10), nullable=False, default="saida")  # saida | entrada
+    status = db.Column(db.String(12), nullable=False)  # discando | chamando | falando | encerrada | falhou
+    answered = db.Column(db.Boolean, nullable=False, default=False)
+    duration = db.Column(db.Integer, nullable=False, default=0)  # segundos de conversa
+    cause = db.Column(db.String(40))  # motivo do fim, como a API4COM manda
+    record_url = db.Column(db.String(500))  # não mostrar: quem tem o link ouve a gravação
+    hidden = db.Column(db.Boolean, nullable=False, default=False)  # "Não é lead"
+    started_at = db.Column(db.DateTime, nullable=False, index=True)  # horário de Brasília
+    answered_at = db.Column(db.DateTime)
+    ended_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False)
+
+
 # ------------------------------------------------------------------ Implantação do franqueado (onboarding.py)
 
 class V2OnbPlan(db.Model):

@@ -51,7 +51,7 @@ DEFAULT = [
     ("Bases de leads próprias da 2.0, separadas de Leads; bases do sistema atual de volta em Dados do Pipedrive",
      PHASES[2], "feito"),
     ("Ficha do lead como no desenho, mensagens de WhatsApp e Configurações → Dados e integrações", PHASES[2], "feito"),
-    ("Integração com a API4COM (ligação, gravação e relatório automático na ficha)", PHASES[2], "fazer"),
+    ("Ligações pela API4COM: botão Ligar, registro e gravação no lead e números de cada pessoa", PHASES[2], "feito"),
 ]
 
 

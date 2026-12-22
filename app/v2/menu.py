@@ -54,6 +54,8 @@ _PAGES = [
     Page("onboarding.atividades", "Atividades", "list-checks", "v2.crm_atividades", {"funcao": "onboarding"},
          "atividades", "onboarding", "O que o implantador faz hoje: atrasadas, para hoje e leads sem próximo passo",
          also="onboarding"),
+    Page("crm.ligacoes", "Ligações", "phone", "v2.crm_ligacoes", {}, "atividades", "crm",
+         "Ligações pela API4COM: conectar, números de cada pessoa e gravações"),
     Page("crm.painel", "Painel", "layout-dashboard", "v2.crm_painel", {}, ("crm", "reunioes"), "crm",
          "Funis, números do mês e as reuniões: para registrar, próximas, comparecimento e no-show"),
     Page("crm.bases", "Bases de leads", "layers", "v2.lead_bases", {}, "crm_bases", "crm",
@@ -141,7 +143,7 @@ MENU = [
     # saiu do menu na 2.0.0-alfa.35 (os leads se veem nos pipelines e em Bases de leads; a lista abre pelo pipeline)
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
      "pages": ["crm.painel", "crm.atividades", "crm.sdr", "crm.metas", "crm.atividades_closer", "crm.vendas",
-               "crm.metas_closer", "bases", "crm.cadencias", "crm.mensagens",
+               "crm.metas_closer", "crm.ligacoes", "bases", "crm.cadencias", "crm.mensagens",
                "cof", "cof.contratos", "cof.formulario"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "",
      "pages": ["onboarding.implantacao", "onboarding.atividades", "onboarding.funil", "onboarding.modelos",
@@ -174,6 +176,8 @@ def current_key(fallback: bool = True) -> str | None:
         if name == "atividades":
             role = atividades.role_arg()
             return {"sdr": "crm.atividades", "closer": "crm.atividades_closer"}.get(role, "onboarding.atividades")
+        if name.startswith("ligacoes"):  # tela Ligações; crm_ligar* são ações do lead
+            return "crm.ligacoes"
         if name in ("painel", "sdr", "vendas", "cadencias", "mensagens"):
             return f"crm.{name}"
         if name in ("onb_board", "onb_move"):

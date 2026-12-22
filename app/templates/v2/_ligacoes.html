@@ -1,0 +1,12 @@
+{#- Uma ligação: resultado, duração e gravação. lead: mostra de quem é (tela Ligações) -#}
+{% macro call_row(c, people, lead=None, show_who=True, open_lead=True) -%}
+<div class="bp-arow v2-call">
+  <span class="bp-ai {{ 'warn' if not c.answered }}">{{ icon('phone', 16) }}</span>
+  <div class="bp-at">
+    <b>{% if lead %}{% if open_lead %}<a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ lead.name }}</a>{% else %}{{ lead.name }}{% endif %}{% else %}{{ 'Recebida' if c.direction == 'entrada' else 'Ligação' }} · {{ c.phone|phone }}{% endif %}</b>
+    <span>{{ c.started_at.strftime('%d/%m/%Y %H:%M') }}{% if lead and c.direction == 'entrada' %} · recebida{% endif %}{% if show_who %} · {{ people[c.user_id].display_name if c.user_id in people else 'usuário removido' }}{% endif %}{% if c.source == 'webphone' %} · pelo Webphone{% endif %}</span>
+    {% if c.record_url %}<details class="v2-call-rec"><summary>{{ icon('play', 12) }}Ouvir gravação</summary><audio controls preload="none" src="{{ url_for('v2.crm_ligar_gravacao', call_id=c.id) }}"></audio><small class="muted">O áudio pode levar alguns minutos para ficar pronto.</small></details>{% endif %}
+  </div>
+  <span class="bp-bd {{ 'green' if c.answered }}">{{ call_label(c) }}{% if c.duration %} · {{ call_clock(c.duration) }}{% endif %}</span>
+</div>
+{%- endmacro %}

@@ -174,7 +174,7 @@
 <section class="bp-panel">
   <div class="bp-ph"><h3>Integrações</h3></div>
   <div class="bp-list">
-    <div class="bp-arow"><span class="bp-ai">{{ icon('phone', 16) }}</span><span class="grow"><b>API4COM</b><br><span class="muted small">Ligações, gravação e relatório automático da ligação na ficha do lead.</span></span><span class="bp-bd amber">Em breve</span></div>
+    <div class="bp-arow"><span class="bp-ai">{{ icon('phone', 16) }}</span><span class="grow"><b>API4COM</b><br><span class="muted small">Ligações e gravação na ficha do lead. Cada pessoa conecta a própria conta em Ligações.</span></span><span class="bp-bd {{ 'green' if calls_on }}">{{ calls_on }} {{ 'pessoa conectada' if calls_on == 1 else 'pessoas conectadas' }}</span><a class="btn btn-sm" href="{{ url_for('v2.crm_ligacoes') }}">{{ icon('arrow-right', 14) }}Abrir</a></div>
     <div class="bp-arow"><span class="bp-ai">{{ icon('message-circle', 16) }}</span><span class="grow"><b>WhatsApp</b><br><span class="muted small">O envio abre a conversa com o texto pronto no app do WhatsApp instalado no computador (ou no WhatsApp Web, se a pessoa escolher) e fica registrado no lead.</span></span><span class="bp-bd green">Ativo</span></div>
     <div class="bp-arow"><span class="bp-ai">{{ icon('plug', 16) }}</span><span class="grow"><b>Pipedrive (sistema legado)</b><br><span class="muted small">Os dados do Pipedrive continuam chegando e ficam guardados à parte, na seção Dados do Pipedrive, até o Pipedrive ser desligado. Eles não entram no CRM da 2.0.</span></span>
       {% if can_pipedrive %}<a class="btn btn-sm" href="{{ url_for('v2_integration_admin.index') }}">{{ icon('arrow-right', 14) }}Abrir</a>{% else %}<span class="bp-bd">Legado</span>{% endif %}</div>

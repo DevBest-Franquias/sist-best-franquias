@@ -11,7 +11,7 @@ from flask_login import current_user
 from ..models import db
 from . import atividades as at
 from . import bp, crm
-from .models import V2Activity, V2Cadence, V2Lead, V2Meeting, V2Template
+from .models import V2Activity, V2Cadence, V2CallUser, V2Lead, V2Meeting, V2Template
 
 
 def _safe_back(default: str) -> str:
@@ -485,6 +485,7 @@ def data_integrations():
     from . import cof_views, com_views
 
     return render_template("v2/dados_integracoes.html", counts=counts, com=com_views.quadro(),
+                           calls_on=V2CallUser.query.filter_by(active=True).count(),
                            can_pipedrive=crm.secoes.can("integracao"), cof=cof_views.status(),
                            virada=cof_views.virada() if current_user.is_master else None)
 

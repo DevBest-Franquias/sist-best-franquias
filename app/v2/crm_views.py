@@ -295,7 +295,7 @@ def crm_lead(lead_id):
     files = {}
     for f in V2LeadFile.query.filter_by(lead_id=lead.id).order_by(V2LeadFile.id).all():
         files.setdefault(f.event_id, []).append(f)
-    acts_kinds = ("agenda", "whatsapp")
+    acts_kinds = ("agenda", "whatsapp", "ligacao")
     counts = {"all": len(items), "act": sum(1 for i in items if i.kind == "atividade" or i.kind in acts_kinds),
               "note": sum(1 for i in items if i.kind == "nota"),
               "sys": sum(1 for i in items if i.kind not in ("atividade", "nota") + acts_kinds)}

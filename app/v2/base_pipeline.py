@@ -16,7 +16,7 @@ from sqlalchemy import func, or_, select
 from ..goals import now_br
 from ..models import Contact, db
 from . import crm
-from .models import V2Lead, V2LeadEvent
+from .models import V2Call, V2Lead, V2LeadEvent
 
 MAX_RETURN = 2000  # cards devolvidos de uma vez
 TIER_ORDER = {"A": 0, "B": 1, "C": 2}
@@ -146,7 +146,7 @@ def returnable_ids(leads) -> set[int]:
     ids = {l.id for l in leads if l.base_id and l.sdr_stage == "novo" and not l.sales_stage and not l.onb_stage}
     if not ids:
         return set()
-    for model in (V2Activity, V2Meeting, V2LeadFile, V2CofEnvio):
+    for model in (V2Activity, V2Meeting, V2LeadFile, V2CofEnvio, V2Call):
         ids -= {i for (i,) in db.session.query(model.lead_id).filter(model.lead_id.in_(ids)).distinct()}
     worked = db.session.query(V2LeadEvent.lead_id).filter(V2LeadEvent.lead_id.in_(ids),
                                                           V2LeadEvent.kind.notin_(crm._SETUP_EVENTS)).distinct()

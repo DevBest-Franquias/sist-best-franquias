@@ -9,6 +9,21 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.82] - 22/12/2026 · Ligações pela API4COM
+
+- **Tela Ligações** (menu Comercial): cada pessoa conecta a própria API4COM com um token criado no portal dela. O ramal é
+  encontrado sozinho, e o token fica criptografado e não volta para a tela.
+- **Botão Ligar** (atividades e ficha do lead): liga pelo Webphone, mostra a chamada em andamento (chamando, em ligação,
+  encerrada), deixa desligar e, no fim, abre o registro do resultado da atividade. Quem não conectou continua com o
+  discador do aparelho.
+- **Registro automático no lead**: cada ligação entra na ficha com data, resultado, duração e gravação, e nos registros.
+  As discadas direto no Webphone e as recebidas também entram, pelo telefone do lead, alguns minutos depois.
+- **Ligações sem lead**: telefone que não é de nenhum lead fica numa lista, para vincular ou marcar "Não é lead". Ao
+  cadastrar o lead, a ligação entra nele sozinha.
+- **Números por pessoa** (hoje, 7 dias, mês, 30 dias): feitas, atendidas, taxa, tempo falado, média, leads e recebidas. O
+  SDR vê os próprios; líder e administrador veem os do time.
+- Nada mudou no que vem do Pipedrive.
+
 ## [2.0.0-alfa.81] — 22/12/2026 · Closer registra a reunião antes do horário
 
 - O **closer** já pode registrar o resultado da reunião (Compareceu, Não compareceu, No-show do closer) **antes do

@@ -141,7 +141,7 @@
   {% if wa_locked(lead, a) %}<button type="button" class="btn btn-sm bp-wa" disabled title="{{ lock_tip(lead) }}">{{ icon('lock', 13) }}WhatsApp</button>
   {% else %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=a.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 13) }}WhatsApp</a>{% endif %}
 {% endif %}
-{% if a.type in has_call and lead.phone and a.kind != 'confirm' %}<a class="btn btn-sm" href="tel:{{ lead.phone }}">{{ icon('phone', 13) }}Ligar</a>{% endif %}
+{% if a.type in has_call and lead.phone and a.kind != 'confirm' %}<a class="btn btn-sm" href="tel:{{ lead.phone }}"{% if dial_on() %} data-dial="{{ url_for('v2.crm_ligar', lead_id=lead.id) }}" data-dial-act="{{ a.id }}"{% endif %}>{{ icon('phone', 13) }}Ligar</a>{% endif %}
 {%- endmacro %}
 
 {#- Como a planilha de leads é lida (colunas de lead_bases.SHEET_COLUMNS) e o modelo para baixar -#}

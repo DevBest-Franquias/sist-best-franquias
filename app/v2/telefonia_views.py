@@ -1,0 +1,188 @@
+"""Ligações: conectar a API4COM, ligar para o lead, acompanhar a chamada e os números de cada pessoa. As regras ficam em
+telefonia.py. Cada um vê as próprias ligações; líder, admin e admin master veem as do time."""
+
+from datetime import timedelta
+
+from flask import abort, flash, jsonify, redirect, render_template, request, url_for
+from flask_login import current_user
+from sqlalchemy import or_
+
+from ..models import db
+from . import atividades as at
+from . import bp, crm
+from . import telefonia as tel
+from .atividades_views import _activity, _lead
+from .models import V2Call, V2CallUser, V2Lead
+
+PERIODS = {"hoje": "Hoje", "7dias": "7 dias", "mes": "Este mês", "30dias": "30 dias"}
+
+
+def _range(key: str):
+    today = crm.now_br().date()
+    return {"hoje": today, "7dias": today - timedelta(days=6), "mes": today.replace(day=1),
+            "30dias": today - timedelta(days=29)}[key], today
+
+
+def _call(call_id: int) -> V2Call:
+    """Ligação que a pessoa vê: a dela, as do time (líder) ou a de um lead que ela vê."""
+    call = db.session.get(V2Call, call_id)
+    if call is None or not crm.can_open() and not crm.secoes.can("atividades"):
+        abort(404)
+    if call.user_id != current_user.id and not crm.is_team():
+        lead = db.session.get(V2Lead, call.lead_id) if call.lead_id else None
+        if lead is None or not crm.can_see(lead):
+            abort(404)
+    return call
+
+
+def _own(call_id: int) -> V2Call:
+    """Para mexer na ligação: quem ligou ou o time."""
+    call = _call(call_id)
+    if call.user_id != current_user.id and not crm.is_team():
+        abort(403)
+    return call
+
+
+@bp.route("/crm/ligacoes")
+def crm_ligacoes():
+    team = crm.is_team()
+    who = request.args.get("pessoa", type=int) if team else current_user.id
+    period = request.args.get("periodo") if request.args.get("periodo") in PERIODS else "hoje"
+    start, end = _range(period)
+    loose = tel.loose(who)
+    if loose and tel.rematch(loose):
+        db.session.commit()
+        loose = tel.loose(who)
+    calls, rows = tel.listed(start, end, who), tel.numbers(start, end, who)
+    ids = {c.lead_id for c in calls if c.lead_id}
+    leads = {l.id: l for l in V2Lead.query.filter(V2Lead.id.in_(ids))} if ids else {}
+    on = {u for (u,) in db.session.query(V2CallUser.user_id).filter(V2CallUser.active.is_(True))}
+    return render_template("v2/crm_ligacoes.html", link=tel.link_of(current_user.id), team=team, who=who,
+                           period=period, periods=PERIODS, calls=calls, rows=rows, sum=tel.total(rows), loose=loose,
+                           leads=leads, people=crm.people(), choices=crm.team_choices() if team else [], on=on,
+                           can_see=crm.can_see)
+
+
+@bp.route("/crm/ligacoes/conectar", methods=["POST"])
+def crm_ligacoes_conectar():
+    try:
+        link = tel.connect(current_user.id, request.form.get("token", ""), lambda key: url_for(
+            "integrations.api4com_webhook", key=key, _external=True, _scheme="https"))
+        flash(f"API4COM conectada: ramal {link.extension}.", "success")
+    except crm.Refused as refused:
+        flash(str(refused), "error")
+    return redirect(url_for("v2.crm_ligacoes"))
+
+
+@bp.route("/crm/ligacoes/desconectar", methods=["POST"])
+def crm_ligacoes_desconectar():
+    clean = tel.disconnect(current_user.id)
+    flash("API4COM desconectada. As ligações já registradas continuam aqui." if clean else
+          "API4COM desconectada por aqui, mas ela não respondeu. Apague também o token no portal dela.",
+          "success" if clean else "info")
+    return redirect(url_for("v2.crm_ligacoes"))
+
+
+@bp.route("/crm/ligacoes/<int:call_id>/vincular", methods=["POST"])
+def crm_ligacoes_vincular(call_id):
+    call, text = _own(call_id), " ".join((request.form.get("lead") or "").split())
+    back = redirect(url_for("v2.crm_ligacoes", pessoa=request.form.get("pessoa") or None) + "#sem-lead")
+    if call.lead_id:
+        return back
+    phone, where = tel.dialed_phone(text), []
+    if text.lstrip("#").isdigit() and len(text) < 10:
+        where.append(V2Lead.id == int(text.lstrip("#")))
+    elif phone:
+        where.append(V2Lead.phone.in_(tel.phone_variants(phone)))
+    elif len(text) >= 3:
+        safe = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        where.append(V2Lead.name.ilike(f"%{safe}%", escape="\\"))
+    found = crm.visible().filter(or_(*where)).limit(6).all() if where else []
+    exact = [l for l in found if l.name.casefold() == text.casefold()]
+    if len(found) != 1 and len(exact) == 1:
+        found = exact
+    if len(found) == 1:
+        tel.attach(call, found[0])
+        db.session.commit()
+        flash(f"Ligação vinculada a {found[0].name}.", "success")
+    elif found:
+        flash("Mais de um lead com esse nome: " + ", ".join(f"{l.name} (#{l.id})" for l in found[:5])
+              + ". Vincule pelo número do lead.", "error")
+    else:
+        flash("Nenhum lead encontrado. Use o nome, o telefone ou o número do lead.", "error")
+    return back
+
+
+@bp.route("/crm/ligacoes/<int:call_id>/ignorar", methods=["POST"])
+def crm_ligacoes_ignorar(call_id):
+    _own(call_id).hidden = True
+    db.session.commit()
+    return redirect(url_for("v2.crm_ligacoes", pessoa=request.form.get("pessoa") or None) + "#sem-lead")
+
+
+# ------------------------------------------------------------------ chamada em andamento (respostas em JSON)
+
+def _state(call: V2Call) -> dict:
+    ended = call.status not in tel.OPEN or tel.is_stuck(call)
+    lead = db.session.get(V2Lead, call.lead_id) if call.lead_id else None
+    activity = db.session.get(at.V2Activity, call.activity_id) if call.activity_id else None
+    finish = (url_for("v2.crm_atividade_concluir", activity_id=activity.id)
+              if ended and activity is not None and activity.is_open and activity.kind != "meeting" else None)
+    talking = int((crm.now_br() - call.answered_at).total_seconds()) if call.status == "falando" else None
+    return {"id": call.id, "status": call.status, "label": tel.result_label(call), "ended": ended,
+            "lead": lead.name if lead else "", "clock": tel.clock(call.duration) if call.duration else "",
+            "talking": talking, "finish": finish, "hangup": bool(call.api_id) and not ended,
+            "url": url_for("v2.crm_ligar_estado", call_id=call.id),
+            "hangup_url": url_for("v2.crm_ligar_desligar", call_id=call.id)}
+
+
+@bp.route("/crm/leads/<int:lead_id>/ligar", methods=["POST"])
+def crm_ligar(lead_id):
+    lead, activity = _lead(lead_id), None
+    if request.form.get("atividade", type=int):
+        activity, owner = _activity(request.form.get("atividade", type=int))
+        if owner.id != lead.id:
+            abort(404)
+    try:
+        return jsonify(_state(tel.dial(current_user.id, lead, activity)))
+    except crm.Refused as refused:
+        return jsonify(error=str(refused)), 409
+
+
+@bp.route("/crm/ligacoes/<int:call_id>/estado")
+def crm_ligar_estado(call_id):
+    return jsonify(_state(_own(call_id)))
+
+
+@bp.route("/crm/ligacoes/<int:call_id>/desligar", methods=["POST"])
+def crm_ligar_desligar(call_id):
+    call = _call(call_id)
+    if call.user_id != current_user.id:
+        abort(403)
+    try:
+        tel.hangup(call)
+    except crm.Refused as refused:
+        return jsonify(error=str(refused)), 409
+    return jsonify(ok=True)
+
+
+@bp.route("/crm/ligacoes/<int:call_id>/gravacao")
+def crm_ligar_gravacao(call_id):
+    """Leva ao áudio na API4COM. O link só sai daqui para quem pode ver a ligação."""
+    call = _call(call_id)
+    if not call.record_url:
+        abort(404)
+    answer = redirect(call.record_url)
+    answer.headers["Cache-Control"] = "no-store"
+    answer.headers["Referrer-Policy"] = "no-referrer"
+    return answer
+
+
+@bp.route("/crm/ligacoes/sincronizar", methods=["POST"])
+def crm_ligar_sync():
+    """Chamado em segundo plano pelas telas: traz as ligações discadas direto no Webphone."""
+    try:
+        return jsonify(new=tel.sync(current_user.id, force=request.form.get("agora") == "1"))
+    except (tel.ApiError, crm.Refused):
+        db.session.rollback()
+        return jsonify(new=0, error="A API4COM não respondeu agora. Tente de novo em alguns minutos."), 502

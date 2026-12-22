@@ -128,7 +128,33 @@ def pipedrive_webhook():
     return jsonify(ok=True, processed=event.processed)
 
 
+@bp.route("/webhooks/api4com/<key>", methods=["POST"])
+def api4com_webhook(key):
+    """Aviso de ligação atendida ou terminada (v2/telefonia.py). A API4COM não assina o aviso nem manda cabeçalho nosso:
+    o que o autentica é a chave aleatória do endereço, uma por pessoa, trocada a cada conexão."""
+    from .v2 import telefonia
+
+    if request.content_length is None or request.content_length > 64_000:
+        return jsonify(ok=False), 413
+    known = telefonia.receive(key, request.get_json(force=True, silent=True))
+    if known is None:
+        return jsonify(ok=False), 404
+    return jsonify(ok=True)
+
+
 # --------------------------------------------------------- conferência diária
+
+@bp.route("/tarefas/ligacoes", methods=["GET", "POST"])
+def api4com_cron():
+    """Agendador da Vercel: traz as ligações de todos os conectados (Authorization: Bearer CRON_SECRET)."""
+    from .v2 import telefonia
+
+    cron_secret = os.environ.get("CRON_SECRET", "").strip()
+    header = request.headers.get("Authorization", "")
+    if not (cron_secret and _same(header.removeprefix("Bearer ").strip(), cron_secret)):
+        abort(401)
+    return jsonify(ok=True, **telefonia.sync_all())
+
 
 @bp.route("/tarefas/pipedrive", methods=["GET", "POST"])
 def pipedrive_cron():

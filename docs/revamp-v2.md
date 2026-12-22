@@ -232,3 +232,15 @@ Código em `app/v2/onboarding.py` (regras) e `app/v2/onboarding_views.py` (telas
   pulam fins de semana e feriados.
 - **Dias úteis** (`v2_onb_plan.workdays`): no modelo os dias das etapas são úteis; na cópia do franqueado viram dias
   corridos a partir do início dele. **Subtarefas** ficam em `v2_onb_step.checklist` (JSON).
+
+## Ligações pela API4COM (2.0.0-alfa.82)
+
+Código em `app/v2/telefonia.py` (regras) e `app/v2/telefonia_views.py` (telas). Como usar: README.
+
+- **Um token por pessoa**: a API4COM não tem token de empresa. `v2_call_user` guarda o token criptografado, o ramal e o
+  hash da chave do endereço do aviso, trocada a cada conexão (o aviso da API4COM não é assinado).
+- **`v2_call`** é uma linha por ligação. `ref` (callRef) vai na chamada e volta no aviso; `api_id` evita repetir na busca
+  da lista. Só `callRef` sai daqui nos metadados, nunca dados do lead.
+- **Horários**: a ligação do botão usa o nosso relógio, porque o aviso não diz o fuso. A lista vem em UTC (Z).
+- **O resultado da conversa é do SDR**: a ligação não conclui a atividade; no fim, a tela abre o registro.
+- **A conferir com a primeira conta real**: gravação abrindo no navegador, horários da lista e ligações diretas chegando.

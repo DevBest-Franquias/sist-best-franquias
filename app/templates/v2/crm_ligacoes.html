@@ -1,0 +1,76 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_ligacoes.html" import call_row with context %}
+{% block title %}Ligações{% endblock %}
+{% block content %}
+<div class="v2-head bp-head">
+  <div class="grow"><h1>Ligações</h1><p class="muted">Feitas pela API4COM. Cada uma entra sozinha no lead, com duração, resultado e gravação.</p></div>
+  {% if link and link.active %}<button type="button" class="btn btn-sm" data-calls-now="{{ url_for('v2.crm_ligar_sync') }}">{{ icon('refresh', 14) }}Buscar agora</button>{% endif %}
+</div>
+
+{% if link and link.active %}
+<div class="bp-hint ok">{{ icon('check', 16) }}<span class="grow"><b>API4COM conectada</b> · ramal {{ link.extension }}{% if link.email %} · {{ link.email }}{% endif %}. Deixe o Webphone aberto no Chrome, com “Você está online”, para o botão Ligar funcionar.</span>
+  <form method="post" action="{{ url_for('v2.crm_ligacoes_desconectar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit" data-confirm="Desconectar a sua API4COM? As ligações já registradas continuam aqui.">Desconectar</button></form></div>
+{% else %}
+<section class="bp-panel" id="conectar">
+  <div class="bp-ph"><h3>{{ 'Conecte de novo a sua API4COM' if link else 'Conecte a sua API4COM' }}</h3></div>
+  {% if link %}<p class="text-danger">O token anterior não vale mais. Isso acontece quando a senha da API4COM muda.</p>{% endif %}
+  <ol class="v2-call-steps">
+    <li>Instale a extensão Webphone da API4COM no Chrome e entre com o seu usuário.</li>
+    <li>No portal da API4COM, abra <b>Tokens de acesso</b> e crie um <b>Novo Token de Acesso</b> com validade <b>Nunca expira</b>.</li>
+    <li>Cole o token aqui. Ele é só seu, fica criptografado e não aparece de novo na tela.</li>
+  </ol>
+  <form method="post" action="{{ url_for('v2.crm_ligacoes_conectar') }}" class="bp-row bp-wrap">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field grow">Token da API4COM <span class="req">*</span><input name="token" type="password" required minlength="20" maxlength="300" autocomplete="off" spellcheck="false"></label>
+    <button class="btn btn-primary btn-sm" type="submit">{{ icon('plug', 14) }}Conectar</button>
+  </form>
+  <p class="muted small">Ao conectar, o BestPipe passa a registrar as ligações desse ramal, inclusive as discadas direto no Webphone.</p>
+</section>
+{% endif %}
+
+<div class="bp-row bp-wrap bp-filters">
+  <div class="bp-seg" role="group" aria-label="Período">{% for k, v in periods.items() %}<a class="{{ 'on' if k == period }}" {% if k == period %}aria-current="true"{% endif %} href="{{ url_for('v2.crm_ligacoes', periodo=k, pessoa=who if team else None) }}">{{ v }}</a>{% endfor %}</div>
+  {% if team %}<form method="get" class="bp-row"><input type="hidden" name="periodo" value="{{ period }}">
+    <select name="pessoa" aria-label="Pessoa" onchange="this.form.submit()"><option value="">Todo o time</option>{% for u in choices %}<option value="{{ u.id }}" {{ 'selected' if who == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>
+    <noscript><button class="btn btn-sm" type="submit">Ver</button></noscript></form>{% endif %}
+</div>
+
+<div class="bp-tiles">
+  <div class="bp-tile"><b>{{ sum.made }}</b><span>Ligações feitas</span></div>
+  <div class="bp-tile"><b>{{ sum.answered }}</b><span>Atendidas · {{ sum.rate }}%</span></div>
+  <div class="bp-tile"><b>{{ call_clock(sum.talk) }}</b><span>Tempo falado</span></div>
+  <div class="bp-tile"><b>{{ call_clock(sum.average) }}</b><span>Média por atendida</span></div>
+</div>
+
+{% if team and not who and rows %}
+<section class="bp-panel">
+  <div class="bp-ph"><h3>Por pessoa</h3></div>
+  <div class="table-wrap v2-call-table"><table class="table">
+    <thead><tr><th scope="col">Pessoa</th><th scope="col" class="num">Feitas</th><th scope="col" class="num">Atendidas</th><th scope="col" class="num">Taxa</th><th scope="col" class="num">Tempo falado</th><th scope="col" class="num">Média</th><th scope="col" class="num">Leads</th><th scope="col" class="num">Recebidas</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td><a href="{{ url_for('v2.crm_ligacoes', periodo=period, pessoa=r.user_id) }}">{{ people[r.user_id].display_name if r.user_id in people else 'Usuário removido' }}</a></td><td class="num">{{ r.made }}</td><td class="num">{{ r.answered }}</td><td class="num">{{ r.rate }}%</td><td class="num">{{ call_clock(r.talk) }}</td><td class="num">{{ call_clock(r.average) }}</td><td class="num">{{ r.leads }}</td><td class="num">{{ r.received }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if loose %}
+<section class="bp-panel" id="sem-lead">
+  <div class="bp-ph"><h3>Ligações sem lead <span class="bp-bd amber">{{ loose|length }}</span></h3><span class="muted small">O telefone não é de nenhum lead. Ao cadastrar o lead, a ligação entra nele sozinha.</span></div>
+  <div class="bp-list">
+    {% for c in loose %}
+    <div class="v2-call-loose">{{ call_row(c, people, show_who=team) }}
+      <div class="bp-row bp-wrap">
+        <form method="post" action="{{ url_for('v2.crm_ligacoes_vincular', call_id=c.id) }}" class="bp-row grow"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if team and who %}<input type="hidden" name="pessoa" value="{{ who }}">{% endif %}
+          <input name="lead" class="grow" required placeholder="Nome, telefone ou número do lead" aria-label="Lead da ligação para {{ c.phone|phone }}" autocomplete="off"><button class="btn btn-sm" type="submit">Vincular</button></form>
+        <form method="post" action="{{ url_for('v2.crm_ligacoes_ignorar', call_id=c.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if team and who %}<input type="hidden" name="pessoa" value="{{ who }}">{% endif %}<button class="btn btn-ghost btn-sm" type="submit">Não é lead</button></form>
+      </div></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="bp-panel">
+  <div class="bp-ph"><h3>{{ periods[period] }}</h3>{% if calls|length >= 200 %}<span class="muted small">As 200 mais recentes</span>{% endif %}</div>
+  <div class="bp-list">{% for c in calls %}{% set l = leads.get(c.lead_id) %}{{ call_row(c, people, l, show_who=team, open_lead=l and can_see(l)) }}{% else %}<p class="muted">Nenhuma ligação no período.</p>{% endfor %}</div>
+</section>
+{{ calls_sync() }}
+{% endblock %}

@@ -28,7 +28,7 @@ from ..goals import month_end, now_br
 from ..models import User, db
 from ..normalize import normalize_email, normalize_name, normalize_phone
 from . import secoes
-from .models import V2Lead, V2LeadEvent, V2Meeting
+from .models import V2Call, V2Lead, V2LeadEvent, V2Meeting
 
 SDR_STAGES = [("novo", "Lead novo"), ("tentativa", "Tentativa de contato"), ("retorno", "Retorno de contato"),
               ("reagendar", "Reagendar"), ("reuniao", "Reunião agendada"), ("realizada", "Reunião realizada"),
@@ -408,6 +408,7 @@ def delete_lead(lead: V2Lead) -> None:
     if reason:
         raise Refused(f"{lead.name} não pode ser excluído: {reason[0].lower()}{reason[1:]}")
     V2LeadEvent.query.filter_by(lead_id=lead.id).delete()
+    V2Call.query.filter_by(lead_id=lead.id).update({"lead_id": None}, synchronize_session=False)
     db.session.delete(lead)
     db.session.commit()
 

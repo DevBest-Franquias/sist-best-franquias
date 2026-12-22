@@ -359,6 +359,23 @@ def _onboarding_dias_uteis(conn) -> None:
     stretch_company_model(conn, datetime.now())
 
 
+def _ligacoes(conn) -> None:
+    """2.0.0-alfa.82: tabelas v2_call e v2_call_user (create_all) e a tela Ligações para quem tem as sessões marcadas
+    uma a uma e já via as Atividades, com o mesmo nível."""
+    for user_id, raw in conn.execute(text("SELECT user_id, pages FROM v2_user_access WHERE pages IS NOT NULL")).all():
+        try:
+            pages = json.loads(raw or "{}")
+        except ValueError:
+            continue
+        if not isinstance(pages, dict) or "crm.ligacoes" in pages:
+            continue
+        seen = [pages[k] for k in ("crm.atividades", "crm.atividades_closer", "onboarding.atividades") if k in pages]
+        if seen:
+            pages["crm.ligacoes"] = "editar" if "editar" in seen else "ver"
+            conn.execute(text("UPDATE v2_user_access SET pages = :p WHERE user_id = :u"),
+                         {"p": json.dumps(pages), "u": user_id})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -385,6 +402,7 @@ MIGRATIONS = [
     (21, "2.0.0-alfa.71 · comissões: senha e sessão do franqueado", _comissoes_franqueado),
     (22, "2.0.0-alfa.72 · telefone de cada pessoa (Usuários)", _perfil_usuario),
     (23, "2.0.0-alfa.74 · funil de prospecção: etapa Reunião realizada (ganho do SDR)", _reuniao_realizada),
+    (24, "2.0.0-alfa.82 · ligações pela API4COM", _ligacoes),
 ]
 
 

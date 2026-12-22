@@ -91,6 +91,8 @@ CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_manual_leads": "b
                  "crm_importar_base": "bases", "crm_direct_leads": "crm_bases", "crm_sdr": "funil_sdr",
                  "crm_base_pipeline": "bases", "crm_devolver_base": "funil_sdr",
                  "crm_vendas": "funil_vendas", "crm_reunioes": "reunioes", "crm_atividades": "atividades",
+                 "crm_ligacoes": "atividades", "crm_ligacoes_conectar": "atividades",
+                 "crm_ligacoes_desconectar": "atividades",
                  "crm_metas": "crm_metas", "crm_cadencias": "cadencias",
                  "crm_mensagens": "mensagens", "crm_onboarding": "onboarding",
                  "crm_onb_board": "onboarding", "crm_onb_move": "onboarding", "crm_onb_models": "onboarding",
