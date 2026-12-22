@@ -1,10 +1,9 @@
 {% extends "v2/layout.html" %}
-{% block title %}Contratos{% endblock %}
+{% block title %}Contratos e aditivos · Contratos{% endblock %}
 {% block content %}
-<a class="v2-back-link muted" href="{{ url_for('v2.cof_envios') }}">{{ icon('arrow-left', 14) }} COFs enviadas</a>
 <div class="v2-head v2-head-row">
-  <div><span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
-  <h1>Contratos</h1></div>
+  <div><h1>Contratos e aditivos</h1></div>
+  {% include "v2/_cof_docs_abas.html" %}
   {% set algum = versoes.values()|map('first')|select|selectattr('atual')|list %}
   <span class="v2-cof-head-actions">{% if algum %}<a class="btn btn-primary btn-sm" href="{{ url_for('v2.cof_contrato_novo') }}">{{ icon('plus', 14) }}{{ 'Gerar contrato' if ligado else 'Prévia de contrato' }}</a>{% endif %}</span>
 </div>

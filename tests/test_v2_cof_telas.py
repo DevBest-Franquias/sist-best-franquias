@@ -149,3 +149,22 @@ def test_cof_access_and_lead_page(app):
     page = closer.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     assert 'id="cof"' in page and "COF-0" in page and "assina a partir de" in page
     assert 'id="cof"' not in sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
+
+
+
+def test_contratos_aditivos_e_formulario_no_menu_do_comercial(app, client):
+    """2.0.0-alfa.41: Contratos e aditivos (uma tela, com uma aba para cada) e o formulário de qualificação saem da
+    tela do COF e entram no menu do Comercial; a tela do COF fica só com Modelos e Nova COF."""
+    cof = client.get("/v2/cof/").get_data(as_text=True)
+    nav, body = cof.split('class="v2-nav"')[1].split("</nav>")[0], cof.split("</nav>")[1]
+    assert ">Contratos e aditivos<" in nav and ">Formulário de qualificação<" in nav
+    assert nav.index(">COF<") < nav.index(">Contratos e aditivos<") < nav.index(">Formulário de qualificação<")
+    for path in ("/v2/cof/contratos", "/v2/cof/aditivos", "/v2/cof/formulario", "/v2/cof/mensagens"):
+        assert f'href="{path}"' not in body
+    assert 'href="/v2/cof/modelos"' in body
+    for path, tab in (("/v2/cof/contratos", "/v2/cof/contratos"), ("/v2/cof/aditivos", "/v2/cof/aditivos")):
+        page = client.get(path).get_data(as_text=True)
+        assert "<h1>Contratos e aditivos</h1>" in page and f'aria-selected="true" href="{tab}"' in page
+        assert 'is-active" href="/v2/cof/contratos"' in page and "COFs enviadas</a>" not in page
+    form = client.get("/v2/cof/formulario").get_data(as_text=True)
+    assert 'is-active" href="/v2/cof/formulario"' in form and "COFs enviadas</a>" not in form

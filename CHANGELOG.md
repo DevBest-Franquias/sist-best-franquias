@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.41] — 22/12/2026 · Contratos e aditivos, formulário e mensagens da COF no menu do Comercial
+
+- **Contratos e aditivos** viraram uma tela só, com uma aba para cada, direto no menu do Comercial (antes dois botões
+  dentro da tela do COF).
+- **Formulário de qualificação** também foi para o menu do Comercial.
+- **Mensagens padrão da COF** viraram a aba **COF** da tela **Mensagens**, ao lado dos modelos de WhatsApp.
+- A tela do COF fica só com as COFs enviadas, Modelos e Nova COF.
+
 ## [2.0.0-alfa.40] — 21/12/2026 · Quem do envio de COF ficou sem login no BestPipe
 
 - **No quadro da virada, depois de ligar**: a lista de quem do envio-cof ainda não tem login no BestPipe (ativo lá,

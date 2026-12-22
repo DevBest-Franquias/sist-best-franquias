@@ -1,9 +1,7 @@
 {% extends "v2/layout.html" %}
 {% block title %}Formulário de qualificação{% endblock %}
 {% block content %}
-<a class="v2-back-link muted" href="{{ url_for('v2.cof_envios') }}">{{ icon('arrow-left', 14) }} COFs enviadas</a>
 <div class="v2-head">
-  <span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
   <h1>Formulário de qualificação</h1>
   <p class="muted">Perguntas que o candidato responde no link do formulário. Cada publicação cria uma versão nova: quem já respondeu continua com as respostas ligadas à versão que preencheu, e os links ainda não preenchidos passam a mostrar a versão nova.</p>
 </div>

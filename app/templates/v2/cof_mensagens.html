@@ -1,11 +1,10 @@
 {% extends "v2/layout.html" %}
-{% block title %}Mensagens padrão{% endblock %}
+{% block title %}Mensagens · COF{% endblock %}
 {% block content %}
-<a class="v2-back-link muted" href="{{ url_for('v2.cof_envios') }}">{{ icon('arrow-left', 14) }} COFs enviadas</a>
-<div class="v2-head">
-  <span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
-  <h1>Mensagens padrão</h1>
-  <p class="muted">Textos que aparecem prontos ao mandar a COF e o formulário de qualificação. As variáveis entre chaves são trocadas pelos dados de cada candidato.</p>
+<div class="v2-head bp-head">
+  <div class="grow"><h1>Mensagens</h1>
+  <p class="muted">Mensagens padrão do envio de COF: textos que aparecem prontos ao mandar a COF e o formulário de qualificação. As variáveis entre chaves são trocadas pelos dados de cada candidato.</p></div>
+  {% set tabs, aba, tabs_label = msg_tabs(), 'cof', 'Mensagens' %}{% include "v2/_abas.html" %}
 </div>
 
 {% if not ligado %}

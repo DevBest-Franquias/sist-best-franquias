@@ -1,10 +1,11 @@
 {% extends "v2/layout.html" %}
-{% block title %}Mensagens de WhatsApp{% endblock %}
+{% block title %}Mensagens · WhatsApp{% endblock %}
 {% block content %}
 <div class="v2-head bp-head">
-  <div class="grow"><h1>Mensagens de WhatsApp</h1><p class="muted">Modelos que o SDR e o closer usam para enviar pelo WhatsApp.</p></div>
-  {% if team and not (editing or new) %}<a class="btn btn-sm" href="{{ url_for('v2.crm_mensagens', nova=1) }}#editar">{{ icon('plus', 14) }}Nova mensagem</a>{% endif %}
+  <div class="grow"><h1>Mensagens</h1><p class="muted">Modelos que o SDR e o closer usam para enviar pelo WhatsApp.</p></div>
+  {% set tabs, aba, tabs_label = msg_tabs(), 'whatsapp', 'Mensagens' %}{% include "v2/_abas.html" %}
 </div>
+{% if team and not (editing or new) %}<div class="form-actions"><a class="btn btn-sm" href="{{ url_for('v2.crm_mensagens', nova=1) }}#editar">{{ icon('plus', 14) }}Nova mensagem</a></div>{% endif %}
 
 {% if team %}
 <section class="bp-panel">

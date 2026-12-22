@@ -52,9 +52,14 @@ def test_tela_e_previa_antes_da_virada(app):
     add_user(app, "closer", pd_role="closer")
     closer = login(app, "closer")
     tela = closer.get("/v2/cof/mensagens").get_data(as_text=True)
-    assert "Mensagens padrão" in tela and "Só consulta por enquanto" in tela
+    assert "Mensagens padrão do envio de COF" in tela and "Só consulta por enquanto" in tela
     assert "Salvar mensagem" not in tela and "Criar variável" not in tela and "{instagram_ceo}" in tela
-    assert "/v2/cof/mensagens" in closer.get("/v2/cof/").get_data(as_text=True)
+    # 2.0.0-alfa.41: as mensagens padrão da COF são uma aba de Mensagens (no menu do Comercial), fora da tela do COF
+    assert '/v2/cof/mensagens"' not in closer.get("/v2/cof/").get_data(as_text=True).split("</nav>")[1]
+    assert 'aria-selected="true" href="/v2/cof/mensagens"' in tela and 'href="/v2/crm/mensagens"' in tela
+    assert 'is-active" href="/v2/crm/mensagens"' in tela  # o menu acende Mensagens
+    whats = closer.get("/v2/crm/mensagens").get_data(as_text=True)
+    assert 'aria-selected="true" href="/v2/crm/mensagens"' in whats and 'href="/v2/cof/mensagens"' in whats
 
     previa = closer.post("/v2/cof/mensagens/previa", json={"chave": "whatsapp_cof", "texto": "Oi {primeiro_nome}"})
     assert previa.json["texto"] == "Oi Maria" and any("{link}" in p for p in previa.json["problemas"])

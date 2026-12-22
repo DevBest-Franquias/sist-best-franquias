@@ -219,7 +219,7 @@ def test_menu_by_area(app, client):
         sections, _hidden = menu.load()  # menu padrão: o mesmo desenho
         by_id = {s["id"]: s for s in sections}
         assert "cof" not in by_id and "comissoes" not in by_id
-        assert by_id["crm"]["label"] == "Comercial" and by_id["crm"]["pages"][-1] == "cof"  # 2.0.0-alfa.21
+        assert by_id["crm"]["label"] == "Comercial" and "cof" in by_id["crm"]["pages"]  # 2.0.0-alfa.21 (no fim até a alfa.40)
         assert by_id["ongoing"]["pages"] == ["ongoing.painel", "comissoes"]
 
 
