@@ -320,3 +320,36 @@ def test_novo_lead_pelo_pipeline(app, client):
     resp = client.post("/v2/crm/leads/novo", data={"nome": "Outro Lead", "telefone": "21987654312",
                                                    "categoria": "inbound", "voltar": "https://exemplo.com/"})
     assert "/v2/crm/leads/" in resp.headers["Location"]
+
+
+def test_novo_lead_com_origem_na_base(app, client):
+    """2.0.0-alfa.55: Origem do Novo lead é a lista das bases (ordem alfabética) ou uma nova base, criada com o lead
+    nela; o telefone tem máscara e o SDR responsável mostra o nome de quem cadastra."""
+    with app.app_context():
+        for name in ("Zeta Feira", "Alfa Site"):
+            db.session.add(Base(name=name))
+        db.session.commit()
+        zeta = Base.query.filter_by(name="Zeta Feira").one().id
+    page = client.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    dialog = page.split('id="novo-lead"')[1].split("</dialog>")[0]
+    assert "data-fone" in dialog and 'maxlength="15"' in dialog
+    assert dialog.index("Alfa Site") < dialog.index("Zeta Feira") < dialog.index("+ Adicionar nova base")
+    assert ">Eu<" not in dialog
+    resp = client.post("/v2/crm/leads/novo", data={"nome": "Lead Da Feira", "telefone": "(21) 98765-4401",
+                                                   "categoria": "inbound", "base": str(zeta)})
+    assert resp.status_code == 302
+    resp = client.post("/v2/crm/leads/novo", data={"nome": "Lead Novo Canal", "telefone": "(21) 3876-4402",
+                                                   "categoria": "outbound", "base": "nova", "base_nova": " Canal  Novo "})
+    assert resp.status_code == 302
+    sem_nome = client.post("/v2/crm/leads/novo", data={"nome": "Sem Base", "telefone": "21987654403",
+                                                       "categoria": "inbound", "base": "nova", "base_nova": ""})
+    with app.app_context():
+        feira = V2Lead.query.filter_by(name="Lead Da Feira").one()
+        assert feira.base_id == zeta and feira.origin == "Zeta Feira"
+        assert Contact.query.filter_by(base_id=zeta, phone="21987654401").one().full_name == "Lead Da Feira"
+        canal = Base.query.filter_by(name="Canal Novo").one()
+        novo = V2Lead.query.filter_by(name="Lead Novo Canal").one()
+        assert novo.base_id == canal.id and novo.phone == "2138764402" and canal.channels
+        assert Contact.query.filter_by(base_id=canal.id).count() == 1
+        assert V2Lead.query.filter_by(name="Sem Base").first() is None
+    assert "Informe o nome da nova base" in client.get(sem_nome.headers["Location"]).get_data(as_text=True)

@@ -83,7 +83,7 @@
           <label class="field">SDR responsável<input value="{{ person(people, lead.sdr_id, 'sem SDR') }}" disabled></label>
           {% endif %}
           <label class="field">Nome do potencial franqueado<input name="nome" value="{{ lead.name }}" required maxlength="255"></label>
-          <label class="field">Telefone / WhatsApp<input name="telefone" value="{{ lead.phone|phone }}" required inputmode="tel"></label>
+          <label class="field">Telefone / WhatsApp<input name="telefone" value="{{ lead.phone|phone }}" required inputmode="numeric" maxlength="15" autocomplete="off" data-fone></label>
           <label class="field">E-mail<input name="email" type="email" value="{{ lead.email or '' }}" maxlength="255"></label>
           <label class="field">Categoria do lead<select name="categoria">{% for k, v in categories.items() %}<option value="{{ k }}" {{ 'selected' if lead.category == k }}>{{ v }}</option>{% endfor %}</select></label>
           <label class="field">Canal de origem<select name="origem"><option value="">Selecione…</option>{% for o in origins %}<option {{ 'selected' if lead.origin == o }}>{{ o }}</option>{% endfor %}</select></label>

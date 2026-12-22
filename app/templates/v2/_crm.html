@@ -64,20 +64,24 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro new_lead_dialog(categories, team, sdrs, voltar='') -%}
+{% macro new_lead_dialog(categories, team, sdrs, voltar='', bases=()) -%}
 <dialog class="dialog dialog-md" id="novo-lead" aria-labelledby="novo-lead-titulo">
   <form method="post" action="{{ url_for('v2.crm_lead_new') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if voltar %}<input type="hidden" name="voltar" value="{{ voltar }}">{% endif %}
-    <header class="dialog-head"><div><h2 id="novo-lead-titulo">Novo lead</h2><p class="muted">Cadastro à mão: entra em Lead novo no funil de prospecção e na base Inseridos individualmente no sistema.</p></div>
+    <header class="dialog-head"><div><h2 id="novo-lead-titulo">Novo lead</h2><p class="muted">Cadastro à mão: entra em Lead novo no funil de prospecção e na base escolhida em Origem.</p></div>
       <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <div class="v2-form-grid">
       <label class="field">Nome do potencial franqueado <span class="req">*</span><input name="nome" required maxlength="255" autocomplete="off"></label>
-      <label class="field">Telefone <span class="req">*</span><input name="telefone" required inputmode="tel" placeholder="(11) 98765-4321"></label>
+      <label class="field">Telefone <span class="req">*</span><input name="telefone" required inputmode="numeric" autocomplete="off" placeholder="(11) 98765-4321" maxlength="15" pattern="\(\d{2}\) \d{4,5}-\d{4}" title="DDD + número: 10 ou 11 dígitos" data-fone></label>
       <label class="field">E-mail<input name="email" type="email" maxlength="255"></label>
       <label class="field">Categoria <span class="req">*</span><select name="categoria" required><option value="">Escolha</option>{% for k, v in categories.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
-      <label class="field">Origem<input name="origem" maxlength="120" placeholder="Indicação, evento, site…"></label>
-      {% if team %}<label class="field">SDR responsável<select name="sdr"><option value="">Eu</option>{% for u in sdrs %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
+      <label class="field">Origem<select name="base" data-base-origin>
+        <option value="">Inseridos individualmente no sistema</option>
+        {% for b in bases %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+        <option value="nova">+ Adicionar nova base</option></select></label>
+      {% if team %}<label class="field">SDR responsável<select name="sdr"><option value="">{{ current_user.display_name }}</option>{% for u in sdrs if u.id != current_user.id %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
+      <label class="field" data-base-new hidden>Nome da nova base <span class="req">*</span><input name="base_nova" maxlength="200" placeholder="Ex.: Feira de franquias 2027" disabled></label>
     </div>
     <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Criar lead</button></div>
   </form>

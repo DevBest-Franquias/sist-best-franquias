@@ -58,5 +58,5 @@
   {% endfor %}
 </div>
 </div>
-{% if sdr %}{{ new_lead_dialog(categories, team, choices, voltar=request.full_path.rstrip('?')) }}{% endif %}
+{% if sdr %}{{ new_lead_dialog(categories, team, choices, voltar=request.full_path.rstrip('?'), bases=bases) }}{% endif %}
 {% endblock %}

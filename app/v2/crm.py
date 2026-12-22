@@ -210,11 +210,20 @@ def clean_phone(value) -> str | None:
     return digits if len(digits) in (10, 11) and digits[1] != "0" else None
 
 
+def typed_phone(value) -> str | None:
+    """Telefone digitado na tela (Novo lead e editar lead, 2.0.0-alfa.55): DDD + 8 ou 9 dígitos, guardado como foi
+    digitado. Com 10 dígitos fica com 10 (fixo): o 9 a mais da planilha (celular antigo) não entra aqui."""
+    digits = re.sub(r"\D", "", str(value or ""))
+    if len(digits) == 10 and digits[0] != "0" and digits[1] != "0":
+        return digits
+    return clean_phone(value)
+
+
 def create(form, user_id: int) -> V2Lead:
     name = normalize_name(form.get("nome"))[:255]
     if not name:
         raise Refused("Informe o nome do potencial franqueado.")
-    phone = clean_phone(form.get("telefone"))
+    phone = typed_phone(form.get("telefone"))
     if not phone:
         raise Refused("Telefone inválido: use DDD + número (10 ou 11 dígitos).")
     raw_email = (form.get("email") or "").strip()
@@ -230,16 +239,68 @@ def create(form, user_id: int) -> V2Lead:
     sdr_id = user_id
     if is_team() and form.get("sdr"):
         sdr_id = _user_id(form.get("sdr")) or user_id
+    base = origin_base(form, user_id)
+    origin = base.name if base is not None else (form.get("origem") or "Cadastro manual")
     now = now_br()
     lead = V2Lead(name=name, phone=phone, email=email, category=category,
-                  origin=" ".join((form.get("origem") or "Cadastro manual").split())[:120], sdr_id=sdr_id,
+                  origin=" ".join(origin.split())[:120], sdr_id=sdr_id, base_id=base.id if base is not None else None,
                   sdr_stage="novo", sdr_stage_at=now, created_at=now, created_by=user_id, updated_at=now)
     db.session.add(lead)
+    if base is not None:
+        _add_contact(base, lead)
     db.session.flush()
     _log(lead, "criado", funnel="sdr", to_stage="novo", text=f"Criado à mão · origem {lead.origin}",
          user_id=user_id, at=now)
     db.session.commit()
     return lead
+
+
+def origin_bases():
+    """Bases de leads (as do sistema atual, como na tela Bases de leads) para a Origem do Novo lead, em ordem alfabética."""
+    from ..models import Base
+
+    return sorted(Base.query.all(), key=lambda b: b.name.casefold())
+
+
+def origin_base(form, user_id: int):
+    """Base escolhida na Origem do Novo lead (2.0.0-alfa.55): uma das bases ou uma nova, criada aqui com o nome dado.
+    Sem base, o lead fica em Inseridos individualmente no sistema."""
+    from ..models import Base
+
+    choice = (form.get("base") or "").strip()
+    if not choice:
+        return None
+    if choice != "nova":
+        try:
+            base = db.session.get(Base, int(choice))
+        except (TypeError, ValueError):
+            base = None
+        if base is None:
+            raise Refused("Essa base não existe mais. Escolha outra origem.")
+        return base
+    name = " ".join((form.get("base_nova") or "").split())
+    if not name:
+        raise Refused("Informe o nome da nova base.")
+    if len(name) > 200:
+        raise Refused("O nome da base pode ter no máximo 200 caracteres.")
+    same = Base.query.filter(func.lower(Base.name) == name.lower()).first()
+    if same is not None:
+        return same  # já existe com esse nome: o lead entra nela
+    base = Base(name=name, created_by_id=user_id)
+    base.set_channels(None)
+    db.session.add(base)
+    db.session.flush()
+    return base
+
+
+def _add_contact(base, lead: V2Lead) -> None:
+    """Põe o lead como contato da base (como entraria por planilha); se o telefone já está nela, não duplica."""
+    from ..models import Contact
+    from ..normalize import first_name_of
+
+    if Contact.query.filter_by(base_id=base.id, phone=lead.phone).first() is None:
+        db.session.add(Contact(base_id=base.id, full_name=lead.name[:255], first_name=first_name_of(lead.name)[:120],
+                               phone=lead.phone, email=lead.email))
 
 
 def _user_id(value) -> int | None:
@@ -295,7 +356,7 @@ def update_data(lead: V2Lead, form, user_id: int) -> list[str]:
     name = normalize_name(form.get("nome"))[:255]
     if not name:
         raise Refused("Informe o nome do potencial franqueado.")
-    phone = clean_phone(form.get("telefone"))
+    phone = typed_phone(form.get("telefone"))
     if not phone:
         raise Refused("Telefone inválido: use DDD + número (10 ou 11 dígitos).")
     raw_email = (form.get("email") or "").strip()

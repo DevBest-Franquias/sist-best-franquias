@@ -92,7 +92,7 @@ def crm_leads():
                            funnel=funnel, origin=origin, owner=owner, funnels=crm.funnel_choices(),
                            origins=crm.origin_choices(), owners=crm.owner_choices() if crm.is_team() else [],
                            steps=steps, now=now, stage_label=crm.stage_label, owner_of=crm.owner_of,
-                           time_in_stage=crm.time_in_stage, sdrs=crm.sdr_choices(),
+                           time_in_stage=crm.time_in_stage, sdrs=crm.sdr_choices(), bases=crm.origin_bases(),
                            filtered=bool(search or funnel or origin or owner or manual), manual=manual,
                            **{k: v for k, v in _common().items() if k != "now"})
 
@@ -109,7 +109,8 @@ def crm_lead_new():
     # cadastro pelo pipeline (2.0.0-alfa.54): volta para ele; o lead fica na base Inseridos individualmente no sistema
     voltar = request.form.get("voltar", "")
     if voltar.startswith("/v2/") and "//" not in voltar:
-        flash(f"Lead {lead.name} criado em Lead novo, na base Inseridos individualmente no sistema.", "success")
+        base = lead.origin if lead.base_id else "Inseridos individualmente no sistema"
+        flash(f"Lead {lead.name} criado em Lead novo, na base {base}.", "success")
         return redirect(voltar)
     flash(f"Lead {lead.name} criado em Lead novo.", "success")
     return _back(lead)
@@ -419,6 +420,7 @@ def _board(funnel: str, template: str):
     atividades.safe_expire()
     return render_template(template, columns=columns, owner=owner, search=search, choices=choices,
                            open_meetings=crm.meetings_by_lead(ids), nexts=atividades.next_by_lead(ids), max_cards=crm.MAX_CARDS, funnel=funnel,
+                           bases=crm.origin_bases() if funnel == "sdr" else [],
                            me=current_user, **_common())
 
 

@@ -47,6 +47,6 @@
   {% endif %}
 </section>
 </div>
-{{ new_lead_dialog(categories, team, sdrs) }}
+{{ new_lead_dialog(categories, team, sdrs, bases=bases) }}
 {% endblock %}
 {% block scripts %}{{ super() }}{{ dialog_script() }}{% endblock %}

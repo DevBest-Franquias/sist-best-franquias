@@ -70,7 +70,9 @@ def format_datetime_br(value: datetime | None) -> str:
 
 
 def format_phone(phone: str | None) -> str:
-    """Formatação apenas para exibição: (11) 98765-4321."""
+    """Formatação apenas para exibição: (11) 98765-4321; com 10 dígitos (fixo), (11) 3876-4321."""
+    if phone and len(phone) == 10 and phone.isdigit():
+        return f"({phone[:2]}) {phone[2:6]}-{phone[6:]}"
     if not phone or len(phone) != 11:
         return phone or ""
     return f"({phone[:2]}) {phone[2:7]}-{phone[7:]}"

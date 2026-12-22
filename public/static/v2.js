@@ -601,3 +601,37 @@
   }
   init(document);
 })();
+
+/* Telefone com máscara (2.0.0-alfa.55): só números, até 11 dígitos; os 2 primeiros são o DDD.
+   11 dígitos: (dd) nnnnn-nnnn; 10 dígitos: (dd) nnnn-nnnn. Também a origem "+ Adicionar nova base" do Novo lead. */
+(function () {
+  function phone(value) {
+    var d = String(value || "").replace(/\D/g, "").slice(0, 11);
+    if (!d) return "";
+    if (d.length <= 2) return "(" + d;
+    var ddd = "(" + d.slice(0, 2) + ") ", n = d.slice(2);
+    if (d.length <= 6) return ddd + n;
+    var cut = d.length === 11 ? 5 : 4;
+    return ddd + n.slice(0, cut) + "-" + n.slice(cut);
+  }
+  document.addEventListener("input", function (e) {
+    var el = e.target;
+    if (!el.matches || !el.matches("input[data-fone]")) return;
+    var masked = phone(el.value);
+    if (masked !== el.value) el.value = masked;
+  });
+  document.addEventListener("keydown", function (e) {
+    var el = e.target;
+    if (!el.matches || !el.matches("input[data-fone]")) return;
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !/\d/.test(e.key)) e.preventDefault();
+  });
+  document.addEventListener("change", function (e) {
+    var sel = e.target;
+    if (!sel.matches || !sel.matches("select[data-base-origin]")) return;
+    var box = sel.form && sel.form.querySelector("[data-base-new]");
+    if (!box) return;
+    var on = sel.value === "nova", input = box.querySelector("input");
+    box.hidden = !on; input.disabled = !on; input.required = on;
+    if (on) input.focus();
+  });
+})();
