@@ -3,9 +3,10 @@
 Plano para o sistema de comissões (`DevBest-Franquias/comissoes-best-franquias`) rodar nativo no BestPipe, com o mesmo
 caminho usado na COF. Levantado em 22/12/2026, a partir do código (último commit lido: `a18163e`).
 
-**Situação (22/12/2026):** fases 1 e 2 prontas, com os dados reais conferidos ao centavo e os 82 arquivos no bucket.
-Tudo pronto e travado: o sistema atual continua valendo, e só o admin master grava, num teste que se desfaz. Falta fazer a
-virada (fase 5, passo a passo no fim).
+**Situação: virada feita em 22/12/2026.** As comissões valem no BestPipe (*Ongoing → Comissões*). O endereço antigo
+(`comissoes-best-franquias.vercel.app`) é só do franqueado e do link de venda, e busca os dados aqui. A API do Cloudflare e o
+banco D1 estão fora de uso, guardados para uma eventual volta: não gravar neles. O bucket `comissoes-best-arquivos` continua
+em uso.
 
 ## O que existe hoje
 
