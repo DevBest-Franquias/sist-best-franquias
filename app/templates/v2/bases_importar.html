@@ -1,0 +1,29 @@
+{% extends "v2/layout.html" %}
+{#- + Cadastrar → Importar base, em Bases de leads (2.0.0-alfa.60): abre numa janela (data-modal-body) e envia para a
+    importação de sempre das bases (main.new_base), com as mesmas regras de tratamento e deduplicação. -#}
+{% block title %}Importar base{% endblock %}
+{% block content %}
+<div class="bp-modal" data-modal-body>
+  <form method="post" action="{{ url_for('main.new_base') }}" enctype="multipart/form-data" data-wait="Lendo a planilha e tratando os contatos…" data-wait-detail="Planilhas grandes podem levar alguns segundos.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="dialog-head"><div><h2>Importar base</h2><p class="muted">Os contatos da planilha entram na base escolhida. Telefones que já estão nela são ignorados.</p></div>
+      <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
+    <div class="v2-import-model">
+      <span>{{ icon('file-spreadsheet', 18) }}<span><b>Planilha base padrão</b><br><span class="muted">Colunas Nome completo, Telefone e E-mail.</span></span></span>
+      <a class="btn btn-sm" href="{{ url_for('main.template_download', kind='base') }}" download>{{ icon('download', 14) }}Baixar planilha</a>
+    </div>
+    <label class="field">Planilha de contatos (.xlsx ou .csv) <span class="req">*</span>
+      <input type="file" name="file" accept=".xlsx,.xlsm,.csv" data-max-mb="{{ upload_limit_mb }}" required></label>
+    <label class="field">Base que recebe os contatos <span class="req">*</span>
+      <select name="base_id" required data-import-base>
+        <option value="">Escolha a base</option>
+        {% for b in bases %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+        <option value="nova">+ Criar nova base</option>
+      </select></label>
+    <label class="field" data-import-new hidden>Nome da nova base <span class="req">*</span>
+      <input name="name" maxlength="200" placeholder="Ex.: Feira de franquias 2027" disabled></label>
+    <div class="form-actions"><a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('upload', 14) }}Importar</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -309,7 +309,7 @@ def test_lead_bases_is_the_legacy_screen_with_manual_leads(app, client):
     # 2.0.0-alfa.48: título Bases de leads e cards como nas outras telas, sem o bloco roxo nem os textos dele
     assert "<h1>Bases de leads</h1>" in page and 'class="hero' not in page and "Quanto de cada base" not in page
     assert '<h2 class="v2-bases-title">Bases</h2>' in page  # 2.0.0-alfa.49: entre os números e as bases
-    assert "Nova base ou importar" in page and ">Envios<" not in page.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert ">Cadastrar<" in page and "Nova base ou importar" not in page and ">Envios<" not in page.split('class="v2-nav"')[1].split("</nav>")[0]
     card = page.split("base-card-manual")[1].split("base-card-foot")[0]
     assert "Inseridos individualmente no sistema" in card and "<strong>2</strong>" in card  # o da planilha não conta
     assert 'href="/v2/crm/bases/inseridos"' in card and "Trabalhados" in card
@@ -426,3 +426,44 @@ def test_telefone_digitado_sem_zero_depois_do_ddd(app, client):
     assert resp.status_code == 302
     with app.app_context():
         assert V2Lead.query.filter_by(name="Fone Errado").first() is None
+
+
+def test_cadastrar_lead_ou_importar_base(app, client):
+    """2.0.0-alfa.60: em Bases de leads, + Cadastrar abre Lead individualmente ou Importar base, cada um numa janela.
+    Importar base: planilha padrão para baixar, a planilha e a base que recebe os contatos (ou uma nova)."""
+    with app.app_context():
+        db.session.add(Base(name="Zeta Feira"))
+        db.session.add(Base(name="Alfa Site"))
+        db.session.commit()
+        zeta = Base.query.filter_by(name="Zeta Feira").one().id
+    page = client.get("/v2/comercial/bases/").get_data(as_text=True)
+    menu = page.split('class="v2-dropdown"')[1].split("</details>")[0]
+    assert ">Cadastrar<" in menu
+    assert 'href="/v2/crm/bases/cadastrar-lead" data-modal' in menu and 'href="/v2/crm/bases/importar" data-modal' in menu
+
+    lead_form = client.get("/v2/crm/bases/cadastrar-lead").get_data(as_text=True)
+    assert "data-modal-body" in lead_form and 'action="/v2/crm/leads/novo"' in lead_form
+    assert 'name="voltar" value="/v2/comercial/bases/"' in lead_form
+    resp = client.post("/v2/crm/leads/novo", data={"nome": "Lead Das Bases", "telefone": "21987654601",
+                                                   "categoria": "inbound", "voltar": "/v2/comercial/bases/"})
+    assert resp.headers["Location"].endswith("/v2/comercial/bases/")
+
+    form = client.get("/v2/crm/bases/importar").get_data(as_text=True)
+    assert "data-modal-body" in form and 'href="/v2/comercial/bases/modelos/base.xlsx"' in form
+    assert 'action="/v2/comercial/bases/bases/nova"' in form and 'type="file" name="file"' in form
+    assert form.index("Alfa Site") < form.index("Zeta Feira") < form.index("+ Criar nova base")
+    modelo = client.get("/v2/comercial/bases/modelos/base.xlsx")
+    assert modelo.status_code == 200 and modelo.data[:2] == b"PK"
+
+    def send(**data):
+        rows = [("Carla Mota", "11987650101", ""), ("Davi Reis", "11987650102", "")]
+        return client.post("/v2/comercial/bases/bases/nova", data={"file": (_csv(rows), "b.csv"), **data},
+                           content_type="multipart/form-data")
+
+    assert send(base_id=str(zeta)).status_code == 200  # base que já existe
+    assert send(base_id="nova", name="Base Nova Da Janela").status_code == 200
+    assert send(base_id="").status_code == 400  # sem escolher a base
+    with app.app_context():
+        assert Contact.query.filter_by(base_id=zeta).count() == 2
+        nova = Base.query.filter_by(name="Base Nova Da Janela").one()
+        assert Contact.query.filter_by(base_id=nova.id).count() == 2

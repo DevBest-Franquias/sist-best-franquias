@@ -72,13 +72,14 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro new_lead_dialog(categories, team, sdrs, voltar='', bases=()) -%}
-<dialog class="dialog dialog-md" id="novo-lead" aria-labelledby="novo-lead-titulo">
+{#- Formulário do Novo lead: no diálogo do Pipeline SDR e de Inseridos, e na janela do + Cadastrar de Bases de leads
+    (2.0.0-alfa.60) -#}
+{% macro new_lead_form(categories, team, sdrs, voltar='', bases=(), cancel='') -%}
   <form method="post" action="{{ url_for('v2.crm_lead_new') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if voltar %}<input type="hidden" name="voltar" value="{{ voltar }}">{% endif %}
     <header class="dialog-head"><div><h2 id="novo-lead-titulo">Novo lead</h2><p class="muted">Cadastro à mão: entra em Lead novo no funil de prospecção e na base escolhida em Origem.</p></div>
-      <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+      {% if cancel %}<a class="btn btn-ghost btn-sm" href="{{ cancel }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>{% else %}<button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button>{% endif %}</header>
     <div class="v2-form-grid">
       <label class="field">Nome do potencial franqueado <span class="req">*</span><input name="nome" required maxlength="255" autocomplete="off"></label>
       <label class="field">Telefone <span class="req">*</span><input name="telefone" required inputmode="numeric" autocomplete="off" placeholder="(11) 98765-4321" maxlength="15" pattern="\(\d{2}\) \d{4,5}-\d{4}" title="DDD + número: 10 ou 11 dígitos" data-fone></label>
@@ -91,8 +92,13 @@
       {% if team %}<label class="field">SDR responsável<select name="sdr"><option value="">{{ current_user.display_name }}</option>{% for u in sdrs if u.id != current_user.id %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
       <label class="field" data-base-new hidden>Nome da nova base <span class="req">*</span><input name="base_nova" maxlength="200" placeholder="Ex.: Feira de franquias 2027" disabled></label>
     </div>
-    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Criar lead</button></div>
+    <div class="form-actions">{% if cancel %}<a class="btn btn-sm" href="{{ cancel }}" data-dialog-close>Cancelar</a>{% else %}<button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button>{% endif %}<button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Criar lead</button></div>
   </form>
+{%- endmacro %}
+
+{% macro new_lead_dialog(categories, team, sdrs, voltar='', bases=()) -%}
+<dialog class="dialog dialog-md" id="novo-lead" aria-labelledby="novo-lead-titulo">
+{{ new_lead_form(categories, team, sdrs, voltar=voltar, bases=bases) }}
 </dialog>
 {%- endmacro %}
 

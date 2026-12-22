@@ -627,11 +627,24 @@
   });
   document.addEventListener("change", function (e) {
     var sel = e.target;
-    if (!sel.matches || !sel.matches("select[data-base-origin]")) return;
-    var box = sel.form && sel.form.querySelector("[data-base-new]");
+    if (!sel.matches || !sel.matches("select[data-base-origin], select[data-import-base]")) return;
+    var box = sel.form && sel.form.querySelector(sel.matches("[data-import-base]") ? "[data-import-new]" : "[data-base-new]");
     if (!box) return;
     var on = sel.value === "nova", input = box.querySelector("input");
     box.hidden = !on; input.disabled = !on; input.required = on;
     if (on) input.focus();
   });
+})();
+
+/* Menus de botão (<details class="v2-dropdown">, 2.0.0-alfa.60): fecham ao escolher, ao clicar fora e com Esc */
+(function () {
+  function closeAll(except) {
+    document.querySelectorAll("details.v2-dropdown[open]").forEach(function (d) { if (d !== except) d.open = false; });
+  }
+  document.addEventListener("click", function (e) {
+    var item = e.target.closest(".v2-dropdown-menu a, .v2-dropdown-menu button");
+    if (item) { closeAll(); return; }
+    closeAll(e.target.closest("details.v2-dropdown"));
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
 })();

@@ -89,7 +89,8 @@ def new_base():
     """Adicionar contatos: criando uma base nova ou numa base já existente."""
     bases = db.session.scalars(select(Base).order_by(Base.name)).all()
     form = {
-        "mode": request.values.get("mode", "nova"),
+        # a janela Importar base da 2.x (2.0.0-alfa.60) manda só a base: "nova" cria uma, um número usa a que existe
+        "mode": request.values.get("mode") or ("existente" if request.values.get("base_id", "nova") != "nova" else "nova"),
         "name": request.form.get("name", ""),
         "description": request.form.get("description", ""),
         "base_id": request.values.get("base_id", type=int),
