@@ -27,7 +27,7 @@ DADOS = {"nome_completo": "  Paula   Lima Souza ", "cpf": "529.982.247-25", "ema
 def r2(monkeypatch):
     """R2 de mentira: o modelo de teste em modelos/ho.pdf e o que for salvo fica num dicionário."""
     arquivos = {"modelos/ho.pdf": modelo_pdf()}
-    monkeypatch.setattr(cof_arquivos, "configured", lambda: True)
+    monkeypatch.setattr(cof_arquivos, "configured", lambda *_: True)
     monkeypatch.setattr(cof_arquivos, "read", lambda key: arquivos[key])
     monkeypatch.setattr(cof_arquivos, "save", lambda key, body, content_type="application/pdf":
                         arquivos.__setitem__(key, body))

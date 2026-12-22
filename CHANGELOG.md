@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.56] — 22/12/2026 · Comissões, fase 1: trazer os dados do sistema de comissões
+
+Começo da vinda do sistema de comissões para dentro do BestPipe (plano em `docs/comissoes-integracao.md`). O sistema
+atual continua valendo e não muda. Nenhum franqueado tem acesso pelo BestPipe.
+
+- **Configurações → Dados e integrações → Comissões** (só o admin master): **Trazer os dados** copia unidades, vendas,
+  parcelas, notas, SplitC, fornecedores e o resto do cadastro. Pode repetir: a cópia fica igual ao sistema de lá,
+  inclusive no que foi excluído. Senhas não vêm.
+- **Conferência ao centavo**: vendas, parcelas e notas são somadas nos dois bancos, por unidade e mês, e o quadro lista
+  o que não bater. Também avisa quando o sistema de lá ganha um dado novo que a cópia ainda não traz.
+- **Conferir arquivos no R2**: apólices, notas e planilhas existem no bucket e têm o tamanho certo.
+
 ## [2.0.0-alfa.55] — 22/12/2026 · Novo lead: máscara de telefone, nome do SDR e origem pelas bases
 
 - **Telefone** do Novo lead (e da edição do lead) aceita só números, até 11 dígitos, com máscara: os 2 primeiros são o

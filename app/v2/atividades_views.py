@@ -482,9 +482,9 @@ def data_integrations():
     counts = {"leads": V2Lead.query.count(), "atividades": V2Activity.query.count(),
               "reunioes": V2Meeting.query.count(), "mensagens": V2Template.query.count(),
               "cadencias": V2Cadence.query.count()}
-    from . import cof_views
+    from . import cof_views, com_views
 
-    return render_template("v2/dados_integracoes.html", counts=counts,
+    return render_template("v2/dados_integracoes.html", counts=counts, com=com_views.quadro(),
                            can_pipedrive=crm.secoes.can("integracao"), cof=cof_views.status(),
                            virada=cof_views.virada() if current_user.is_master else None)
 

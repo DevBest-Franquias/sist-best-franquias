@@ -580,3 +580,4 @@ from . import cof_views  # noqa: E402,F401 (envio de COF: dados trazidos do envi
 from . import cof_contratos_views  # noqa: E402,F401 (contratos, 2.0.0-alfa.27)
 from . import cof_mensagens_views  # noqa: E402,F401 (mensagens padrão do envio de COF)
 from . import cof_formulario_views  # noqa: E402,F401 (editor do formulário de qualificação)
+from . import com_views  # noqa: E402,F401 (comissões: dados trazidos do sistema de comissões)
