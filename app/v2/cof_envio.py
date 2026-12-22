@@ -257,9 +257,47 @@ def link_formulario(envio: V2CofEnvio) -> str:
     return _externo("cof_publico.qualificacao", token=envio.token_qualificacao)
 
 
+def no_pipeline(lead) -> bool:
+    """Lead no pipeline (2.0.0-alfa.53): no funil de vendas do closer, sem perda. Só ele recebe COF e formulário."""
+    return lead is not None and bool(lead.sales_stage) and lead.sales_stage != "perda"
+
+
+def leads_no_pipeline(q: str = "", limite: int = 30) -> list:
+    """Leads que a pessoa vê e estão no pipeline, por nome, e-mail ou telefone (sem busca, os movidos por último)."""
+    import re as _re
+
+    from . import crm
+    from .models import V2Lead
+
+    query = crm.visible(V2Lead.query).filter(V2Lead.sales_stage.isnot(None), V2Lead.sales_stage != "perda")
+    t = (q or "").strip()[:100]
+    if t:
+        termo = "%" + _re.sub(r"([\\%_])", r"\\\1", t.lower()) + "%"
+        cond = [db.func.lower(V2Lead.name).like(termo, escape="\\"),
+                db.func.lower(V2Lead.email).like(termo, escape="\\")]
+        d = _re.sub(r"\D", "", t)
+        if len(d) >= 3:
+            cond.append(V2Lead.phone.like(f"%{d}%"))
+        query = query.filter(db.or_(*cond))
+    return query.order_by(V2Lead.sales_stage_at.desc(), V2Lead.id.desc()).limit(limite).all()
+
+
+def formulario_liberado(envio: V2CofEnvio) -> bool:
+    """O formulário de qualificação só vai para lead que está no pipeline (2.0.0-alfa.53): a COF ligada a um lead do
+    CRM que está no funil de vendas do closer, sem perda. Fora disso, o link não sai nas mensagens nem na tela (quem
+    já recebeu o link continua conseguindo abrir)."""
+    if not envio.lead_id:
+        return False
+    from .models import V2Lead
+
+    return no_pipeline(db.session.get(V2Lead, envio.lead_id))
+
+
 def mensagem_whatsapp(envio: V2CofEnvio, tipo: str | None) -> str:
+    # sem o link do formulário (o parágrafo dele sai) quando o lead não está no pipeline
     return cof_mensagens.aplicar(cof_mensagens.atual("whatsapp_cof")["texto"], envio.nome_completo, link(envio),
-                                 MODELO.get(tipo) if tipo else None, link_formulario(envio),
+                                 MODELO.get(tipo) if tipo else None,
+                                 link_formulario(envio) if formulario_liberado(envio) else None,
                                  cof_mensagens.variaveis())
 
 

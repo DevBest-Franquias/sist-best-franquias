@@ -185,9 +185,13 @@ def campos_com_valores(modelo: V2CofModeloContrato, tipo: str, envio: V2CofEnvio
     return out
 
 
-def buscar_candidatos(q: str, limite: int = 20) -> list[tuple[V2CofEnvio, str | None]]:
-    """Candidatos por nome, e-mail ou CPF (sem busca, os mais recentes). Envios excluídos ficam de fora."""
-    query = (V2CofEnvio.query.filter(V2CofEnvio.excluido_em.is_(None))
+def buscar_candidatos(q: str, limite: int = 20, so_com_formulario: bool = False) -> list[tuple[V2CofEnvio, str | None]]:
+    """Candidatos por nome, e-mail ou CPF (sem busca, os mais recentes). Envios excluídos ficam de fora; com
+    so_com_formulario, só quem já preencheu o formulário de qualificação (contrato, desde a 2.0.0-alfa.53)."""
+    query = V2CofEnvio.query.filter(V2CofEnvio.excluido_em.is_(None))
+    if so_com_formulario:
+        query = query.filter(V2CofEnvio.qualificacao_preenchida_em.isnot(None))
+    query = (query
              .outerjoin(V2CofModelo, V2CofModelo.id == V2CofEnvio.modelo_cof_id).add_columns(V2CofModelo.tipo))
     t = (q or "").strip()[:100]
     if t:

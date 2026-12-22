@@ -9,7 +9,10 @@
     arquivos base em Modelos, como no COF -#}
 <form class="v2-cof-bar" method="get" role="search">
   <label class="v2-searchbar">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Buscar franqueado" aria-label="Buscar franqueado"></label>
-  <span class="v2-cof-head-actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('v2.cof_contrato_modelos') }}">{{ icon('file-text', 14) }}Modelos</a></span>
+  {#- 2.0.0-alfa.53: Modelos é um botão, com Gerar contrato ao lado (só para quem preencheu o formulário) -#}
+  {% set algum = versoes.values()|map('first')|select|selectattr('atual')|list %}
+  <span class="v2-cof-head-actions"><a class="btn btn-sm" href="{{ url_for('v2.cof_contrato_modelos') }}">{{ icon('file-text', 14) }}Modelos</a>
+  {% if algum %}<a class="btn btn-primary btn-sm" href="{{ url_for('v2.cof_contrato_novo') }}">{{ icon('plus', 14) }}{{ 'Gerar contrato' if ligado else 'Prévia de contrato' }}</a>{% endif %}</span>
 </form>
 
 {% if not ligado %}
@@ -22,7 +25,7 @@
   <div class="grow"><h3>Contrato gerado</h3><p class="muted">{{ gerado.nome_franqueado }}. O PDF fica guardado na lista abaixo.</p></div>
   <div class="v2-cof-done-actions">
     <a class="btn btn-primary btn-sm" href="{{ url_for('v2.cof_documento_pdf', tipo='contratos', doc_id=gerado.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }}Baixar PDF</a>
-    <a class="btn btn-sm" href="{{ url_for('v2.cof_contrato_novo', de=gerado.id, **({'envio': gerado.envio_id} if gerado.envio_id else {'sem': 1})) }}">{{ icon('pencil', 14) }}Editar e gerar de novo</a>
+    {% if gerado.envio_id %}<a class="btn btn-sm" href="{{ url_for('v2.cof_contrato_novo', de=gerado.id, envio=gerado.envio_id) }}">{{ icon('pencil', 14) }}Editar e gerar de novo</a>{% endif %}
   </div>
 </section>
 {% endif %}

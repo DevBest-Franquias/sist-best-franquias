@@ -156,8 +156,24 @@ def test_pdf_das_respostas(app):
 
 
 def test_nova_cof_com_dados_no_endereco(app):
+    """Os dados no endereço preenchem a COF; desde a 2.0.0-alfa.53 ela precisa de um lead no pipeline do closer."""
+    from datetime import datetime
+
+    from app.models import User
+    from app.v2.models import V2Lead
+
     add_user(app, "closer", pd_role="closer")
-    pagina = login(app, "closer").get("/v2/cof/nova?nome=Ana+Paz&cpf=52998224725&email=ana@x.com&telefone=21987654321"
-                                      "&modelo=home_office").get_data(as_text=True)
+    with app.app_context():
+        now = datetime(2026, 12, 1, 10)
+        closer = User.query.filter_by(username="closer").one()
+        lead = V2Lead(name="Ana", phone="21900000000", category="inbound", closer_id=closer.id, sdr_stage="reuniao",
+                      sdr_stage_at=now, sales_stage="cof", sales_stage_at=now, created_at=now, updated_at=now)
+        db.session.add(lead)
+        db.session.commit()
+        lead_id = lead.id
+    cliente = login(app, "closer")
+    assert "1. Escolha o lead" in cliente.get("/v2/cof/nova?nome=Ana+Paz").get_data(as_text=True)
+    pagina = cliente.get(f"/v2/cof/nova?lead={lead_id}&nome=Ana+Paz&cpf=52998224725&email=ana@x.com"
+                         "&telefone=21987654321&modelo=home_office").get_data(as_text=True)
     assert 'value="Ana Paz"' in pagina and 'value="529.982.247-25"' in pagina and 'value="(21) 98765-4321"' in pagina
     assert 'value="ana@x.com"' in pagina

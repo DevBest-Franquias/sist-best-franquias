@@ -212,7 +212,10 @@ def crm_lead(lead_id):
     cofs = cof_telas.do_lead(lead) if cof_pode else []
     from . import cof_publico
 
+    from .cof_envio import no_pipeline
+
     return render_template("v2/crm_lead.html", lead=lead, cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
+                           cof_no_pipeline=no_pipeline(lead),
                            cof_ligado=cof_pode and cof_publico.ligado(), items=items, journey=crm.journey(items),
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,
                            sdr_targets=crm.sdr_targets(lead),

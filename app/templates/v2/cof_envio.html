@@ -30,14 +30,14 @@
   <p class="muted">O e-mail automático está desligado: mande o link pelo WhatsApp (a mensagem já leva o link da COF e o do formulário) ou copie. Os links são pessoais.</p>
   <div class="v2-cof-links">
     <label class="field">Link da COF<span class="v2-copy"><input readonly value="{{ envio_link.cof }}" aria-label="Link da COF"><button class="btn btn-sm" type="button" data-copy="{{ envio_link.cof }}">{{ icon('copy', 14) }}Copiar</button></span></label>
-    <label class="field">Link do formulário de qualificação<span class="v2-copy"><input readonly value="{{ envio_link.formulario }}" aria-label="Link do formulário"><button class="btn btn-sm" type="button" data-copy="{{ envio_link.formulario }}">{{ icon('copy', 14) }}Copiar</button></span></label>
+    {% if envio_link.formulario %}<label class="field">Link do formulário de qualificação<span class="v2-copy"><input readonly value="{{ envio_link.formulario }}" aria-label="Link do formulário"><button class="btn btn-sm" type="button" data-copy="{{ envio_link.formulario }}">{{ icon('copy', 14) }}Copiar</button></span></label>{% endif %}
   </div>
   <details class="v2-cof-msg"><summary>Ver a mensagem do WhatsApp</summary><pre>{{ envio_link.mensagem }}</pre></details>
   <div class="v2-cof-actions">
     <a class="btn btn-primary btn-sm v2-wa" href="{{ envio_link.whatsapp }}" target="_blank" rel="noopener">{{ icon('message-circle', 14) }}Enviar pelo WhatsApp</a>
     <button class="btn btn-sm" type="button" data-copy="{{ envio_link.mensagem }}">{{ icon('copy', 14) }}Copiar mensagem</button>
     <button class="btn btn-sm" type="button" data-copy-email title="Assunto: {{ envio_link.email.assunto }}">{{ icon('mail', 14) }}Copiar e-mail</button>
-    <a class="btn btn-ghost btn-sm" href="{{ envio_link.whatsapp_formulario }}" target="_blank" rel="noopener" title="Só o link do formulário de qualificação">{{ icon('message-circle', 14) }}Reenviar só o formulário</a>
+    {% if envio_link.whatsapp_formulario %}<a class="btn btn-ghost btn-sm" href="{{ envio_link.whatsapp_formulario }}" target="_blank" rel="noopener" title="Só o link do formulário de qualificação">{{ icon('message-circle', 14) }}Reenviar só o formulário</a>{% endif %}
   </div>
 </section>
 {% endif %}
@@ -45,7 +45,7 @@
 <div class="v2-cof-actions">
   <a class="btn btn-sm" href="{{ url_for('v2.cof_pdf', envio_id=e.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }}PDF da COF enviada</a>
   <a class="btn btn-ghost btn-sm" href="{{ url_for('cof_publico.cof', token=e.token) }}" target="_blank" rel="noopener" title="A página que o candidato abre pelo link da COF">{{ icon('external-link', 14) }}Página do candidato</a>
-  <a class="btn btn-ghost btn-sm" href="{{ url_for('cof_publico.qualificacao', token=e.token_qualificacao) }}" target="_blank" rel="noopener" title="O formulário de qualificação que o candidato preenche">{{ icon('external-link', 14) }}Formulário do candidato</a>
+  {% if form_ok or e.qualificacao_preenchida_em %}<a class="btn btn-ghost btn-sm" href="{{ url_for('cof_publico.qualificacao', token=e.token_qualificacao) }}" target="_blank" rel="noopener" title="O formulário de qualificação que o candidato preenche">{{ icon('external-link', 14) }}Formulário do candidato</a>{% endif %}
 </div>
 
 <section class="card">
@@ -53,6 +53,7 @@
     {% if e.qualificacao_preenchida_em %}<span class="badge badge-success">Preenchido</span>{% else %}<span class="badge badge-neutral">Não preenchido</span>{% endif %}</div>
   <p class="muted">{% if e.qualificacao_preenchida_em %}Preenchido em {{ t.br(e.qualificacao_preenchida_em) }}.{% elif e.qualificacao_aberta_em %}O candidato abriu o formulário em {{ t.br(e.qualificacao_aberta_em) }}, mas ainda não enviou.{% else %}O candidato ainda não abriu o formulário.{% endif %}
     Status da qualificação: <b>{{ t.STATUS_QUALIFICACAO.get(e.status_qualificacao, e.status_qualificacao) }}</b>.</p>
+  {% if not form_ok and not e.qualificacao_preenchida_em %}<div class="bp-hint">{{ icon('info', 16) }}<span>O formulário de qualificação só é enviado para leads que estão no pipeline do closer{% if not e.lead_id %}, e esta COF não está ligada a um lead do CRM{% endif %}.</span></div>{% endif %}
   {% if e.qualificacao_preenchida_em %}<a class="btn btn-sm btn-primary" href="{{ url_for('v2.cof_respostas', envio_id=e.id) }}">{{ icon('file-text', 14) }}Ver respostas</a> <a class="btn btn-sm" href="{{ url_for('v2.cof_respostas_pdf', envio_id=e.id) }}">{{ icon('download', 14) }}PDF das respostas</a>{% endif %}
 </section>
 
@@ -77,7 +78,7 @@
 
 <section class="card">
   <div class="card-head"><h3>{{ icon('file-text', 18) }} Contratos e aditivos</h3>
-    <span class="v2-cof-head-actions"><a class="btn btn-sm" href="{{ url_for('v2.cof_contrato_novo', envio=e.id) }}">{{ icon('plus', 14) }}{{ 'Gerar contrato' if envio_link else 'Prévia de contrato' }}</a>
+    <span class="v2-cof-head-actions">{% if e.qualificacao_preenchida_em %}<a class="btn btn-sm" href="{{ url_for('v2.cof_contrato_novo', envio=e.id) }}">{{ icon('plus', 14) }}{{ 'Gerar contrato' if envio_link else 'Prévia de contrato' }}</a>{% else %}<span class="muted small" title="O contrato só é gerado para quem preencheu o formulário de qualificação">Contrato depois do formulário</span>{% endif %}
     <a class="btn btn-sm" href="{{ url_for('v2.cof_aditivo_novo', envio=e.id) }}">{{ icon('plus', 14) }}{{ 'Gerar aditivo' if envio_link else 'Prévia de aditivo' }}</a></span></div>
   {% if documentos %}
   <ul class="v2-cof-docs">

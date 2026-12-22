@@ -9,6 +9,17 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.53] — 22/12/2026 · Gerar COF e Gerar contrato com regras: lead no pipeline e formulário preenchido
+
+- **COF**: Modelos virou botão e ganhou **Gerar COF** ao lado. A COF só é gerada para leads que estão no pipeline
+  do closer (no funil de vendas, sem perda): o botão começa escolhendo o lead numa lista só com eles. A ficha do
+  lead fora do pipeline não mostra mais o botão de COF.
+- **Contratos**: Modelos virou botão e ganhou **Gerar contrato** ao lado. O contrato só é gerado para quem já
+  preencheu o formulário de qualificação: a lista de candidatos mostra só esses e "Gerar sem candidato" saiu.
+- **Formulário de qualificação**: só é enviado para leads no pipeline. Fora dele, a página da COF não mostra o link
+  do formulário nem "Reenviar só o formulário", e o parágrafo do formulário sai da mensagem e do e-mail da COF.
+  Quem já recebeu o link continua conseguindo abrir.
+
 ## [2.0.0-alfa.52] — 22/12/2026 · Sessões liberadas sempre à mostra, por pessoa
 
 - Sai a legenda "O que cada função vê" da tela de Usuários: o que cada pessoa vê se marca nela.

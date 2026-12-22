@@ -32,7 +32,11 @@
     {% endfor %}
   </ul>
   {% else %}<p class="muted">Nenhum candidato encontrado.</p>{% endif %}
+  {% if so_formulario %}
+  <p class="muted small">Aparecem só os candidatos que já preencheram o formulário de qualificação: o contrato sai deles.</p>
+  {% else %}
   <p class="muted small">O franqueado não está na lista? <a href="{{ url_for(novo_ep, sem=1, **extra_qs) }}">Gerar sem candidato</a> (todas as variáveis em branco).</p>
+  {% endif %}
 </section>
 {% else %}
 <section class="card">

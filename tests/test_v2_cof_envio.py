@@ -99,9 +99,9 @@ def test_previa_antes_da_virada(app, r2):
         assert V2CofEnvio.query.count() == 0 and V2CofEvento.query.count() == 0 and V2CofPessoa.query.count() == 0
     assert list(r2) == ["modelos/ho.pdf"]
 
-    erro = closer.post("/v2/cof/nova", data=dict(DADOS, cpf="123"))
+    erro = closer.post("/v2/cof/nova", data=dict(DADOS, cpf="123", lead=lead_id))
     assert erro.status_code == 400 and "CPF inválido" in erro.get_data(as_text=True)
-    sem_modelo = closer.post("/v2/cof/nova", data=dict(DADOS, modelo="sala_comercial")).get_data(as_text=True)
+    sem_modelo = closer.post("/v2/cof/nova", data=dict(DADOS, modelo="sala_comercial", lead=lead_id)).get_data(as_text=True)
     assert "Não há modelo de COF cadastrado para esse tipo" in sem_modelo
 
     assert closer.post("/v2/cof/envios/x/situacao").status_code == 404
@@ -113,7 +113,12 @@ def test_criar_mandar_e_acompanhar(app, r2):
         cof_publico.ligar(True)
     closer = login(app, "closer")
     lista = closer.get("/v2/cof/").get_data(as_text=True)
-    assert "Nova COF" not in lista and 'href="/v2/cof/nova"' not in lista  # 2.0.0-alfa.46: a COF sai da ficha do lead
+    # 2.0.0-alfa.53: Modelos é um botão, com Gerar COF ao lado, que começa escolhendo um lead do pipeline
+    acoes = lista.split('class="v2-cof-head-actions"')[1].split("</span>")[0]
+    assert 'class="btn btn-sm" href="/v2/cof/modelos"' in acoes and 'href="/v2/cof/nova"' in acoes and "Gerar COF" in acoes
+    escolha = closer.get("/v2/cof/nova").get_data(as_text=True)
+    assert "1. Escolha o lead" in escolha and f'href="/v2/cof/nova?lead={lead_id}"' in escolha
+    assert closer.post("/v2/cof/nova", data=DADOS).status_code == 400  # sem lead, nada é gerado
     resp = closer.post("/v2/cof/nova", data=dict(DADOS, lead=lead_id))
     assert resp.status_code == 302 and "novo=1" in resp.headers["Location"]
 
@@ -258,3 +263,33 @@ def test_modelos(app, r2, monkeypatch):
         assert [(m.versao, m.nome_arquivo) for m in atuais] == [(3, "COF 2027.pdf")]
         assert V2CofModelo.query.count() == 2  # a versão antiga fica
     assert "Versão 3 em uso" in admin.get("/v2/cof/modelos").get_data(as_text=True)
+
+
+def test_cof_e_formulario_so_para_lead_no_pipeline(app, r2):
+    """2.0.0-alfa.53: a COF só é gerada, e o formulário de qualificação só é enviado, para lead no pipeline do closer
+    (no funil de vendas, sem perda)."""
+    lead_id = _seed(app)
+    with app.app_context():
+        cof_publico.ligar(True)
+    closer = login(app, "closer")
+    resp = closer.post("/v2/cof/nova", data=dict(DADOS, lead=lead_id))
+    envio_page = resp.headers["Location"]
+    with app.app_context():
+        token_form = V2CofEnvio.query.one().token_qualificacao
+    assert f"/qualificacao/{token_form}" in closer.get(envio_page).get_data(as_text=True)
+    with app.app_context():  # o lead sai do pipeline (perda)
+        lead = db.session.get(V2Lead, lead_id)
+        lead.sales_stage = "perda"
+        db.session.commit()
+    page = closer.get(envio_page).get_data(as_text=True)
+    assert f"/qualificacao/{token_form}" not in page and "Reenviar só o formulário" not in page
+    assert "só é enviado para leads que estão no pipeline" in page
+    assert "Preencha pelo link" not in unquote(page)  # o parágrafo do formulário sai da mensagem
+    # e nem COF nova: a ficha não mostra o botão, e o endereço direto volta para a escolha do lead
+    ficha = closer.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
+    assert f"/v2/cof/nova?lead={lead_id}" not in ficha and "quando o lead está no pipeline" in ficha
+    fora = closer.get(f"/v2/cof/nova?lead={lead_id}").get_data(as_text=True)
+    assert "não está no pipeline do closer" in fora and f'href="/v2/cof/nova?lead={lead_id}"' not in fora
+    assert closer.post("/v2/cof/nova", data=dict(DADOS, lead=lead_id)).status_code == 400
+    with app.app_context():
+        assert V2CofEnvio.query.count() == 1

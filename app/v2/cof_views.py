@@ -236,19 +236,20 @@ def cof_envio(envio_id):
     lead = _lead(item.lead_id)
     modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
     envio_link = None
+    form_ok = cof_envio.formulario_liberado(item)  # formulário só para lead no pipeline (2.0.0-alfa.53)
     if _ligado():  # depois da virada: o link que o time manda ao candidato
         msg = cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None)
-        msg_form = cof_envio.mensagem_formulario(item)
-        envio_link = {"cof": cof_envio.link(item), "formulario": cof_envio.link_formulario(item), "mensagem": msg,
-                      "whatsapp": cof_mensagens.link_whatsapp(item.telefone, msg),
-                      "whatsapp_formulario": cof_mensagens.link_whatsapp(item.telefone, msg_form),
+        msg_form = cof_envio.mensagem_formulario(item) if form_ok else None
+        envio_link = {"cof": cof_envio.link(item), "formulario": cof_envio.link_formulario(item) if form_ok else None,
+                      "mensagem": msg, "whatsapp": cof_mensagens.link_whatsapp(item.telefone, msg),
+                      "whatsapp_formulario": cof_mensagens.link_whatsapp(item.telefone, msg_form) if form_ok else None,
                       # sem o link do formulário quando já foi preenchido: o parágrafo dele sai do e-mail
                       "email": cof_mensagens.email_cof(
                           item.nome_completo, cof_envio.link(item), cof_envio.MODELO.get(modelo.tipo) if modelo else None,
-                          None if item.qualificacao_preenchida_em else cof_envio.link_formulario(item))}
+                          None if item.qualificacao_preenchida_em or not form_ok else cof_envio.link_formulario(item))}
     return render_template("v2/cof_envio.html", e=item, modelo=modelo, eventos=cof_telas.eventos(item),
                            documentos=cof_telas.documentos(item, people), people=people, t=cof_telas, lead=lead,
-                           envio_link=envio_link, novo=request.args.get("novo") == "1")
+                           envio_link=envio_link, novo=request.args.get("novo") == "1", form_ok=form_ok)
 
 
 @bp.route("/cof/envios/<envio_id>/respostas")
@@ -331,8 +332,21 @@ def cof_nova():
 
     from . import cof_envio
 
+    from . import crm
+
     ligado = _ligado()
     lead = _lead(request.values.get("lead"))
+    # COF só para lead no pipeline (2.0.0-alfa.53): sem ele, a tela começa escolhendo o lead
+    if lead is not None and not (crm.can_see(lead) and cof_envio.no_pipeline(lead)):
+        lead, fora = None, True
+    else:
+        fora = False
+    if lead is None:
+        if request.method == "POST":
+            flash("A COF só é gerada para leads que estão no pipeline do closer. Escolha o lead.", "error")
+        q = request.args.get("q", "")[:100]
+        return render_template("v2/cof_nova_lead.html", leads=cof_envio.leads_no_pipeline(q), q=q, fora=fora,
+                               ligado=ligado, etapa=crm.SALES_LABEL), 400 if request.method == "POST" else 200
     if request.method == "GET":
         dados = {"nome_completo": lead.name if lead else "", "email": (lead.email or "") if lead else "",
                  "telefone": cof_telas.telefone(lead.phone) if lead and lead.phone else "", "cpf": "", "modelo": ""}

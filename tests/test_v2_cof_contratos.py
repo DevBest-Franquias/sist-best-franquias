@@ -214,6 +214,17 @@ def test_gerar_listar_e_excluir(app, r2):
     with app.app_context():
         cof_publico.ligar(True)
     closer = login(app, "closer")
+    # 2.0.0-alfa.53: contrato só para quem preencheu o formulário de qualificação (e nada de "sem candidato")
+    recusa = _post(closer)
+    assert recusa.status_code == 400 and "preencheu o formulário de qualificação" in recusa.get_data(as_text=True)
+    escolha = closer.get("/v2/cof/contratos/novo").get_data(as_text=True)
+    assert "Paula Lima Souza" not in escolha and "Gerar sem candidato" not in escolha
+    assert closer.post("/v2/cof/contratos/novo", data={"sem": "1", "tipo": "home_office"}).status_code == 400
+    with app.app_context():
+        envio = db.session.get(V2CofEnvio, ENVIO_ID)
+        envio.qualificacao_preenchida_em = envio.enviado_em
+        db.session.commit()
+    assert "Paula Lima Souza" in closer.get("/v2/cof/contratos/novo").get_data(as_text=True)
     resp = _post(closer)
     assert resp.status_code == 302 and "gerado=" in resp.headers["Location"]
     with app.app_context():
@@ -228,12 +239,12 @@ def test_gerar_listar_e_excluir(app, r2):
     assert "Excluir o contrato" not in page  # só o master
     editar = closer.get(f"/v2/cof/contratos/novo?envio={ENVIO_ID}&de={contrato_id}").get_data(as_text=True)
     assert 'value="R$ 50.000,00"' in editar
-    assert "Formulário de qualificação não preenchido" in editar
+    # sem candidato não gera mais contrato (2.0.0-alfa.53); a busca da lista continua filtrando
     sem = closer.post("/v2/cof/contratos/novo", data={"tipo": "home_office", "modelo_id": MODELO_ID, "sem": "1",
                                                      "v__nome_contrato": "Carlos Dias"})
-    assert sem.status_code == 302
-    assert "Carlos" in closer.get("/v2/cof/contratos?q=carl").get_data(as_text=True)
+    assert sem.status_code == 400
     assert "Paula Lima Souza</a>" not in closer.get("/v2/cof/contratos?q=carl").get_data(as_text=True)
+    assert "Paula Lima Souza</a>" in closer.get("/v2/cof/contratos?q=paula").get_data(as_text=True)
 
     assert closer.post(f"/v2/cof/contratos/{contrato_id}/excluir").status_code in (302, 403)
     make_master(app)
@@ -259,7 +270,10 @@ def test_modelos_de_contrato(app, r2, monkeypatch):
     # 2.0.0-alfa.50: os arquivos base ficam em Modelos (página própria), não mais no fim da lista
     lista = admin.get("/v2/cof/contratos").get_data(as_text=True)
     assert "Subir nova versão" not in lista and 'href="/v2/cof/contratos/modelos"' in lista
-    assert "Gerar contrato" not in lista and "O contrato de franquia em PDF" not in lista and "Contratos gerados</h3>" not in lista
+    assert "O contrato de franquia em PDF" not in lista and "Contratos gerados</h3>" not in lista
+    # 2.0.0-alfa.53: Modelos é um botão, com Gerar contrato ao lado
+    acoes = lista.split('class="v2-cof-head-actions"')[1].split("</span>")[0]
+    assert 'class="btn btn-sm" href="/v2/cof/contratos/modelos"' in acoes and "Gerar contrato" in acoes
     modelos = admin.get("/v2/cof/contratos/modelos").get_data(as_text=True)
     assert "<h1>Modelos de contrato</h1>" in modelos and "Subir nova versão" in modelos
     assert 'is-active" href="/v2/cof/contratos"' in modelos  # o menu segue em Contratos e aditivos

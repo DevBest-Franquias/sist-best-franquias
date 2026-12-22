@@ -33,9 +33,9 @@ def cof_contrato_modelos():
 def _form(envio, sem, tipo_param, q, base=None, erro=None, enviados=None, status=200):
     """Passos 1 (candidato), 2 (tipo) e 3 (variáveis) de "Gerar contrato"."""
     ctx = {"envio": envio, "sem": sem, "q": q, "erro": erro, "ligado": _ligado(), "t": cof_telas, "doc": "contrato",
-           "novo_ep": "v2.cof_contrato_novo", "lista_ep": "v2.cof_contratos", "extra_qs": {}}
+           "novo_ep": "v2.cof_contrato_novo", "lista_ep": "v2.cof_contratos", "extra_qs": {}, "so_formulario": True}
     if envio is None and not sem:
-        return render_template("v2/cof_contrato_novo.html", candidatos=regras.buscar_candidatos(q),
+        return render_template("v2/cof_contrato_novo.html", candidatos=regras.buscar_candidatos(q, so_com_formulario=True),
                                nao_encontrado=bool(request.values.get("envio")), **ctx), status
     padrao = (regras.tipo_da_cof(envio) if envio else None) or "home_office"
     tipo = tipo_param if tipo_param in regras.TIPOS else padrao
@@ -53,10 +53,19 @@ def _form(envio, sem, tipo_param, q, base=None, erro=None, enviados=None, status
                            paragrafo=paragrafo, base_qs={"envio": envio.id} if envio else {"sem": 1}, **ctx), status
 
 
+SEM_FORMULARIO = ("O contrato só é gerado para quem preencheu o formulário de qualificação. Escolha um candidato "
+                  "da lista.")
+
+
 @bp.route("/cof/contratos/novo", methods=["GET", "POST"])
 def cof_contrato_novo():
     envio = regras.envio_para_contrato(request.values.get("envio"))
-    sem = request.values.get("sem") == "1" and envio is None
+    sem = False  # sem candidato não gera contrato desde a 2.0.0-alfa.53 (só quem preencheu o formulário)
+    if envio is not None and envio.qualificacao_preenchida_em is None:
+        return _form(None, False, "", "", erro=SEM_FORMULARIO, status=400 if request.method == "POST" else 200)
+    if envio is None and request.method == "POST":
+        return _form(None, False, "", "", erro=SEM_FORMULARIO if not request.form.get("envio") else
+                     "Candidato não encontrado.", status=400)
     q = request.values.get("q", "")[:100]
     tipo = request.values.get("tipo", "")
     if request.method == "GET":
