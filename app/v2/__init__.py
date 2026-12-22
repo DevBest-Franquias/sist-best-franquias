@@ -258,7 +258,7 @@ def user_edit(user_id):
 
 
 def _phone_of(user_id: int) -> str:
-    """Telefone da pessoa, formatado (2.0.0-alfa.71; vazio se não tiver)."""
+    """Telefone da pessoa, formatado (2.0.0-alfa.72; vazio se não tiver)."""
     from ..models import db
     from ..normalize import format_phone
     from .models import V2UserProfile
@@ -269,7 +269,7 @@ def _phone_of(user_id: int) -> str:
 
 @bp.route("/configuracoes/usuarios/<int:user_id>/dados", methods=["POST"])
 def user_data(user_id):
-    """Nome, e-mail de login e telefone da pessoa (2.0.0-alfa.71), pelos três pontinhos de Usuários."""
+    """Nome, e-mail de login e telefone da pessoa (2.0.0-alfa.72), pelos três pontinhos de Usuários."""
     from ..models import User, db, find_user_by_email
     from ..normalize import normalize_email
     from .crm import typed_phone
@@ -310,7 +310,7 @@ def user_data(user_id):
 
 @bp.route("/configuracoes/usuarios/<int:user_id>/foto", methods=["POST"])
 def user_photo_set(user_id):
-    """Foto da pessoa (2.0.0-alfa.71): o admin sobe (recortada em círculo no navegador) ou tira."""
+    """Foto da pessoa (2.0.0-alfa.72): o admin sobe (recortada em círculo no navegador) ou tira."""
     from ..models import User, db
 
     _team_admin_only()

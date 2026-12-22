@@ -337,7 +337,7 @@ def cof_nova():
     ligado = _ligado()
     lead = _lead(request.values.get("lead"))
     # COF vinculada a um lead só para lead no pipeline (2.0.0-alfa.53): sem ele, a tela começa escolhendo o lead.
-    # Sem vincular a um lead (2.0.0-alfa.71): direto para os dados do candidato.
+    # Sem vincular a um lead (2.0.0-alfa.72): direto para os dados do candidato.
     sem_lead = request.values.get("sem_lead") == "1"
     if lead is not None and not (crm.can_see(lead) and cof_envio.no_pipeline(lead)):
         lead, fora, sem_lead = None, True, False

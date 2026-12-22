@@ -4,8 +4,8 @@ Plano para o sistema de comissões (`DevBest-Franquias/comissoes-best-franquias`
 caminho usado na COF. Levantado em 22/12/2026, a partir do código (último commit lido: `a18163e`).
 
 **Situação (22/12/2026):** fases 1 e 2 prontas, com os dados reais conferidos ao centavo e os 82 arquivos no bucket.
-Fase 3 (gravação) pronta e travada: o sistema atual continua valendo, e só o admin master grava, num teste que se desfaz.
-Franqueado sem acesso: a forma de entrada ainda está em decisão.
+Fases 3 (gravação) e 4 (franqueado e links) prontas e travadas: o sistema atual continua valendo, e só o admin master
+grava, num teste que se desfaz. Falta a virada (fase 5).
 
 ## O que existe hoje
 
@@ -33,7 +33,8 @@ ranking, configurações e o link público em que o franqueado registra a venda.
 
 ## Decisões
 
-1. **Entrada do franqueado: em aberto** (22/12/2026). Até decidir, nenhum franqueado entra no BestPipe. Ver abaixo.
+1. **Entrada do franqueado: alternativa A** (22/12/2026). O endereço atual fica só para ele, separado do BestPipe e lendo
+   os dados daqui. Um domínio próprio (C) pode ser somado depois.
 2. **Telas.** Recomendado: levar as telas atuais primeiro e passar cada uma para o visual do BestPipe depois da virada.
 3. **Quem do time entra.** Proposta: na virada, só quem já tem login de administrador ou operador no comissões, ligado pelo
    e-mail. Hoje a função Gestor já inclui a seção Comissões; ela não deve abrir sozinha com dados financeiros.
@@ -61,7 +62,7 @@ Se o time passar para o BestPipe e ele continuar no banco antigo, esses registro
 | 1. Dados e arquivos | Tabelas `v2_com_`, botão que espelha o D1 (pode repetir; o que foi excluído lá sai daqui) e conferência dos arquivos no R2 | Quantidades e somas em centavos iguais por tabela, mês e unidade |
 | 2. Time, só consulta | Leituras da API em Python e as telas em *Ongoing → Comissões* | Mesmas respostas da API atual para os mesmos dados |
 | 3. Gravação | Vendas, parcelas, notas, SplitC, franquias e configurações, travadas até a virada | Cada rota de escrita com teste e com resultado igual ao da API atual |
-| 4. Franqueado e público (depois da decisão) | Entrada do franqueado, link de venda e link do anexo da nota, travados até a virada | Franqueado não alcança outra unidade nem o resto do BestPipe (teste por rota) |
+| 4. Franqueado e público | Entrada do franqueado, link de venda e link do anexo da nota, travados até a virada | Franqueado não alcança outra unidade nem o resto do BestPipe (teste por rota) |
 | 5. Virada | Chave em Dados e integrações: cópia final e só liga se conferir; dá para desfazer | Links antigos abrindo no BestPipe |
 
 Conferência das fases 2 e 3: rodar a API atual localmente com os mesmos dados fictícios e comparar as respostas, rota por
@@ -128,3 +129,32 @@ Em Configurações → Dados e integrações → Comissões (só o admin master)
 - Conferência: 173 gravações iguais na API original e aqui, válidas e inválidas, comparando as respostas e depois todas
   as tabelas linha a linha, em SQLite e Postgres. Só uma resposta mudou: excluir uma planilha que também é apólice de uma
   venda dá erro lá; aqui a planilha sai do mês e o arquivo continua na venda.
+
+## Fase 4: como funciona
+
+- `app/v2/com_publico.py` responde em `/comissoes/api/...` com os mesmos caminhos da API de lá. Antes da virada, tudo ali
+  dá 404 (menos o anexo da nota, que abre também no teste de gravação).
+- **Conta própria:** e-mail e senha do franqueado ficam em `v2_com_usuarios` e `v2_com_senhas`; a sessão, em
+  `v2_com_sessoes`, com cookie próprio (`com_sid`, 7 dias). Entrar ali não abre nada do BestPipe, e o login do BestPipe
+  não vale ali. Cinco senhas erradas bloqueiam o acesso por 15 minutos.
+- **O que ele alcança:** só a própria unidade, sempre a da sessão. Lê os dados, os arquivos e a regra das vendas dela;
+  insere apólice em venda sem apólice; cria, edita e exclui análises; troca a própria senha e a foto. Todo o resto é
+  recusado, e há teste para cada rota de gravação do time.
+- **Link de venda** (`/#/registrar/<token>`): entra como venda nova, sem parcelas, até 50 por dia e por unidade.
+- **Senha:** o administrador define em *Comissões → Configurações → Acessos*.
+- **Diferenças de propósito:** arquivo vazio é recusado, e a foto precisa ser um arquivo enviado por ele (lá aceitava
+  qualquer arquivo de imagem cujo id fosse conhecido).
+- Conferência: 92 ações do franqueado e do link na API original e aqui, em SQLite e Postgres, com o mesmo resultado nas
+  tabelas; fora as diferenças acima, só mudam textos de recusa. A tela atual dele também foi aberta no navegador lendo a
+  API daqui.
+
+## Fase 5: o que a virada precisa fazer
+
+1. Cópia final conferida e `v2.comissoes` em "ligado".
+2. **Senhas dos franqueados:** a cópia não lê senhas. Ou a virada traz os códigos (PBKDF2-SHA256, 100 mil iterações, a
+   conferência precisa aceitar esse formato) e ninguém troca nada, ou o administrador define uma senha nova para cada um.
+3. No projeto antigo da Vercel (`frontend/vercel.json`), `/api/:path*` passa a apontar para
+   `https://sist-bestpipe.vercel.app/comissoes/api/:path*`. A tela dele precisa do envio direto para arquivos acima de
+   4 MB (`/arquivos/envio` e `/publico/<token>/envio`) e de avisar o time para usar o BestPipe.
+4. CORS do bucket com `PUT` dos dois endereços: o do BestPipe e o do franqueado.
+5. `/api/arquivos/<id>` dos PDFs antigos só abre para o franqueado; o time abre pelo BestPipe.

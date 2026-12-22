@@ -1,6 +1,6 @@
 // Minha conta: foto de perfil com recorte redondo. A pessoa escolhe a imagem, arrasta para enquadrar e ajusta o zoom;
 // ao salvar, o navegador manda só o quadrado recortado (320 × 320, JPEG) num campo do formulário (data URL).
-// 2.0.0-alfa.71: vira uma função (window.bpPhotoEditor) para servir também à janela da pessoa em Usuários.
+// 2.0.0-alfa.72: vira uma função (window.bpPhotoEditor) para servir também à janela da pessoa em Usuários.
 (function () {
 function setup(box) {
   if (!box || box.dataset.photoReady) return;

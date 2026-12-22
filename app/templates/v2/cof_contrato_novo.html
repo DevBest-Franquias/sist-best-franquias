@@ -24,7 +24,7 @@
   {% if candidatos %}
   <ul class="v2-cof-pick">
     {% for e, tipo_cof in candidatos %}
-    {#- 2.0.0-alfa.71: nome, modelo, closer (foto e nome) e o formulário, alinhados em colunas -#}
+    {#- 2.0.0-alfa.72: nome, modelo, closer (foto e nome) e o formulário, alinhados em colunas -#}
     {% set c = closers.get(e.id) %}
     <li><a class="v2-cand" href="{{ url_for(novo_ep, envio=e.id, **extra_qs) }}">
       <b class="v2-cand-name">{{ e.nome_completo }}</b>

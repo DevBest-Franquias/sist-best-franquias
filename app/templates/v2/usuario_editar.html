@@ -10,7 +10,7 @@
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
 
-  {#- 2.0.0-alfa.71: dados da pessoa (foto, nome, e-mail de login e telefone), editáveis pelo admin -#}
+  {#- 2.0.0-alfa.72: dados da pessoa (foto, nome, e-mail de login e telefone), editáveis pelo admin -#}
   <section class="v2-user-data" data-photo-editor>
     <div class="v2-user-photo">
       {{ avatar(person, 'v2-avatar v2-user-av') }}
@@ -75,7 +75,7 @@
       <input type="hidden" name="personalizar" value="1">
       <p class="muted small">Marque o que a pessoa vê, sessão por sessão. Editor mexe na tela; visualizador só vê.{% if levels is none %} Hoje ela está com as sessões padrão das funções (já marcadas abaixo).{% endif %}</p>
       <div class="v2-sessions-list">
-        {#- 2.0.0-alfa.71: uma faixa por área, com as sessões em duas colunas (sem buraco ao lado das áreas curtas);
+        {#- 2.0.0-alfa.72: uma faixa por área, com as sessões em duas colunas (sem buraco ao lado das áreas curtas);
             os grupos do menu (SDR, Closer) ganham um título na linha inteira e a tela de dentro diz onde fica -#}
         {% for grp in catalog %}
         <div class="v2-sessions-group" data-check-group>

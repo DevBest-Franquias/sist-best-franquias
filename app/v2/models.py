@@ -338,7 +338,7 @@ class V2LeadFile(db.Model):
 
 
 class V2UserProfile(db.Model):
-    """Dados de contato de cada pessoa que a tabela de usuários do sistema atual não tem (2.0.0-alfa.71): o telefone,
+    """Dados de contato de cada pessoa que a tabela de usuários do sistema atual não tem (2.0.0-alfa.72): o telefone,
     editado pelo admin nos três pontinhos de Usuários."""
 
     __tablename__ = "v2_user_profile"

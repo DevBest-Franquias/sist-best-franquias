@@ -31,7 +31,7 @@ def cof_contrato_modelos():
 
 
 def _closers(candidatos) -> dict:
-    """Closer de cada candidato da lista (2.0.0-alfa.71): o closer do lead da COF; COF sem lead, quem a enviou."""
+    """Closer de cada candidato da lista (2.0.0-alfa.72): o closer do lead da COF; COF sem lead, quem a enviou."""
     from ..models import User
     from .cof_models import V2CofPessoa
     from .models import V2Lead

@@ -509,7 +509,7 @@ def on_meeting(lead: V2Lead, meeting: V2Meeting, user_id: int | None, keep: int 
     due = confirm_due(meeting.starts_at)
     if due is not None:
         tpl = template_by_key("t3")
-        # confirmação de presença só por WhatsApp (2.0.0-alfa.71)
+        # confirmação de presença só por WhatsApp (2.0.0-alfa.72)
         create(lead, "whatsapp", "Confirmar presença na reunião", due, meeting.sdr_id, user_id,
                kind="confirm", meeting_id=meeting.id, template_id=tpl.id if tpl else None, auto=True, fit=False)
 

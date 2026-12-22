@@ -1,4 +1,4 @@
-"""2.0.0-alfa.71: foto do closer no card do Pipeline SDR, confirmação de presença só por WhatsApp, Gerar COF com ou sem
+"""2.0.0-alfa.72: foto do closer no card do Pipeline SDR, confirmação de presença só por WhatsApp, Gerar COF com ou sem
 lead, dados da pessoa (nome, e-mail, telefone e foto) em Usuários, Sessões liberadas por área e o closer na lista de
 candidatos do contrato."""
 

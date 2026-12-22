@@ -9,7 +9,7 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.71] — 22/12/2026 · Closer com foto, COF sem lead, dados da pessoa e sessões por área
+## [2.0.0-alfa.72] — 22/12/2026 · Closer com foto, COF sem lead, dados da pessoa e sessões por área
 
 - **Pipeline SDR**: o card em Reunião agendada mostra a foto do closer ao lado do nome (também no funil de
   onboarding).
@@ -18,13 +18,22 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 - **+ Gerar COF** abre duas opções: Vincular a um lead (um lead do pipeline do closer, como antes) ou Sem vincular a um
   lead (dados do candidato preenchidos à mão, sem precisar de card nas esteiras).
 - **Usuários**: nos três pontinhos, o admin edita a foto (com o recorte redondo), o nome, o e-mail de login e o
-  telefone da pessoa. O telefone fica na tabela nova `v2_user_profile` (migração 21); a tabela de usuários do sistema
+  telefone da pessoa. O telefone fica na tabela nova `v2_user_profile` (migração 22); a tabela de usuários do sistema
   atual não muda.
 - **Sessões liberadas** em faixas por área, com as sessões em duas colunas (sem o espaço vazio ao lado das áreas
   curtas); SDR e Closer ganham título na linha inteira e as telas de dentro dizem onde ficam (Envios · em Bases de
   leads).
 - **Gerar contrato e aditivo**: a lista de candidatos fica em colunas alinhadas (nome, modelo, closer com foto e nome,
   formulário), sem o e-mail e a data da COF. O closer é o do lead da COF; sem lead, quem enviou a COF.
+
+## [2.0.0-alfa.71] — 22/12/2026 · Comissões, fase 4: franqueado e link de venda, fechados até a virada
+
+- **Franqueado com conta própria, fora do BestPipe**: vai continuar no endereço de sempre, que na virada passa a ler os
+  dados daqui. Só alcança a própria unidade, e nada do BestPipe abre para ele.
+- **Link de venda** e **anexo da nota** com as mesmas regras do sistema atual.
+- **Acessos**: o cadastro de franqueado em Comissões → Configurações volta a funcionar, com senha definida pelo
+  administrador. Administrador e operador seguem com o login do BestPipe.
+- Nada muda por enquanto: até a virada, o franqueado usa o sistema atual e este caminho fica fechado.
 
 ## [2.0.0-alfa.70] — 22/12/2026 · Agendar reunião sem o aviso do card
 

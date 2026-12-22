@@ -503,7 +503,7 @@
   }
 
   function init(root) {
-    // foto com recorte redondo (Minha conta e a janela da pessoa em Usuários, 2.0.0-alfa.71)
+    // foto com recorte redondo (Minha conta e a janela da pessoa em Usuários, 2.0.0-alfa.72)
     if (window.bpPhotoEditor) root.querySelectorAll("[data-photo-editor]").forEach(window.bpPhotoEditor);
     // abas (ficha do lead: anotação ou atividade)
     root.querySelectorAll("[data-tabs]").forEach(function (box) {

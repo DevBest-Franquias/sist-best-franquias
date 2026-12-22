@@ -1757,10 +1757,10 @@ dialog { overscroll-behavior: contain; }
 [data-schedule] [hidden] { display: none !important; }  /* campos da reunião que não valem para o tipo/local escolhido */
 .bp-next.bp-next-empty { display: none !important; }
 
-/* 2.0.0-alfa.71: foto do closer no card do pipeline */
+/* 2.0.0-alfa.72: foto do closer no card do pipeline */
 .v2-deal-meta .v2-deal-av { width: 16px; height: 16px; font-size: 9px; flex: none; }
 
-/* 2.0.0-alfa.71: Usuários. Dados da pessoa (foto, nome, e-mail, telefone) e Sessões liberadas em faixas por área */
+/* 2.0.0-alfa.72: Usuários. Dados da pessoa (foto, nome, e-mail, telefone) e Sessões liberadas em faixas por área */
 .v2-user-data { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3) var(--space-5); align-items: start;
   border: 1px solid var(--border-subtle); border-radius: 12px; padding: var(--space-4); margin-bottom: var(--space-4); }
 .v2-user-photo { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
@@ -1785,7 +1785,7 @@ dialog { overscroll-behavior: contain; }
 .v2-sessions-grid .v2-session select { flex: none; width: 128px; }
 @media (max-width: 640px) { .v2-sessions-grid { grid-template-columns: minmax(0, 1fr); } }
 
-/* 2.0.0-alfa.71: Gerar contrato/aditivo, lista de candidatos em colunas alinhadas, com o closer */
+/* 2.0.0-alfa.72: Gerar contrato/aditivo, lista de candidatos em colunas alinhadas, com o closer */
 .v2-cof-pick a.v2-cand { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: center; gap: var(--space-4); }
 .v2-cand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2-cand-model { color: var(--text-muted); font-size: var(--fs-body-s); white-space: nowrap; }

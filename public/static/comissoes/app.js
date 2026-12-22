@@ -3986,7 +3986,7 @@ function dlgUsuario(id) {
     <div class="dialog-foot"><button type="button" class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-primary" type="submit">Salvar</button></div>
   </form>`);
   ligaBusca("u-f");
-  const ajusta = () => { $("#u-uni-box").hidden = $("#u-p").value !== "franqueado"; };
+  const ajusta = () => { $("#u-uni-box").hidden = $("#u-s-box").hidden = $("#u-p").value !== "franqueado"; };
   $("#u-p").addEventListener("change", ajusta); ajusta();
   $("#f-u").onsubmit = async e => {
     e.preventDefault();
@@ -3996,7 +3996,7 @@ function dlgUsuario(id) {
     if (DB.usuarios.some(x => x.email.toLowerCase() === email && x.id !== id)) return fail("Já existe um cadastro com esse e-mail.");
     const dados = {nome:$("#u-n").value.trim(), email, perfil};
     if (perfil === "franqueado") { dados.franquiaId = $("#u-f").value; if (!dados.franquiaId) return fail("Escolha a unidade do franqueado."); }
-    const s = $("#u-s").value; if (s) dados.senha = s;
+    const s = $("#u-s").value; if (s) dados.senha = s; else if (!id && perfil === "franqueado") return fail("Defina uma senha de pelo menos 8 caracteres.");
     const btn = e.submitter; btn.disabled = true;
     try { id ? await api("PUT", "/usuarios/" + id, dados) : await api("POST", "/usuarios", dados); closeDialog(); await recarregar(); render(); toast("Cadastro salvo"); }
     catch (x) { fail(x.message); btn.disabled = false; }
