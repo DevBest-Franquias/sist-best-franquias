@@ -1450,9 +1450,10 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 .v2-msg-legend { list-style: none; padding: 0; margin: var(--space-2) 0 0; }
 .v2-msg-preview { border-radius: var(--radius-md, 10px); padding: var(--space-3); font-size: var(--fs-body-s); line-height: 1.55; overflow-wrap: anywhere; }
 .v2-msg-preview.is-whatsapp { white-space: pre-wrap; background: #E7FFDB; color: #111; }
-.v2-msg-preview.is-email { border: 1px solid var(--border-subtle); background: var(--surface-card); }
-.v2-msg-preview.is-email p { margin: 0 0 var(--space-3); }
-.v2-msg-preview.is-email a { color: var(--text-brand); font-weight: 600; }
+/* a prévia do e-mail é o próprio HTML que vai para a área de transferência, em papel branco nos dois temas */
+.v2-msg-preview.is-email { border: 1px solid var(--border-subtle); background: #fff; color: #34303D; }
+.v2-msg-preview.is-email .v2-msg-subject { margin: 0 0 var(--space-3); }
+.v2-cof-assunto { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
 .v2-msg-subject { padding-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-caption); }
 .v2-msg-foot { grid-column: 1 / -1; }
 .v2-msg-foot .form-actions { justify-content: flex-end; }
@@ -1592,11 +1593,19 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 .v2-row-lock { display: inline-flex; padding: 6px 10px; color: var(--text-muted, var(--muted)); opacity: .6; cursor: help; }
 
 /* Comissões (fase 2): as telas do sistema de comissões num quadro que ocupa o resto da janela */
-.v2-com { display: flex; flex-direction: column; gap: 10px; height: calc(100dvh - 120px); min-height: 480px; }
-.v2-com-aviso { display: flex; align-items: center; gap: 8px; margin: 0; }
+/* o quadro ocupa a área toda da tela, sem borda: a rolagem é a de dentro */
+.v2-col-main:has(.v2-com) { height: 100vh; height: 100dvh; min-height: 0; }
+.v2-page.container:has(.v2-com) { display: flex; flex-direction: column; min-height: 0; padding: 0; animation: none; }
+.v2-page:has(.v2-com) > .app-version { display: none; }
+.v2-page:has(.v2-com) > .flash, .v2-page:has(.v2-com) > .v2-readonly { margin: 12px clamp(16px, 2.4vw, 40px); }
+.v2-com { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.v2-com-aviso { display: flex; align-items: center; gap: 8px; margin: 12px clamp(16px, 2.4vw, 40px) 0; }
 .v2-com-aviso svg { flex-shrink: 0; }
 .v2-com-aviso.teste { padding: 8px 12px; border: 1px solid var(--warning, #C98A00); border-radius: 12px; }
-.v2-com-quadro { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: 16px; background: #fff; }
+.v2-com-quadro { flex: 1; display: block; width: 100%; min-height: 0; border: 0; background: var(--surface-page); }
+.v2-com-menu .icon { width: 16px; height: 16px; }
+/* janela aberta no quadro: o menu e o topo escurecem junto */
+.v2-com-janela .v2-side::after, .v2-com-janela .v2-top::after { content: ""; position: absolute; inset: 0 -1px -1px 0; z-index: 50; background: rgba(14, 0, 28, .55); }
 
 /* + Cadastrar em Bases de leads (2.0.0-alfa.60): menu com Lead individualmente e Importar base */
 .v2-dropdown { position: relative; display: inline-block; }

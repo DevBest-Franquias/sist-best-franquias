@@ -25,13 +25,45 @@
   <iframe class="v2-com-quadro" title="Comissões" data-src="{{ url_for('v2.com_telas') }}"></iframe>
 </div>
 <script>
-  // A tela aberta no quadro fica no endereço (#/vendas), para atualizar a página ou mandar o link
+  // A tela aberta no quadro fica no endereço (#/vendas), para atualizar a página ou mandar o link.
+  // As telas de comissões entram no menu lateral, embaixo de Comissões, e uma janela aberta escurece a página toda.
   (function () {
-    var quadro = document.querySelector(".v2-com-quadro");
+    var quadro = document.querySelector(".v2-com-quadro"), raiz = document.documentElement;
+    window.BP_COMISSOES = {menu: function (itens, rota) {
+      var pai = document.querySelector(".v2-nav .v2-item.is-active:not([data-com]), .v2-nav .v2-item[data-com-pai]");
+      var lista = document.querySelector(".v2-com-menu");
+      if (!pai) return false;
+      if (!lista) {
+        lista = document.createElement("ul");
+        lista.className = "v2-group-items v2-com-menu";
+        pai.dataset.comPai = "";
+        pai.parentNode.appendChild(lista);
+      }
+      pai.classList.toggle("is-active", !itens.length);
+      lista.textContent = "";
+      itens.forEach(function (i) {
+        var li = document.createElement("li"), a = document.createElement("a"), nome = document.createElement("span");
+        a.className = "v2-item" + (i.rota === rota ? " is-active" : "");
+        a.href = "#/" + i.rota; a.title = "Comissões · " + i.nome; a.dataset.com = "";
+        if (i.rota === rota) a.setAttribute("aria-current", "page");
+        a.innerHTML = i.icone; a.firstElementChild.classList.add("icon");
+        nome.textContent = i.nome; a.appendChild(nome); li.appendChild(a); lista.appendChild(li);
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          var fechar = document.querySelector("[data-menu-close]:not([hidden])");
+          if (fechar) fechar.click();  // no celular, o menu fecha ao escolher
+          quadro.contentWindow.location.hash = "#/" + i.rota;
+        });
+      });
+      return itens.length > 0;
+    }};
     quadro.addEventListener("load", function () {
-      var w = quadro.contentWindow;
+      var w = quadro.contentWindow, camada = w.document.getElementById("layer");
       function guarda() { history.replaceState(null, "", w.location.hash || location.pathname); }
       w.addEventListener("hashchange", guarda);
+      if (camada) new MutationObserver(function () {
+        raiz.classList.toggle("v2-com-janela", !!camada.firstElementChild);
+      }).observe(camada, {childList: true});
     });
     quadro.src = quadro.dataset.src + location.hash;
   })();

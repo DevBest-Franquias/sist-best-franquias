@@ -6,6 +6,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Comissões · BestPipe</title>
+<script>
+  // Claro ou escuro: o mesmo do BestPipe em volta. Na impressão, sempre claro.
+  (function () {
+    var raiz = document.documentElement, fora = window.parent.document.documentElement;
+    function tema() { raiz.dataset.theme = fora.dataset.theme || "light"; }
+    if (fora === raiz) { try { raiz.dataset.theme = localStorage.getItem("theme") || "light"; } catch (e) {} }
+    else { tema(); new MutationObserver(tema).observe(fora, {attributes: true, attributeFilter: ["data-theme"]}); }
+    var antes;
+    window.addEventListener("beforeprint", function () { antes = raiz.dataset.theme; raiz.dataset.theme = "light"; });
+    window.addEventListener("afterprint", function () { raiz.dataset.theme = antes; });
+  })();
+</script>
 <link rel="stylesheet" href="{{ url_for('static', filename='comissoes/styles.css') }}?v={{ versao }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='comissoes.css') }}?v={{ versao }}">
 </head>

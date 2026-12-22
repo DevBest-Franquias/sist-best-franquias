@@ -1,8 +1,8 @@
 """Comissões no BestPipe. Fase 1: trazer os dados do sistema de comissões e conferir os arquivos no R2, em
 Configurações → Dados e integrações (só o admin master). Fase 2: as telas do time em Ongoing → Comissões, só consulta.
 
-As telas são as do sistema de comissões (scripts/comissoes_telas.py), abertas num quadro dentro da moldura do BestPipe
-para os estilos não se misturarem; elas leem a API daqui (com_api.py). Fase 3: gravação (com_escrita.py), travada até a
+As telas (public/static/comissoes) abrem num quadro sem borda dentro da moldura do BestPipe, para os estilos não se
+misturarem; elas leem a API daqui (com_api.py). Fase 3: gravação (com_escrita.py), travada até a
 virada, com um modo de teste só para o admin master; a trava é daqui e não depende da tela. Fase 5: a virada
 (data_com_virada). São dados financeiros: além da seção Comissões no perfil, a pessoa precisa ter acesso ativo de
 administrador ou operador no sistema de comissões (com_api.pessoa). Franqueado não entra."""

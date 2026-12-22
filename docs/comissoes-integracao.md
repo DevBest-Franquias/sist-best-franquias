@@ -105,8 +105,12 @@ Em Configurações → Dados e integrações → Comissões (só o admin master)
   master. Ter a função Gestor não basta. Operador não vê regras, configurações nem links, como lá.
 - **Só consulta:** não existe rota que grave. Os botões de criar e editar aparecem, mas ao salvar a tela avisa para usar o
   sistema atual. O PDF da solicitação de pagamento também depende de gravação e fica para a fase 3.
-- **Quando as telas mudarem lá:** `python scripts/comissoes_telas.py ../comissoes-best-franquias`. Ele recria
-  `public/static/comissoes/` e `app/v2/com_regras.json` (não edite à mão). Ajustes do BestPipe: `public/static/comissoes.css`.
+- **Visual do BestPipe (2.0.0-alfa.76):** as telas passaram a ser daqui e se editam direto. `comissoes/app.js` tem as telas,
+  `comissoes/styles.css` os componentes e as cores dos dois temas, e `comissoes.css` o que segue o BestPipe. O quadro
+  continua (separa os estilos), mas sem borda: `v2/comissoes.html` põe as telas no menu lateral e escurece a página quando
+  abre uma janela. O tema acompanha o do BestPipe; PDF e impressão são sempre claros.
+- **Regras de comissão:** se ainda mudarem no repositório de lá, `python scripts/comissoes_regras.py
+  ../comissoes-best-franquias` atualiza `app/v2/com_regras.json`. As telas não são mais copiadas.
 - A tabela de regras fica em `app/`, fora dos arquivos públicos, e só sai pela rota de administrador.
 - Conferência feita com a API original rodando localmente e os mesmos dados fictícios: 171 leituras, como administrador e
   como operador, em SQLite e Postgres, com respostas iguais. A única diferença é a ordem das categorias dentro de cada

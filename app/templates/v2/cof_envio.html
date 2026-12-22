@@ -33,6 +33,10 @@
     {% if envio_link.formulario %}<label class="field">Link do formulário de qualificação<span class="v2-copy"><input readonly value="{{ envio_link.formulario }}" aria-label="Link do formulário"><button class="btn btn-sm" type="button" data-copy="{{ envio_link.formulario }}">{{ icon('copy', 14) }}Copiar</button></span></label>{% endif %}
   </div>
   <details class="v2-cof-msg"><summary>Ver a mensagem do WhatsApp</summary><pre>{{ envio_link.mensagem }}</pre></details>
+  <details class="v2-cof-msg"><summary>Ver o e-mail</summary>
+    <p class="v2-cof-assunto">Assunto: <b>{{ envio_link.email.assunto }}</b> <button class="btn btn-sm" type="button" data-copy="{{ envio_link.email.assunto }}">{{ icon('copy', 14) }}Copiar assunto</button></p>
+    <div class="v2-msg-preview is-email" data-email-html>{{ envio_link.email.html|safe }}</div>
+  </details>
   <div class="v2-cof-actions">
     <a class="btn btn-primary btn-sm v2-wa" href="{{ envio_link.whatsapp }}" target="_blank" rel="noopener">{{ icon('message-circle', 14) }}Enviar pelo WhatsApp</a>
     <button class="btn btn-sm" type="button" data-copy="{{ envio_link.mensagem }}">{{ icon('copy', 14) }}Copiar mensagem</button>
@@ -141,16 +145,35 @@
     });
   });
   var email = {{ envio_link.email|tojson }};
+  // Copia com o visual (fonte, espaços e links). Se o navegador recusar, copia do mesmo jeito que um Ctrl+C na página;
+  // só em último caso vai o texto simples, e o botão avisa.
+  function copiaComoSelecao() {
+    var caixa = document.createElement('div'), sel = window.getSelection(), faixa = document.createRange(), ok = false;
+    caixa.innerHTML = email.html;  // montado no servidor, com tudo escapado
+    caixa.style.cssText = 'position:fixed;left:-9999px;top:0;background:#fff';
+    function dados(ev) { ev.clipboardData.setData('text/html', email.html); ev.clipboardData.setData('text/plain', email.texto); ev.preventDefault(); }
+    document.body.appendChild(caixa); faixa.selectNodeContents(caixa); sel.removeAllRanges(); sel.addRange(faixa);
+    document.addEventListener('copy', dados);
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.removeEventListener('copy', dados); sel.removeAllRanges(); caixa.remove();
+    return ok ? Promise.resolve('E-mail copiado') : Promise.reject();
+  }
   document.querySelectorAll('[data-copy-email]').forEach(function (b) {
     b.addEventListener('click', function () {
       var label = b.lastChild, old = label.textContent;
-      function simples() { return navigator.clipboard ? navigator.clipboard.writeText(email.texto) : Promise.reject(); }
-      var p = (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write)
-        ? navigator.clipboard.write([new ClipboardItem({'text/plain': new Blob([email.texto], {type: 'text/plain'}),
-                                                        'text/html': new Blob([email.html], {type: 'text/html'})})]).catch(simples)
-        : simples();
-      p.catch(function () { window.prompt('Copie o texto do e-mail:', email.texto); })
-        .finally(function () { label.textContent = 'E-mail copiado'; setTimeout(function () { label.textContent = old; }, 2500); });
+      function rica() {
+        if (!(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write)) return Promise.reject();
+        return navigator.clipboard.write([new ClipboardItem({'text/plain': new Blob([email.texto], {type: 'text/plain'}),
+                                                             'text/html': new Blob([email.html], {type: 'text/html'})})])
+          .then(function () { return 'E-mail copiado'; });
+      }
+      function simples() {
+        return (navigator.clipboard ? navigator.clipboard.writeText(email.texto) : Promise.reject())
+          .then(function () { return 'Copiado sem formatação'; });
+      }
+      rica().catch(copiaComoSelecao).catch(simples)
+        .catch(function () { window.prompt('Copie o texto do e-mail:', email.texto); return old; })
+        .then(function (aviso) { label.textContent = aviso; setTimeout(function () { label.textContent = old; }, 2500); });
     });
   });
   document.querySelectorAll('[data-autosubmit]').forEach(function (s) { s.addEventListener('change', function () { s.form.submit(); }); });

@@ -243,13 +243,13 @@ const METRICAS = {
 // "Global": uma coluna por mês com as quatro métricas em camadas sobrepostas (não se somam: comissão + royalties = líquido).
 // Cada cor vai da base até o próprio valor; a maior fica atrás. Tons de roxo do mais claro (bruto) ao mais escuro (royalties).
 const SERIES_GLOBAL = [
-  {key:"bruto", nome:"Faturamento bruto", cor:"#D9C7FF"},
-  {key:"liquido", nome:"Faturamento líquido", cor:"#B08AFF"},
-  {key:"rep", nome:"Comissão do franqueado", cor:"#7A3DF0"},
-  {key:"roy", nome:"Royalties", cor:"#4E008E"}
+  {key:"bruto", nome:"Faturamento bruto", cor:"var(--g1)"},
+  {key:"liquido", nome:"Faturamento líquido", cor:"var(--g2)"},
+  {key:"rep", nome:"Comissão do franqueado", cor:"var(--g3)"},
+  {key:"roy", nome:"Royalties", cor:"var(--g4)"}
 ];
 // Franqueado: cada barra é a comissão projetada do mês (roxo claro); a parte já paga vai preenchendo de baixo para cima no roxo escuro
-const SERIES_FQ = [{key:"rec", nome:"Comissão recebida", cor:"#4E008E"}, {key:"pend", nome:"Comissão projetada", cor:"#B08AFF"}];
+const SERIES_FQ = [{key:"rec", nome:"Comissão recebida", cor:"var(--g4)"}, {key:"pend", nome:"Comissão projetada", cor:"var(--g2)"}];
 function agregaMeses(ls, meses, modo) {
   return meses.map(m => {
     const doMes = ls.filter(l => l.mes === m), por = {};
@@ -264,7 +264,7 @@ function agregaMeses(ls, meses, modo) {
 }
 // Gráfico da taxa de franquia: uma coluna por mês com um pedaço por unidade (altura proporcional à taxa), a foto do
 // franqueado dentro do pedaço e, embaixo do mês, quantas franquias foram vendidas. O mouse no pedaço mostra o franqueado.
-const TX_CORES = ["#4E008E", "#7A3DF0", "#6219B8", "#9966FF", "#BD9CFF"];
+const TX_CORES = ["var(--g4)", "var(--g3)", "var(--g5)", "var(--roxo-claro)", "var(--g2)"];
 function chartTaxa(ls, meses, id, opts = {}) {
   const agg = agregaMeses(ls, meses, "taxa").map(a => ({...a, uns: [...a.uns].sort((p, q) => q.taxa - p.taxa)}));
   CHART_DATA[id] = {agg, series: [], modo: "taxa", ls};
@@ -288,8 +288,8 @@ function chartTaxa(ls, meses, id, opts = {}) {
       const rf = Math.min(bw / 2 - 5, h / 2 - 3, 15), cy = yb - h / 2, cid = `cp-${id}-${i}-${k}`;
       if (rf >= 7) {
         defs += `<clipPath id="${cid}"><circle cx="${cx}" cy="${cy}" r="${rf}"/></clipPath>`;
-        fotos += u.f.fotoId ? `<circle cx="${cx}" cy="${cy}" r="${rf + 1.5}" fill="#fff"/><image href="/v2/comissoes/api/arquivos/${encodeURIComponent(u.f.fotoId)}" x="${cx-rf}" y="${cy-rf}" width="${rf*2}" height="${rf*2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})"/>`
-          : `<circle cx="${cx}" cy="${cy}" r="${rf + 1.5}" fill="#fff"/><circle cx="${cx}" cy="${cy}" r="${rf}" fill="var(--purple-100)"/><text class="tx-ini" x="${cx}" y="${cy + rf * .36}" text-anchor="middle" style="font-size:${Math.max(8, rf * .9)}px">${esc(iniciais(nomeUni(u.f)))}</text>`;
+        fotos += u.f.fotoId ? `<circle cx="${cx}" cy="${cy}" r="${rf + 1.5}" fill="var(--card)"/><image href="/v2/comissoes/api/arquivos/${encodeURIComponent(u.f.fotoId)}" x="${cx-rf}" y="${cy-rf}" width="${rf*2}" height="${rf*2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${cid})"/>`
+          : `<circle cx="${cx}" cy="${cy}" r="${rf + 1.5}" fill="var(--card)"/><circle cx="${cx}" cy="${cy}" r="${rf}" fill="var(--purple-100)"/><text class="tx-ini" x="${cx}" y="${cy + rf * .36}" text-anchor="middle" style="font-size:${Math.max(8, rf * .9)}px">${esc(iniciais(nomeUni(u.f)))}</text>`;
       }
       segs += `<rect class="tseg" data-i="${i}" data-k="${k}" x="${x}" y="${yb-h}" width="${bw}" height="${h}"/>`;
     });
@@ -349,7 +349,7 @@ function chartMeses(ls, meses, id, modo, destaque, opts = {}) {
       const camadas = series.filter(sr => a.por[sr.key] > 0).sort((p, q) => a.por[q.key] - a.por[p.key]), yb = y(0);
       camadas.forEach((sr, k) => {
         const h = Math.max(1, yb - y(a.por[sr.key])), r = Math.min(4, h, bw/2);
-        bars += `<path d="M${x},${yb} V${yb-h+r} Q${x},${yb-h} ${x+r},${yb-h} H${x+bw-r} Q${x+bw},${yb-h} ${x+bw},${yb-h+r} V${yb} Z" fill="${sr.cor}"${k ? ` stroke="#fff" stroke-width="2" paint-order="stroke"` : ""}/>`;
+        bars += `<path d="M${x},${yb} V${yb-h+r} Q${x},${yb-h} ${x+r},${yb-h} H${x+bw-r} Q${x+bw},${yb-h} ${x+bw},${yb-h+r} V${yb} Z" fill="${sr.cor}"${k ? ` stroke="var(--card)" stroke-width="2" paint-order="stroke"` : ""}/>`;
       });
       if (a.tot > 0) labels += `<text class="tot-l" x="${cx}" y="${y(a.tot) - 7}" text-anchor="middle">${brl(a.tot)}</text>`;
       const cur = a.m === destaque;
@@ -393,7 +393,7 @@ function bindChart(id) {
         // ordem: projetada, falta receber (em vermelho) e recebida
         tt.innerHTML = `<div class="h"><span>${mesLongo(a.m)}</span><span class="muted" style="font-weight:500">${a.m > MES_ATUAL ? "previsto" : ""}</span></div>
           <div class="rw"><span class="l"><span class="dot" style="background:${SERIES_FQ[1].cor}"></span>Comissão projetada</span><b class="num">${brl(a.tot)}</b></div>
-          <div class="rw" style="color:#a8243a"><span class="l"><span class="dot" style="background:#d9455c"></span>Falta receber</span><b class="num" style="color:#a8243a">${brl(a.por.pend)}</b></div>
+          <div class="rw" style="color:var(--danger-ink)"><span class="l"><span class="dot" style="background:var(--danger)"></span>Falta receber</span><b class="num" style="color:var(--danger-ink)">${brl(a.por.pend)}</b></div>
           <div class="rw"><span class="l"><span class="dot" style="background:${SERIES_FQ[0].cor}"></span>Comissão recebida</span><b class="num">${brl(a.por.rec)}</b></div>
           <div class="muted" style="font-size:12px;margin-top:6px">Clique para ver as parcelas</div>`;
       } else if (CHART_DATA[id].modo === "global") {
@@ -467,8 +467,8 @@ function telaSetup() {
   };
 }
 function navItems() {
-  // Ordem do menu: Painel, Vendas, Regra de comissões, Simulador, Comparativo SplitC, Notas fiscais, Franquias, Ranking, Configurações
-  const it = [["painel","Painel","layout-dashboard"],["vendas","Vendas","receipt-text"]];
+  // Ordem do menu: Visão geral, Vendas, Regra de comissões, Simulador, Comparativo SplitC, Notas fiscais, Franquias, Ranking, Configurações
+  const it = [["painel","Visão geral","layout-dashboard"],["vendas","Vendas","receipt-text"]];
   if (isAdmin()) it.push(["comissoes","Regra de comissões","percent"], ["simular","Simulador","calculator"]);
   // Simulador por PDF fora do menu por enquanto (pausado); o código continua aqui. Para voltar, troque para true.
   if (isAdmin() && SIMULADOR_ATIVO) it.push(["simulador","Simulador por PDF","calculator"]);
@@ -498,6 +498,16 @@ function shell(rota, conteudo) {
         ${conteudo}</div></main>
     </div>
   </div>`;
+  menuNoBestPipe(rota);
+}
+// No BestPipe, as telas ficam no menu lateral dele (v2/comissoes.html); sem o menu, segue a faixa de abas em cima.
+// Vendo como franqueado, a faixa continua: é nela que está o botão de voltar.
+function menuNoBestPipe(rota) {
+  const moldura = window.parent !== window && window.parent.BP_COMISSOES;
+  const itens = VER ? [] : navItems().map(([r, t, ic]) => ({rota: r, nome: t, icone: icon(ic)}));
+  document.documentElement.classList.toggle("sem-faixa", !!(moldura && moldura.menu(itens, rota)));
+  const faixa = $(".topbar"), aberta = faixa && faixa.querySelector(".active"); // a tela aberta fica à vista na faixa
+  if (aberta) faixa.scrollLeft = aberta.offsetLeft - (faixa.clientWidth - aberta.offsetWidth) / 2;
 }
 const iniciais = n => String(n || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join("") || "?";
 // O franqueado usa a foto da unidade dele (a mesma do ranking e das listas)
@@ -724,7 +734,7 @@ function pizzaProdutos(vendas, per, real) {
     const am = (a0 + a1) / 2, rot = x.pc >= 6 ? `<text class="pizza-pct" x="${(C + rm * Math.cos(itens.length === 1 ? -Math.PI / 2 : am)).toFixed(2)}" y="${(C + rm * Math.sin(itens.length === 1 ? -Math.PI / 2 : am)).toFixed(2)}" text-anchor="middle" dominant-baseline="central">${x.pc}%</text>` : "";
     if (itens.length === 1) return `<g class="fatia" data-k="${k}"><circle cx="${C}" cy="${C}" r="${rm}" fill="none" stroke="${x.p.cor}" stroke-width="${R - r}"/>${rot}</g>`;
     const grande = a1 - a0 > Math.PI ? 1 : 0;
-    return `<g class="fatia" data-k="${k}"><path d="M${pt(a0, R)} A${R},${R} 0 ${grande} 1 ${pt(a1, R)} L${pt(a1, r)} A${r},${r} 0 ${grande} 0 ${pt(a0, r)} Z" fill="${x.p.cor}" stroke="#fff" stroke-width="1.5"/>${rot}</g>`;
+    return `<g class="fatia" data-k="${k}"><path d="M${pt(a0, R)} A${R},${R} 0 ${grande} 1 ${pt(a1, R)} L${pt(a1, r)} A${r},${r} 0 ${grande} 0 ${pt(a0, r)} Z" fill="${x.p.cor}" stroke="var(--card)" stroke-width="1.5"/>${rot}</g>`;
   }).join("");
   return `<div class="card pizza-card">${tit}
     <div class="pizza">
@@ -1094,7 +1104,7 @@ function menuArquivo(btn, vid, tipo) {
   openMenu(btn, `<a href="${url}" target="_blank" rel="noopener" onclick="closeMenu()">${icon("eye")}Ver</a>
     <a href="${url}?baixar=1" download onclick="closeMenu()">${icon("download")}Baixar</a>
     ${podeMexerArquivo() ? `<button type="button" onclick="closeMenu();anexarArquivo('${vid}','${tipo}',true)">${icon("refresh-cw")}Alterar</button>
-    <button type="button" style="color:#a8243a" onclick="closeMenu();excluirArquivo('${vid}','${tipo}')">${icon("trash-2")}Excluir</button>` : ""}`);
+    <button type="button" style="color:var(--danger-ink)" onclick="closeMenu();excluirArquivo('${vid}','${tipo}')">${icon("trash-2")}Excluir</button>` : ""}`);
 }
 function anexarArquivo(vid, tipo, troca) {
   const T = ARQ[tipo], Nome = T.nome.charAt(0).toUpperCase() + T.nome.slice(1);
@@ -1474,7 +1484,7 @@ function ligaRec(rec, recAnt, imposto, pct, mp) {
     ler();
     const ps = parcelas(), d = divide(ps[0]?.liquido || 0, pct(), mp()), ds = ps.map(p => divide(p.liquido, pct(), mp()));
     $("#v-rec-calc").innerHTML = ps.length ? `<span>Por mês: Líquido <b class="num">${brl(ps[0].liquido)}</b></span><span>Royalties <b class="num">${brl(d.roy)}</b></span><span>Comissão <b class="num">${brl(d.rep)}</b></span><span>${ps.length} ${ps.length === 1 ? "mês" : "meses"}: de ${mesCurto(ps[0].mes)} a ${mesCurto(ps[ps.length-1].mes)}</span>`
-      : (rec.bruto > 0 && !rec.inicio ? `<span style="color:#a8243a">Escolha o mês de início.</span>` : `<span>Sem recorrência nesta venda.</span>`);
+      : (rec.bruto > 0 && !rec.inicio ? `<span style="color:var(--danger-ink)">Escolha o mês de início.</span>` : `<span>Sem recorrência nesta venda.</span>`);
     $("#v-rec-sum").innerHTML = ps.length ? `<div>Bruto<b class="num">${brl(sum(ps,p=>p.bruto))}</b></div><div>Líquido<b class="num">${brl(sum(ps,p=>p.liquido))}</b></div><div>Royalties<b class="num">${brl(sum(ds,x=>x.roy))}</b></div><div>Comissão<b class="num">${brl(sum(ds,x=>x.rep))}</b></div>` : "";
     $("#v-rec-sum").hidden = !ps.length;
   };
@@ -1986,7 +1996,7 @@ async function telaSimular() {
           <div><small>Faturamento bruto</small><b class="num">${brl(t("bruto"))}</b><span>impostos ${brl(t("imp"))} · líquido ${brl(t("liq"))} · royalties ${brl(t("roy"))}</span></div>
         </div>
         ${x ? `<div class="note" style="margin:14px 0 0">${icon("info")}<div><b>Forma de pagamento:</b> ${esc(x.regra)}${x.como ? ` · ${esc(x.como)}` : ""}. Comissão da unidade: ${pctf(pctU)} do líquido; impostos de ${pctf(prodById(pid)?.imposto ?? 21)}.</div></div>` : ""}
-        ${aviso ? `<div class="note" style="margin:10px 0 0;background:var(--warning-soft);color:#8a5600">${icon("info")}<div>${esc(aviso)}</div></div>` : ""}
+        ${aviso ? `<div class="note" style="margin:10px 0 0;background:var(--warning-soft);color:var(--warning-ink)">${icon("info")}<div>${esc(aviso)}</div></div>` : ""}
         <div class="tbl-wrap" style="margin-top:14px"><table class="tbl-cards compact smc-tab"><thead><tr><th>Parcela</th><th>Mês</th><th class="r">% da regra</th><th class="r">Bruto</th><th class="r">Líquido</th><th class="r">Royalties</th><th class="r">Comissão</th></tr></thead><tbody>
           ${fech.map(linha).join("")}
           ${vit.length ? `<tr class="smc-sep"><td colspan="7">Recorrência (projeção de ${vit.length} meses enquanto ${cat === "vida" ? "a apólice estiver ativa" : "o plano estiver ativo"})</td></tr>` + vit.map(linha).join("") : ""}
@@ -2704,7 +2714,7 @@ async function spcPreparar(file, mesFixo) {
   openDialog(`${dlgHead(mesFixo ? `Adicionar planilha em ${mesLongo(mesFixo)}` : "Subir planilha do mês", `${esc(file.name)} · ${linhas.length} linha${linhas.length === 1 ? "" : "s"}`)}
     <div class="field"><label for="spc-mes">Mês da planilha</label><select class="select" id="spc-mes" ${mesFixo ? "disabled" : ""} onchange="spcAvisoSubst()">${meses.map(m => `<option value="${m}" ${m === sugerido ? "selected" : ""}>${mesLongo(m)}</option>`).join("")}</select>
       <span class="help">Competências na planilha: ${Object.entries(porComp).sort().map(([k, n]) => `${k ? mesMedio(k) : "sem competência"} (${n})`).join(", ")}</span></div>
-    ${Object.keys(semUni).length ? `<div class="note" style="margin:0 0 12px;background:var(--warning-soft);color:#8a5600">${icon("info")}<div><b>Siglas sem unidade cadastrada:</b> ${Object.entries(semUni).map(([sg, n]) => `${esc(sg)} (${n})`).join(", ")}. As linhas entram na análise como "Sem unidade". Cadastre a sigla em Franquias → Editar para ligá-las à unidade.</div></div>` : ""}
+    ${Object.keys(semUni).length ? `<div class="note" style="margin:0 0 12px;background:var(--warning-soft);color:var(--warning-ink)">${icon("info")}<div><b>Siglas sem unidade cadastrada:</b> ${Object.entries(semUni).map(([sg, n]) => `${esc(sg)} (${n})`).join(", ")}. As linhas entram na análise como "Sem unidade". Cadastre a sigla em Franquias → Editar para ligá-las à unidade.</div></div>` : ""}
     <div class="field"><label>Confira as primeiras linhas lidas</label><div class="tbl-wrap"><table class="compact spc-prev"><thead><tr><th>Cliente</th><th>Apólice (coluna B)</th><th class="r">B - bruto (coluna F)</th><th class="r">C - comissão</th></tr></thead><tbody>
       ${linhas.slice(0, 5).map(l => `<tr><td>${esc(l.cliente || "—")}</td><td class="num">${esc(l.contrato || "—")}</td><td class="r num">${l.bruto == null ? "—" : brl(l.bruto)}</td><td class="r num">${l.bruto == null ? "—" : brl(spcComissao(l.bruto))}</td></tr>`).join("")}
       </tbody></table></div><span class="help">C = bruto × 0,79 × 0,65.</span></div>
@@ -3889,7 +3899,7 @@ function dlgProduto(id) {
     <div class="field"><label for="pr-c">CNPJ padrão da nota</label><select class="select" id="pr-c"><option value="">Sem CNPJ padrão</option>${(DB.config.cnpjs || []).map(c => `<option value="${esc(c.id)}" ${!p.semNota && p.cnpjId === c.id ? "selected" : ""}>${esc(cnpjLabel(c))}</option>`).join("")}<option value="sem_nota" ${p.semNota ? "selected" : ""}>Não emite nota fiscal</option></select><span class="help">As vendas desta categoria saem com este CNPJ para a nota do franqueado. Dá para trocar em cada venda.</span></div>
     ${id ? `<p class="muted" style="font-size:13px;margin:0 0 16px">Para ligar fornecedores a esta categoria, use a aba Fornecedores.</p>` : ""}
     <div class="err" id="pr-err" hidden></div>
-    <div class="dialog-foot">${id && !temVenda ? `<button type="button" class="btn btn-ghost" style="margin-right:auto;color:#a8243a" onclick="acao(async()=>{await api('DELETE','/produtos/${id}');closeDialog();},'Categoria removida',this)">Remover</button>` : ""}<button type="button" class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-primary" type="submit">Salvar</button></div>
+    <div class="dialog-foot">${id && !temVenda ? `<button type="button" class="btn btn-ghost" style="margin-right:auto;color:var(--danger-ink)" onclick="acao(async()=>{await api('DELETE','/produtos/${id}');closeDialog();},'Categoria removida',this)">Remover</button>` : ""}<button type="button" class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-primary" type="submit">Salvar</button></div>
   </form>`);
   $("#f-pr").onsubmit = e => {
     e.preventDefault();
@@ -3915,7 +3925,7 @@ function dlgFornecedor(id) {
     <div class="field"><label>Categorias que ele atende</label><div class="checks">${DB.produtos.map(p => `<label class="check"><input type="checkbox" value="${p.id}" ${f.produtos.includes(p.id) ? "checked" : ""}>${esc(p.nome)}</label>`).join("")}</div></div>
     <div class="field"><label>Situação</label><div style="display:flex;align-items:center;gap:10px;height:44px"><button type="button" class="switch ${f.ativo?"on":""}" id="fo-a" role="switch" aria-checked="${f.ativo}" onclick="this.classList.toggle('on');this.setAttribute('aria-checked',this.classList.contains('on'))"></button><span>Ativo</span></div><span class="help">Inativo não aparece para novas vendas. As vendas já cadastradas continuam com ele.</span></div>
     <div class="err" id="fo-err" hidden></div>
-    <div class="dialog-foot">${id ? `<button type="button" class="btn btn-ghost" style="margin-right:auto;color:#a8243a" onclick="confirmar('Remover fornecedor?','Ele sai das listas de fornecedores. As vendas já cadastradas continuam mostrando o nome dele.','Remover',b=>acao(async()=>{await api('DELETE','/fornecedores/${id}');closeDialog();},'Fornecedor removido',b))">Remover</button>` : ""}<button type="button" class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-primary" type="submit">Salvar</button></div>
+    <div class="dialog-foot">${id ? `<button type="button" class="btn btn-ghost" style="margin-right:auto;color:var(--danger-ink)" onclick="confirmar('Remover fornecedor?','Ele sai das listas de fornecedores. As vendas já cadastradas continuam mostrando o nome dele.','Remover',b=>acao(async()=>{await api('DELETE','/fornecedores/${id}');closeDialog();},'Fornecedor removido',b))">Remover</button>` : ""}<button type="button" class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-primary" type="submit">Salvar</button></div>
   </form>`);
   $("#f-fo").onsubmit = e => {
     e.preventDefault();
@@ -3933,7 +3943,7 @@ function dlgCnpj(id) {
   <div class="field"><label for="c-n">Razão social</label><input class="input" id="c-n" value="${esc(c.nome)}" required></div>
   <div class="field"><label for="c-fa">Nome fantasia</label><input class="input" id="c-fa" value="${esc(c.fantasia || "")}"></div>
   <div class="field"><label for="c-c">CNPJ</label><input class="input num" id="c-c" value="${esc(MASCARAS.cnpj(c.cnpj))}" placeholder="00.000.000/0000-00" data-mask="cnpj" inputmode="numeric" maxlength="18" required></div>
-  <div class="dialog-foot">${id ? `<button type="button" class="btn btn-ghost" style="margin-right:auto;color:#a8243a" onclick="acao(async()=>{await api('DELETE','/cnpjs/${id}');closeDialog();},'CNPJ removido',this)">Remover</button>` : ""}<button type="button" class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-primary" type="submit">Salvar</button></div></form>`);
+  <div class="dialog-foot">${id ? `<button type="button" class="btn btn-ghost" style="margin-right:auto;color:var(--danger-ink)" onclick="acao(async()=>{await api('DELETE','/cnpjs/${id}');closeDialog();},'CNPJ removido',this)">Remover</button>` : ""}<button type="button" class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-primary" type="submit">Salvar</button></div></form>`);
   $("#f-c").onsubmit = e => {
     e.preventDefault(); const dados = {empresa:$("#c-em").value.trim(), nome:$("#c-n").value.trim(), fantasia:$("#c-fa").value.trim(), cnpj:$("#c-c").value.trim()};
     if (!dados.empresa || !dados.nome) return toast("Preencha o nome da empresa e a razão social.", true);

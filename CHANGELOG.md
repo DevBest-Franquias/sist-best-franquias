@@ -9,6 +9,20 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.76] — 22/12/2026 · Comissões no visual do BestPipe e e-mail da COF copiado com o visual
+
+- **Comissões** (Ongoing → Comissões) redesenhada no visual do BestPipe. As regras, as contas e os dados não mudam:
+  - as telas (Visão geral, Vendas, Regra de comissões, Simulador, Comparativo SplitC, Notas fiscais, Franquias, Ranking e
+    Configurações) ficam no menu lateral, embaixo de Comissões. No celular, também numa faixa no topo;
+  - sem o quadro com borda em volta: a tela ocupa a página toda, com os títulos, cartões, números, abas, botões e tabelas
+    do BestPipe. Uma janela aberta escurece também o menu e o topo;
+  - modo noturno em todas as telas e janelas. PDFs e impressão saem sempre em papel claro;
+  - **Vendas**: em telas de notebook, cada venda ocupa duas linhas em vez de a tabela rolar para o lado.
+- **E-mail da COF** (botão Copiar e-mail): a mensagem chega ao Outlook e ao Gmail com fonte, espaço entre os parágrafos e
+  links como na prévia de Mensagens. Antes ia sem visual e cada programa aplicava o dele. Se o navegador recusar a cópia
+  com visual, o sistema tenta de outro jeito e, em último caso, avisa "Copiado sem formatação", com os endereços dos links.
+- **Página da COF**: "Ver o e-mail" mostra o texto pronto do candidato e tem o botão Copiar assunto.
+
 ## [2.0.0-alfa.74] — 22/12/2026 · Reunião realizada é o ganho do SDR, ficha do lead mais limpa e Liderança
 
 - **Pipeline SDR**: nova coluna **Reunião realizada**, entre Reunião agendada e Perdido. Ela é o ganho do SDR (antes o

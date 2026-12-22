@@ -377,14 +377,27 @@ def _trechos(linha: str) -> list[tuple[str, str | None]]:
     return out
 
 
+# O visual vai dentro de cada linha: Outlook e Gmail jogam fora folhas de estilo e, sem isto, colam com a fonte e o
+# espaço deles. Linha em branco é uma linha de verdade, porque o Outlook zera a margem dos parágrafos colados.
+_FONTE = "font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.5;color:#34303D"
+_LINHA = f"margin:0;{_FONTE}"
+_LINK = "color:#4E008E;text-decoration:underline"
+
+
 def montar_email(texto_final: str) -> tuple[str, str]:
-    """(texto simples, HTML) do e-mail; parágrafos separados por linha em branco."""
+    """(texto simples, HTML) do e-mail; parágrafos separados por linha em branco. No texto simples, o link que está
+    atrás de um nome vai ao lado dele, para não se perder."""
     paragrafos = [[_trechos(l) for l in p.split("\n")]
                   for p in re.split(r"\n[ \t]*\n+", texto_final.replace("\r\n", "\n").strip())]
-    texto = "\n\n".join("\n".join("".join(t for t, _ in l) for l in linhas) for linhas in paragrafos)
-    html = "".join("<p>" + "<br>".join("".join(f'<a href="{_escapar(u)}">{_escapar(t)}</a>' if u else _escapar(t)
-                                                  for t, u in l) for l in linhas) + "</p>" for linhas in paragrafos)
-    return texto, html
+    texto = "\n\n".join("\n".join("".join(f"{t} ({u})" if u and u != t else t for t, u in l) for l in linhas)
+                        for linhas in paragrafos)
+
+    def linha(trechos) -> str:
+        return f'<div style="{_LINHA}">' + "".join(
+            f'<a href="{_escapar(u)}" style="{_LINK}">{_escapar(t)}</a>' if u else _escapar(t) for t, u in trechos) + "</div>"
+
+    html = f'<div style="{_LINHA}"><br></div>'.join("".join(linha(l) for l in linhas) for linhas in paragrafos)
+    return texto, f'<div style="{_FONTE}">{html}</div>'
 
 
 def email_cof(nome: str, link: str, modelo: str | None, link_formulario: str | None,

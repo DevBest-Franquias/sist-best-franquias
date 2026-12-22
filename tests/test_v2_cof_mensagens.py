@@ -1,6 +1,8 @@
 """Mensagens padrão do envio de COF: regras de edição, prévia, variáveis personalizadas e o botão Copiar e-mail.
 Todos do time veem a tela; só o admin master edita, e só depois da virada."""
 
+import re
+
 from app.models import AppSetting
 from app.v2 import cof_mensagens as m
 from app.v2 import cof_publico
@@ -37,15 +39,20 @@ def test_variavel_regras():
 
 def test_email_montado(app):
     texto, html = m.montar_email("Olá, Ana!\n\nAcesse: https://exemplo.com/cof.\nVeja [o site](https://best.com) <b>")
-    assert texto == "Olá, Ana!\n\nAcesse: https://exemplo.com/cof.\nVeja o site <b>"
-    assert html == ('<p>Olá, Ana!</p><p>Acesse: <a href="https://exemplo.com/cof">https://exemplo.com/cof</a>.<br>'
-                    'Veja <a href="https://best.com">o site</a> &lt;b&gt;</p>')
+    assert texto == "Olá, Ana!\n\nAcesse: https://exemplo.com/cof.\nVeja o site (https://best.com) <b>"
+    # o visual vai em cada linha e a linha em branco é de verdade: Outlook e Gmail não preservam o resto
+    linhas = re.findall(r"<div style=\"margin:0;font-family:Arial[^\"]*\">(.*?)</div>", html)
+    sem_estilo = [re.sub(r' style="[^"]*"', "", l) for l in linhas]
+    assert sem_estilo == ["Olá, Ana!", "<br>",
+                          'Acesse: <a href="https://exemplo.com/cof">https://exemplo.com/cof</a>.',
+                          'Veja <a href="https://best.com">o site</a> &lt;b&gt;']
+    assert html.count("<a ") == html.count("text-decoration:underline") and "<p" not in html
     with app.app_context():
         e = m.email_cof("Paula Lima Souza", "https://l/cof/x", "Home Office", None, personalizadas=[])
     assert e["assunto"] == m.ORIGINAIS["email_cof"]["assunto"]
     assert "Olá, Paula! Tudo bem?" in e["texto"] and "modelo Home Office" in e["texto"]
     assert "Formulário de Qualificação" not in e["texto"]  # sem o link do formulário, o parágrafo sai
-    assert '<a href="https://l/cof/x">https://l/cof/x</a>' in e["html"] and "—" not in e["texto"]
+    assert re.search(r'<a href="https://l/cof/x"[^>]*>https://l/cof/x</a>', e["html"]) and "—" not in e["texto"]
 
 
 def test_tela_e_previa_antes_da_virada(app):
@@ -66,7 +73,7 @@ def test_tela_e_previa_antes_da_virada(app):
     email = closer.post("/v2/cof/mensagens/previa",
                         json={"chave": "email_cof", "texto": "{link}\n\n{instagram_ceo}", "assunto": "Oi"}).json
     assert email["problemas"] == [] and email["assunto"] == "Oi"
-    assert '<a href="https://www.instagram.com/samyr_castro/">@samyr_castro</a>' in email["html"]
+    assert re.search(r'<a href="https://www.instagram.com/samyr_castro/"[^>]*>@samyr_castro</a>', email["html"])
     assert closer.post("/v2/cof/mensagens/previa", json={"chave": "x"}).status_code == 400
 
     make_master(app)

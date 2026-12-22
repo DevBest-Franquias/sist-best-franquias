@@ -1,11 +1,127 @@
-/* Telas de comissões dentro do BestPipe: o menu lateral e a conta são os do BestPipe; o menu das telas vira uma faixa
-   de abas em cima. O resto do visual vem de comissoes/styles.css, gerado por scripts/comissoes_telas.py. */
+/* Comissões no visual do BestPipe. A base (componentes das telas e cores dos dois temas) está em comissoes/styles.css;
+   aqui fica o que segue os componentes do BestPipe: título, cartões, números, abas, botões, tabelas e janelas. */
+
+/* ---------- moldura: o menu lateral e a conta são os do BestPipe */
 .shell { display: block; min-height: 0; }
 .side, .userbar { display: none !important; }
-.topbar { display: flex; align-items: center; gap: 2px; position: sticky; top: 0; z-index: 20; padding: 8px 16px; overflow-x: auto;
-  background: #fff; border-bottom: 1px solid var(--border); }
+.main { padding: 24px clamp(16px, 2.9vw, 40px) 48px; }
+.wrap { max-width: none; }
+
+/* faixa de telas: no celular (o menu lateral fica escondido) e quando a tela não está no menu */
+.topbar { display: flex; align-items: center; gap: 2px; position: sticky; top: 0; z-index: 20; padding: 0 clamp(8px, 2.4vw, 32px);
+  overflow-x: auto; scrollbar-width: none; background: var(--pagina); border-bottom: 1px solid var(--border); }
+.topbar::-webkit-scrollbar { display: none; }
 .topbar img, .topbar .nav-a svg { display: none; }
-.topbar .nav-a, .topbar .nav-a.active { padding: 8px 12px; font-size: 14px; white-space: nowrap; flex-shrink: 0; border: 0; box-shadow: none; }
-.topbar .nav-a { color: var(--neutral-600); }
-.topbar .nav-a:hover { background: var(--purple-50); color: var(--roxo-escuro); }
-.topbar .nav-a.active { background: var(--purple-100); color: var(--roxo-escuro); font-weight: 600; }
+.topbar .nav-a, .topbar .nav-a.active { flex-shrink: 0; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 0; background: none;
+  box-shadow: none; color: var(--text-muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.topbar .nav-a:hover { background: var(--purple-50); color: var(--text-strong); }
+.topbar .nav-a.active { color: var(--roxo-escuro); box-shadow: inset 0 -3px 0 var(--roxo-escuro); }
+@media (min-width: 640px) { .sem-faixa .topbar { display: none; } }
+
+/* ---------- título da tela: sem a linha miúda em cima, como nas outras telas */
+.page-head { align-items: flex-end; gap: 16px; margin-bottom: 20px; }
+.page-head h1 { font-size: 34px; font-weight: 700; font-stretch: 100%; }
+.page-head > div > .overline { display: none; }
+.page-head .select { min-width: 150px; }
+.page-head p { margin-top: 8px; font-size: 14px; }
+@media (max-width: 640px) { .page-head h1 { font-size: 28px; } }
+.main h2 { font-size: 17px; }
+/* (:where, para as tabelas compactas continuarem com o tamanho delas) */
+.overline, :where(.main, .dialog) th { font-size: 12px; font-weight: 600; font-stretch: 87.5%; letter-spacing: .06em; }
+
+/* ---------- cartões e números */
+.card { padding: 20px; box-shadow: none; }
+.tbl-wrap { margin: 0 -20px; padding: 0 20px; }
+.prod-card, .kpi { box-shadow: none; }
+.kpis { gap: 12px; margin-bottom: 16px; }
+.kpis5 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.main .kpi { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; }
+.main .kpi .v { order: -1; margin: 0; font-size: 24px; font-stretch: 100%; line-height: 1.15; color: var(--roxo-escuro); }
+.main .kpi .overline { font-size: 13px; font-weight: 400; font-stretch: 100%; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
+.main .kpi .d { font-size: 12px; }
+/* o número principal da linha: fundo lilás, como o cartão escolhido no COF */
+.main .kpi.brand, .main .kpi.brand-claro { border: 1px solid transparent; background: var(--purple-50); color: var(--text-body); }
+.main .kpi.brand .overline, .main .kpi.brand .d, .main .kpi.brand-claro .overline, .main .kpi.brand-claro .d,
+.main .kpi.brand .tip, .main .kpi.brand-claro .tip { color: var(--text-muted); }
+.main .kpi.brand .v, .main .kpi.brand-claro .v { color: var(--roxo-escuro); }
+
+@media (max-width: 560px) {
+  .main .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .main .kpi { padding: 12px; }
+  .main .kpi .v { font-size: 16px; }
+}
+
+/* partes do painel (LTV, Taxa de franquia…): título simples, sem faixa colorida */
+.painel-sec { gap: 12px; margin: 32px 0 12px; padding: 0; border: 0; border-radius: 0; background: none; }
+.painel-sec.primeiro { margin-top: 0; }
+.painel-sec .ps-ic { width: 36px; height: 36px; border-radius: 12px; background: var(--purple-50); color: var(--roxo-escuro); }
+.painel-sec .ps-ic svg { width: 18px; height: 18px; }
+.main .painel-sec h2 { font-size: 20px; color: var(--text-strong); }
+
+/* ---------- abas e seletores: a pílula roxa do BestPipe */
+.tabs, .seg { gap: 4px; padding: 4px; border-radius: 22px; background: var(--purple-50); }
+.tab, .seg button { min-height: 34px; padding: 0 14px; font-size: 14px; color: var(--text-body); }
+.tab:hover, .seg button:hover { background: var(--card); }
+.tab.on, .seg button.on, .tab.on:hover, .seg button.on:hover { background: var(--acao); color: #fff; box-shadow: none; }
+
+/* ---------- botões e campos */
+.btn { height: 40px; font-size: 14px; }
+.btn-s { height: 36px; }
+.btn-ghost { background: var(--card); border: 1.5px solid var(--roxo-escuro); }
+td .btn-ghost { border-color: var(--border); }
+.dialog-foot .btn-ghost { border-color: transparent; background: transparent; }
+.dialog-foot .btn-ghost:hover { background: var(--purple-50); }
+.icon-btn { border: 0; background: var(--neutral-100); color: var(--text-body); }
+.icon-btn:hover { background: var(--purple-100); color: var(--roxo-escuro); }
+.icon-btn.on { background: var(--acao); color: #fff; }
+.input, .select { border: 1.5px solid var(--border); color: var(--text-strong); font-size: 14px; }
+.input:hover, .select:hover { border-color: var(--neutral-300); }
+:root[data-theme="dark"] .select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23BD9CFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+:focus-visible { outline: 2px solid var(--roxo-escuro); outline-offset: 2px; }
+.input:focus-visible, .select:focus-visible { outline: none; }
+
+/* ---------- tabelas e janelas */
+.main th, .dialog th { border-bottom-color: var(--neutral-300); }
+.main tbody tr:hover > td { background: var(--purple-50); }
+.scrim { background: rgba(14, 0, 28, .55); }
+.dialog h2 { font-size: 22px; }
+.smc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 1100px) { .smc { grid-template-columns: 1fr; } }
+.rt-tbl .rt-grupos .g-tot .rt-g { background: var(--acao); }
+@media (min-width: 761px) and (max-width: 1240px) {
+  .rt-tbl { min-width: 0; }
+  .rt-tbl td, .rt-tbl thead tr + tr th { padding-left: 3px; padding-right: 3px; font-size: 11.5px; }
+  .rt-tbl thead tr + tr th { font-size: 11px; letter-spacing: 0; }
+  .rt-tbl .rt-uni-t b { max-width: 120px; font-size: 13px; }
+  .rt-tbl .rt-uni-t small { font-size: 11px; }
+  .rt-tbl .rt-av { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1240px) {
+  .rt-tbl thead tr + tr th { white-space: normal; vertical-align: bottom; }
+}
+.kpis5 .kpi .v { font-size: 22px; }
+
+/* Vendas: são 14 colunas; onde não cabem, cada venda vira duas linhas (quem e o quê em cima, documentos e valores
+   embaixo) em vez de rolar para o lado */
+@media (min-width: 761px) and (max-width: 1480px) {
+  .tbl-vendas:not(.tbl-parc) { display: block; min-width: 0 !important; }
+  .tbl-vendas:not(.tbl-parc) thead { display: none; }
+  .tbl-vendas:not(.tbl-parc) tbody { display: block; }
+  .tbl-vendas:not(.tbl-parc) tbody tr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px 14px; padding: 14px 6px;
+    border-bottom: 1px solid var(--border); }
+  .tbl-vendas:not(.tbl-parc) tbody tr:last-child { border-bottom: 0; }
+  .tbl-vendas:not(.tbl-parc) tbody tr:hover { background: var(--purple-50); }
+  .tbl-vendas:not(.tbl-parc) tbody tr:hover > td { background: none; }
+  .tbl-vendas:not(.tbl-parc) tbody td { display: block; min-width: 0 !important; max-width: none; width: auto; padding: 0; border: 0; text-align: left; }
+  .tbl-vendas:not(.tbl-parc) tbody td[data-label]:not([data-label=""])::before { content: attr(data-label); display: block; margin-bottom: 4px;
+    font-size: 12px; font-stretch: 87.5%; color: var(--text-muted); }
+  .tbl-vendas:not(.tbl-parc) tbody td:last-child:not(:only-child) { grid-row: 1; grid-column: 7; text-align: right; }
+  .tbl-vendas:not(.tbl-parc) .forn-cel, .tbl-vendas:not(.tbl-parc) .uni-nome { max-width: none; }
+  .tbl-vendas:not(.tbl-parc) .pp-link { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 760px) {
+  .tbl-cards td[style*="nowrap"] { white-space: normal !important; }
+  .cmp-sel { border-radius: 12px; background: var(--purple-50); }
+  .main .cmp-sel > td { background: none; }
+}

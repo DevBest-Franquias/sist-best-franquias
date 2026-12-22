@@ -6,6 +6,7 @@ import io
 import re
 import sqlite3
 from email.message import Message
+from pathlib import Path
 
 import pytest
 
@@ -315,7 +316,6 @@ def test_arquivo(app, client, origem, monkeypatch):
 
 def test_regras_ficam_no_servidor():
     """A tabela de percentuais é confidencial: só sai pela rota de administrador, nunca nos arquivos públicos."""
-    from pathlib import Path
 
     from app.v2 import com_api
 
@@ -715,3 +715,19 @@ def test_reconhece_o_endereco_antigo(app, origem, monkeypatch, marca, esperado):
 def test_link_de_arquivo_sem_login_explica(app, client, franqueado):
     r = app.test_client().get(f"{FORA}/arquivos/a1", headers={"Accept": "text/html"})
     assert r.status_code == 401 and "entre com a conta da sua unidade" in r.get_data(as_text=True)
+
+
+def test_visual_nos_dois_temas():
+    """Toda cor da folha clara que muda no escuro existe nas duas, os PDFs ficam no claro e nenhum fundo branco fixo
+    volta para os componentes (no escuro, o texto claro sumiria nele)."""
+    estaticos = Path(__file__).parent.parent / "public" / "static"
+    css = (estaticos / "comissoes" / "styles.css").read_text()
+    claro = re.search(r":root,\.pdf-rel\{(.*?)\}", css, re.S)[1]
+    escuro = re.search(r':root\[data-theme="dark"\]\{(.*?)\}', css, re.S)[1]
+    nomes = lambda bloco: set(re.findall(r"(--[\w-]+):", bloco))  # noqa: E731
+    assert {"--pagina", "--card", "--acao", "--roxo-escuro", "--neutral-900", "--danger-ink"} <= nomes(escuro) <= nomes(claro)
+    fixos = [linha for linha in css.splitlines() if re.search(r"background(-color)?:#fff\b", linha)
+             and not linha.startswith(".switch")]
+    assert fixos == []
+    usadas = set(re.findall(r"var\((--[\w-]+)\)", css + (estaticos / "comissoes.css").read_text()))
+    assert usadas - nomes(claro) - set(re.findall(r"(--[\w-]+):", css)) == set()
