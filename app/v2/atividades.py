@@ -504,7 +504,10 @@ def on_meeting(lead: V2Lead, meeting: V2Meeting, user_id: int | None, keep: int 
     db.session.flush()
     cancel_open(lead, "Encerrada: reunião agendada", keep=keep, exclude_kinds=("meeting",))
     first = lead.name.split()[0] if lead.name else "o potencial franqueado"
-    create(lead, "video", f"Reunião com {first}", meeting.starts_at, meeting.closer_id, user_id, kind="meeting",
+    # 2.0.0-alfa.91: da segunda reunião em diante, a atividade diz que é remarcação e qual
+    before = V2Meeting.query.filter(V2Meeting.lead_id == lead.id, V2Meeting.id != meeting.id).count()
+    title = f"Remarcação de reunião ({before})" if before else f"Reunião com {first}"
+    create(lead, "video", title, meeting.starts_at, meeting.closer_id, user_id, kind="meeting",
            meeting_id=meeting.id, auto=True, fit=False)
     due = confirm_due(meeting.starts_at)
     if due is not None:
@@ -512,6 +515,17 @@ def on_meeting(lead: V2Lead, meeting: V2Meeting, user_id: int | None, keep: int 
         # confirmação de presença só por WhatsApp (2.0.0-alfa.72)
         create(lead, "whatsapp", "Confirmar presença na reunião", due, meeting.sdr_id, user_id,
                kind="confirm", meeting_id=meeting.id, template_id=tpl.id if tpl else None, auto=True, fit=False)
+
+
+def on_meeting_replaced(meeting: V2Meeting) -> None:
+    """Reunião remarcada (2.0.0-alfa.91): a atividade da reunião antiga é cancelada como no-show do potencial franqueado
+    e a confirmação de presença dela, encerrada."""
+    from . import crm
+
+    for activity in V2Activity.query.filter_by(meeting_id=meeting.id, done=False, cancelled=False):
+        activity.cancelled, activity.done_at = True, now_br()
+        activity.result_label = crm.MEETING_STATUS["noshow_lead"] if activity.kind == "meeting" else \
+            "Encerrada: reunião remarcada"
 
 
 MEETING_LABEL = {"compareceu": "Compareceu", "noshow_lead": "Não compareceu · No-show potencial franqueado",

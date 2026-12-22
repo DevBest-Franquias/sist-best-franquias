@@ -795,17 +795,22 @@ NO_CLOSER = "Nenhum closer cadastrado: um administrador precisa marcar a funçã
 
 
 def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None, commit: bool = True,
-             activity=None) -> V2Meeting:
+             activity=None, replacing: V2Meeting | None = None) -> V2Meeting:
     """Agenda a reunião. O lead vai para Reunião agendada nos dois funis. A qualificação do SDR
-    precisa estar completa (regra do protótipo)."""
+    precisa estar completa (regra do protótipo). Com `replacing` (Remarcar reunião, 2.0.0-alfa.91), a reunião que estava
+    marcada vira no-show do potencial franqueado e o lead continua em Reunião agendada, agora com a nova."""
     from . import atividades
 
-    if lead.sdr_stage in ("novo", "perdido") or open_meeting(lead) is not None:
+    current = open_meeting(lead)
+    if replacing is not None:
+        if current is None or current.id != replacing.id:
+            raise Refused("Essa reunião já tem resultado. Atualize a página.")
+    elif lead.sdr_stage in ("novo", "perdido") or current is not None:
         raise Refused("Só dá para agendar a partir de Tentativa de contato, Retorno de contato ou Reagendar.")
     if lead.sales_stage and lead.sales_stage != "reuniao":
         raise Refused("O lead já está no funil de vendas.")
     missing = qual_missing(lead)
-    if missing:
+    if missing and replacing is None:
         raise Refused(f"Para agendar a reunião, a qualificação do SDR precisa estar completa. Faltam {missing} de "
                       f"{len(QUAL_REQUIRED)} respostas.")
     when = parse_when(form.get("quando"))
@@ -832,6 +837,11 @@ def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None,
         _log(lead, "dados", text=f"E-mail: {lead.email or '—'} → {email}", user_id=user_id, at=now)
         lead.email = email
     again = V2Meeting.query.filter_by(lead_id=lead.id).count() > 0
+    if replacing is not None:
+        replacing.status, replacing.result_at, replacing.result_by = "noshow_lead", now, user_id
+        atividades.on_meeting_replaced(replacing)
+        _log(lead, "resultado", funnel="vendas", user_id=user_id, at=now,
+             text=f"Reunião de {replacing.starts_at:%d/%m %H:%M}: {MEETING_STATUS['noshow_lead']} · remarcada")
     meeting = V2Meeting(lead_id=lead.id, sdr_id=lead.sdr_id or user_id, closer_id=closer_id, starts_at=when,
                         mode=mode, link=link[:500] if mode == "online" else None, place=place, rescheduled=again,
                         status="agendada", created_at=now, created_by=user_id)
@@ -844,7 +854,8 @@ def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None,
     _log(lead, "reuniao", funnel="sdr", text=f"{what} para {when:%d/%m/%Y %H:%M} com {closer.display_name} "
                                             f"({MODES[mode].lower()}{' · ' + place if place else ''})",
          user_id=user_id, at=now, activity=activity)
-    _set_sdr(lead, "reuniao", user_id, "Reunião agendada", now)
+    if replacing is None:
+        _set_sdr(lead, "reuniao", user_id, "Reunião agendada", now)
     if lead.sales_stage != "reuniao":
         _set_sales(lead, "reuniao", user_id, f"Entrou no funil de vendas de {closer.display_name}", now)
     atividades.on_meeting(lead, meeting, user_id, keep=keep_activity)

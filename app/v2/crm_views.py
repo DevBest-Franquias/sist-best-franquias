@@ -364,7 +364,7 @@ def crm_lead(lead_id):
                            implantadores=crm.implantador_choices(), consultores=crm.consultor_choices(),
                            sdr_lost=crm.SDR_LOST, sales_lost=crm.SALES_LOST, closers=crm.closers_only(),
                            sdrs=crm.sdr_choices(), show=show, times=times, can_record=crm.can_record,
-                           results=crm.RESULTS, pending=pending, files=files, counts=counts, data=data,
+                           can_reschedule=_can_reschedule, results=crm.RESULTS, pending=pending, files=files, counts=counts, data=data,
                            qual_fields=crm.QUAL_FIELDS, qual_count=crm.qual_count(lead),
                            qual_total=len(crm.QUAL_REQUIRED), qual_acts=qual_acts, qual_call=telefonia.of_qualification(lead, qual_acts), cliente_count=sum(1 for v in cliente_req if v),
                            origins=origins, open_lead=open_lead, phase=phase, cadence=cadence,
@@ -433,6 +433,26 @@ def crm_schedule(lead_id):
         flash(str(refused), "error")
         return _back(lead, "#agendar")
     flash(f"Reunião agendada para {meeting.starts_at:%d/%m/%Y %H:%M}.", "success")
+    return _back(lead)
+
+
+def _can_reschedule(meeting: V2Meeting, lead: V2Lead) -> bool:
+    """Remarcar é do SDR do lead, do closer da reunião e do time (2.0.0-alfa.91)."""
+    return meeting.status == "agendada" and (crm.can_work_sdr(lead) or crm.can_record(meeting))
+
+
+@bp.route("/crm/reunioes/<int:meeting_id>/remarcar", methods=["POST"])
+def crm_meeting_reschedule(meeting_id):
+    old = db.session.get(V2Meeting, meeting_id) or abort(404)
+    lead = _lead(old.lead_id)
+    if old.status == "agendada" and not _can_reschedule(old, lead):
+        abort(403)
+    try:
+        meeting = crm.schedule(lead, request.form, current_user.id, replacing=old)
+    except crm.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        flash(f"Reunião remarcada para {meeting.starts_at:%d/%m/%Y às %H:%M}.", "success")
     return _back(lead)
 
 

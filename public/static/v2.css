@@ -2065,3 +2065,9 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 .bp-meet-mode i { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--btn-primary-bg); color: #fff; }
 .bp-meet-mode b { display: block; color: var(--text-strong); font-size: 15px; line-height: 1.25; }
 .bp-meet-mode small { display: block; color: var(--text-body); font-size: 12.5px; }
+
+/* 2.0.0-alfa.91: reunião encerrada (remarcada, no-show…) fica mais discreta que a marcada */
+.bp-meet-head { flex-wrap: wrap; }
+.bp-meet-head > span { white-space: nowrap; }
+.bp-meet:not(.is-agendada) .bp-meet-mode { background: var(--tint-1); }
+.bp-meet:not(.is-agendada) .bp-meet-mode i { background: var(--tint-2); color: var(--text-brand); }

@@ -150,7 +150,8 @@
             <div class="bp-meet-head"><span>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</span>{% if m.status != 'agendada' %}{{ meeting_badge(m) }}{% endif %}</div>
             <div class="bp-locked">{{ icon('calendar', 13) }}<b>{{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</b></div>
             <div class="bp-meet-info"><span class="bp-meet-closer">{{ avatar(people.get(m.closer_id), 'v2-avatar bp-meet-av') }}<span><small class="muted">Closer</small><b>{{ person(people, m.closer_id) }}</b></span></span><span class="bp-meet-mode is-{{ m.mode }}"><i>{{ icon('video' if m.mode == 'online' else 'map-pin', 18) }}</i><span><b>Reunião {{ modes[m.mode]|lower }}</b>{% if m.place %}<small>{{ m.place }}</small>{% endif %}</span></span>
-            {% if m.link %}<a class="btn btn-sm bp-meet-room" href="{{ m.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Entrar na sala</a>{% endif %}</div>
+            {% if m.link and m.status == 'agendada' %}<a class="btn btn-primary btn-sm bp-meet-room" href="{{ m.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Entrar na sala</a>{% endif %}
+            {% if can_reschedule(m, lead) %}<button type="button" class="btn btn-sm bp-meet-room" data-dialog-open="remarcar">{{ icon('repeat', 14) }}Remarcar reunião</button>{% endif %}</div>
             {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}
             {% if m.status == 'agendada' and records(m) %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Registrar o que aconteceu</button>{% endif %}
           </div>
@@ -280,10 +281,10 @@
           {% set mt = meetings|selectattr('id', 'equalto', a.meeting_id)|first %}
           <div class="bp-fa bp-fmeet">
             {%- if data.get('qual_at') -%}
-            <button type="button" class="btn btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('clipboard-check', 13) }}Qualificação SDR</button>
+            <button type="button" class="btn btn-primary btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('clipboard-check', 13) }}Qualificação SDR</button>
             {%- endif -%}
             {%- if mt and mt.mode == 'online' and mt.link -%}
-            <a class="btn btn-sm bp-meet-room" href="{{ mt.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Abrir link da reunião</a>
+            <a class="btn btn-primary btn-sm bp-meet-room" href="{{ mt.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Abrir link da reunião</a>
             {%- elif mt and mt.place and mt.place.startswith('Escritório Best') -%}
             <span class="bp-fplace">{{ icon('building', 14) }}<span>Escritório da Best{{ mt.place[15:] }}</span></span>
             {%- elif mt and mt.place -%}
@@ -430,6 +431,18 @@
     {% if qual_count < qual_total %}<div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>Para agendar a reunião, a qualificação do SDR precisa estar completa. Faltam {{ qual_total - qual_count }} de {{ qual_total }} respostas. <button type="button" class="bp-lnk" data-dialog-open="qualificacao">Preencher agora</button></span></div>{% endif %}
     {{ schedule_fields(lead, closers, modes, now) }}
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar</button></div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if open_meeting and can_reschedule(open_meeting, lead) %}
+<dialog class="dialog dialog-md" id="remarcar" aria-labelledby="remarcar-titulo">
+  <form method="post" action="{{ url_for('v2.crm_meeting_reschedule', meeting_id=open_meeting.id) }}" data-schedule>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="dialog-head"><div><h2 id="remarcar-titulo">Remarcar reunião</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>A reunião de <b>{{ open_meeting.starts_at.strftime('%d/%m/%Y às %H:%M') }}</b> ficará marcada como no-show do potencial franqueado.</span></div>
+    {{ schedule_fields(lead, closers, modes, now) }}
+    <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Remarcar</button></div>
   </form>
 </dialog>
 {% endif %}
