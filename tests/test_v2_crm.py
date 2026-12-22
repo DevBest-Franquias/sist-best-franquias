@@ -303,7 +303,7 @@ def test_master_dates_steps_and_badges(app, client):
     client.post(f"{url}/registros/{lost.id}/data", data={"quando": "2025-03-10T09:30"})
     future = (now_br() + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
     client.post(f"{url}/registros/{lost.id}/data", data={"quando": future})  # futuro: recusa
-    # a anotação leva a data e hora do registro, sem campo de data (2.0.0-alfa.61); uma data enviada é ignorada
+    # a anotação leva a data e hora do registro, sem campo de data (2.0.0-alfa.62); uma data enviada é ignorada
     assert 'class="v2-when"' not in page
     client.post(f"{url}/nota", data={"texto": "Ligação antiga", "quando": "2025-03-05T14:00"})
     with app.app_context():

@@ -1,0 +1,60 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import person with context %}
+{% from "v2/_onb.html" import gantt_chart with context %}
+{% block title %}Cronograma · {{ lead.name }}{% endblock %}
+{% block content %}
+{% set u = {} %}{% for r in unit %}{% set _ = u.update({r.key: r.text}) %}{% endfor %}
+<div class="bp-lead">
+  <header class="bp-dh">
+    <div class="bp-dtop">
+      <a class="icon-btn" href="{{ url_for('v2.crm_onb_board') if crm_can('onboarding') else url_for('v2.crm_lead', lead_id=lead.id) }}" aria-label="Fechar">{{ icon('x', 18) }}</a>
+      <div class="grow">
+        <h1>{{ lead.name }}</h1>
+        <p class="muted small">{{ 'Unidade ' ~ u.onb_unidade|replace('Unidade ', '') if u.onb_unidade else 'Unidade a definir' }} · {{ onb_label[lead.onb_stage] }} · semana {{ plan.week }} no painel</p>
+      </div>
+      {% if can_edit %}<button type="button" class="btn btn-sm" data-dialog-open="ajustar">{{ icon('settings', 14) }}Ajustar</button>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('v2.crm_onb_step_new', plan_id=plan.id, semana=plan.week) }}" data-modal>{{ icon('plus', 14) }}Nova etapa</a>{% endif %}
+    </div>
+    {% include "v2/_onb_abas.html" %}
+  </header>
+  <div class="onb-page">
+    <div class="onb-progress">
+      <div class="onb-meter"><span><b>{% if sum.today < 1 %}Começa em {{ plan.starts_on.strftime('%d/%m/%Y') }}{% elif sum.over %}<span class="text-danger">{{ sum.over }} {{ 'dia' if sum.over == 1 else 'dias' }} depois do prazo</span>{% elif sum.today > sum.days %}Prazo de {{ sum.days }} dias encerrado{% else %}Dia {{ sum.today }} de {{ sum.days }}{% endif %}</b><small class="muted">{{ plan.starts_on.strftime('%d/%m/%Y') }} a {{ sum.ends_on.strftime('%d/%m/%Y') }}</small></span>
+        <div class="onb-line {{ 'is-over' if sum.over }}" role="progressbar" aria-label="Prazo decorrido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sum.elapsed_pct }}"><i style="width: {{ sum.elapsed_pct }}%"></i></div></div>
+      <div class="onb-meter"><span><b>{{ sum.done }} de {{ sum.total }} etapas</b><small class="{{ 'text-danger' if sum.late else 'muted' }}">{{ (sum.late ~ (' atrasada' if sum.late == 1 else ' atrasadas')) if sum.late else 'nenhuma atrasada' }}</small></span>
+        <div class="onb-line is-done" role="progressbar" aria-label="Etapas concluídas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sum.pct }}"><i style="width: {{ sum.pct }}%"></i></div></div>
+    </div>
+    <dl class="onb-facts">
+      <div><dt>Implantador</dt><dd>{{ person(people, lead.impl_id) }}</dd></div>
+      <div><dt>Closer</dt><dd>{{ person(people, lead.closer_id) }}</dd></div>
+      <div><dt>Telefone</dt><dd>{{ lead.phone|phone or '—' }}</dd></div>
+      <div><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd></div>
+      <div><dt>CNPJ</dt><dd>{{ u.onb_cnpj or '—' }}</dd></div>
+      <div><dt>Cidade</dt><dd>{{ u.onb_cidade or '—' }}</dd></div>
+    </dl>
+    {% if not can_edit %}<div class="bp-hint">{{ icon('eye', 16) }}<span>Você está vendo o cronograma em modo leitura.</span></div>{% endif %}
+    {{ gantt_chart(plan, g_, can_edit, people, states) }}
+  </div>
+</div>
+
+{% if can_edit %}
+<dialog class="dialog dialog-md" id="ajustar" aria-labelledby="ajustar-titulo">
+  <header class="dialog-head"><div><h2 id="ajustar-titulo">Ajustar cronograma</h2><p class="muted">{{ lead.name }} · modelo {{ plan.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+  <form method="post" action="{{ url_for('v2.crm_onb_plan_save', lead_id=lead.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="v2-form-grid">
+      <label class="field">Início do onboarding <span class="req">*</span><input type="date" name="inicio" required value="{{ plan.starts_on.isoformat() }}"></label>
+      <label class="field">Prazo total em dias <span class="req">*</span><input type="number" name="dias" required min="{{ min_days }}" max="{{ max_days }}" value="{{ plan.days }}"></label>
+    </div>
+    <p class="muted small">Mudar o início anda todas as etapas junto.</p>
+    <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button></div>
+  </form>
+  <form class="onb-swap" method="post" action="{{ url_for('v2.crm_onb_plan_save', lead_id=lead.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="acao" value="modelo">
+    <label class="field">Trocar pelo modelo<select name="modelo">{% for m in models %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></label>
+    <button class="btn btn-sm" type="submit" data-confirm="Trocar todas as etapas deste cronograma pelas do modelo escolhido?">Aplicar modelo</button>
+    <p class="muted small">Só dá para trocar enquanto nenhuma etapa foi concluída ou anotada.</p>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

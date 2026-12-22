@@ -91,7 +91,10 @@ CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_manual_leads": "b
                  "crm_importar_base": "bases", "crm_direct_leads": "crm_bases", "crm_sdr": "funil_sdr",
                  "crm_vendas": "funil_vendas", "crm_reunioes": "reunioes", "crm_atividades": "atividades",
                  "crm_metas": "crm_metas", "crm_cadencias": "cadencias",
-                 "crm_mensagens": "mensagens", "crm_onboarding": "onboarding"}
+                 "crm_mensagens": "mensagens", "crm_onboarding": "onboarding",
+                 "crm_onb_board": "onboarding", "crm_onb_move": "onboarding", "crm_onb_models": "onboarding",
+                 "crm_onb_model_new": "onboarding", "crm_onb_model": "onboarding",
+                 "crm_onb_model_save": "onboarding"}
 # Endpoints que qualquer pessoa logada usa, de qualquer seção (sino de notificações)
 OPEN_ENDPOINTS = {"v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy",
                   "v2.account_photo", "v2.user_photo"}

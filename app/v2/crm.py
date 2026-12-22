@@ -794,6 +794,10 @@ def start_onboarding(lead: V2Lead, impl: User, user_id: int | None) -> None:
     lead.impl_id = impl.id
     _log(lead, "responsavel", text=f"Implantador: {impl.display_name}", user_id=user_id)
     _set_onb(lead, "inicio", user_id)
+    from . import onboarding
+
+    db.session.flush()
+    onboarding.ensure_plan(lead, user_id)
 
 
 def onb_targets(lead: V2Lead) -> list[tuple[str, str]]:

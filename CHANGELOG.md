@@ -9,11 +9,23 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.61] — 22/12/2026 · Anotação sem campo de data
+## [2.0.0-alfa.62] — 22/12/2026 · Anotação sem campo de data
 
 - Na ficha do lead, **Salvar anotação** não tem mais o campo de data e hora (aparecia para o admin master): a
   anotação leva a data e a hora em que foi registrada. Se precisar, o master ainda corrige a data depois, em
   Alterar data no próprio registro.
+## [2.0.0-alfa.61] - 22/12/2026 · Onboarding: painel de implantação, cronograma e modelos
+
+- **Painel de implantação**, primeira página do Onboarding: Kanban de Semana 1 a 4, um card por franqueado, com
+  unidade, closer, implantador, datas, % concluído e atraso. Dá para arrastar ou escolher a semana no card. O Funil de
+  onboarding continua.
+- **Cronograma de implantação** no perfil do franqueado: Gantt com os 30 dias na tela, a linha de hoje e as visões de
+  14 e 7 dias. O Ganho do closer cria o cronograma pelo modelo padrão; quem já estava em onboarding também recebe um.
+- **Etapa** abre numa janela com descrição, semana, prazo, responsável, dependências e anotações. Ao mudar o prazo, as
+  etapas que dependem dela podem andar junto.
+- **Unidade do franqueado** no perfil (unidade, CNPJ, cidade, custos). Closer e onboarding veem o mesmo registro,
+  inclusive as anotações das etapas; o closer não mexe no cronograma.
+- **Modelos de cronograma**: criar, copiar, editar e escolher o padrão. Mudar um modelo vale para os próximos.
 
 ## [2.0.0-alfa.60] — 22/12/2026 · Bases de leads: + Cadastrar (lead individualmente ou importar base)
 

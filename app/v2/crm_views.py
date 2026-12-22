@@ -5,7 +5,7 @@ funil_vendas, reunioes). A ficha do lead e as ações abrem para quem tem alguma
 import io
 from dataclasses import dataclass
 
-from flask import abort, flash, redirect, render_template, request, send_file, url_for
+from flask import abort, flash, g, redirect, render_template, request, send_file, url_for
 from flask_login import current_user
 
 from ..goals import today_br
@@ -267,9 +267,14 @@ def crm_lead(lead_id):
     cofs = cof_telas.do_lead(lead) if cof_pode else []
     from . import cof_publico
 
+    from . import onboarding
     from .cof_envio import no_pipeline
 
-    return render_template("v2/crm_lead.html", lead=lead, cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
+    if lead.onb_stage:
+        g.v2_menu_key = "onboarding.implantacao"  # o menu fica no Onboarding ao abrir o perfil pelo painel
+
+    return render_template("v2/crm_lead.html", lead=lead, has_plan=onboarding.has_plan(lead),
+                           unit=onboarding.unit_rows(lead), step_titles=onboarding.step_titles(lead), cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
                            cof_no_pipeline=no_pipeline(lead),
                            cof_ligado=cof_pode and cof_publico.ligado(), items=items, journey=crm.journey(items),
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,
@@ -401,7 +406,9 @@ def crm_move_onb(lead_id):
 
 @bp.route("/crm/leads/<int:lead_id>/dados", methods=["POST"])
 def crm_edit(lead_id):
-    lead = _act(lead_id, "sdr")
+    lead = _lead(lead_id)
+    if not (crm.can_work_sdr(lead) or crm.can_work_onb(lead)):  # no onboarding, o implantador também corrige os dados
+        abort(403)
     try:
         changes = crm.update_data(lead, request.form, current_user.id)
         if crm.is_team():
@@ -429,7 +436,7 @@ def crm_owner(lead_id):
 def crm_note(lead_id):
     lead = _act(lead_id, "any")
     try:
-        # a data é a do registro (2.0.0-alfa.61); o master ainda corrige depois em Alterar data, no registro
+        # a data é a do registro (2.0.0-alfa.62); o master ainda corrige depois em Alterar data, no registro
         crm.add_note(lead, request.form.get("texto", ""), current_user.id, files=request.files.getlist("arquivos"))
     except crm.Refused as refused:
         flash(str(refused), "error")

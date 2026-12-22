@@ -1,0 +1,5 @@
+{#- Abas do franqueado em implantação: o perfil (ficha do lead) e o cronograma -#}
+<nav class="bp-seg onb-tabs" aria-label="Partes do franqueado">
+  <a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}" {% if tab == 'perfil' %}class="on" aria-current="page"{% endif %}>{{ icon('user', 14) }}Perfil</a>
+  <a href="{{ url_for('v2.crm_onb_plan', lead_id=lead.id) }}" {% if tab == 'cronograma' %}class="on" aria-current="page"{% endif %}>{{ icon('calendar-range', 14) }}Cronograma de implantação</a>
+</nav>

@@ -1,0 +1,53 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import person with context %}
+{% block title %}Painel de implantação{% endblock %}
+{% block version_footer %}{% endblock %}
+{% block content %}
+<div class="v2-head v2-head-row onb-top">
+  <h1>Painel de implantação</h1>
+  <p class="muted" data-live-count>{{ total }} {{ 'franqueado' if total == 1 else 'franqueados' }}{% if late %} · <b class="text-danger">{{ late }} com atraso</b>{% endif %}</p>
+</div>
+<form class="v2-toolbar v2-filters" method="get" role="search">
+  <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
+  {% if team %}<select name="pessoa" aria-label="Implantador"><option value="">Todos os implantadores</option>{% for u in choices %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>{% endif %}
+  <button class="btn btn-sm" type="submit">{{ icon('search', 14) }}Filtrar</button>
+</form>
+
+<div class="v2-board onb-board" role="list" aria-label="Semanas da implantação" data-onb-board>
+  {% for week, cards in columns.items() %}
+  <section class="v2-col" role="listitem" aria-label="Semana {{ week }}" data-week="{{ week }}">
+    <header class="v2-col-head"><strong>Semana {{ week }}</strong><span class="v2-col-count" data-count>{{ cards|length }}</span></header>
+    <div class="v2-col-body" data-drop>
+      {% for c in cards %}
+      <article class="v2-deal onb-card {{ 'is-stale' if c.sum.over or c.sum.late }}" draggable="true" data-lead="{{ c.lead.id }}">
+        <div class="onb-card-top">
+          <strong><a href="{{ url_for('v2.crm_lead', lead_id=c.lead.id) }}" draggable="false">{{ c.lead.name }}</a></strong>
+          <span class="onb-ring" style="--p: {{ c.sum.pct }}" role="img" aria-label="{{ c.sum.pct }}% das etapas concluídas"><b>{{ c.sum.pct }}%</b></span>
+        </div>
+        <span class="v2-deal-meta">
+          <span>{{ icon('briefcase', 12) }}{{ 'Unidade ' ~ c.unit|replace('Unidade ', '') if c.unit else 'Unidade a definir' }}</span>
+          <span>{{ icon('user', 12) }}Closer: {{ person(people, c.lead.closer_id) }}</span>
+          {% if team %}<span>{{ icon('rocket', 12) }}{{ person(people, c.lead.impl_id, 'sem implantador') }}</span>{% endif %}
+          <span>{{ icon('calendar', 12) }}{{ c.plan.starts_on.strftime('%d/%m') }} a {{ c.sum.ends_on.strftime('%d/%m') }}</span>
+        </span>
+        <span class="onb-card-foot">
+          {% if c.sum.over %}<span class="badge onb-late">{{ c.sum.over }} {{ 'dia' if c.sum.over == 1 else 'dias' }} de atraso</span>
+          {% elif c.sum.late %}<span class="badge onb-late">{{ c.sum.late }} {{ 'etapa atrasada' if c.sum.late == 1 else 'etapas atrasadas' }}</span>
+          {% elif c.sum.finished %}<span class="badge badge-success">Etapas concluídas</span>
+          {% elif c.sum.today < 1 %}<span class="badge badge-neutral">Começa em {{ c.plan.starts_on.strftime('%d/%m') }}</span>
+          {% else %}<span class="badge badge-success">Em dia · dia {{ c.sum.today }} de {{ c.sum.days }}</span>{% endif %}
+          <form method="post" action="{{ url_for('v2.crm_onb_move', lead_id=c.lead.id) }}" data-onb-move>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="semana" aria-label="Mover {{ c.lead.name }} para">{% for w in columns %}<option value="{{ w }}" {{ 'selected' if w == week }}>Semana {{ w }}</option>{% endfor %}</select>
+            <noscript><button class="btn btn-sm" type="submit">Mover</button></noscript>
+          </form>
+        </span>
+      </article>
+      {% endfor %}
+      <p class="v2-col-empty" data-empty {{ 'hidden' if cards }}>Nenhum franqueado</p>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% if not total %}<p class="muted">{% if search or owner %}Nenhum franqueado com esse filtro.{% else %}O franqueado aparece aqui, na semana 1, quando o closer marca o contrato como ganho e escolhe o implantador.{% endif %}</p>{% endif %}
+{% endblock %}
