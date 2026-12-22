@@ -804,7 +804,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     # 2.0.0-alfa.14: as bases do sistema atual (com Fila e Ligações) voltam para Dados do Pipedrive
     assert ">Metas de reuniões<" in pipedrive and ">Quadro de negócios<" in pipedrive
     assert ">Fila<" in pipedrive and ">Ligações<" in pipedrive
-    # 2.0.0-alfa.42: as bases do sistema atual viraram uma aba de Bases de leads (Comercial)
+    # 2.0.0-alfa.43: as bases do sistema atual viraram uma aba de Bases de leads (Comercial)
     assert ">Bases<" not in pipedrive and 'href="/v2/comercial/bases/"' not in pipedrive
     crm_bases = client.get("/v2/crm/bases").get_data(as_text=True)
     assert 'aria-selected="true" href="/v2/crm/bases"' in crm_bases and 'href="/v2/comercial/bases/"' in crm_bases

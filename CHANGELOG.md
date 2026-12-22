@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.43] — 22/12/2026 · Bases do sistema atual dentro de Bases de leads
+
+- **Bases de leads** ganhou duas abas: **Bases do CRM** (as de antes) e **Bases do sistema atual**, a tela de Bases
+  que ficava em Dados do Pipedrive (com Envios, Subir atividade e Nova base ou importar). Ela saiu de Dados do
+  Pipedrive.
+- Quem não abre as bases do CRM e tem as do sistema atual no perfil vê o item Bases de leads levando direto a elas.
+
 ## [2.0.0-alfa.42] — 22/12/2026 · Formulários alinhados e modelo da planilha de leads
 
 - **Campo obrigatório**: o asterisco volta para o lado do nome do campo, em todos os formulários da 2.0. Ele caía numa

@@ -88,7 +88,7 @@ _PAGES = [
          "Metas de reuniões pelo Pipedrive"),
     Page("prospeccao", "Resumo do mês", "calendar-range", "v2.block_tab", _block("comercial", "prospeccao"),
          "prospeccao", "pipedrive", "Metas, funil e ligações por mês"),
-    # Bases do sistema atual: aba de Bases de leads desde a 2.0.0-alfa.42 (antes em Dados do Pipedrive); sozinha no
+    # Bases do sistema atual: aba de Bases de leads desde a 2.0.0-alfa.43 (antes em Dados do Pipedrive); sozinha no
     # menu só para quem não abre as bases do CRM (Envios fica dentro dela)
     Page("bases", "Bases de leads", "layers", "v2_main.dashboard", {}, "bases", "crm",
          "Bases de contatos do sistema atual (Envios fica dentro de Bases)"),
@@ -209,13 +209,13 @@ def current_key() -> str | None:
 
 
 def _bases_key() -> str:
-    """Bases do sistema atual: acendem Bases de leads (são uma aba dela, 2.0.0-alfa.42); sem as bases do CRM no
+    """Bases do sistema atual: acendem Bases de leads (são uma aba dela, 2.0.0-alfa.43); sem as bases do CRM no
     perfil, o próprio item delas."""
     return "crm.bases" if _visible(PAGES["crm.bases"]) else "bases"
 
 
 def bases_tabs() -> list[tuple]:
-    """Abas de Bases de leads (2.0.0-alfa.42): as bases do CRM e as do sistema atual (antes em Dados do Pipedrive)."""
+    """Abas de Bases de leads (2.0.0-alfa.43): as bases do CRM e as do sistema atual (antes em Dados do Pipedrive)."""
     tabs = []
     if secoes.can("crm_bases"):
         tabs.append(("crm", "Bases do CRM", "layers", url_for("v2.lead_bases")))
