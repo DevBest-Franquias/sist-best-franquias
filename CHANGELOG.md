@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.46] — 22/12/2026 · Tela do COF mais limpa: filtros em grade e resumo em cards
+
+- Saem o título, a explicação e o botão **Nova COF** da tela do COF (a COF sai da ficha do lead).
+- A busca fica na linha de cima, ao lado de Modelos.
+- O resumo (COFs enviadas, recebimento confirmado, prazo cumprido, convertidas e canceladas) virou **cards separados**.
+- **Filtros em grade**, cada um com o nome em cima (Recebimento, Modelo, Formulário, Qualificação, Negociação, Enviada
+  por e o período Enviada entre). Mudar um filtro já filtra; embaixo, quantas COFs e Limpar filtros.
+
 ## [2.0.0-alfa.45] — 22/12/2026 · Bases de leads é a tela das bases, com os inseridos individualmente
 
 - **Bases de leads** (menu do Comercial) abre direto a tela das bases do sistema atual, sem abas: as bases, Envios,

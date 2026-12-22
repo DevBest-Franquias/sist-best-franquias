@@ -1,46 +1,53 @@
 {% extends "v2/layout.html" %}
 {% block title %}COF{% endblock %}
 {% block content %}
-<div class="v2-head v2-head-row">
-  <div><span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
-  <h1>COFs enviadas</h1></div>
-  <span class="v2-cof-head-actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('v2.cof_modelos') }}">{{ icon('file-text', 14) }}Modelos</a>
-  <a class="btn btn-primary btn-sm" href="{{ url_for('v2.cof_nova') }}">{{ icon('plus', 14) }}{{ 'Nova COF' if ligado else 'Prévia de COF' }}</a></span>
-</div>
-<div class="v2-head">
-  <p class="muted">Circular de Oferta de Franquia: recebimento confirmado pelo candidato, formulário de qualificação, negociação, contratos e aditivos. Liberado para assinar {{ t.DIAS_PARA_ASSINAR }} dias depois da confirmação.</p>
+<div class="v2-cof-bar">
+  <label class="v2-cof-search">{{ icon('search', 16) }}<input type="search" name="q" form="cof-filtros" value="{{ f.q }}" placeholder="Buscar por nome, e-mail, telefone, CPF ou ID da COF" aria-label="Buscar COF"></label>
+  {#- sem o botão Nova COF desde a 2.0.0-alfa.46: a COF sai da ficha do lead -#}
+  <span class="v2-cof-head-actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('v2.cof_modelos') }}">{{ icon('file-text', 14) }}Modelos</a></span>
 </div>
 
 {% if not ligado %}
-<div class="bp-hint">{{ icon('info', 16) }}<span class="grow"><b>Só consulta por enquanto.</b> A COF continua sendo criada e enviada no envio-cof até a virada; aqui aparecem os dados trazidos de lá{% if report and report.when %} (última cópia em {{ status.report.when_br }}){% endif %}. Em Prévia de COF dá para conferir o PDF que sai dos modelos.</span>
+<div class="bp-hint">{{ icon('info', 16) }}<span class="grow"><b>Só consulta por enquanto.</b> A COF continua sendo criada e enviada no envio-cof até a virada; aqui aparecem os dados trazidos de lá{% if report and report.when %} (última cópia em {{ status.report.when_br }}){% endif %}.</span>
   {% if status.can_copy and status.source %}
   <form method="post" action="{{ url_for('v2.data_cof_copy') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="cof"><button class="btn btn-sm" type="submit">{{ icon('refresh', 14) }}Trazer os dados</button></form>
   {% endif %}
 </div>
 {% endif %}
 
-<section class="card v2-cof-cards" aria-label="Resumo">
-  <div class="v2-kpis">
-    <div><strong>{{ resumo.enviadas|num }}</strong><span>COFs enviadas</span></div>
-    <div><strong>{{ resumo.confirmadas|num }}</strong><span>recebimento confirmado</span></div>
-    <div><strong>{{ resumo.prazo_cumprido|num }}</strong><span>prazo de {{ t.DIAS_PARA_ASSINAR }} dias cumprido</span></div>
-    <div><strong>{{ resumo.convertidas|num }}</strong><span>convertidas</span></div>
-    <div><strong>{{ resumo.canceladas|num }}</strong><span>canceladas</span></div>
-  </div>
-</section>
+{#- resumo em cards separados (2.0.0-alfa.46), como no Painel -#}
+<div class="stats v2-cof-stats" aria-label="Resumo">
+  <div class="stat stat-brand"><span>{{ resumo.enviadas|num }}</span>COFs enviadas</div>
+  <div class="stat"><span>{{ resumo.confirmadas|num }}</span>recebimento confirmado</div>
+  <div class="stat"><span>{{ resumo.prazo_cumprido|num }}</span>prazo de {{ t.DIAS_PARA_ASSINAR }} dias cumprido</div>
+  <div class="stat"><span>{{ resumo.convertidas|num }}</span>convertidas</div>
+  <div class="stat"><span>{{ resumo.canceladas|num }}</span>canceladas</div>
+</div>
 
-<form class="v2-filters v2-cof-filters" method="get" role="search">
-  <input type="search" name="q" value="{{ f.q }}" placeholder="Nome, e-mail, telefone, CPF ou ID da COF" aria-label="Buscar">
-  <select name="rec" aria-label="Recebimento"><option value="">Recebimento</option><option value="pendente" {{ 'selected' if f.rec == 'pendente' }}>Pendente</option><option value="confirmado" {{ 'selected' if f.rec == 'confirmado' }}>Confirmado</option></select>
-  <select name="modelo" aria-label="Modelo"><option value="">Todos os modelos</option>{% for k, v in t.MODELO.items() %}<option value="{{ k }}" {{ 'selected' if f.modelo == k }}>{{ v }}</option>{% endfor %}</select>
-  <select name="qual" aria-label="Formulário"><option value="">Formulário</option><option value="preenchido" {{ 'selected' if f.qual == 'preenchido' }}>Preenchido</option><option value="pendente" {{ 'selected' if f.qual == 'pendente' }}>Não preenchido</option></select>
-  <select name="sq" aria-label="Status da qualificação"><option value="">Status da qualificação</option>{% for k, v in t.STATUS_QUALIFICACAO.items() %}<option value="{{ k }}" {{ 'selected' if f.sq == k }}>{{ v }}</option>{% endfor %}</select>
-  <select name="neg" aria-label="Negociação"><option value="">Negociação</option>{% for k, v in t.NEGOCIACAO.items() %}<option value="{{ k }}" {{ 'selected' if f.neg == k }}>{{ v }}</option>{% endfor %}</select>
-  <select name="por" aria-label="Enviado por"><option value="">Enviado por</option>{% for p in remetentes %}<option value="{{ p.id }}" {{ 'selected' if f.por == p.id }}>{{ p.nome or p.email }}</option>{% endfor %}</select>
-  <span class="v2-cof-dates"><label class="v2-cof-date"><span>De</span><input type="date" name="de" value="{{ f.de }}"></label><label class="v2-cof-date"><span>até</span><input type="date" name="ate" value="{{ f.ate }}"></label></span>
-  <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
-  {% if filtered %}<a class="btn btn-ghost btn-sm" href="{{ url_for('v2.cof_envios') }}">Limpar</a>{% endif %}
-  <span class="muted"><b>{{ total|num }}</b> {{ 'COF' if total == 1 else 'COFs' }}</span>
+{#- Filtros em grade, cada um com o nome em cima; mudar um já filtra (a busca, com Enter). 2.0.0-alfa.46 -#}
+{% macro fsel(name, label, value, options, empty='Todos') -%}
+<label class="v2-cof-f"><span>{{ label }}</span>
+  <select name="{{ name }}" onchange="this.form.requestSubmit()"><option value="">{{ empty }}</option>{% for k, v in options %}<option value="{{ k }}" {{ 'selected' if value == k }}>{{ v }}</option>{% endfor %}</select>
+</label>
+{%- endmacro %}
+<form class="card v2-cof-filters" id="cof-filtros" method="get" role="search" aria-label="Filtros das COFs">
+  <div class="v2-cof-fgrid">
+    {{ fsel('rec', 'Recebimento', f.rec, [('pendente', 'Pendente'), ('confirmado', 'Confirmado')]) }}
+    {{ fsel('modelo', 'Modelo', f.modelo, t.MODELO.items()) }}
+    {{ fsel('qual', 'Formulário', f.qual, [('preenchido', 'Preenchido'), ('pendente', 'Não preenchido')]) }}
+    {{ fsel('sq', 'Qualificação', f.sq, t.STATUS_QUALIFICACAO.items()) }}
+    {{ fsel('neg', 'Negociação', f.neg, t.NEGOCIACAO.items(), 'Todas') }}
+    {% set senders = [] %}{% for p in remetentes %}{% set _ = senders.append((p.id, p.nome or p.email)) %}{% endfor %}
+    {{ fsel('por', 'Enviada por', f.por, senders) }}
+    <div class="v2-cof-f v2-cof-period"><span>Enviada entre</span>
+      <div><input type="date" name="de" value="{{ f.de }}" aria-label="Enviada de" onchange="this.form.requestSubmit()"><span class="muted">e</span><input type="date" name="ate" value="{{ f.ate }}" aria-label="Enviada até" onchange="this.form.requestSubmit()"></div>
+    </div>
+  </div>
+  <div class="v2-cof-ffoot">
+    <span class="muted"><b>{{ total|num }}</b> {{ 'COF' if total == 1 else 'COFs' }}{{ ' com esses filtros' if filtered }}</span>
+    {% if filtered %}<a class="btn btn-ghost btn-sm" href="{{ url_for('v2.cof_envios') }}">{{ icon('x', 14) }}Limpar filtros</a>{% endif %}
+    <noscript><button class="btn btn-sm" type="submit">{{ icon('search', 14) }}Filtrar</button></noscript>
+  </div>
 </form>
 
 <section class="card">

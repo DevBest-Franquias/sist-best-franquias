@@ -94,7 +94,10 @@ def test_cof_list_detail_and_answers(app, monkeypatch):
     assert "Trazer os dados" not in master.get("/v2/cof/").get_data(as_text=True)  # sem a origem configurada
     monkeypatch.setenv("COF_DATABASE_URL", "postgresql://origem/cof")
     page = master.get("/v2/cof/").get_data(as_text=True)
-    assert "COFs enviadas" in page and "Só consulta por enquanto" in page and "Trazer os dados" in page
+    assert "Só consulta por enquanto" in page and "Trazer os dados" in page
+    # 2.0.0-alfa.46: sem título nem texto de explicação; busca na linha de cima e os filtros em grade, com nome
+    assert "<h1>COFs enviadas</h1>" not in page and "Circular de Oferta de Franquia:" not in page
+    assert 'form="cof-filtros"' in page and 'class="v2-cof-fgrid"' in page and "<span>Enviada entre</span>" in page
     assert "Paula Lima" in page and "Bruno Souza" in page and "Excluído Zé" not in page
     with app.app_context():
         r = cof_telas.resumo(cof_telas.filtros(MultiDict()))
@@ -154,7 +157,7 @@ def test_cof_access_and_lead_page(app):
 
 def test_contratos_aditivos_e_formulario_no_menu_do_comercial(app, client):
     """2.0.0-alfa.41: Contratos e aditivos (uma tela, com uma aba para cada) e o formulário de qualificação saem da
-    tela do COF e entram no menu do Comercial; a tela do COF fica só com Modelos e Nova COF."""
+    tela do COF e entram no menu do Comercial; a tela do COF fica só com Modelos (Nova COF saiu na alfa.46)."""
     cof = client.get("/v2/cof/").get_data(as_text=True)
     nav, body = cof.split('class="v2-nav"')[1].split("</nav>")[0], cof.split("</nav>")[1]
     assert ">Contratos e aditivos<" in nav and ">Formulário de qualificação<" in nav

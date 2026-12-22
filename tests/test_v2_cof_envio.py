@@ -112,7 +112,8 @@ def test_criar_mandar_e_acompanhar(app, r2):
     with app.app_context():
         cof_publico.ligar(True)
     closer = login(app, "closer")
-    assert "Nova COF" in closer.get("/v2/cof/").get_data(as_text=True)
+    lista = closer.get("/v2/cof/").get_data(as_text=True)
+    assert "Nova COF" not in lista and 'href="/v2/cof/nova"' not in lista  # 2.0.0-alfa.46: a COF sai da ficha do lead
     resp = closer.post("/v2/cof/nova", data=dict(DADOS, lead=lead_id))
     assert resp.status_code == 302 and "novo=1" in resp.headers["Location"]
 
