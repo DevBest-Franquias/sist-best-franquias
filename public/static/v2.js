@@ -863,3 +863,92 @@
   var link = hash && root.querySelector('[data-gantt-open="' + hash[1] + '"]');
   if (link) { history.replaceState(null, "", location.pathname + location.search); link.click(); }
 })();
+
+// Bases de leads → Pipeline SDR (2.0.0-alfa.75): o formulário de Criar cards no Pipeline e a seleção de cards de
+// Lead novo para voltar para a base
+(function () {
+  function num(input) { var n = parseInt(input.value, 10); return isNaN(n) ? 0 : n; }
+  function refresh(form) {
+    var boxes = form.querySelectorAll('input[name="ddd"]');
+    var marked = 0, any = false;
+    boxes.forEach(function (b) { if (b.checked) { any = true; marked += Number(b.dataset.count); } });
+    var maxEl = form.querySelector("[data-pipe-max]");
+    var max = any ? marked : Number(maxEl.dataset.all);
+    maxEl.textContent = max.toLocaleString("pt-BR");
+    var qty = form.querySelector("[data-pipe-qty]");
+    qty.max = max;
+    if (num(qty) > max) qty.value = max;
+    var yes = form.querySelector('input[name="distribuir"][value="sim"]').checked;
+    form.querySelector("[data-pipe-sdrs]").hidden = !yes;
+    form.querySelector("[data-pipe-no]").hidden = yes;
+    var given = 0;
+    form.querySelectorAll("[data-pipe-quota]").forEach(function (q) { given += num(q); });
+    var want = num(qty);
+    form.querySelector("[data-pipe-given]").textContent = given.toLocaleString("pt-BR");
+    form.querySelector("[data-pipe-want]").textContent = want.toLocaleString("pt-BR");
+    var ok = want >= 1 && want <= max && (!yes || given === want);
+    form.querySelector("[data-pipe-sum]").classList.toggle("is-off", yes && given !== want);
+    form.querySelector("[data-pipe-go]").disabled = !ok;
+  }
+  document.addEventListener("input", function (e) {
+    var form = e.target.closest("[data-pipeline-form]");
+    if (form && form.querySelector("[data-pipe-qty]")) refresh(form);
+  });
+  document.addEventListener("change", function (e) {
+    var form = e.target.closest("[data-pipeline-form]");
+    if (form && form.querySelector("[data-pipe-qty]")) refresh(form);
+  });
+  document.addEventListener("click", function (e) {
+    var form = e.target.closest("[data-pipeline-form]");
+    if (form && e.target.closest("[data-pipe-all]")) {
+      var qty = form.querySelector("[data-pipe-qty]");
+      qty.value = qty.max;
+      refresh(form);
+      return;
+    }
+    if (form && e.target.closest("[data-pipe-split]")) {
+      var want = num(form.querySelector("[data-pipe-qty]"));
+      var quotas = form.querySelectorAll("[data-pipe-quota]");
+      quotas.forEach(function (q, i) {
+        var n = Math.floor(want / quotas.length) + (i < want % quotas.length ? 1 : 0);
+        q.value = n || "";
+      });
+      refresh(form);
+      return;
+    }
+    // seleção em Lead novo
+    var col = e.target.closest(".v2-col");
+    if (!col) return;
+    function count() {
+      var n = col.querySelectorAll("[data-pick-box]:checked").length;
+      col.querySelector("[data-pick-count]").textContent = n;
+      col.querySelector("[data-pick-go]").disabled = !n;
+    }
+    function picking(on) {
+      col.classList.toggle("is-picking", on);
+      col.querySelector("[data-pick-bar]").hidden = !on;
+      col.querySelectorAll(".v2-deal-check").forEach(function (l) { l.hidden = !on; });
+      if (!on) col.querySelectorAll("[data-pick-box]").forEach(function (b) { b.checked = false; });
+      count();
+    }
+    if (e.target.closest("[data-pick-start]")) { picking(!col.classList.contains("is-picking")); return; }
+    if (e.target.closest("[data-pick-stop]")) { picking(false); return; }
+    if (e.target.closest("[data-pick-all]")) {
+      var boxes = Array.prototype.filter.call(col.querySelectorAll("[data-pick-box]"), function (b) { return !b.disabled; });
+      var all = boxes.every(function (b) { return b.checked; });
+      boxes.forEach(function (b) { b.checked = !all; });
+      count();
+      return;
+    }
+    if (e.target.closest("[data-pick-box]")) { count(); return; }
+    var card = e.target.closest("[data-pick-card]");
+    if (card && col.classList.contains("is-picking")) {
+      e.preventDefault();
+      var box = card.previousElementSibling && card.previousElementSibling.querySelector("[data-pick-box]");
+      if (box && !box.disabled) { box.checked = !box.checked; count(); }
+    }
+  }, true);
+  document.querySelectorAll("[data-pipeline-form]").forEach(function (form) {
+    if (form.querySelector("[data-pipe-qty]")) refresh(form);
+  });
+})();

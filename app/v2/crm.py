@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from flask_login import current_user
-from sqlalchemy import case, func, or_
+from sqlalchemy import and_, case, func, or_
 
 from ..goals import month_end, now_br
 from ..models import User, db
@@ -1010,6 +1010,7 @@ class Column:
 
 
 MAX_CARDS = 60
+NO_OWNER = -1  # filtro "Sem SDR" do Pipeline SDR (2.0.0-alfa.75)
 
 
 BOARDS = {"sdr": (SDR_STAGES, "sdr_stage", "sdr_id", "sdr_stage_at"),
@@ -1025,8 +1026,14 @@ def board(funnel: str, owner_id: int | None = None, search: str = "", full: str 
     attr, owner_col = getattr(V2Lead, attr_name), getattr(V2Lead, owner_name)
     query = visible().filter(attr.isnot(None))
     if funnel == "sdr":
-        query = query.filter(V2Lead.sdr_id.isnot(None))  # só o que foi direcionado para algum SDR
-    if owner_id:
+        # o que foi direcionado para algum SDR e, desde a 2.0.0-alfa.75, os cards sem SDR em Lead novo (criados a
+        # partir das bases de leads, para o time direcionar). Os leads sem SDR das Bases de leads antigas da 2.0
+        # (lead_base_id, fora do menu desde a alfa.45) continuam fora do quadro.
+        query = query.filter(or_(V2Lead.sdr_id.isnot(None),
+                                 and_(V2Lead.sdr_stage == "novo", V2Lead.lead_base_id.is_(None))))
+    if owner_id == NO_OWNER:
+        query = query.filter(owner_col.is_(None))
+    elif owner_id:
         query = query.filter(owner_col == owner_id)
     query = search_filter(query, search)
     counts = dict(query.with_entities(attr, func.count(V2Lead.id)).group_by(attr).all())
