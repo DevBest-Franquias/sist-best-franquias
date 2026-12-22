@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.88] — 22/12/2026 · Card do Pipeline Closer com fotos e o tipo da reunião
+
+- Cards do Pipeline Closer: a **foto do SDR e a do closer** no lugar dos ícones, com o papel escrito antes do nome.
+- Na etapa Reunião agendada, o card diz se a reunião é **online ou presencial** (no Pipeline Closer e no Pipeline SDR).
+
 ## [2.0.0-alfa.87] — 22/12/2026 · Mensagem aguardando resposta e Ganho só na Assinatura e pagamento
 
 - O botão WhatsApp das atividades se chama **Enviar mensagem** (mesmo ícone).

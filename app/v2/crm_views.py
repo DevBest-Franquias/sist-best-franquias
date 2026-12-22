@@ -556,7 +556,8 @@ def _board(funnel: str, template: str):
     choices = {"sdr": crm.sdr_choices, "vendas": crm.closer_choices, "onboarding": crm.implantador_choices}[funnel]()
     atividades.safe_expire()
     return render_template(template, columns=columns, owner=owner, search=search, choices=choices,
-                           open_meetings=crm.meetings_by_lead(ids), nexts=atividades.next_by_lead(ids), max_cards=crm.MAX_CARDS, funnel=funnel,
+                           open_meetings=crm.meetings_by_lead(ids), meeting_modes=crm.modes_by_lead(ids),
+                           nexts=atividades.next_by_lead(ids), max_cards=crm.MAX_CARDS, funnel=funnel,
                            bases=crm.origin_bases() if funnel == "sdr" else [],
                            me=current_user, **_common())
 

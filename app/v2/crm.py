@@ -1285,6 +1285,15 @@ def meetings_by_lead(lead_ids) -> dict[int, V2Meeting]:
     return {m.lead_id: m for m in rows}
 
 
+def modes_by_lead(lead_ids) -> dict[int, str]:
+    """Online ou presencial: o tipo da última reunião de cada lead (também depois de registrado o comparecimento)."""
+    if not lead_ids:
+        return {}
+    rows = (db.session.query(V2Meeting.lead_id, V2Meeting.mode).filter(V2Meeting.lead_id.in_(list(lead_ids)))
+            .order_by(V2Meeting.id))
+    return {lead_id: mode for lead_id, mode in rows}
+
+
 # ------------------------------------------------------------------ métricas (reuniões e no-show)
 
 @dataclass

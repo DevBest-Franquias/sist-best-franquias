@@ -1780,7 +1780,7 @@ dialog { overscroll-behavior: contain; }
 .bp-next.bp-next-empty { display: none !important; }
 
 /* 2.0.0-alfa.72: foto do closer no card do pipeline */
-.v2-deal-meta .v2-deal-av { width: 16px; height: 16px; font-size: 9px; flex: none; }
+.v2-deal-meta .v2-deal-av { width: 20px; height: 20px; font-size: 10px; flex: none; }
 
 /* 2.0.0-alfa.72: Usuários. Dados da pessoa (foto, nome, e-mail, telefone) e Sessões liberadas em faixas por área */
 .v2-user-data { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3) var(--space-5); align-items: start;
@@ -1989,3 +1989,6 @@ label.field:has(> .req) > .bp-when-field { margin-top: var(--space-4); }
 .bp-tip:hover, .bp-tip:focus-visible { color: var(--text-strong); }
 .bp-tip-box { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 30; width: 280px; max-width: 74vw; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-body); box-shadow: 0 10px 30px rgba(0, 0, 0, .28); font-size: 13px; font-weight: 500; line-height: 1.45; text-align: left; white-space: normal; opacity: 0; visibility: hidden; transition: opacity var(--dur-base) var(--ease-standard); }
 .bp-tip:hover .bp-tip-box, .bp-tip:focus .bp-tip-box { opacity: 1; visibility: visible; }
+
+/* 2.0.0-alfa.88: tipo da reunião (online ou presencial) no card do pipeline */
+.v2-deal-meta .v2-deal-mode { padding: 2px 8px; border-radius: 999px; font-weight: 600; background: var(--surface-brand-soft); color: var(--text-brand); }
