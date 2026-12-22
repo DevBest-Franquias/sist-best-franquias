@@ -12,7 +12,9 @@
       {% if at %}<small>{{ at[8:10] }}/{{ at[5:7] }}/{{ at[:4] }} às {{ at[11:16] }}</small>{% endif %}</div>
   </div>
   <div class="v2-qual-call">
-    <div><span>Duração da ligação</span><b>{{ call_clock(call.duration) if call and call.duration else '—' }}</b></div>
+    <div><span>Duração da ligação</span>{#- a duração é a do link colado; sem ela guardada, o navegador lê do próprio áudio (v2.js) -#}
+      {%- if data.get('s2_grav') %}<b{% if not data.get('s2_grav_seg') %} data-audio-clock="{{ data.get('s2_grav') }}"{% endif %}>{{ call_clock(data.get('s2_grav_seg')) if data.get('s2_grav_seg') else '—' }}</b>
+      {%- else %}<b>{{ call_clock(call.duration) if call and call.duration else '—' }}</b>{% endif %}</div>
     {% if rec %}<a class="btn btn-sm" href="{{ rec }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Ouvir gravação</a>
     {% else %}<small>Sem gravação</small>{% endif %}
   </div>
@@ -32,4 +34,14 @@
 
 {% macro qual_head(lead, id='') -%}
 <header class="dialog-head"><div><h2 {% if id %}id="{{ id }}"{% endif %}>Qualificação SDR</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+{%- endmacro %}
+
+{#- Campo da gravação, com a duração lida do link (2.0.0-alfa.96) -#}
+{% macro rec_field(data, call) -%}
+{%- set own = call and call.record_url -%}
+<div class="field grow bp-rec" data-rec>
+  <label><span>Gravação da ligação {% if own %}<small class="muted">(já gravada pelo BestPipe)</small>{% else %}<span class="req">*</span>{% endif %}</span><input name="s2_grav" type="url" placeholder="https://" value="{{ data.get('s2_grav') or '' }}" maxlength="500"></label>
+  <input type="hidden" name="s2_grav_seg" value="{{ data.get('s2_grav_seg') or '' }}">
+  <p class="bp-rec-time" data-rec-time role="status"{% if not data.get('s2_grav_seg') %} hidden{% endif %}>{{ icon('clock', 14) }}<span>Duração da ligação: <b>{{ call_clock(data.get('s2_grav_seg')) }}</b></span></p>
+</div>
 {%- endmacro %}

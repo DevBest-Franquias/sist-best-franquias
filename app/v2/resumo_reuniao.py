@@ -202,7 +202,13 @@ def _size(blocks: list[dict]) -> int:
     return sum(len(b["x"]) for b in blocks)
 
 
+CLOSED = re.compile(r'needsAccess\\*"\s*:\s*true|page you are looking for does not exist')  # nota privada ou apagada
+
+
 def parse(page: str) -> dict:
+    if CLOSED.search(page):
+        raise SummaryError("Essa nota do Granola não está aberta. Compartilhe com qualquer pessoa que tenha o link e tente "
+                           "de novo.")
     visible, title = _from_html(page)
     best = max(_embedded(page), key=_size, default=[])
     blocks = best if _size(best) >= MIN_TEXT else visible

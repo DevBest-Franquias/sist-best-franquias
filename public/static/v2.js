@@ -941,6 +941,67 @@
     var mask = e.target.dataset && MASKS[e.target.dataset.mask];
     if (mask) e.target.value = mask(e.target.value.replace(/\D/g, ""));
   });
+  // 2.0.0-alfa.96: duração da gravação, lida do próprio áudio (só o começo do arquivo é baixado)
+  function audioSeconds(url, done) {
+    var audio = new Audio(), timer = setTimeout(function () { finish(0); }, 20000), over = false;
+    function finish(s) {
+      if (over) return;
+      over = true; clearTimeout(timer);
+      audio.removeAttribute("src"); audio.load();
+      done(isFinite(s) && s > 0 ? Math.max(1, Math.round(s)) : 0);
+    }
+    audio.preload = "metadata";
+    audio.addEventListener("loadedmetadata", function () {
+      if (isFinite(audio.duration)) { finish(audio.duration); return; }
+      audio.addEventListener("durationchange", function () { if (isFinite(audio.duration)) finish(audio.duration); });
+      audio.currentTime = 1e7;  // arquivo sem a duração no começo: ir ao fim faz o navegador calcular
+    });
+    audio.addEventListener("error", function () { finish(0); });
+    audio.src = url;
+  }
+  function clockText(s) {  // igual a telefonia.clock
+    var two = function (n) { return (n < 10 ? "0" : "") + n; };
+    if (s >= 3600) return Math.floor(s / 3600) + "h" + two(Math.floor(s % 3600 / 60)) + "min";
+    return s >= 60 ? Math.floor(s / 60) + "min" + two(s % 60) : s + "s";
+  }
+  function readRecording(box) {
+    var link = box.querySelector("[name=s2_grav]"), keep = box.querySelector("[name=s2_grav_seg]");
+    var line = box.querySelector("[data-rec-time]"), text = line.querySelector("span"), url = link.value.trim();
+    keep.value = "";
+    line.hidden = !/^https?:\/\/\S+$/.test(url);
+    if (line.hidden) return;
+    text.textContent = "Lendo a duração da ligação…";
+    audioSeconds(url, function (s) {
+      if (link.value.trim() !== url) return;  // já trocaram o link
+      keep.value = s || "";
+      text.textContent = s ? "Duração da ligação: " : "Não deu para ler a duração por esse link. Confira se ele abre o áudio direto.";
+      if (s) { var b = document.createElement("b"); b.textContent = clockText(s); text.appendChild(b); }
+    });
+  }
+  var recTimer = null;
+  document.addEventListener("input", function (e) {
+    var box = e.target.name === "s2_grav" && e.target.closest("[data-rec]");
+    if (!box) return;
+    box.querySelector("[name=s2_grav_seg]").value = "";
+    clearTimeout(recTimer);
+    recTimer = setTimeout(function () { readRecording(box); }, 400);
+  });
+  // 2.0.0-alfa.96: salvar algo na ficha recarrega a tela; as seções abertas e a posição continuam como estavam
+  var SECS = "v2-ficha-secoes";
+  function secName(d) { var s = d.querySelector("summary > span:nth-of-type(2)"); return s ? s.textContent.trim() : ""; }
+  document.addEventListener("submit", function () {
+    var page = document.querySelector(".bp-lead");
+    if (!page) return;
+    var open = Array.prototype.filter.call(page.querySelectorAll("details.bp-sec"), function (d) { return d.open; }).map(secName);
+    try { sessionStorage.setItem(SECS, JSON.stringify({ path: location.pathname, at: Date.now(), y: window.scrollY, open: open })); } catch (err) {}
+  }, true);
+  (function () {
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(SECS) || "null"); sessionStorage.removeItem(SECS); } catch (err) {}
+    if (!saved || saved.path !== location.pathname || Date.now() - saved.at > 60000) return;
+    document.querySelectorAll(".bp-lead details.bp-sec").forEach(function (d) { if (saved.open.indexOf(secName(d)) > -1) d.open = true; });
+    if (!location.hash) window.scrollTo(0, saved.y);
+  })();
   // 2.0.0-alfa.95: Compareceu pede o link (gravação ou Granola); nos outros resultados o campo some e não é enviado
   document.addEventListener("change", function (e) {
     if (e.target.name !== "resultado" || !e.target.closest(".v2-result")) return;
@@ -952,6 +1013,12 @@
     if (held) input.focus();
   });
   function init(root) {
+    root.querySelectorAll("[data-audio-clock]").forEach(function (b) {
+      audioSeconds(b.dataset.audioClock, function (s) { if (s) b.textContent = clockText(s); });
+    });
+    root.querySelectorAll("[data-rec]").forEach(function (box) {  // link guardado antes de a duração existir
+      if (box.querySelector("[name=s2_grav]").value && !box.querySelector("[name=s2_grav_seg]").value && !box.closest("dialog")) readRecording(box);
+    });
     if (!whenNative) root.querySelectorAll("input[type=datetime-local]").forEach(whenField);
     root.querySelectorAll("select[data-people-pick]").forEach(peopleField);
     root.querySelectorAll("[data-wa-where-box]").forEach(function (box) {

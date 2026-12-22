@@ -148,3 +148,11 @@ def test_gerar_cof_na_janela(app, r2):  # noqa: F811
         envio = V2CofEnvio.query.one()
         assert envio.lead_id == lead_id and f"/cof/{envio.token}" in done
     assert "data-reload-on-close" in done and "https://wa.me/5521987654321" in done
+
+
+def test_nota_fechada_nao_vira_resumo():
+    gate = json.dumps('4b:["$","$L72",null,{"needsAccess":true,"documentId":"x"}]')
+    for page in (f"<script>self.__next_f.push([1,{gate}])</script>" + HTML,
+                 "<main><h1>Unfortunately, the page you are looking for does not exist.</h1><p>" + "x" * 90 + "</p></main>"):
+        with pytest.raises(resumo.SummaryError, match="não está aberta"):
+            resumo.parse(page)

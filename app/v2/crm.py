@@ -593,6 +593,20 @@ def schedule_missing(lead: V2Lead) -> str:
     return " e ".join(parts)
 
 
+def _recording_seconds(lead: V2Lead, link: str, measured) -> int | None:
+    """Duração da gravação colada (2.0.0-alfa.96): a da ligação do BestPipe com esse link ou a lida pelo navegador."""
+    if not link:
+        return None
+    call = V2Call.query.filter(V2Call.lead_id == lead.id, V2Call.record_url == link, V2Call.duration > 0).first()
+    if call is not None:
+        return call.duration
+    try:
+        seconds = int(measured or 0)
+    except ValueError:
+        return None
+    return seconds if 0 < seconds <= 86400 else None
+
+
 def save_qualification(lead: V2Lead, form, user_id: int, activity=None) -> int:
     """Respostas da conversa com o potencial franqueado (o closer vê em forma de resumo)."""
     data = lead.fields()
@@ -609,9 +623,17 @@ def save_qualification(lead: V2Lead, form, user_id: int, activity=None) -> int:
     recording = (form.get("s2_grav") or "").strip()[:500]
     if recording and not recording.startswith(("https://", "http://")):
         raise Refused("A gravação da ligação precisa ser um link (https://).")
-    if "s2_grav" in form and (data.get("s2_grav") or "") != recording:
-        data["s2_grav"] = recording
-        changed += 1
+    if "s2_grav" in form:
+        same = (data.get("s2_grav") or "") == recording
+        seconds = _recording_seconds(lead, recording, form.get("s2_grav_seg")) or (data.get("s2_grav_seg") if same else None)
+        if not same:
+            data["s2_grav"] = recording
+            changed += 1
+        if seconds != data.get("s2_grav_seg"):
+            data["s2_grav_seg"] = seconds
+            if not changed:  # só a duração, lida depois: não é uma nova resposta (sem linha nos registros)
+                lead.set_fields(data)
+                db.session.commit()
     if changed:
         if any(k in form for k in QUAL_REQUIRED):
             data["qual_at"], data["qual_by"] = now_br().strftime("%Y-%m-%dT%H:%M"), user_id

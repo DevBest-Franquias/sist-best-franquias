@@ -2095,3 +2095,12 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 .bp-meet-granola > summary { cursor: pointer; color: var(--text-brand); font-size: 13px; font-weight: 600; }
 .bp-meet-granola form { display: grid; gap: 8px; margin-top: 10px; }
 .bp-meet-granola .btn { width: 100%; height: 40px; justify-content: center; }
+
+/* 2.0.0-alfa.96: gravação da ligação com a duração */
+.bp-rec { min-width: 0; }
+.bp-rec label { display: block; margin: 0; }
+.bp-rec-time { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--text-muted); font-size: 12.5px; font-weight: 400; }
+.bp-rec-time .icon { flex: none; color: var(--text-brand); }
+.bp-rec-time b { color: var(--text-strong); }
+.bp-inline-form:has(.bp-rec) { align-items: flex-start; }
+.bp-inline-form:has(.bp-rec) > .btn { margin-top: 30px; }

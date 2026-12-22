@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.96] — 22/12/2026 · Duração da gravação e seções que continuam abertas
+
+- Ao colar o link em **Gravação da ligação**, o sistema lê o áudio e mostra a **duração da ligação** embaixo do campo e no
+  resumo da qualificação. Links já salvos também mostram.
+- Salvar algo na ficha do lead não fecha mais as seções: elas e a posição da tela continuam como estavam.
+
 ## [2.0.0-alfa.95] — 22/12/2026 · Gravação e resumo da reunião, COF em janela
 
 - Em **Status da reunião**, ao marcar Compareceu na reunião online aparece o campo **Link da reunião gravada**, obrigatório.

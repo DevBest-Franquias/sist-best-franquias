@@ -1,6 +1,6 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person, meeting_badge, result_form, schedule_fields, act_buttons, reply_chip, confirm_chip, act_type_choice with context %}
-{% from "v2/_qualificacao.html" import qual_summary, qual_head with context %}
+{% from "v2/_qualificacao.html" import qual_summary, qual_head, rec_field with context %}
 {% block title %}{{ lead.name }}{% endblock %}
 {% set back_url = url_for('v2.crm_lead', lead_id=lead.id) %}
 {% set sdr_ctx = funnel == 'sdr' %}
@@ -121,7 +121,7 @@
           {% if show.sdr %}
           <form method="post" action="{{ url_for('v2.crm_qualificacao', lead_id=lead.id) }}" class="bp-inline-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label class="field grow"><span>Gravação da ligação{% if not (qual_call and qual_call.record_url) %} <span class="req">*</span>{% endif %}</span><input name="s2_grav" type="url" placeholder="https://" value="{{ data.get('s2_grav', '') }}" maxlength="500"></label>
+            {{ rec_field(data, qual_call) }}
             <button class="btn btn-sm" type="submit" aria-label="Salvar gravação">{{ icon('check', 14) }}</button>
           </form>
           {% else %}
@@ -426,7 +426,7 @@
       {% endif %}
       {% endfor %}
       {#- 2.0.0-alfa.94: obrigatória para agendar; a ligação feita pelo BestPipe já traz a gravação -#}
-      <label class="field"><span>Gravação da ligação {% if qual_call and qual_call.record_url %}<small class="muted">(já gravada pelo BestPipe)</small>{% else %}<span class="req">*</span>{% endif %}</span><input name="s2_grav" type="url" placeholder="https://" value="{{ data.get('s2_grav', '') }}" maxlength="500"></label>
+      {{ rec_field(data, qual_call) }}
     </div>
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar qualificação</button></div>
   </form>
