@@ -375,3 +375,54 @@ def test_novo_lead_com_origem_na_base(app, client):
         assert Contact.query.filter_by(base_id=canal.id).count() == 1
         assert V2Lead.query.filter_by(name="Sem Base").first() is None
     assert "Informe o nome da nova base" in client.get(sem_nome.headers["Location"]).get_data(as_text=True)
+
+
+def test_excluir_lead_inserido_que_ainda_nao_andou(app, client):
+    """2.0.0-alfa.59: em Inseridos individualmente, o lead que ainda não andou (Lead novo, sem atividade, reunião,
+    registro de contato nem COF) pode ser excluído; o que já andou mostra o cadeado e o servidor recusa."""
+    for name, phone in (("Lead Livre", "21987654501"), ("Lead Andou", "21987654502")):
+        client.post("/v2/crm/leads/novo", data={"nome": name, "telefone": phone, "categoria": "inbound"})
+    with app.app_context():
+        livre = V2Lead.query.filter_by(name="Lead Livre").one().id
+        andou = V2Lead.query.filter_by(name="Lead Andou").one()
+        andou.sdr_stage = "tentativa"
+        db.session.add(V2LeadEvent(lead_id=andou.id, at=now_br(), kind="etapa", funnel="sdr", from_stage="novo",
+                                   to_stage="tentativa"))
+        db.session.commit()
+        andou = andou.id
+    page = client.get("/v2/crm/bases/inseridos").get_data(as_text=True)
+    assert f'action="/v2/crm/leads/{livre}/excluir"' in page and f'action="/v2/crm/leads/{andou}/excluir"' not in page
+    assert "Não dá para excluir Lead Andou: o lead já saiu de Lead novo." in page
+
+    refused = client.post(f"/v2/crm/leads/{andou}/excluir")
+    assert refused.status_code == 302
+    assert "Lead Andou não pode ser excluído" in client.get(refused.headers["Location"]).get_data(as_text=True)
+    with app.app_context():
+        lead = db.session.get(V2Lead, andou)
+        lead.sdr_stage = "novo"  # voltou para Lead novo, mas já teve registro de contato
+        db.session.commit()
+    assert client.post(f"/v2/crm/leads/{andou}/excluir").status_code == 302
+    with app.app_context():
+        assert db.session.get(V2Lead, andou) is not None
+
+    done = client.post(f"/v2/crm/leads/{livre}/excluir", data={"busca": "Lead"})
+    assert done.status_code == 302 and done.headers["Location"].endswith("/v2/crm/bases/inseridos?busca=Lead")
+    assert "Lead Lead Livre excluído." in client.get(done.headers["Location"]).get_data(as_text=True)
+    with app.app_context():
+        assert db.session.get(V2Lead, livre) is None
+        assert V2LeadEvent.query.filter_by(lead_id=livre).count() == 0
+    assert client.post("/v2/crm/leads/999999/excluir").status_code == 404
+
+
+def test_telefone_digitado_sem_zero_depois_do_ddd(app, client):
+    """2.0.0-alfa.59: depois do DDD não vem 0 nem 1, e o celular (11 dígitos) começa com 9."""
+    from app.v2 import crm
+
+    assert crm.typed_phone("(21) 09790-7097") is None and crm.typed_phone("(21) 1876-4321") is None
+    assert crm.typed_phone("(21) 8765-4321") == "2187654321" and crm.typed_phone("(21) 98765-4321") == "21987654321"
+    assert crm.typed_phone("(21) 3876-4321") == "2138764321" and crm.typed_phone("(21) 38765-4321") is None
+    resp = client.post("/v2/crm/leads/novo", data={"nome": "Fone Errado", "telefone": "(21) 09790-7097",
+                                                   "categoria": "inbound"})
+    assert resp.status_code == 302
+    with app.app_context():
+        assert V2Lead.query.filter_by(name="Fone Errado").first() is None

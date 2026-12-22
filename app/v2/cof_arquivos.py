@@ -81,9 +81,9 @@ def presign(method: str, host: str, path: str, key: str, secret: str, when: date
     return _query(params) + f"&X-Amz-Signature={signature}"
 
 
-def _target(object_key: str | None) -> tuple[str, str, str]:
-    s = settings()
-    if not configured():
+def _target(object_key: str | None, origem: str = "cof") -> tuple[str, str, str]:
+    s = settings(origem)
+    if not configured(origem):
         raise R2Error("Acesso ao R2 não configurado (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID e R2_SECRET_ACCESS_KEY).")
     base = s["endpoint"]
     host = base.split("://", 1)[1].split("/", 1)[0]
@@ -92,11 +92,11 @@ def _target(object_key: str | None) -> tuple[str, str, str]:
 
 
 def url(object_key: str, seconds: int = 300, method: str = "GET", filename: str | None = None,
-        disposition: str = "inline") -> str:
+        disposition: str = "inline", origem: str = "cof") -> str:
     """Link assinado para baixar (ou, com method="PUT", subir) um arquivo; vence em `seconds`. Com `filename`, o
     navegador abre o PDF na página (inline) ou baixa (disposition="attachment") com esse nome."""
-    base, host, path = _target(object_key)
-    s = settings()
+    base, host, path = _target(object_key, origem)
+    s = settings(origem)
     extra = ({"response-content-disposition": f'{disposition}; filename="{filename}"'}
              if filename and method == "GET" else None)
     query = presign(method, host, path, s["key"], s["secret"], datetime.now(timezone.utc), seconds, extra=extra)
@@ -117,9 +117,10 @@ def sign_headers(method: str, path: str, headers: dict, payload: str, key: str, 
     return f"AWS4-HMAC-SHA256 Credential={key}/{scope}, SignedHeaders={';'.join(names)}, Signature={signature}"
 
 
-def _request(method: str, object_key: str | None, body: bytes = b"", content_type: str | None = None):
-    base, host, path = _target(object_key)
-    s = settings()
+def _request(method: str, object_key: str | None, body: bytes = b"", content_type: str | None = None,
+             origem: str = "cof"):
+    base, host, path = _target(object_key, origem)
+    s = settings(origem)
     now = datetime.now(timezone.utc)
     payload = hashlib.sha256(body).hexdigest() if body else EMPTY_HASH
     headers = {"host": host, "x-amz-content-sha256": payload, "x-amz-date": now.strftime("%Y%m%dT%H%M%SZ")}
@@ -132,9 +133,9 @@ def _request(method: str, object_key: str | None, body: bytes = b"", content_typ
     return urllib.request.urlopen(request, timeout=TIMEOUT)
 
 
-def read(object_key: str) -> bytes:
+def read(object_key: str, origem: str = "cof") -> bytes:
     try:
-        with _request("GET", object_key) as response:
+        with _request("GET", object_key, origem=origem) as response:
             return response.read()
     except urllib.error.HTTPError as exc:
         raise R2Error(f"R2 respondeu {exc.code} ao ler {object_key}.") from exc

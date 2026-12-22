@@ -87,7 +87,7 @@ BLUEPRINT_SECTION = {"v2_fila": "fila", "v2_calls": "ligacoes", "v2_goals": "met
                      "v2_users": "usuarios", "v2_integration_admin": "integracao", "v2_alerts": "alertas"}
 ENVIOS_ENDPOINTS = {"activity_uploads", "upload_activity", "activity_upload_delete", "template_download"}
 # Telas do CRM próprio -> seção
-CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_manual_leads": "bases", "crm_direct_leads": "crm_bases", "crm_sdr": "funil_sdr",
+CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_manual_leads": "bases", "crm_lead_delete": "bases", "crm_direct_leads": "crm_bases", "crm_sdr": "funil_sdr",
                  "crm_vendas": "funil_vendas", "crm_reunioes": "reunioes", "crm_atividades": "atividades",
                  "crm_metas": "crm_metas", "crm_cadencias": "cadencias",
                  "crm_mensagens": "mensagens", "crm_onboarding": "onboarding",
@@ -134,6 +134,8 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             return "dados"
         if name.startswith("cof_"):
             return "cof"  # telas do envio de COF (cof_views.py)
+        if name.startswith("com_"):
+            return "comissoes"  # telas e API de comissões (com_views.py)
         if name.startswith("lead_base"):
             return "crm_bases"  # Bases de leads da 2.0 (lead_bases_views.py)
         if name == "crm_painel":

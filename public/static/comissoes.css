@@ -1,0 +1,11 @@
+/* Telas de comissões dentro do BestPipe: o menu lateral e a conta são os do BestPipe; o menu das telas vira uma faixa
+   de abas em cima. O resto do visual vem de comissoes/styles.css, gerado por scripts/comissoes_telas.py. */
+.shell { display: block; min-height: 0; }
+.side, .userbar { display: none !important; }
+.topbar { display: flex; align-items: center; gap: 2px; position: sticky; top: 0; z-index: 20; padding: 8px 16px; overflow-x: auto;
+  background: #fff; border-bottom: 1px solid var(--border); }
+.topbar img, .topbar .nav-a svg { display: none; }
+.topbar .nav-a, .topbar .nav-a.active { padding: 8px 12px; font-size: 14px; white-space: nowrap; flex-shrink: 0; border: 0; box-shadow: none; }
+.topbar .nav-a { color: var(--neutral-600); }
+.topbar .nav-a:hover { background: var(--purple-50); color: var(--roxo-escuro); }
+.topbar .nav-a.active { background: var(--purple-100); color: var(--roxo-escuro); font-weight: 600; }

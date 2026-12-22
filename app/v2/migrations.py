@@ -340,7 +340,7 @@ MIGRATIONS = [
     (15, "2.0.0-alfa.28 · foto de perfil de cada pessoa", _fotos),
     (16, "2.0.0-alfa.44 · bases do sistema atual trazidas para as Bases de leads", _bases_trazidas),
     (17, "2.0.0-alfa.56 · tabelas do sistema de comissões", _comissoes),
-    (18, "Implantação do franqueado: painel por semana, cronograma e modelos", _implantacao),
+    (18, "2.0.0-alfa.61 · implantação do franqueado: painel por semana, cronograma e modelos", _implantacao),
 ]
 
 

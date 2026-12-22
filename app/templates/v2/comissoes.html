@@ -1,0 +1,36 @@
+{% extends "v2/layout.html" %}
+{% block title %}Comissões{% endblock %}
+
+{% block content %}
+{% if not pessoa %}
+<div class="card v2-placeholder">
+  <span class="badge badge-neutral">Sem acesso</span>
+  <h3>Comissões</h3>
+  <p class="muted">São dados financeiros das unidades: abre só para quem já é administrador ou operador no sistema de comissões, com o mesmo e-mail do BestPipe. Se é o seu caso, peça ao admin master para trazer os dados de novo em Dados e integrações.</p>
+</div>
+{% elif not relatorio.when_br %}
+<div class="card v2-placeholder">
+  <span class="badge badge-warning">Falta trazer os dados</span>
+  <h3>Comissões</h3>
+  <p class="muted">As telas estão prontas. Falta trazer os dados do sistema de comissões.</p>
+  <a class="btn" href="{{ url_for('v2.data_integrations') }}#comissoes">{{ icon('database', 16) }}Ir para Dados e integrações</a>
+</div>
+{% else %}
+<div class="v2-com">
+  <p class="v2-com-aviso small">{{ icon('eye', 14) }}<span><b>Só consulta.</b> Dados de {{ relatorio.when_br }}. Para alterar, use o <a href="{{ sistema }}" target="_blank" rel="noopener">sistema de comissões atual</a>.</span></p>
+  <iframe class="v2-com-quadro" title="Comissões" data-src="{{ url_for('v2.com_telas') }}"></iframe>
+</div>
+<script>
+  // A tela aberta no quadro fica no endereço (#/vendas), para atualizar a página ou mandar o link
+  (function () {
+    var quadro = document.querySelector(".v2-com-quadro");
+    quadro.addEventListener("load", function () {
+      var w = quadro.contentWindow;
+      function guarda() { history.replaceState(null, "", w.location.hash || location.pathname); }
+      w.addEventListener("hashchange", guarda);
+    });
+    quadro.src = quadro.dataset.src + location.hash;
+  })();
+</script>
+{% endif %}
+{% endblock %}

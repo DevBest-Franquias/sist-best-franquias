@@ -406,6 +406,8 @@ def block_tab(block, tab="painel"):
         return redirect(target) if target else abort(404)
     if block == "comercial" and tab == "cof":
         return redirect(url_for("v2.cof_envios"))  # telas próprias desde a 2.0.0-alfa.24
+    if block == "comercial" and tab == "comissoes":
+        return redirect(url_for("v2.com_inicio"))  # telas próprias desde a fase 2 de comissões
     info = BLOCK.get(block)
     if info is None or tab not in dict(info["tabs"]):
         abort(404)
