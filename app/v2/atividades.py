@@ -552,6 +552,7 @@ class Result:
     hint: str = ""
     funnel: str = "sdr"
     pick: str | None = None  # quem a pessoa escolhe ao concluir: "implantador" (ganho) ou "consultor" (onboarding)
+    note: str | None = None  # texto de baixo no lugar de "Move para …" (2.0.0-alfa.78)
 
 
 def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
@@ -571,10 +572,13 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
         return out
     if kind == "confirm" or stage == "reuniao":
         out.append(Result("confirmou", "Presença confirmada pelo potencial franqueado", no_next=True))
+        # 2.0.0-alfa.78: pedir para reagendar e sem interesse levam o lead de volta para o SDR, em Reagendar (a
+        # reunião é cancelada); "número inválido" saiu daqui
+        back = 'Move automaticamente para "Reagendar" e volta para o SDR'
         out.append(Result("reagendar", "Potencial franqueado pediu para reagendar (antes da reunião)", to="reagendar",
-                          next={"type": "ligacao", "hours": 1, "title": "Reagendar reunião"}))
-        out.append(Result("sem_interesse", "Sem interesse", to="perdido", loss="Sem interesse no momento"))
-        out.append(Result("invalido", "Número inválido / não é a pessoa", to="perdido", loss="Contato inválido"))
+                          next={"type": "ligacao", "hours": 1, "title": "Reagendar reunião"}, note=back))
+        out.append(Result("sem_interesse", "Sem interesse", to="reagendar", note=back,
+                          next={"type": "ligacao", "hours": 1, "title": "Retomar contato (sem interesse na reunião)"}))
         return out
     if stage not in ("tentativa", "retorno", "reagendar"):
         return out

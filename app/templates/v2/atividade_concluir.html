@@ -28,7 +28,7 @@
         <label class="bp-ropt {{ 'neg' if r.to in ('perdido', 'perda') }}">
           <input type="radio" name="resultado" value="{{ r.id }}" required data-res="{{ r.id }}" {{ 'data-meet' if r.meet }}>
           <span><b>{{ r.label }}</b>
-            <small>{% if r.hint %}{{ r.hint }} · {% endif %}{% if r.to %}Move para {{ stage_name(r) }}{% if r.loss %} ({{ r.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}</small></span>
+            <small>{% if r.note %}{{ r.note }}{% else %}{% if r.hint %}{{ r.hint }} · {% endif %}{% if r.to %}Move para {{ stage_name(r) }}{% if r.loss %} ({{ r.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}{% endif %}</small></span>
         </label>
         {% endfor %}
       </div>
@@ -44,9 +44,12 @@
 
     {% for r in results %}{% set s = suggestions[r.id] %}
     {#- reunião agendada sem próximo passo nem escolha: nada a mostrar (2.0.0-alfa.68, sem a caixa vazia) -#}
-    <div class="bp-next{{ ' bp-next-empty' if s is none and r.meet and not r.pick }}" data-next-for="{{ r.id }}" hidden>
+    {#- 2.0.0-alfa.78: sem o aviso "Sem próximo passo: a reunião cria as atividades do closer…" (só os de saída do funil
+        e de passagem para o onboarding/Ongoing ficam) -#}
+    {% set says = s is none and not r.meet and (r.pick or r.to in ('perdido', 'perda', 'ganho')) %}
+    <div class="bp-next{{ ' bp-next-empty' if s is none and not says and not r.pick }}" data-next-for="{{ r.id }}" hidden>
       {% if s is none %}
-        {% if not r.meet %}<p class="muted small">{{ icon('circle-x' if r.to in ('perdido', 'perda') else 'check', 13) }} Sem próximo passo: {{ ('o franqueado segue para o Ongoing e as atividades em aberto do onboarding são encerradas' if r.funnel == 'onboarding' else 'o lead vai para o onboarding e o implantador recebe a atividade de boas-vindas') if r.pick else ('o lead sai do funil e as atividades em aberto são canceladas' if r.to in ('perdido', 'perda', 'ganho') else 'a reunião cria as atividades do closer e a confirmação de presença') }}.</p>
+        {% if says %}<p class="muted small">{{ icon('circle-x' if r.to in ('perdido', 'perda') else 'check', 13) }} Sem próximo passo: {{ ('o franqueado segue para o Ongoing e as atividades em aberto do onboarding são encerradas' if r.funnel == 'onboarding' else 'o lead vai para o onboarding e o implantador recebe a atividade de boas-vindas') if r.pick else 'o lead sai do funil e as atividades em aberto são canceladas' }}.</p>
         {% endif %}
         {% if r.pick %}{% set pick_label, pick_people = picks[r.pick] %}
         <label class="field"><span>{{ pick_label }} <span class="req">*</span></span><select name="{{ r.pick }}" required disabled><option value="">Escolha</option>{% for u in pick_people %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>

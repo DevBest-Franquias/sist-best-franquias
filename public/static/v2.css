@@ -1871,3 +1871,17 @@ dialog { overscroll-behavior: contain; }
 .v2-pick-link { border: 0; background: none; padding: 0; color: var(--link, var(--tint-text)); font-weight: 600; font-size: 12.5px; cursor: pointer; }
 .v2-pick-x { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 7px; background: transparent; color: var(--text-muted); cursor: pointer; }
 .v2-pick-x:hover { background: var(--tint-2); }
+
+/* 2.0.0-alfa.78: Atividades, a data antes do título, em destaque */
+.bp-at-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.bp-at .bp-when { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--tint-2);
+  color: var(--tint-text); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.bp-arow.today .bp-at .bp-when { background: var(--warning-soft, #fff1d6); color: var(--warning-text, #8a5a00); }
+.bp-arow.late .bp-at .bp-when { background: var(--danger-soft, #fde4e4); color: var(--danger); }
+:root[data-theme="dark"] .bp-arow.today .bp-at .bp-when { background: #3a2c10; color: #f5c56b; }
+:root[data-theme="dark"] .bp-arow.late .bp-at .bp-when { background: #3a1616; color: #ff8a8a; }
+/* WhatsApp: ao passar o mouse, verde cheio com o texto branco (antes o texto ficava roxo sobre o verde) */
+:root { --bp-wa-hover: #128C4A; }
+:root[data-theme="dark"] { --bp-wa-hover: #1c6b40; }
+.btn.bp-wa:not([disabled]):hover, .btn.bp-wa:not([disabled]):focus-visible { background: var(--bp-wa-hover); border-color: var(--bp-wa-hover); color: #fff; }
+.btn.bp-wa:not([disabled]):hover .icon { color: #fff; }

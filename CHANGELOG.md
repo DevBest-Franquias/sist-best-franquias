@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.78] — 22/12/2026 · Data antes do título nas atividades e confirmação de presença mais simples
+
+- **Atividades** (lista): a data e o horário vêm antes do título, num selo com relógio (vermelho quando atrasada,
+  amarelo quando é hoje), em vez de ficar escondidos no canto direito.
+- **Botão WhatsApp**: ao passar o mouse, fica verde cheio com o texto e o ícone brancos (antes o texto ficava roxo
+  sobre o verde).
+- **Confirmar presença na reunião**: saiu o resultado "Número inválido / não é a pessoa". "Pediu para reagendar" e
+  "Sem interesse" agora dizem "Move automaticamente para "Reagendar" e volta para o SDR": os dois cancelam a reunião e
+  devolvem o lead ao SDR em Reagendar (sem interesse deixou de ir para Perdido), com a próxima ligação para o SDR.
+- **Concluir atividade**: saiu o aviso "Sem próximo passo: a reunião cria as atividades do closer e a confirmação de
+  presença". Ficam só os avisos de quando o lead sai do funil ou passa para o onboarding/Ongoing.
+
 ## [2.0.0-alfa.77] — 22/12/2026 · COF sem lead vira card direto em COF enviada
 
 - **Gerar COF → Sem vincular a um lead** agora cria o card do candidato direto em **COF enviada** no Pipeline do
