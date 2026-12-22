@@ -98,6 +98,7 @@ def crm_manual_leads():
     meetings = crm.meetings_by_lead([l.id for l in rows])
     steps = {l.id: atividades.next_step(nexts.get(l.id), now) or crm.next_step(meetings.get(l.id), now) for l in rows}
     return render_template("v2/crm_inseridos.html", rows=rows, total=total, page=page, per_page=50, search=search,
+                           blockers={l.id: crm.delete_blocker(l) for l in rows},
                            steps=steps, now=now, stage_label=crm.stage_label, owner_of=crm.owner_of,
                            time_in_stage=crm.time_in_stage, sdrs=crm.sdr_choices(), bases=crm.origin_bases(),
                            **{k: v for k, v in _common().items() if k != "now"})
@@ -126,6 +127,22 @@ def _given_text(given: dict) -> str:
     names = crm.people()
     return ", ".join(f"{names[uid].display_name if uid in names else 'não direcionado'}: {n}"
                      for uid, n in given.items())
+
+
+@bp.route("/crm/leads/<int:lead_id>/excluir", methods=["POST"])
+def crm_lead_delete(lead_id):
+    """Exclui um lead inserido individualmente que ainda não andou (2.0.0-alfa.58): pela tela dele em Bases de leads."""
+    lead = db.session.get(V2Lead, lead_id)
+    if lead is None or not crm.can_see(lead):
+        abort(404)
+    name = lead.name
+    try:
+        crm.delete_lead(lead)
+    except crm.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        flash(f"Lead {name} excluído.", "success")
+    return redirect(url_for("v2.crm_manual_leads", **({"busca": request.form["busca"]} if request.form.get("busca") else {})))
 
 
 @bp.route("/crm/leads/direcionar", methods=["POST"])

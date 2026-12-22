@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.58] — 22/12/2026 · Excluir lead inserido individualmente
+
+- Em **Bases de leads → Inseridos individualmente no sistema**, cada lead tem o botão de excluir (com confirmação).
+  Só sai o lead que ainda não andou: parado em Lead novo, sem atividade, reunião, registro de contato, arquivo nem
+  COF. Os outros mostram um cadeado com o motivo, e o servidor recusa. Quem só visualiza Bases de leads não vê o botão.
+- **Telefone digitado** (Novo lead e edição do lead): depois do DDD não pode vir 0 nem 1, e com 11 dígitos o número
+  começa com 9. Antes passava, por exemplo, (21) 09790-7097.
+
 ## [2.0.0-alfa.57] — 22/12/2026 · Sai a tela Leads
 
 - A tela **Leads** deixou de existir. O endereço antigo leva ao lugar certo: ao pipeline do funil (com a etapa pedida

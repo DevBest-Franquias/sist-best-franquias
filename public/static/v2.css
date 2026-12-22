@@ -1586,3 +1586,8 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 .v2-session.is-locked label { cursor: default; }
 .v2-readonly { margin-bottom: var(--space-4); }
 @media (max-width: 760px) { .v2-sessions-list { grid-template-columns: minmax(0, 1fr); } }
+
+/* Inseridos individualmente (2.0.0-alfa.58): excluir o lead que ainda não andou; os outros mostram um cadeado */
+.v2-leads-grid .v2-row-actions { width: 1%; text-align: right; padding-left: 0; }
+.v2-leads-grid .v2-row-actions form { display: inline; margin: 0; }
+.v2-row-lock { display: inline-flex; padding: 6px 10px; color: var(--text-muted, var(--muted)); opacity: .6; cursor: help; }

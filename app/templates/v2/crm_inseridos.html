@@ -14,7 +14,7 @@
 <div data-live-area>
 <section class="card v2-lead-table">
   {% if rows %}
-  {{ leads_table(rows, steps) }}
+  {{ leads_table(rows, steps, blockers=blockers if crm_can('bases') and not (nav is defined and nav.readonly) else None) }}
   {{ pager('v2.crm_manual_leads', page, per_page, total) }}
   {% else %}
   <p class="muted">{{ 'Nenhum lead com essa busca.' if search else 'Nenhum lead inserido individualmente ainda. Cadastre um em Novo lead, no Pipeline SDR ou aqui.' }}</p>

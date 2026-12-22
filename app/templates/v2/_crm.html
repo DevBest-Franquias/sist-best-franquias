@@ -32,9 +32,9 @@
 {%- endmacro %}
 
 {#- Tabela de leads (Leads e a tela de uma base de leads). selectable: caixas para direcionar (time) -#}
-{% macro leads_table(rows, steps, selectable=False, form_id='') -%}
+{% macro leads_table(rows, steps, selectable=False, form_id='', blockers=None) -%}
 <div class="table-wrap"><table class="table v2-leads-grid">
-  <thead><tr>{% if selectable %}<th class="v2-check"><input type="checkbox" data-bulk-all="{{ form_id }}" aria-label="Marcar todos da página"></th>{% endif %}<th>Nome</th><th>Telefone</th><th>Origem</th><th>Funil · etapa</th><th>Responsável</th><th>Na etapa há</th><th>Próximo passo</th></tr></thead>
+  <thead><tr>{% if selectable %}<th class="v2-check"><input type="checkbox" data-bulk-all="{{ form_id }}" aria-label="Marcar todos da página"></th>{% endif %}<th>Nome</th><th>Telefone</th><th>Origem</th><th>Funil · etapa</th><th>Responsável</th><th>Na etapa há</th><th>Próximo passo</th>{% if blockers is not none %}<th class="v2-row-actions"><span class="sr-only">Excluir</span></th>{% endif %}</tr></thead>
   <tbody>
   {% for l in rows %}
   {% set step = steps.get(l.id) %}{% set who = owner_of(l) %}
@@ -47,6 +47,14 @@
     <td class="nowrap">{% if who %}{{ person(people, who) }}{% else %}<span class="badge badge-warning nowrap">Sem responsável</span>{% endif %}</td>
     <td class="nowrap muted">{{ time_in_stage(l, now) }}</td>
     <td class="nowrap">{% if step %}<span class="v2-next {{ 'is-late' if step.late }}{{ ' is-today' if step.today }}">{% if step.late %}<span class="v2-next-dot" aria-hidden="true"></span>{% endif %}{{ icon(step.icon, 13) }}{{ step.text }}</span>{% elif not l.sales_stage and l.sdr_stage == 'novo' %}<span class="muted">{{ icon('play', 12) }} Aguardando iniciar o contato</span>{% elif l.sdr_stage == 'perdido' and not l.sales_stage or l.sales_stage in ('ganho', 'perda') %}<span class="muted">—</span>{% else %}<span class="badge badge-warning nowrap">Sem próximo passo</span>{% endif %}</td>
+    {% if blockers is not none %}{% set why = blockers.get(l.id) %}<td class="v2-row-actions">
+      {%- if why -%}
+      <span class="v2-row-lock" title="Não dá para excluir: {{ why[0]|lower }}{{ why[1:] }}" aria-label="Não dá para excluir {{ l.name }}: {{ why[0]|lower }}{{ why[1:] }}">{{ icon('lock', 14) }}</span>
+      {%- else -%}
+      <form method="post" action="{{ url_for('v2.crm_lead_delete', lead_id=l.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if request.args.get('busca') %}<input type="hidden" name="busca" value="{{ request.args.get('busca') }}">{% endif %}
+        <button class="btn btn-sm btn-ghost v2-danger-text" type="submit" aria-label="Excluir o lead {{ l.name }}" title="Excluir o lead" data-confirm="Excluir o lead {{ l.name }}? Ele sai do Pipeline SDR e desta lista. Não dá para desfazer.">{{ icon('trash', 14) }}</button></form>
+      {%- endif -%}
+    </td>{% endif %}
   </tr>
   {% endfor %}
   </tbody>

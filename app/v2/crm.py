@@ -214,9 +214,13 @@ def typed_phone(value) -> str | None:
     """Telefone digitado na tela (Novo lead e editar lead, 2.0.0-alfa.55): DDD + 8 ou 9 dígitos, guardado como foi
     digitado. Com 10 dígitos fica com 10 (fixo): o 9 a mais da planilha (celular antigo) não entra aqui."""
     digits = re.sub(r"\D", "", str(value or ""))
-    if len(digits) == 10 and digits[0] != "0" and digits[1] != "0":
-        return digits
-    return clean_phone(value)
+    if len(digits) == 10:
+        return digits if digits[0] != "0" and digits[1] != "0" and digits[2] not in "01" else None
+    phone = clean_phone(value)
+    # depois do DDD não vem 0 nem 1; com 11 dígitos é celular, que começa com 9 (2.0.0-alfa.58)
+    if phone and (phone[2] in "01" or (len(phone) == 11 and phone[2] != "9")):
+        return None
+    return phone
 
 
 def create(form, user_id: int) -> V2Lead:
@@ -301,6 +305,44 @@ def _add_contact(base, lead: V2Lead) -> None:
     if Contact.query.filter_by(base_id=base.id, phone=lead.phone).first() is None:
         db.session.add(Contact(base_id=base.id, full_name=lead.name[:255], first_name=first_name_of(lead.name)[:120],
                                phone=lead.phone, email=lead.email))
+
+
+# Registros que não contam como trabalho no lead (cadastro, troca de responsável e correção de dados)
+_SETUP_EVENTS = ("criado", "responsavel", "dados")
+
+
+def delete_blocker(lead: V2Lead) -> str | None:
+    """Por que o lead não pode ser excluído (None: pode). Só sai o lead que ainda não andou (2.0.0-alfa.58): parado em
+    Lead novo, sem atividade, reunião, anotação, arquivo, mensagem, COF nem mudança de etapa."""
+    from .cof_models import V2CofEnvio
+    from .models import V2Activity, V2LeadFile
+
+    if lead.sales_stage or lead.onb_stage or lead.sdr_stage != "novo":
+        return "O lead já saiu de Lead novo."
+    checks = ((V2Activity, "Já tem atividade."), (V2Meeting, "Já tem reunião."), (V2LeadFile, "Já tem arquivo."),
+              (V2CofEnvio, "Já tem COF."))
+    for model, reason in checks:
+        if db.session.query(model.query.filter_by(lead_id=lead.id).exists()).scalar():
+            return reason
+    worked = V2LeadEvent.query.filter(V2LeadEvent.lead_id == lead.id, V2LeadEvent.kind.notin_(_SETUP_EVENTS))
+    if db.session.query(worked.exists()).scalar():
+        return "Já tem registro de contato."
+    return None
+
+
+def deletable_ids(leads) -> set[int]:
+    return {lead.id for lead in leads if delete_blocker(lead) is None}
+
+
+def delete_lead(lead: V2Lead) -> None:
+    """Exclui o lead que ainda não andou (veja delete_blocker) e os registros de cadastro dele. Se veio de uma base do
+    sistema atual pelo Novo lead, o contato fica na base (a 2.x não apaga dados de lá)."""
+    reason = delete_blocker(lead)
+    if reason:
+        raise Refused(f"{lead.name} não pode ser excluído: {reason[0].lower()}{reason[1:]}")
+    V2LeadEvent.query.filter_by(lead_id=lead.id).delete()
+    db.session.delete(lead)
+    db.session.commit()
 
 
 def _user_id(value) -> int | None:
