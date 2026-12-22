@@ -819,15 +819,14 @@ def can_record(meeting: V2Meeting) -> bool:
 
 
 def record_result(meeting: V2Meeting, status: str, note: str, user_id: int) -> None:
-    """Resultado da reunião, depois do horário de início: Compareceu ou No-show (do potencial franqueado ou do
-    closer). No-show leva o lead de volta para Reagendar e o tira do funil de vendas."""
+    """Resultado da reunião: Compareceu ou No-show (do potencial franqueado ou do closer). No-show leva o lead de volta
+    para Reagendar e o tira do funil de vendas. Desde a 2.0.0-alfa.81 o closer registra também antes do horário (o
+    potencial franqueado pode remarcar direto com ele)."""
     if status not in RESULTS:
         raise Refused("Escolha o resultado da reunião.")
     if meeting.status != "agendada":
         raise Refused("Essa reunião já tem resultado.")
     now = now_br()
-    if meeting.starts_at > now:
-        raise Refused("A reunião ainda não começou: o resultado é registrado depois do horário de início.")
     from . import atividades
 
     lead = db.session.get(V2Lead, meeting.lead_id)

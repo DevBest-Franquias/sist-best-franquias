@@ -140,8 +140,8 @@
             <div class="bp-meet-info"><span class="bp-meet-closer">{{ avatar(people.get(m.closer_id), 'v2-avatar bp-meet-av') }}<span><small class="muted">Closer</small><b>{{ person(people, m.closer_id) }}</b></span></span><small class="muted">{{ modes[m.mode] }}{% if m.place %} · {{ m.place }}{% endif %}</small>
             {% if m.link %}<a class="btn btn-sm bp-meet-room" href="{{ m.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Entrar na sala</a>{% endif %}</div>
             {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}
-            {% if m.status == 'agendada' and m.starts_at <= now and can_record(m) %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Registrar o que aconteceu</button>
-            {% elif m.status == 'agendada' and m.starts_at <= now %}<small class="muted">Só o closer da reunião registra se ela aconteceu.</small>{% endif %}
+            {% if m.status == 'agendada' and can_record(m) %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Registrar o que aconteceu</button>
+            {% elif m.status == 'agendada' %}<small class="muted">Só o closer da reunião registra se ela aconteceu.</small>{% endif %}
           </div>
           {% endfor %}
         </div>
@@ -252,12 +252,12 @@
         {% for a in pending %}
         {% set st = act_state(a, now) %}{% set mine = can_complete(a, lead) %}
         <div class="bp-fitem {{ 'first' if loop.first }} {{ st }}">
-          {% if mine and a.kind == 'meeting' and open_meeting and open_meeting.id == a.meeting_id and open_meeting.starts_at <= now and can_record(open_meeting) %}
+          {% if mine and a.kind == 'meeting' and open_meeting and open_meeting.id == a.meeting_id and can_record(open_meeting) %}
           <button type="button" class="bp-chk" data-dialog-open="resultado-{{ a.meeting_id }}" aria-label="Registrar o resultado da reunião">{{ icon('check', 15) }}</button>
           {% elif mine and a.kind != 'meeting' %}
           <a class="bp-chk" href="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Concluir {{ a.title }}">{{ icon('check', 15) }}</a>
           {% else %}
-          <span class="bp-chk ro" role="img" aria-label="Pendente" title="{{ 'O resultado da reunião é registrado pelo closer depois do horário' if a.kind == 'meeting' else 'Só ' ~ person(people, a.owner_id) ~ ' pode concluir esta atividade' }}"></span>
+          <span class="bp-chk ro" role="img" aria-label="Pendente" title="{{ 'O resultado da reunião é registrado pelo closer da reunião' if a.kind == 'meeting' else 'Só ' ~ person(people, a.owner_id) ~ ' pode concluir esta atividade' }}"></span>
           {% endif %}
           <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}" title="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
           <div class="bp-fx grow">
@@ -450,7 +450,7 @@
 </dialog>
 {% endif %}
 
-{% for m in meetings if m.status == 'agendada' and m.starts_at <= now and can_record(m) %}
+{% for m in meetings if m.status == 'agendada' and can_record(m) %}
 <dialog class="dialog dialog-md" id="resultado-{{ m.id }}" aria-labelledby="resultado-titulo-{{ m.id }}">
   <header class="dialog-head"><div><h2 id="resultado-titulo-{{ m.id }}">O que aconteceu na reunião?</h2><p class="muted">{{ lead.name }} · {{ m.starts_at.strftime('%d/%m às %H:%M') }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
   {{ result_form(m) }}

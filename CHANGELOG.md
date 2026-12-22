@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.81] — 22/12/2026 · Closer registra a reunião antes do horário
+
+- O **closer** já pode registrar o resultado da reunião (Compareceu, Não compareceu, No-show do closer) **antes do
+  horário** marcado, pelo check da atividade da reunião no Foco, pela caixa da reunião na ficha ou em Concluir
+  atividade: o potencial franqueado pode remarcar direto com ele. Antes, só depois do horário de início.
+- Continua igual: só o closer da reunião (ou líder e admin) registra; "Não compareceu" devolve o lead ao SDR em
+  Reagendar e encerra a confirmação de presença. O aviso "A reunião já começou. Registre o que aconteceu" segue
+  aparecendo só depois do horário.
+
 ## [2.0.0-alfa.80] — 22/12/2026 · Reunião de apresentação com a qualificação do SDR e o local
 
 - Na ficha do lead, a atividade da **reunião de apresentação** (no Foco) traz sempre, para quem abrir a ficha:

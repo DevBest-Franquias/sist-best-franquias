@@ -86,10 +86,11 @@ def test_crm_lead_through_both_funnels(app, client):
         assert first.status == "agendada" and not first.rescheduled and first.sdr_id == sdr_id
         first_id = first.id
 
-    # o closer vê o lead no funil de vendas dele; o resultado só depois do horário
+    # o closer vê o lead no funil de vendas dele (desde a 2.0.0-alfa.81 ele registra o resultado também antes do
+    # horário: test_v2_ajustes_alfa81); o SDR não registra nem antes
     board = closer.get("/v2/crm/funil-vendas").get_data(as_text=True)
     assert "Maria Silva" in board and "Pipeline Closer – Closer" in board
-    closer.post(f"/v2/crm/reunioes/{first_id}/resultado", data={"resultado": "compareceu"})
+    assert sdr.post(f"/v2/crm/reunioes/{first_id}/resultado", data={"resultado": "compareceu"}).status_code in (302, 403)
     with app.app_context():
         assert db.session.get(V2Meeting, first_id).status == "agendada"
     # SDR não registra resultado (só o closer da reunião ou o time)

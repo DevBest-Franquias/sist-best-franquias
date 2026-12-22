@@ -10,11 +10,10 @@
   </header>
 
   {% if activity.kind == 'meeting' %}
-    {% if meeting and meeting.status == 'agendada' and meeting.starts_at <= now and can_record %}
+    {#- 2.0.0-alfa.81: o closer registra também antes do horário -#}
+    {% if meeting and meeting.status == 'agendada' and can_record %}
     <p class="muted small">Registre o que aconteceu na reunião de {{ meeting.starts_at.strftime('%d/%m às %H:%M') }}.</p>
     {{ result_form(meeting, back) }}
-    {% elif meeting and meeting.status == 'agendada' and meeting.starts_at > now %}
-    <div class="bp-hint">{{ icon('hourglass', 16) }}<span>A reunião é em {{ when_label(meeting.starts_at, now) }}. O resultado é registrado depois do horário.</span></div>
     {% else %}
     <div class="bp-hint">{{ icon('eye', 16) }}<span>Só o closer da reunião registra se ela aconteceu.</span></div>
     {% endif %}
