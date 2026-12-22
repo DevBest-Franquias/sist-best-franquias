@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.49] — 22/12/2026 · Bases de leads: números separados das bases
+
+- Entre os cards de números (bases, contatos, já trabalhados) e as bases agora há mais espaço, uma linha e o título
+  **Bases**, para separar as duas partes.
+
 ## [2.0.0-alfa.48] — 22/12/2026 · Bases de leads no padrão das outras telas
 
 - Sai o bloco roxo do topo de **Bases de leads**: a tela ganhou o título **Bases de leads** (igual ao menu), com os

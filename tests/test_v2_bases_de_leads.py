@@ -290,6 +290,7 @@ def test_lead_bases_is_the_legacy_screen_with_manual_leads(app, client):
     assert 'href="/v2/crm/bases"' not in nav and "Bases do CRM" not in page and 'role="tablist"' not in page
     # 2.0.0-alfa.48: título Bases de leads e cards como nas outras telas, sem o bloco roxo nem os textos dele
     assert "<h1>Bases de leads</h1>" in page and 'class="hero' not in page and "Quanto de cada base" not in page
+    assert '<h2 class="v2-bases-title">Bases</h2>' in page  # 2.0.0-alfa.49: entre os números e as bases
     assert "Nova base ou importar" in page and ">Envios<" not in page.split('class="v2-nav"')[1].split("</nav>")[0]
     card = page.split("base-card-manual")[1].split("base-card-foot")[0]
     assert "Inseridos individualmente no sistema" in card and "<strong>2</strong>" in card  # o da planilha não conta

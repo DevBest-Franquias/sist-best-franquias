@@ -1554,3 +1554,4 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 .v2-stat-bar { height: 6px; border-radius: 99px; background: var(--tint-1); margin-top: var(--space-3); overflow: hidden; }
 .v2-stat-bar i { display: block; height: 100%; border-radius: inherit; background: var(--text-brand); }
 .v2-bases-stats { margin-top: var(--space-5); }
+.v2-bases-title { font-size: var(--fs-h4, 20px); color: var(--text-strong); margin: var(--space-8, 40px) 0 var(--space-4); padding-top: var(--space-5); border-top: 1px solid var(--border-subtle); }

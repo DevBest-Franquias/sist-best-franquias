@@ -56,6 +56,7 @@
     <a class="btn btn-primary" href="{{ url_for('main.new_base') }}">{{ icon('plus', 16) }}Importar primeira base</a>
   </div>
 {% else %}
+{% if g.v2_shell %}<h2 class="v2-bases-title">Bases</h2>{% endif %}{# 2.0.0-alfa.49: separa os números das bases #}
 {% set focused = summaries|selectattr('base.is_focus')|list %}
 {% if focused %}
 <p class="focus-strip">{{ icon('target', 16) }}<span><strong>Foco do momento:</strong> {% for s in focused %}<a href="{{ url_for('main.base_detail', base_id=s.base.id) }}">{{ s.base.name }}</a>{{ ', ' if not loop.last }}{% endfor %}. Comece por {{ 'ela' if focused|length == 1 else 'elas' }}.</span></p>
