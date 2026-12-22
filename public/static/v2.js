@@ -1002,6 +1002,20 @@
     document.querySelectorAll(".bp-lead details.bp-sec").forEach(function (d) { if (saved.open.indexOf(secName(d)) > -1) d.open = true; });
     if (!location.hash) window.scrollTo(0, saved.y);
   })();
+  // 2.0.0-alfa.97: seção só para leitura; o lápis do título abre o formulário e Cancelar volta para a leitura
+  function secEdit(sec, on) {
+    var form = sec.querySelector("[data-sec-form]"), view = sec.querySelector("[data-sec-view]"), pen = sec.querySelector("[data-sec-edit]");
+    if (!form) return;
+    if (!on) form.reset();
+    form.hidden = !on; if (view) view.hidden = on; if (pen) pen.hidden = on;
+    if (on) { sec.open = true; var first = form.querySelector("input:not([type=hidden]):not([disabled]), select"); if (first) first.focus(); }
+  }
+  document.addEventListener("click", function (e) {
+    var pen = e.target.closest("[data-sec-edit]"), cancel = !pen && e.target.closest("[data-sec-cancel]");
+    if (!pen && !cancel) return;
+    e.preventDefault(); e.stopPropagation();  // o lápis fica no summary: não abre nem fecha a seção
+    secEdit((pen || cancel).closest("details"), !!pen);
+  });
   // 2.0.0-alfa.95: Compareceu pede o link (gravação ou Granola); nos outros resultados o campo some e não é enviado
   document.addEventListener("change", function (e) {
     if (e.target.name !== "resultado" || !e.target.closest(".v2-result")) return;

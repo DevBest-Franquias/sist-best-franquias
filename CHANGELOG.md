@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.97] — 22/12/2026 · Alerta no card e dados do lead só para leitura
+
+- Nos pipelines, o card sem atividade agendada mostra um **ícone de alerta** no canto superior direito.
+- Na ficha do lead, **Dados do potencial franqueado** fica só para leitura. O lápis no canto da seção abre os campos para
+  editar, com Salvar dados e Cancelar.
+
 ## [2.0.0-alfa.96] — 22/12/2026 · Duração da gravação e seções que continuam abertas
 
 - Ao colar o link em **Gravação da ligação**, o sistema lê o áudio e mostra a **duração da ligação** embaixo do campo e no

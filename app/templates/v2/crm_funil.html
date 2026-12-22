@@ -33,9 +33,11 @@
     <div class="v2-col-body">
       {% for l in col.leads %}
       {% set m = open_meetings.get(l.id) %}
+      {#- 2.0.0-alfa.96: card aberto sem atividade agendada ganha o ícone de alerta no canto (mesma regra do "Sem próximo passo") -#}
+      {% set sem_passo = not m and col.key not in ('novo', 'perdido', 'perda', 'ganho') and not nexts.get(l.id) and not (sdr and col.key in ('reuniao', 'realizada')) %}
       {% if picking %}<label class="v2-deal-check" hidden><input type="checkbox" name="lead" value="{{ l.id }}" form="devolver-base" data-pick-box {{ 'disabled' if not l.base_id }}><span class="visually-hidden">Selecionar {{ l.name }}</span></label>{% endif %}
       <a class="v2-deal" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=funnel) }}"{% if picking %} data-pick-card{% if not l.base_id %} data-pick-off title="Cadastrado à mão: não veio de uma base"{% endif %}{% endif %}>
-        <strong>{{ l.name }}</strong>
+        <span class="v2-deal-head"><strong>{{ l.name }}</strong>{% if sem_passo %}<span class="v2-deal-alert" title="Sem atividade agendada">{{ icon('alert-triangle', 16) }}<span class="visually-hidden">Sem atividade agendada</span></span>{% endif %}</span>
         <span class="v2-deal-meta">
           {% if sdr %}
             {% if l.closer_id and col.key in ('reuniao', 'realizada') %}<span class="v2-deal-who">{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}Closer: {{ person(people, l.closer_id) }}</span>{% elif team %}<span>{{ icon('user', 12) }}{{ person(people, l.sdr_id, 'sem SDR') }}</span>{% endif %}

@@ -68,9 +68,11 @@
     <aside class="bp-dleft" aria-label="Dados do lead">
       {#- Dados do potencial franqueado -#}
       <details class="bp-sec" open>
-        <summary><span class="num">{{ icon('user', 13) }}</span><span>Dados do potencial franqueado</span><span class="bp-bd {{ 'green' if cliente_count == 5 }}">{{ cliente_count }}/5</span>{% if not (show.sdr or show.onb) %}<span class="bp-bd" title="Somente leitura">leitura</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+        <summary><span class="num">{{ icon('user', 13) }}</span><span>Dados do potencial franqueado</span><span class="bp-bd {{ 'green' if cliente_count == 5 }}">{{ cliente_count }}/5</span>{% if not (show.sdr or show.onb) %}<span class="bp-bd" title="Somente leitura">leitura</span>{% else %}<button type="button" class="bp-sec-edit" data-sec-edit title="Editar dados" aria-label="Editar dados do potencial franqueado">{{ icon('pencil', 14) }}</button>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
         {% if show.sdr or show.onb %}
-        <form class="bp-sb" method="post" action="{{ url_for('v2.crm_edit', lead_id=lead.id) }}">
+        {#- 2.0.0-alfa.97: os dados ficam só para leitura; o lápis no título da seção abre o formulário para editar e salvar -#}
+        <dl class="bp-sb v2-dl" data-sec-view><dt>SDR</dt><dd>{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% if lead.closer_id %}<dt>Closer</dt><dd>{{ person(people, lead.closer_id) }}</dd>{% endif %}{% if lead.impl_id %}<dt>Implantador</dt><dd>{{ person(people, lead.impl_id) }}</dd>{% endif %}{% if lead.consultor_id %}<dt>Consultor estratégico</dt><dd>{{ person(people, lead.consultor_id) }}</dd>{% endif %}<dt>Nome</dt><dd>{{ lead.name }}</dd><dt>Telefone</dt><dd>{{ lead.phone|phone }}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd><dt>Categoria</dt><dd>{{ categories[lead.category] }}</dd><dt>Canal de origem</dt><dd>{{ lead.origin or '—' }}</dd></dl>
+        <form class="bp-sb" method="post" action="{{ url_for('v2.crm_edit', lead_id=lead.id) }}" data-sec-form hidden>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           {% if team %}
           <label class="field">SDR responsável<select data-people-pick name="sdr"><option value="">Ninguém</option>{% for u in sdrs %}{{ person_option(u, lead.sdr_id == u.id) }}{% endfor %}{% if lead.sdr_id and lead.sdr_id not in sdrs|map(attribute='id')|list %}{% if lead.sdr_id in people %}{{ person_option(people[lead.sdr_id], true) }}{% else %}<option value="{{ lead.sdr_id }}" selected>{{ person(people, lead.sdr_id) }}</option>{% endif %}{% endif %}</select></label>
@@ -85,10 +87,10 @@
           <label class="field">E-mail<input name="email" type="email" value="{{ lead.email or '' }}" maxlength="255"></label>
           <label class="field">Categoria do lead<select name="categoria">{% for k, v in categories.items() %}<option value="{{ k }}" {{ 'selected' if lead.category == k }}>{{ v }}</option>{% endfor %}</select></label>
           <label class="field">Canal de origem<select name="origem"><option value="">Selecione…</option>{% for o in origins %}<option {{ 'selected' if lead.origin == o }}>{{ o }}</option>{% endfor %}</select></label>
-          <div class="form-actions bp-form-foot"><button class="btn btn-sm" type="submit">Salvar dados</button></div>
+          <div class="form-actions bp-form-foot"><button class="btn btn-sm" type="button" data-sec-cancel>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar dados</button></div>
         </form>
         {% else %}
-        <dl class="bp-sb v2-dl"><dt>SDR</dt><dd>{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% if lead.closer_id %}<dt>Closer</dt><dd>{{ person(people, lead.closer_id) }}</dd>{% endif %}{% if lead.impl_id %}<dt>Implantador</dt><dd>{{ person(people, lead.impl_id) }}</dd>{% endif %}{% if lead.consultor_id %}<dt>Consultor estratégico</dt><dd>{{ person(people, lead.consultor_id) }}</dd>{% endif %}<dt>Telefone</dt><dd>{{ lead.phone|phone }}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd><dt>Categoria</dt><dd>{{ categories[lead.category] }}</dd><dt>Canal de origem</dt><dd>{{ lead.origin or '—' }}</dd></dl>
+        <dl class="bp-sb v2-dl" data-sec-view><dt>SDR</dt><dd>{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% if lead.closer_id %}<dt>Closer</dt><dd>{{ person(people, lead.closer_id) }}</dd>{% endif %}{% if lead.impl_id %}<dt>Implantador</dt><dd>{{ person(people, lead.impl_id) }}</dd>{% endif %}{% if lead.consultor_id %}<dt>Consultor estratégico</dt><dd>{{ person(people, lead.consultor_id) }}</dd>{% endif %}<dt>Nome</dt><dd>{{ lead.name }}</dd><dt>Telefone</dt><dd>{{ lead.phone|phone }}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd><dt>Categoria</dt><dd>{{ categories[lead.category] }}</dd><dt>Canal de origem</dt><dd>{{ lead.origin or '—' }}</dd></dl>
         {% endif %}
       </details>
 
