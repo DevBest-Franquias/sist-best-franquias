@@ -902,8 +902,9 @@ BOARDS = {"sdr": (SDR_STAGES, "sdr_stage", "sdr_id", "sdr_stage_at"),
 FUNNEL_LABELS = {"sdr": SDR_LABEL, "vendas": SALES_LABEL, "onboarding": ONB_LABEL}
 
 
-def board(funnel: str, owner_id: int | None = None, search: str = "") -> list[Column]:
-    """Colunas de um funil com os leads que a pessoa vê (filtro por responsável e busca por nome ou telefone)."""
+def board(funnel: str, owner_id: int | None = None, search: str = "", full: str = "") -> list[Column]:
+    """Colunas de um funil com os leads que a pessoa vê (filtro por responsável e busca por nome ou telefone).
+    full: etapa que mostra todos os leads ("ver todos", desde a 2.0.0-alfa.56); as outras param em MAX_CARDS."""
     stages, attr_name, owner_name, since_name = BOARDS[funnel]
     attr, owner_col = getattr(V2Lead, attr_name), getattr(V2Lead, owner_name)
     query = visible().filter(attr.isnot(None))
@@ -916,7 +917,9 @@ def board(funnel: str, owner_id: int | None = None, search: str = "") -> list[Co
     since = getattr(V2Lead, since_name)
     columns = []
     for key, label in stages:
-        rows = query.filter(attr == key).order_by(since.asc() if key == "novo" else since.desc()).limit(MAX_CARDS)
+        rows = query.filter(attr == key).order_by(since.asc() if key == "novo" else since.desc())
+        if key != full:
+            rows = rows.limit(MAX_CARDS)
         columns.append(Column(key, label, rows.all(), counts.get(key, 0)))
     return columns
 

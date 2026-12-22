@@ -103,7 +103,7 @@ def test_v0_profiles_limit_sections(app, client, user_client):
 def test_legacy_screens_inside_new_version(app, client):
     """As telas do sistema atual abertas em /v2 usam a moldura nova, e links e redirecionamentos ficam em /v2."""
     seed_mirror(app)
-    for path, text in [("/v2/comercial/fila", "Fila"), ("/v2/comercial/bases/", "Base Varejo"), ("/v2/crm/leads", "Leads"),
+    for path, text in [("/v2/comercial/fila", "Fila"), ("/v2/comercial/bases/", "Base Varejo"), ("/v2/crm/bases/inseridos", "Inseridos individualmente"),
                        ("/v2/comercial/bases/bases/nova", "base"), ("/v2/comercial/ligacoes", "Ligações"), ("/v2/comercial/ligacoes/whatsapp", "WhatsApp"),
                        ("/v2/comercial/metas", "Metas"), ("/v2/comercial/pipeline", "Funil"),
                        ("/v2/comercial/bases/atividades", "Envios"), ("/v2/configuracoes/usuarios", "Usuários"),
@@ -671,7 +671,7 @@ def test_legacy_untouched_by_v2(app, client):
     with app.app_context():
         mirrored = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
                     for t in db.metadata.sorted_tables if t.name.startswith(("pipedrive_", "deal_"))}
-    for path in ["/v2/comercial/fila", "/v2/crm/leads", "/v2/comercial/ligacoes",
+    for path in ["/v2/comercial/fila", "/v2/crm/bases/inseridos", "/v2/comercial/ligacoes",
                  "/v2/comercial/ligacoes/whatsapp", "/v2/comercial/ligacoes/por-dia", "/v2/comercial/metas",
                  "/v2/comercial/pipeline", "/v2/comercial/bases/atividades", "/v2/configuracoes/usuarios",
                  "/v2/configuracoes/integracao", "/v2/configuracoes/alertas"]:

@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.56] — 22/12/2026 · Sai a tela Leads
+
+- A tela **Leads** deixou de existir. O endereço antigo leva ao lugar certo: ao pipeline do funil (com a etapa pedida
+  aberta inteira) ou à tela dos inseridos individualmente.
+- **Inseridos individualmente no sistema** ganhou tela própria, aberta pelo quadro deles em Bases de leads: busca por
+  nome ou telefone, a mesma tabela (etapa, responsável, tempo na etapa e próximo passo) e o botão Novo lead. No menu,
+  acende Bases de leads.
+- **Ver todos**, na coluna cheia de um pipeline (SDR, closer ou onboarding), abre a etapa inteira no próprio pipeline,
+  mantendo a busca e o responsável escolhidos.
+
 ## [2.0.0-alfa.55] — 22/12/2026 · Novo lead: máscara de telefone, nome do SDR e origem pelas bases
 
 - **Telefone** do Novo lead (e da edição do lead) aceita só números, até 11 dígitos, com máscara: os 2 primeiros são o
