@@ -22,6 +22,16 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
   inclusive as anotações das etapas; o closer não mexe no cronograma.
 - **Modelos de cronograma**: criar, copiar, editar e escolher o padrão. Mudar um modelo vale para os próximos.
 
+## [2.0.0-alfa.60] — 22/12/2026 · Bases de leads: + Cadastrar (lead individualmente ou importar base)
+
+- O botão **Nova base ou importar** virou **+ Cadastrar**, com duas opções, cada uma numa janela:
+  - **Lead individualmente**: o mesmo formulário do Novo lead; ao salvar, volta para Bases de leads.
+  - **Importar base**: botão para baixar a planilha base padrão (Nome completo, Telefone e E-mail), o campo para
+    anexar a planilha e a base que recebe os contatos, em ordem alfabética, ou "+ Criar nova base" com o nome. A
+    importação é a mesma de antes (tratamento dos dados, telefones repetidos ignorados e o resumo no fim).
+- O menu do botão fecha ao escolher uma opção, ao clicar fora ou com Esc. Quem só visualiza Bases de leads não vê o
+  botão.
+
 ## [2.0.0-alfa.59] — 22/12/2026 · Excluir lead inserido individualmente
 
 - Em **Bases de leads → Inseridos individualmente no sistema**, cada lead tem o botão de excluir (com confirmação).

@@ -123,10 +123,36 @@ def crm_lead_new():
     return _back(lead)
 
 
+@bp.route("/crm/leads/novo", methods=["GET"])
+def crm_lead_new_page():
+    return redirect(url_for("v2.crm_cadastrar_lead"))
+
+
 def _given_text(given: dict) -> str:
     names = crm.people()
     return ", ".join(f"{names[uid].display_name if uid in names else 'não direcionado'}: {n}"
                      for uid, n in given.items())
+
+
+def _can_create_lead() -> bool:
+    return crm.can_open() and (crm.is_team() or crm.secoes.can("funil_sdr") or crm.secoes.can("crm"))
+
+
+@bp.route("/crm/bases/cadastrar-lead")
+def crm_cadastrar_lead():
+    """+ Cadastrar → Lead individualmente (Bases de leads, 2.0.0-alfa.60): o Novo lead numa janela; ao salvar, volta
+    para Bases de leads."""
+    back = url_for("v2_main.dashboard")
+    return render_template("v2/bases_cadastrar_lead.html", back=back, can_create=_can_create_lead(),
+                           sdrs=crm.sdr_choices(), bases=crm.origin_bases(), **_common())
+
+
+@bp.route("/crm/bases/importar")
+def crm_importar_base():
+    """+ Cadastrar → Importar base (Bases de leads, 2.0.0-alfa.60): planilha padrão para baixar, a planilha para anexar
+    e a base que recebe os contatos (ou uma nova). Envia para a importação de sempre (main.new_base)."""
+    return render_template("v2/bases_importar.html", back=url_for("v2_main.dashboard"), bases=crm.origin_bases(),
+                           **_common())
 
 
 @bp.route("/crm/leads/<int:lead_id>/excluir", methods=["POST"])

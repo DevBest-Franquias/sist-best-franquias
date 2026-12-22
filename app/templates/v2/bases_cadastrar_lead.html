@@ -1,0 +1,15 @@
+{% extends "v2/layout.html" %}
+{#- + Cadastrar → Lead individualmente, em Bases de leads (2.0.0-alfa.60): abre numa janela (data-modal-body) -#}
+{% from "v2/_crm.html" import new_lead_form with context %}
+{% block title %}Novo lead{% endblock %}
+{% block content %}
+<div class="bp-modal" data-modal-body>
+  {% if can_create %}
+  {{ new_lead_form(categories, team, sdrs, voltar=back, bases=bases, cancel=back) }}
+  {% else %}
+  <header class="dialog-head"><div><h2>Novo lead</h2></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
+  <p class="muted">Cadastrar lead é de quem tem o Pipeline SDR ou o CRM liberado. Peça o acesso a um administrador.</p>
+  {% endif %}
+</div>
+{% endblock %}

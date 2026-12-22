@@ -9,7 +9,16 @@
   <span class="v2-cof-head-actions">
     <a class="btn btn-sm" href="{{ url_for('main.activity_uploads') }}">{{ icon('history', 14) }}Envios</a>
     <a class="btn btn-sm" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 14) }}Subir atividade</a>
-    <a class="btn btn-primary btn-sm" href="{{ url_for('main.new_base') }}">{{ icon('plus', 14) }}Nova base ou importar</a>
+    {#- 2.0.0-alfa.60: + Cadastrar (lead individualmente ou importar base), cada um numa janela -#}
+    {% if not (nav is defined and nav.readonly) %}
+    <details class="v2-dropdown">
+      <summary class="btn btn-primary btn-sm">{{ icon('plus', 14) }}Cadastrar{{ icon('chevron-down', 14) }}</summary>
+      <div class="v2-dropdown-menu" role="menu">
+        <a role="menuitem" href="{{ url_for('v2.crm_cadastrar_lead') }}" data-modal>{{ icon('user-plus', 16) }}<span><b>Lead individualmente</b><small>Um lead, direto em Lead novo</small></span></a>
+        <a role="menuitem" href="{{ url_for('v2.crm_importar_base') }}" data-modal>{{ icon('upload', 16) }}<span><b>Importar base</b><small>Planilha de contatos numa base nova ou que já existe</small></span></a>
+      </div>
+    </details>
+    {% endif %}
   </span>
 </div>
 <div class="stats v2-bases-stats">
