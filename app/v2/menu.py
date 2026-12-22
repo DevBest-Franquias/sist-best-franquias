@@ -99,6 +99,12 @@ _PAGES = [
     # COF fica no time comercial e as comissões no Ongoing (2.0.0-alfa.17)
     Page("cof", "COF", "clipboard-check", "v2.cof_envios", {}, "cof", "crm",
          "COFs enviadas, recebimento, formulário de qualificação, contratos e aditivos (consulta)"),
+    # Contratos e aditivos (uma tela com as duas abas) e o formulário de qualificação: fora da tela do COF, direto no
+    # menu do Comercial (2.0.0-alfa.41); as mensagens padrão da COF viraram uma aba de Mensagens
+    Page("cof.contratos", "Contratos e aditivos", "file-text", "v2.cof_contratos", {}, "cof", "crm",
+         "Contratos e aditivos de franquia em PDF, a partir dos modelos"),
+    Page("cof.formulario", "Formulário de qualificação", "list-checks", "v2.cof_formulario_editar", {}, "cof", "crm",
+         "Perguntas que o candidato responde no link do formulário"),
     Page("comissoes", "Comissões", "coins", "v2.block_tab", _block("comercial", "comissoes"),
          "comissoes", "ongoing", "Sistema próprio, em integração"),
     Page("gestao.painel", "Painel", "gauge", "v2.block_tab", _block("gestao"), "gestao", "gestao",
@@ -132,7 +138,7 @@ MENU = [
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
      "pages": ["crm.painel", "crm.atividades", "crm.sdr", "crm.metas", "crm.atividades_closer", "crm.vendas",
                "crm.metas_closer", "crm.bases", "crm.cadencias", "crm.mensagens",
-               "cof"]},
+               "cof", "cof.contratos", "cof.formulario"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "",
      "pages": ["onboarding.funil", "onboarding.atividades", "onboarding.painel"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
@@ -178,6 +184,12 @@ def current_key() -> str | None:
             if secoes.can(access):
                 return key
         return None
+    if endpoint and endpoint.startswith(("v2.cof_contrat", "v2.cof_aditivo")):
+        return "cof.contratos"
+    if endpoint and endpoint.startswith("v2.cof_formulario"):
+        return "cof.formulario"
+    if endpoint and endpoint.startswith(("v2.cof_mensage", "v2.cof_variavel")):
+        return "crm.mensagens"  # aba COF de Mensagens
     if endpoint and endpoint.startswith("v2.cof_"):
         return "cof"
     if endpoint and endpoint.startswith("v2.lead_base"):

@@ -1,0 +1,4 @@
+{#- Contratos e aditivos numa tela só, com uma aba para cada (2.0.0-alfa.41; antes duas telas dentro do COF) -#}
+{% set tabs = [('contratos', 'Contratos', 'file-text', url_for('v2.cof_contratos')), ('aditivos', 'Aditivos', 'paperclip', url_for('v2.cof_aditivos'))] %}
+{% set aba, tabs_label = 'aditivos' if request.endpoint == 'v2.cof_aditivos' else 'contratos', 'Contratos e aditivos' %}
+{% include "v2/_abas.html" %}

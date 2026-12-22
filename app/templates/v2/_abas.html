@@ -1,0 +1,8 @@
+{#- Abas no topo de uma tela (tabs: chave, nome, ícone, endereço; aba: a aberta). Com uma só, nada aparece. -#}
+{% if tabs|length > 1 %}
+<div class="bp-seg" role="tablist" aria-label="{{ tabs_label }}">
+  {% for key, label, ic, url in tabs %}
+  <a role="tab" class="{{ 'on' if aba == key }}" aria-selected="{{ 'true' if aba == key else 'false' }}" href="{{ url }}">{{ icon(ic, 15) }}{{ label }}</a>
+  {% endfor %}
+</div>
+{% endif %}

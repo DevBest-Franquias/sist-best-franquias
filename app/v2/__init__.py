@@ -98,9 +98,20 @@ def _op_tabs() -> list[tuple]:
     return tabs
 
 
+def _msg_tabs() -> list[tuple]:
+    """Abas de Mensagens (2.0.0-alfa.41): os modelos de WhatsApp do time e as mensagens padrão do envio de COF."""
+    tabs = []
+    if secoes.can("mensagens"):
+        tabs.append(("whatsapp", "WhatsApp", "message-circle", url_for("v2.crm_mensagens")))
+    if secoes.can("cof"):
+        tabs.append(("cof", "COF", "clipboard-check", url_for("v2.cof_mensagens_padrao")))
+    return tabs
+
+
 @bp.context_processor
 def v2_context():
-    return {"month_label": espelho.month_label, "goal_num": metas.format_number, "op_tabs": _op_tabs}
+    return {"month_label": espelho.month_label, "goal_num": metas.format_number, "op_tabs": _op_tabs,
+            "msg_tabs": _msg_tabs}
 
 
 @bp.app_context_processor
