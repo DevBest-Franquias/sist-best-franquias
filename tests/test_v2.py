@@ -803,15 +803,25 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert ">Envios<" not in page and ">Pipeline<" not in menu_html and ">BestPipe<" not in menu_html
     # 2.0.0-alfa.14: as bases do sistema atual (com Fila e Ligações) voltam para Dados do Pipedrive
     assert ">Metas de reuniões<" in pipedrive and ">Quadro de negócios<" in pipedrive
-    assert ">Bases<" in pipedrive and ">Fila<" in pipedrive and ">Ligações<" in pipedrive
+    assert ">Fila<" in pipedrive and ">Ligações<" in pipedrive
+    # 2.0.0-alfa.42: as bases do sistema atual viraram uma aba de Bases de leads (Comercial)
+    assert ">Bases<" not in pipedrive and 'href="/v2/comercial/bases/"' not in pipedrive
+    crm_bases = client.get("/v2/crm/bases").get_data(as_text=True)
+    assert 'aria-selected="true" href="/v2/crm/bases"' in crm_bases and 'href="/v2/comercial/bases/"' in crm_bases
+    legacy = client.get("/v2/comercial/bases/").get_data(as_text=True)
+    assert 'aria-selected="true" href="/v2/comercial/bases/"' in legacy and "<h1>Bases de leads</h1>" in legacy
+    legacy_nav = legacy.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert 'is-active" href="/v2/crm/bases"' in legacy_nav and legacy_nav.count(">Bases de leads<") == 1
     assert "Subir atividade" not in page.split('class="v2-top"')[1].split("</header>")[0]
     assert 'data-side-resize' in page and 'data-side-toggle' not in page and "v2-brand" in page
     # as bases do sistema atual abrem a tela delas de novo (não levam mais para Leads); Envios fica em Bases
-    # quem não abre o Andamento (aqui, o usuário comum) continua com Dados do Pipedrive no rodapé do menu
-    bases = user_client.get("/v2/comercial/bases/")
-    assert bases.status_code == 200 and 'is-active" href="/v2/comercial/bases/"' in bases.get_data(as_text=True)
-    envios = user_client.get("/v2/comercial/bases/atividades").get_data(as_text=True).split('data-legacy')[1]
-    assert 'is-active" href="/v2/comercial/bases/"' in envios.split("</details>")[0]
+    # sem as bases do CRM no perfil (aqui, o usuário comum), as do sistema atual ficam sozinhas no item Bases de leads
+    bases = user_client.get("/v2/comercial/bases/").get_data(as_text=True)
+    side = bases.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert 'is-active" href="/v2/comercial/bases/"' in side and ">Bases de leads<" in side
+    assert 'role="tablist" aria-label="Bases de leads"' not in bases  # uma aba só: sem abas
+    envios = user_client.get("/v2/comercial/bases/atividades").get_data(as_text=True)
+    assert 'is-active" href="/v2/comercial/bases/"' in envios.split('class="v2-nav"')[1].split("</nav>")[0]
     # 2.0.0-alfa.28: a ordem do menu fica no código; a tela Configurações → Menu saiu
     for _ in range(2):  # administrador comum e master: o endereço antigo cai na primeira aba de configurações
         old = client.get("/v2/configuracoes/menu")

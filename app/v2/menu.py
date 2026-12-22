@@ -88,7 +88,9 @@ _PAGES = [
          "Metas de reuniões pelo Pipedrive"),
     Page("prospeccao", "Resumo do mês", "calendar-range", "v2.block_tab", _block("comercial", "prospeccao"),
          "prospeccao", "pipedrive", "Metas, funil e ligações por mês"),
-    Page("bases", "Bases", "layers", "v2_main.dashboard", {}, "bases", "pipedrive",
+    # Bases do sistema atual: aba de Bases de leads desde a 2.0.0-alfa.42 (antes em Dados do Pipedrive); sozinha no
+    # menu só para quem não abre as bases do CRM (Envios fica dentro dela)
+    Page("bases", "Bases de leads", "layers", "v2_main.dashboard", {}, "bases", "crm",
          "Bases de contatos do sistema atual (Envios fica dentro de Bases)"),
     Page("fila", "Fila", "list-checks", "v2_fila.index", {}, "fila", "pipedrive", "Fila de contatos do dia"),
     Page("ligacoes", "Ligações", "phone", "v2_calls.index", {}, "ligacoes", "pipedrive", "Ligações e WhatsApp"),
@@ -137,7 +139,7 @@ MENU = [
     # saiu do menu na 2.0.0-alfa.35 (os leads se veem nos pipelines e em Bases de leads; a lista abre pelo pipeline)
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
      "pages": ["crm.painel", "crm.atividades", "crm.sdr", "crm.metas", "crm.atividades_closer", "crm.vendas",
-               "crm.metas_closer", "crm.bases", "crm.cadencias", "crm.mensagens",
+               "crm.metas_closer", "crm.bases", "bases", "crm.cadencias", "crm.mensagens",
                "cof", "cof.contratos", "cof.formulario"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "",
      "pages": ["onboarding.funil", "onboarding.atividades", "onboarding.painel"]},
@@ -145,7 +147,7 @@ MENU = [
     {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
      "pages": ["gestao.painel", "gestao.metas", "crm.metas_operacao"]},
     {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "",
-     "pages": ["painel", "bestpipe", "pipeline", "metas", "prospeccao", "bases", "fila", "ligacoes", "integracao"]},
+     "pages": ["painel", "bestpipe", "pipeline", "metas", "prospeccao", "fila", "ligacoes", "integracao"]},
 ]
 # Seção do legado: o menu desenha ela à parte (tela de Andamento da 2.0 ou rodapé do menu), longe das áreas da 2.0
 LEGACY_SECTION = "pipedrive"
@@ -195,15 +197,31 @@ def current_key() -> str | None:
     if endpoint and endpoint.startswith("v2.lead_base"):
         return "crm.bases"
     if endpoint and endpoint.startswith("v2_main.") and secoes.section_of(endpoint, args) in ("envios", "bases"):
-        return "bases"  # envios mora dentro de Bases
+        return _bases_key()  # envios mora dentro de Bases
     if endpoint == "v2.block_tab":
         block, tab = args.get("block"), args.get("tab", "painel")
         if block == "comercial":
-            return "bases" if tab == "base" else tab
+            return _bases_key() if tab == "base" else tab
         if (block, tab) == ("gestao", "simulador"):
             return "crm.metas_operacao"  # aba de Metas e KPI’s da operação
         return f"{block}.{tab}"
     return secoes.section_of(endpoint, args)
+
+
+def _bases_key() -> str:
+    """Bases do sistema atual: acendem Bases de leads (são uma aba dela, 2.0.0-alfa.42); sem as bases do CRM no
+    perfil, o próprio item delas."""
+    return "crm.bases" if _visible(PAGES["crm.bases"]) else "bases"
+
+
+def bases_tabs() -> list[tuple]:
+    """Abas de Bases de leads (2.0.0-alfa.42): as bases do CRM e as do sistema atual (antes em Dados do Pipedrive)."""
+    tabs = []
+    if secoes.can("crm_bases"):
+        tabs.append(("crm", "Bases do CRM", "layers", url_for("v2.lead_bases")))
+    if secoes.can("bases"):
+        tabs.append(("pipedrive", "Bases do sistema atual", "database", url_for("v2_main.dashboard")))
+    return tabs
 
 
 def _metas_key() -> str:
@@ -255,7 +273,7 @@ def sidebar() -> dict:
         items = []
         for key in section["pages"]:
             page = PAGES[key]
-            if not _visible(page):
+            if not _visible(page) or (key == "bases" and _visible(PAGES["crm.bases"])):  # aba de Bases de leads
                 continue
             item = {"key": key, "label": page.label, "icon": page.icon, "url": url_for(page.endpoint, **page.args),
                     "active": key == here, "group": page.group,

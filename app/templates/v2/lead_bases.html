@@ -24,10 +24,10 @@
 {%- endmacro %}
 
 {% block content %}
-<div class="v2-head">
-  <span class="overline">{{ icon('kanban', 14) }} CRM próprio</span>
-  <h1>Bases de leads</h1>
-  <p class="muted">Cada base é uma planilha (ou mais de uma) que vira leads do CRM, um por telefone. Os leads entram em Lead novo, sem SDR, e só caem no funil de prospecção de quem receber: use <em>Direcionar</em>. As bases do sistema atual continuam em Dados do Pipedrive.</p>
+<div class="v2-head bp-head">
+  <div class="grow"><h1>Bases de leads</h1>
+  <p class="muted">Cada base é uma planilha (ou mais de uma) que vira leads do CRM, um por telefone. Os leads entram em Lead novo, sem SDR, e só caem no funil de prospecção de quem receber: use <em>Direcionar</em>. As bases do sistema atual ficam na outra aba.</p></div>
+  {% set tabs, aba, tabs_label = bases_tabs(), 'crm', 'Bases de leads' %}{% include "v2/_abas.html" %}
 </div>
 
 <div class="v2-toolbar">
