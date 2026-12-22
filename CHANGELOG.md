@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.47] — 22/12/2026 · Sem o nome da tela no topo; título na tela do COF
+
+- O topo deixa de repetir o nome da tela e da área (ex.: "COF · Comercial"), em todas as telas: isso já aparece no
+  menu lateral e no título da própria tela. Ficam só a versão 2.0, configurações, alertas e a conta.
+- A tela do COF ganhou o título **COF (Circular de Oferta de Franquia)**.
+
 ## [2.0.0-alfa.46] — 22/12/2026 · Tela do COF mais limpa: filtros em grade e resumo em cards
 
 - Saem o título, a explicação e o botão **Nova COF** da tela do COF (a COF sai da ficha do lead).

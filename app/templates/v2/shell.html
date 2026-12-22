@@ -141,15 +141,8 @@
       <div class="v2-top-row">
         <button type="button" class="icon-btn v2-menu-open" data-menu-open aria-controls="v2-menu" aria-expanded="false" aria-label="Abrir o menu">{{ icon('menu', 18) }}</button>
         {#- sem seta de voltar no topo (2.0.0-alfa.35): o menu lateral leva direto a cada tela -#}
-        <div class="v2-where">
-          {% if nav.header %}
-          <span class="v2-where-icon">{{ icon(nav.header.icon, 18) }}</span>
-          <div><small>{{ nav.header.section }}{% if nav.header.status %} · {{ nav.header.status|lower }}{% endif %}</small><strong>{{ nav.header.page }}</strong></div>
-          {% else %}
-          <span class="v2-where-icon">{{ icon('user', 18) }}</span>
-          <div><strong>{{ self.title() }}</strong></div>
-          {% endif %}
-        </div>
+        {#- sem o nome da tela e da área no topo desde a 2.0.0-alfa.47 (repetia o menu e o título da tela); fica o espaço -#}
+        <div class="v2-where" aria-hidden="true"></div>
         <div class="v2-actions">
           {% if nav.progress %}
           <a class="v2-progress-pill {{ 'is-active' if request.endpoint == 'v2.overview' }}" href="{{ url_for('v2.overview') }}" title="Andamento da versão 2.0: {{ nav.progress.percent }}% pronto ({{ nav.progress.done }} feitos, {{ nav.progress.doing }} em andamento, {{ nav.progress.todo }} a fazer)">

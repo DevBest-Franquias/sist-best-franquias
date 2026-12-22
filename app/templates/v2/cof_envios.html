@@ -1,6 +1,7 @@
 {% extends "v2/layout.html" %}
 {% block title %}COF{% endblock %}
 {% block content %}
+<div class="v2-head"><h1>COF (Circular de Oferta de Franquia)</h1></div>
 <div class="v2-cof-bar">
   <label class="v2-cof-search">{{ icon('search', 16) }}<input type="search" name="q" form="cof-filtros" value="{{ f.q }}" placeholder="Buscar por nome, e-mail, telefone, CPF ou ID da COF" aria-label="Buscar COF"></label>
   {#- sem o botão Nova COF desde a 2.0.0-alfa.46: a COF sai da ficha do lead -#}

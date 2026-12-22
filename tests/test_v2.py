@@ -118,7 +118,7 @@ def test_legacy_screens_inside_new_version(app, client):
         assert 'href="/metas' not in page and 'href="/fila' not in page and 'href="/usuarios' not in page, path
     # aba ativa e área destacada
     metas = client.get("/v2/comercial/metas").get_data(as_text=True)
-    assert "Dados do Pipedrive" in metas.split('class="v2-where"')[1].split("</div>")[0]
+    assert 'class="v2-where" aria-hidden="true"></div>' in metas  # 2.0.0-alfa.47: sem nome da tela no topo
     # redirecionamento de uma tela do sistema atual continua na nova versão
     saved = client.post("/v2/comercial/fila/cadencia", data={"canal": [""], "espera": ["0"]})
     assert saved.status_code == 302 and saved.headers["Location"].startswith("/v2/comercial/fila")
@@ -783,7 +783,8 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     side = metas.split('class="v2-nav"')[1].split("</nav>")[0]
     opened = side.split('data-group="closer"')[1].split(">")[0]
     assert "open" in opened and 'is-active" href="/v2/crm/metas?funcao=closer"' in side
-    assert "Comercial · Closer" in metas.split('class="v2-where"')[1].split("</div>")[0]
+    top = metas.split('<header class="v2-top">')[1].split("</header>")[0]
+    assert "Closer" not in top and "Metas e KPI" not in top  # 2.0.0-alfa.47: o topo não repete o menu
     assert ">Comissões<" not in nav and ">Guia de copy e contratos<" not in nav
     # escolher outra área: abre a primeira tela dela e o menu lateral troca
     ongoing = client.get("/v2/ongoing/painel").get_data(as_text=True)
@@ -794,7 +795,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     page = client.get("/v2/comercial/metas").get_data(as_text=True)
     assert 'data-area="ongoing"' in _area_list(page)[1]
     # 2.0.0-alfa.28: Dados do Pipedrive saem do menu e ficam na tela de Andamento da 2.0 (botão Versão 2.0 do topo)
-    assert "data-legacy" not in page and "Dados do Pipedrive" in page.split('class="v2-where"')[1].split("</div>")[0]
+    assert "data-legacy" not in page
     overview = client.get("/v2/andamento").get_data(as_text=True)
     pipedrive = overview.split('id="pipedrive"')[1].split("</section>")[0]
     assert ">Dados do Pipedrive<" in pipedrive.replace("</svg> ", ">") and "Legado" in pipedrive
