@@ -496,11 +496,47 @@ OWNER_ROLES = {"sdr": ("sdr_id", "SDR"), "closer": ("closer_id", "Closer"), "imp
                "consultor": ("consultor_id", "Consultor estratégico")}
 
 
+def _activity_role(activity, lead: V2Lead) -> str:
+    """De qual papel é a atividade, quando a mesma pessoa tem mais de um no lead: pelo tipo ou pela fase do lead."""
+    from .atividades import T_KINDS
+
+    if activity.kind == "meeting":
+        return "closer"
+    if activity.kind == "confirm" or activity.kind in T_KINDS:
+        return "sdr"
+    return "implantador" if lead.onb_stage else ("closer" if lead.sales_stage else "sdr")
+
+
+def _hand_over(lead: V2Lead, role: str, old_id: int | None, new_id: int | None) -> int:
+    """As atividades em aberto do responsável antigo passam para o novo (2.0.0-alfa.86: também do SDR e do closer).
+    Sem ninguém no lugar, ficam sem responsável até alguém assumir o papel. As de outras pessoas não mudam."""
+    from .atividades import open_of
+
+    if role in ("implantador", "consultor") and not (old_id and new_id):
+        return 0
+    others = {getattr(lead, attr) for key, (attr, _) in OWNER_ROLES.items() if key != role}
+    count = 0
+    for activity in open_of(lead):
+        if activity.owner_id != old_id:
+            continue
+        if role in ("sdr", "closer") and (old_id is None or old_id in others) and _activity_role(activity, lead) != role:
+            continue
+        activity.owner_id = new_id
+        count += 1
+    return count
+
+
+def _with_open_activities(lead_ids: list[int]) -> set[int]:
+    from .models import V2Activity
+
+    rows = db.session.query(V2Activity.lead_id).filter(V2Activity.lead_id.in_(lead_ids), V2Activity.done.is_(False),
+                                                       V2Activity.cancelled.is_(False)).distinct()
+    return {lead_id for lead_id, in rows}
+
+
 def set_owner(lead: V2Lead, role: str, value, user_id: int) -> bool:
     """Troca um responsável (só o time). Reunião pendente acompanha o novo closer; as atividades em aberto do
     responsável antigo passam para o novo."""
-    from .models import V2Activity
-
     if role not in OWNER_ROLES:
         return False
     new_id = _user_id(value) if value else None
@@ -515,11 +551,11 @@ def set_owner(lead: V2Lead, role: str, value, user_id: int) -> bool:
     if role == "closer" and new_id:
         for meeting in V2Meeting.query.filter_by(lead_id=lead.id, status="agendada"):
             meeting.closer_id = new_id
-    if role in ("implantador", "consultor") and old_id and new_id:
-        for activity in V2Activity.query.filter_by(lead_id=lead.id, owner_id=old_id, done=False, cancelled=False):
-            activity.owner_id = new_id
-    _log(lead, "responsavel", text=f"{label}: {old.display_name if old else '—'} → "
-                                   f"{new.display_name if new else '—'}", user_id=user_id)
+    moved = _hand_over(lead, role, old_id, new_id)
+    text = f"{label}: {old.display_name if old else '—'} → {new.display_name if new else '—'}"
+    if moved and new_id:
+        text += f" · {moved} atividade{'s' if moved > 1 else ''} em aberto {'passaram' if moved > 1 else 'passou'} junto"
+    _log(lead, "responsavel", text=text, user_id=user_id)
     lead.updated_at = now_br()
     db.session.commit()
     return True
@@ -575,12 +611,15 @@ def direct_some(leads: list[V2Lead], owner_of: dict[int, int | None], user_id: i
     names = people()
     now = now_br()
     given: dict[int | None, int] = {}
+    with_open = _with_open_activities([lead.id for lead in leads])
     for lead in leads:
         new_id = owner_of[lead.id]
         if lead.sdr_id == new_id:
             continue
         old = names.get(lead.sdr_id)
         new = names.get(new_id)
+        if lead.id in with_open:
+            _hand_over(lead, "sdr", lead.sdr_id, new_id)
         _log(lead, "responsavel", text=f"SDR: {old.display_name if old else '—'} → "
                                        f"{new.display_name if new else 'não direcionado'} ({why})",
              user_id=user_id, at=now)

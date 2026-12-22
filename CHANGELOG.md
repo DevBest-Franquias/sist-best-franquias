@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.86] — 22/12/2026 · Trocar o SDR ou o closer leva as atividades junto
+
+- Ao trocar o **SDR** ou o **closer** de um lead (na ficha ou direcionando vários de uma vez), as atividades em aberto do
+  responsável antigo passam para o novo, que já consegue concluí-las. Antes só a reunião agendada acompanhava o closer, e
+  isso só valia por inteiro no onboarding. O registro da troca diz quantas passaram.
+- As atividades que estão com outra pessoa do lead não mudam, nem as já concluídas. Quem é SDR e closer do mesmo lead só
+  entrega as do papel trocado.
+- Sem ninguém no lugar ("Ninguém"), as atividades ficam sem responsável e passam para quem assumir o papel depois.
+
 ## [2.0.0-alfa.85] — 22/12/2026 · Calendário próprio com Confirmar e o que o SDR vê na ficha
 
 - **Data e hora** (agendar reunião, atividades, próximo passo e alterar data): calendário do sistema no lugar do seletor
