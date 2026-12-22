@@ -108,7 +108,32 @@ def _enter_shell():
             abort(404)
         flash("Seu perfil de acesso não inclui essa tela.", "info")
         return redirect(target)
-    return None
+    return _sessions_gate()
+
+
+def _sessions_gate():
+    """Sessões liberadas uma a uma (2.0.0-alfa.51): a tela precisa estar marcada, e o visualizador não grava nada."""
+    from flask import jsonify
+
+    from . import acessos
+
+    verdict = acessos.check()
+    if verdict is None:
+        return None
+    if verdict == "readonly":
+        message = "Você tem acesso só de visualização nesta tela: nada foi alterado."
+        if request.is_json or request.accept_mimetypes.best == "application/json":
+            return jsonify(erro=message), 403
+        flash(message, "error")
+        back = request.referrer
+        if back and back.startswith(request.host_url):
+            return redirect(back)
+        abort(403)
+    target = secoes.first_url()
+    if target is None or request.method != "GET" or target == request.full_path.rstrip("?"):
+        abort(404)
+    flash("Essa sessão não está liberada para você.", "info")
+    return redirect(target)
 
 
 def _leave_legacy():
@@ -172,6 +197,12 @@ def _choose_area(areas: list[dict]) -> dict | None:
     return next((a for a in areas if a["id"] == session.get(AREA_KEY)), areas[0] if areas else None)
 
 
+def _readonly() -> bool:
+    from . import acessos
+
+    return acessos.readonly_here()
+
+
 def nav() -> dict:
     """Menu lateral (as telas da área escolhida), a lista de áreas do topo, o cabeçalho de onde a pessoa está e o
     andamento da 2.0."""
@@ -202,5 +233,5 @@ def nav() -> dict:
         sec["url"], sec["chosen"] = sec["items"][0]["url"], sec is area  # trocar de área abre a primeira tela dela
     return {"sections": sections, "area": area, "pipedrive": legacy, "config": config, "config_open": config_open, "header": header,
             "progress": andamento.progress() if can_progress else None,
-            "can_alerts": secoes.can("alertas"),
+            "can_alerts": secoes.can("alertas"), "readonly": _readonly(),
             "can_versions": secoes.can("versoes"), "legacy_on": legacy_on()}

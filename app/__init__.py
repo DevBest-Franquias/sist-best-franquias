@@ -368,6 +368,9 @@ NEW_COLUMNS = [
     ("v2_lead", "onb_lost_reason", "VARCHAR(80)"),
     ("v2_lead", "consultor_id", "INTEGER"),
     ("v2_lead_base", "legacy_base_id", "INTEGER"),
+    # 2.0.0-alfa.51: várias funções por pessoa e as sessões liberadas (editor ou visualizador) de cada uma
+    ("v2_user_access", "functions", "TEXT"),
+    ("v2_user_access", "pages", "TEXT"),
 ]
 
 

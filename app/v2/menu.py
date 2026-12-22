@@ -162,8 +162,9 @@ def load() -> tuple[list[dict], list[str]]:
 
 # ------------------------------------------------------------------ menu da pessoa logada
 
-def current_key() -> str | None:
-    """Tela aberta (chave de PAGES ou da seção de configurações)."""
+def current_key(fallback: bool = True) -> str | None:
+    """Tela aberta (chave de PAGES ou da seção de configurações). fallback=False: na ficha e nas ações do lead, None
+    em vez do funil de onde a pessoa costuma vir (as sessões liberadas decidem essas pelo CRM, acessos.py)."""
     endpoint, args = request.endpoint, request.view_args or {}
     if endpoint and endpoint.startswith("v2.crm_"):
         name = endpoint[len("v2.crm_"):]
@@ -181,6 +182,8 @@ def current_key() -> str | None:
         if name == "metas" or name.startswith("metas_"):
             return _metas_key()
         # lista e ficha do lead (Leads está fora do menu desde a 2.0.0-alfa.35): o funil de onde a pessoa costuma vir
+        if not fallback:
+            return None
         for key, access in (("crm.sdr", "funil_sdr"), ("crm.vendas", "funil_vendas"),
                             ("onboarding.funil", "onboarding")):
             if secoes.can(access):
@@ -226,6 +229,11 @@ def _team() -> bool:
 
 
 def _visible(page: Page) -> bool:
+    from . import acessos
+
+    levels = acessos.levels()
+    if levels is not None:  # sessões liberadas uma a uma (2.0.0-alfa.51): só as marcadas
+        return page.key in levels and (not page.team or _team())
     keys = page.access if isinstance(page.access, tuple) else (page.access,)
     return (any(secoes.can(k) for k in keys) and (not page.also or secoes.can(page.also)) and (not page.team or _team())
             and (not page.group or secoes.can(GROUPS[page.group]["access"])))

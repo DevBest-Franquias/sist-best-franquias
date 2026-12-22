@@ -7,7 +7,7 @@
   <div>
     <span class="overline">Configurações</span>
     <h1>Usuários</h1>
-    <p class="muted">A função decide as telas de cada pessoa. Administrador e admin master são crachás de permissão: veem tudo e não trocam a função.</p>
+    <p class="muted">As funções decidem as sessões padrão de cada pessoa; nos três pontinhos dá para liberar sessão por sessão, como editor ou visualizador. Administrador e admin master são crachás de permissão: veem tudo e não trocam a função.</p>
   </div>
   <button type="button" class="btn btn-primary btn-sm" data-dialog-open="novo-usuario">{{ icon('user-plus', 16) }}Novo usuário</button>
 </div>
@@ -22,11 +22,10 @@
   <div class="card-head"><h3>{{ users|selectattr('active')|list|length }} ativo(s)</h3></div>
   {#- títulos das colunas (2.0.0-alfa.33); nas linhas, cada coluna repete o título para leitor de tela -#}
   <div class="v2-users-row v2-users-head" aria-hidden="true">
-    <span></span><span>Pessoa</span><span>Função</span><span>Permissão</span><span></span>
+    <span></span><span>Pessoa</span><span>Função</span><span>Sessões liberadas</span><span>Permissão</span><span></span>
   </div>
   <ul class="v2-users-list">
     {% for u in users %}
-    {% set fn = function_of(u) %}
     <li class="v2-users-row {{ 'is-inactive' if not u.active }}" id="u{{ u.id }}">
       {{ avatar(u) }}
       <div class="v2-users-who">
@@ -34,7 +33,11 @@
         <small>{{ u.email or 'sem e-mail' }}</small>
       </div>
       <div class="v2-users-tags">
-        <span class="sr-only">Função:</span><span class="v2-chip">{{ profiles[fn][0] }}{% if custom_of(u) %} · telas marcadas{% endif %}</span>
+        <span class="sr-only">Função:</span>{% for fn in functions_of(u) %}<span class="v2-chip">{{ profiles[fn][0] }}</span>{% endfor %}
+      </div>
+      {% set ses = sessions_of(u) %}
+      <div class="v2-users-sessions">
+        <span class="sr-only">Sessões liberadas:</span><span class="{{ 'strong' if ses.custom }}">{{ ses.label }}</span>{% if ses.detail %}<small class="muted">{{ ses.detail }}</small>{% endif %}
       </div>
       <div class="v2-users-tags">
         <span class="sr-only">Permissão:</span>

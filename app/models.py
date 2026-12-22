@@ -96,7 +96,7 @@ class User(UserMixin, db.Model):
         são crachás (v2_badges), não trocam o cargo."""
         from .v2 import secoes
 
-        return secoes.PROFILES[secoes.function_of(self)][0]
+        return secoes.functions_label(self)  # várias funções: "SDR · Closer" (2.0.0-alfa.51)
 
     @property
     def v2_badges(self) -> list[str]:

@@ -148,15 +148,33 @@ def profile_of(user) -> tuple[str, list[str]]:
         return "admin", list(ALL)
     saved = saved_access(user)
     if saved and saved.profile in PROFILES:
+        levels = page_levels(user)
+        if levels is not None:  # sessões liberadas uma a uma (2.0.0-alfa.51): podem incluir topo e configurações
+            from . import acessos
+
+            opened = acessos.sections_of(levels)
+            return saved.profile, [s for s in ALL if s in opened]
         custom = saved.profile == "personalizado" or bool(saved.section_list)
-        sections = saved.section_list if custom else PROFILES[saved.profile][2]
-        return saved.profile, [s for s in sections if s in ALL and s not in CONFIG]
+        if custom:
+            sections = saved.section_list
+        else:  # várias funções: as telas de todas elas
+            sections = {s for f in functions_of(user) for s in PROFILES[f][2]}
+        return saved.profile, [s for s in ALL if s in set(sections) and s not in CONFIG]
     return default_profile(user), PROFILES[default_profile(user)][2]
+
+
+def page_levels(user) -> dict | None:
+    """Sessões liberadas uma a uma ({chave: "editar" | "ver"}); None: valem as sessões padrão das funções."""
+    saved = saved_access(user)
+    if saved is None or not saved.pages:
+        return None
+    return saved.page_levels or None
 
 
 def is_custom(user) -> bool:
     saved = saved_access(user)
-    return bool(saved) and (saved.profile == "personalizado" or bool(saved.section_list))
+    return bool(saved) and (saved.profile == "personalizado" or bool(saved.section_list)
+                            or page_levels(user) is not None)
 
 
 # Perfis que veem os números do time inteiro em Metas, Ligações e Fila, mesmo ligados a um usuário do Pipedrive
@@ -164,8 +182,7 @@ TEAM_VIEW = {"gestor"}
 
 
 def sees_team(user) -> bool:
-    saved = saved_access(user)
-    return saved is not None and saved.profile in TEAM_VIEW
+    return any(f in TEAM_VIEW for f in functions_of(user))
 
 
 def default_profile(user) -> str:
@@ -180,7 +197,7 @@ def allowed() -> set[str]:
 
     if not current_user.is_authenticated:
         return set()
-    if "_v2_sections" not in g:
+    if "_v2_sections" not in g:  # (as sessões marcadas uma a uma entram aqui pelas seções que abrem)
         g._v2_sections = set(profile_of(current_user)[1])
     return g._v2_sections
 
@@ -196,6 +213,16 @@ def first_url() -> str | None:
     """Primeira tela que a pessoa pode abrir (entrada da nova versão e para onde vai quem cai numa seção sem
     acesso): o painel do CRM; sem ele, o painel comercial; sem ele, a fila; sem ela, as metas (SDR e closer);
     senão a primeira aba."""
+    if page_levels(current_user) is not None and not (current_user.is_admin or current_user.is_master):
+        from . import menu  # sessões marcadas uma a uma: a primeira do menu (ou do topo e das configurações)
+
+        target = menu.first_url()
+        if target:
+            return target
+        for key, _l, endpoint, args in SECTIONS["configuracoes"]:
+            if key in allowed():
+                return url_for(endpoint, **args)
+        return None
     where = {key: (endpoint, args) for items in SECTIONS.values() for key, _l, endpoint, args in items}
     for key in LANDING:
         if key in allowed():
@@ -244,11 +271,25 @@ FUNCTIONS = ("sdr", "closer", "implantador", "consultor", "gestor", "usuario")
 
 
 def function_of(user) -> str:
-    """Cargo no time (sdr, closer, implantador, consultor, gestor ou usuario), salvo em Usuários; sem nada, usuário."""
+    """Função principal no time (sdr, closer, implantador, consultor, gestor ou usuario), salva em Usuários; sem
+    nada, usuário. Quem tem várias (2.0.0-alfa.51): a primeira, na ordem de FUNCTIONS; todas em functions_of."""
     saved = saved_access(user)
     if saved is not None:
         return saved.profile if saved.profile in FUNCTIONS else "usuario"
     return default_profile(user)
+
+
+def functions_of(user) -> list[str]:
+    """Todas as funções da pessoa, na ordem de FUNCTIONS: ela entra nos pipelines e nas metas de cada uma."""
+    saved = saved_access(user)
+    if saved is None:
+        return [default_profile(user)]
+    chosen = set(saved.function_list) | {function_of(user)}
+    return [f for f in FUNCTIONS if f in chosen]
+
+
+def functions_label(user) -> str:
+    return " · ".join(PROFILES[f][0] for f in functions_of(user))
 
 
 def badges(user) -> list[str]:
@@ -266,8 +307,10 @@ def saved_access(user):
     return db.session.get(V2UserAccess, user.id) if user.id else None
 
 
-def save_access(user, profile: str, sections: list[str], editor_id: int | None) -> None:
-    """Grava o cargo (e, se personalizado, as telas marcadas) de uma pessoa. Só a tabela v2_user_access muda."""
+def save_access(user, profile: str, sections: list[str], editor_id: int | None, functions: list[str] | None = None,
+                pages: dict | None = None) -> None:
+    """Grava as funções (profile é a principal) e, se marcadas uma a uma, as sessões liberadas com o nível de cada
+    uma. Só a tabela v2_user_access muda."""
     import json
     from datetime import datetime, timezone
 
@@ -279,7 +322,10 @@ def save_access(user, profile: str, sections: list[str], editor_id: int | None) 
     if row is None:
         row = V2UserAccess(user_id=user.id)
         db.session.add(row)
+    chosen = set(functions or []) | {profile}
     row.profile = profile
+    row.functions = json.dumps([f for f in FUNCTIONS if f in chosen])
+    row.pages = json.dumps(pages) if pages else None
     row.sections = json.dumps(clean)
     row.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     row.updated_by = editor_id

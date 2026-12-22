@@ -128,26 +128,26 @@ def team_choices() -> list[User]:
 def closer_choices() -> list[User]:
     """Closers (perfil de acesso Closer); sem nenhum cadastrado, qualquer pessoa ativa."""
     users = team_choices()
-    closers = [u for u in users if secoes.function_of(u) == "closer"]
+    closers = [u for u in users if "closer" in secoes.functions_of(u)]
     return closers or users
 
 
 def sdr_choices() -> list[User]:
     users = team_choices()
-    sdrs = [u for u in users if secoes.function_of(u) == "sdr"]
+    sdrs = [u for u in users if "sdr" in secoes.functions_of(u)]
     return sdrs or users
 
 
 def implantador_choices() -> list[User]:
     """Implantadores (cargo Implantador); sem nenhum cadastrado, qualquer pessoa ativa."""
     users = team_choices()
-    return [u for u in users if secoes.function_of(u) == "implantador"] or users
+    return [u for u in users if "implantador" in secoes.functions_of(u)] or users
 
 
 def consultor_choices() -> list[User]:
     """Consultores estratégicos (cargo Consultor estratégico); sem nenhum cadastrado, qualquer pessoa ativa."""
     users = team_choices()
-    return [u for u in users if secoes.function_of(u) == "consultor"] or users
+    return [u for u in users if "consultor" in secoes.functions_of(u)] or users
 
 
 def _pick(value, choices: list[User], missing: str) -> User:

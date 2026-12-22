@@ -9,6 +9,19 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.51] — 22/12/2026 · Usuários: várias funções e sessões liberadas (editor ou visualizador)
+
+- **Várias funções por pessoa**: em Usuários → três pontinhos, a função virou uma lista para marcar. Quem é SDR e
+  closer entra nos dois pipelines, nas duas listas de responsáveis, nas atividades e nas metas de cada função.
+- **Sessões liberadas**: no mesmo lugar, dá para escolher sessão por sessão o que a pessoa vê, cada uma como
+  **editor** (mexe na tela) ou **visualizador** (só vê; nada que grava passa, e a tela mostra o aviso "Só
+  visualização"). A lista traz tudo o que o sistema mostra: as telas de cada área, as de dentro das sanfonas (SDR e
+  Closer), Envios dentro de Bases de leads, os dados do Pipedrive, o topo (Versão 2.0 e o sino de alertas) e as
+  configurações. Sem escolher uma a uma, valem as sessões padrão das funções, como editor.
+- Usuários, dados e integrações e a integração com o Pipedrive seguem só para quem tem o crachá de administrador.
+- A lista de Usuários ganhou a coluna **Sessões liberadas** (todas, padrão da função ou quantas, e quantas só
+  visualizam), e mostra todas as funções de cada pessoa.
+
 ## [2.0.0-alfa.50] — 22/12/2026 · Contratos: arquivos base em Modelos, como no COF
 
 - Os arquivos base do contrato (**Home Office** e **Sala comercial/Loja física**) ganharam a página **Modelos de

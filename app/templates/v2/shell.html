@@ -203,6 +203,7 @@
 
     <main class="container v2-page {% block main_class %}{% endblock %}">
       {% include "_flash.html" %}
+      {% if nav.readonly %}<div class="bp-hint v2-readonly" role="note">{{ icon('eye', 16) }}<span><b>Só visualização.</b> Você vê esta tela, mas não muda nada nela.</span></div>{% endif %}
       {% block content %}{% endblock %}
       {% block version_footer %}<footer class="app-version">Nova versão {{ app_version }}{% if build %} · {{ build }}{% endif %}{% if nav.can_versions %} · <a href="{{ url_for('v2.versions') }}">ver versões</a>{% endif %}</footer>{% endblock %}
     </main>

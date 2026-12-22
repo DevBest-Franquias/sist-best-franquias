@@ -12,9 +12,12 @@
 
   <form method="post" action="{{ url_for('v2.user_access', user_id=person.id) }}" class="v2-user-block">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label class="field">Função
-      <select name="cargo">{% for key in functions %}<option value="{{ key }}" {{ 'selected' if key == function }}>{{ profiles[key][0] }}</option>{% endfor %}</select>
-    </label>
+    {#- várias funções (2.0.0-alfa.51): a pessoa entra nos pipelines e nas metas de cada uma -#}
+    <fieldset class="v2-user-functions">
+      <legend>Funções <span class="muted small">· marque todas as que a pessoa faz</span></legend>
+      {% for key in functions %}<label class="v2-tick"><input type="checkbox" name="funcao" value="{{ key }}" {{ 'checked' if key in person_functions }}> {{ profiles[key][0] }}</label>{% endfor %}
+      <p class="muted small">Quem é SDR e closer aparece nos dois pipelines, nas duas listas de responsáveis e nas metas de cada função.</p>
+    </fieldset>
     <fieldset class="v2-user-badges">
       <legend>Crachás de permissão <span class="muted small">· veem tudo, sem trocar a função</span></legend>
       <label class="v2-tick"><input type="checkbox" name="admin" value="1" {{ 'checked' if person.is_admin or person.is_master }} {{ 'disabled' if is_me }}> {{ icon('shield', 14) }}Administrador</label>
@@ -23,16 +26,35 @@
       {% if lock_master and person.is_master %}<input type="hidden" name="master" value="1">{% endif %}
       <p class="muted small">{% if is_me %}Seus crachás só outra pessoa muda (para ninguém se trancar fora).{% elif env_master %}Admin master pela variável SUPERADMIN_EMAILS da Vercel.{% elif not current_user.is_master %}Só quem é admin master promove a admin master.{% else %}Admin master também é administrador e pode promover outras pessoas a admin master.{% endif %}</p>
     </fieldset>
-    {% if not (person.is_admin or person.is_master) %}
-    <label class="v2-tick v2-custom-toggle"><input type="checkbox" name="personalizar" value="1" {{ 'checked' if custom }}> Marcar as telas uma a uma</label>
-    <div class="v2-custom">
-      {% for group, items in groups %}
-      <fieldset>
-        <legend>{{ group }}</legend>
-        {% for key, label in items %}<label><input type="checkbox" name="secao" value="{{ key }}" {{ 'checked' if key in sections }}> {{ label }}</label>{% endfor %}
-      </fieldset>
-      {% endfor %}
-    </div>
+    {#- sessões liberadas (2.0.0-alfa.51): tela por tela, como editor ou visualizador -#}
+    {% if person.is_admin or person.is_master %}
+    <p class="muted small">{{ icon('shield', 14) }} Com crachá de permissão, a pessoa vê e edita todas as sessões.</p>
+    {% else %}
+    <fieldset class="v2-sessions">
+      <legend>Sessões liberadas</legend>
+      <label class="v2-tick v2-sessions-toggle"><input type="checkbox" name="personalizar" value="1" {{ 'checked' if levels is not none }}> Escolher as sessões uma a uma</label>
+      <p class="muted small">Sem marcar, valem as sessões padrão das funções, todas como editor. Editor mexe na tela; visualizador só vê.</p>
+      <div class="v2-sessions-list">
+        {% for grp in catalog %}
+        <div class="v2-sessions-group">
+          <h4>{{ grp.label }}</h4>
+          {% for it in grp["items"] %}
+          {% set lv = (levels or defaults).get(it.key) %}
+          <div class="v2-session {{ 'is-locked' if it.locked }}">
+            <label><input type="checkbox" name="pagina" value="{{ it.key }}" {{ 'checked' if lv and not it.locked }} {{ 'disabled' if it.locked }}>
+              <span>{% if it.sub %}<small>{{ it.sub }} ›</small> {% endif %}{{ it.label }}{% if it.locked %} <small>· só com crachá</small>{% endif %}</span></label>
+            {% if not it.locked %}
+            <select name="nivel_{{ it.key }}" aria-label="Nível em {{ it.sub ~ ' › ' if it.sub }}{{ it.label }}">
+              <option value="editar" {{ 'selected' if lv != 'ver' }}>Editor</option>
+              <option value="ver" {{ 'selected' if lv == 'ver' }}>Visualizador</option>
+            </select>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </fieldset>
     {% endif %}
     <div class="form-actions">
       <a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>

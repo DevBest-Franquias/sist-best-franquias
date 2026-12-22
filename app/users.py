@@ -88,11 +88,12 @@ def index():
     missing_email = [u for u in users if u.active and not u.email]
     if g.get("v2_shell"):
         # Nova versão: lista enxuta com cargo e crachás; as ações de cada pessoa ficam num modal (v2/__init__.py)
-        from .v2 import secoes
+        from .v2 import acessos, secoes
 
         return render_template("v2/usuarios.html", users=users, form=form, min_password=MIN_PASSWORD_LENGTH,
                                missing_email=missing_email, profiles=secoes.PROFILES, functions=secoes.FUNCTIONS,
-                               function_of=secoes.function_of, custom_of=secoes.is_custom)
+                               function_of=secoes.function_of, custom_of=secoes.is_custom,
+                               functions_of=secoes.functions_of, sessions_of=acessos.summary)
     from .fila_views import pd_user_of
     from .goals import today_br
 

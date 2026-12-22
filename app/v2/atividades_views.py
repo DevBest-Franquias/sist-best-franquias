@@ -58,7 +58,7 @@ def ops_people(role: str | None = None):
     """SDRs e closers (quem tem atividades e horário de operação); com a função, só quem trabalha nela."""
     users = crm.team_choices()
     functions = ROLE_FUNCTIONS[role] if role else ("sdr", "closer")
-    ops = [u for u in users if crm.secoes.function_of(u) in functions]
+    ops = [u for u in users if set(crm.secoes.functions_of(u)) & set(functions)]
     return ops or users
 
 
@@ -86,7 +86,7 @@ def crm_atividades():
     meetings = _meetings_today(owner, now, role)
     stale = [lead for lead in at.stale_leads(owner) if at.lead_in_role(lead, role)]
     meeting_leads = crm.leads_by_id(m.lead_id for m in meetings)
-    sdr = role == "sdr" and crm.secoes.function_of(current_user) == "sdr"
+    sdr = role == "sdr" and "sdr" in crm.secoes.functions_of(current_user)
     wa = None
     if sdr:
         ready = [crm.leads_by_id([a.lead_id]).get(a.lead_id) for a in
@@ -411,9 +411,12 @@ def crm_metas():
         month = this_month
     cfg = rs.config()
     # SDR ou closer: cada um tem a sua tela de metas no menu (grupos SDR e Closer, 2.0.0-alfa.22)
-    function = crm.secoes.function_of(current_user)
-    role = (request.args.get("funcao") if request.args.get("funcao") in rs.IND else "sdr") if team else \
-        ("closer" if function == "closer" else "sdr")
+    # quem é SDR e closer (2.0.0-alfa.51) vê as metas de cada função pela tela dela (funcao no endereço)
+    functions = crm.secoes.functions_of(current_user)
+    asked = request.args.get("funcao")
+    role = (asked if asked in rs.IND else "sdr") if team else \
+        (asked if asked in ("sdr", "closer") and asked in functions
+         else "closer" if "closer" in functions and "sdr" not in functions else "sdr")
     if team and request.args.get("funcao") == "operacao" and crm.secoes.can("gestao"):  # Gestão à Vista (alfa.35)
         return _metas_operacao(rs, cfg, months, month, today)
     # o que cada função vê se configura em Gestão à Vista → Metas do time, junto com as metas (2.0.0-alfa.35)

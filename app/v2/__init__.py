@@ -245,30 +245,43 @@ def user_edit(user_id):
 
     _team_admin_only()
     person = db.session.get(User, user_id) or abort(404)
-    choosable = [key for key in secoes.ALL if key not in secoes.CONFIG]
+    from . import acessos
+
     return render_template("v2/usuario_editar.html", person=person, profiles=secoes.PROFILES,
-                           functions=secoes.FUNCTIONS, function=secoes.function_of(person),
-                           sections=set(secoes.profile_of(person)[1]), custom=secoes.is_custom(person),
-                           groups=secoes.section_groups(choosable), is_me=person.id == current_user.id,
+                           functions=secoes.FUNCTIONS, person_functions=secoes.functions_of(person),
+                           levels=secoes.page_levels(person), catalog=acessos.catalog(),
+                           defaults=acessos.defaults_for(set(secoes.profile_of(person)[1])),
+                           is_me=person.id == current_user.id,
                            env_master=bool(person.email) and person.email.lower() in master_emails(),
                            with_history=person.id in _users_with_history(), min_password=MIN_PASSWORD_LENGTH)
 
 
 @bp.route("/configuracoes/usuarios/<int:user_id>/acesso", methods=["POST"])
 def user_access(user_id):
-    """Cargo, telas (as do cargo ou marcadas uma a uma) e crachás de permissão. Administrador: qualquer admin dá ou
-    tira. Admin master: só outro admin master dá ou tira, e quem é master também é administrador. Ninguém mexe nos
-    próprios crachás (para não se trancar fora)."""
+    """Funções, sessões liberadas (as padrão das funções ou marcadas uma a uma, como editor ou visualizador) e
+    crachás de permissão. Administrador: qualquer admin dá ou tira. Admin master: só outro admin master dá ou tira, e
+    quem é master também é administrador. Ninguém mexe nos próprios crachás (para não se trancar fora)."""
     from ..models import User, db, master_emails
+    from . import acessos
 
     _team_admin_only()
     person = db.session.get(User, user_id) or abort(404)
-    cargo = request.form.get("cargo", "")
-    if cargo not in secoes.FUNCTIONS:
+    cargo = request.form.get("cargo", "")  # o formulário de antes (uma função só)
+    asked = request.form.getlist("funcao") or ([cargo] if cargo else ["usuario"])  # nenhuma marcada: usuário
+    if any(f not in secoes.FUNCTIONS for f in asked):
         abort(400)
+    functions = [f for f in secoes.FUNCTIONS if f in asked]
     custom = request.form.get("personalizar") == "1"
-    secoes.save_access(person, cargo, request.form.getlist("secao") if custom else [], current_user.id)
+    pages = None
     notes = []
+    if custom:
+        marked = set(request.form.getlist("pagina"))
+        pages = {key: ("ver" if request.form.get(f"nivel_{key}") == "ver" else "editar")
+                 for key, it in acessos.items().items() if key in marked and not it["locked"]}
+        if not pages and not (person.is_admin or person.is_master):
+            notes.append("nenhuma sessão marcada; ficam as sessões padrão das funções")
+        custom = bool(pages)
+    secoes.save_access(person, functions[0], [], current_user.id, functions=functions, pages=pages or None)
     if person.id != current_user.id:
         want_master = request.form.get("master") == "1" if current_user.is_master else person.is_master
         want_admin = request.form.get("admin") == "1" or want_master
@@ -289,7 +302,7 @@ def user_access(user_id):
         db.session.commit()
     badges = ", ".join(secoes.badges(person))
     flash(f"{person.display_name}: {person.v2_level}{' · ' + badges if badges else ''}"
-          f"{' (telas marcadas uma a uma)' if custom else ''}." + (f" Atenção: {'; '.join(notes)}." if notes else ""),
+          f"{' (sessões marcadas uma a uma)' if custom else ''}." + (f" Atenção: {'; '.join(notes)}." if notes else ""),
           "error" if notes else "success")
     return redirect(url_for("v2_users.index") + f"#u{person.id}")
 

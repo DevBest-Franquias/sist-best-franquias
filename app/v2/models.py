@@ -50,6 +50,10 @@ class V2UserAccess(db.Model):
     user_id = db.Column(db.Integer, primary_key=True)  # User.id
     profile = db.Column(db.String(20), nullable=False)  # chave de secoes.PROFILES
     sections = db.Column(db.Text, nullable=False, default="[]")  # JSON, só no perfil personalizado
+    # 2.0.0-alfa.51: todas as funções da pessoa (JSON; profile é a primeira) e as sessões liberadas uma a uma
+    # (JSON {chave da sessão: "editar" | "ver"}; vazio: as sessões padrão das funções)
+    functions = db.Column(db.Text)
+    pages = db.Column(db.Text)
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
     updated_by = db.Column(db.Integer)
 
@@ -60,6 +64,24 @@ class V2UserAccess(db.Model):
         except ValueError:
             value = []
         return [s for s in value if isinstance(s, str)] if isinstance(value, list) else []
+
+    @property
+    def function_list(self) -> list:
+        try:
+            value = json.loads(self.functions or "[]")
+        except ValueError:
+            value = []
+        return [s for s in value if isinstance(s, str)] if isinstance(value, list) else []
+
+    @property
+    def page_levels(self) -> dict:
+        try:
+            value = json.loads(self.pages or "{}")
+        except ValueError:
+            value = {}
+        if not isinstance(value, dict):
+            return {}
+        return {k: ("ver" if v == "ver" else "editar") for k, v in value.items() if isinstance(k, str)}
 
 
 # ------------------------------------------------------------------ CRM próprio (2.0.0-alfa.6)
