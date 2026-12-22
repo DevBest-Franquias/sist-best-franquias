@@ -13,17 +13,18 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
+from flask import g
 from sqlalchemy.exc import IntegrityError
 
-from ..goals import now_br
-from ..models import db
+from ..goals import HOLIDAYS_KEY, national_holidays, now_br
+from ..models import AppSetting, db
 from . import crm, secoes
 from .crm import Refused
 from .models import V2Lead, V2LeadEvent, V2OnbPlan, V2OnbStep
 
 WEEKS = (1, 2, 3, 4)
 DAYS = 30  # prazo padrão da implantação
-MIN_DAYS, MAX_DAYS = 28, 180
+MIN_DAYS, MAX_DAYS = 20, 180
 MAX_STEP_DAY = 365
 MAX_DESC = 6000
 MAX_SUBTASKS = 40
@@ -86,7 +87,7 @@ def can_edit(plan: V2OnbPlan) -> bool:
 
 def steps(plan: V2OnbPlan) -> list[V2OnbStep]:
     return (V2OnbStep.query.filter_by(plan_id=plan.id)
-            .order_by(V2OnbStep.week, V2OnbStep.start_day, V2OnbStep.end_day, V2OnbStep.id).all())
+            .order_by(V2OnbStep.week, V2OnbStep.end_day, V2OnbStep.start_day, V2OnbStep.id).all())
 
 
 def day_date(plan: V2OnbPlan, day: int) -> date | None:
@@ -97,20 +98,101 @@ def date_day(plan: V2OnbPlan, value: date) -> int:
     return (value - plan.starts_on).days + 1
 
 
-def work_day(start: date, number: int) -> int:
-    """Dia corrido (1 = início) do dia útil de número dado (1 = o início, ou a segunda-feira seguinte)."""
+class DaysOff:
+    """Dias sem expediente: fins de semana, feriados nacionais e a lista "Dias úteis e feriados" das Metas (feriado da
+    cidade, emenda, recesso). Carnaval e Corpus Christi, que são facultativos, contam até a lista do ano ser preenchida
+    sem eles."""
+
+    OPTIONAL = ("Carnaval (segunda)", "Carnaval (terça)", "Corpus Christi")
+
+    def __init__(self, saved: str | None = None, only_weekends: bool = False):
+        self.saved = set()
+        for part in (saved or "").split(","):
+            try:
+                self.saved.add(date.fromisoformat(part.strip()))
+            except ValueError:
+                continue
+        self.only_weekends, self._years = only_weekends, {}
+
+    def names(self, year: int) -> dict[date, str]:
+        if self.only_weekends:
+            return {}
+        if year not in self._years:
+            saved = {d for d in self.saved if d.year == year}
+            found = {d: n for d, n in national_holidays(year).items()
+                     if d in saved or not (saved and n in self.OPTIONAL)}
+            self._years[year] = {**{d: "Sem expediente" for d in saved}, **found}
+        return self._years[year]
+
+    def __contains__(self, day: date) -> bool:
+        return day.weekday() >= 5 or day in self.names(day.year)
+
+
+WEEKENDS = DaysOff(only_weekends=True)
+APPLIED_KEY = "onboarding.feriados"  # a lista das Metas com que os cronogramas foram calculados
+
+
+def days_off() -> DaysOff:
+    """O calendário de hoje. Se a lista das Metas mudou, antes recalcula os cronogramas em dias úteis (sem commit: a
+    lista aplicada e as etapas vão juntas, ou nenhuma das duas)."""
+    if "onb_days_off" not in g:
+        current = AppSetting.get(HOLIDAYS_KEY) or ""
+        g.onb_days_off = DaysOff(current)
+        applied = AppSetting.query.filter_by(key=APPLIED_KEY).first()
+        if applied is None:
+            db.session.add(AppSetting(key=APPLIED_KEY, value=current))
+        elif (applied.value or "") != current:
+            applied = AppSetting.query.filter_by(key=APPLIED_KEY).populate_existing().with_for_update().one()
+            if (applied.value or "") != current:  # ninguém recalculou enquanto esperava
+                _recount(DaysOff(applied.value), g.onb_days_off)
+                applied.value = current
+        db.session.flush()
+    return g.onb_days_off
+
+
+def _recount(old: DaysOff, new: DaysOff) -> None:
+    for plan in V2OnbPlan.query.filter(V2OnbPlan.starts_on.isnot(None), V2OnbPlan.workdays.is_(True)):
+        for s in steps(plan):
+            s.start_day = work_day(plan.starts_on, work_number(plan.starts_on, s.start_day, old), new)
+            s.end_day = work_day(plan.starts_on, work_number(plan.starts_on, s.end_day, old), new)
+
+
+def work_day(start: date, number: int, off: DaysOff = WEEKENDS) -> int:
+    """Dia corrido (1 = início) do dia útil de número dado (1 = o início, ou o primeiro dia útil depois dele)."""
     day = 1
     while True:
-        if (start + timedelta(days=day - 1)).weekday() < 5:
+        if start + timedelta(days=day - 1) not in off:
             number -= 1
             if number <= 0:
                 return day
         day += 1
 
 
-def work_number(start: date, day: int) -> int:
-    """O contrário de work_day: o número do dia útil. Fim de semana conta como a sexta-feira anterior."""
-    return max(sum(1 for n in range(day) if (start + timedelta(days=n)).weekday() < 5), 1)
+def work_number(start: date, day: int, off: DaysOff = WEEKENDS) -> int:
+    """O contrário de work_day: o número do dia útil. Dia sem expediente conta como o dia útil anterior."""
+    return max(sum(1 for n in range(day) if start + timedelta(days=n) not in off), 1)
+
+
+def clock(plan: V2OnbPlan):
+    """(dia da etapa → número que conta no prazo, o contrário). Só muda no cronograma com data em dias úteis: no modelo
+    e em dias corridos o dia já é o número."""
+    if not (plan.workdays and plan.starts_on):
+        return (lambda n: n), (lambda n: n)
+    start, off = plan.starts_on, days_off()
+    return (lambda d: work_number(start, d, off)), (lambda n: work_day(start, n, off))
+
+
+def deadline(plan: V2OnbPlan) -> int:
+    """Dia corrido em que o prazo total acaba (o dia do início é o 1)."""
+    return clock(plan)[1](plan.days)
+
+
+def suggest_start(week: int, end: int, before: list[int], workdays: bool) -> int:
+    """Início de uma etapa que só tem prazo: o dia seguinte ao da última etapa que ela espera ou, sem dependência que
+    caiba, o começo da semana dela. Os dias são números que contam no prazo."""
+    if before and max(before) < end:
+        return max(before) + 1
+    return min((week - 1) * (5 if workdays else 7) + 1, end)
 
 
 def parse_date(value) -> date:
@@ -157,17 +239,17 @@ def save_step(plan: V2OnbPlan, step: V2OnbStep | None, form, user_id: int) -> V2
     if not title:
         raise Refused("Informe o nome da etapa.")
     week = _int(form.get("semana"), "Semana", 1, 4)
-    if plan.starts_on:  # sem início, a etapa é um marco no dia do prazo
+    if plan.starts_on:
         end = date_day(plan, parse_date(form.get("prazo")))
-        start = date_day(plan, parse_date(form.get("inicio"))) if form.get("inicio") else end
-        if start < 1:
+        start = date_day(plan, parse_date(form.get("inicio"))) if form.get("inicio") else None
+        if end < 1 or (start is not None and start < 1):
             raise Refused(f"A etapa não pode começar antes do início do onboarding ({plan.starts_on:%d/%m/%Y}).")
         if end > MAX_STEP_DAY:
             raise Refused("O prazo está longe demais do início do onboarding.")
     else:
         end = _int(form.get("prazo"), "Prazo", 0, MAX_STEP_DAY - 1) + 1  # na tela, 0 = no dia do início
-        start = _int(form.get("inicio"), "Início", 0, MAX_STEP_DAY - 1) + 1 if form.get("inicio") else end
-    if end < start:
+        start = _int(form.get("inicio"), "Início", 0, MAX_STEP_DAY - 1) + 1 if form.get("inicio") else None
+    if start is not None and end < start:
         raise Refused("O prazo não pode ser antes do início da etapa.")
     owner = crm._user_id(form.get("responsavel")) if form.get("responsavel") else None
     every = steps(plan)
@@ -177,6 +259,10 @@ def save_step(plan: V2OnbPlan, step: V2OnbStep | None, form, user_id: int) -> V2
         graph = {s.id: s.dep_ids for s in every}
         if step.id in deps or any(_reaches(graph, d, step.id) for d in deps):
             raise Refused("Essa dependência fecha um ciclo: a etapa acabaria dependendo dela mesma.")
+    if start is None:
+        number, back = clock(plan)
+        start = min(back(suggest_start(week, number(end), [number(s.end_day) for s in every if s.id in deps],
+                                       plan.workdays)), end)
     now = now_br()
     old_end = step.end_day if step is not None else None
     if step is None:
@@ -208,9 +294,7 @@ def save_step(plan: V2OnbPlan, step: V2OnbStep | None, form, user_id: int) -> V2
 
 def _push(plan: V2OnbPlan, other: V2OnbStep, old_end: int, end: int) -> bool:
     """Anda uma etapa o tanto que o prazo da outra andou (em dias úteis, se o cronograma pula fim de semana)."""
-    skip = plan.workdays and plan.starts_on
-    number = (lambda d: work_number(plan.starts_on, d)) if skip else (lambda d: d)
-    back = (lambda n: work_day(plan.starts_on, n)) if skip else (lambda n: n)
+    number, back = clock(plan)
     start, finish = number(other.start_day), number(other.end_day)
     delta = max(number(end) - number(old_end), 1 - start)  # nunca antes do dia 1
     if not delta:
@@ -345,10 +429,10 @@ def _model_name(value, except_id: int | None = None) -> str:
 
 
 def _copy_steps(source: V2OnbPlan, target: V2OnbPlan) -> None:
-    """Modelo em dias úteis vira datas do franqueado, pulando os fins de semana a partir do início dele."""
+    """Modelo em dias úteis vira datas do franqueado, pulando fins de semana e feriados a partir do início dele."""
     now, ids = now_br(), {}
     target.workdays = bool(source.workdays)
-    place = ((lambda n: work_day(target.starts_on, n)) if source.workdays and target.starts_on else (lambda n: n))
+    place = clock(target)[1]
     originals = steps(source)
     for s in originals:
         copy = V2OnbStep(plan_id=target.id, week=s.week, title=s.title, description=s.description,
@@ -386,8 +470,12 @@ def save_model(model: V2OnbPlan, form) -> None:
         for other in models():
             other.is_default = other.id == model.id
     model.name, model.days, model.updated_at = name, days, now_br()
-    model.workdays = bool(form.get("uteis"))
+    model.workdays = _counting(form, model.workdays)
     db.session.commit()
+
+
+def _counting(form, current: bool) -> bool:
+    return {"uteis": True, "corridos": False}.get(form.get("contagem"), current)
 
 
 def delete_model(model: V2OnbPlan) -> None:
@@ -434,10 +522,15 @@ def save_plan(plan: V2OnbPlan, form, user_id: int) -> None:
     changes = []
     if starts != plan.starts_on:
         changes.append(f"início {plan.starts_on:%d/%m/%Y} → {starts:%d/%m/%Y}")
-        if plan.workdays:
-            for s in steps(plan):
-                s.start_day = work_day(starts, work_number(plan.starts_on, s.start_day))
-                s.end_day = work_day(starts, work_number(plan.starts_on, s.end_day))
+    workdays = _counting(form, plan.workdays)
+    if workdays and (starts != plan.starts_on or not plan.workdays):
+        off = days_off()
+        for s in steps(plan):
+            s.start_day = work_day(starts, work_number(plan.starts_on, s.start_day, off), off)
+            s.end_day = work_day(starts, work_number(plan.starts_on, s.end_day, off), off)
+    if workdays != plan.workdays:
+        changes.append("prazos em dias " + ("úteis" if workdays else "corridos"))
+    plan.workdays = workdays
     if days != plan.days:
         changes.append(f"prazo {plan.days} → {days} dias")
     plan.starts_on, plan.days, plan.updated_at = starts, days, now_br()
@@ -548,7 +641,7 @@ class Summary:
     total: int
     done: int
     late: int  # etapas em atraso
-    today: int  # dia da implantação (1 = início; pode passar do prazo)
+    today: int  # dia da implantação, em dias úteis se o prazo for (1 = início; pode passar do prazo)
     days: int
     ends_on: date | None
 
@@ -584,8 +677,9 @@ STATES = {"done": "Concluída", "late": "Atrasada", "doing": "Em andamento", "ne
 
 def summary(plan: V2OnbPlan, items: list[V2OnbStep], today: date) -> Summary:
     day = date_day(plan, today)
+    number, back = clock(plan)
     return Summary(len(items), sum(1 for s in items if s.done_at), sum(1 for s in items if state(s, day) == "late"),
-                   day, plan.days, day_date(plan, plan.days))
+                   number(day) if day > 0 else day, plan.days, day_date(plan, back(plan.days)))
 
 
 @dataclass
@@ -606,8 +700,8 @@ def board(owner_id: int | None, search: str) -> dict[int, list[Card]]:
     missing = [l for l in leads if l.id not in plans]
     for lead in missing:  # quem já estava no onboarding antes do cronograma existir
         plans[lead.id] = ensure_plan(lead)
-    if missing:
-        db.session.commit()
+    days_off()
+    db.session.commit()
     by_plan: dict[int, list[V2OnbStep]] = {}
     for step in V2OnbStep.query.filter(V2OnbStep.plan_id.in_([p.id for p in plans.values()])):
         by_plan.setdefault(step.plan_id, []).append(step)
@@ -624,24 +718,31 @@ def board(owner_id: int | None, search: str) -> dict[int, list[Card]]:
 def gantt(plan: V2OnbPlan, items: list[V2OnbStep]) -> dict:
     """Tudo o que o desenho precisa: cada coluna é um dia, e o normal é caber o prazo inteiro (30 dias) na tela."""
     today = date_day(plan, now_br().date()) if plan.starts_on else None
-    model = plan.starts_on is None
-    week_len = 5 if model and plan.workdays else 7  # no modelo em dias úteis, cada coluna é um dia útil
-    days_total = max(round(plan.days * 5 / 7), 20) if week_len == 5 else plan.days
+    back, off = clock(plan)[1], days_off() if plan.workdays else WEEKENDS
+    week_len = 5 if plan.workdays else 7  # no modelo em dias úteis, cada coluna é um dia útil
+    days_total = deadline(plan)
     total = max([days_total] + [s.end_day for s in items])
     titles = {s.id: s for s in items}
     counts = note_counts(plan)
     rows = {w: [] for w in WEEKS}
     for s in items:
+        now = state(s, today)
+        length = s.end_day - s.start_day + 1
         rows[s.week if s.week in rows else 1].append({
-            "step": s, "state": state(s, today), "left": (s.start_day - 1) * 100 / total,
-            "width": (s.end_day - s.start_day + 1) * 100 / total, "start": day_date(plan, s.start_day),
+            "step": s, "state": now,
+            # quanto da barra já passou, e a sobra entre o prazo e hoje quando atrasou
+            "gone": (today - s.start_day + 1) * 100 / length if now == "doing" else 100,
+            "tail": (min(today, total) - s.end_day) * 100 / total if now == "late" else 0, "left": (s.start_day - 1) * 100 / total,
+            "width": length * 100 / total, "start": day_date(plan, s.start_day),
             "end": day_date(plan, s.end_day), "notes": counts.get(s.id, 0),
             "sub": (sum(1 for i in s.subtasks if i.get("at")), len(s.subtasks)),
             "deps": ",".join(str(d) for d in s.dep_ids if d in titles),
             "waiting": [titles[d].title for d in s.dep_ids if d in titles and not titles[d].done_at]})
     bands = []
-    for w in WEEKS:
-        first, last = (w - 1) * week_len + 1, days_total if w == 4 else w * week_len
+    weeks = -(-plan.days // 5) if plan.workdays else 4
+    for w in range(1, weeks + 1):
+        first = back((w - 1) * week_len + 1) if w > 1 else 1
+        last = days_total if w == weeks else back(w * week_len + 1) - 1
         bands.append({"label": f"Semana {w}", "first": first, "last": last, "start": day_date(plan, first),
                       "end": day_date(plan, last), "span": last - first + 1})
     if total > days_total:
@@ -651,8 +752,9 @@ def gantt(plan: V2OnbPlan, items: list[V2OnbStep]) -> dict:
     days = []
     for n in range(1, total + 1):
         when = day_date(plan, n)
-        days.append({"n": n, "date": when, "weekend": bool(when) and when.weekday() >= 5, "today": n == today})
-    return {"total": total, "today": today, "rows": rows, "bands": bands, "days": days,
+        days.append({"n": n, "date": when, "off": bool(when) and when in off, "today": n == today,
+                     "name": off.names(when.year).get(when, "") if when else ""})
+    return {"holidays": [d for d in days if d["name"]], "total": total, "today": today, "rows": rows, "bands": bands, "days": days,
             "today_left": (today - 0.5) * 100 / total if today and 1 <= today <= total else None,
             "week_done": {w: sum(1 for r in rows[w] if r["state"] == "done") for w in WEEKS}}
 
@@ -727,3 +829,35 @@ def load_company_model(conn, now: datetime) -> None:
     if make_default and untouched(suggested):
         conn.execute(table.delete().where(table.c.plan_id == suggested.id))
         conn.execute(plans.delete().where(plans.c.id == suggested.id))
+
+
+DP_STEP = "Cadastro do e-mail, filial e sigla única do DP"
+
+
+def stretch_company_model(conn, now: datetime) -> None:
+    """Migração 20: feriados fora do prazo, etapas com começo (viram barra) e o cadastro no DP na semana 1, em até 3
+    dias úteis depois do formulário e sem esperar o CNPJ. Vale para o modelo e os cronogramas em dias úteis; o cadastro
+    no DP que alguém já mudou ou concluiu fica como está."""
+    plans, table, settings = V2OnbPlan.__table__, V2OnbStep.__table__, AppSetting.__table__
+    text = conn.execute(settings.select().where(settings.c.key == HOLIDAYS_KEY)).first()
+    saved = (text.value if text else "") or ""
+    if conn.execute(settings.select().where(settings.c.key == APPLIED_KEY)).first() is None:
+        conn.execute(settings.insert().values(key=APPLIED_KEY, value=saved))
+    off = DaysOff(saved)
+    for plan in conn.execute(plans.select().where(plans.c.workdays.is_(True))).all():
+        number = (lambda d: work_number(plan.starts_on, d)) if plan.starts_on else (lambda d: d)
+        back = (lambda n: work_day(plan.starts_on, n, off)) if plan.starts_on else (lambda n: n)
+        items = {}
+        for r in conn.execute(table.select().where(table.c.plan_id == plan.id)).all():
+            items[r.id] = {"week": r.week, "title": r.title, "start": number(r.start_day), "end": number(r.end_day),
+                           "deps": json.loads(r.deps or "[]"), "done": r.done_at}
+        cnpj = {i for i, s in items.items() if s["title"] == "Abertura de CNPJ / Acréscimo de CNAE"}
+        for s in items.values():
+            if s["title"] == DP_STEP and (s["week"], s["end"]) == (2, 15) and not s["done"]:
+                s.update(week=1, start=3, end=5, deps=[d for d in s["deps"] if d not in cnpj])
+        for s in items.values():
+            if s["start"] == s["end"]:
+                s["start"] = suggest_start(s["week"], s["end"], [items[d]["end"] for d in s["deps"] if d in items], True)
+        for step_id, s in items.items():
+            conn.execute(table.update().where(table.c.id == step_id).values(
+                week=s["week"], start_day=back(s["start"]), end_day=back(s["end"]), deps=json.dumps(s["deps"])))

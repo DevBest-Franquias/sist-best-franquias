@@ -9,6 +9,17 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.66] - 22/12/2026 · Onboarding: 30 dias úteis sem feriados e etapas em barra
+
+- **Prazo de 30 dias úteis**, contados do início do onboarding: pula fins de semana e feriados. Os feriados nacionais
+  já contam; feriado da cidade, emenda e recesso saem da lista Dias úteis e feriados, em Metas. Mudou a lista, os
+  cronogramas se recalculam. A contagem (dias úteis ou corridos) se escolhe no modelo e em cada cronograma.
+- **Etapas em barra** no Gantt, do começo ao prazo: cor forte no que já passou, clara no que falta e tracejado vermelho
+  do prazo até hoje no que atrasou. O começo é o dia seguinte ao da etapa de que ela depende ou o início da semana, e
+  pode ser mudado em cada etapa.
+- **Cadastro do e-mail, filial e sigla única do DP** foi para a semana 1, em até 3 dias úteis depois do formulário
+  inicial, e não espera mais a abertura do CNPJ. Vale para o modelo e para os cronogramas em que ninguém mudou a etapa.
+
 ## [2.0.0-alfa.65] — 22/12/2026 · Ações do SDR dentro da atividade e retorno numerado
 
 - **Iniciar qualificação** e **Agendar reunião** saíram da barra lateral da ficha do lead e ficam nos botões da

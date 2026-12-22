@@ -331,6 +331,15 @@ def _modelo_onboarding(conn) -> None:
     load_company_model(conn, datetime.now())
 
 
+def _onboarding_dias_uteis(conn) -> None:
+    """2.0.0-alfa.66: prazos do onboarding pulam feriados, etapas ganham começo e o cadastro no DP vai para a semana 1."""
+    from datetime import datetime
+
+    from .onboarding import stretch_company_model
+
+    stretch_company_model(conn, datetime.now())
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -352,6 +361,8 @@ MIGRATIONS = [
     (17, "2.0.0-alfa.56 · tabelas do sistema de comissões", _comissoes),
     (18, "2.0.0-alfa.61 · implantação do franqueado: painel por semana, cronograma e modelos", _implantacao),
     (19, "2.0.0-alfa.63 · modelo de onboarding da Best Franquias, com dias úteis e subtarefas", _modelo_onboarding),
+    (20, "2.0.0-alfa.66 · onboarding: feriados fora do prazo, etapas em barra e cadastro no DP na semana 1",
+     _onboarding_dias_uteis),
 ]
 
 

@@ -226,5 +226,9 @@ Código em `app/v2/onboarding.py` (regras) e `app/v2/onboarding_views.py` (telas
 - **Semana do painel** é de quem arrasta: não muda sozinha com a data.
 - **Modelo da Best Franquias** (2.0.0-alfa.63): copiado do Pipedrive em `app/v2/onb_modelo.py`, carregado pela migração
   19. Depois dela, a edição é só pela tela Modelos.
+- **Feriados e barras** (2.0.0-alfa.66): `DaysOff` junta fins de semana, feriados nacionais e a lista das Metas
+  (`metas.feriados`, só leitura aqui). `onboarding.feriados` guarda a lista com que os cronogramas foram calculados;
+  quando muda, `days_off()` recalcula. O prazo total (`days`) conta em dias úteis. Os grupos do painel continuam sendo
+  4, mas a linha do tempo tem 6 semanas.
 - **Dias úteis** (`v2_onb_plan.workdays`): no modelo os dias das etapas são úteis; na cópia do franqueado viram dias
   corridos a partir do início dele. **Subtarefas** ficam em `v2_onb_step.checklist` (JSON).

@@ -16,10 +16,11 @@
     <header class="dialog-head"><div><h2 id="ajustar-titulo">Ajustar modelo</h2></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <div class="v2-form-grid">
       <label class="field">Nome <span class="req">*</span><input name="nome" required maxlength="120" value="{{ plan.name }}"></label>
-      <label class="field">Prazo total em dias corridos <span class="req">*</span><input type="number" name="dias" required min="{{ min_days }}" max="{{ max_days }}" value="{{ plan.days }}"></label>
+      <label class="field">Prazo total em dias <span class="req">*</span><input type="number" name="dias" required min="{{ min_days }}" max="{{ max_days }}" value="{{ plan.days }}"></label>
     </div>
     <label class="bp-ckl"><input type="checkbox" name="padrao" value="1" {{ 'checked disabled' if plan.is_default }}>Usar como padrão para os novos franqueados</label>
-    <label class="bp-ckl"><input type="checkbox" name="uteis" value="1" {{ 'checked' if plan.workdays }}>Pular fins de semana (os prazos das etapas contam em dias úteis)</label>
+    <label class="field">Contagem dos prazos<select name="contagem"><option value="uteis" {{ 'selected' if plan.workdays }}>Dias úteis, sem fins de semana e feriados</option><option value="corridos" {{ 'selected' if not plan.workdays }}>Dias corridos</option></select></label>
+    <p class="muted small">Os feriados nacionais já contam. Feriado da cidade, emenda ou recesso entra em Metas, no quadro Dias úteis e feriados.</p>
     <div class="form-actions">
       {% if not plan.is_default %}<button class="btn btn-danger btn-sm" type="submit" name="excluir" value="1" formnovalidate data-confirm="Excluir este modelo?">{{ icon('trash', 14) }}Excluir</button>{% endif %}
       <button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button></div>

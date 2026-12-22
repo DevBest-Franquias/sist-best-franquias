@@ -19,7 +19,7 @@
   </header>
   <div class="onb-page">
     <div class="onb-progress">
-      <div class="onb-meter"><span><b>{% if sum.today < 1 %}Começa em {{ plan.starts_on.strftime('%d/%m/%Y') }}{% elif sum.over %}<span class="text-danger">{{ sum.over }} {{ 'dia' if sum.over == 1 else 'dias' }} depois do prazo</span>{% elif sum.today > sum.days %}Prazo de {{ sum.days }} dias encerrado{% else %}Dia {{ sum.today }} de {{ sum.days }}{% endif %}</b><small class="muted">{{ plan.starts_on.strftime('%d/%m/%Y') }} a {{ sum.ends_on.strftime('%d/%m/%Y') }}</small></span>
+      <div class="onb-meter"><span><b>{% if sum.today < 1 %}Começa em {{ plan.starts_on.strftime('%d/%m/%Y') }}{% elif sum.over %}<span class="text-danger">{{ sum.over }} {{ ('dia útil' if plan.workdays else 'dia') if sum.over == 1 else ('dias úteis' if plan.workdays else 'dias') }} depois do prazo</span>{% elif sum.today > sum.days %}Prazo de {{ sum.days }} dias encerrado{% else %}Dia {{ sum.today }} de {{ sum.days }}{{ ' úteis' if plan.workdays }}{% endif %}</b><small class="muted">{{ plan.starts_on.strftime('%d/%m/%Y') }} a {{ sum.ends_on.strftime('%d/%m/%Y') }}</small></span>
         <div class="onb-line {{ 'is-over' if sum.over }}" role="progressbar" aria-label="Prazo decorrido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sum.elapsed_pct }}"><i style="width: {{ sum.elapsed_pct }}%"></i></div></div>
       <div class="onb-meter"><span><b>{{ sum.done }} de {{ sum.total }} etapas</b><small class="{{ 'text-danger' if sum.late else 'muted' }}">{{ (sum.late ~ (' atrasada' if sum.late == 1 else ' atrasadas')) if sum.late else 'nenhuma atrasada' }}</small></span>
         <div class="onb-line is-done" role="progressbar" aria-label="Etapas concluídas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sum.pct }}"><i style="width: {{ sum.pct }}%"></i></div></div>
@@ -46,7 +46,8 @@
       <label class="field">Início do onboarding <span class="req">*</span><input type="date" name="inicio" required value="{{ plan.starts_on.isoformat() }}"></label>
       <label class="field">Prazo total em dias <span class="req">*</span><input type="number" name="dias" required min="{{ min_days }}" max="{{ max_days }}" value="{{ plan.days }}"></label>
     </div>
-    <p class="muted small">Mudar o início anda todas as etapas junto.</p>
+    <label class="field">Contagem dos prazos<select name="contagem"><option value="uteis" {{ 'selected' if plan.workdays }}>Dias úteis, sem fins de semana e feriados</option><option value="corridos" {{ 'selected' if not plan.workdays }}>Dias corridos</option></select></label>
+    <p class="muted small">Mudar o início anda todas as etapas junto. Feriado da cidade, emenda ou recesso entra em Metas, no quadro Dias úteis e feriados.</p>
     <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button></div>
   </form>
   <form class="onb-swap" method="post" action="{{ url_for('v2.crm_onb_plan_save', lead_id=lead.id) }}">

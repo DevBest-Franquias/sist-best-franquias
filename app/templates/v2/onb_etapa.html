@@ -42,14 +42,14 @@
           <label class="field">Responsável<select name="responsavel"><option value="">Implantador do franqueado</option>{% for p in users %}<option value="{{ p.id }}" {{ 'selected' if step and step.owner_id == p.id }}>{{ p.display_name }}</option>{% endfor %}</select></label>
           {% if model %}
           {% set unidade = 'dias úteis' if plan.workdays else 'dias' %}
-          <label class="field">Início, em {{ unidade }}<input type="number" name="inicio" min="0" max="364" value="{{ start - 1 if start != end }}" placeholder="Opcional"></label>
+          <label class="field">Início, em {{ unidade }}<input type="number" name="inicio" min="0" max="364" value="{{ start - 1 }}" placeholder="Automático"></label>
           <label class="field">Prazo, em {{ unidade }} <span class="req">*</span><input type="number" name="prazo" required min="0" max="364" value="{{ end - 1 }}"></label>
           {% else %}
-          <label class="field">Início (opcional)<input type="date" name="inicio" min="{{ min_date.isoformat() }}" value="{{ start_date.isoformat() if start != end }}"></label>
+          <label class="field">Início (opcional)<input type="date" name="inicio" min="{{ min_date.isoformat() }}" value="{{ start_date.isoformat() }}"></label>
           <label class="field">Prazo <span class="req">*</span><input type="date" name="prazo" required min="{{ min_date.isoformat() }}" value="{{ end_date.isoformat() }}"></label>
           {% endif %}
         </div>
-        <p class="muted small">{% if model %}Contados do início do onboarding: 0 é o próprio dia. {% endif %}Sem início, a etapa aparece só no dia do prazo.</p>
+        <p class="muted small">{% if model %}Contados do início do onboarding: 0 é o próprio dia. {% endif %}Se apagar o início, o sistema calcula: depois das etapas de que ela depende ou no começo da semana.</p>
         {% if step %}<label class="bp-ckl"><input type="checkbox" name="empurrar" value="1" checked>Se o prazo mudar, andar junto as etapas que dependem desta</label>{% endif %}
         <label class="field">Descrição<textarea name="descricao" rows="8" maxlength="6000" placeholder="O que fazer nesta etapa">{{ (step.description or '') if step else '' }}</textarea></label>
         <label class="field">Subtarefas<textarea name="subtarefas" rows="4" placeholder="Uma por linha">{{ step.subtasks|map(attribute='text')|join('\n') if step }}</textarea></label>

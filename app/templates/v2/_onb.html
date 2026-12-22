@@ -4,9 +4,10 @@
 <section class="onb-gantt" data-gantt style="--dias: {{ g_.total }}" data-total="{{ g_.total }}">
   <div class="onb-bar">
     {% if not model %}<ul class="onb-legend" aria-label="Legenda">{% for k, v in states.items() %}<li class="is-{{ k }}">{{ v }}</li>{% endfor %}</ul>
-    {% else %}<p class="muted small">Prazos em dias {{ 'úteis (pulam o fim de semana)' if plan.workdays else 'corridos' }} depois do início do onboarding: +0 é o próprio dia.</p>{% endif %}
+    {% else %}<p class="muted small">Prazos em dias {{ 'úteis (pulam fins de semana e feriados)' if plan.workdays else 'corridos' }} depois do início do onboarding: +0 é o próprio dia.</p>{% endif %}
     <div class="bp-seg onb-zoom" role="group" aria-label="Quantos dias aparecem na tela" data-gantt-zoom hidden>
-      <button type="button" class="on" data-days="0" aria-pressed="true">{{ 'Tudo' if model else plan.days ~ ' dias' }}</button>
+      <button type="button" class="on" data-days="0" aria-pressed="true">Prazo todo</button>
+      {% if g_.total > 31 %}<button type="button" data-days="30" aria-pressed="false">30 dias</button>{% endif %}
       <button type="button" data-days="14" aria-pressed="false">14 dias</button>
       <button type="button" data-days="7" aria-pressed="false">7 dias</button>
     </div>
@@ -16,8 +17,8 @@
       <div class="onb-row onb-head">
         <div class="onb-name"><strong>Etapa</strong></div>
         <div class="onb-track">
-          <div class="onb-bands">{% for b in g_.bands %}<span style="flex: {{ b.span }} 0 0"><b>{{ b.label }}</b><small>{% if b.start %}{{ b.start.strftime('%d/%m') }} a {{ b.end.strftime('%d/%m') }}{% else %}+{{ b.first - 1 }} a +{{ b.last - 1 }}{% endif %}</small></span>{% endfor %}</div>
-          <div class="onb-days" aria-hidden="true">{% for d in g_.days %}<span class="{{ 'is-off' if d.weekend }} {{ 'is-today' if d.today }}" title="{{ 'Dia ' ~ d.n ~ ' · ' ~ d.date.strftime('%d/%m/%Y') if d.date else '+' ~ (d.n - 1) ~ ' dias' }}">{{ d.date.day if d.date else d.n - 1 }}</span>{% endfor %}</div>
+          <div class="onb-bands">{% for b in g_.bands %}<span style="flex: {{ b.span }} 0 0"><b>{{ b.label }}</b><small>{% if b.start %}{{ b.start.strftime('%d/%m') }}{% if g_.bands|length < 5 %} a {{ b.end.strftime('%d/%m') }}{% endif %}{% else %}+{{ b.first - 1 }} a +{{ b.last - 1 }}{% endif %}</small></span>{% endfor %}</div>
+          <div class="onb-days" aria-hidden="true">{% for d in g_.days %}<span class="{{ 'is-off' if d.off }} {{ 'is-today' if d.today }}" title="{{ 'Dia ' ~ d.n ~ ' · ' ~ d.date.strftime('%d/%m/%Y') ~ (' · ' ~ d.name if d.name) if d.date else '+' ~ (d.n - 1) ~ ' dias' }}">{{ d.date.day if d.date else d.n - 1 }}</span>{% endfor %}</div>
         </div>
       </div>
       {% for week, rows in g_.rows.items() %}
@@ -38,7 +39,8 @@
               <small>{% if model %}{% if s.end_day != s.start_day %}+{{ s.start_day - 1 }} a {% endif %}+{{ s.end_day - 1 }} {{ 'dia' if s.end_day == 2 else 'dias' }}{% if s.owner_id %} · {{ people[s.owner_id].display_name if s.owner_id in people }}{% endif %}{% else %}{{ states[r.state] }} · {{ 'feita em ' ~ s.done_at.strftime('%d/%m') if s.done_at else 'até ' ~ r.end.strftime('%d/%m') }}{% endif %}{% if r.sub[1] %} · {{ r.sub[0] ~ '/' if not model }}{{ r.sub[1] }} subtarefas{% endif %}{% if r.notes %} · {{ r.notes }} {{ 'nota' if r.notes == 1 else 'notas' }}{% endif %}</small></a>
           </div>
           <div class="onb-track">
-            <a class="onb-pill" href="{{ url_for('v2.crm_onb_step', step_id=s.id) }}" data-modal tabindex="-1" aria-hidden="true" data-gantt-pill style="left: {{ r.left|round(3) }}%; width: {{ r.width|round(3) }}%" title="{{ s.title }} · {% if model %}+{{ s.start_day - 1 }} a +{{ s.end_day - 1 }} dias{% else %}{{ r.start.strftime('%d/%m') }} a {{ r.end.strftime('%d/%m') }} · {{ states[r.state] }}{% endif %}{% if r.waiting and not model and not s.done_at %} · espera: {{ r.waiting|join(', ') }}{% endif %}">{% if r.waiting and not model and not s.done_at %}{{ icon('lock', 11) }}{% elif s.done_at %}{{ icon('check', 11) }}{% endif %}</a>
+            {% if r.tail > 0 %}<span class="onb-tail" style="left: {{ (r.left + r.width)|round(3) }}%; width: {{ r.tail|round(3) }}%"></span>{% endif %}
+            <a class="onb-pill" href="{{ url_for('v2.crm_onb_step', step_id=s.id) }}" data-modal tabindex="-1" aria-hidden="true" data-gantt-pill style="left: {{ r.left|round(3) }}%; width: {{ r.width|round(3) }}%; --passou: {{ r.gone|round(1) }}%" title="{{ s.title }} · {% if model %}+{{ s.start_day - 1 }} a +{{ s.end_day - 1 }} dias{% else %}{{ r.start.strftime('%d/%m') }} a {{ r.end.strftime('%d/%m') }} · {{ states[r.state] }}{% endif %}{% if r.waiting and not model and not s.done_at %} · espera: {{ r.waiting|join(', ') }}{% endif %}">{% if r.waiting and not model and not s.done_at %}{{ icon('lock', 11) }}{% elif s.done_at %}{{ icon('check', 11) }}{% endif %}</a>
           </div>
         </div>
         {% else %}<div class="onb-row onb-none"><div class="onb-name muted small">Nenhuma etapa</div><div class="onb-track"></div></div>
@@ -49,5 +51,6 @@
       <svg class="onb-lines" data-gantt-lines aria-hidden="true"></svg>
     </div>
   </div>
+  {% if g_.holidays %}<p class="muted small">Sem expediente no período: {% for d in g_.holidays %}{{ d.date.strftime('%d/%m') }} ({{ d.name }}){{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
 </section>
 {%- endmacro %}

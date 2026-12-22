@@ -74,7 +74,9 @@ def test_step_done_late_and_notes_reach_the_closer(app, cena):
         V2OnbPlan.query.filter_by(lead_id=lead_id).one().starts_on = now_br().date() - timedelta(days=9)
         db.session.commit()
         step_id = _step(lead_id, "Enviar mensagem de boas vindas").id
-        late = sum(1 for s in onb.steps(V2OnbPlan.query.filter_by(lead_id=lead_id).one()) if s.end_day < 10)
+        plan = V2OnbPlan.query.filter_by(lead_id=lead_id).one()
+        number = onb.work_number(plan.starts_on, 10, onb.days_off())
+        late = sum(1 for s in onb.steps(plan) if s.end_day < 10)
         assert late > 2
     assert f"{late} etapas atrasadas" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
     cena["closer"].post(f"/v2/onboarding/etapas/{step_id}/concluir", data={"feita": "1"})
@@ -87,7 +89,7 @@ def test_step_done_late_and_notes_reach_the_closer(app, cena):
     profile = cena["closer"].get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     assert "Reunião feita por vídeo" in profile and "Etapa concluída: Enviar mensagem" in profile
     plan = cena["closer"].get(f"/v2/crm/leads/{lead_id}/cronograma").get_data(as_text=True)
-    assert "modo leitura" in plan and "Dia 10 de 30" in plan and "Nova etapa" not in plan
+    assert "modo leitura" in plan and f"Dia {number} de 30 úteis" in plan and "Nova etapa" not in plan
     window = cena["closer"].get(f"/v2/onboarding/etapas/{step_id}").get_data(as_text=True)
     assert "Reunião feita por vídeo" in window and "Salvar anotação" not in window
     assert cena["outra"].get(f"/v2/crm/leads/{lead_id}/cronograma").status_code == 404
@@ -204,10 +206,12 @@ def test_old_onboarding_leads_get_a_plan_and_finished_ones_leave(app, cena, clie
         now = now_br()
         db.session.add(V2Lead(name="Antigo Franqueado", phone="21911112222", category="inbound", sdr_stage="reuniao",
                               sdr_stage_at=now, sales_stage="ganho", sales_stage_at=now, onb_stage="implantacao",
-                              onb_stage_at=now - timedelta(days=40), created_at=now, updated_at=now))
+                              onb_stage_at=now - timedelta(days=70), created_at=now, updated_at=now))
         db.session.commit()
+        start = (now - timedelta(days=70)).date()
+        over = onb.work_number(start, 71, onb.days_off()) - 30
     page = client.get("/v2/onboarding/implantacao").get_data(as_text=True)
-    assert "Antigo Franqueado" in page and "11 dias de atraso" in page
+    assert over > 5 and "Antigo Franqueado" in page and f"{over} dias de atraso" in page
     client.get("/v2/onboarding/implantacao")
     with app.app_context():
         lead = V2Lead.query.filter_by(name="Antigo Franqueado").one()
@@ -257,18 +261,86 @@ def test_workdays_skip_weekends():
     assert all(onb.work_number(friday, onb.work_day(friday, n)) == n for n in range(1, 30))
 
 
+def test_holidays_do_not_count():
+    off = onb.DaysOff()
+    # 24/12 (quinta) → Natal e fim de semana → 28/12; 31/12 → 1º de janeiro → 04/01
+    assert [onb.work_day(date(2026, 12, 24), n, off) for n in (1, 2, 5, 6)] == [1, 5, 8, 12]
+    assert date(2027, 2, 9) in off and date(2027, 2, 9) not in onb.DaysOff("2027-04-21")  # Carnaval fora da lista
+    assert date(2027, 1, 20) in onb.DaysOff("2027-01-20") and date(2027, 4, 21) in onb.DaysOff("2027-01-20")
+    start = date(2026, 12, 14)
+    assert start + timedelta(days=onb.work_day(start, 30, off) - 1) == date(2027, 1, 26)  # Natal e Ano Novo no meio
+
+
+def test_plan_deadline_skips_holidays_and_follows_the_list(app, cena):
+    from app.models import AppSetting
+
+    url = f"/v2/crm/leads/{cena['lead']}/cronograma"
+    cena["impl"].post(url, data={"inicio": "2026-12-14", "dias": "30", "contagem": "uteis"})
+    title = "Criação e configuração do Instagram"  # +9 dias úteis
+    with app.app_context():
+        plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
+        assert plan.starts_on == date(2026, 12, 14)
+        assert onb.day_date(plan, onb.deadline(plan)) == date(2027, 1, 26)
+        assert onb.day_date(plan, _step(cena["lead"], title).end_day) == date(2026, 12, 28)
+        AppSetting.put("metas.feriados", "2026-12-24")  # emenda cadastrada em Metas
+        db.session.commit()
+    page = cena["impl"].get(url).get_data(as_text=True)
+    assert "24/12 (Sem expediente)" in page and "25/12 (Natal)" in page
+    cena["impl"].get("/v2/onboarding/implantacao")
+    for expected in (date(2026, 12, 29), date(2026, 12, 29)):  # recalcula uma vez só
+        with app.app_context():
+            plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
+            assert onb.day_date(plan, _step(cena["lead"], title).end_day) == expected
+        cena["impl"].get("/v2/onboarding/implantacao")
+
+
+def test_step_without_start_gets_one(app, cena):
+    with app.app_context():
+        plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
+        step = _step(cena["lead"], "Acesso ao Bittrix")
+        step_id, before, form = step.id, step.start_day, _form(plan, step, inicio="")
+        assert before < step.end_day
+    cena["impl"].post(f"/v2/onboarding/etapas/{step_id}", data=form)
+    with app.app_context():
+        assert db.session.get(V2OnbStep, step_id).start_day == before
+
+
+def test_migration_keeps_a_dp_step_somebody_changed(app, cena):
+    with app.app_context():
+        step = _step(cena["lead"], onb.DP_STEP)
+        plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
+        plan.starts_on = date(2026, 12, 14)
+        other = _step(cena["lead"], "Contratar escritório de contabilidade")
+        step.week, step.start_day, step.end_day = 2, 12, 12  # sexta 25/12, 10º dia útil sem feriados
+        other.start_day = other.end_day = 5
+        db.session.commit()
+        with db.engine.begin() as conn:
+            onb.stretch_company_model(conn, now_br())
+        db.session.expire_all()
+        step, other = _step(cena["lead"], onb.DP_STEP), _step(cena["lead"], "Contratar escritório de contabilidade")
+        assert (step.week, onb.day_date(plan, step.end_day)) == (2, date(2026, 12, 28))
+        assert other.start_day < other.end_day == 5
+
+
 def test_company_model_matches_pipedrive(app):
     with app.app_context():
         model = onb.default_model()
         items = {s.title: s for s in onb.steps(model)}
         assert (model.name, model.workdays, len(items)) == (onb_modelo.NAME, True, 29)
-        assert [sum(1 for s in items.values() if s.week == w) for w in onb.WEEKS] == [8, 8, 5, 8]
-        assert sum(len(s.dep_ids) for s in items.values()) == 28
+        assert [sum(1 for s in items.values() if s.week == w) for w in onb.WEEKS] == [9, 7, 5, 8]
+        assert sum(len(s.dep_ids) for s in items.values()) == 27  # 28 do Pipedrive menos DP → CNPJ
         titles = {s.id: t for t, s in items.items()}
         best = items["Enviar ao franqueado acesso ao Sistema Best"]
         assert best.end_day == 15 and {titles[d] for d in best.dep_ids} == {
             "Acesso ao Split C e Smart C", "Acesso ao Bittrix", "Acesso ao SmartAcademy", "Acesso ao HubSmart"}
         assert len(items["Planejamento e execução do evento inaugural"].subtasks) == 11
+        dp, form = items[onb.DP_STEP], items["Preenchimento do formulário inicial"]
+        assert (dp.week, dp.start_day, dp.end_day - form.end_day) == (1, form.end_day + 1, 3)  # até 3 dias úteis
+        assert form.id in dp.dep_ids and "Abertura de CNPJ / Acréscimo de CNAE" not in {titles[d] for d in dp.dep_ids}
+        for name in ("Acesso ao Bittrix", "Acesso ao HubSmart", "Acesso ao Split C e Smart C"):
+            assert items[name].start_day == dp.end_day + 1
+        cnpj = items["Abertura de CNPJ / Acréscimo de CNAE"]
+        assert cnpj.end_day - cnpj.start_day >= 5  # a etapa vira barra
 
 
 def test_subtasks_and_links(app, cena):

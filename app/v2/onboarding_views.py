@@ -128,10 +128,9 @@ def _step_page(plan: V2OnbPlan, step: V2OnbStep | None, week: int = 1):
     items = onb.steps(plan)
     lead = db.session.get(V2Lead, plan.lead_id) if plan.lead_id else None
     today = onb.date_day(plan, crm.now_br().date()) if plan.starts_on else None
-    first = (week - 1) * (5 if plan.workdays else 7) + 1
-    if plan.workdays and plan.starts_on:
-        first = onb.work_day(plan.starts_on, first)
-    start, end = (step.start_day, step.end_day) if step else (first, first)
+    per, place = 5 if plan.workdays else 7, onb.clock(plan)[1]
+    start, end = ((step.start_day, step.end_day) if step
+                  else (place((week - 1) * per + 1), place(week * per)))
     return render_template("v2/onb_etapa.html", plan=plan, step=step, lead=lead, week=step.week if step else week,
                            start=start, end=end, start_date=onb.day_date(plan, start),
                            end_date=onb.day_date(plan, end), others=[s for s in items if not step or s.id != step.id],
