@@ -42,8 +42,6 @@
     </div>
     {% endif %}
 
-    <label class="field">Observação<textarea name="obs" rows="2" maxlength="2000" placeholder="Opcional: o que foi conversado"></textarea></label>
-
     {% for r in results %}{% set s = suggestions[r.id] %}
     <div class="bp-next" data-next-for="{{ r.id }}" hidden>
       {% if s is none %}

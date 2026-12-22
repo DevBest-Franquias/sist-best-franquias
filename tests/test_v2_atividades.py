@@ -207,7 +207,7 @@ def test_lead_page_like_the_image(app, client):
     page = sdr.get(url).get_data(as_text=True)
     for text in ("Dados do potencial franqueado", "SDR responsável", "Canal de origem", "Qualificação SDR",
                  "Preencher qualificação", "Relatório automático da ligação", "Gravação da ligação",
-                 "Tempo total da ligação", "Agendamento de reunião", "Nenhuma reunião agendada ainda.",
+                 "Tempo total da ligação", "Agendamento de reunião",
                  "Anotação", "Anexar arquivo", "Salvar anotação", "Foco", "Iniciar contato", "Registros",
                  "Movimentações no card", 'class="bp-steps"', "Lead novo", "Tentativa de contato",
                  "Retorno de contato", "Reunião agendada", "Reagendar", "v2-journey-step is-prospeccao"):
@@ -476,3 +476,32 @@ def test_goals_mirror_gestao_a_vista(app, client):
     assert "Vendas da semana" in other and "Indicador sem medição no BestPipe" in other
     gestao = client.get(f"/v2/gestao/metas?ano={month.year}").get_data(as_text=True)
     assert "(sem medição no BestPipe)" in gestao and 'list="nomes-sdr"' in gestao and '<option value="Sdr2">' in gestao
+
+
+def test_ficha_do_lead_ajustes_do_sdr(app):
+    """2.0.0-alfa.64: a barra de etapas não mostra o tempo (ele segue registrado, em Tempo em cada etapa); sem o texto
+    da qualificação, sem "nenhuma reunião" e sem a COF no funil do SDR; Iniciar qualificação na atividade em foco,
+    com a foto do responsável; concluir sem observação e com "pediu para retornar contato"."""
+    add_user(app, "sdr", pd_role="sdr")
+    sdr = login(app, "sdr")
+    lead = _new_lead(app, sdr)
+    url = f"/v2/crm/leads/{lead.id}"
+    sdr.post(f"{url}/etapa", data={"etapa": "tentativa"})
+    page = sdr.get(url).get_data(as_text=True)
+    steps = page.split('class="bp-steps"')[1].split("</div>")[0]
+    assert "<small>" not in steps and "Tentativa de contato" in steps
+    assert "Registre aqui as respostas" not in page and "Nenhuma reunião agendada ainda" not in page
+    assert 'id="cof"' not in page and "pipeline do closer" not in page
+    focus = page.split("<h2>Foco</h2>")[1].split("Registros")[0]
+    assert "Iniciar qualificação" in focus and 'data-dialog-open="qualificacao"' in focus and "bp-fav" in focus
+    act = _open(app, lead.id)[0]
+    done = sdr.get(f"/v2/crm/atividades/{act.id}/concluir").get_data(as_text=True)
+    assert "pediu para retornar contato" in done and "pediu para ligar depois" not in done and 'name="obs"' not in done
+    edit = sdr.get(f"/v2/crm/atividades/{act.id}/editar").get_data(as_text=True)
+    assert "bp-form-foot" in edit and "Ligação + WhatsApp" in edit
+    # com a qualificação preenchida, o botão sai do foco
+    sdr.post(f"{url}/qualificacao", data={"q_vendas": "Sim"})
+    with app.app_context():
+        assert db.session.get(V2Lead, lead.id).fields().get("qual_at")
+    focus = sdr.get(url).get_data(as_text=True).split("<h2>Foco</h2>")[1].split("Registros")[0]
+    assert "Iniciar qualificação" not in focus

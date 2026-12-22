@@ -115,6 +115,7 @@
   document.addEventListener("toggle", function (e) {
     var d = e.target;
     if (!d || d.tagName !== "DETAILS" || !d.open || d.matches(POPUP)) return;
+    if (d.matches(".bp-dleft > details.bp-sec")) return; // ficha do lead (2.0.0-alfa.64): várias seções abertas juntas
     var side = d.matches(SIDE);
     if (side && root.dataset.side === "mini") return; // só ícones: os grupos ficam todos abertos
     var peers = side ? document.querySelectorAll(SIDE) : (d.parentElement ? d.parentElement.children : []);

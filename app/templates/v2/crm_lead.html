@@ -48,14 +48,14 @@
       <div class="bp-steps" role="group" aria-label="Etapas do {{ funnel_name[funnel] }}">
         {% for b in bar %}
           {% if b.can and b.key == 'reuniao' and sdr_ctx %}
-          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}" data-dialog-open="agendar" title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}">{{ b.label }}{% if b.time %}<small>{{ b.time }}</small>{% endif %}</button>
+          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}" data-dialog-open="agendar" title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}">{{ b.label }}</button>
           {% elif b.can %}
           <form method="post" action="{{ move_url }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="{{ b.key }}">
-            <button type="submit" class="{{ 'done' if b.done }}" title="Mover para {{ b.label }}{% if b.full %} · {{ b.full }} nesta etapa{% endif %}">{{ b.label }}{% if b.time %}<small>{{ b.time }}</small>{% endif %}</button>
+            <button type="submit" class="{{ 'done' if b.done }}" title="Mover para {{ b.label }}{% if b.full %} · {{ b.full }} nesta etapa{% endif %}">{{ b.label }}</button>
           </form>
           {% else %}
-          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}" disabled title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}" {{ 'aria-current=step' if b.current }}>{{ b.label }}{% if b.time %}<small>{{ b.time }}</small>{% endif %}</button>
+          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}" disabled title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}" {{ 'aria-current=step' if b.current }}>{{ b.label }}</button>
           {% endif %}
         {% endfor %}
       </div>
@@ -117,7 +117,7 @@
         <div class="bp-sb">
           <div class="bp-qbox">
             {% if not data.get('qual_at') %}
-            <p class="muted small">{% if show.sdr %}Registre aqui as respostas da conversa com o potencial franqueado. O closer vê tudo em forma de resumo.{% else %}O SDR ainda não preencheu a qualificação.{% endif %}</p>
+            {% if not show.sdr %}<p class="muted small">O SDR ainda não preencheu a qualificação.</p>{% endif %}
             {% if show.sdr %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="qualificacao">{{ icon('clipboard-check', 14) }}Preencher qualificação</button>{% endif %}
             {% else %}
             {% set qa = data.get('qual_at', '') %}
@@ -153,8 +153,6 @@
             {% elif m.status == 'agendada' and m.starts_at <= now %}<small class="muted">Só o closer da reunião registra se ela aconteceu.</small>
             {% elif m.status == 'agendada' %}<small class="muted">Até o horário, o SDR pode mandar para Reagendar ou Perdido (a reunião é cancelada). Depois, só o closer registra o que aconteceu.</small>{% endif %}
           </div>
-          {% else %}
-          <p class="muted small">Nenhuma reunião agendada ainda.</p>
           {% endfor %}
           {% if show.sdr and lead.sdr_stage in ('tentativa', 'retorno', 'reagendar') and not open_meeting %}
           <button type="button" class="btn btn-sm" data-dialog-open="agendar">{{ icon('calendar-plus', 14) }}{{ 'Reagendar reunião' if meetings else 'Agendar reunião' }}</button>
@@ -162,15 +160,15 @@
         </div>
       </details>
 
-      {% if cofs or cof_pode %}
+      {#- 2.0.0-alfa.64: a COF é do closer; no funil do SDR a seção não aparece (só se o lead já tem COF) -#}
+      {% if cofs or (cof_pode and cof_no_pipeline) %}
       <details class="bp-sec" {{ 'open' if cofs }} id="cof">
         <summary><span class="num">{{ icon('clipboard-check', 13) }}</span><span>COF</span>{% if cofs %}<span class="bp-bd {{ 'green' if cofs[0].confirmado_em }}">{{ 'Confirmada' if cofs[0].confirmado_em else 'Pendente' }}</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
         <div class="bp-sb v2-cof-lead">
           {% for c in cofs %}{% set libera = cof.liberado(c.confirmado_em) %}
           <a href="{{ url_for('v2.cof_envio', envio_id=c.id) }}"><b>{{ c.id_cof or 'COF' }}</b><small class="muted">enviada {{ cof.br(c.enviado_em, '%d/%m/%Y') }} · {% if c.confirmado_em %}confirmada {{ cof.br(c.confirmado_em, '%d/%m') }} · assina a partir de {{ cof.br(libera, '%d/%m') }}{% else %}recebimento pendente{% endif %}{% if c.qualificacao_preenchida_em %} · formulário preenchido{% endif %}</small></a>
           {% endfor %}
-          {% if cof_pode and cof_no_pipeline %}<p><a class="btn btn-sm" href="{{ url_for('v2.cof_nova', lead=lead.id) }}">{{ icon('plus', 14) }}{{ 'Nova COF' if cof_ligado else 'Prévia de COF' }}</a></p>
-          {% elif cof_pode %}<p class="muted small">A COF só é gerada quando o lead está no pipeline do closer.</p>{% endif %}
+          {% if cof_pode and cof_no_pipeline %}<p><a class="btn btn-sm" href="{{ url_for('v2.cof_nova', lead=lead.id) }}">{{ icon('plus', 14) }}{{ 'Nova COF' if cof_ligado else 'Prévia de COF' }}</a></p>{% endif %}
         </div>
       </details>
       {% endif %}
@@ -278,9 +276,9 @@
           <div class="bp-fx grow">
             <b>{{ a.title }}{% if loop.first %}<span class="bp-bd brand nxt">Próximo passo</span>{% endif %}</b>
             <span>{% if st == 'late' %}<em class="late">Atrasada</em> · {% endif %}{{ when_label(a.due_at, now) }}</span>
-            <span class="bp-fown">{{ icon('user', 12) }}{{ person(people, a.owner_id) }}{% if a.owner_id == current_user.id %} (você){% endif %}</span>
+            <span class="bp-fown">{{ avatar(people.get(a.owner_id), 'v2-avatar bp-fav') }}{{ person(people, a.owner_id) }}{% if a.owner_id == current_user.id %} (você){% endif %}</span>
           </div>
-          {% if mine %}<div class="bp-fa">{{ act_buttons(a, lead, back_url) }}{% if a.kind not in ('meeting', 'wa_wait') %}<a class="icon-btn" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
+          {% if mine %}<div class="bp-fa">{% if loop.first and show.sdr and sdr_ctx and not lead.sales_stage and a.kind != 'meeting' and not data.get('qual_at') %}<button type="button" class="btn btn-sm btn-primary" data-dialog-open="qualificacao">{{ icon('clipboard-check', 13) }}Iniciar qualificação</button>{% endif %}{{ act_buttons(a, lead, back_url) }}{% if a.kind not in ('meeting', 'wa_wait') %}<a class="icon-btn" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
         </div>
         {% else %}
           {% if lead.sdr_stage == 'novo' and not lead.sales_stage %}

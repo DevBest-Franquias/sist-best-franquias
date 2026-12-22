@@ -287,7 +287,7 @@ def test_cof_e_formulario_so_para_lead_no_pipeline(app, r2):
     assert "Preencha pelo link" not in unquote(page)  # o parágrafo do formulário sai da mensagem
     # e nem COF nova: a ficha não mostra o botão, e o endereço direto volta para a escolha do lead
     ficha = closer.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
-    assert f"/v2/cof/nova?lead={lead_id}" not in ficha and "quando o lead está no pipeline" in ficha
+    assert f"/v2/cof/nova?lead={lead_id}" not in ficha  # 2.0.0-alfa.63: sem o aviso, a seção mostra só a COF que já há
     fora = closer.get(f"/v2/cof/nova?lead={lead_id}").get_data(as_text=True)
     assert "não está no pipeline do closer" in fora and f'href="/v2/cof/nova?lead={lead_id}"' not in fora
     assert closer.post("/v2/cof/nova", data=dict(DADOS, lead=lead_id)).status_code == 400

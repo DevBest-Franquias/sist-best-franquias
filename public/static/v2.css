@@ -1736,3 +1736,13 @@ button.onb-chk:hover { border-color: var(--success); color: var(--success); }
   .onb-chart { min-width: 760px; }
   .onb-split { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Ficha do lead (2.0.0-alfa.64): foto do responsável na atividade, tipo de atividade sem quebrar linha e o rodapé
+   do editar atividade com respiro */
+.bp-fown .bp-fav { width: 18px; height: 18px; font-size: 10px; font-weight: 700; }
+.bp-type span { white-space: nowrap; }
+.bp-typegrid { grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); }
+.bp-fa { gap: 8px; }
+.bp-form-note { display: flex; align-items: flex-start; gap: 6px; margin: var(--space-3) 0 0; line-height: 1.45; }
+.bp-form-note svg { flex-shrink: 0; margin-top: 3px; }
+.bp-form-foot { margin-top: var(--space-5); gap: 10px; }

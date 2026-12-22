@@ -29,7 +29,7 @@ from .models import V2Activity, V2Cadence, V2Document, V2Lead, V2LeadEvent, V2Me
 
 TYPES = {"ligacao": "Ligação", "whatsapp": "WhatsApp", "ligacao_whatsapp": "Ligação + WhatsApp",
          "video": "Videoconferência"}
-TYPE_ICONS = {"ligacao": "phone", "whatsapp": "message-circle", "ligacao_whatsapp": "messages-square",
+TYPE_ICONS = {"ligacao": "phone", "whatsapp": "message-circle", "ligacao_whatsapp": "message-circle-phone",
               "video": "video"}
 HAS_CALL = {"ligacao", "ligacao_whatsapp"}
 HAS_WA = {"whatsapp", "ligacao_whatsapp"}
@@ -596,7 +596,7 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
     prefix = "Conectada · " if is_call else ""
     out.append(Result("agendou", f"{prefix}reunião agendada com o closer" if prefix else
                       "Reunião agendada com o closer", to="reuniao", meet=True, no_next=True))
-    out.append(Result("ligar_depois", f"{prefix}pediu para ligar depois" if prefix else "Pediu para falar depois",
+    out.append(Result("ligar_depois", f"{prefix}pediu para retornar contato" if prefix else "Pediu para falar depois",
                       to="retorno", ret=True))
     out.append(Result("sem_interesse", f"{prefix}sem interesse" if prefix else "Sem interesse", to="perdido",
                       loss="Sem interesse no momento"))

@@ -9,6 +9,22 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.64] — 22/12/2026 · Ficha do lead: ajustes do SDR
+
+- **Barra de etapas** sem o tempo em cada etapa. O tempo continua registrado e aparece em Tempo em cada etapa.
+- **Qualificação SDR** sem o texto de explicação; fica só o botão Preencher qualificação.
+- As **seções da esquerda** (Dados, Qualificação, Agendamento…) podem ficar abertas juntas: abrir uma não fecha as
+  outras.
+- **Agendamento de reunião** sem o texto "Nenhuma reunião agendada ainda".
+- **COF** não aparece no funil do SDR (é do closer); só aparece quando o lead já tem COF ou está no pipeline do
+  closer.
+- **Foco**: a atividade em destaque ganha o botão **Iniciar qualificação** enquanto a qualificação não foi
+  preenchida, e o responsável aparece com a foto redondinha no lugar do bonequinho.
+- **Tipo de atividade**: Ligação + WhatsApp não quebra mais a linha e ganhou um ícone próprio (balão de conversa
+  com o telefone dentro).
+- **Editar ou reagendar atividade**: o aviso de horário de operação e os botões ganharam espaço.
+- **Concluir atividade**: "pediu para ligar depois" virou "pediu para retornar contato" e o campo Observação saiu.
+
 ## [2.0.0-alfa.63] - 22/12/2026 · Onboarding: o modelo da Best Franquias, dias úteis e subtarefas
 
 - **Modelo de onboarding para franqueados**, copiado do Pipedrive: 29 etapas em 4 semanas, com prazos, dependências,
