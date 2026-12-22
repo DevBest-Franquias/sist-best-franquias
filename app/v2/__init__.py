@@ -34,7 +34,7 @@ BLOCKS = [
      "summary": "Prospecção ativa com as bases do sistema e a conferência com os dados do Pipedrive.",
      "tabs": [("painel", "Painel do mês"), ("bestpipe", "Quadro de negócios"), ("prospeccao", "Resumo do mês"),
               ("cof", "COF"), ("base", "Gestão de base"), ("comissoes", "Comissões")]},
-    {"key": "gestao", "label": "Gestão à Vista", "icon": "gauge",
+    {"key": "gestao", "label": "Liderança", "icon": "gauge",
      "summary": "Gestão de rendimento: simulador de produtividade, capacidade do time e metas.",
      "tabs": [("painel", "Painel"), ("simulador", "Simulador de produtividade"), ("metas", "Metas do time")]},
     {"key": "marketing", "label": "Marketing", "icon": "megaphone",
@@ -47,7 +47,7 @@ BLOCKS = [
      "summary": "Acompanhamento contínuo do franqueado pelo consultor estratégico.",
      "tabs": [("painel", "Painel")]},
 ]
-# Ordem do menu (reunião): Marketing, Comercial, Onboarding, Ongoing, Gestão à Vista
+# Ordem do menu (reunião): Marketing, Comercial, Onboarding, Ongoing, Liderança (antes Gestão à Vista, até a 2.0.0-alfa.72)
 MENU_ORDER = ["marketing", "comercial", "onboarding", "ongoing", "gestao"]
 BLOCK = {b["key"]: b for b in BLOCKS}
 

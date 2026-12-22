@@ -18,7 +18,7 @@
   <li class="{{ 'is-warn' if g.undirected }}"><b>{{ g.undirected|num }}</b>sem SDR</li>
   <li><b>{{ (g.stages.get('novo', 0) - g.undirected)|num }}</b>novos com SDR</li>
   <li><b>{{ g.in_progress|num }}</b>em contato</li>
-  <li class="is-win"><b>{{ g.stages.get('reuniao', 0)|num }}</b>reunião</li>
+  <li class="is-win"><b>{{ (g.stages.get('reuniao', 0) + g.stages.get('realizada', 0))|num }}</b>reunião</li>
   <li class="is-lost"><b>{{ g.stages.get('perdido', 0)|num }}</b>perdidos</li>
 </ul>
 {%- endmacro %}

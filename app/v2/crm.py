@@ -3,8 +3,9 @@
 
 Regras (desenho inicial, combinado em 18/12/2026; o funil ainda vai ser redesenhado):
 - todo lead começa em Lead novo; de lá só vai para Tentativa de contato, e nunca volta para Lead novo;
-- o ganho do SDR é a reunião agendada: agendar (data, hora, closer, tipo) leva o lead para Reunião agendada no funil
-  de prospecção e, ao mesmo tempo, para Reunião agendada no funil de vendas do closer;
+- agendar (data, hora, closer, tipo) leva o lead para Reunião agendada no funil de prospecção e, ao mesmo tempo, para
+  Reunião agendada no funil de vendas do closer. Desde a 2.0.0-alfa.73 o ganho do SDR é a reunião realizada: quando o
+  closer registra que o potencial franqueado compareceu, o lead vai para Reunião realizada no funil de prospecção;
 - cada agendamento é uma linha própria (v2_meeting); reagendar cria outra, nada é sobrescrito. É daí que saem
   agendadas, reagendadas, realizadas e no-show;
 - depois do horário da reunião, só o closer dela (ou líder/admin) registra o resultado: Compareceu (segue no funil de
@@ -30,9 +31,11 @@ from . import secoes
 from .models import V2Lead, V2LeadEvent, V2Meeting
 
 SDR_STAGES = [("novo", "Lead novo"), ("tentativa", "Tentativa de contato"), ("retorno", "Retorno de contato"),
-              ("reagendar", "Reagendar"), ("reuniao", "Reunião agendada"), ("perdido", "Perdido")]
+              ("reagendar", "Reagendar"), ("reuniao", "Reunião agendada"), ("realizada", "Reunião realizada"),
+              ("perdido", "Perdido")]
 SDR_LABEL = dict(SDR_STAGES)
-SDR_WIN = "reuniao"  # ganho do SDR
+# ganho do SDR (2.0.0-alfa.73): a reunião realizada, que só o closer registra (antes era a reunião agendada)
+SDR_WIN = "realizada"
 
 SALES_STAGES = [("reuniao", "Reunião agendada"), ("cof", "COF enviada"), ("apto_cfe", "Apto para CFE"),
                 ("alinhamentos", "Alinhamentos finais"), ("assinatura", "Assinatura"), ("ganho", "Ganho"),
@@ -646,12 +649,14 @@ def sdr_targets(lead: V2Lead) -> list[tuple[str, str]]:
     stage = lead.sdr_stage
     if stage == "novo":
         return [("tentativa", SDR_LABEL["tentativa"])]
+    if stage == SDR_WIN:
+        return []  # reunião realizada: ganho do SDR, o lead segue com o closer
     if stage == "reuniao":
         meeting = open_meeting(lead)
         if meeting is None or meeting.starts_at <= now_br():
             return []  # reunião já começou (só o closer registra) ou já teve resultado (ganho do SDR)
         return [("reagendar", SDR_LABEL["reagendar"]), ("perdido", SDR_LABEL["perdido"])]
-    return [(k, v) for k, v in SDR_STAGES if k not in ("novo", "reuniao", stage)]
+    return [(k, v) for k, v in SDR_STAGES if k not in ("novo", "reuniao", SDR_WIN, stage)]
 
 
 def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True,
@@ -660,6 +665,10 @@ def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = 
         raise Refused("Etapa desconhecida.")
     if to == "reuniao":
         raise Refused("Para ir para Reunião agendada, use Agendar reunião (data, hora e closer).")
+    if to == SDR_WIN:
+        raise Refused("Reunião realizada vem do closer: ele registra que a reunião aconteceu.")
+    if lead.sdr_stage == SDR_WIN:
+        raise Refused("A reunião já foi realizada: o lead segue com o closer.")
     if to not in dict(sdr_targets(lead)):
         if lead.sdr_stage == "novo":
             raise Refused("De Lead novo o lead só vai para Tentativa de contato.")
@@ -711,7 +720,7 @@ def meeting_place(form) -> str:
 
 def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None, commit: bool = True,
              activity=None) -> V2Meeting:
-    """Agenda a reunião: ganho do SDR. O lead vai para Reunião agendada nos dois funis. A qualificação do SDR
+    """Agenda a reunião. O lead vai para Reunião agendada nos dois funis. A qualificação do SDR
     precisa estar completa (regra do protótipo)."""
     from . import atividades
 
@@ -758,7 +767,7 @@ def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None,
     _log(lead, "reuniao", funnel="sdr", text=f"{what} para {when:%d/%m/%Y %H:%M} com {closer.display_name} "
                                             f"({MODES[mode].lower()}{' · ' + place if place else ''})",
          user_id=user_id, at=now, activity=activity)
-    _set_sdr(lead, "reuniao", user_id, "Ganho do SDR: reunião agendada", now)
+    _set_sdr(lead, "reuniao", user_id, "Reunião agendada", now)
     if lead.sales_stage != "reuniao":
         _set_sales(lead, "reuniao", user_id, f"Entrou no funil de vendas de {closer.display_name}", now)
     atividades.on_meeting(lead, meeting, user_id, keep=keep_activity)
@@ -799,6 +808,8 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int) -> N
     if meeting.note:
         text += f" · {meeting.note}"
     _log(lead, "resultado", funnel="vendas", text=text, user_id=user_id, at=now)
+    if status == "compareceu" and lead.sdr_stage == "reuniao":
+        _set_sdr(lead, SDR_WIN, user_id, "Ganho do SDR: reunião realizada", now)
     if status in NO_SHOW:
         _set_sdr(lead, "reagendar", user_id, MEETING_STATUS[status], now)
         _set_sales(lead, None, user_id, "Saiu do funil de vendas (no-show)", now)

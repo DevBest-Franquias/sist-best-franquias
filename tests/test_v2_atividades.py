@@ -283,7 +283,7 @@ def test_goals_and_data_pages(app, client):
     page = client.get("/v2/crm/metas").get_data(as_text=True)
     assert "Metas e KPI’s" in page and "Indicadores por dia" in page
     # 2.0.0-alfa.35: as metas vêm de Gestão à Vista; sem nada lá, nenhum cartão inventado, só o aviso
-    assert "Meta principal" not in page and "Nenhuma meta de" in page and "Gestão à Vista → Metas do time" in page
+    assert "Meta principal" not in page and "Nenhuma meta de" in page and "Liderança → Metas do time" in page
     # 2.0.0-alfa.35: nada se configura aqui; o que cada um vê fica em Gestão à Vista → Metas do time
     assert "O que cada um vê" not in page and "Configurar metas" not in page and "aba=configurar" not in page
     # 2.0.0-alfa.22: SDR e closer têm cada um a sua tela (grupos SDR e Closer do menu), sem a troca SDRs/Closers
@@ -427,7 +427,7 @@ def test_goals_of_the_whole_operation_with_productivity_simulator(app, client):
     add_user(app, "sdr", pd_role="sdr")
     add_user(app, "closer", pd_role="closer")
     page = client.get("/v2/crm/metas?funcao=operacao").get_data(as_text=True)
-    assert "<h1>Metas e KPI’s</h1>" in page and "Gestão à Vista · toda a operação" in page
+    assert "<h1>Metas e KPI’s</h1>" in page and "Liderança · toda a operação" in page
     assert 'id="sdr"' in page and 'id="closer"' in page and "detalhe por dia" in page
     assert ">Resultados<" in page and ">Simulador de produtividade<" in page and 'href="/v2/gestao/simulador"' in page
     nav = page.split('class="v2-nav"')[1].split("</nav>")[0]

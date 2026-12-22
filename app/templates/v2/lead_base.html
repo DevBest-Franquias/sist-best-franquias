@@ -24,7 +24,7 @@
   <div class="stat stat-brand"><span>{{ g.total|num }}</span>leads na base</div>
   <div class="stat"><span>{{ g.undirected|num }}</span>sem SDR</div>
   <div class="stat"><span>{{ g.in_progress|num }}</span>em contato</div>
-  <div class="stat"><span>{{ g.stages.get('reuniao', 0)|num }}</span>com reunião</div>
+  <div class="stat"><span>{{ (g.stages.get('reuniao', 0) + g.stages.get('realizada', 0))|num }}</span>com reunião</div>
   <div class="stat"><span>{{ g.stages.get('perdido', 0)|num }}</span>perdidos</div>
 </div>
 

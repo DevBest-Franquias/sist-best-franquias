@@ -181,7 +181,7 @@ def mirror_card(m: dict, goal_value, rows: dict, people: int, month: date, today
         return out
     return {"main": True, "label": m["indicator"] or "Meta", "per": "mes", "team": people > 1, "people": people,
             "unit": "", "big": "—", "of": str(_qty(goal_value)), "bar": 0, "st": "",
-            "sub": "Indicador sem medição no BestPipe: escolha um dos indicadores em Gestão à Vista → Metas do time"}
+            "sub": "Indicador sem medição no BestPipe: escolha um dos indicadores em Liderança → Metas do time"}
 
 
 # ------------------------------------------------------------------ cálculo

@@ -116,10 +116,11 @@ def test_crm_lead_through_both_funnels(app, client):
     _past(app, second_id)
     closer.post(f"/v2/crm/reunioes/{second_id}/resultado", data={"resultado": "compareceu"})
     lead = _lead(app, "Maria Silva")
-    assert lead.sdr_stage == "reuniao" and lead.sales_stage == "reuniao"  # ganho do SDR continua
+    # 2.0.0-alfa.73: o comparecimento é o ganho do SDR (Reunião realizada); no funil de vendas segue em Reunião agendada
+    assert lead.sdr_stage == "realizada" and lead.sales_stage == "reuniao"
     # SDR não mexe mais no card depois do resultado
     sdr.post(f"{url}/etapa", data={"etapa": "perdido", "motivo": crm.SDR_LOST[0]})
-    assert _lead(app, "Maria Silva").sdr_stage == "reuniao"
+    assert _lead(app, "Maria Silva").sdr_stage == "realizada"
     for stage in ("cof", "apto_cfe", "assinatura", "ganho"):
         closer.post(f"{url}/vendas", data={"etapa": stage})
     assert _lead(app, "Maria Silva").sales_stage == "assinatura"  # o ganho pede o implantador (2.0.0-alfa.22)
@@ -141,7 +142,7 @@ def test_crm_lead_through_both_funnels(app, client):
         events = V2LeadEvent.query.filter_by(lead_id=lead.id).order_by(V2LeadEvent.id).all()
         sdr_moves = [(e.from_stage, e.to_stage) for e in events if e.kind == "etapa" and e.funnel == "sdr"]
         assert sdr_moves == [("novo", "tentativa"), ("tentativa", "reuniao"), ("reuniao", "reagendar"),
-                             ("reagendar", "reuniao")]
+                             ("reagendar", "reuniao"), ("reuniao", "realizada")]
         sales_moves = [e.to_stage for e in events if e.kind == "etapa" and e.funnel == "vendas"]
         assert sales_moves == ["reuniao", None, "reuniao", "cof", "apto_cfe", "assinatura", "ganho"]
         assert any(e.kind == "resultado" and "Não entrou" in (e.text or "") for e in events)

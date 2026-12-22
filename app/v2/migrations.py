@@ -343,6 +343,13 @@ def _perfil_usuario(conn) -> None:
     """2.0.0-alfa.72: tabela v2_user_profile (telefone de cada pessoa), criada pelo create_all."""
 
 
+def _reuniao_realizada(conn) -> None:
+    """2.0.0-alfa.73: o ganho do SDR passa a ser a reunião realizada. Leads em Reunião agendada cuja reunião já teve
+    comparecimento vão para a nova etapa Reunião realizada do funil de prospecção."""
+    conn.execute(text("UPDATE v2_lead SET sdr_stage = 'realizada' WHERE sdr_stage = 'reuniao' AND EXISTS "
+                      "(SELECT 1 FROM v2_meeting m WHERE m.lead_id = v2_lead.id AND m.status = 'compareceu')"))
+
+
 def _onboarding_dias_uteis(conn) -> None:
     """2.0.0-alfa.66: prazos do onboarding pulam feriados, etapas ganham começo e o cadastro no DP vai para a semana 1."""
     from datetime import datetime
@@ -377,6 +384,7 @@ MIGRATIONS = [
      _onboarding_dias_uteis),
     (21, "2.0.0-alfa.71 · comissões: senha e sessão do franqueado", _comissoes_franqueado),
     (22, "2.0.0-alfa.72 · telefone de cada pessoa (Usuários)", _perfil_usuario),
+    (23, "2.0.0-alfa.73 · funil de prospecção: etapa Reunião realizada (ganho do SDR)", _reuniao_realizada),
 ]
 
 

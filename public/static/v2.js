@@ -433,8 +433,24 @@
         var from = inside && inside.querySelector("input[name=atividade]");
         slot.value = open.dataset.atividade || (from ? from.value : "");
       }
+      // qualificação (2.0.0-alfa.73): "ver" abre só a leitura; Editar mostra o formulário
+      var qualView = target && target.querySelector("[data-qual-view]");
+      if (qualView) {
+        var ver = open.dataset.qualMode === "ver";
+        qualView.hidden = !ver;
+        target.querySelector("[data-qual-form]").hidden = ver;
+      }
       if (inside && inside !== target) inside.close();
       if (target) { e.preventDefault(); openDialog(target); }
+      return;
+    }
+    var qualEdit = e.target.closest("[data-qual-edit]");
+    if (qualEdit) {
+      var qd = qualEdit.closest("dialog");
+      qd.querySelector("[data-qual-view]").hidden = true;
+      qd.querySelector("[data-qual-form]").hidden = false;
+      var first = qd.querySelector("[data-qual-form] input:not([type=hidden]), [data-qual-form] textarea");
+      if (first) first.focus();
       return;
     }
     var close = e.target.closest("[data-dialog-close]");

@@ -470,7 +470,7 @@ def on_stage(lead: V2Lead, funnel: str, from_stage: str | None, to_stage: str | 
             start_contact(lead, user_id)
         if from_stage == "tentativa" and to_stage != "tentativa":
             cancel_open(lead, "Encerrada: lead saiu de Tentativa de contato", kinds=T_KINDS)
-        if from_stage == "reuniao" and to_stage != "reuniao":
+        if from_stage == "reuniao" and to_stage not in ("reuniao", "realizada"):
             cancel_open(lead, "Encerrada: reunião desmarcada", kinds=("meeting", "confirm"))
         if to_stage == "perdido":
             cancel_open(lead, "Cancelada: lead perdido")
@@ -662,7 +662,7 @@ def funnel_of(activity: V2Activity, lead: V2Lead) -> str:
         return "onboarding"
     if lead.sales_stage and lead.sales_stage not in ("ganho", "perda") and activity.owner_id == lead.closer_id:
         return "vendas"
-    if lead.sales_stage and lead.sdr_stage == "reuniao" and activity.owner_id != lead.sdr_id:
+    if lead.sales_stage and lead.sdr_stage in ("reuniao", "realizada") and activity.owner_id != lead.sdr_id:
         return "vendas"
     return "sdr"
 

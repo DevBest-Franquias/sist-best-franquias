@@ -29,7 +29,7 @@
 
 <div class="v2-grid-2">
   {% for title, endpoint, counts, access in [('Pipeline SDR', 'v2.crm_sdr', sdr_counts, 'funil_sdr'), ('Pipeline Closer', 'v2.crm_vendas', sales_counts, 'funil_vendas')] %}
-  {% set top = counts|map(attribute=2)|max if counts else 0 %}
+  {% set top = counts|map(attribute=2)|max if counts else 0 %}{% set win = 'realizada' if loop.first else 'ganho' %}
   <section class="card">
     <div class="card-head">
       <h3>{{ icon('funnel' if loop.first else 'kanban', 18) }} {{ title }}</h3>
@@ -37,7 +37,7 @@
     </div>
     <ul class="v2-bars">
       {% for key, label, n in counts %}
-      <li class="{{ 'is-win' if key in ('reuniao' if loop.first else '', 'ganho') else ('is-lost' if key in ('perdido', 'perda') else '') }}">
+      <li class="{{ 'is-win' if key == win else ('is-lost' if key in ('perdido', 'perda') else '') }}">
         <span>{{ label }}</span>
         <span class="v2-bar"><span style="width: {{ (n / top * 100) if top else 0 }}%"></span></span>
         <b>{{ n|num }}</b>

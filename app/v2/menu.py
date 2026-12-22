@@ -147,7 +147,7 @@ MENU = [
      "pages": ["onboarding.implantacao", "onboarding.atividades", "onboarding.funil", "onboarding.modelos",
                "onboarding.painel"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
-    {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
+    {"id": "gestao", "label": "Liderança", "icon": "gauge", "status": "",
      "pages": ["gestao.painel", "gestao.metas", "crm.metas_operacao"]},
     {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "",
      "pages": ["painel", "bestpipe", "pipeline", "metas", "prospeccao", "fila", "ligacoes", "integracao"]},

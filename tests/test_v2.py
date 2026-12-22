@@ -365,7 +365,7 @@ def test_pages(app, client):
         assert master.get(path).status_code == 200, path
     assert master.get("/v2/comercial/cof").headers["Location"].endswith("/v2/cof/")  # telas próprias (alfa.24)
     home = master.get("/v2/andamento").get_data(as_text=True)
-    for block in ["Marketing", "Comercial", "Onboarding", "Ongoing", "Gestão à Vista"]:
+    for block in ["Marketing", "Comercial", "Onboarding", "Ongoing", "Liderança"]:
         assert block in home
     assert "Simulador de funil comercial" in home and "Gestão de comissões" in home  # log das versões antigas
     assert master.get("/v2/comercial/inexistente").status_code == 404
@@ -749,7 +749,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     pessoa continua vendo só as telas do perfil dela. Envios sai do menu (mora dentro de Bases) e o botão Subir atividade sai do topo."""
     page = client.get("/v2/crm/atividades").get_data(as_text=True)
     top, nav = _area_list(page)
-    names = [">Marketing<", ">Comercial<", ">Onboarding<", ">Ongoing<", ">Gestão à Vista<"]
+    names = [">Marketing<", ">Comercial<", ">Onboarding<", ">Ongoing<", ">Liderança<"]
     assert all(n in top for n in names) and [top.index(n) for n in names] == sorted(top.index(n) for n in names)
     assert "Dados do Pipedrive" not in top and top.count("aria-current=true") == 1
     assert 'is-current" href="/v2/crm/"' in top  # a área da tela aberta; cada opção abre a 1ª tela dela

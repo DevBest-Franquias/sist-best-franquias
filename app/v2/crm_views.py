@@ -201,7 +201,7 @@ class _Done:
     id: int = 0
 
 
-SDR_BAR = ["novo", "tentativa", "retorno", "reuniao", "reagendar"]
+SDR_BAR = ["novo", "tentativa", "retorno", "reagendar", "reuniao", "realizada"]  # realizada: 2.0.0-alfa.73
 SALES_BAR = ["reuniao", "cof", "apto_cfe", "alinhamentos", "assinatura"]
 ONB_BAR = ["inicio", "implantacao"]
 BARS = {"sdr": SDR_BAR, "vendas": SALES_BAR, "onboarding": ONB_BAR}
@@ -369,7 +369,7 @@ def crm_schedule(lead_id):
     except crm.Refused as refused:
         flash(str(refused), "error")
         return _back(lead, "#agendar")
-    flash(f"Reunião agendada para {meeting.starts_at:%d/%m/%Y %H:%M}: ganho do SDR.", "success")
+    flash(f"Reunião agendada para {meeting.starts_at:%d/%m/%Y %H:%M}.", "success")
     return _back(lead)
 
 

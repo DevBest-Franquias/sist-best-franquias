@@ -9,6 +9,26 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.73] — 22/12/2026 · Reunião realizada é o ganho do SDR, ficha do lead mais limpa e Liderança
+
+- **Pipeline SDR**: nova coluna **Reunião realizada**, entre Reunião agendada e Perdido. Ela é o ganho do SDR (antes o
+  ganho era a reunião agendada). O lead só vai para lá quando o closer registra que o potencial franqueado compareceu;
+  nem o SDR nem ninguém leva o card para lá à mão, e de lá ele não sai pelo funil de prospecção. A marca "Ganho do SDR"
+  no registro passa para esse momento. Os leads que já tinham reunião com comparecimento vão para a coluna nova
+  (migração 23). Na barra de etapas da ficha, a ordem segue a do quadro (Reagendar antes de Reunião agendada).
+- **Ficha do lead**:
+  - sem a troca de funil no topo (Prospecção · … / Vendas · …): o funil é o do menu lateral;
+  - sem a linha "Lead # · categoria · origem · desde" embaixo do nome; o # do lead fica no registro "Lead criado";
+  - na coluna da esquerda, o título de cada campo fica colado no próprio campo, com o espaço maior entre um campo e
+    outro;
+  - **Ver qualificação** abre as respostas só para leitura; o formulário aparece ao clicar em **Editar**. "Qualificação
+    feita", na atividade, abre do mesmo jeito; Iniciar e Continuar qualificação abrem direto o formulário;
+  - **Agendamento de reunião**: sem o texto sobre Reagendar/Perdido, com a foto e o nome do closer e o botão **Entrar
+    na sala** (ícone de câmera), que abre o link da reunião em outra aba;
+  - a seção **COF** não aparece no funil do SDR;
+  - o botão **WhatsApp** das atividades tem a borda no mesmo verde do texto.
+- **Gestão à Vista** passa a se chamar **Liderança** (área do menu, telas e avisos de metas).
+
 ## [2.0.0-alfa.72] — 22/12/2026 · Closer com foto, COF sem lead, dados da pessoa e sessões por área
 
 - **Pipeline SDR**: o card em Reunião agendada mostra a foto do closer ao lado do nome (também no funil de

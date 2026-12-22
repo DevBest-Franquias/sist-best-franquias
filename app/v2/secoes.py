@@ -55,7 +55,7 @@ CONFIG_ELSEWHERE = {"integracao"}
 WHOLE_BLOCKS = ["gestao", "marketing", "onboarding", "ongoing"]
 
 LABELS = {key: label for items in SECTIONS.values() for key, label, _e, _a in items}
-LABELS.update({"gestao": "Gestão à Vista", "marketing": "Marketing", "onboarding": "Onboarding",
+LABELS.update({"gestao": "Liderança", "marketing": "Marketing", "onboarding": "Onboarding",
                "ongoing": "Ongoing"})
 ALL = [key for items in SECTIONS.values() for key, *_ in items] + WHOLE_BLOCKS
 # Só administradores (alertas ficam liberados para os outros perfis: é onde o sino leva)

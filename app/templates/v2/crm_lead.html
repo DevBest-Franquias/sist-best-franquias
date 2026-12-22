@@ -31,16 +31,10 @@
     <div class="bp-dtop">
       <a class="icon-btn" href="{{ request.referrer if request.referrer and '/v2/crm/' in request.referrer and '/crm/leads/' ~ lead.id not in request.referrer else url_for('v2.crm_onb_board' if funnel == 'onboarding' and crm_can('onboarding') else ('v2.crm_vendas' if funnel == 'vendas' else 'v2.crm_sdr')) }}" aria-label="Fechar">{{ icon('x', 18) }}</a>
       <div class="grow">
+        {#- 2.0.0-alfa.73: sem a linha "Lead # · categoria · origem · desde" (o # está no registro "Lead criado") e sem a
+            troca de funil aqui: o funil é o do menu lateral -#}
         <h1>{{ lead.name }}</h1>
-        <p class="muted small">Lead #{{ lead.id }} · {{ categories[lead.category] }}{% if lead.origin %} · {{ lead.origin }}{% endif %} · desde {{ lead.created_at.strftime('%d/%m/%Y') }}</p>
       </div>
-      {% if team and lead.sales_stage %}
-      <div class="bp-seg" role="group" aria-label="Ver no funil">
-        {% for key, label, stage in [('sdr', 'Prospecção', sdr_label[lead.sdr_stage]), ('vendas', 'Vendas', sales_label[lead.sales_stage]), ('onboarding', 'Onboarding', onb_label.get(lead.onb_stage, ''))] if key != 'onboarding' or lead.onb_stage %}
-        <a class="{{ 'on' if funnel == key }}" href="{{ url_for('v2.crm_lead', lead_id=lead.id, funil=key) }}" aria-pressed="{{ 'true' if funnel == key else 'false' }}">{{ label }} · {{ stage }}</a>
-        {% endfor %}
-      </div>
-      {% endif %}
     </div>
     {% if has_plan %}{% set tab = 'perfil' %}{% include "v2/_onb_abas.html" %}{% endif %}
     {% if not closed %}
@@ -118,7 +112,7 @@
           {#- 2.0.0-alfa.65: preencher e editar ficam no card da atividade do SDR (métrica de em qual atividade acontece);
               aqui fica só o resumo, depois de preenchida -#}
           {% if data.get('qual_at') %}
-          <div><button type="button" class="btn btn-sm" data-dialog-open="qualificacao">{{ icon('list', 14) }}Ver qualificação</button></div>
+          <div><button type="button" class="btn btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('list', 14) }}Ver qualificação</button></div>
           {% elif not show.sdr %}<p class="muted small">O SDR ainda não preencheu a qualificação.</p>
           {% endif %}
           <label class="field">Relatório automático da ligação<textarea rows="3" disabled placeholder="Preenchido automaticamente após cada ligação pela API4COM (integração futura)"></textarea></label>
@@ -143,18 +137,18 @@
           <div class="bp-meet is-{{ m.status }}">
             <div class="bp-meet-head"><span>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</span>{{ meeting_badge(m) }}</div>
             <div class="bp-locked">{{ icon('calendar', 13) }}<b>{{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</b></div>
-            <small class="muted">Closer {{ person(people, m.closer_id) }} · {{ modes[m.mode] }}{% if m.place %} · {{ m.place }}{% endif %}{% if m.link %} · <a href="{{ m.link }}" target="_blank" rel="noopener">link da sala</a>{% endif %}</small>
+            <div class="bp-meet-info"><span class="bp-meet-closer">{{ avatar(people.get(m.closer_id), 'v2-avatar bp-meet-av') }}<span><small class="muted">Closer</small><b>{{ person(people, m.closer_id) }}</b></span></span><small class="muted">{{ modes[m.mode] }}{% if m.place %} · {{ m.place }}{% endif %}</small>
+            {% if m.link %}<a class="btn btn-sm bp-meet-room" href="{{ m.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Entrar na sala</a>{% endif %}</div>
             {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}
             {% if m.status == 'agendada' and m.starts_at <= now and can_record(m) %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Registrar o que aconteceu</button>
-            {% elif m.status == 'agendada' and m.starts_at <= now %}<small class="muted">Só o closer da reunião registra se ela aconteceu.</small>
-            {% elif m.status == 'agendada' %}<small class="muted">Até o horário, o SDR pode mandar para Reagendar ou Perdido (a reunião é cancelada). Depois, só o closer registra o que aconteceu.</small>{% endif %}
+            {% elif m.status == 'agendada' and m.starts_at <= now %}<small class="muted">Só o closer da reunião registra se ela aconteceu.</small>{% endif %}
           </div>
           {% endfor %}
         </div>
       </details>
 
-      {#- 2.0.0-alfa.64: a COF é do closer; no funil do SDR a seção não aparece (só se o lead já tem COF) -#}
-      {% if cofs or (cof_pode and cof_no_pipeline) %}
+      {#- a COF é do closer: no funil do SDR a seção não aparece (2.0.0-alfa.73, nem com COF já enviada) -#}
+      {%- if funnel != 'sdr' and (cofs or (cof_pode and cof_no_pipeline)) %}
       <details class="bp-sec" {{ 'open' if cofs }} id="cof">
         <summary><span class="num">{{ icon('clipboard-check', 13) }}</span><span>COF</span>{% if cofs %}<span class="bp-bd {{ 'green' if cofs[0].confirmado_em }}">{{ 'Confirmada' if cofs[0].confirmado_em else 'Pendente' }}</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
         <div class="bp-sb v2-cof-lead">
@@ -276,7 +270,7 @@
             {#- 2.0.0-alfa.65: as ações do SDR moram na atividade; o id dela vai junto e fica no registro -#}
             {#- 2.0.0-alfa.68: na atividade em que a qualificação foi feita, "Qualificação feita" (abre a qualificação) -#}
             {%- if a.id in qual_acts -%}
-            <button type="button" class="btn btn-sm bp-qdone{{ ' part' if qual_count < qual_total }}" data-dialog-open="qualificacao" data-atividade="{{ a.id }}">{{ icon('check' if qual_count == qual_total else 'clipboard-check', 13) }}{{ 'Qualificação feita' if qual_count == qual_total else 'Continuar qualificação' }}</button>
+            <button type="button" class="btn btn-sm bp-qdone{{ ' part' if qual_count < qual_total }}" data-dialog-open="qualificacao" data-atividade="{{ a.id }}"{% if qual_count == qual_total %} data-qual-mode="ver"{% endif %}>{{ icon('check' if qual_count == qual_total else 'clipboard-check', 13) }}{{ 'Qualificação feita' if qual_count == qual_total else 'Continuar qualificação' }}</button>
             {%- elif not data.get('qual_at') -%}
             <button type="button" class="btn btn-sm btn-primary" data-dialog-open="qualificacao" data-atividade="{{ a.id }}">{{ icon('clipboard-check', 13) }}Iniciar qualificação</button>
             {%- elif qual_count < qual_total -%}
@@ -343,13 +337,13 @@
                   {% if files.get(e.id) %}<div class="bp-files">{% for f in files[e.id] %}<a class="bp-file-chip" href="{{ url_for('v2.crm_lead_file', lead_id=lead.id, file_id=f.id) }}">{{ icon('paperclip', 12) }}{{ f.filename }} · {{ [1, (f.size / 1024)|round|int]|max }} KB</a>{% endfor %}</div>{% endif %}
                   {{ edit_date(e) }}</div></li>
               {% else %}
-                {% set won = e.kind == 'etapa' and ((e.funnel == 'sdr' and e.to_stage == 'reuniao') or (e.funnel in ('vendas', 'onboarding') and e.to_stage == 'ganho')) %}
+                {% set won = e.kind == 'etapa' and ((e.funnel == 'sdr' and e.to_stage == 'realizada') or (e.funnel in ('vendas', 'onboarding') and e.to_stage == 'ganho')) %}
                 {% set lost = e.kind == 'etapa' and e.to_stage in ('perdido', 'perda') %}
                 <li data-k="{{ 'act' if e.kind in ('agenda', 'whatsapp') else 'sys' }}"><span class="bp-tdot sm {{ 'ok' if won }} {{ 'bad' if lost }}">{{ icon({'agenda': 'calendar-plus', 'whatsapp': 'message-circle', 'etapa': 'arrow-right', 'criado': 'user-plus', 'responsavel': 'users', 'dados': 'pencil', 'reuniao': 'calendar', 'resultado': 'clipboard-check'}.get(e.kind, 'history'), 12) }}</span>
                   <div class="bp-tsys"><span>
                     {% if won %}<span class="v2-mark is-won">{{ icon('check', 12) }}{{ 'Ganho do SDR' if e.funnel == 'sdr' else ('Onboarding concluído' if e.funnel == 'onboarding' else 'Contrato ganho') }}</span>{% elif lost %}<span class="v2-mark is-lost">{{ icon('x', 12) }}{{ 'Perdido' if e.funnel == 'sdr' else 'Perda' }}</span>{% endif %}
                     {% if e.kind == 'etapa' %}{% set labels = sdr_label if e.funnel == 'sdr' else (onb_label if e.funnel == 'onboarding' else sales_label) %}Moveu para <b>{{ labels.get(e.to_stage, '') if e.to_stage else 'fora do funil' }}</b> ({{ funnel_name.get(e.funnel, 'funil de vendas') }}){% if e.text %} · {{ e.text }}{% endif %}
-                    {% elif e.kind == 'criado' %}Lead criado{% if e.text %} · {{ e.text|replace('Criado à mão · ', '') }}{% endif %}
+                    {% elif e.kind == 'criado' %}Lead criado · #{{ lead.id }}{% if e.text %} · {{ e.text|replace('Criado à mão · ', '') }}{% endif %}
                     {% elif e.kind == 'responsavel' %}Responsável · {{ e.text }}
                     {% else %}{{ e.text }}{% endif %}
                   </span><small>{{ person(people, e.user_id, 'BestPipe (automático)') }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }}</small>{{ edit_date(e) }}</div></li>
@@ -369,7 +363,13 @@
 {#- diálogos -#}
 <dialog class="dialog dialog-md" id="qualificacao" aria-labelledby="qual-titulo">
   {% if show.sdr %}
-  <form method="post" action="{{ url_for('v2.crm_qualificacao', lead_id=lead.id) }}">
+  {#- 2.0.0-alfa.73: "Ver qualificação" abre só a leitura; o formulário aparece ao clicar em Editar -#}
+  <div data-qual-view hidden>
+    <header class="dialog-head"><div><h2>Qualificação SDR</h2><p class="muted">{{ lead.name }} · {{ qual_count }} de {{ qual_total }} respostas</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <dl class="v2-dl">{% for key, label, kind in qual_fields %}<dt>{{ label }}</dt><dd>{{ data.get(key) or '—' }}</dd>{% endfor %}</dl>
+    <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Fechar</button><button type="button" class="btn btn-primary btn-sm" data-qual-edit>{{ icon('pencil', 14) }}Editar</button></div>
+  </div>
+  <form method="post" action="{{ url_for('v2.crm_qualificacao', lead_id=lead.id) }}" data-qual-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="atividade" value="">
     <header class="dialog-head"><div><h2 id="qual-titulo">Qualificação SDR</h2><p class="muted">{{ lead.name }} · {{ qual_count }} de {{ qual_total }} respostas. Para agendar a reunião, todas precisam estar preenchidas.</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <div class="bp-qform">

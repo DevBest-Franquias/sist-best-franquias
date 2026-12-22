@@ -21,8 +21,8 @@
 <div data-live-area>
 <div class="v2-board" role="list" aria-label="Etapas">
   {% for col in columns %}
-  <section id="etapa-{{ col.key }}" class="v2-col {{ 'is-win' if col.key in ('reuniao' if sdr else 'ganho',) }} {{ 'is-lost' if col.key in ('perdido', 'perda') }}" role="listitem" aria-label="{{ col.label }}: {{ col.count }} leads">
-    <header class="v2-col-head"><strong>{{ col.label }}{% if sdr and col.key == 'reuniao' %} <small>ganho</small>{% endif %}</strong><span class="v2-col-count">{{ col.count|num }}</span></header>
+  <section id="etapa-{{ col.key }}" class="v2-col {{ 'is-win' if col.key in ('realizada' if sdr else 'ganho',) }} {{ 'is-lost' if col.key in ('perdido', 'perda') }}" role="listitem" aria-label="{{ col.label }}: {{ col.count }} leads">
+    <header class="v2-col-head"><strong>{{ col.label }}{% if sdr and col.key == 'realizada' %} <small>ganho</small>{% endif %}</strong><span class="v2-col-count">{{ col.count|num }}</span></header>
     <div class="v2-col-body">
       {% for l in col.leads %}
       {% set m = open_meetings.get(l.id) %}
@@ -30,7 +30,7 @@
         <strong>{{ l.name }}</strong>
         <span class="v2-deal-meta">
           {% if sdr %}
-            {% if l.closer_id and col.key == 'reuniao' %}<span class="v2-deal-who">{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}Closer: {{ person(people, l.closer_id) }}</span>{% elif team %}<span>{{ icon('user', 12) }}{{ person(people, l.sdr_id, 'sem SDR') }}</span>{% endif %}
+            {% if l.closer_id and col.key in ('reuniao', 'realizada') %}<span class="v2-deal-who">{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}Closer: {{ person(people, l.closer_id) }}</span>{% elif team %}<span>{{ icon('user', 12) }}{{ person(people, l.sdr_id, 'sem SDR') }}</span>{% endif %}
           {% elif onb %}
             <span class="v2-deal-who">{% if l.closer_id %}{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}{% else %}{{ icon('briefcase', 12) }}{% endif %}Closer: {{ person(people, l.closer_id, '—') }}</span>
             {% if team %}<span>{{ icon('rocket', 12) }}{{ person(people, l.impl_id, 'sem implantador') }}</span>{% endif %}
@@ -45,7 +45,7 @@
           {% elif col.key in ('perdido', 'perda') %}<span>{{ icon('circle-x', 12) }}{{ (l.lost_reason if sdr else (l.onb_lost_reason if onb else l.sales_lost_reason)) or 'Perdido' }}</span>
           {% elif col.key == 'ganho' %}<span>{{ icon('trophy', 12) }}{{ 'Onboarding concluído' if onb else 'Ganho' }}</span>
           {% elif nexts.get(l.id) %}{% set a = nexts[l.id] %}{% set st = act_state(a, now) %}<span class="v2-next {{ 'is-late' if st == 'late' }}{{ ' is-today' if st == 'today' }}">{% if st == 'late' %}<span class="v2-next-dot" aria-hidden="true"></span>{% endif %}{{ icon(type_icons[a.type], 12) }}{{ act_line(a, now) }}</span>
-          {% elif not (sdr and col.key == 'reuniao') %}<span class="v2-next is-none">{{ icon('alert-triangle', 12) }}Sem próximo passo</span>
+          {% elif not (sdr and col.key in ('reuniao', 'realizada')) %}<span class="v2-next is-none">{{ icon('alert-triangle', 12) }}Sem próximo passo</span>
           {% endif %}
         </span>
       </a>
