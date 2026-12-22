@@ -380,7 +380,13 @@ def cof_nova():
         except cof_envio.ErroEnvio as exc:
             erros["geral"] = str(exc)
         else:
-            flash("COF gerada. Agora mande o link ao candidato pelo WhatsApp ou copie.", "success")
+            card = ""
+            if lead is None and sem_lead:
+                # 2.0.0-alfa.77: sem vincular a um lead, o candidato vira card direto em COF enviada
+                novo, criado = crm.create_from_cof(envio, current_user.id)
+                card = (" O card foi criado em COF enviada no Pipeline do Closer." if criado else
+                        f" Esse telefone já era do lead {novo.name} (#{novo.id}): a COF ficou vinculada a ele.")
+            flash("COF gerada. Agora mande o link ao candidato pelo WhatsApp ou copie." + card, "success")
             return redirect(url_for("v2.cof_envio", envio_id=envio.id, novo=1))
     shown = dict(dados, cpf=request.form.get("cpf", ""), telefone=request.form.get("telefone", ""))
     return render_template("v2/cof_nova.html", dados=shown, erros=erros, lead=lead, ligado=ligado,

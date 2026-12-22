@@ -296,6 +296,36 @@ def create(form, user_id: int) -> V2Lead:
     return lead
 
 
+def create_from_cof(envio, user_id: int) -> tuple[V2Lead, bool]:
+    """COF gerada sem vincular a um lead (2.0.0-alfa.77): o candidato vira card direto em COF enviada no Pipeline do
+    Closer, com quem gerou a COF como closer, sem SDR, em Inseridos individualmente no sistema (sem base). Se o
+    telefone já é de um lead, a COF fica vinculada a ele e nada mais muda. Devolve (lead, se foi criado agora)."""
+    from . import atividades
+
+    phone = clean_phone(envio.telefone)
+    same = V2Lead.query.filter_by(phone=phone).first() if phone else None
+    if same is not None:
+        envio.lead_id = same.id
+        db.session.commit()
+        return same, False
+    now = now_br()
+    lead = V2Lead(name=normalize_name(envio.nome_completo)[:255] or envio.nome_completo[:255], phone=phone,
+                  email=normalize_email(envio.email) if envio.email else None, category="outbound",
+                  origin=COF_ORIGIN, sdr_id=None, closer_id=user_id, sdr_stage=SDR_WIN, sdr_stage_at=now,
+                  entrada=ENTRY_COF, created_at=now, created_by=user_id, updated_at=now)
+    db.session.add(lead)
+    db.session.flush()
+    envio.lead_id = lead.id
+    _log(lead, "criado", funnel="vendas", text=f"origem {COF_ORIGIN} · card criado ao gerar a COF {envio.id_cof} "
+                                               "sem vincular a um lead", user_id=user_id, at=now)
+    _set_sales(lead, "cof", user_id, "Direto em COF enviada: qualificado e apresentado ao vivo, sem o fluxo do SDR",
+               now)
+    atividades.create(lead, "ligacao_whatsapp", "Prazo da COF: verificar liberação para CFE", now + timedelta(days=10),
+                      user_id, user_id, auto=True)
+    db.session.commit()
+    return lead, True
+
+
 def origin_bases():
     """Bases de leads (as do sistema atual, como na tela Bases de leads) para a Origem do Novo lead, em ordem alfabética."""
     from ..models import Base
@@ -819,11 +849,19 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int) -> N
 
 # ------------------------------------------------------------------ funil de vendas (closer)
 
+def held(lead: V2Lead) -> bool:
+    """O closer já pode trabalhar o lead no funil de vendas: o potencial franqueado compareceu à reunião ou o card
+    entrou direto em COF enviada (2.0.0-alfa.77: o time já apresentou o projeto ao vivo, sem reunião no sistema)."""
+    if lead.entrada == ENTRY_COF:
+        return True
+    meeting = last_meeting(lead)
+    return meeting is not None and meeting.status == "compareceu"
+
+
 def sales_targets(lead: V2Lead) -> list[tuple[str, str]]:
     if not lead.sales_stage or lead.onb_stage:
         return []  # depois do ganho com o implantador, o funil de vendas fica só para leitura
-    meeting = last_meeting(lead)
-    if meeting is None or meeting.status != "compareceu":
+    if not held(lead):
         return []  # primeiro o resultado da reunião
     return [(k, v) for k, v in SALES_STAGES if k != lead.sales_stage]
 
@@ -1010,6 +1048,8 @@ class Column:
 
 
 MAX_CARDS = 60
+ENTRY_COF = "cof"  # V2Lead.entrada: card criado direto em COF enviada (Gerar COF sem vincular a um lead)
+COF_ORIGIN = "Contato direto (COF)"
 NO_OWNER = -1  # filtro "Sem SDR" do Pipeline SDR (2.0.0-alfa.75)
 
 

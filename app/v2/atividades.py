@@ -613,8 +613,7 @@ def _sales_results(lead: V2Lead) -> list[Result]:
     from . import crm
 
     stage = lead.sales_stage
-    meeting = crm.last_meeting(lead)
-    held = meeting is not None and meeting.status == "compareceu"
+    held = crm.held(lead)  # compareceu à reunião ou entrou direto em COF enviada (2.0.0-alfa.77)
     items = []
     if held:
         items += [

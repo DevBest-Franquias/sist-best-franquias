@@ -133,6 +133,9 @@ class V2Lead(db.Model):
     onb_stage_at = db.Column(db.DateTime)
     onb_lost_reason = db.Column(db.String(80))
     consultor_id = db.Column(db.Integer, index=True)  # User.id do consultor estratégico
+    # Como o card entrou fora do fluxo do SDR (2.0.0-alfa.77): "cof" = criado direto em COF enviada, ao gerar uma COF
+    # sem vincular a um lead (o time já qualificou e apresentou o projeto ao vivo). Vazio = fluxo normal.
+    entrada = db.Column(db.String(20))
 
     def field(self, key: str, default=None):
         return self.fields().get(key, default)

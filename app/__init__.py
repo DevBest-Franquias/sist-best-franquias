@@ -380,6 +380,7 @@ NEW_COLUMNS = [
     ("v2_onb_step", "checklist", "TEXT"),
     ("v2_lead_event", "activity_id", "INTEGER"),  # atividade em que a qualificação ou o agendamento foi feito
     ("v2_meeting", "place", "VARCHAR(500)"),  # local da reunião presencial
+    ("v2_lead", "entrada", "VARCHAR(20)"),  # card criado direto em COF enviada (2.0.0-alfa.77)
 ]
 
 

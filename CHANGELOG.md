@@ -9,6 +9,21 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.77] — 22/12/2026 · COF sem lead vira card direto em COF enviada
+
+- **Gerar COF → Sem vincular a um lead** agora cria o card do candidato direto em **COF enviada** no Pipeline do
+  Closer, para quem o time já qualificou e apresentou o projeto ao vivo (sem SDR, qualificação nem agendamento). O
+  card nasce com o nome, telefone e e-mail da COF, quem gerou a COF como closer, sem SDR, origem "Contato direto
+  (COF)", na base **Inseridos individualmente no sistema**, com a COF vinculada e a atividade do closer "Prazo da COF:
+  verificar liberação para CFE" (10 dias, como depois de uma reunião realizada). A tela da COF avisa isso antes de
+  gerar, e a opção do menu diz "o card nasce direto em COF enviada".
+- O closer já move esse card no funil de vendas (Apto para CFE, Ganho, Perda…) sem registrar reunião: a coluna nova
+  `v2_lead.entrada` = "cof" marca o card que entrou assim. Ele não aparece no Pipeline SDR e não conta como ganho de
+  SDR.
+- Se o telefone já é de um lead, nenhum card novo é criado: a COF fica vinculada a esse lead e o aviso diz qual.
+- Só vale daqui para a frente (as COFs sem lead já geradas não mudam) e só para COF gerada de verdade: a prévia de
+  antes da virada não cria nada.
+
 ## [2.0.0-alfa.76] — 22/12/2026 · Comissões no visual do BestPipe e e-mail da COF copiado com o visual
 
 - **Comissões** (Ongoing → Comissões) redesenhada no visual do BestPipe. As regras, as contas e os dados não mudam:
