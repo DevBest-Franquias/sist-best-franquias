@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.41] — 22/12/2026 · Formulários alinhados e modelo da planilha de leads
+
+- **Campo obrigatório**: o asterisco volta para o lado do nome do campo, em todos os formulários da 2.0. Ele caía numa
+  linha própria e desalinhava os campos.
+- **Nova base de leads**: Origem e Planilha ocupam a linha inteira, para o nome do arquivo aparecer sem cortar.
+- **Modelo da planilha**: Nova base e Importar planilha mostram as colunas que o sistema lê, com exemplo e regras, e
+  têm o botão Baixar modelo (a primeira aba vem só com o cabeçalho; o exemplo fica na segunda, que não é importada).
+- **Botões dos formulários**: ganharam espaço dos campos (no Novo lead eles ficavam colados).
+
 ## [2.0.0-alfa.40] — 21/12/2026 · Quem do envio de COF ficou sem login no BestPipe
 
 - **No quadro da virada, depois de ligar**: a lista de quem do envio-cof ainda não tem login no BestPipe (ativo lá,

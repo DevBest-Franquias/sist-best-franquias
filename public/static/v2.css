@@ -614,6 +614,9 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-toolbar .actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .link-more { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-body-s); font-weight: 600; }
 .req { color: var(--danger); font-weight: 700; }
+/* O asterisco fica ao lado do nome do campo: com o label em coluna flex ele cairia numa linha própria. */
+label.field:has(> .req) { display: block; }
+label.field:has(> .req) > :is(input, select, textarea) { margin-top: var(--space-4); }
 .v2-alert { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 var(--space-5); padding: var(--space-3) var(--space-4); border-radius: 12px;
   background: var(--warning-soft); color: var(--warning-text); }
 .v2-alert .icon { flex-shrink: 0; margin-top: 2px; }
@@ -636,7 +639,7 @@ details.v2-sec[open] > summary .v2-sec-chevron { transform: rotate(90deg); }
 .v2-filters select { flex: 0 1 220px; min-width: 0; }
 .v2-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0 var(--space-4); align-items: end; }
 .v2-form-grid > .form-actions, .v2-form-grid > .hint, .v2-span-2 { grid-column: 1 / -1; }
-.v2-form-grid > .form-actions { margin-top: var(--space-4); }
+.v2-form-grid > .form-actions, .v2-form-grid + .form-actions { margin-top: var(--space-5); }
 .v2-form-grid label.field[hidden] { display: none; }
 .card-summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
 .card-summary::-webkit-details-marker { display: none; }
@@ -919,6 +922,12 @@ body *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .v2-base-admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--space-4); margin-top: var(--space-3); }
 .v2-inline-form { display: flex; align-items: flex-end; gap: var(--space-2); flex-wrap: wrap; }
 .v2-inline-form .field { flex: 1 1 160px; margin: 0; }
+.v2-sheet-model { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-m); background: var(--tint-1); font-size: var(--fs-caption); color: var(--text-body); }
+.v2-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; color: var(--text-strong); }
+.v2-sheet-scroll { overflow-x: auto; margin: var(--space-2) 0; }
+.v2-sheet-model table { width: 100%; border-collapse: collapse; background: var(--surface-card); }
+.v2-sheet-model :is(th, td) { padding: 6px 10px; border: 1px solid var(--border-subtle); text-align: left; white-space: nowrap; font-size: inherit; text-transform: none; letter-spacing: normal; }
+.v2-sheet-model ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; color: var(--text-muted); }
 .v2-channels { border: 0; padding: 0; margin: var(--space-3) 0 0; display: flex; gap: var(--space-4); flex-wrap: wrap; }
 .v2-channels legend { padding: 0; margin-bottom: var(--space-2); }
 .v2-channels .check { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }

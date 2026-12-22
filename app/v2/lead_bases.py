@@ -10,6 +10,8 @@ Dados do Pipedrive, como antes. Um telefone que já é de algum lead do CRM não
 import re
 from dataclasses import dataclass, field
 
+from openpyxl import Workbook
+from openpyxl.styles import Font
 from sqlalchemy import func
 
 from ..goals import now_br
@@ -96,6 +98,33 @@ def _apply_form(base: V2LeadBase, form) -> None:
 
 
 # ------------------------------------------------------------------ importar
+
+# O que aparece no formulário e na planilha modelo. Os nomes aceitos vêm de spreadsheet.py (*_ALIASES).
+SHEET_COLUMNS = (
+    {"title": "Nome completo", "required": True, "examples": ("Maria da Silva", "João Souza"),
+     "also": "Nome, Cliente, Contato ou Primeiro nome + Sobrenome"},
+    {"title": "Telefone", "required": True, "examples": ("(11) 98765-4321", "21987654321"),
+     "also": "Celular, WhatsApp ou Fone"},
+    {"title": "E-mail", "required": False, "examples": ("maria@exemplo.com", ""), "also": "Mail"},
+)
+
+
+def model_workbook() -> Workbook:
+    """Planilha modelo: a primeira aba só com o cabeçalho (é a única que a importação lê) e o exemplo na segunda,
+    para os nomes de exemplo não virarem leads."""
+    wb = Workbook()
+    fill_in, example = wb.active, wb.create_sheet("Exemplo")
+    fill_in.title = "Leads"
+    for ws in (fill_in, example):
+        ws.append([c["title"] for c in SHEET_COLUMNS])
+        for cell in ws[1]:
+            cell.font = Font(bold=True)
+            ws.column_dimensions[cell.column_letter].width = 28
+    fill_in.column_dimensions["B"].number_format = "@"  # telefone como texto: o Excel não corta zero nem vira notação científica
+    for i in range(2):
+        example.append([c["examples"][i] or None for c in SHEET_COLUMNS])
+    return wb
+
 
 def import_leads(base: V2LeadBase, sheet: Sheet, user_id: int | None) -> ImportReport:
     """Cada linha válida da planilha vira um lead da base, em Lead novo e sem SDR. Não faz commit."""

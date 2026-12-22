@@ -1,5 +1,5 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_crm.html" import person, leads_table, pager, dialog_script with context %}
+{% from "v2/_crm.html" import person, leads_table, pager, dialog_script, sheet_model with context %}
 {% block title %}{{ base.name }}{% endblock %}
 {% block content %}
 <div class="v2-head">
@@ -92,6 +92,7 @@
     <header class="dialog-head"><div><h2 id="importar-titulo">Importar planilha</h2><p class="muted">{{ base.name }}: telefone que já é de um lead do CRM não entra de novo.</p></div>
       <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <label class="field">Planilha (.xlsx ou .csv) <span class="req">*</span><input type="file" name="file" accept=".xlsx,.csv" required></label>
+    {{ sheet_model(sheet_columns) }}
     <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('upload', 14) }}Importar</button></div>
   </form>
 </dialog>

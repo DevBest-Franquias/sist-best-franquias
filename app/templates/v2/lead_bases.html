@@ -1,5 +1,5 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_crm.html" import person, dialog_script with context %}
+{% from "v2/_crm.html" import person, dialog_script, sheet_model with context %}
 {% block title %}Bases de leads{% endblock %}
 {% macro base_bar(g) -%}
 <div class="progress-row is-total v2-base-bar">
@@ -100,9 +100,10 @@
       <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <div class="v2-form-grid">
       <label class="field">Nome da base <span class="req">*</span><input name="nome" required maxlength="200" autocomplete="off"></label>
-      <label class="field">Origem dos leads<input name="origem" maxlength="120" placeholder="Google Ads, Instagram, evento… (vazio = nome da base)"></label>
       <label class="field">Categoria <span class="req">*</span><select name="categoria" required>{% for k, v in categories.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
-      <label class="field">Planilha <span class="req">*</span><input type="file" name="file" accept=".xlsx,.csv" required></label>
+      <label class="field v2-span-2">Origem dos leads<input name="origem" maxlength="120" placeholder="Google Ads, Instagram, evento… (vazio = nome da base)"></label>
+      <label class="field v2-span-2">Planilha <span class="req">*</span><input type="file" name="file" accept=".xlsx,.csv" required></label>
+      <div class="v2-span-2">{{ sheet_model(sheet_columns) }}</div>
       <label class="field v2-span-2">Descrição<textarea name="descricao" rows="2" maxlength="2000" placeholder="De onde veio, o que combinar com o time…"></textarea></label>
       <fieldset class="field v2-span-2 v2-channels"><legend>Abordagens da base</legend>
         <input type="hidden" name="canais_enviados" value="1">
