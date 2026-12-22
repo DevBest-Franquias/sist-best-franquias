@@ -104,7 +104,8 @@ def test_crm_lead_through_both_funnels(app, client):
     assert "Maria Silva" not in closer.get("/v2/crm/funil-vendas").get_data(as_text=True).split('class="v2-board"')[1]
 
     # reagendamento: outra linha, marcada como reagendada; a anterior continua com o resultado
-    sdr.post(f"{url}/reuniao", data={"quando": _when(48), "closer": closer_id, "tipo": "presencial"})
+    sdr.post(f"{url}/reuniao", data={"quando": _when(48), "closer": closer_id, "tipo": "presencial", "local": "best",
+                                     "andar": "30", "sala": "4"})
     with app.app_context():
         meetings = V2Meeting.query.filter_by(lead_id=lead.id).order_by(V2Meeting.id).all()
         assert [m.status for m in meetings] == ["noshow_lead", "agendada"] and meetings[1].rescheduled

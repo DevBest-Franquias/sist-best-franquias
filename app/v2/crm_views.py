@@ -3,9 +3,10 @@ lead. As regras ficam em crm.py; o acesso às telas, no perfil de cada pessoa (s
 funil_vendas, reunioes). A ficha do lead e as ações abrem para quem tem alguma tela do CRM e vê aquele lead."""
 
 import io
+from urllib.parse import urlsplit
 from dataclasses import dataclass
 
-from flask import abort, flash, g, redirect, render_template, request, send_file, url_for
+from flask import abort, flash, g, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user
 
 from ..goals import today_br
@@ -207,6 +208,19 @@ BARS = {"sdr": SDR_BAR, "vendas": SALES_BAR, "onboarding": ONB_BAR}
 NEG_RESULTS = ("nao_con", "wa_nao", "meet_noshow_lead", "meet_noshow_closer")
 
 
+KEPT_FUNNEL = "v2_lead_funil"
+
+
+def _kept_funnel(lead: V2Lead) -> str | None:
+    """Pipeline em que a ficha estava, quando a pessoa volta para ela depois de uma ação feita nela (agendar,
+    concluir atividade, salvar dados…): a ação redireciona para a ficha sem o ?funil=."""
+    kept = session.get(KEPT_FUNNEL) or {}
+    came_from = urlsplit(request.referrer or "").path
+    if kept.get("id") == lead.id and came_from.rstrip("/").endswith(f"/crm/leads/{lead.id}"):
+        return kept.get("funil")
+    return None
+
+
 @bp.route("/crm/leads/<int:lead_id>")
 def crm_lead(lead_id):
     lead = _lead(lead_id)
@@ -219,9 +233,13 @@ def crm_lead(lead_id):
         funnel = "onboarding"
     # líder e admin trocam entre os funis por onde o lead passou; o closer vê o lead (leitura) no Ganho
     wanted = request.args.get("funil")
+    if wanted is None:
+        wanted = _kept_funnel(lead)  # depois de uma ação na ficha, continua no pipeline em que estava (2.0.0-alfa.68)
     passed = {"sdr": True, "vendas": bool(lead.sales_stage), "onboarding": bool(lead.onb_stage)}
-    if wanted in passed and passed[wanted] and (team or (wanted == "vendas" and show["sales"])):
+    who = {"sdr": "sdr", "vendas": "sales", "onboarding": "onb"}
+    if wanted in passed and passed[wanted] and (team or show[who[wanted]]):
         funnel = wanted
+    session[KEPT_FUNNEL] = {"id": lead.id, "funil": funnel}
     events = crm.events(lead)
     done = atividades.closed_of(lead)
     items = sorted(events + [_Done(a, a.done_at or a.due_at) for a in done], key=lambda e: e.at, reverse=True)
@@ -270,8 +288,8 @@ def crm_lead(lead_id):
     from . import onboarding
     from .cof_envio import no_pipeline
 
-    if lead.onb_stage:
-        g.v2_menu_key = "onboarding.implantacao"  # o menu fica no Onboarding ao abrir o perfil pelo painel
+    # o menu fica no pipeline mostrado (2.0.0-alfa.68); no Onboarding, também ao abrir o perfil pelo painel
+    g.v2_menu_key = {"sdr": "crm.sdr", "vendas": "crm.vendas", "onboarding": "onboarding.implantacao"}[funnel]
 
     return render_template("v2/crm_lead.html", lead=lead, has_plan=onboarding.has_plan(lead),
                            unit=onboarding.unit_rows(lead), step_titles=onboarding.step_titles(lead), cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
@@ -286,7 +304,7 @@ def crm_lead(lead_id):
                            sdrs=crm.sdr_choices(), show=show, times=times, can_record=crm.can_record,
                            results=crm.RESULTS, pending=pending, files=files, counts=counts, data=data,
                            qual_fields=crm.QUAL_FIELDS, qual_count=crm.qual_count(lead),
-                           qual_total=len(crm.QUAL_REQUIRED), cliente_count=sum(1 for v in cliente_req if v),
+                           qual_total=len(crm.QUAL_REQUIRED), qual_acts=crm.qual_activities(lead), cliente_count=sum(1 for v in cliente_req if v),
                            origins=origins, open_lead=open_lead, phase=phase, cadence=cadence,
                            cadences=atividades.cadences(), templates=atividades.templates(),
                            can_act=(show["sdr"] or show["sales"] or show["onb"]) and (team or show["onb"]

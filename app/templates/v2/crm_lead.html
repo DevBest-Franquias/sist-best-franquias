@@ -29,7 +29,7 @@
 <div class="bp-lead">
   <header class="bp-dh">
     <div class="bp-dtop">
-      <a class="icon-btn" href="{{ request.referrer if request.referrer and '/v2/crm/' in request.referrer and '/crm/leads/' ~ lead.id not in request.referrer else url_for('v2.crm_onb_board' if lead.onb_stage and crm_can('onboarding') else ('v2.crm_vendas' if lead.sales_stage else 'v2.crm_sdr')) }}" aria-label="Fechar">{{ icon('x', 18) }}</a>
+      <a class="icon-btn" href="{{ request.referrer if request.referrer and '/v2/crm/' in request.referrer and '/crm/leads/' ~ lead.id not in request.referrer else url_for('v2.crm_onb_board' if funnel == 'onboarding' and crm_can('onboarding') else ('v2.crm_vendas' if funnel == 'vendas' else 'v2.crm_sdr')) }}" aria-label="Fechar">{{ icon('x', 18) }}</a>
       <div class="grow">
         <h1>{{ lead.name }}</h1>
         <p class="muted small">Lead #{{ lead.id }} · {{ categories[lead.category] }}{% if lead.origin %} · {{ lead.origin }}{% endif %} · desde {{ lead.created_at.strftime('%d/%m/%Y') }}</p>
@@ -88,7 +88,7 @@
           <label class="field">E-mail<input name="email" type="email" value="{{ lead.email or '' }}" maxlength="255"></label>
           <label class="field">Categoria do lead<select name="categoria">{% for k, v in categories.items() %}<option value="{{ k }}" {{ 'selected' if lead.category == k }}>{{ v }}</option>{% endfor %}</select></label>
           <label class="field">Canal de origem<select name="origem"><option value="">Selecione…</option>{% for o in origins %}<option {{ 'selected' if lead.origin == o }}>{{ o }}</option>{% endfor %}</select></label>
-          <div class="form-actions"><button class="btn btn-sm" type="submit">Salvar dados</button></div>
+          <div class="form-actions bp-form-foot"><button class="btn btn-sm" type="submit">Salvar dados</button></div>
         </form>
         {% else %}
         <dl class="bp-sb v2-dl"><dt>SDR</dt><dd>{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% if lead.closer_id %}<dt>Closer</dt><dd>{{ person(people, lead.closer_id) }}</dd>{% endif %}{% if lead.impl_id %}<dt>Implantador</dt><dd>{{ person(people, lead.impl_id) }}</dd>{% endif %}{% if lead.consultor_id %}<dt>Consultor estratégico</dt><dd>{{ person(people, lead.consultor_id) }}</dd>{% endif %}<dt>Telefone</dt><dd>{{ lead.phone|phone }}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd><dt>Categoria</dt><dd>{{ categories[lead.category] }}</dd><dt>Canal de origem</dt><dd>{{ lead.origin or '—' }}</dd></dl>
@@ -103,7 +103,7 @@
         <form class="bp-sb" method="post" action="{{ url_for('v2.crm_onb_unit', lead_id=lead.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           {% for u in unit %}<label class="field">{{ u.label }}<input name="{{ u.key }}" value="{{ u.text }}" maxlength="200" {% if u.kind == 'money' %}inputmode="decimal" placeholder="R$ 0,00"{% elif u.kind == 'phone' %}inputmode="numeric" data-fone{% elif u.kind == 'cnpj' %}placeholder="00.000.000/0000-00"{% elif u.key == 'onb_unidade' %}placeholder="Ex.: 0002"{% endif %}></label>{% endfor %}
-          <div class="form-actions"><button class="btn btn-sm" type="submit">Salvar unidade</button></div>
+          <div class="form-actions bp-form-foot"><button class="btn btn-sm" type="submit">Salvar unidade</button></div>
         </form>
         {% else %}
         <dl class="bp-sb v2-dl">{% for u in unit %}<dt>{{ u.label }}</dt><dd>{{ u.text or '—' }}</dd>{% endfor %}</dl>
@@ -118,11 +118,7 @@
           {#- 2.0.0-alfa.65: preencher e editar ficam no card da atividade do SDR (métrica de em qual atividade acontece);
               aqui fica só o resumo, depois de preenchida -#}
           {% if data.get('qual_at') %}
-          <div class="bp-qbox">
-            {% set qa = data.get('qual_at', '') %}
-            <p class="small muted">{{ icon('clipboard-check', 14) }} {{ qual_count }} de {{ qual_total }} respostas{% if data.get('qual_by') %} · {{ person(people, data.get('qual_by')) }}, {{ qa[8:10] }}/{{ qa[5:7] }} {{ qa[11:16] }}{% endif %}</p>
-            <button type="button" class="btn btn-sm" data-dialog-open="qualificacao">{{ icon('list', 14) }}Ver qualificação</button>
-          </div>
+          <div><button type="button" class="btn btn-sm" data-dialog-open="qualificacao">{{ icon('list', 14) }}Ver qualificação</button></div>
           {% elif not show.sdr %}<p class="muted small">O SDR ainda não preencheu a qualificação.</p>
           {% endif %}
           <label class="field">Relatório automático da ligação<textarea rows="3" disabled placeholder="Preenchido automaticamente após cada ligação pela API4COM (integração futura)"></textarea></label>
@@ -147,7 +143,7 @@
           <div class="bp-meet is-{{ m.status }}">
             <div class="bp-meet-head"><span>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</span>{{ meeting_badge(m) }}</div>
             <div class="bp-locked">{{ icon('calendar', 13) }}<b>{{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</b></div>
-            <small class="muted">Closer {{ person(people, m.closer_id) }} · {{ modes[m.mode] }}{% if m.link %} · <a href="{{ m.link }}" target="_blank" rel="noopener">link da sala</a>{% endif %}</small>
+            <small class="muted">Closer {{ person(people, m.closer_id) }} · {{ modes[m.mode] }}{% if m.place %} · {{ m.place }}{% endif %}{% if m.link %} · <a href="{{ m.link }}" target="_blank" rel="noopener">link da sala</a>{% endif %}</small>
             {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}
             {% if m.status == 'agendada' and m.starts_at <= now and can_record(m) %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Registrar o que aconteceu</button>
             {% elif m.status == 'agendada' and m.starts_at <= now %}<small class="muted">Só o closer da reunião registra se ela aconteceu.</small>
@@ -278,9 +274,16 @@
           {% if mine %}<div class="bp-fa">
             {%- if show.sdr and sdr_ctx and not lead.sales_stage and a.kind != 'meeting' -%}
             {#- 2.0.0-alfa.65: as ações do SDR moram na atividade; o id dela vai junto e fica no registro -#}
-            <button type="button" class="btn btn-sm {{ 'btn-primary' if not data.get('qual_at') }}" data-dialog-open="qualificacao" data-atividade="{{ a.id }}">{{ icon('clipboard-check', 13) }}{{ 'Iniciar qualificação' if not data.get('qual_at') else 'Qualificação' }}</button>
+            {#- 2.0.0-alfa.68: na atividade em que a qualificação foi feita, "Qualificação feita" (abre a qualificação) -#}
+            {%- if a.id in qual_acts -%}
+            <button type="button" class="btn btn-sm bp-qdone{{ ' part' if qual_count < qual_total }}" data-dialog-open="qualificacao" data-atividade="{{ a.id }}">{{ icon('check' if qual_count == qual_total else 'clipboard-check', 13) }}{{ 'Qualificação feita' if qual_count == qual_total else 'Continuar qualificação' }}</button>
+            {%- elif not data.get('qual_at') -%}
+            <button type="button" class="btn btn-sm btn-primary" data-dialog-open="qualificacao" data-atividade="{{ a.id }}">{{ icon('clipboard-check', 13) }}Iniciar qualificação</button>
+            {%- elif qual_count < qual_total -%}
+            <button type="button" class="btn btn-sm" data-dialog-open="qualificacao" data-atividade="{{ a.id }}">{{ icon('clipboard-check', 13) }}Continuar qualificação</button>
+            {%- endif -%}
             {%- if lead.sdr_stage in ('tentativa', 'retorno', 'reagendar') and not open_meeting -%}
-            <button type="button" class="btn btn-sm {{ 'btn-primary' if data.get('qual_at') }}" data-dialog-open="agendar" data-atividade="{{ a.id }}">{{ icon('calendar-plus', 13) }}{{ 'Reagendar reunião' if meetings else 'Agendar reunião' }}</button>
+            <button type="button" class="btn btn-sm {{ 'btn-primary' if qual_count == qual_total }}" data-dialog-open="agendar" data-atividade="{{ a.id }}">{{ icon('calendar-plus', 13) }}{{ 'Reagendar reunião' if meetings else 'Agendar reunião' }}</button>
             {%- endif -%}
             {%- endif -%}
             {{ act_buttons(a, lead, back_url) }}{% if a.kind not in ('meeting', 'wa_wait') %}<a class="icon-btn" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
@@ -374,13 +377,13 @@
       {% if kind == 'yesno' %}
       <fieldset class="field"><legend>{{ label }} <span class="req">*</span></legend><div class="bp-yesno">{% for v in ('Sim', 'Não') %}<label><input type="radio" name="{{ key }}" value="{{ v }}" {{ 'checked' if data.get(key) == v }}><span>{{ v }}</span></label>{% endfor %}</div></fieldset>
       {% elif kind == 'textarea' %}
-      <label class="field">{{ label }}{% if key != 's2_info' %} <span class="req">*</span>{% else %} <small class="muted">(opcional)</small>{% endif %}<textarea name="{{ key }}" rows="3" maxlength="2000">{{ data.get(key, '') }}</textarea></label>
+      <label class="field"><span>{{ label }}{% if key != 's2_info' %} <span class="req">*</span>{% else %} <small class="muted">(opcional)</small>{% endif %}</span><textarea name="{{ key }}" rows="3" maxlength="2000">{{ data.get(key, '') }}</textarea></label>
       {% else %}
       <label class="field">{{ label }} <span class="req">*</span><input name="{{ key }}" value="{{ data.get(key, '') }}" maxlength="300"></label>
       {% endif %}
       {% endfor %}
     </div>
-    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar qualificação</button></div>
+    <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar qualificação</button></div>
   </form>
   {% else %}
   <header class="dialog-head"><div><h2 id="qual-titulo">Qualificação SDR</h2><p class="muted">{{ lead.name }} · resumo da conversa com o SDR</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
@@ -396,7 +399,7 @@
     {% if qual_count < qual_total %}<div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>Para agendar a reunião, a qualificação do SDR precisa estar completa. Faltam {{ qual_total - qual_count }} de {{ qual_total }} respostas. <button type="button" class="bp-lnk" data-dialog-open="qualificacao">Preencher agora</button></span></div>{% endif %}
     {{ schedule_fields(lead, closers, modes, now) }}
     <div class="bp-hint">{{ icon('repeat', 16) }}<span>O card aparece também em <b>Reunião agendada</b> no funil de vendas do closer escolhido, com a videoconferência na agenda dele e a confirmação de presença na sua.</span></div>
-    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar</button></div>
+    <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar</button></div>
   </form>
 </dialog>
 {% endif %}
@@ -409,7 +412,7 @@
     <label class="field">Motivo da perda <span class="req">*</span><select name="motivo" required><option value="">Escolha</option>{% for r in (sdr_lost if sdr_ctx else (onb_lost if onb_ctx else sales_lost)) %}<option>{{ r }}</option>{% endfor %}</select></label>
     <label class="field">Descrição da perda<textarea name="obs" rows="3" maxlength="2000" placeholder="Opcional"></textarea></label>
     <p class="muted small">As atividades em aberto deste lead são canceladas.</p>
-    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-danger btn-sm" type="submit">Marcar perda</button></div>
+    <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-danger btn-sm" type="submit">Marcar perda</button></div>
   </form>
 </dialog>
 {% endif %}
@@ -427,7 +430,7 @@
     <p class="muted small">O lead vai para Início do onboarding com todos os dados, anotações e registros, e o implantador recebe a atividade de boas-vindas. Você continua vendo o lead, só para leitura, na coluna Ganho.</p>
     {% endif %}
     <label class="field">Observação<textarea name="obs" rows="2" maxlength="2000" placeholder="Opcional"></textarea></label>
-    <div class="form-actions"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('trophy', 14) }}Marcar ganho</button></div>
+    <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('trophy', 14) }}Marcar ganho</button></div>
   </form>
 </dialog>
 {% endif %}

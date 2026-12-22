@@ -9,6 +9,22 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.68] — 22/12/2026 · Ficha do lead: qualificação feita, local da reunião e pipeline mantido
+
+- **Qualificação feita** na atividade em que a qualificação foi preenchida (com check; abre a qualificação). Em outra
+  atividade, Continuar qualificação enquanto faltar resposta. Na barra lateral, só o botão Ver qualificação (sem o
+  texto de quantas respostas, quem e quando).
+- **Janela da qualificação**: os botões ganharam espaço e o "(opcional)" fica ao lado do título do campo.
+- **Reunião presencial com o local** (coluna nova `v2_meeting.place`): Escritório Best (andar 29 ou 30 e o número da
+  sala) ou Outro (nome e endereço do local). Vale para Agendar reunião e para Concluir atividade → reunião agendada; o
+  local aparece na reunião da ficha, nas reuniões do dia em Atividades e no registro. Na ficha, o link da sala também
+  passou a sumir na reunião presencial.
+- **Concluir atividade**: sem a mensagem "A reunião cria a videoconferência…".
+- **Janela aberta**: a tela de trás não rola mais; a rolagem é sempre da janela, mesmo com o cursor fora dela.
+- **Pipeline mantido**: a ficha do lead fica no pipeline em que foi aberta. Ao agendar a reunião pelo Pipeline SDR,
+  continua no Pipeline SDR, com o lead em Reunião agendada (antes ia para o funil de vendas). O menu e o botão de
+  fechar seguem o pipeline mostrado; a ficha aberta pelas Atividades do SDR ou do Closer abre no pipeline dele.
+
 ## [2.0.0-alfa.67] — 22/12/2026 · Comissões, fase 3: gravação travada até a virada, e ícone novo da aba
 
 - **Comissões já sabe gravar**: vendas, parcelas, notas, SplitC, análises, unidades, fornecedores, acessos e
