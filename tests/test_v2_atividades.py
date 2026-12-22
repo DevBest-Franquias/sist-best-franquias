@@ -529,7 +529,7 @@ def test_acoes_do_sdr_na_atividade_e_retorno_numerado(app):
     assert page.count('<input type="hidden" name="atividade" value="">') == 2  # nas janelas de qualificação e agendar
 
     answers = {"q_vendas": "Sim", "q_atual": "Vendas", "q_fin": "Não", "q_empreender": "Sim", "q_desafio": "Renda",
-               "atividade": t1.id}
+               "s2_grav": "https://gravacao.example.com/1", "atividade": t1.id}
     sdr.post(f"{url}/qualificacao", data=answers)
     with app.app_context():
         ev = V2LeadEvent.query.filter_by(lead_id=lead.id, kind="dados").order_by(V2LeadEvent.id.desc()).first()
@@ -575,7 +575,7 @@ def test_ficha_qualificacao_feita_local_da_reuniao_e_pipeline(app):
     side = page.split('class="bp-dleft"')[1].split("</aside>")[0]
     assert "respostas ·" not in side
     answers = {"q_vendas": "Sim", "q_atual": "Vendas", "q_fin": "Não", "q_empreender": "Sim", "q_desafio": "Renda",
-               "atividade": t1.id}
+               "s2_grav": "https://gravacao.example.com/1", "atividade": t1.id}
     admin.post(f"{url}/qualificacao", data=answers)
     focus = admin.get(url).get_data(as_text=True).split("<h2>Foco</h2>")[1].split("Registros")[0]
     assert "Qualificação feita" in focus and 'class="btn btn-sm bp-qdone"' in focus

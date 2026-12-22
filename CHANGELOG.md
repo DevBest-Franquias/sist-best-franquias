@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.94] — 22/12/2026 · Gravação obrigatória, caixa da reunião e menu recolhido
+
+- Para agendar a reunião e levar o card para **Reunião agendada**, é preciso ter a qualificação completa **e a gravação da
+  ligação**. O campo também fica na janela da qualificação. Ligação feita pelo BestPipe com gravação já vale.
+- Agendamento de reunião, na ficha: data, closer e formato em linhas iguais e botões na mesma medida. "Registrar o que
+  aconteceu" virou **Status da reunião**, sem fundo; no lugar de "Entrar na sala", um ícone ao lado de Reunião online abre a
+  sala em nova aba.
+- Botão ao lado do logo para **recolher o menu**: ficam só os ícones, e o mesmo botão abre de novo.
+- O resumo da qualificação não mostra mais "5 de 5 respostas".
+
 ## [2.0.0-alfa.93] — 22/12/2026 · Confirmação da reunião por link
 
 - A mensagem da atividade **Confirmar presença na reunião** leva um link só daquela reunião: "Clique no link ao lado para

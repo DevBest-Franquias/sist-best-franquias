@@ -15,7 +15,7 @@ def _qualify(lead_id, user_id, **extra):
     lead = db.session.get(V2Lead, lead_id)
     data = lead.fields()
     data.update({"q_vendas": "Sim", "q_atual": "Corretor", "q_fin": "Não", "q_empreender": "Sim",
-                 "q_desafio": "Renda", "qual_at": now_br().strftime("%Y-%m-%dT%H:%M"), "qual_by": user_id, **extra})
+                 "q_desafio": "Renda", "qual_at": now_br().strftime("%Y-%m-%dT%H:%M"), "qual_by": user_id, "s2_grav": "", **extra})
     lead.set_fields(data)
     db.session.commit()
     return lead

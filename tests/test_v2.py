@@ -810,7 +810,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     # 2.0.0-alfa.43: as bases do sistema atual saem de Dados do Pipedrive; desde a alfa.45 são Bases de leads
     assert ">Bases<" not in pipedrive and 'href="/v2/comercial/bases/"' not in pipedrive
     assert "Subir atividade" not in page.split('class="v2-top"')[1].split("</header>")[0]
-    assert 'data-side-resize' in page and 'data-side-toggle' not in page and "v2-brand" in page
+    assert 'data-side-resize' in page and 'data-side-toggle' in page and "v2-brand" in page
     # as bases do sistema atual abrem a tela delas de novo (não levam mais para Leads); Envios fica em Bases
     # o usuário comum também abre Bases de leads (as bases do sistema atual), no menu do Comercial
     bases = user_client.get("/v2/comercial/bases/").get_data(as_text=True)

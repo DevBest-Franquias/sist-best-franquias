@@ -23,14 +23,21 @@
     if (save) { try { localStorage.setItem("v2-side-w", String(w)); } catch (e) {} }
     return w;
   };
+  var toggle = document.querySelector("[data-side-toggle]");
   var describe = function () {
-    if (!handle) return;
     var mini = root.dataset.side === "mini";
+    if (toggle) {
+      toggle.title = mini ? "Abrir o menu" : "Recolher o menu";
+      toggle.setAttribute("aria-label", toggle.title);
+      toggle.setAttribute("aria-expanded", mini ? "false" : "true");
+    }
+    if (!handle) return;
     handle.setAttribute("aria-valuemin", String(MINI_W));
     handle.setAttribute("aria-valuemax", String(maxW()));
     handle.setAttribute("aria-valuenow", String(mini ? MINI_W : currentW()));
     handle.setAttribute("aria-valuetext", mini ? "Só ícones" : currentW() + " pixels");
   };
+  if (toggle) toggle.addEventListener("click", function () { setMini(root.dataset.side !== "mini"); describe(); });
   if (handle) {
     var startX = 0, startW = 0, dragging = false;
     handle.addEventListener("pointerdown", function (e) {

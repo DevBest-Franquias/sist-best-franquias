@@ -1,5 +1,5 @@
 {#- Resumo da qualificação do SDR (2.0.0-alfa.90): quem fez a ligação, quanto durou, a gravação e as respostas -#}
-{% macro qual_summary(lead, data, fields, people, call, count, total) -%}
+{% macro qual_summary(lead, data, fields, people, call) -%}
 {%- set who = people.get(call.user_id) if call else none -%}
 {%- set who = who or people.get(data.get('qual_by')) or people.get(lead.sdr_id) -%}
 {%- set rec = data.get('s2_grav') or (url_for('v2.crm_ligar_gravacao', call_id=call.id) if call and call.record_url else '') -%}
@@ -30,6 +30,6 @@
 </div>
 {%- endmacro %}
 
-{% macro qual_head(lead, count, total, id='') -%}
-<header class="dialog-head"><div><h2 {% if id %}id="{{ id }}"{% endif %}>Qualificação SDR</h2><p class="muted">{{ lead.name }}</p></div><span class="v2-qual-close"><span class="bp-bd {{ 'green' if count == total }}">{{ count }} de {{ total }} respostas</span><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></span></header>
+{% macro qual_head(lead, id='') -%}
+<header class="dialog-head"><div><h2 {% if id %}id="{{ id }}"{% endif %}>Qualificação SDR</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
 {%- endmacro %}

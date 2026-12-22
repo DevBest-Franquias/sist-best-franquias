@@ -180,7 +180,7 @@ def crm_atividade_concluir(activity_id):
                            picks={"implantador": ("Implantador do onboarding", crm.implantador_choices()),
                                   "consultor": ("Consultor estratégico (Ongoing)", crm.consultor_choices())},
                            can_record=crm.can_record(meeting) if meeting else False,
-                           qual_missing=crm.qual_missing(lead), qual_total=len(crm.QUAL_REQUIRED),
+                           qual_missing=crm.schedule_missing(lead),
                            meeting_status=crm.MEETING_STATUS, **_common())
 
 

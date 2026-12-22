@@ -1172,9 +1172,6 @@ button.bp-bd { cursor: pointer; }
 .bp-dleft div.field { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
 .bp-inline-form { display: flex; align-items: flex-end; gap: 6px; margin: 0; }
 .bp-inline-form .field { flex: 1; }
-.bp-meet { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-2); }
-.bp-meet-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
-.bp-meet .btn { align-self: flex-start; }
 .bp-sb > .btn { align-self: flex-start; margin-top: var(--space-2); }
 .bp-comp { border: 1px solid var(--border-subtle); border-radius: 20px; background: var(--surface-card); box-shadow: 0 1px 2px rgba(78, 0, 142, .06), 0 8px 24px -14px rgba(78, 0, 142, .25); overflow: hidden; }
 .bp-ctabs { display: flex; gap: 4px; padding: 6px 12px 0; border-bottom: 1px solid var(--tint-1); }
@@ -1830,12 +1827,6 @@ dialog { overscroll-behavior: contain; }
 /* qualificação: leitura ou edição na mesma janela */
 #qualificacao [hidden] { display: none !important; }
 /* reunião: closer com foto e botão da sala */
-.bp-meet-info { display: flex; flex-direction: column; gap: 8px; }
-.bp-meet-closer { display: flex; align-items: center; gap: 8px; }
-.bp-meet-closer > span:not(.v2-avatar) { display: flex; flex-direction: column; line-height: 1.2; }
-.bp-meet-closer b { font-size: 13.5px; }
-.bp-meet-av { width: 32px; height: 32px; font-size: 13px; flex: none; }
-.bp-meet .bp-meet-room { align-self: stretch; justify-content: center; }
 /* WhatsApp: a borda na mesma cor verde do texto */
 .btn.bp-wa:not([disabled]) { border-color: var(--bp-wa); }
 
@@ -2028,7 +2019,6 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 /* 2.0.0-alfa.90: resumo da qualificação do SDR. A faixa segue a assinatura da marca: preto → roxo claro, foto e nome à
    esquerda e o vidro na ponta direita, longe do texto */
 #qualificacao:not(:has([data-qual-form]:not([hidden]))) { width: min(780px, 94vw); max-width: none; }
-.v2-qual-close { white-space: nowrap; display: flex; align-items: center; gap: 8px; }
 .v2-qual-hero { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); overflow: hidden; padding: 22px 24px;
   border-radius: 20px; background: linear-gradient(90deg, #000 0%, #9966FF 100%); color: #fff; isolation: isolate; }
 .v2-qual-glass { position: absolute; z-index: -1; right: -70px; bottom: -40px; width: 260px; opacity: .55; transform: rotate(-12deg); pointer-events: none; }
@@ -2061,23 +2051,40 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 }
 
 /* 2.0.0-alfa.90: tipo da reunião em destaque na ficha */
-.bp-meet-mode { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 12px; background: var(--tint-2); }
-.bp-meet-mode i { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--btn-primary-bg); color: #fff; }
-.bp-meet-mode b { display: block; color: var(--text-strong); font-size: 15px; line-height: 1.25; }
-.bp-meet-mode small { display: block; color: var(--text-body); font-size: 12.5px; }
 
 /* 2.0.0-alfa.91: reunião encerrada (remarcada, no-show…) fica mais discreta que a marcada */
-.bp-meet-head { flex-wrap: wrap; }
-.bp-meet-head > span { white-space: nowrap; }
-.bp-meet:not(.is-agendada) .bp-meet-mode { background: var(--tint-1); }
-.bp-meet:not(.is-agendada) .bp-meet-mode i { background: var(--tint-2); color: var(--text-brand); }
-
+.bp-meet:not(.is-agendada) .bp-meet:not(.is-agendada) 
 /* 2.0.0-alfa.92: Remarcar e Cancelar lado a lado na reunião */
-.bp-meet-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.bp-meet .bp-meet-acts .btn { align-self: stretch; justify-content: center; }
 .bp-meet-acts .bp-lose { border-color: var(--danger); }
 .bp-meet-acts .bp-lose:hover { background: var(--danger-soft); color: var(--danger); }
 
 /* 2.0.0-alfa.93: presença na reunião (Aguardando confirmação / Confirmada) */
 .bp-confirm { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 12px; border-radius: 999px; background: var(--warning-soft); color: var(--warning-text, var(--warning)); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .bp-confirm.is-confirmada { background: var(--success-soft); color: var(--success-text, var(--success)); }
+
+/* 2.0.0-alfa.94: caixa da reunião (linhas e botões na mesma medida) */
+.bp-meet { display: flex; flex-direction: column; gap: 12px; margin-top: var(--space-2); padding: 16px; border: 1px solid var(--border-subtle); border-radius: 16px; }
+.bp-mline { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.bp-mline > span:not(.v2-avatar) { flex: 1; min-width: 0; line-height: 1.3; }
+.bp-mline small { display: block; color: var(--text-muted); font-size: 12.5px; }
+.bp-mline b { display: block; color: var(--text-strong); font-size: 14.5px; overflow-wrap: anywhere; }
+.bp-mico, .bp-meet-av { display: grid; place-items: center; flex: none; width: 40px; height: 40px; }
+.bp-mico { border-radius: 12px; background: var(--tint-2); color: var(--text-brand); }
+.bp-meet-av { font-size: 14px; }
+.bp-meet-mode { position: relative; margin: 0 -8px; padding: 8px; border-radius: 14px; background: var(--tint-2); }
+.bp-meet-mode small { color: var(--text-body); }
+.bp-meet-mode .bp-mico { background: var(--btn-primary-bg); color: #fff; }
+.bp-meet:not(.is-agendada) .bp-meet-mode { background: var(--tint-1); }
+.bp-meet:not(.is-agendada) .bp-meet-mode .bp-mico { background: var(--tint-2); color: var(--text-brand); }
+.bp-meet a.bp-meet-room { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; color: var(--text-brand); transition: background .15s ease; }
+.bp-meet a.bp-meet-room::after { content: ""; position: absolute; inset: 0; border-radius: 14px; } /* a faixa toda abre a sala */
+.bp-meet-mode:hover a.bp-meet-room { background: var(--tint-2); }
+.bp-meet a.bp-meet-room:focus-visible { outline: none; }
+.bp-meet a.bp-meet-room:focus-visible::after { outline: 2px solid var(--focus-ring, var(--primary)); outline-offset: 2px; }
+.bp-meet-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.bp-meet-acts .btn { width: 100%; height: 40px; justify-content: center; }
+.bp-meet-acts .is-wide { grid-column: 1 / -1; }
+
+/* 2.0.0-alfa.94: botão que recolhe o menu */
+.v2-side-toggle { flex: none; width: 34px; height: 34px; background: transparent; color: var(--text-muted); }
+@media (max-width: 960px) { .v2-side-toggle { display: none; } }

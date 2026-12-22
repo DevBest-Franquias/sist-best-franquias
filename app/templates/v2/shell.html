@@ -52,6 +52,8 @@
         <img class="v2-brand-mini" src="{{ url_for('static', filename='brand/favicon.png') }}?v=2" alt="Best Franquias">
         <span class="v2-brand-name">BestPipe</span>
       </a>
+      {#- recolher o menu (2.0.0-alfa.94): ficam só os ícones; a escolha vale para as próximas telas -#}
+      <button type="button" class="icon-btn v2-side-toggle" data-side-toggle aria-controls="v2-menu" title="Recolher o menu" aria-label="Recolher o menu">{{ icon('panel-left', 18) }}</button>
       <button type="button" class="icon-btn v2-menu-close" data-menu-close aria-label="Fechar o menu">{{ icon('x', 16) }}</button>
     </div>
     {% if nav.area %}

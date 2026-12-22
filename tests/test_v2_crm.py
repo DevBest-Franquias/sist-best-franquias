@@ -34,7 +34,7 @@ def _past(app, meeting_id):
 
 
 QUAL = {"q_vendas": "Sim", "q_atual": "Corretor de imóveis", "q_fin": "Sim", "q_empreender": "Sim",
-        "q_desafio": "Captar clientes"}
+        "q_desafio": "Captar clientes", "s2_grav": "https://gravacao.example.com/1"}
 
 
 def _qualify(client, url):

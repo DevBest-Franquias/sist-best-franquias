@@ -25,7 +25,8 @@ def _scheduled(app, admin):
     url = f"/v2/crm/leads/{lead.id}"
     admin.post(f"{url}/etapa", data={"etapa": "tentativa"})
     admin.post(f"{url}/qualificacao", data={"q_vendas": "Sim", "q_atual": "Vendas", "q_fin": "Não",
-                                            "q_empreender": "Sim", "q_desafio": "Renda"})
+                                            "q_empreender": "Sim", "q_desafio": "Renda",
+                                            "s2_grav": "https://gravacao.example.com/1"})
     admin.post(f"{url}/reuniao", data={"quando": _fmt(_business(3)), "closer": closer_id, "tipo": "online",
                                        "link": "https://meet.example.com/x", "email": "x@x.com"})
     return lead, closer_id

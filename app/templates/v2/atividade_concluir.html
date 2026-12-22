@@ -36,7 +36,7 @@
     {% if results|selectattr('meet')|list %}
     <div class="bp-meetbox" data-meet-fields hidden>
       <p class="overline">Agendamento da reunião</p>
-      {% if qual_missing %}<div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>Para agendar a reunião, a qualificação do SDR precisa estar completa. Faltam {{ qual_missing }} de {{ qual_total }} respostas. <a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">Preencher na ficha do lead</a>.</span></div>{% endif %}
+      {% if qual_missing %}<div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>Para agendar a reunião, falta preencher <b>{{ qual_missing }}</b>. <a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">Preencher na ficha do lead</a>.</span></div>{% endif %}
       {{ schedule_fields(lead, closers, modes, now, required=False) }}
     </div>
     {% endif %}

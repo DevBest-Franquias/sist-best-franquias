@@ -573,6 +573,26 @@ def qual_missing(lead: V2Lead) -> int:
     return len(QUAL_REQUIRED) - qual_count(lead)
 
 
+def has_recording(lead: V2Lead) -> bool:
+    """Gravação da ligação de qualificação: o link colado na ficha ou a da ligação feita pelo BestPipe."""
+    from . import telefonia
+
+    if (lead.fields().get("s2_grav") or "").strip():
+        return True
+    call = telefonia.of_qualification(lead, qual_activities(lead))
+    return call is not None and bool(call.record_url)
+
+
+def schedule_missing(lead: V2Lead) -> str:
+    """O que falta preencher para agendar a reunião (vazio: nada). 2.0.0-alfa.94: a gravação também é obrigatória."""
+    missing, parts = qual_missing(lead), []
+    if missing:
+        parts.append(f"{missing} de {len(QUAL_REQUIRED)} respostas da qualificação")
+    if not has_recording(lead):
+        parts.append("o link da gravação da ligação")
+    return " e ".join(parts)
+
+
 def save_qualification(lead: V2Lead, form, user_id: int, activity=None) -> int:
     """Respostas da conversa com o potencial franqueado (o closer vê em forma de resumo)."""
     data = lead.fields()
@@ -809,10 +829,9 @@ def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None,
         raise Refused("Só dá para agendar a partir de Tentativa de contato, Retorno de contato ou Reagendar.")
     if lead.sales_stage and lead.sales_stage != "reuniao":
         raise Refused("O lead já está no funil de vendas.")
-    missing = qual_missing(lead)
-    if missing and replacing is None:
-        raise Refused(f"Para agendar a reunião, a qualificação do SDR precisa estar completa. Faltam {missing} de "
-                      f"{len(QUAL_REQUIRED)} respostas.")
+    missing = schedule_missing(lead) if replacing is None else ""
+    if missing:
+        raise Refused(f"Para agendar a reunião, falta preencher {missing}.")
     when = parse_when(form.get("quando"))
     if when is None:
         raise Refused("Informe a data e a hora da reunião.")

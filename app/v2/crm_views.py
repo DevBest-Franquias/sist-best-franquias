@@ -366,7 +366,7 @@ def crm_lead(lead_id):
                            sdrs=crm.sdr_choices(), show=show, times=times, can_record=crm.can_record,
                            can_change_meeting=_can_change_meeting, results=crm.RESULTS, pending=pending, files=files, counts=counts, data=data,
                            qual_fields=crm.QUAL_FIELDS, qual_count=crm.qual_count(lead),
-                           qual_total=len(crm.QUAL_REQUIRED), qual_acts=qual_acts, qual_call=telefonia.of_qualification(lead, qual_acts), cliente_count=sum(1 for v in cliente_req if v),
+                           qual_total=len(crm.QUAL_REQUIRED), qual_missing=crm.schedule_missing(lead), qual_acts=qual_acts, qual_call=telefonia.of_qualification(lead, qual_acts), cliente_count=sum(1 for v in cliente_req if v),
                            origins=origins, open_lead=open_lead, phase=phase, cadence=cadence,
                            cadences=atividades.cadences(), templates=atividades.templates(),
                            can_act=(show["sdr"] or show["sales"] or show["onb"]) and (team or show["onb"]
