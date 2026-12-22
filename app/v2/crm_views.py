@@ -73,7 +73,7 @@ def crm_painel():
 
 @bp.route("/crm/leads")
 def crm_leads():
-    """A tela Leads saiu na 2.0.0-alfa.56. O endereço antigo leva ao lugar certo: os inseridos individualmente para a
+    """A tela Leads saiu na 2.0.0-alfa.57. O endereço antigo leva ao lugar certo: os inseridos individualmente para a
     tela deles (em Bases de leads) e o resto para o pipeline do funil pedido, com a etapa aberta inteira."""
     search = request.args.get("busca", "")
     if request.args.get("base") == "avulsos":
@@ -88,7 +88,7 @@ def crm_leads():
 
 @bp.route("/crm/bases/inseridos")
 def crm_manual_leads():
-    """Inseridos individualmente no sistema (2.0.0-alfa.56): os leads do Novo lead que não estão em nenhuma base, com
+    """Inseridos individualmente no sistema (2.0.0-alfa.57): os leads do Novo lead que não estão em nenhuma base, com
     busca, etapa, responsável e próximo passo. Abre pelo quadro deles em Bases de leads."""
     page = max(request.args.get("pagina", type=int) or 1, 1)
     search = request.args.get("busca", "")

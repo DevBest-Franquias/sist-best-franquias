@@ -97,6 +97,43 @@
   {% endif %}
 </section>
 
+{% if com %}
+<section class="bp-panel" id="comissoes">
+  <div class="bp-ph"><h3>Comissões</h3><span class="muted small">Cópia do sistema de comissões, que continua valendo: nada muda lá. Só o admin master vê este quadro, e nenhum franqueado tem acesso por aqui</span></div>
+  <div class="bp-list">
+    <div class="bp-arow"><span class="bp-ai">{{ icon('database', 16) }}</span><span class="grow"><b>Banco de comissões</b><br><span class="muted small">Só leitura, pela API do Cloudflare. Token na variável <code>{{ com.env }}</code> da Vercel.</span></span>{% if com.d1 %}<span class="bp-bd green">Configurado</span>{% else %}<span class="bp-bd amber">Falta a variável</span>{% endif %}</div>
+    <div class="bp-arow"><span class="bp-ai">{{ icon('file-text', 16) }}</span><span class="grow"><b>Arquivos no R2</b><br><span class="muted small">Bucket <code>{{ com.bucket }}</code>. Usa as chaves da COF ou, se houver, as variáveis <code>COM_R2_</code>.</span></span>{% if com.r2 %}<span class="bp-bd green">Configurado</span>{% else %}<span class="bp-bd amber">Faltam as variáveis</span>{% endif %}</div>
+  </div>
+  <div class="bp-row">
+    <form method="post" action="{{ url_for('v2.data_com_copiar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary btn-sm" type="submit" {{ 'disabled' if not com.d1 }}>{{ icon('download', 14) }}{{ 'Trazer de novo' if com.report and com.report.tables else 'Trazer os dados' }}</button></form>
+    <form method="post" action="{{ url_for('v2.data_com_arquivos') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm" type="submit" {{ 'disabled' if not (com.r2 and com.report and com.report.tables) }}>{{ icon('check-circle', 14) }}Conferir arquivos no R2</button></form>
+    <span class="muted small">Pode rodar quantas vezes precisar: deixa a cópia daqui igual ao sistema de comissões, inclusive no que foi excluído lá.</span>
+  </div>
+  {% set c = com.report %}
+  {% if c and c.tables %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Dados</th><th class="num">No sistema de comissões</th><th class="num">Novos</th><th class="num">Atualizados</th><th class="num">Retirados</th></tr></thead>
+      <tbody>
+        {% for t in c.tables %}<tr><td>{{ t.label }}</td><td class="num">{{ t.source }}</td><td class="num">{{ t.added }}</td><td class="num">{{ t.updated }}</td><td class="num">{{ t.removed }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="small {{ 'muted' if c.ok }}">{% if c.ok %}{{ icon('check-circle', 12) }} Última cópia em {{ c.when_br }}: quantidades iguais, e vendas, parcelas e notas iguais ao centavo em cada unidade e mês.{% else %}<b>Última cópia em {{ c.when_br }}: a conferência achou {{ c.problems_count }} diferença(s).</b>{% endif %}</p>
+  {% if c.problems %}<ul class="small">{% for p in c.problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+  {% if c.warnings %}<p class="small"><span class="bp-bd amber">Mudou no sistema de comissões</span> {{ c.warnings|join('; ') }}.</p>{% endif %}
+  <p class="small muted">Parcelas que contam: {{ c.totals.n }}. Bruto: {{ com.reais(c.totals.bruto) }}. Líquido: {{ com.reais(c.totals.liquido) }}.</p>
+  {% set sem = c.people|rejectattr('user_id')|list %}
+  <p class="small muted">Administradores e operadores ativos: {{ c.people|length }}. {% if sem %}Sem login no BestPipe com o mesmo e-mail: {% for p in sem %}{{ p.nome }} ({{ p.email }}){{ ', ' if not loop.last }}{% endfor %}.{% elif c.people %}Todos têm login no BestPipe com o mesmo e-mail.{% endif %}</p>
+  {% endif %}
+  {% if c and c.files %}
+  <p class="small {{ 'muted' if not (c.files.missing_count or c.files.different_count) }}">Arquivos conferidos em {{ c.files.when_br }}: {{ c.files.total }}{% if c.files.missing_count %}, <b>faltam {{ c.files.missing_count }}</b>: {{ c.files.missing|join(', ') }}{% endif %}{% if c.files.different_count %}, <b>{{ c.files.different_count }} com outro tamanho</b>: {{ c.files.different|join(', ') }}{% endif %}.</p>
+  {% endif %}
+</section>
+{% endif %}
+
 <section class="bp-panel">
   <div class="bp-ph"><h3>Integrações</h3></div>
   <div class="bp-list">

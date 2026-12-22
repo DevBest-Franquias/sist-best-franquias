@@ -294,6 +294,11 @@ def _bases_trazidas(conn) -> None:
     criada por NEW_COLUMNS; nada a mudar nos dados. O botão de trazer saiu na alfa.45 (a coluna fica)."""
 
 
+def _comissoes(conn) -> None:
+    """2.0.0-alfa.56: tabelas do sistema de comissões (v2_com_*, pelo create_all, em com_tabelas.py). Os dados vêm pela
+    cópia (com_copia.py), que o admin master roda em Configurações → Dados e integrações."""
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -312,6 +317,7 @@ MIGRATIONS = [
      _areas_no_topo),
     (15, "2.0.0-alfa.28 · foto de perfil de cada pessoa", _fotos),
     (16, "2.0.0-alfa.44 · bases do sistema atual trazidas para as Bases de leads", _bases_trazidas),
+    (17, "2.0.0-alfa.56 · tabelas do sistema de comissões", _comissoes),
 ]
 
 

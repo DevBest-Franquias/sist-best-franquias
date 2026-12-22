@@ -151,7 +151,7 @@ def test_leads_table_like_the_mockup(app, client):
                                  status="agendada", created_at=now))
         db.session.commit()
 
-    # 2.0.0-alfa.56: a tela Leads saiu. Os inseridos individualmente têm tela própria (em Bases de leads), com a
+    # 2.0.0-alfa.57: a tela Leads saiu. Os inseridos individualmente têm tela própria (em Bases de leads), com a
     # mesma tabela; os leads das bases ficam nos pipelines.
     page = client.get("/v2/crm/bases/inseridos").get_data(as_text=True)
     for text_ in ("Buscar por nome ou telefone", "Novo lead", "<b>1</b> lead", "<th>Nome</th>",
@@ -171,7 +171,7 @@ def test_leads_table_like_the_mockup(app, client):
 
 
 def test_ver_todos_abre_a_etapa_inteira_no_pipeline(app, client, monkeypatch):
-    """2.0.0-alfa.56: "ver todos" de uma coluna cheia abre a etapa inteira no próprio pipeline (não mais em Leads)."""
+    """2.0.0-alfa.57: "ver todos" de uma coluna cheia abre a etapa inteira no próprio pipeline (não mais em Leads)."""
     from app.v2 import crm
 
     ana = add_user(app, "ana", pd_role="sdr")
@@ -318,7 +318,7 @@ def test_lead_bases_is_the_legacy_screen_with_manual_leads(app, client):
     assert "Manual Um" in leads and "Manual Dois" in leads and "Da Planilha" not in leads
     nav = leads.split('class="v2-nav"')[1].split("</nav>")[0]
     assert 'is-active" href="/v2/comercial/bases/"' in nav  # acende Bases de leads no menu
-    old = client.get("/v2/crm/leads?base=avulsos")  # endereço antigo (a tela Leads saiu na 2.0.0-alfa.56)
+    old = client.get("/v2/crm/leads?base=avulsos")  # endereço antigo (a tela Leads saiu na 2.0.0-alfa.57)
     assert old.status_code == 302 and old.headers["Location"].endswith("/v2/crm/bases/inseridos")
     # as bases do CRM continuam abrindo pelo endereço (Importar leads, ver todos do pipeline) e acendem Bases de leads
     crm_bases = client.get("/v2/crm/bases").get_data(as_text=True)

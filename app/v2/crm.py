@@ -904,7 +904,7 @@ FUNNEL_LABELS = {"sdr": SDR_LABEL, "vendas": SALES_LABEL, "onboarding": ONB_LABE
 
 def board(funnel: str, owner_id: int | None = None, search: str = "", full: str = "") -> list[Column]:
     """Colunas de um funil com os leads que a pessoa vê (filtro por responsável e busca por nome ou telefone).
-    full: etapa que mostra todos os leads ("ver todos", desde a 2.0.0-alfa.56); as outras param em MAX_CARDS."""
+    full: etapa que mostra todos os leads ("ver todos", desde a 2.0.0-alfa.57); as outras param em MAX_CARDS."""
     stages, attr_name, owner_name, since_name = BOARDS[funnel]
     attr, owner_col = getattr(V2Lead, attr_name), getattr(V2Lead, owner_name)
     query = visible().filter(attr.isnot(None))

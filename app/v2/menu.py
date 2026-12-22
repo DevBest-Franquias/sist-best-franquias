@@ -179,7 +179,7 @@ def current_key(fallback: bool = True) -> str | None:
             return "crm.mensagens"
         if name == "metas" or name.startswith("metas_"):
             return _metas_key()
-        if name == "manual_leads":  # Inseridos individualmente, dentro de Bases de leads (2.0.0-alfa.56)
+        if name == "manual_leads":  # Inseridos individualmente, dentro de Bases de leads (2.0.0-alfa.57)
             return "bases"
         # lista e ficha do lead (Leads está fora do menu desde a 2.0.0-alfa.35): o funil de onde a pessoa costuma vir
         if not fallback:

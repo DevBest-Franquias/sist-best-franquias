@@ -145,7 +145,7 @@ def test_onboarding_by_hand_and_loss(app, client):
     assert lead.onb_stage == "perda" and lead.onb_lost_reason == crm.ONB_LOST[0] and _open(app, lead_id) == []
     board = client.get("/v2/onboarding/funil").get_data(as_text=True)
     assert "Funil de onboarding" in board and "Paula Lima" in board and crm.ONB_LOST[0] in board
-    # a tela Leads saiu (2.0.0-alfa.56): o endereço antigo abre o funil com a etapa inteira
+    # a tela Leads saiu (2.0.0-alfa.57): o endereço antigo abre o funil com a etapa inteira
     old = client.get("/v2/crm/leads?funil=onboarding:perda")
     assert old.status_code == 302 and old.headers["Location"].endswith("/v2/onboarding/funil?etapa=perda")
     assert "Paula Lima" in client.get(old.headers["Location"]).get_data(as_text=True)

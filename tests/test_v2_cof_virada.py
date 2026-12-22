@@ -15,7 +15,7 @@ OK = {"ok": True, "problems": [], "tables": [], "people": [], "when": "2026-12-2
 
 def _pronto(app, monkeypatch, copia=OK, com_modelos=True, tipos=("home_office", "sala_comercial")):
     monkeypatch.setenv(cof_copia.ENV, "postgresql://envio-cof")
-    monkeypatch.setattr(cof_arquivos, "configured", lambda: True)
+    monkeypatch.setattr(cof_arquivos, "configured", lambda *_: True)
     chamadas = []
 
     def copiar(url=None, user_id=None):
