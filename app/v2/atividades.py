@@ -706,6 +706,15 @@ def next_due(spec: dict, owner_id: int | None, now: datetime | None = None) -> d
     return fit_op(due, owner_id)
 
 
+RETURN_TITLE = "Retorno de contato"
+
+
+def return_title(lead: V2Lead) -> str:
+    """Retorno de contato numerado (2.0.0-alfa.65): Retorno de contato (1), (2)… pelos retornos já agendados do lead."""
+    done = V2Activity.query.filter(V2Activity.lead_id == lead.id, V2Activity.title.like(f"{RETURN_TITLE}%")).count()
+    return f"{RETURN_TITLE} ({done + 1})"
+
+
 def suggestion(result: Result, activity: V2Activity, lead: V2Lead) -> dict | None:
     """Próximo passo sugerido pelo resultado (o formulário mostra e a pessoa pode mudar, menos no automático)."""
     if result.no_next or (result.to in ("perdido", "perda", "ganho")):
@@ -727,7 +736,7 @@ def suggestion(result: Result, activity: V2Activity, lead: V2Lead) -> dict | Non
         return {"type": "ligacao", "title": title, "due": due, "auto": True,
                 "info": "Criada automaticamente · regra manhã/tarde no horário de operação"}
     if result.ret:
-        return {"type": "ligacao", "title": "Retorno de contato", "due": None, "need": True,
+        return {"type": "ligacao", "title": return_title(lead), "due": None, "need": True,
                 "info": "Quando o potencial franqueado pediu para falar de novo?"}
     if result.next:
         return {"type": result.next["type"], "title": result.next["title"], "due": next_due(result.next, owner),
@@ -786,7 +795,7 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     stage_before = _stage_of(lead, result.funnel)
     # 1) mover de etapa (pode recusar: nada muda)
     if result.meet:
-        crm.schedule(lead, form, user_id, keep_activity=activity.id, commit=False)
+        crm.schedule(lead, form, user_id, keep_activity=activity.id, commit=False, activity=activity)
     elif result.to and result.to != stage_before:
         if result.funnel == "sdr":
             crm.move_sdr(lead, result.to, user_id, result.loss or "", note, commit=False, auto=result.id == "nao_con")

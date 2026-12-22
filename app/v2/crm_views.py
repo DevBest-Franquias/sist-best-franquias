@@ -310,7 +310,8 @@ def crm_lead_file(lead_id, file_id):
 def crm_qualificacao(lead_id):
     lead = _act(lead_id, "sdr")
     try:
-        crm.save_qualification(lead, request.form, current_user.id)
+        crm.save_qualification(lead, request.form, current_user.id,
+                               activity=crm.activity_of(lead, request.form.get("atividade")))
     except crm.Refused as refused:
         flash(str(refused), "error")
     else:
@@ -345,7 +346,8 @@ def crm_move_sdr(lead_id):
 def crm_schedule(lead_id):
     lead = _act(lead_id, "sdr")
     try:
-        meeting = crm.schedule(lead, request.form, current_user.id)
+        meeting = crm.schedule(lead, request.form, current_user.id,
+                               activity=crm.activity_of(lead, request.form.get("atividade")))
     except crm.Refused as refused:
         flash(str(refused), "error")
         return _back(lead, "#agendar")

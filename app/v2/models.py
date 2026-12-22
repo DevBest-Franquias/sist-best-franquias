@@ -164,6 +164,9 @@ class V2LeadEvent(db.Model):
     to_stage = db.Column(db.String(20))
     text = db.Column(db.Text)
     onb_step_id = db.Column(db.Integer, index=True)  # anotação feita numa etapa da implantação (v2_onb_step.id)
+    # atividade em que a ação foi feita (2.0.0-alfa.65): qualificação e agendamento pelo card da atividade do SDR,
+    # para a métrica de em qual atividade essas ações mais acontecem
+    activity_id = db.Column(db.Integer, index=True)
 
 
 class V2Meeting(db.Model):

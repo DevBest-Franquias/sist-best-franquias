@@ -397,6 +397,12 @@
     if (open) {
       var target = document.getElementById(open.dataset.dialogOpen);
       var inside = open.closest("dialog");
+      // atividade em que a ação começou (2.0.0-alfa.65): vai no formulário da janela; de uma janela para outra, segue
+      var slot = target && target.querySelector("input[name=atividade]");
+      if (slot) {
+        var from = inside && inside.querySelector("input[name=atividade]");
+        slot.value = open.dataset.atividade || (from ? from.value : "");
+      }
       if (inside && inside !== target) inside.close();
       if (target) { e.preventDefault(); openDialog(target); }
       return;

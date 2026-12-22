@@ -161,9 +161,24 @@ def _pick(value, choices: list[User], missing: str) -> User:
 # ------------------------------------------------------------------ registro (histórico)
 
 def _log(lead: V2Lead, kind: str, *, funnel: str | None = None, from_stage: str | None = None,
-         to_stage: str | None = None, text: str | None = None, user_id: int | None = None, at: datetime | None = None):
+         to_stage: str | None = None, text: str | None = None, user_id: int | None = None, at: datetime | None = None,
+         activity=None):
+    if activity is not None:  # ação feita no card da atividade (2.0.0-alfa.65)
+        text = f"{text} · na atividade {activity.title}" if text else f"Na atividade {activity.title}"
     db.session.add(V2LeadEvent(lead_id=lead.id, at=at or now_br(), user_id=user_id, kind=kind, funnel=funnel,
-                               from_stage=from_stage, to_stage=to_stage, text=text))
+                               from_stage=from_stage, to_stage=to_stage, text=text,
+                               activity_id=activity.id if activity is not None else None))
+
+
+def activity_of(lead: V2Lead, value):
+    """Atividade aberta do lead em que a ação foi feita (o formulário manda o id em "atividade"); senão, None."""
+    from .models import V2Activity
+
+    try:
+        activity = db.session.get(V2Activity, int(value))
+    except (TypeError, ValueError):
+        return None
+    return activity if activity is not None and activity.lead_id == lead.id else None
 
 
 def _set_sdr(lead: V2Lead, to: str, user_id: int | None, text: str | None = None, at: datetime | None = None):
@@ -466,7 +481,7 @@ def qual_missing(lead: V2Lead) -> int:
     return len(QUAL_REQUIRED) - qual_count(lead)
 
 
-def save_qualification(lead: V2Lead, form, user_id: int) -> int:
+def save_qualification(lead: V2Lead, form, user_id: int, activity=None) -> int:
     """Respostas da conversa com o potencial franqueado (o closer vê em forma de resumo)."""
     data = lead.fields()
     changed = 0
@@ -491,7 +506,7 @@ def save_qualification(lead: V2Lead, form, user_id: int) -> int:
         lead.set_fields(data)
         lead.updated_at = now_br()
         _log(lead, "dados", text=f"Qualificação do SDR: {qual_count(lead)} de {len(QUAL_REQUIRED)} respostas",
-             user_id=user_id)
+             user_id=user_id, activity=activity)
         db.session.commit()
     return changed
 
@@ -653,7 +668,8 @@ def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = 
         db.session.commit()
 
 
-def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None, commit: bool = True) -> V2Meeting:
+def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None, commit: bool = True,
+             activity=None) -> V2Meeting:
     """Agenda a reunião: ganho do SDR. O lead vai para Reunião agendada nos dois funis. A qualificação do SDR
     precisa estar completa (regra do protótipo)."""
     from . import atividades
@@ -698,7 +714,7 @@ def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None,
     closer = db.session.get(User, closer_id)
     what = "Reunião reagendada" if again else "Reunião agendada"
     _log(lead, "reuniao", funnel="sdr", text=f"{what} para {when:%d/%m/%Y %H:%M} com {closer.display_name} "
-                                            f"({MODES[mode].lower()})", user_id=user_id, at=now)
+                                            f"({MODES[mode].lower()})", user_id=user_id, at=now, activity=activity)
     _set_sdr(lead, "reuniao", user_id, "Ganho do SDR: reunião agendada", now)
     if lead.sales_stage != "reuniao":
         _set_sales(lead, "reuniao", user_id, f"Entrou no funil de vendas de {closer.display_name}", now)

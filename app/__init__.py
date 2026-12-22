@@ -374,6 +374,7 @@ NEW_COLUMNS = [
     ("v2_lead_event", "onb_step_id", "INTEGER"),  # anotação feita numa etapa da implantação
     ("v2_onb_plan", "workdays", "BOOLEAN NOT NULL DEFAULT false"),  # prazos em dias úteis
     ("v2_onb_step", "checklist", "TEXT"),
+    ("v2_lead_event", "activity_id", "INTEGER"),  # atividade em que a qualificação ou o agendamento foi feito
 ]
 
 
@@ -384,6 +385,7 @@ EXTRA_INDEXES = [
     ("ix_v2_lead_impl_id", "v2_lead", "impl_id"),
     ("ix_v2_lead_onb_stage", "v2_lead", "onb_stage"),
     ("ix_v2_lead_consultor_id", "v2_lead", "consultor_id"),
+    ("ix_v2_lead_event_activity_id", "v2_lead_event", "activity_id"),
     ("ix_activity_contact_date", "activity", "contact_date"),
     ("ix_deal_stage_change_to_stage", "deal_stage_change", "to_stage_id"),
     ("ix_pipedrive_activity_occurred", "pipedrive_activity", "occurred_at"),

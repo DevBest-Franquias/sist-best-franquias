@@ -206,7 +206,7 @@ def test_lead_page_like_the_image(app, client):
     url = f"/v2/crm/leads/{lead.id}"
     page = sdr.get(url).get_data(as_text=True)
     for text in ("Dados do potencial franqueado", "SDR responsável", "Canal de origem", "Qualificação SDR",
-                 "Preencher qualificação", "Relatório automático da ligação", "Gravação da ligação",
+                 "Relatório automático da ligação", "Gravação da ligação",
                  "Tempo total da ligação", "Agendamento de reunião",
                  "Anotação", "Anexar arquivo", "Salvar anotação", "Foco", "Iniciar contato", "Registros",
                  "Movimentações no card", 'class="bp-steps"', "Lead novo", "Tentativa de contato",
@@ -505,3 +505,52 @@ def test_ficha_do_lead_ajustes_do_sdr(app):
         assert db.session.get(V2Lead, lead.id).fields().get("qual_at")
     focus = sdr.get(url).get_data(as_text=True).split("<h2>Foco</h2>")[1].split("Registros")[0]
     assert "Iniciar qualificação" not in focus
+
+
+def test_acoes_do_sdr_na_atividade_e_retorno_numerado(app):
+    """2.0.0-alfa.65: Iniciar qualificação e Agendar reunião ficam no card da atividade do SDR (não na barra lateral) e
+    o registro guarda em qual atividade a ação aconteceu; cada retorno de contato agendado ganha o número dele."""
+    from app.v2.models import V2LeadEvent
+
+    add_user(app, "sdr", pd_role="sdr")
+    closer_id = add_user(app, "carla", pd_role="closer")
+    sdr = login(app, "sdr")
+    lead = _new_lead(app, sdr)
+    url = f"/v2/crm/leads/{lead.id}"
+    sdr.post(f"{url}/etapa", data={"etapa": "tentativa"})
+    [t1] = _open(app, lead.id)
+    page = sdr.get(url).get_data(as_text=True)
+    focus = page.split("<h2>Foco</h2>")[1].split("Registros")[0]
+    assert f'data-dialog-open="qualificacao" data-atividade="{t1.id}"' in focus
+    assert f'data-dialog-open="agendar" data-atividade="{t1.id}"' in focus
+    side = page.split('class="bp-dleft"')[1].split("</aside>")[0]
+    assert "Preencher qualificação" not in side and 'data-dialog-open="agendar"' not in side
+    assert page.count('<input type="hidden" name="atividade" value="">') == 2  # nas janelas de qualificação e agendar
+
+    answers = {"q_vendas": "Sim", "q_atual": "Vendas", "q_fin": "Não", "q_empreender": "Sim", "q_desafio": "Renda",
+               "atividade": t1.id}
+    sdr.post(f"{url}/qualificacao", data=answers)
+    with app.app_context():
+        ev = V2LeadEvent.query.filter_by(lead_id=lead.id, kind="dados").order_by(V2LeadEvent.id.desc()).first()
+        assert ev.activity_id == t1.id and "na atividade T1" in ev.text
+    focus = sdr.get(url).get_data(as_text=True).split("<h2>Foco</h2>")[1].split("Registros")[0]
+    assert "Iniciar qualificação" not in focus and ">Qualificação</button>" in focus.replace("\n", "")
+
+    # retorno de contato numerado
+    done = sdr.get(f"/v2/crm/atividades/{t1.id}/concluir").get_data(as_text=True)
+    assert 'value="Retorno de contato (1)"' in done
+    sdr.post(f"/v2/crm/atividades/{t1.id}/concluir", data={
+        "resultado": "ligar_depois", "prox_tipo": "ligacao", "prox_titulo": "Retorno de contato (1)",
+        "prox_quando": _fmt(_business(1))})
+    [ret1] = _open(app, lead.id)
+    assert ret1.title == "Retorno de contato (1)"
+    done = sdr.get(f"/v2/crm/atividades/{ret1.id}/concluir").get_data(as_text=True)
+    assert 'value="Retorno de contato (2)"' in done
+
+    # agendar a reunião pelo card do retorno: o registro guarda a atividade
+    sdr.post(f"{url}/reuniao", data={"quando": _fmt(_business(2)), "closer": closer_id, "tipo": "online",
+                                     "link": "https://meet.example.com/x", "email": "carla@x.com",
+                                     "atividade": ret1.id})
+    with app.app_context():
+        ev = V2LeadEvent.query.filter_by(lead_id=lead.id, kind="reuniao").one()
+        assert ev.activity_id == ret1.id and "na atividade Retorno de contato (1)" in ev.text

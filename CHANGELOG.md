@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.65] — 22/12/2026 · Ações do SDR dentro da atividade e retorno numerado
+
+- **Iniciar qualificação** e **Agendar reunião** saíram da barra lateral da ficha do lead e ficam nos botões da
+  atividade do SDR (em Foco). O registro guarda em qual atividade a qualificação foi salva ou a reunião foi agendada
+  (coluna nova `v2_lead_event.activity_id`), para a métrica de em qual atividade essas ações mais acontecem. O
+  agendamento feito ao concluir a atividade (Conectada · reunião agendada) também guarda a atividade.
+- Na barra lateral, a Qualificação SDR mostra só o resumo (e Ver qualificação) depois de preenchida, e o Agendamento
+  de reunião abre só quando já há reunião.
+- **Retorno de contato numerado**: cada retorno agendado ganha o número dele — Retorno de contato (1), (2)…
+
 ## [2.0.0-alfa.64] — 22/12/2026 · Ficha do lead: ajustes do SDR
 
 - **Barra de etapas** sem o tempo em cada etapa. O tempo continua registrado e aparece em Tempo em cada etapa.
