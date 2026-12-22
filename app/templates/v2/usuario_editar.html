@@ -30,19 +30,23 @@
     {% if person.is_admin or person.is_master %}
     <p class="muted small">{{ icon('shield', 14) }} Com crachá de permissão, a pessoa vê e edita todas as sessões.</p>
     {% else %}
-    <fieldset class="v2-sessions">
+    {#- 2.0.0-alfa.52: a lista fica sempre aberta; o que estiver marcado é o que a pessoa vê -#}
+    <fieldset class="v2-sessions" id="sessoes">
       <legend>Sessões liberadas</legend>
-      <label class="v2-tick v2-sessions-toggle"><input type="checkbox" name="personalizar" value="1" {{ 'checked' if levels is not none }}> Escolher as sessões uma a uma</label>
-      <p class="muted small">Sem marcar, valem as sessões padrão das funções, todas como editor. Editor mexe na tela; visualizador só vê.</p>
+      <input type="hidden" name="personalizar" value="1">
+      <p class="muted small">Marque o que a pessoa vê, sessão por sessão. Editor mexe na tela; visualizador só vê.{% if levels is none %} Hoje ela está com as sessões padrão das funções (já marcadas abaixo).{% endif %}</p>
       <div class="v2-sessions-list">
         {% for grp in catalog %}
-        <div class="v2-sessions-group">
-          <h4>{{ grp.label }}</h4>
+        <div class="v2-sessions-group" data-check-group>
+          <h4><label><input type="checkbox" data-check-all aria-label="Marcar todas de {{ grp.label }}"> {{ grp.label }}</label></h4>
+          {% set ns = namespace(sub='') %}
           {% for it in grp["items"] %}
+          {% if it.kind == 'group' and it.sub != ns.sub %}<p class="v2-session-sub">{{ it.sub }}</p>{% endif %}
+          {% set ns.sub = it.sub if it.kind == 'group' else '' %}
           {% set lv = (levels or defaults).get(it.key) %}
-          <div class="v2-session {{ 'is-locked' if it.locked }}">
+          <div class="v2-session {{ 'is-locked' if it.locked }} {{ 'is-nested' if it.kind }}">
             <label><input type="checkbox" name="pagina" value="{{ it.key }}" {{ 'checked' if lv and not it.locked }} {{ 'disabled' if it.locked }}>
-              <span>{% if it.sub %}<small>{{ it.sub }} ›</small> {% endif %}{{ it.label }}{% if it.locked %} <small>· só com crachá</small>{% endif %}</span></label>
+              <span>{{ it.label }}{% if it.locked %} <small>· só com crachá</small>{% endif %}</span></label>
             {% if not it.locked %}
             <select name="nivel_{{ it.key }}" aria-label="Nível em {{ it.sub ~ ' › ' if it.sub }}{{ it.label }}">
               <option value="editar" {{ 'selected' if lv != 'ver' }}>Editor</option>
@@ -54,6 +58,7 @@
         </div>
         {% endfor %}
       </div>
+      {% if levels is not none %}<button class="btn btn-ghost btn-sm v2-sessions-reset" type="submit" name="padrao" value="1">{{ icon('refresh', 14) }}Voltar às sessões padrão das funções</button>{% endif %}
     </fieldset>
     {% endif %}
     <div class="form-actions">

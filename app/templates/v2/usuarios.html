@@ -7,7 +7,7 @@
   <div>
     <span class="overline">Configurações</span>
     <h1>Usuários</h1>
-    <p class="muted">As funções decidem as sessões padrão de cada pessoa; nos três pontinhos dá para liberar sessão por sessão, como editor ou visualizador. Administrador e admin master são crachás de permissão: veem tudo e não trocam a função.</p>
+    <p class="muted">As funções decidem as sessões padrão de cada pessoa; em Sessões liberadas (ou nos três pontinhos) dá para marcar sessão por sessão o que ela vê, como editor ou visualizador. Administrador e admin master são crachás de permissão: veem tudo e não trocam a função.</p>
   </div>
   <button type="button" class="btn btn-primary btn-sm" data-dialog-open="novo-usuario">{{ icon('user-plus', 16) }}Novo usuário</button>
 </div>
@@ -37,7 +37,7 @@
       </div>
       {% set ses = sessions_of(u) %}
       <div class="v2-users-sessions">
-        <span class="sr-only">Sessões liberadas:</span><span class="{{ 'strong' if ses.custom }}">{{ ses.label }}</span>{% if ses.detail %}<small class="muted">{{ ses.detail }}</small>{% endif %}
+        <span class="sr-only">Sessões liberadas:</span>{% if u.is_admin or u.is_master %}<span>{{ ses.label }}</span>{% else %}<a class="{{ 'strong' if ses.custom }}" href="{{ url_for('v2.user_edit', user_id=u.id) }}#sessoes" data-modal title="Editar as sessões de {{ u.display_name }}">{{ ses.label }} {{ icon('pencil', 12) }}</a>{% endif %}{% if ses.detail %}<small class="muted">{{ ses.detail }}</small>{% endif %}
       </div>
       <div class="v2-users-tags">
         <span class="sr-only">Permissão:</span>
@@ -51,13 +51,7 @@
   </ul>
 </div>
 
-<details class="card v2-users-help">
-  <summary><strong>O que cada função vê</strong></summary>
-  <dl>
-    {% for key in functions %}<dt>{{ profiles[key][0] }}</dt><dd class="muted">{{ profiles[key][1] }}</dd>{% endfor %}
-    <dt>Administrador e admin master (crachás)</dt><dd class="muted">Tudo, inclusive usuários e configurações. Qualquer administrador dá ou tira o crachá de administrador; só quem é admin master promove outra pessoa a admin master.</dd>
-  </dl>
-</details>
+{#- a legenda "O que cada função vê" saiu na 2.0.0-alfa.52: o que cada pessoa vê se marca nela (Sessões liberadas) -#}
 
 <dialog class="dialog bp-dlg" id="novo-usuario" aria-labelledby="novo-usuario-titulo">
   <div class="bp-modal">

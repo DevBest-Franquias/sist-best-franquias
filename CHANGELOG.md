@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.52] — 22/12/2026 · Sessões liberadas sempre à mostra, por pessoa
+
+- Sai a legenda "O que cada função vê" da tela de Usuários: o que cada pessoa vê se marca nela.
+- Na janela de cada pessoa, a lista **Sessões liberadas** fica sempre aberta, com todas as sessões e subsessões em
+  caixinhas: as sanfonas do menu (SDR, Closer) viram subtítulos, Envios fica dentro de Bases de leads e cada área
+  tem um quadradinho para marcar ou desmarcar todas. Editor ou visualizador continua em cada uma.
+- A coluna Sessões liberadas da lista abre direto essa parte da janela.
+- Botão **Voltar às sessões padrão das funções** para quem teve as sessões marcadas uma a uma.
+
 ## [2.0.0-alfa.51] — 22/12/2026 · Usuários: várias funções e sessões liberadas (editor ou visualizador)
 
 - **Várias funções por pessoa**: em Usuários → três pontinhos, a função virou uma lista para marcar. Quem é SDR e

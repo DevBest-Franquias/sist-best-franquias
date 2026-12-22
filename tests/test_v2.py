@@ -142,7 +142,7 @@ def test_access_profiles_saved_per_person(app, client, user_client):
     page = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
     assert "Gestor comercial" in page and f'/v2/configuracoes/usuarios/{comum_id}/editar' in page
     modal = client.get(f"/v2/configuracoes/usuarios/{comum_id}/editar").get_data(as_text=True)
-    assert "data-modal-body" in modal and "Escolher as sessões uma a uma" in modal and "Admin master" in modal
+    assert "data-modal-body" in modal and 'id="sessoes"' in modal and "Admin master" in modal
     # gestor: todos os painéis, sem configurações
     client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "gestor"})
     assert user_client.get("/v2/").headers["Location"].endswith("/v2/crm/atividades")
@@ -201,7 +201,7 @@ def test_badges_given_in_users(app, client):
     head = page.split('class="v2-users-row v2-users-head"')[1].split("</div>")[0]
     assert head.index(">Pessoa<") < head.index(">Função<") < head.index(">Permissão<")
     assert "cargo" not in page.split('<div class="page-head">')[1].split("</dialog>")[0].replace('name="cargo"', "")
-    assert "As funções decidem as sessões padrão" in page and "O que cada função vê" in page
+    assert "As funções decidem as sessões padrão" in page and "O que cada função vê" not in page  # alfa.52
     assert '<legend>Funções' in client.get(f"/v2/configuracoes/usuarios/{comum_id}/editar").get_data(as_text=True)
     client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "sdr"})
     with app.app_context():
@@ -967,9 +967,11 @@ def test_varias_funcoes_e_sessoes_liberadas(app, client, user_client):
         comum_id = User.query.filter_by(username="comum").one().id
     modal = client.get(f"/v2/configuracoes/usuarios/{comum_id}/editar").get_data(as_text=True)
     # todas as sessões do sistema: áreas, as de dentro das sanfonas, dados do Pipedrive, topo e configurações
-    for text in ("<h4>Comercial</h4>", "<small>SDR ›</small> Atividades", "<small>Closer ›</small> Pipeline Closer",
-                 "<h4>Dados do Pipedrive</h4>", "<h4>Topo</h4>", "Versão 2.0 (andamento)", "<h4>Configurações</h4>",
-                 "<small>Bases de leads ›</small> Envios", 'name="nivel_cof.contratos"', "só com crachá"):
+    # 2.0.0-alfa.52: sempre aberta, com as sanfonas (SDR, Closer) como subtítulos e um "marcar todas" por área
+    for text in ("> Comercial</label></h4>", '<p class="v2-session-sub">SDR</p>', '<p class="v2-session-sub">Closer</p>',
+                 "> Dados do Pipedrive</label></h4>", "> Topo</label></h4>", "Versão 2.0 (andamento)",
+                 "> Configurações</label></h4>", 'value="envios"', 'name="nivel_cof.contratos"', "só com crachá",
+                 "data-check-all", 'type="hidden" name="personalizar" value="1"'):
         assert text in modal, text
     # SDR e closer ao mesmo tempo: nas duas listas de responsáveis
     client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"funcao": ["sdr", "closer"]})
@@ -982,6 +984,7 @@ def test_varias_funcoes_e_sessoes_liberadas(app, client, user_client):
     assert head.index(">Função<") < head.index(">Sessões liberadas<") < head.index(">Permissão<")
     row = page.split(f'id="u{comum_id}"')[1].split("</li>")[0]
     assert row.count('class="v2-chip"') == 2 and "Padrão da função" in row
+    assert f'/v2/configuracoes/usuarios/{comum_id}/editar#sessoes' in row  # a coluna abre a edição das sessões
     # as duas funções abrem as telas das duas, pelo menu
     side = user_client.get("/v2/crm/funil-prospeccao").get_data(as_text=True).split('class="v2-nav"')[1].split("</nav>")[0]
     assert 'data-group="sdr"' in side and 'data-group="closer"' in side
@@ -1015,6 +1018,12 @@ def test_varias_funcoes_e_sessoes_liberadas(app, client, user_client):
                 data={"funcao": ["sdr", "closer"], "personalizar": "1", "pagina": ["crm.sdr", "crm.cadencias"]})
     resp = user_client.post(f"/v2/crm/cadencias/horario/{comum_id}", data={"inicio": "06:00", "fim": "07:00"})
     assert "só de visualização" not in user_client.get("/v2/crm/cadencias").get_data(as_text=True)
+    # botão Voltar às sessões padrão das funções
+    assert "Voltar às sessões padrão" in client.get(f"/v2/configuracoes/usuarios/{comum_id}/editar").get_data(as_text=True)
+    client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso",
+                data={"funcao": ["sdr"], "personalizar": "1", "pagina": ["crm.sdr"], "padrao": "1"})
+    with app.app_context():
+        assert secoes.page_levels(db.session.get(User, comum_id)) is None
     # sem nenhuma marcada: volta ao padrão das funções
     client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"funcao": ["sdr"], "personalizar": "1"})
     with app.app_context():

@@ -367,6 +367,7 @@
   }
   function load(url) {
     var d = shared();
+    var frag = url.indexOf("#") > -1 ? url.slice(url.indexOf("#")) : "";
     fetch(url, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
       .then(function (r) { if (!r.ok) throw new Error(r.status); url = r.url || url; return r.text(); })
       .then(function (html) {
@@ -379,7 +380,12 @@
         var h = d.querySelector("h2");
         if (h) { h.id = "bp-modal-title"; d.setAttribute("aria-labelledby", "bp-modal-title"); }
         init(d);
+        d.dispatchEvent(new CustomEvent("v2:modal", { bubbles: true }));
         openDialog(d);
+        if (frag.length > 1) {  // ex.: #sessoes, a parte da janela que o link abre
+          var spot = d.querySelector(frag);
+          if (spot) spot.scrollIntoView({ block: "start" });
+        }
       })
       .catch(function () { location.href = url; });
   }
@@ -400,6 +406,27 @@
     var ask = e.target.closest("button[data-confirm]");
     if (ask && !window.confirm(ask.dataset.confirm)) e.preventDefault();
   });
+
+  // Sessões liberadas (Usuários): o quadradinho do título marca ou desmarca todas da área (2.0.0-alfa.52)
+  function syncAll(group) {
+    var all = group.querySelector("[data-check-all]");
+    var boxes = group.querySelectorAll("input[name=pagina]:not(:disabled)");
+    var on = 0;
+    boxes.forEach(function (b) { if (b.checked) on++; });
+    all.checked = boxes.length > 0 && on === boxes.length;
+    all.indeterminate = on > 0 && on < boxes.length;
+  }
+  document.addEventListener("change", function (e) {
+    var group = e.target.closest && e.target.closest("[data-check-group]");
+    if (!group) return;
+    if (e.target.matches("[data-check-all]")) {
+      group.querySelectorAll("input[name=pagina]:not(:disabled)").forEach(function (b) { b.checked = e.target.checked; });
+    }
+    syncAll(group);
+  });
+  function syncAllIn(root) { (root || document).querySelectorAll("[data-check-group]").forEach(syncAll); }
+  syncAllIn(document);
+  document.addEventListener("v2:modal", function (e) { syncAllIn(e.target); });
 
   function setEnabled(box, on) {
     box.hidden = !on;

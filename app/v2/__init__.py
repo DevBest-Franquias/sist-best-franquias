@@ -271,7 +271,7 @@ def user_access(user_id):
     if any(f not in secoes.FUNCTIONS for f in asked):
         abort(400)
     functions = [f for f in secoes.FUNCTIONS if f in asked]
-    custom = request.form.get("personalizar") == "1"
+    custom = request.form.get("personalizar") == "1" and request.form.get("padrao") != "1"
     pages = None
     notes = []
     if custom:

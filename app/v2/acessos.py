@@ -44,21 +44,22 @@ def catalog() -> list[dict]:
 
     groups = []
 
-    def item(page, sub=""):
-        return {"key": page.key, "label": page.label, "sub": sub, "sections": _page_sections(page),
+    def item(page, sub="", kind=""):
+        # kind: "group" (dentro de uma sanfona do menu, como SDR e Closer) ou "inner" (dentro de outra tela)
+        return {"key": page.key, "label": page.label, "sub": sub, "kind": kind, "sections": _page_sections(page),
                 "locked": page.key in ADMIN_ONLY}
 
     for section in menu.MENU:
         items = []
         for key in section["pages"]:
             page = menu.PAGES[key]
-            items.append(item(page, menu.GROUPS[page.group]["label"] if page.group else ""))
+            items.append(item(page, menu.GROUPS[page.group]["label"], "group") if page.group else item(page))
             for inner in INSIDE.get(key, []):
-                items.append(item(menu.PAGES[inner], page.label))
+                items.append(item(menu.PAGES[inner], page.label, "inner"))
         groups.append({"id": section["id"], "label": section["label"], "items": items})
     for gid, label, entries in (("topo", "Topo", TOP), ("configuracoes", "Configurações", CONFIG)):
         groups.append({"id": gid, "label": label, "items": [
-            {"key": key, "label": text, "sub": "", "sections": {key}, "locked": key in ADMIN_ONLY}
+            {"key": key, "label": text, "sub": "", "kind": "", "sections": {key}, "locked": key in ADMIN_ONLY}
             for key, text in entries]})
     return groups
 

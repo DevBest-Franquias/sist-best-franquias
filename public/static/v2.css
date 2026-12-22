@@ -1568,8 +1568,13 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 .v2-sessions { border: 1px solid var(--border-subtle); border-radius: 12px; padding: var(--space-3); margin: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .v2-sessions > p { margin: 0; }
 .v2-sessions-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-4); }
-.v2-sessions-toggle:has(input:not(:checked)) ~ .v2-sessions-list { display: none; }
 .v2-sessions-group h4 { margin: 0 0 6px; font-size: var(--fs-caption); text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.v2-sessions-group h4 label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; margin: 0; }
+.v2-sessions-group h4 input { width: 14px; height: 14px; accent-color: var(--text-brand); }
+.v2-session-sub { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--border-subtle); font-size: var(--fs-caption); font-weight: 700; color: var(--text-strong); }
+.v2-session.is-nested { padding-left: var(--space-4); border-top: 0; }
+.v2-sessions-reset { align-self: flex-start; }
+.v2-users-sessions a { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; color: var(--text-brand); }
 .v2-session { display: flex; align-items: center; gap: var(--space-2); padding: 4px 0; border-top: 1px solid var(--border-subtle); }
 .v2-session:first-of-type { border-top: 0; }
 .v2-session label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: var(--fs-body-s); cursor: pointer; margin: 0; font-weight: 500; }
