@@ -2071,3 +2071,9 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 .bp-meet-head > span { white-space: nowrap; }
 .bp-meet:not(.is-agendada) .bp-meet-mode { background: var(--tint-1); }
 .bp-meet:not(.is-agendada) .bp-meet-mode i { background: var(--tint-2); color: var(--text-brand); }
+
+/* 2.0.0-alfa.92: Remarcar e Cancelar lado a lado na reunião */
+.bp-meet-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bp-meet .bp-meet-acts .btn { align-self: stretch; justify-content: center; }
+.bp-meet-acts .bp-lose { border-color: var(--danger); }
+.bp-meet-acts .bp-lose:hover { background: var(--danger-soft); color: var(--danger); }

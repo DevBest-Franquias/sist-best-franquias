@@ -876,7 +876,13 @@ def can_record(meeting: V2Meeting) -> bool:
     return is_team() or meeting.closer_id == current_user.id
 
 
-def record_result(meeting: V2Meeting, status: str, note: str, user_id: int) -> None:
+def cancel_meeting(meeting: V2Meeting, note: str, user_id: int) -> None:
+    """Cancelar reunião (2.0.0-alfa.92): no-show do potencial franqueado sem marcar outra. A atividade da reunião é
+    cancelada, o lead sai do funil de vendas e volta para o SDR, em Reagendar."""
+    record_result(meeting, "noshow_lead", note, user_id, cancelled=True)
+
+
+def record_result(meeting: V2Meeting, status: str, note: str, user_id: int, cancelled: bool = False) -> None:
     """Resultado da reunião: Compareceu ou No-show (do potencial franqueado ou do closer). No-show leva o lead de volta
     para Reagendar e o tira do funil de vendas. Desde a 2.0.0-alfa.81 o closer registra também antes do horário (o
     potencial franqueado pode remarcar direto com ele)."""
@@ -888,10 +894,13 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int) -> N
     from . import atividades
 
     lead = db.session.get(V2Lead, meeting.lead_id)
-    atividades.on_meeting_result(lead, meeting, status, user_id)
+    if cancelled:
+        atividades.on_meeting_replaced(meeting, "Encerrada: reunião cancelada")
+    else:
+        atividades.on_meeting_result(lead, meeting, status, user_id)
     meeting.status, meeting.result_at, meeting.result_by = status, now, user_id
     meeting.note = (note or "").strip()[:MAX_NOTE] or None
-    text = f"Reunião de {meeting.starts_at:%d/%m %H:%M}: {MEETING_STATUS[status]}"
+    text = f"Reunião de {meeting.starts_at:%d/%m %H:%M}: {MEETING_STATUS[status]}{' · cancelada' if cancelled else ''}"
     if meeting.note:
         text += f" · {meeting.note}"
     _log(lead, "resultado", funnel="vendas", text=text, user_id=user_id, at=now)
@@ -1119,6 +1128,19 @@ BOARDS = {"sdr": (SDR_STAGES, "sdr_stage", "sdr_id", "sdr_stage_at"),
 FUNNEL_LABELS = {"sdr": SDR_LABEL, "vendas": SALES_LABEL, "onboarding": ONB_LABEL}
 
 
+def closer_ready():
+    """Condição do Pipeline Closer (2.0.0-alfa.92): em Reunião agendada só entra o lead com a atividade da reunião em
+    aberto, ou com a reunião já realizada (esperando o closer mover o card). As outras etapas não mudam."""
+    from .models import V2Activity
+
+    pending = db.session.query(V2Activity.id).join(V2Meeting, V2Meeting.id == V2Activity.meeting_id).filter(
+        V2Activity.lead_id == V2Lead.id, V2Activity.kind == "meeting", V2Activity.done.is_(False),
+        V2Activity.cancelled.is_(False), V2Meeting.status == "agendada").exists()
+    done = db.session.query(V2Meeting.id).filter(V2Meeting.lead_id == V2Lead.id,
+                                                 V2Meeting.status == "compareceu").exists()
+    return or_(V2Lead.sales_stage != "reuniao", pending, done)
+
+
 def board(funnel: str, owner_id: int | None = None, search: str = "", full: str = "") -> list[Column]:
     """Colunas de um funil com os leads que a pessoa vê (filtro por responsável e busca por nome ou telefone).
     full: etapa que mostra todos os leads ("ver todos", desde a 2.0.0-alfa.57); as outras param em MAX_CARDS."""
@@ -1131,6 +1153,8 @@ def board(funnel: str, owner_id: int | None = None, search: str = "", full: str 
         # (lead_base_id, fora do menu desde a alfa.45) continuam fora do quadro.
         query = query.filter(or_(V2Lead.sdr_id.isnot(None),
                                  and_(V2Lead.sdr_stage == "novo", V2Lead.lead_base_id.is_(None))))
+    if funnel == "vendas":
+        query = query.filter(closer_ready())
     if owner_id == NO_OWNER:
         query = query.filter(owner_col.is_(None))
     elif owner_id:
@@ -1395,6 +1419,8 @@ def stage_counts(funnel: str) -> list[tuple[str, str, int]]:
     query = visible().filter(attr.isnot(None))
     if funnel == "sdr":
         query = query.filter(V2Lead.sdr_id.isnot(None))
+    if funnel == "vendas":
+        query = query.filter(closer_ready())
     counts = dict(query.with_entities(attr, func.count(V2Lead.id)).group_by(attr).all())
     return [(k, label, counts.get(k, 0)) for k, label in stages]
 

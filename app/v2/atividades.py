@@ -517,15 +517,14 @@ def on_meeting(lead: V2Lead, meeting: V2Meeting, user_id: int | None, keep: int 
                kind="confirm", meeting_id=meeting.id, template_id=tpl.id if tpl else None, auto=True, fit=False)
 
 
-def on_meeting_replaced(meeting: V2Meeting) -> None:
-    """Reunião remarcada (2.0.0-alfa.91): a atividade da reunião antiga é cancelada como no-show do potencial franqueado
+def on_meeting_replaced(meeting: V2Meeting, why: str = "Encerrada: reunião remarcada") -> None:
+    """Reunião remarcada (2.0.0-alfa.91) ou cancelada (2.0.0-alfa.92): a atividade da reunião antiga é cancelada como no-show do potencial franqueado
     e a confirmação de presença dela, encerrada."""
     from . import crm
 
     for activity in V2Activity.query.filter_by(meeting_id=meeting.id, done=False, cancelled=False):
         activity.cancelled, activity.done_at = True, now_br()
-        activity.result_label = crm.MEETING_STATUS["noshow_lead"] if activity.kind == "meeting" else \
-            "Encerrada: reunião remarcada"
+        activity.result_label = crm.MEETING_STATUS["noshow_lead"] if activity.kind == "meeting" else why
 
 
 MEETING_LABEL = {"compareceu": "Compareceu", "noshow_lead": "Não compareceu · No-show potencial franqueado",
@@ -869,10 +868,15 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     return message + t2_count_msg + "."
 
 
+MEETING_LOCKED = "A atividade segue a reunião: use Remarcar ou Cancelar em Agendamento de reunião, na ficha do lead."
+
+
 def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | None = None) -> V2Activity:
     """Agendar (ou editar) uma atividade à mão: tipo, o que fazer, quando e, para o time, o responsável."""
     from . import crm
 
+    if activity is not None and activity.kind == "meeting":
+        raise Refused(MEETING_LOCKED)
     type_ = form.get("tipo", "")
     if type_ not in TYPES:
         raise Refused("Escolha o tipo da atividade: WhatsApp, Ligação, Ligação + WhatsApp ou Videoconferência.")
@@ -909,6 +913,8 @@ def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | 
 
 
 def delete(activity: V2Activity, lead: V2Lead, user_id: int) -> None:
+    if activity.kind == "meeting":
+        raise Refused(MEETING_LOCKED)
     activity.cancelled, activity.done_at, activity.result_label = True, now_br(), "Excluída"
     _log(lead, f"Excluiu a atividade {activity.title}", user_id)
     db.session.commit()

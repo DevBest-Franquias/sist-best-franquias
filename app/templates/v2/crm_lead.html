@@ -151,7 +151,7 @@
             <div class="bp-locked">{{ icon('calendar', 13) }}<b>{{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</b></div>
             <div class="bp-meet-info"><span class="bp-meet-closer">{{ avatar(people.get(m.closer_id), 'v2-avatar bp-meet-av') }}<span><small class="muted">Closer</small><b>{{ person(people, m.closer_id) }}</b></span></span><span class="bp-meet-mode is-{{ m.mode }}"><i>{{ icon('video' if m.mode == 'online' else 'map-pin', 18) }}</i><span><b>Reunião {{ modes[m.mode]|lower }}</b>{% if m.place %}<small>{{ m.place }}</small>{% endif %}</span></span>
             {% if m.link and m.status == 'agendada' %}<a class="btn btn-primary btn-sm bp-meet-room" href="{{ m.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Entrar na sala</a>{% endif %}
-            {% if can_reschedule(m, lead) %}<button type="button" class="btn btn-sm bp-meet-room" data-dialog-open="remarcar">{{ icon('repeat', 14) }}Remarcar reunião</button>{% endif %}</div>
+            {% if can_change_meeting(m, lead) %}<div class="bp-meet-acts"><button type="button" class="btn btn-sm" data-dialog-open="remarcar">{{ icon('repeat', 14) }}Remarcar</button><button type="button" class="btn btn-sm bp-lose" data-dialog-open="cancelar-reuniao">{{ icon('circle-x', 14) }}Cancelar</button></div>{% endif %}</div>
             {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}
             {% if m.status == 'agendada' and records(m) %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Registrar o que aconteceu</button>{% endif %}
           </div>
@@ -435,7 +435,7 @@
 </dialog>
 {% endif %}
 
-{% if open_meeting and can_reschedule(open_meeting, lead) %}
+{% if open_meeting and can_change_meeting(open_meeting, lead) %}
 <dialog class="dialog dialog-md" id="remarcar" aria-labelledby="remarcar-titulo">
   <form method="post" action="{{ url_for('v2.crm_meeting_reschedule', meeting_id=open_meeting.id) }}" data-schedule>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -447,6 +447,18 @@
 </dialog>
 {% endif %}
 
+{% if open_meeting and can_change_meeting(open_meeting, lead) %}
+<dialog class="dialog dialog-sm" id="cancelar-reuniao" aria-labelledby="cancelar-titulo">
+  <form method="post" action="{{ url_for('v2.crm_meeting_cancel', meeting_id=open_meeting.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="dialog-head"><div><h2 id="cancelar-titulo">Cancelar reunião</h2><p class="muted">{{ lead.name }} · {{ open_meeting.starts_at.strftime('%d/%m/%Y às %H:%M') }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>A reunião fica como <b>no-show do potencial franqueado</b>, sem marcar outra. O lead sai do Pipeline Closer e volta para o SDR, em Reagendar.</span></div>
+    <label class="field">Motivo do cancelamento<textarea name="obs" rows="3" maxlength="2000" placeholder="Opcional"></textarea></label>
+    <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Voltar</button><button class="btn btn-danger btn-sm" type="submit">Cancelar reunião</button></div>
+  </form>
+</dialog>
+{% endif %}
+
 {% if can_lose %}
 <dialog class="dialog dialog-sm" id="perdido" aria-labelledby="perdido-titulo">
   <form method="post" action="{{ move_url }}">
@@ -454,7 +466,7 @@
     <header class="dialog-head"><div><h2 id="perdido-titulo">Marcar como perdido</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <label class="field">Motivo da perda <span class="req">*</span><select name="motivo" required><option value="">Escolha</option>{% for r in (sdr_lost if sdr_ctx else (onb_lost if onb_ctx else sales_lost)) %}<option>{{ r }}</option>{% endfor %}</select></label>
     <label class="field">Descrição da perda<textarea name="obs" rows="3" maxlength="2000" placeholder="Opcional"></textarea></label>
-    <p class="muted small">As atividades em aberto deste lead são canceladas.</p>
+    <p class="muted small">As atividades em aberto deste lead são canceladas.{% if sdr_ctx and open_meeting %} A reunião de {{ open_meeting.starts_at.strftime('%d/%m às %H:%M') }} também, e o lead sai do Pipeline Closer.{% endif %}</p>
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-danger btn-sm" type="submit">Marcar perda</button></div>
   </form>
 </dialog>

@@ -12,6 +12,7 @@ from sqlalchemy import text
 from app.goals import now_br
 from app.models import Base, Contact, db
 from app.v2 import migrations
+from app.v2 import atividades
 from app.v2.models import V2Document, V2Lead, V2LeadBase, V2LeadBaseFile, V2LeadEvent, V2Meeting
 
 from .conftest import login
@@ -149,6 +150,9 @@ def test_leads_table_like_the_mockup(app, client):
                                  status="agendada", created_at=now))
         db.session.add(V2Meeting(lead_id=c.id, sdr_id=ana, closer_id=closer, starts_at=now + timedelta(days=9),
                                  status="agendada", created_at=now))
+        db.session.commit()
+        for lead in (b, c):  # 2.0.0-alfa.92: no Pipeline Closer, só com a atividade da reunião
+            atividades.on_meeting(lead, V2Meeting.query.filter_by(lead_id=lead.id).one(), ana)
         db.session.commit()
 
     # 2.0.0-alfa.57: a tela Leads saiu. Os inseridos individualmente têm tela própria (em Bases de leads), com a

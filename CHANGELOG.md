@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.92] — 22/12/2026 · Cancelar reunião e Pipeline Closer só com reunião de verdade
+
+- Ficha → Agendamento de reunião: ao lado de **Remarcar** (antes Remarcar reunião), o botão **Cancelar**. Ele registra o
+  **no-show do potencial franqueado** sem marcar outra reunião, cancela a atividade da reunião e a confirmação de presença,
+  tira o lead do Pipeline Closer e devolve para o SDR, em Reagendar. O motivo é opcional e fica nos registros.
+- **Pipeline Closer**: em Reunião agendada só aparece o lead com a atividade da reunião em aberto (ou com a reunião já
+  realizada, até o closer mover o card).
+- Marcar **Perdido** em Reunião agendada já cancelava a reunião e a atividade dela; agora a janela avisa.
+- A atividade da reunião não pode mais ser excluída nem reagendada sozinha, sem a reunião.
+
 ## [2.0.0-alfa.91] — 22/12/2026 · Remarcar reunião
 
 - Ficha → Agendamento de reunião: botão **Remarcar reunião**, ao lado de Entrar na sala, para o SDR do lead, o closer da
