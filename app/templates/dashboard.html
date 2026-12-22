@@ -94,7 +94,7 @@
   {#- nova versão (2.0.0-alfa.45): os leads cadastrados um a um no CRM (Novo lead), fora das bases -#}
   <div class="card base-card base-card-manual">
     <div class="base-card-head">
-      <h2><a class="base-card-link" href="{{ url_for('v2.crm_leads', base='avulsos') }}">Inseridos individualmente no sistema</a></h2>
+      <h2><a class="base-card-link" href="{{ url_for('v2.crm_manual_leads') }}">Inseridos individualmente no sistema</a></h2>
     </div>
     <p class="base-card-description">Leads cadastrados um a um no CRM (Novo lead), fora das planilhas.</p>
     <div class="base-card-total"><strong>{{ m.total|num }}</strong><span class="muted">{{ 'lead' if m.total == 1 else 'leads' }}</span></div>

@@ -37,14 +37,14 @@ def test_legacy_bases_no_longer_feed_the_crm(app, client):
         db.session.flush()
         db.session.add(Contact(base_id=base.id, full_name="Contato Legado", first_name="Contato", phone="11987650000"))
         db.session.commit()
-    for path in ("/v2/crm/", "/v2/crm/leads", "/v2/crm/funil-prospeccao", "/v2/crm/bases"):
+    for path in ("/v2/crm/", "/v2/crm/bases/inseridos", "/v2/crm/funil-prospeccao", "/v2/crm/bases"):
         assert client.get(path).status_code == 200, path
     with app.app_context():
         assert V2Lead.query.count() == 0
     legacy = client.get("/v2/comercial/bases/")
     assert legacy.status_code == 200 and "Legado" in legacy.get_data(as_text=True)
     assert client.post("/v2/crm/atualizar").status_code in (404, 405)  # o botão de sincronizar saiu
-    page = client.get("/v2/crm/leads").get_data(as_text=True)
+    page = client.get("/v2/crm/bases/inseridos").get_data(as_text=True)
     assert "v2-sync-pill" not in page and "Atualizar com o Pipedrive" not in page
 
 
@@ -151,23 +151,41 @@ def test_leads_table_like_the_mockup(app, client):
                                  status="agendada", created_at=now))
         db.session.commit()
 
-    page = client.get("/v2/crm/leads").get_data(as_text=True)
-    for text_ in ("Buscar lead por nome ou telefone", "Importar leads", "Novo lead", "Todos os funis",
-                  "Todas as origens", "Todos os responsáveis", "<b>4</b> leads", "<th>Nome</th>",
+    # 2.0.0-alfa.57: a tela Leads saiu. Os inseridos individualmente têm tela própria (em Bases de leads), com a
+    # mesma tabela; os leads das bases ficam nos pipelines.
+    page = client.get("/v2/crm/bases/inseridos").get_data(as_text=True)
+    for text_ in ("Buscar por nome ou telefone", "Novo lead", "<b>1</b> lead", "<th>Nome</th>",
                   "<th>Funil · etapa</th>", "<th>Na etapa há</th>", "<th>Próximo passo</th>", "SDR · Lead novo",
-                  "Vendas · Reunião agendada", "3d 1h", "Aguardando iniciar o contato", "Atrasada · ", "Reunião · ",
-                  "Instagram", "Indicação"):
+                  "Aguardando iniciar o contato", "Lead Manual", "Indicação"):
         assert text_ in page, text_
-    assert "Por base" not in page and 'name="lead"' not in page  # Leads não mistura as bases
+    assert "Lead A" not in page and "Instagram" not in page and "Todos os funis" not in page
 
     def count(**args):
-        html = client.get("/v2/crm/leads", query_string=args).get_data(as_text=True)
+        html = client.get("/v2/crm/bases/inseridos", query_string=args).get_data(as_text=True)
         return int(html.split("data-live-count><b>")[1].split("<")[0])
 
-    assert count(funil="sdr") == 2 and count(funil="vendas") == 2 and count(funil="sdr:novo") == 2
-    assert count(origem="Instagram") == 3 and count(origem="Indicação") == 1
-    assert count(pessoa=closer) == 2 and count(pessoa=ana) == 1 and count(busca="Manual") == 1
-    assert count(busca="987654301") == 1
+    assert count(busca="Manual") == 1 and count(busca="987654399") == 1 and count(busca="987654301") == 0
+    vendas = client.get("/v2/crm/funil-vendas").get_data(as_text=True)
+    assert "Lead B" in vendas and "Lead C" in vendas
+    assert "Lead A" in client.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+
+
+def test_ver_todos_abre_a_etapa_inteira_no_pipeline(app, client, monkeypatch):
+    """2.0.0-alfa.57: "ver todos" de uma coluna cheia abre a etapa inteira no próprio pipeline (não mais em Leads)."""
+    from app.v2 import crm
+
+    ana = add_user(app, "ana", pd_role="sdr")
+    for name, phone in (("Lead Um", "11987654311"), ("Lead Dois", "11987654312")):
+        client.post("/v2/crm/leads/novo", data={"nome": name, "telefone": phone, "categoria": "inbound", "sdr": ana})
+    monkeypatch.setattr(crm, "MAX_CARDS", 1)
+    board = client.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    assert "+1 lead(s) nesta etapa" in board and 'href="/v2/crm/funil-prospeccao?etapa=novo#etapa-novo">ver todos' in board
+    assert "/v2/crm/leads?" not in board and 'id="etapa-novo"' in board
+    full = client.get("/v2/crm/funil-prospeccao?etapa=novo").get_data(as_text=True)
+    assert "Lead Um" in full and "Lead Dois" in full and "nesta etapa" not in full
+    old = client.get("/v2/crm/leads?etapa=novo&busca=Lead")
+    assert old.status_code == 302 and "/v2/crm/funil-prospeccao?" in old.headers["Location"]
+    assert "etapa=novo" in old.headers["Location"] and "busca=Lead" in old.headers["Location"]
 
 
 def test_menu_saved_by_master_gets_legacy_bases_back(app):
@@ -294,10 +312,14 @@ def test_lead_bases_is_the_legacy_screen_with_manual_leads(app, client):
     assert "Nova base ou importar" in page and ">Envios<" not in page.split('class="v2-nav"')[1].split("</nav>")[0]
     card = page.split("base-card-manual")[1].split("base-card-foot")[0]
     assert "Inseridos individualmente no sistema" in card and "<strong>2</strong>" in card  # o da planilha não conta
-    assert 'href="/v2/crm/leads?base=avulsos"' in card and "Trabalhados" in card
-    leads = client.get("/v2/crm/leads?base=avulsos").get_data(as_text=True)
+    assert 'href="/v2/crm/bases/inseridos"' in card and "Trabalhados" in card
+    leads = client.get("/v2/crm/bases/inseridos").get_data(as_text=True)
+    assert "<h1>Inseridos individualmente no sistema</h1>" in leads
     assert "Manual Um" in leads and "Manual Dois" in leads and "Da Planilha" not in leads
-    assert '<option value="avulsos" selected>' in leads
+    nav = leads.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert 'is-active" href="/v2/comercial/bases/"' in nav  # acende Bases de leads no menu
+    old = client.get("/v2/crm/leads?base=avulsos")  # endereço antigo (a tela Leads saiu na 2.0.0-alfa.57)
+    assert old.status_code == 302 and old.headers["Location"].endswith("/v2/crm/bases/inseridos")
     # as bases do CRM continuam abrindo pelo endereço (Importar leads, ver todos do pipeline) e acendem Bases de leads
     crm_bases = client.get("/v2/crm/bases").get_data(as_text=True)
     assert 'is-active" href="/v2/comercial/bases/"' in crm_bases and 'role="tablist"' not in crm_bases

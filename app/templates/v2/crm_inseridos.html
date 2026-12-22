@@ -1,0 +1,25 @@
+{% extends "v2/layout.html" %}
+{#- Inseridos individualmente no sistema (2.0.0-alfa.57): os leads do Novo lead fora das bases. Abre pelo quadro deles
+    em Bases de leads; a antiga tela Leads saiu. -#}
+{% from "v2/_crm.html" import leads_table, pager, new_lead_dialog with context %}
+{% block title %}Inseridos individualmente no sistema{% endblock %}
+{% block content %}
+<div class="v2-head"><h1>Inseridos individualmente no sistema</h1></div>
+<form class="v2-cof-bar" method="get" role="search" data-live>
+  <label class="v2-searchbar">{{ icon('search', 16) }}<input type="search" name="busca" value="{{ search }}" placeholder="Buscar por nome ou telefone" aria-label="Buscar lead por nome ou telefone"></label>
+  <span class="v2-leads-count muted" data-live-count><b>{{ total|num }}</b> {{ 'lead' if total == 1 else 'leads' }}</span>
+  {% if crm_can('funil_sdr') or crm_can('crm') %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="novo-lead">{{ icon('user-plus', 14) }}Novo lead</button>{% endif %}
+</form>
+
+<div data-live-area>
+<section class="card v2-lead-table">
+  {% if rows %}
+  {{ leads_table(rows, steps) }}
+  {{ pager('v2.crm_manual_leads', page, per_page, total) }}
+  {% else %}
+  <p class="muted">{{ 'Nenhum lead com essa busca.' if search else 'Nenhum lead inserido individualmente ainda. Cadastre um em Novo lead, no Pipeline SDR ou aqui.' }}</p>
+  {% endif %}
+</section>
+</div>
+{% if crm_can('funil_sdr') or crm_can('crm') %}{{ new_lead_dialog(categories, team, sdrs, voltar=request.full_path.rstrip('?'), bases=bases) }}{% endif %}
+{% endblock %}

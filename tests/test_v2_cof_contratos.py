@@ -59,7 +59,7 @@ def modelo_contrato() -> bytes:
 @pytest.fixture
 def r2(monkeypatch):
     arquivos = {"modelos-contrato/ho.pdf": modelo_contrato()}
-    monkeypatch.setattr(cof_arquivos, "configured", lambda: True)
+    monkeypatch.setattr(cof_arquivos, "configured", lambda *_: True)
     monkeypatch.setattr(cof_arquivos, "read", lambda key: arquivos[key])
     monkeypatch.setattr(cof_arquivos, "save", lambda key, body, content_type="application/pdf":
                         arquivos.__setitem__(key, body))

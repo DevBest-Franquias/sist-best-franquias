@@ -6,6 +6,9 @@ navegador baixar ou subir direto no bucket. Nunca usar URL pública do bucket.
 
 Variáveis de ambiente (as mesmas do envio-cof): R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
 (padrão sist-envio-cof) e, só para testes, R2_ENDPOINT (um S3 compatível no lugar do R2).
+
+O sistema de comissões tem outro bucket (origem="com"): cada variável COM_R2_... vale no lugar da R2_... de mesmo
+nome, e sem ela vale a da COF. Só o bucket tem padrão próprio (comissoes-best-arquivos).
 """
 
 import hashlib
@@ -13,6 +16,7 @@ import hmac
 import os
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from urllib.parse import quote
 
@@ -26,17 +30,22 @@ class R2Error(Exception):
     pass
 
 
-def settings() -> dict:
-    account = os.environ.get("R2_ACCOUNT_ID", "").strip()
-    endpoint = os.environ.get("R2_ENDPOINT", "").strip().rstrip("/") or (
-        f"https://{account}.r2.cloudflarestorage.com" if account else "")
-    return {"endpoint": endpoint, "key": os.environ.get("R2_ACCESS_KEY_ID", "").strip(),
-            "secret": os.environ.get("R2_SECRET_ACCESS_KEY", "").strip(),
-            "bucket": os.environ.get("R2_BUCKET", "").strip() or "sist-envio-cof"}
+BUCKETS = {"cof": "sist-envio-cof", "com": "comissoes-best-arquivos"}
 
 
-def configured() -> bool:
-    s = settings()
+def settings(origem: str = "cof") -> dict:
+    def var(nome: str, herda: bool = True) -> str:
+        proprio = os.environ.get(f"COM_{nome}", "").strip() if origem == "com" else ""
+        return proprio or (os.environ.get(nome, "").strip() if herda or origem == "cof" else "")
+
+    account = var("R2_ACCOUNT_ID")
+    endpoint = var("R2_ENDPOINT").rstrip("/") or (f"https://{account}.r2.cloudflarestorage.com" if account else "")
+    return {"endpoint": endpoint, "key": var("R2_ACCESS_KEY_ID"), "secret": var("R2_SECRET_ACCESS_KEY"),
+            "bucket": var("R2_BUCKET", herda=False) or BUCKETS[origem]}
+
+
+def configured(origem: str = "cof") -> bool:
+    s = settings(origem)
     return bool(s["endpoint"] and s["key"] and s["secret"])
 
 
@@ -157,6 +166,32 @@ def size(object_key: str) -> int | None:
         if exc.code == 404:
             return None
         raise R2Error(f"R2 respondeu {exc.code} ao conferir {object_key}.") from exc
+
+
+def listar(origem: str) -> dict[str, int]:
+    """Todos os arquivos do bucket: caminho -> tamanho (de mil em mil, numa requisição só cada)."""
+    s = settings(origem)
+    if not configured(origem):
+        raise R2Error(f"Acesso ao bucket {s['bucket']} não configurado (chaves do R2 na Vercel).")
+    host = s["endpoint"].split("://", 1)[1].split("/", 1)[0]
+    path, out, token = f"/{s['bucket']}", {}, None
+    while True:
+        extra = {"list-type": "2", **({"continuation-token": token} if token else {})}
+        query = presign("GET", host, path, s["key"], s["secret"], datetime.now(timezone.utc), 60, extra=extra)
+        try:
+            with urllib.request.urlopen(f"{s['endpoint']}{path}?{query}", timeout=TIMEOUT) as response:
+                root = ET.fromstring(response.read())
+        except urllib.error.HTTPError as exc:
+            raise R2Error(f"O R2 recusou a leitura do bucket {s['bucket']} (resposta {exc.code}). Confira se a chave "
+                          "alcança esse bucket.") from exc
+        except (urllib.error.URLError, OSError) as exc:
+            raise R2Error(f"Não foi possível falar com o R2 ({exc.__class__.__name__}).") from exc
+        ns = root.tag.split("}")[0] + "}" if root.tag.startswith("{") else ""
+        for item in root.iter(f"{ns}Contents"):
+            out[item.findtext(f"{ns}Key")] = int(item.findtext(f"{ns}Size") or 0)
+        token = root.findtext(f"{ns}NextContinuationToken")
+        if root.findtext(f"{ns}IsTruncated") != "true" or not token:
+            return out
 
 
 def check() -> tuple[bool, str]:

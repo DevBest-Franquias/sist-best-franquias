@@ -56,8 +56,6 @@ _PAGES = [
          also="onboarding"),
     Page("crm.painel", "Painel", "layout-dashboard", "v2.crm_painel", {}, ("crm", "reunioes"), "crm",
          "Funis, números do mês e as reuniões: para registrar, próximas, comparecimento e no-show"),
-    Page("crm.leads", "Leads", "users", "v2.crm_leads", {}, "crm", "crm",
-         "Todos os leads do CRM: funil, etapa, responsável e próximo passo"),
     Page("crm.bases", "Bases de leads", "layers", "v2.lead_bases", {}, "crm_bases", "crm",
          "Planilhas importadas que viram leads, e direcionar para os SDRs"),
     Page("crm.sdr", "Pipeline SDR", "funnel", "v2.crm_sdr", {}, "funil_sdr", "crm",
@@ -192,6 +190,8 @@ def current_key(fallback: bool = True) -> str | None:
             return "crm.mensagens"
         if name == "metas" or name.startswith("metas_"):
             return _metas_key()
+        if name == "manual_leads":  # Inseridos individualmente, dentro de Bases de leads (2.0.0-alfa.57)
+            return "bases"
         # lista e ficha do lead (Leads está fora do menu desde a 2.0.0-alfa.35): o funil de onde a pessoa costuma vir
         if not fallback:
             return None

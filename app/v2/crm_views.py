@@ -73,27 +73,33 @@ def crm_painel():
 
 @bp.route("/crm/leads")
 def crm_leads():
-    """Todos os leads do CRM numa tabela: nome, telefone, origem, funil e etapa, responsável, tempo na etapa e o
-    próximo passo. As bases de leads têm tela própria (Bases de leads)."""
-    if not crm.can_open():
-        abort(404)
+    """A tela Leads saiu na 2.0.0-alfa.57. O endereço antigo leva ao lugar certo: os inseridos individualmente para a
+    tela deles (em Bases de leads) e o resto para o pipeline do funil pedido, com a etapa aberta inteira."""
+    search = request.args.get("busca", "")
+    if request.args.get("base") == "avulsos":
+        return redirect(url_for("v2.crm_manual_leads", **({"busca": search} if search else {})))
+    kind, _, stage = request.args.get("funil", "").partition(":")
+    stage = stage or request.args.get("etapa", "")
+    endpoint = {"vendas": "v2.crm_vendas", "onboarding": "v2.crm_onboarding"}.get(kind, "v2.crm_sdr")
+    args = {k: v for k, v in (("busca", search), ("etapa", stage), ("pessoa", request.args.get("pessoa", "")))
+            if v and v != "-1"}
+    return redirect(url_for(endpoint, **args))
+
+
+@bp.route("/crm/bases/inseridos")
+def crm_manual_leads():
+    """Inseridos individualmente no sistema (2.0.0-alfa.57): os leads do Novo lead que não estão em nenhuma base, com
+    busca, etapa, responsável e próximo passo. Abre pelo quadro deles em Bases de leads."""
     page = max(request.args.get("pagina", type=int) or 1, 1)
     search = request.args.get("busca", "")
-    funnel = request.args.get("funil", "")
-    origin = request.args.get("origem", "")
-    owner = _owner_arg()
-    manual = request.args.get("base") == "avulsos"  # quadro Inseridos individualmente, em Bases de leads
-    rows, total = crm.leads_page(search, funnel, origin, owner, page, manual=manual)
+    rows, total = crm.leads_page(search, page=page, manual=True)
     now = crm.now_br()
     nexts = atividades.next_by_lead([l.id for l in rows])
     meetings = crm.meetings_by_lead([l.id for l in rows])
     steps = {l.id: atividades.next_step(nexts.get(l.id), now) or crm.next_step(meetings.get(l.id), now) for l in rows}
-    return render_template("v2/crm_leads.html", rows=rows, total=total, page=page, per_page=50, search=search,
-                           funnel=funnel, origin=origin, owner=owner, funnels=crm.funnel_choices(),
-                           origins=crm.origin_choices(), owners=crm.owner_choices() if crm.is_team() else [],
+    return render_template("v2/crm_inseridos.html", rows=rows, total=total, page=page, per_page=50, search=search,
                            steps=steps, now=now, stage_label=crm.stage_label, owner_of=crm.owner_of,
                            time_in_stage=crm.time_in_stage, sdrs=crm.sdr_choices(), bases=crm.origin_bases(),
-                           filtered=bool(search or funnel or origin or owner or manual), manual=manual,
                            **{k: v for k, v in _common().items() if k != "now"})
 
 
@@ -421,7 +427,7 @@ def crm_event_date(lead_id, event_id):
 def _board(funnel: str, template: str):
     owner = _owner_arg()
     search = request.args.get("busca", "")
-    columns = crm.board(funnel, owner, search)
+    columns = crm.board(funnel, owner, search, full=request.args.get("etapa", ""))
     ids = [lead.id for col in columns for lead in col.leads]
     choices = {"sdr": crm.sdr_choices, "vendas": crm.closer_choices, "onboarding": crm.implantador_choices}[funnel]()
     atividades.safe_expire()

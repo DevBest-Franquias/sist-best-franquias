@@ -21,7 +21,7 @@
 <div data-live-area>
 <div class="v2-board" role="list" aria-label="Etapas">
   {% for col in columns %}
-  <section class="v2-col {{ 'is-win' if col.key in ('reuniao' if sdr else 'ganho',) }} {{ 'is-lost' if col.key in ('perdido', 'perda') }}" role="listitem" aria-label="{{ col.label }}: {{ col.count }} leads">
+  <section id="etapa-{{ col.key }}" class="v2-col {{ 'is-win' if col.key in ('reuniao' if sdr else 'ganho',) }} {{ 'is-lost' if col.key in ('perdido', 'perda') }}" role="listitem" aria-label="{{ col.label }}: {{ col.count }} leads">
     <header class="v2-col-head"><strong>{{ col.label }}{% if sdr and col.key == 'reuniao' %} <small>ganho</small>{% endif %}</strong><span class="v2-col-count">{{ col.count|num }}</span></header>
     <div class="v2-col-body">
       {% for l in col.leads %}
@@ -52,7 +52,7 @@
       {% else %}
       <p class="v2-col-empty">Nenhum lead</p>
       {% endfor %}
-      {% if col.count > col.leads|length %}<p class="v2-col-more">+{{ (col.count - col.leads|length)|num }} lead(s) nesta etapa{% if crm_can('crm') %} · <a href="{{ url_for('v2.crm_leads', funil='onboarding:' ~ col.key) if onb else (url_for('v2.crm_leads', etapa=col.key) if sdr else url_for('v2.crm_leads')) }}">ver todos</a>{% endif %}</p>{% endif %}
+      {% if col.count > col.leads|length %}<p class="v2-col-more">+{{ (col.count - col.leads|length)|num }} lead(s) nesta etapa · <a href="{{ url_for(request.endpoint, etapa=col.key, busca=search or None, pessoa=owner or None) }}#etapa-{{ col.key }}">ver todos</a></p>{% endif %}
     </div>
   </section>
   {% endfor %}

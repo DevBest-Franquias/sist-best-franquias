@@ -294,6 +294,11 @@ def _bases_trazidas(conn) -> None:
     criada por NEW_COLUMNS; nada a mudar nos dados. O botão de trazer saiu na alfa.45 (a coluna fica)."""
 
 
+def _comissoes(conn) -> None:
+    """2.0.0-alfa.56: tabelas do sistema de comissões (v2_com_*, pelo create_all, em com_tabelas.py). Os dados vêm pela
+    cópia (com_copia.py), que o admin master roda em Configurações → Dados e integrações."""
+
+
 def _implantacao(conn) -> None:
     """Implantação do franqueado: cria o modelo padrão do cronograma (tabelas v2_onb_plan e v2_onb_step pelo
     create_all; v2_lead_event.onb_step_id pelo NEW_COLUMNS) e dá as telas novas a quem tem as sessões marcadas uma a
@@ -334,7 +339,8 @@ MIGRATIONS = [
      _areas_no_topo),
     (15, "2.0.0-alfa.28 · foto de perfil de cada pessoa", _fotos),
     (16, "2.0.0-alfa.44 · bases do sistema atual trazidas para as Bases de leads", _bases_trazidas),
-    (17, "Implantação do franqueado: painel por semana, cronograma e modelos", _implantacao),
+    (17, "2.0.0-alfa.56 · tabelas do sistema de comissões", _comissoes),
+    (18, "Implantação do franqueado: painel por semana, cronograma e modelos", _implantacao),
 ]
 
 
