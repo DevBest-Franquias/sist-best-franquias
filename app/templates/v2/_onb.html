@@ -1,0 +1,53 @@
+{#- Cronograma em Gantt, do franqueado ou do modelo. Cada coluna é um dia; no zoom normal cabe o prazo inteiro. -#}
+{% macro gantt_chart(plan, g_, can_edit, people, states) -%}
+{% set model = plan.lead_id is none %}
+<section class="onb-gantt" data-gantt style="--dias: {{ g_.total }}" data-total="{{ g_.total }}">
+  <div class="onb-bar">
+    {% if not model %}<ul class="onb-legend" aria-label="Legenda">{% for k, v in states.items() %}<li class="is-{{ k }}">{{ v }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted small">Dia 1 é o início do onboarding de cada franqueado.</p>{% endif %}
+    <div class="bp-seg onb-zoom" role="group" aria-label="Quantos dias aparecem na tela" data-gantt-zoom hidden>
+      <button type="button" class="on" data-days="0" aria-pressed="true">{{ plan.days }} dias</button>
+      <button type="button" data-days="14" aria-pressed="false">14 dias</button>
+      <button type="button" data-days="7" aria-pressed="false">7 dias</button>
+    </div>
+  </div>
+  <div class="onb-scroll" data-gantt-scroll tabindex="0" role="region" aria-label="Cronograma, role para os lados se precisar">
+    <div class="onb-chart" data-gantt-chart>
+      <div class="onb-row onb-head">
+        <div class="onb-name"><strong>Etapa</strong></div>
+        <div class="onb-track">
+          <div class="onb-bands">{% for b in g_.bands %}<span style="flex: {{ b.span }} 0 0"><b>{{ b.label }}</b><small>{% if b.start %}{{ b.start.strftime('%d/%m') }} a {{ b.end.strftime('%d/%m') }}{% else %}dias {{ b.first }} a {{ b.last }}{% endif %}</small></span>{% endfor %}</div>
+          <div class="onb-days" aria-hidden="true">{% for d in g_.days %}<span class="{{ 'is-off' if d.weekend }} {{ 'is-today' if d.today }}" title="{{ 'Dia ' ~ d.n ~ (' · ' ~ d.date.strftime('%d/%m/%Y') if d.date else '') }}">{{ d.date.day if d.date else d.n }}</span>{% endfor %}</div>
+        </div>
+      </div>
+      {% for week, rows in g_.rows.items() %}
+      <div class="onb-group" data-gantt-group="{{ week }}">
+        <div class="onb-row onb-week">
+          <div class="onb-name"><button type="button" class="onb-fold" data-gantt-fold aria-expanded="true">{{ icon('chevron-down', 14) }}Semana {{ week }}</button><small class="muted">{{ g_.week_done[week] ~ '/' if not model }}{{ rows|length }}</small>
+            {% if can_edit %}<a class="icon-btn" href="{{ url_for('v2.crm_onb_step_new', plan_id=plan.id, semana=week) }}" data-modal aria-label="Nova etapa na semana {{ week }}" title="Nova etapa">{{ icon('plus', 14) }}</a>{% endif %}</div>
+          <div class="onb-track"></div>
+        </div>
+        {% for r in rows %}{% set s = r.step %}
+        <div class="onb-row onb-step is-{{ r.state }}" data-gantt-step="{{ s.id }}" data-deps="{{ r.deps }}">
+          <div class="onb-name">
+            {% if not model %}
+              {% if can_edit %}<form method="post" action="{{ url_for('v2.crm_onb_step_done', step_id=s.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="feita" value="{{ '0' if s.done_at else '1' }}"><button type="submit" class="onb-chk" aria-label="{{ 'Reabrir' if s.done_at else 'Concluir' }} {{ s.title }}" title="{{ 'Reabrir' if s.done_at else 'Concluir' }}">{{ icon('check', 13) }}</button></form>
+              {% else %}<span class="onb-chk" role="img" aria-label="{{ states[r.state] }}">{{ icon('check', 13) }}</span>{% endif %}
+            {% endif %}
+            <a href="{{ url_for('v2.crm_onb_step', step_id=s.id) }}" data-modal data-gantt-open="{{ s.id }}" title="{{ s.title }}"><span>{{ s.title }}</span>
+              <small>{% if model %}dia {{ s.start_day }}{% if s.end_day != s.start_day %} a {{ s.end_day }}{% endif %}{% if s.owner_id %} · {{ people[s.owner_id].display_name if s.owner_id in people }}{% endif %}{% else %}{{ states[r.state] }} · {{ 'feita em ' ~ s.done_at.strftime('%d/%m') if s.done_at else 'até ' ~ r.end.strftime('%d/%m') }}{% endif %}{% if r.notes %} · {{ r.notes }} {{ 'nota' if r.notes == 1 else 'notas' }}{% endif %}</small></a>
+          </div>
+          <div class="onb-track">
+            <a class="onb-pill" href="{{ url_for('v2.crm_onb_step', step_id=s.id) }}" data-modal tabindex="-1" aria-hidden="true" data-gantt-pill style="left: {{ r.left|round(3) }}%; width: {{ r.width|round(3) }}%" title="{{ s.title }} · {% if model %}dia {{ s.start_day }} a {{ s.end_day }}{% else %}{{ r.start.strftime('%d/%m') }} a {{ r.end.strftime('%d/%m') }} · {{ states[r.state] }}{% endif %}{% if r.waiting and not model and not s.done_at %} · espera: {{ r.waiting|join(', ') }}{% endif %}">{% if r.waiting and not model and not s.done_at %}{{ icon('lock', 11) }}{% elif s.done_at %}{{ icon('check', 11) }}{% endif %}</a>
+          </div>
+        </div>
+        {% else %}<div class="onb-row onb-none"><div class="onb-name muted small">Nenhuma etapa</div><div class="onb-track"></div></div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      {% if g_.today_left is not none %}<div class="onb-today" aria-hidden="true"><i style="left: {{ g_.today_left|round(3) }}%" data-gantt-today><b>Hoje</b></i></div>{% endif %}
+      <svg class="onb-lines" data-gantt-lines aria-hidden="true"></svg>
+    </div>
+  </div>
+</section>
+{%- endmacro %}

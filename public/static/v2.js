@@ -635,3 +635,137 @@
     if (on) input.focus();
   });
 })();
+
+/* Implantação: arrastar o franqueado entre as semanas (ou escolher a semana no card, que também serve no celular). */
+(function () {
+  var board = document.querySelector("[data-onb-board]");
+  if (!board) return;
+  var dragged = null;
+  function recount() {
+    board.querySelectorAll("[data-week]").forEach(function (col) {
+      var n = col.querySelectorAll(".onb-card").length;
+      col.querySelector("[data-count]").textContent = n;
+      col.querySelector("[data-empty]").hidden = n > 0;
+    });
+  }
+  function move(card, week) {
+    var form = card.querySelector("[data-onb-move]"), from = card.parentElement, next = card.nextElementSibling;
+    var target = board.querySelector('[data-week="' + week + '"] [data-drop]');
+    if (!target || target === from) return;
+    var old = from.closest("[data-week]").dataset.week;
+    target.insertBefore(card, target.querySelector("[data-empty]"));
+    form.elements.semana.value = week;
+    recount();
+    fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin",
+                         headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) {
+        if (!r.ok || r.redirected) throw new Error(r.status); // redirecionou: sem permissão ou sessão encerrada
+      })
+      .catch(function () {
+        from.insertBefore(card, next);
+        form.elements.semana.value = old;
+        recount();
+        window.alert("Não foi possível mover o card. Ele voltou para a semana " + old + ".");
+      });
+  }
+  board.addEventListener("dragstart", function (e) {
+    dragged = e.target.closest(".onb-card");
+    if (!dragged) return;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", dragged.dataset.lead);
+    dragged.classList.add("is-dragging");
+  });
+  function clear() { board.querySelectorAll(".is-over").forEach(function (c) { c.classList.remove("is-over"); }); }
+  board.addEventListener("dragend", function () { if (dragged) dragged.classList.remove("is-dragging"); dragged = null; clear(); });
+  board.addEventListener("dragover", function (e) {
+    var col = e.target.closest("[data-week]");
+    if (!dragged || !col) return;
+    e.preventDefault();
+    if (!col.classList.contains("is-over")) { clear(); col.classList.add("is-over"); }
+  });
+  board.addEventListener("drop", function (e) {
+    var col = e.target.closest("[data-week]");
+    if (!dragged || !col) return;
+    e.preventDefault();
+    clear();
+    move(dragged, col.dataset.week);
+  });
+  board.addEventListener("change", function (e) {
+    var form = e.target.closest("[data-onb-move]");
+    if (form) move(form.closest(".onb-card"), e.target.value);
+  });
+})();
+
+/* Cronograma (Gantt): zoom, recolher semanas e as setas das dependências. */
+(function () {
+  var root = document.querySelector("[data-gantt]");
+  if (!root) return;
+  var chart = root.querySelector("[data-gantt-chart]"), scroll = root.querySelector("[data-gantt-scroll]");
+  var svg = root.querySelector("[data-gantt-lines]"), zoom = root.querySelector("[data-gantt-zoom]");
+  var total = Number(root.dataset.total), NS = "http://www.w3.org/2000/svg";
+  function add(d, cls) {
+    var p = document.createElementNS(NS, "path");
+    p.setAttribute("d", d);
+    if (cls) p.setAttribute("class", cls);
+    svg.appendChild(p);
+  }
+  function lines() {
+    svg.textContent = "";
+    var box = chart.getBoundingClientRect(), spots = {};
+    chart.querySelectorAll("[data-gantt-step]").forEach(function (row) {
+      if (!row.offsetParent) return; // semana recolhida
+      var r = row.querySelector("[data-gantt-pill]").getBoundingClientRect();
+      spots[row.dataset.ganttStep] = { l: r.left - box.left, r: r.right - box.left, y: r.top - box.top + r.height / 2 };
+    });
+    chart.querySelectorAll("[data-gantt-step]").forEach(function (row) {
+      var to = spots[row.dataset.ganttStep];
+      if (!to || !row.dataset.deps) return;
+      row.dataset.deps.split(",").forEach(function (id) {
+        var from = spots[id];
+        if (!from) return;
+        var out = from.r + 6, into = to.l - 7;
+        if (into >= out) add("M" + from.r + " " + from.y + "H" + out + "V" + to.y + "H" + into);
+        else {
+          var mid = to.y + (to.y > from.y ? -16 : 16); // começa antes de a outra acabar: contorna por entre as linhas
+          add("M" + from.r + " " + from.y + "H" + out + "V" + mid + "H" + (into - 4) + "V" + to.y + "H" + into);
+        }
+        add("M" + (to.l - 1) + " " + to.y + "l-7 -4v8z", "seta");
+      });
+    });
+  }
+  function setZoom(days) {
+    zoom.querySelectorAll("button").forEach(function (b) {
+      var on = b.dataset.days === String(days);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    chart.style.setProperty("--zoom", Number(days) ? Math.max(total / Number(days), 1) : 1);
+    var today = chart.querySelector("[data-gantt-today]");
+    var left = today ? today.offsetLeft : 0;
+    scroll.scrollLeft = Number(days) ? Math.max(left - 80, 0) : 0;
+    lines();
+  }
+  var saved = "0";
+  try { saved = localStorage.getItem("onb-zoom") || "0"; } catch (e) {}
+  if (!zoom.querySelector('[data-days="' + saved + '"]')) saved = "0";
+  zoom.hidden = false;
+  zoom.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    try { localStorage.setItem("onb-zoom", b.dataset.days); } catch (err) {}
+    setZoom(b.dataset.days);
+  });
+  root.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-gantt-fold]");
+    if (!b) return;
+    var folded = b.closest("[data-gantt-group]").classList.toggle("is-folded");
+    b.setAttribute("aria-expanded", String(!folded));
+    lines();
+  });
+  setZoom(saved);
+  if (window.ResizeObserver) new ResizeObserver(lines).observe(chart); else window.addEventListener("resize", lines);
+  // #etapa-12: abre a etapa (volta da anotação e link do perfil)
+  var hash = /^#etapa-(\d+)$/.exec(location.hash);
+  var link = hash && root.querySelector('[data-gantt-open="' + hash[1] + '"]');
+  if (link) { history.replaceState(null, "", location.pathname + location.search); link.click(); }
+})();

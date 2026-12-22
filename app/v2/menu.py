@@ -9,7 +9,7 @@ vale mais. O menu só decide onde cada tela aparece: quem pode abrir cada tela c
 
 from dataclasses import dataclass, field
 
-from flask import request, url_for
+from flask import g, request, url_for
 
 from . import atividades, secoes
 
@@ -119,6 +119,10 @@ _PAGES = [
     Page("marketing.painel", "Painel", "megaphone", "v2.block_tab", _block("marketing"), "marketing", "marketing"),
     Page("marketing.copy", "Guia de copy e contratos", "file-text", "v2.block_tab", _block("marketing", "copy"),
          "marketing", "marketing", "Sistema próprio, em integração"),
+    Page("onboarding.implantacao", "Painel de implantação", "layout-dashboard", "v2.crm_onb_board", {}, "onboarding",
+         "onboarding", "Franqueados em implantação por semana, com o cronograma de cada um"),
+    Page("onboarding.modelos", "Modelos de cronograma", "layers", "v2.crm_onb_models", {}, "onboarding", "onboarding",
+         "Etapas, prazos, responsáveis e dependências que cada franqueado novo recebe"),
     Page("onboarding.funil", "Funil de onboarding", "kanban", "v2.crm_onboarding", {}, "onboarding", "onboarding",
          "Do contrato assinado ao franqueado implantado, com o implantador"),
     Page("onboarding.painel", "Painel do Pipedrive", "rocket", "v2.block_tab", _block("onboarding"), "onboarding",
@@ -142,7 +146,8 @@ MENU = [
                "crm.metas_closer", "bases", "crm.cadencias", "crm.mensagens",
                "cof", "cof.contratos", "cof.formulario"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "",
-     "pages": ["onboarding.funil", "onboarding.atividades", "onboarding.painel"]},
+     "pages": ["onboarding.implantacao", "onboarding.atividades", "onboarding.funil", "onboarding.modelos",
+               "onboarding.painel"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
     {"id": "gestao", "label": "Gestão à Vista", "icon": "gauge", "status": "",
      "pages": ["gestao.painel", "gestao.metas", "crm.metas_operacao"]},
@@ -173,6 +178,12 @@ def current_key(fallback: bool = True) -> str | None:
             return {"sdr": "crm.atividades", "closer": "crm.atividades_closer"}.get(role, "onboarding.atividades")
         if name in ("painel", "sdr", "vendas", "cadencias", "mensagens"):
             return f"crm.{name}"
+        if name in ("onb_board", "onb_move"):
+            return "onboarding.implantacao"
+        if name.startswith("onb_model"):
+            return "onboarding.modelos"
+        if name.startswith("onb_") and fallback and secoes.can("onboarding"):
+            return "onboarding.implantacao"  # cronograma e etapas de um franqueado
         if name in ("onboarding", "move_onb"):
             return "onboarding.funil"
         if name.startswith(("cadencia", "horario")):
@@ -184,6 +195,8 @@ def current_key(fallback: bool = True) -> str | None:
         # lista e ficha do lead (Leads está fora do menu desde a 2.0.0-alfa.35): o funil de onde a pessoa costuma vir
         if not fallback:
             return None
+        if g.get("v2_menu_key") and secoes.can("onboarding"):
+            return g.v2_menu_key
         for key, access in (("crm.sdr", "funil_sdr"), ("crm.vendas", "funil_vendas"),
                             ("onboarding.funil", "onboarding")):
             if secoes.can(access):

@@ -29,7 +29,7 @@
 <div class="bp-lead">
   <header class="bp-dh">
     <div class="bp-dtop">
-      <a class="icon-btn" href="{{ request.referrer if request.referrer and '/v2/crm/' in request.referrer and '/crm/leads/' ~ lead.id not in request.referrer else url_for('v2.crm_vendas' if lead.sales_stage else 'v2.crm_sdr') }}" aria-label="Fechar">{{ icon('x', 18) }}</a>
+      <a class="icon-btn" href="{{ request.referrer if request.referrer and '/v2/crm/' in request.referrer and '/crm/leads/' ~ lead.id not in request.referrer else url_for('v2.crm_onb_board' if lead.onb_stage and crm_can('onboarding') else ('v2.crm_vendas' if lead.sales_stage else 'v2.crm_sdr')) }}" aria-label="Fechar">{{ icon('x', 18) }}</a>
       <div class="grow">
         <h1>{{ lead.name }}</h1>
         <p class="muted small">Lead #{{ lead.id }} · {{ categories[lead.category] }}{% if lead.origin %} · {{ lead.origin }}{% endif %} · desde {{ lead.created_at.strftime('%d/%m/%Y') }}</p>
@@ -42,6 +42,7 @@
       </div>
       {% endif %}
     </div>
+    {% if has_plan %}{% set tab = 'perfil' %}{% include "v2/_onb_abas.html" %}{% endif %}
     {% if not closed %}
     <div class="bp-steprow">
       <div class="bp-steps" role="group" aria-label="Etapas do {{ funnel_name[funnel] }}">
@@ -70,8 +71,8 @@
     <aside class="bp-dleft" aria-label="Dados do lead">
       {#- Dados do potencial franqueado -#}
       <details class="bp-sec" open>
-        <summary><span class="num">{{ icon('user', 13) }}</span><span>Dados do potencial franqueado</span><span class="bp-bd {{ 'green' if cliente_count == 5 }}">{{ cliente_count }}/5</span>{% if not show.sdr %}<span class="bp-bd" title="Somente leitura">leitura</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
-        {% if show.sdr %}
+        <summary><span class="num">{{ icon('user', 13) }}</span><span>Dados do potencial franqueado</span><span class="bp-bd {{ 'green' if cliente_count == 5 }}">{{ cliente_count }}/5</span>{% if not (show.sdr or show.onb) %}<span class="bp-bd" title="Somente leitura">leitura</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+        {% if show.sdr or show.onb %}
         <form class="bp-sb" method="post" action="{{ url_for('v2.crm_edit', lead_id=lead.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           {% if team %}
@@ -93,6 +94,22 @@
         <dl class="bp-sb v2-dl"><dt>SDR</dt><dd>{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% if lead.closer_id %}<dt>Closer</dt><dd>{{ person(people, lead.closer_id) }}</dd>{% endif %}{% if lead.impl_id %}<dt>Implantador</dt><dd>{{ person(people, lead.impl_id) }}</dd>{% endif %}{% if lead.consultor_id %}<dt>Consultor estratégico</dt><dd>{{ person(people, lead.consultor_id) }}</dd>{% endif %}<dt>Telefone</dt><dd>{{ lead.phone|phone }}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd><dt>Categoria</dt><dd>{{ categories[lead.category] }}</dd><dt>Canal de origem</dt><dd>{{ lead.origin or '—' }}</dd></dl>
         {% endif %}
       </details>
+
+      {% if has_plan %}
+      {#- Unidade: dados que o implantador completa e todas as áreas veem -#}
+      <details class="bp-sec" {{ 'open' if onb_ctx }} id="unidade">
+        <summary><span class="num">{{ icon('rocket', 13) }}</span><span>Unidade do franqueado</span><span class="bp-bd {{ 'green' if unit|selectattr('text')|list|length == unit|length }}">{{ unit|selectattr('text')|list|length }}/{{ unit|length }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+        {% if show.onb %}
+        <form class="bp-sb" method="post" action="{{ url_for('v2.crm_onb_unit', lead_id=lead.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% for u in unit %}<label class="field">{{ u.label }}<input name="{{ u.key }}" value="{{ u.text }}" maxlength="200" {% if u.kind == 'money' %}inputmode="decimal" placeholder="R$ 0,00"{% elif u.kind == 'phone' %}inputmode="numeric" data-fone{% elif u.kind == 'cnpj' %}placeholder="00.000.000/0000-00"{% elif u.key == 'onb_unidade' %}placeholder="Ex.: 0002"{% endif %}></label>{% endfor %}
+          <div class="form-actions"><button class="btn btn-sm" type="submit">Salvar unidade</button></div>
+        </form>
+        {% else %}
+        <dl class="bp-sb v2-dl">{% for u in unit %}<dt>{{ u.label }}</dt><dd>{{ u.text or '—' }}</dd>{% endfor %}</dl>
+        {% endif %}
+      </details>
+      {% endif %}
 
       {#- 1 Qualificação SDR -#}
       <details class="bp-sec" {{ 'open' if sdr_ctx }}>
@@ -316,6 +333,7 @@
               {% elif e.kind == 'nota' %}
                 <li data-k="note"><span class="bp-tdot nt">{{ icon('sticky-note', 15) }}</span>
                   <div class="bp-note"><div class="nh"><b>{{ person(people, e.user_id, 'BestPipe') }}</b><small>{{ e.at.strftime('%d/%m/%Y %H:%M') }}</small></div>
+                  {% if e.onb_step_id in step_titles %}<a class="bp-note-step" href="{{ url_for('v2.crm_onb_plan', lead_id=lead.id) }}#etapa-{{ e.onb_step_id }}">{{ icon('rocket', 12) }}{{ step_titles[e.onb_step_id] }}</a>{% endif %}
                   <div class="nt">{{ e.text }}</div>
                   {% if files.get(e.id) %}<div class="bp-files">{% for f in files[e.id] %}<a class="bp-file-chip" href="{{ url_for('v2.crm_lead_file', lead_id=lead.id, file_id=f.id) }}">{{ icon('paperclip', 12) }}{{ f.filename }} · {{ [1, (f.size / 1024)|round|int]|max }} KB</a>{% endfor %}</div>{% endif %}
                   {{ edit_date(e) }}</div></li>

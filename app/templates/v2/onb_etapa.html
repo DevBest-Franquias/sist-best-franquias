@@ -1,0 +1,77 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import person with context %}
+{% block title %}{{ step.title if step else 'Nova etapa' }}{% endblock %}
+{% block content %}
+{% set model = lead is none %}
+{% set dep_ids = step.dep_ids if step else [] %}
+<div class="bp-modal {{ 'bp-modal-wide' if step and lead }}" data-modal-body>
+  <header class="dialog-head">
+    <div><h2>{{ step.title if step else 'Nova etapa' }}</h2>
+      <p class="muted">{{ lead.name if lead else 'Modelo ' ~ plan.name }} · semana {{ week }}{% if step and lead %} · <span class="onb-state is-{{ state }}">{{ states[state] }}</span>{% endif %}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
+  </header>
+  <div class="{{ 'onb-split' if step and lead }}">
+    <div>
+      {% if step and lead and can_edit %}
+      <form method="post" action="{{ url_for('v2.crm_onb_step_done', step_id=step.id) }}" class="onb-doneform">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="feita" value="{{ '0' if step.done_at else '1' }}">
+        <button class="btn btn-sm {{ '' if step.done_at else 'btn-primary' }}" type="submit">{{ icon('undo' if step.done_at else 'check', 14) }}{{ 'Reabrir etapa' if step.done_at else 'Marcar como concluída' }}</button>
+      </form>
+      {% endif %}
+      {% if step and step.done_at %}<p class="muted small">Concluída em {{ step.done_at.strftime('%d/%m/%Y às %H:%M') }} por {{ person(people, step.done_by) }}.</p>{% endif %}
+      {% set waiting = others|selectattr('id', 'in', dep_ids)|rejectattr('done_at')|map(attribute='title')|list %}
+      {% if lead and step and not step.done_at and waiting %}<div class="bp-hint warn">{{ icon('lock', 16) }}<span>Depende de etapa em aberto: {{ waiting|join(', ') }}.</span></div>{% endif %}
+      {% if can_edit %}
+      <form method="post" action="{{ url_for('v2.crm_onb_step_save', step_id=step.id) if step else url_for('v2.crm_onb_step_new', plan_id=plan.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">Nome da etapa <span class="req">*</span><input name="titulo" required maxlength="200" value="{{ step.title if step else '' }}"></label>
+        <div class="v2-form-grid">
+          <label class="field">Semana<select name="semana">{% for w in (1, 2, 3, 4) %}<option value="{{ w }}" {{ 'selected' if w == week }}>Semana {{ w }}</option>{% endfor %}</select></label>
+          <label class="field">Responsável<select name="responsavel"><option value="">Implantador do franqueado</option>{% for p in users %}<option value="{{ p.id }}" {{ 'selected' if step and step.owner_id == p.id }}>{{ p.display_name }}</option>{% endfor %}</select></label>
+          {% if model %}
+          <label class="field">Dia de início <span class="req">*</span><input type="number" name="inicio" required min="1" max="365" value="{{ start }}"></label>
+          <label class="field">Dia do prazo <span class="req">*</span><input type="number" name="prazo" required min="1" max="365" value="{{ end }}"></label>
+          {% else %}
+          <label class="field">Início <span class="req">*</span><input type="date" name="inicio" required min="{{ min_date.isoformat() }}" value="{{ start_date.isoformat() }}"></label>
+          <label class="field">Prazo <span class="req">*</span><input type="date" name="prazo" required min="{{ min_date.isoformat() }}" value="{{ end_date.isoformat() }}"></label>
+          {% endif %}
+        </div>
+        {% if step %}<label class="bp-ckl"><input type="checkbox" name="empurrar" value="1" checked>Se o prazo mudar, andar junto as etapas que dependem desta</label>{% endif %}
+        <label class="field">Descrição<textarea name="descricao" rows="8" maxlength="4000" placeholder="O que fazer nesta etapa">{{ (step.description or '') if step else '' }}</textarea></label>
+        {% if others %}
+        <details class="onb-deps" {{ 'open' if dep_ids }}><summary>Depende de{% if dep_ids %} <span class="bp-bd">{{ dep_ids|length }}</span>{% endif %}</summary>
+          <div>{% for o in others %}<label class="bp-ckl"><input type="checkbox" name="depende" value="{{ o.id }}" {{ 'checked' if o.id in dep_ids }}><span>{{ o.title }} <small class="muted">semana {{ o.week }}</small></span></label>{% endfor %}</div>
+        </details>{% endif %}
+        <div class="form-actions">
+          {% if step %}<button class="btn btn-danger btn-sm" type="submit" name="excluir" value="1" formnovalidate data-confirm="Excluir esta etapa?">{{ icon('trash', 14) }}Excluir</button>{% endif %}
+          <a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>
+          <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button>
+        </div>
+      </form>
+      {% else %}
+      <dl class="v2-dl">
+        <dt>Prazo</dt><dd>{% if model %}dia {{ start }} a {{ end }}{% else %}{{ start_date.strftime('%d/%m/%Y') }} a {{ end_date.strftime('%d/%m/%Y') }}{% endif %}</dd>
+        <dt>Responsável</dt><dd>{{ person(people, step.owner_id or (lead.impl_id if lead else none), 'Implantador do franqueado') }}</dd>
+        <dt>Depende de</dt><dd>{{ others|selectattr('id', 'in', dep_ids)|map(attribute='title')|join(', ') or '—' }}</dd>
+      </dl>
+      {% if step.description %}<p class="onb-desc">{{ step.description }}</p>{% endif %}
+      {% endif %}
+    </div>
+    {% if step and lead %}
+    <section class="onb-notes" aria-label="Anotações da etapa">
+      <h3>Anotações {% if notes %}<span class="bp-bd">{{ notes|length }}</span>{% endif %}</h3>
+      {% if can_edit %}
+      <form method="post" action="{{ url_for('v2.crm_onb_step_note', step_id=step.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <textarea name="texto" rows="3" required maxlength="2000" aria-label="Nova anotação" placeholder="O que aconteceu nesta etapa?"></textarea>
+        <button class="btn btn-sm" type="submit">{{ icon('sticky-note', 14) }}Salvar anotação</button>
+      </form>
+      {% endif %}
+      {% for n in notes %}
+      <article class="bp-note"><div class="nh"><b>{{ person(people, n.user_id, 'BestPipe') }}</b><small>{{ n.at.strftime('%d/%m/%Y %H:%M') }}</small></div><div class="nt">{{ n.text }}</div></article>
+      {% else %}<p class="muted small">Nenhuma anotação ainda. Elas também aparecem no perfil do franqueado, para as outras áreas.</p>{% endfor %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

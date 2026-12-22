@@ -294,6 +294,28 @@ def _bases_trazidas(conn) -> None:
     criada por NEW_COLUMNS; nada a mudar nos dados. O botão de trazer saiu na alfa.45 (a coluna fica)."""
 
 
+def _implantacao(conn) -> None:
+    """Implantação do franqueado: cria o modelo padrão do cronograma (tabelas v2_onb_plan e v2_onb_step pelo
+    create_all; v2_lead_event.onb_step_id pelo NEW_COLUMNS) e dá as telas novas a quem tem as sessões marcadas uma a
+    uma e já via o Funil de onboarding, com o mesmo nível."""
+    from datetime import datetime
+
+    from .onboarding import seed
+
+    seed(conn, datetime.now())
+    for user_id, raw in conn.execute(text("SELECT user_id, pages FROM v2_user_access WHERE pages IS NOT NULL")).all():
+        try:
+            pages = json.loads(raw or "{}")
+        except ValueError:
+            continue
+        if not isinstance(pages, dict) or "onboarding.funil" not in pages:
+            continue
+        for key in ("onboarding.implantacao", "onboarding.modelos"):
+            pages.setdefault(key, pages["onboarding.funil"])
+        conn.execute(text("UPDATE v2_user_access SET pages = :p WHERE user_id = :u"),
+                     {"p": json.dumps(pages), "u": user_id})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -312,6 +334,7 @@ MIGRATIONS = [
      _areas_no_topo),
     (15, "2.0.0-alfa.28 · foto de perfil de cada pessoa", _fotos),
     (16, "2.0.0-alfa.44 · bases do sistema atual trazidas para as Bases de leads", _bases_trazidas),
+    (17, "Implantação do franqueado: painel por semana, cronograma e modelos", _implantacao),
 ]
 
 

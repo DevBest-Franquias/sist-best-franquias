@@ -163,6 +163,7 @@ class V2LeadEvent(db.Model):
     from_stage = db.Column(db.String(20))
     to_stage = db.Column(db.String(20))
     text = db.Column(db.Text)
+    onb_step_id = db.Column(db.Integer, index=True)  # anotação feita numa etapa da implantação (v2_onb_step.id)
 
 
 class V2Meeting(db.Model):
@@ -342,6 +343,57 @@ class V2UserPhoto(db.Model):
     content = db.deferred(db.Column(db.LargeBinary, nullable=False))
     size = db.Column(db.Integer, nullable=False)
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+# ------------------------------------------------------------------ Implantação do franqueado (onboarding.py)
+
+class V2OnbPlan(db.Model):
+    """Cronograma da implantação: de um franqueado (lead_id) ou modelo (sem lead). O do franqueado é uma cópia do
+    modelo, com data de início; mudar o modelo não muda os que já existem."""
+
+    __tablename__ = "v2_onb_plan"
+
+    id = db.Column(db.Integer, primary_key=True)
+    lead_id = db.Column(db.Integer, db.ForeignKey("v2_lead.id"), unique=True)
+    name = db.Column(db.String(120), nullable=False)  # nome do modelo (no do franqueado, de qual modelo veio)
+    is_default = db.Column(db.Boolean, nullable=False, default=False)  # modelo usado quando o closer dá o ganho
+    days = db.Column(db.Integer, nullable=False, default=30)  # prazo total
+    starts_on = db.Column(db.Date)  # vazio no modelo
+    week = db.Column(db.Integer, nullable=False, default=1)  # coluna do painel (1 a 4), que a pessoa arrasta
+    created_at = db.Column(db.DateTime, nullable=False)
+    created_by = db.Column(db.Integer)
+    updated_at = db.Column(db.DateTime, nullable=False)
+
+
+class V2OnbStep(db.Model):
+    """Etapa de um cronograma. Guarda o dia (1 = dia do início), não a data."""
+
+    __tablename__ = "v2_onb_step"
+
+    id = db.Column(db.Integer, primary_key=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey("v2_onb_plan.id"), nullable=False, index=True)
+    week = db.Column(db.Integer, nullable=False, default=1)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text)
+    start_day = db.Column(db.Integer, nullable=False)
+    end_day = db.Column(db.Integer, nullable=False)
+    owner_id = db.Column(db.Integer)  # vazio: o implantador do franqueado
+    deps = db.Column(db.Text)  # JSON: ids das etapas que vêm antes
+    done_at = db.Column(db.DateTime)
+    done_by = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, nullable=False)
+    updated_at = db.Column(db.DateTime, nullable=False)
+
+    @property
+    def dep_ids(self) -> list[int]:
+        try:
+            value = json.loads(self.deps or "[]")
+        except ValueError:
+            return []
+        return [d for d in value if isinstance(d, int)] if isinstance(value, list) else []
+
+    def set_deps(self, ids) -> None:
+        self.deps = json.dumps(list(ids))
 
 
 from . import cof_models  # noqa: E402,F401 (envio de COF, 2.0.0-alfa.19)

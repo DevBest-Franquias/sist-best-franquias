@@ -371,6 +371,7 @@ NEW_COLUMNS = [
     # 2.0.0-alfa.51: várias funções por pessoa e as sessões liberadas (editor ou visualizador) de cada uma
     ("v2_user_access", "functions", "TEXT"),
     ("v2_user_access", "pages", "TEXT"),
+    ("v2_lead_event", "onb_step_id", "INTEGER"),  # anotação feita numa etapa da implantação
 ]
 
 

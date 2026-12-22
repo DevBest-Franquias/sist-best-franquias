@@ -1,0 +1,243 @@
+"""Implantação do franqueado: o ganho do closer cria o cronograma pelo modelo, o painel por semana, as etapas com
+dependências, os dados e anotações à vista do closer, e quem pode mexer em quê."""
+
+from datetime import timedelta
+
+import pytest
+
+from app.goals import now_br
+from app.v2 import crm, secoes
+from app.v2 import onboarding as onb
+from app.v2.models import V2Lead, V2LeadEvent, V2OnbPlan, V2OnbStep
+
+from app.models import User, db
+
+from .conftest import login
+from .test_v2 import add_user
+from .test_v2_onboarding import _cargo, _signing_lead
+
+
+@pytest.fixture
+def cena(app):
+    """Contrato ganho pelo closer: lead em implantação com a implantadora."""
+    ids = {n: _cargo(app, n, c) for n, c in (("sdr1", "sdr"), ("closer1", "closer"), ("impl1", "implantador"),
+                                             ("impl2", "implantador"))}
+    lead_id = _signing_lead(app, ids["sdr1"], ids["closer1"])
+    closer = login(app, "closer1")
+    closer.post(f"/v2/crm/leads/{lead_id}/vendas", data={"etapa": "ganho", "implantador": ids["impl1"]})
+    return {"lead": lead_id, "closer": closer, "impl": login(app, "impl1"), "outra": login(app, "impl2"), **ids}
+
+
+def _step(lead_id, title) -> V2OnbStep:
+    plan = V2OnbPlan.query.filter_by(lead_id=lead_id).one()
+    return V2OnbStep.query.filter_by(plan_id=plan.id, title=title).one()
+
+
+def _form(plan, step, **changes):
+    data = {"titulo": step.title, "semana": step.week, "inicio": onb.day_date(plan, step.start_day).isoformat(),
+            "prazo": onb.day_date(plan, step.end_day).isoformat(), "depende": step.dep_ids,
+            "descricao": step.description or ""}
+    return {**data, **changes}
+
+
+def test_won_contract_creates_the_schedule(app, cena):
+    with app.app_context():
+        model = onb.default_model()
+        plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
+        assert (plan.week, plan.days, plan.starts_on) == (1, 30, now_br().date())
+        assert len(onb.steps(plan)) == len(onb.steps(model)) == len(onb.MODEL_SEED)
+        cnpj = _step(cena["lead"], "Abertura de CNPJ / Acréscimo de CNAE")
+        own = {s.id for s in onb.steps(plan)}
+        assert "74.90-1-04" in cnpj.description and cnpj.dep_ids and set(cnpj.dep_ids) <= own
+    page = cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+    assert "Paula Lima" in page and "Em dia · dia 1 de 30" in page
+    profile = cena["impl"].get(f"/v2/crm/leads/{cena['lead']}").get_data(as_text=True)
+    assert "Cronograma de implantação" in profile and "Unidade do franqueado" in profile
+    assert "Paula Lima" not in cena["outra"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+
+
+def test_board_moves_and_starts_the_funnel(app, cena):
+    url = f"/v2/onboarding/implantacao/{cena['lead']}/semana"
+    answer = cena["impl"].post(url, data={"semana": "3"}, headers={"X-Requested-With": "fetch"})
+    assert answer.get_json() == {"week": 3}
+    assert cena["impl"].post(url, data={"semana": "9"}, headers={"X-Requested-With": "fetch"}).status_code == 400
+    cena["closer"].post(url, data={"semana": "4"})
+    cena["outra"].post(url, data={"semana": "4"})
+    with app.app_context():
+        assert V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one().week == 3  # closer e outra implantadora não mexem
+        assert db.session.get(V2Lead, cena["lead"]).onb_stage == "implantacao"
+
+
+def test_step_done_late_and_notes_reach_the_closer(app, cena):
+    lead_id = cena["lead"]
+    with app.app_context():
+        V2OnbPlan.query.filter_by(lead_id=lead_id).one().starts_on = now_br().date() - timedelta(days=9)
+        db.session.commit()
+        step_id = _step(lead_id, "Boas-vindas e reunião de início").id
+    assert "3 etapas atrasadas" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+    cena["closer"].post(f"/v2/onboarding/etapas/{step_id}/concluir", data={"feita": "1"})
+    with app.app_context():
+        assert db.session.get(V2OnbStep, step_id).done_at is None
+    cena["impl"].post(f"/v2/onboarding/etapas/{step_id}/concluir", data={"feita": "1"})
+    answer = cena["impl"].post(f"/v2/onboarding/etapas/{step_id}/nota", data={"texto": "Reunião feita por vídeo"})
+    assert answer.headers["Location"].endswith(f"#etapa-{step_id}")
+    assert "2 etapas atrasadas" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+    profile = cena["closer"].get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
+    assert "Reunião feita por vídeo" in profile and "Etapa concluída: Boas-vindas" in profile
+    plan = cena["closer"].get(f"/v2/crm/leads/{lead_id}/cronograma").get_data(as_text=True)
+    assert "modo leitura" in plan and "Dia 10 de 30" in plan and "Nova etapa" not in plan
+    window = cena["closer"].get(f"/v2/onboarding/etapas/{step_id}").get_data(as_text=True)
+    assert "Reunião feita por vídeo" in window and "Salvar anotação" not in window
+    assert cena["outra"].get(f"/v2/crm/leads/{lead_id}/cronograma").status_code == 404
+    assert cena["outra"].get(f"/v2/onboarding/etapas/{step_id}").status_code == 404
+    cena["impl"].post(f"/v2/onboarding/etapas/{step_id}/concluir", data={"feita": "0"})
+    with app.app_context():
+        assert db.session.get(V2OnbStep, step_id).done_at is None
+
+
+def test_deadline_pushes_dependents_and_refuses_cycles(app, cena):
+    lead_id, impl = cena["lead"], cena["impl"]
+    with app.app_context():
+        plan = V2OnbPlan.query.filter_by(lead_id=lead_id).one()
+        mail, access = _step(lead_id, "Cadastro do e-mail e da filial"), _step(lead_id, "Acesso ao Bittrix")
+        sent = _step(lead_id, "Enviar os acessos ao franqueado")
+        ids, before = (mail.id, access.id, sent.id), (access.end_day, sent.end_day)
+        later = onb.day_date(plan, mail.end_day + 3).isoformat()
+        push, cycle = _form(plan, mail, prazo=later, empurrar="1"), _form(plan, mail, depende=[sent.id])
+        backwards = _form(plan, mail, prazo=onb.day_date(plan, mail.start_day - 1).isoformat())
+    impl.post(f"/v2/onboarding/etapas/{ids[0]}", data=push)
+    with app.app_context():
+        assert tuple(db.session.get(V2OnbStep, i).end_day for i in ids[1:]) == (before[0] + 3, before[1] + 3)
+        assert V2LeadEvent.query.filter(V2LeadEvent.lead_id == lead_id,
+                                        V2LeadEvent.text.like("Prazo da etapa%")).count() == 1
+        deps = db.session.get(V2OnbStep, ids[0]).dep_ids
+    assert "fecha um ciclo" in impl.post(f"/v2/onboarding/etapas/{ids[0]}", data=cycle,
+                                         follow_redirects=True).get_data(as_text=True)
+    assert "antes do início" in impl.post(f"/v2/onboarding/etapas/{ids[0]}", data=backwards,
+                                          follow_redirects=True).get_data(as_text=True)
+    impl.post(f"/v2/onboarding/etapas/{ids[1]}", data={"excluir": "1"})
+    with app.app_context():
+        assert db.session.get(V2OnbStep, ids[0]).dep_ids == deps
+        assert db.session.get(V2OnbStep, ids[1]) is None and ids[1] not in db.session.get(V2OnbStep, ids[2]).dep_ids
+
+
+def test_plan_start_and_model_swap(app, cena):
+    lead_id, impl = cena["lead"], cena["impl"]
+    url = f"/v2/crm/leads/{lead_id}/cronograma"
+    impl.post(url, data={"inicio": "2027-01-04", "dias": "45"})
+    with app.app_context():
+        plan = V2OnbPlan.query.filter_by(lead_id=lead_id).one()
+        assert (plan.starts_on.isoformat(), plan.days) == ("2027-01-04", 45)
+        copy_of = onb.default_model().id
+        step_id = onb.steps(plan)[0].id
+    impl.post("/v2/onboarding/modelos", data={"nome": "Expresso"})
+    with app.app_context():
+        empty = V2OnbPlan.query.filter_by(name="Expresso", lead_id=None).one().id
+        assert not db.session.get(V2OnbPlan, empty).is_default
+    impl.post(url, data={"acao": "modelo", "modelo": empty})
+    with app.app_context():
+        assert onb.steps(V2OnbPlan.query.filter_by(lead_id=lead_id).one()) == []
+    impl.post(url, data={"acao": "modelo", "modelo": copy_of})
+    with app.app_context():
+        step_id = onb.steps(V2OnbPlan.query.filter_by(lead_id=lead_id).one())[0].id
+    impl.post(f"/v2/onboarding/etapas/{step_id}/concluir", data={"feita": "1"})
+    page = impl.post(url, data={"acao": "modelo", "modelo": empty}, follow_redirects=True).get_data(as_text=True)
+    assert "já tem etapa concluída" in page
+
+
+def test_models_are_edited_without_touching_running_plans(app, cena):
+    impl = cena["impl"]
+    assert "Implantação padrão" in impl.get("/v2/onboarding/modelos").get_data(as_text=True)
+    with app.app_context():
+        base = onb.default_model().id
+    impl.post("/v2/onboarding/modelos", data={"nome": "Unidade grande", "copiar": base})
+    with app.app_context():
+        model = V2OnbPlan.query.filter_by(name="Unidade grande").one()
+        model_id, total = model.id, len(onb.steps(model))
+        assert total == len(onb.MODEL_SEED)
+    impl.post(f"/v2/onboarding/planos/{model_id}/etapas/nova",
+              data={"titulo": "Inauguração", "semana": "4", "inicio": "29", "prazo": "30", "responsavel": cena["impl2"]})
+    impl.post(f"/v2/onboarding/modelos/{model_id}", data={"nome": "Unidade grande", "dias": "40", "padrao": "1"})
+    page = impl.get(f"/v2/onboarding/modelos/{model_id}").get_data(as_text=True)
+    assert "Inauguração" in page and "dia 29 a 30" in page
+    impl.post(f"/v2/onboarding/modelos/{model_id}", data={"excluir": "1"})  # o padrão não sai
+    with app.app_context():
+        assert onb.default_model().id == model_id and len(onb.steps(onb.default_model())) == total + 1
+        plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
+        assert plan.days == 30 and len(onb.steps(plan)) == len(onb.MODEL_SEED)
+        assert V2OnbPlan.query.filter_by(lead_id=None, is_default=True).count() == 1
+    impl.post(f"/v2/onboarding/modelos/{base}", data={"excluir": "1"})
+    cena["closer"].post("/v2/onboarding/modelos", data={"nome": "Do closer"})
+    with app.app_context():
+        assert [m.id for m in onb.models()] == [model_id]
+
+
+def test_unit_data_is_shared_with_the_closer(app, cena):
+    lead_id, url = cena["lead"], f"/v2/crm/leads/{cena['lead']}/unidade"
+    form = {"onb_unidade": "0002", "onb_cnpj": "11222333000181", "onb_custo_cnpj": "R$ 1.500,50",
+            "onb_custo_total": "1.200"}
+    cena["impl"].post(url, data=form)
+    page = cena["closer"].get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
+    assert "11.222.333/0001-81" in page and "R$ 1.500,50" in page and "R$ 1.200,00" in page
+    assert "Unidade 0002" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+    cena["closer"].post(url, data={"onb_unidade": "9999"})
+    refused = cena["impl"].post(url, data={"onb_cnpj": "123"}, follow_redirects=True).get_data(as_text=True)
+    assert "CNPJ inválido" in refused
+    # o implantador também corrige os dados do franqueado
+    cena["impl"].post(f"/v2/crm/leads/{lead_id}/dados", data={"nome": "Paula Lima Souza", "telefone": "21987650000",
+                                                             "email": "paula@exemplo.com", "categoria": "inbound"})
+    with app.app_context():
+        lead = db.session.get(V2Lead, lead_id)
+        assert lead.field("onb_unidade") == "0002" and lead.name == "Paula Lima Souza"
+
+
+def test_old_onboarding_leads_get_a_plan_and_finished_ones_leave(app, cena, client):
+    with app.app_context():
+        now = now_br()
+        db.session.add(V2Lead(name="Antigo Franqueado", phone="21911112222", category="inbound", sdr_stage="reuniao",
+                              sdr_stage_at=now, sales_stage="ganho", sales_stage_at=now, onb_stage="implantacao",
+                              onb_stage_at=now - timedelta(days=40), created_at=now, updated_at=now))
+        db.session.commit()
+    page = client.get("/v2/onboarding/implantacao").get_data(as_text=True)
+    assert "Antigo Franqueado" in page and "11 dias de atraso" in page
+    client.get("/v2/onboarding/implantacao")
+    with app.app_context():
+        lead = V2Lead.query.filter_by(name="Antigo Franqueado").one()
+        assert V2OnbPlan.query.filter_by(lead_id=lead.id).count() == 1
+        lead.onb_stage = "ganho"
+        db.session.commit()
+        lead_id = lead.id
+    assert "Antigo Franqueado" not in client.get("/v2/onboarding/implantacao").get_data(as_text=True)
+    assert client.get(f"/v2/crm/leads/{lead_id}/cronograma").status_code == 200
+
+
+def test_viewer_only_reads_models(app, cena):
+    user_id = add_user(app, "olheiro")
+    with app.app_context():
+        secoes.save_access(db.session.get(User, user_id), "implantador", [], None,
+                           pages={"onboarding.implantacao": "editar", "onboarding.modelos": "ver"})
+        step_id = onb.steps(onb.default_model())[0].id
+    viewer = login(app, "olheiro")
+    assert "Novo modelo" not in viewer.get("/v2/onboarding/modelos").get_data(as_text=True)
+    viewer.post("/v2/onboarding/modelos", data={"nome": "Não pode"})
+    viewer.post(f"/v2/onboarding/etapas/{step_id}", data={"excluir": "1"})
+    with app.app_context():
+        assert len(onb.models()) == 1 and db.session.get(V2OnbStep, step_id) is not None
+
+
+def test_migration_gives_the_new_pages_to_who_had_the_funnel(app):
+    import json
+
+    from app.v2 import migrations
+    from app.v2.models import V2UserAccess
+
+    user_id = add_user(app, "sob_medida")
+    with app.app_context():
+        secoes.save_access(db.session.get(User, user_id), "implantador", [], None, pages={"onboarding.funil": "ver"})
+        with db.engine.begin() as conn:
+            migrations._implantacao(conn)  # de novo: não cria outro modelo
+        db.session.expire_all()
+        assert json.loads(db.session.get(V2UserAccess, user_id).pages) == {
+            "onboarding.funil": "ver", "onboarding.implantacao": "ver", "onboarding.modelos": "ver"}
+        assert len(onb.models()) == 1
+    assert crm.ONB_OPEN == ("inicio", "implantacao")

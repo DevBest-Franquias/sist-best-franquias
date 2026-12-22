@@ -574,6 +574,7 @@ def legacy_switch():
 
 
 from . import crm_views  # noqa: E402,F401 (rotas do CRM próprio, no mesmo blueprint)
+from . import onboarding_views  # noqa: E402,F401 (implantação do franqueado: painel, cronograma e modelos)
 from . import lead_bases_views  # noqa: E402,F401 (Bases de leads da 2.0, no mesmo blueprint)
 from . import atividades_views  # noqa: E402,F401 (atividades, cadências, mensagens e metas do CRM)
 from . import cof_views  # noqa: E402,F401 (envio de COF: dados trazidos do envio-cof, 2.0.0-alfa.19)

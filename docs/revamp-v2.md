@@ -84,7 +84,7 @@ dela (desde a 2.0.0-alfa.5); cada seção recolhe e abre. O admin master muda se
 | Comissões (em andamento) | Painel de comissões |
 | Gestão à Vista | Painel · Simulador de funil · Metas do time |
 | Marketing | Painel · Guia de copy e contratos |
-| Onboarding | Funil de onboarding (CRM próprio, 2.0.0-alfa.22), Painel do Pipedrive |
+| Onboarding | Painel de implantação, Atividades, Funil de onboarding (CRM próprio, 2.0.0-alfa.22), Modelos de cronograma, Painel do Pipedrive |
 | Ongoing | Painel |
 
 - **CRM** (o nome do sistema é BestPipe): o CRM próprio, onde o time atua (`app/v2/crm.py`, tabelas `v2_lead`,
@@ -209,3 +209,19 @@ Do BestPipe (`docs/bestpipe/prompt-de-construcao.md`, §10 e §11):
   `shell.PREFIXES`, e a seção em `secoes.SECTIONS`/`BLUEPRINT_SECTION`.
 - Testes em `tests/test_v2.py`: perfis de acesso, telas do sistema atual na moldura nova, páginas com dados do sistema
   atual, tela que não cai quando a leitura falha e "a 2.x não grava nas tabelas do sistema atual".
+
+## Implantação do franqueado (onboarding)
+
+Código em `app/v2/onboarding.py` (regras) e `app/v2/onboarding_views.py` (telas).
+
+- **Jornada**: o closer marca Ganho e escolhe o implantador; o lead entra no funil de onboarding e recebe uma cópia do
+  modelo de cronograma padrão, com início no dia do ganho, na Semana 1 do painel. Concluir uma etapa ou passar da
+  semana 1 leva o funil de Início do onboarding para Em implantação. O Ganho do onboarding segue como era.
+- **Um registro só**: os dados da unidade ficam no lead (`v2_lead.data`, chaves `onb_*`) e as anotações das etapas no
+  registro dele (`v2_lead_event.onb_step_id`). O closer vê tudo, sem mexer no cronograma.
+- **Cronograma**: `v2_onb_plan` (com lead é o do franqueado, sem lead é um modelo) e `v2_onb_step`. A etapa guarda o
+  dia (1 = início), não a data: mudar o início anda tudo. Mudar um modelo só vale para os próximos franqueados.
+- **Dependências** avisam (cadeado e aviso na etapa), mas não impedem de concluir, como no Pipedrive. Ao mudar um
+  prazo, as etapas em aberto que dependem dela podem andar junto.
+- **Semana do painel** é de quem arrasta: não muda sozinha com a data.
+- **A confirmar**: etapas, dias e dependências do modelo padrão (os nomes vieram cortados nas imagens do Pipedrive).
