@@ -398,7 +398,6 @@
     <header class="dialog-head"><div><h2 id="agendar-titulo">{{ 'Reagendar reunião' if meetings else 'Agendar reunião' }}</h2><p class="muted">{{ lead.name }} · ganho do SDR</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     {% if qual_count < qual_total %}<div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>Para agendar a reunião, a qualificação do SDR precisa estar completa. Faltam {{ qual_total - qual_count }} de {{ qual_total }} respostas. <button type="button" class="bp-lnk" data-dialog-open="qualificacao">Preencher agora</button></span></div>{% endif %}
     {{ schedule_fields(lead, closers, modes, now) }}
-    <div class="bp-hint">{{ icon('repeat', 16) }}<span>O card aparece também em <b>Reunião agendada</b> no funil de vendas do closer escolhido, com a videoconferência na agenda dele e a confirmação de presença na sua.</span></div>
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar</button></div>
   </form>
 </dialog>

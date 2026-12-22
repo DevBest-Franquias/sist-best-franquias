@@ -610,3 +610,13 @@ def test_ficha_qualificacao_feita_local_da_reuniao_e_pipeline(app):
         from app.v2 import crm
         assert crm.meeting_place({"local": "outro", "local_nome": "Café Central", "local_endereco": "Rua A, 10"}) \
             == "Café Central · Rua A, 10"
+
+
+def test_agendar_reuniao_sem_aviso_do_card(app):
+    """2.0.0-alfa.69: a janela Agendar reunião não tem mais o aviso "O card aparece também em Reunião agendada…"."""
+    add_user(app, "sdr", pd_role="sdr")
+    sdr = login(app, "sdr")
+    lead = _new_lead(app, sdr)
+    sdr.post(f"/v2/crm/leads/{lead.id}/etapa", data={"etapa": "tentativa"})
+    page = sdr.get(f"/v2/crm/leads/{lead.id}").get_data(as_text=True)
+    assert 'id="agendar"' in page and "O card aparece também em" not in page
