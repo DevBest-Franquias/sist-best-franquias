@@ -1,6 +1,7 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person, meeting_badge, result_form, schedule_fields, act_buttons, reply_chip, act_type_choice with context %}
 {% from "v2/_ligacoes.html" import call_row with context %}
+{% from "v2/_qualificacao.html" import qual_summary, qual_head with context %}
 {% block title %}{{ lead.name }}{% endblock %}
 {% set back_url = url_for('v2.crm_lead', lead_id=lead.id) %}
 {% set sdr_ctx = funnel == 'sdr' %}
@@ -73,10 +74,10 @@
         <form class="bp-sb" method="post" action="{{ url_for('v2.crm_edit', lead_id=lead.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           {% if team %}
-          <label class="field">SDR responsável<select name="sdr"><option value="">Ninguém</option>{% for u in sdrs %}<option value="{{ u.id }}" {{ 'selected' if lead.sdr_id == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if lead.sdr_id and lead.sdr_id not in sdrs|map(attribute='id')|list %}<option value="{{ lead.sdr_id }}" selected>{{ person(people, lead.sdr_id) }}</option>{% endif %}</select></label>
-          {% if lead.closer_id %}<label class="field">Closer responsável<select name="closer"><option value="">Ninguém</option>{% for u in closers %}<option value="{{ u.id }}" {{ 'selected' if lead.closer_id == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if lead.closer_id not in closers|map(attribute='id')|list %}<option value="{{ lead.closer_id }}" selected>{{ person(people, lead.closer_id) }}</option>{% endif %}</select></label>{% endif %}
-          {% if lead.impl_id or lead.onb_stage %}<label class="field">Implantador<select name="implantador"><option value="">Ninguém</option>{% for u in implantadores %}<option value="{{ u.id }}" {{ 'selected' if lead.impl_id == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if lead.impl_id and lead.impl_id not in implantadores|map(attribute='id')|list %}<option value="{{ lead.impl_id }}" selected>{{ person(people, lead.impl_id) }}</option>{% endif %}</select></label>{% endif %}
-          {% if lead.consultor_id %}<label class="field">Consultor estratégico<select name="consultor"><option value="">Ninguém</option>{% for u in consultores %}<option value="{{ u.id }}" {{ 'selected' if lead.consultor_id == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if lead.consultor_id not in consultores|map(attribute='id')|list %}<option value="{{ lead.consultor_id }}" selected>{{ person(people, lead.consultor_id) }}</option>{% endif %}</select></label>{% endif %}
+          <label class="field">SDR responsável<select data-people-pick name="sdr"><option value="">Ninguém</option>{% for u in sdrs %}{{ person_option(u, lead.sdr_id == u.id) }}{% endfor %}{% if lead.sdr_id and lead.sdr_id not in sdrs|map(attribute='id')|list %}{% if lead.sdr_id in people %}{{ person_option(people[lead.sdr_id], true) }}{% else %}<option value="{{ lead.sdr_id }}" selected>{{ person(people, lead.sdr_id) }}</option>{% endif %}{% endif %}</select></label>
+          {% if lead.closer_id %}<label class="field">Closer responsável<select data-people-pick name="closer"><option value="">Ninguém</option>{% for u in closers %}{{ person_option(u, lead.closer_id == u.id) }}{% endfor %}{% if lead.closer_id not in closers|map(attribute='id')|list %}{% if lead.closer_id in people %}{{ person_option(people[lead.closer_id], true) }}{% else %}<option value="{{ lead.closer_id }}" selected>{{ person(people, lead.closer_id) }}</option>{% endif %}{% endif %}</select></label>{% endif %}
+          {% if lead.impl_id or lead.onb_stage %}<label class="field">Implantador<select data-people-pick name="implantador"><option value="">Ninguém</option>{% for u in implantadores %}{{ person_option(u, lead.impl_id == u.id) }}{% endfor %}{% if lead.impl_id and lead.impl_id not in implantadores|map(attribute='id')|list %}{% if lead.impl_id in people %}{{ person_option(people[lead.impl_id], true) }}{% else %}<option value="{{ lead.impl_id }}" selected>{{ person(people, lead.impl_id) }}</option>{% endif %}{% endif %}</select></label>{% endif %}
+          {% if lead.consultor_id %}<label class="field">Consultor estratégico<select data-people-pick name="consultor"><option value="">Ninguém</option>{% for u in consultores %}{{ person_option(u, lead.consultor_id == u.id) }}{% endfor %}{% if lead.consultor_id not in consultores|map(attribute='id')|list %}{% if lead.consultor_id in people %}{{ person_option(people[lead.consultor_id], true) }}{% else %}<option value="{{ lead.consultor_id }}" selected>{{ person(people, lead.consultor_id) }}</option>{% endif %}{% endif %}</select></label>{% endif %}
           {% else %}
           <label class="field">SDR responsável<input value="{{ person(people, lead.sdr_id, 'sem SDR') }}" disabled></label>
           {% endif %}
@@ -146,13 +147,12 @@
         <div class="bp-sb">
           {% for m in meetings %}
           <div class="bp-meet is-{{ m.status }}">
-            <div class="bp-meet-head"><span>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</span>{{ meeting_badge(m) }}</div>
+            <div class="bp-meet-head"><span>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</span>{% if m.status != 'agendada' %}{{ meeting_badge(m) }}{% endif %}</div>
             <div class="bp-locked">{{ icon('calendar', 13) }}<b>{{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</b></div>
-            <div class="bp-meet-info"><span class="bp-meet-closer">{{ avatar(people.get(m.closer_id), 'v2-avatar bp-meet-av') }}<span><small class="muted">Closer</small><b>{{ person(people, m.closer_id) }}</b></span></span><small class="muted">{{ modes[m.mode] }}{% if m.place %} · {{ m.place }}{% endif %}</small>
+            <div class="bp-meet-info"><span class="bp-meet-closer">{{ avatar(people.get(m.closer_id), 'v2-avatar bp-meet-av') }}<span><small class="muted">Closer</small><b>{{ person(people, m.closer_id) }}</b></span></span><span class="bp-meet-mode is-{{ m.mode }}"><i>{{ icon('video' if m.mode == 'online' else 'map-pin', 18) }}</i><span><b>Reunião {{ modes[m.mode]|lower }}</b>{% if m.place %}<small>{{ m.place }}</small>{% endif %}</span></span>
             {% if m.link %}<a class="btn btn-sm bp-meet-room" href="{{ m.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Entrar na sala</a>{% endif %}</div>
             {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}
-            {% if m.status == 'agendada' and records(m) %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Registrar o que aconteceu</button>
-            {% elif m.status == 'agendada' %}<small class="muted">Só o closer da reunião registra se ela aconteceu.</small>{% endif %}
+            {% if m.status == 'agendada' and records(m) %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Registrar o que aconteceu</button>{% endif %}
           </div>
           {% endfor %}
         </div>
@@ -243,7 +243,7 @@
           </div>
           <div class="bp-g2">
             <label class="field" data-wa-only hidden>Mensagem de WhatsApp sugerida<select name="mensagem"><option value="">Nenhuma</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}</select></label>
-            {% if team %}<label class="field">Responsável<select name="responsavel">{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if u.id == (lead.impl_id if lead.onb_stage else (lead.closer_id if lead.sales_stage else lead.sdr_id)) }}>{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
+            {% if team %}<label class="field">Responsável<select data-people-pick name="responsavel">{% for u in users %}{{ person_option(u, u.id == (lead.impl_id if lead.onb_stage else (lead.closer_id if lead.sales_stage else lead.sdr_id))) }}{% endfor %}</select></label>{% endif %}
           </div>
           <div class="bp-row"><span class="grow"></span><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar atividade</button></div>
         </form>
@@ -396,8 +396,8 @@
   {% if show.sdr %}
   {#- 2.0.0-alfa.74: "Ver qualificação" abre só a leitura; o formulário aparece ao clicar em Editar -#}
   <div data-qual-view hidden>
-    <header class="dialog-head"><div><h2>Qualificação SDR</h2><p class="muted">{{ lead.name }} · {{ qual_count }} de {{ qual_total }} respostas</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
-    <dl class="v2-dl">{% for key, label, kind in qual_fields %}<dt>{{ label }}</dt><dd>{{ data.get(key) or '—' }}</dd>{% endfor %}</dl>
+    {{ qual_head(lead, qual_count, qual_total) }}
+    {{ qual_summary(lead, data, qual_fields, people, qual_call, qual_count, qual_total) }}
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Fechar</button><button type="button" class="btn btn-primary btn-sm" data-qual-edit>{{ icon('pencil', 14) }}Editar</button></div>
   </div>
   <form method="post" action="{{ url_for('v2.crm_qualificacao', lead_id=lead.id) }}" data-qual-form>
@@ -417,8 +417,8 @@
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar qualificação</button></div>
   </form>
   {% else %}
-  <header class="dialog-head"><div><h2 id="qual-titulo">Qualificação SDR</h2><p class="muted">{{ lead.name }} · resumo da conversa com o SDR</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
-  <dl class="v2-dl">{% for key, label, kind in qual_fields %}<dt>{{ label }}</dt><dd>{{ data.get(key) or '—' }}</dd>{% endfor %}</dl>
+  {{ qual_head(lead, qual_count, qual_total, 'qual-titulo') }}
+  {{ qual_summary(lead, data, qual_fields, people, qual_call, qual_count, qual_total) }}
   {% endif %}
 </dialog>
 
@@ -453,10 +453,10 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="ganho">
     <header class="dialog-head"><div><h2 id="ganho-titulo">{{ 'Concluir o onboarding' if onb_ctx else 'Contrato assinado' }}</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     {% if onb_ctx %}
-    <label class="field"><span>Consultor estratégico <span class="req">*</span></span><select name="consultor" required><option value="">Escolha</option>{% for u in consultores %}<option value="{{ u.id }}" {{ 'selected' if lead.consultor_id == u.id }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Consultor estratégico <span class="req">*</span></span><select data-people-pick name="consultor" required><option value="">Escolha</option>{% for u in consultores %}{{ person_option(u, lead.consultor_id == u.id) }}{% endfor %}</select></label>
     <p class="muted small">O franqueado segue para o Ongoing com o consultor escolhido. As atividades em aberto do onboarding são encerradas.</p>
     {% else %}
-    <label class="field"><span>Implantador do onboarding <span class="req">*</span></span><select name="implantador" required><option value="">Escolha</option>{% for u in implantadores %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Implantador do onboarding <span class="req">*</span></span><select data-people-pick name="implantador" required><option value="">Escolha</option>{% for u in implantadores %}{{ person_option(u) }}{% endfor %}</select></label>
     <p class="muted small">O lead vai para Início do onboarding com todos os dados, anotações e registros, e o implantador recebe a atividade de boas-vindas. Você continua vendo o lead, só para leitura, na coluna Ganho.</p>
     {% endif %}
     <label class="field">Observação<textarea name="obs" rows="2" maxlength="2000" placeholder="Opcional"></textarea></label>

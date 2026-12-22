@@ -138,7 +138,7 @@ def _calls_context():
 @bp.app_context_processor
 def photo_context():
     # foto de perfil em qualquer tela (Minha conta é a mesma no sistema atual e na nova versão)
-    return {"photo_url": fotos.url, "avatar": fotos.avatar}
+    return {"photo_url": fotos.url, "avatar": fotos.avatar, "person_option": fotos.person_option}
 
 
 @bp.route("/")

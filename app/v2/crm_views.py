@@ -11,7 +11,7 @@ from flask_login import current_user
 
 from ..goals import today_br
 from ..models import db
-from . import atividades, bp, crm, espelho
+from . import atividades, bp, crm, espelho, telefonia
 from .models import V2Lead, V2LeadEvent, V2LeadFile, V2Meeting
 
 
@@ -286,6 +286,7 @@ def crm_lead(lead_id):
     lead = _lead(lead_id)
     atividades.safe_expire()
     meetings = V2Meeting.query.filter_by(lead_id=lead.id).order_by(V2Meeting.id).all()
+    qual_acts = crm.qual_activities(lead)
     show = {"sdr": crm.can_work_sdr(lead), "sales": crm.can_work_sales(lead), "onb": crm.can_work_onb(lead)}
     team = crm.is_team()
     funnel = "vendas" if lead.sales_stage and (show["sales"] or team) else "sdr"
@@ -361,11 +362,11 @@ def crm_lead(lead_id):
                            sales_targets=[] if lead.onb_stage else crm.sales_targets(lead),
                            onb_targets=crm.onb_targets(lead), onb_lost=crm.ONB_LOST,
                            implantadores=crm.implantador_choices(), consultores=crm.consultor_choices(),
-                           sdr_lost=crm.SDR_LOST, sales_lost=crm.SALES_LOST, closers=crm.closer_choices(),
+                           sdr_lost=crm.SDR_LOST, sales_lost=crm.SALES_LOST, closers=crm.closers_only(),
                            sdrs=crm.sdr_choices(), show=show, times=times, can_record=crm.can_record,
                            results=crm.RESULTS, pending=pending, files=files, counts=counts, data=data,
                            qual_fields=crm.QUAL_FIELDS, qual_count=crm.qual_count(lead),
-                           qual_total=len(crm.QUAL_REQUIRED), qual_acts=crm.qual_activities(lead), cliente_count=sum(1 for v in cliente_req if v),
+                           qual_total=len(crm.QUAL_REQUIRED), qual_acts=qual_acts, qual_call=telefonia.of_qualification(lead, qual_acts), cliente_count=sum(1 for v in cliente_req if v),
                            origins=origins, open_lead=open_lead, phase=phase, cadence=cadence,
                            cadences=atividades.cadences(), templates=atividades.templates(),
                            can_act=(show["sdr"] or show["sales"] or show["onb"]) and (team or show["onb"]

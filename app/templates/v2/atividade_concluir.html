@@ -51,7 +51,7 @@
         {% if says %}<p class="muted small">{{ icon('circle-x' if r.to in ('perdido', 'perda') else 'check', 13) }} Sem próximo passo: {{ ('o franqueado segue para o Ongoing e as atividades em aberto do onboarding são encerradas' if r.funnel == 'onboarding' else 'o lead vai para o onboarding e o implantador recebe a atividade de boas-vindas') if r.pick else 'o lead sai do funil e as atividades em aberto são canceladas' }}.</p>
         {% endif %}
         {% if r.pick %}{% set pick_label, pick_people = picks[r.pick] %}
-        <label class="field"><span>{{ pick_label }} <span class="req">*</span></span><select name="{{ r.pick }}" required disabled><option value="">Escolha</option>{% for u in pick_people %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>
+        <label class="field"><span>{{ pick_label }} <span class="req">*</span></span><select data-people-pick name="{{ r.pick }}" required disabled><option value="">Escolha</option>{% for u in pick_people %}{{ person_option(u) }}{% endfor %}</select></label>
         {% endif %}
       {% else %}
       <p class="overline">Próximo passo</p>

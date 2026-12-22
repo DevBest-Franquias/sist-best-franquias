@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.90] — 22/12/2026 · Resumo da qualificação e lista de pessoas com foto
+
+- **Resumo da qualificação** com a identidade da Best: foto e nome de quem fez a ligação, data, duração da ligação e o
+  botão **Ouvir gravação**; as respostas de sim ou não em destaque e as demais em blocos de leitura. A duração vem da
+  ligação registrada no BestPipe; a gravação, do link preenchido na ficha ou, sem ele, da própria ligação.
+- **Agendar reunião**: a lista de closers mostra **só quem tem a função Closer** em Usuários. Antes, sem nenhum closer
+  cadastrado, apareciam todos os usuários. Se não houver nenhum, a janela explica o que fazer.
+- As **listas de pessoas** (closer, SDR, responsável, implantador, consultor e os filtros por pessoa) seguem o visual do
+  sistema, com a foto redonda ao lado do nome.
+- Ficha → Agendamento de reunião: o tipo (**Reunião online** ou **presencial**, com o local) ganhou destaque; saíram a
+  etiqueta Agendada e a frase sobre quem registra o resultado. Depois da reunião, a etiqueta mostra o que aconteceu.
+
 ## [2.0.0-alfa.89] — 22/12/2026 · Janelas não fecham sozinhas e mostram o erro dentro delas
 
 - Em todas as janelas do sistema, quando algo é recusado (telefone inválido, horário fora da operação, planilha errada…),

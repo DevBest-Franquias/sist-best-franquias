@@ -525,6 +525,20 @@ def of_lead(lead: V2Lead) -> list[V2Call]:
             .order_by(V2Call.started_at.desc(), V2Call.id.desc()).all())
 
 
+def of_qualification(lead: V2Lead, activity_ids: set[int]) -> V2Call | None:
+    """Ligação em que a qualificação foi feita (2.0.0-alfa.90): a atendida da mesma atividade; sem ela, a última
+    atendida no dia, antes de salvar as respostas. Sem uma dessas, nenhuma (não adivinha)."""
+    data = lead.fields()
+    try:
+        saved = datetime.strptime(data.get("qual_at") or "", "%Y-%m-%dT%H:%M") + timedelta(minutes=1)
+    except ValueError:
+        return None
+    calls = [c for c in of_lead(lead) if c.answered and c.started_at <= saved]  # da mais nova para a mais antiga
+    same = [c for c in calls if c.activity_id and c.activity_id in activity_ids]
+    day = [c for c in calls if c.started_at.date() == saved.date()]
+    return next(iter(same or day), None)
+
+
 @dataclass
 class Row:
     """Números de uma pessoa no período. Contam as ligações feitas; as recebidas entram à parte."""

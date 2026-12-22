@@ -20,7 +20,7 @@
   {% if team %}
   <form method="get" class="bp-row">
     <input type="hidden" name="funcao" value="{{ role }}"><input type="hidden" name="mes" value="{{ month.strftime('%Y-%m') }}">
-    <select name="pessoa" aria-label="Pessoa" onchange="this.form.submit()"><option value="">{{ 'Todos os SDRs' if role == 'sdr' else 'Todos os closers' }}</option>{% for u in people_list %}<option value="{{ u.id }}" {{ 'selected' if who == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>
+    <select data-people-pick name="pessoa" aria-label="Pessoa" onchange="this.form.submit()"><option value="">{{ 'Todos os SDRs' if role == 'sdr' else 'Todos os closers' }}</option>{% for u in people_list %}{{ person_option(u, who == u.id) }}{% endfor %}</select>
     <noscript><button class="btn btn-sm" type="submit">Ver</button></noscript>
   </form>
   {% endif %}

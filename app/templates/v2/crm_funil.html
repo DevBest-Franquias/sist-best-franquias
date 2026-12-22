@@ -12,7 +12,7 @@
 
 <form class="v2-toolbar v2-filters" method="get" role="search" data-live>
   <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
-  {% if team %}<select name="pessoa" aria-label="{{ 'SDR' if sdr else ('Implantador' if onb else 'Closer') }}"><option value="">{{ 'Todos os SDRs' if sdr else ('Todos os implantadores' if onb else 'Todos os closers') }}</option>{% for u in choices %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}{% if sdr %}<option value="-1" {{ 'selected' if owner == -1 }}>Sem SDR</option>{% endif %}</select>{% endif %}
+  {% if team %}<select data-people-pick name="pessoa" aria-label="{{ 'SDR' if sdr else ('Implantador' if onb else 'Closer') }}"><option value="">{{ 'Todos os SDRs' if sdr else ('Todos os implantadores' if onb else 'Todos os closers') }}</option>{% for u in choices %}{{ person_option(u, owner == u.id) }}{% endfor %}{% if sdr %}<option value="-1" {{ 'selected' if owner == -1 }}>Sem SDR</option>{% endif %}</select>{% endif %}
   <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
   {#- 2.0.0-alfa.54: Novo lead abre o cadastro aqui mesmo (sem passar pela lista de leads) -#}
   {% if sdr %}<button type="button" class="btn btn-sm btn-primary" data-dialog-open="novo-lead">{{ icon('user-plus', 14) }}Novo lead</button>{% endif %}

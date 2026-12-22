@@ -790,10 +790,130 @@
     document.addEventListener("pointerdown", outside, true);
     window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
   }
+
+  // 2.0.0-alfa.90: lista de pessoas com a foto de cada uma, no lugar da lista do navegador. O campo original continua no
+  // formulário, escondido: é ele que vai no envio e que valida.
+  var pickOpen = null, pickCount = 0;
+  function peopleFace(option) {
+    var face = document.createElement("span"), photo = option.dataset.photo;
+    face.setAttribute("aria-hidden", "true");
+    if (photo) { face.className = "v2-avatar has-photo"; var img = document.createElement("img"); img.src = photo; img.alt = ""; face.appendChild(img); }
+    else if (+option.value > 0) { face.className = "v2-avatar"; face.textContent = option.text.trim().charAt(0).toUpperCase(); }
+    else { face.className = "v2-avatar is-none"; face.innerHTML = SVG + '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'; }
+    return face;
+  }
+  function peopleField(select) {
+    if (select.dataset.people) return;
+    select.dataset.people = "1";
+    var label = select.closest("label"), name = select.getAttribute("aria-label"), size = label ? null : [select.offsetWidth, select.offsetHeight];
+    if (!name && label) {
+      var copy = label.cloneNode(true);
+      copy.querySelectorAll("select, .req, small").forEach(function (x) { x.remove(); });
+      name = copy.textContent.trim();
+    }
+    var wrap = document.createElement("span"), btn = document.createElement("button");
+    wrap.className = "bp-people-field"; btn.type = "button"; btn.className = "bp-people-btn";
+    btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+    if (size && size[0]) { wrap.classList.add("is-inline"); wrap.style.width = size[0] + 30 + "px"; btn.style.height = size[1] + "px"; }
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(btn); wrap.appendChild(select);
+    select.tabIndex = -1;
+    var paint = function () {
+      var o = select.options[select.selectedIndex], text = document.createElement("span");
+      btn.textContent = ""; btn.disabled = select.disabled;
+      text.textContent = o ? o.text.trim() : "Escolha";
+      if (o && +o.value > 0) btn.appendChild(peopleFace(o));
+      btn.appendChild(text);
+      btn.insertAdjacentHTML("beforeend", SVG + '<path d="m6 9 6 6 6-6"/></svg>');
+      btn.classList.toggle("is-empty", !o || !o.value);
+      btn.setAttribute("aria-label", (name || "Pessoa") + ": " + text.textContent);
+    };
+    var checking = false;
+    select.addEventListener("invalid", function () { checking = true; setTimeout(function () { checking = false; }, 0); });
+    select.addEventListener("focus", function () { if (!checking) btn.focus(); });
+    select.addEventListener("change", paint);
+    new MutationObserver(paint).observe(select, { attributes: true, attributeFilter: ["disabled"], childList: true });
+    if (select.form) select.form.addEventListener("reset", function () { setTimeout(paint, 0); });
+    btn.addEventListener("click", function (e) {
+      e.preventDefault();
+      if (pickOpen && pickOpen.btn === btn) pickOpen.close(); else openPeople(select, btn, name);
+    });
+    btn.addEventListener("keydown", function (e) {
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !pickOpen) { e.preventDefault(); openPeople(select, btn, name); }
+    });
+    paint();
+  }
+  function openPeople(select, btn, name) {
+    if (pickOpen) pickOpen.close(true);
+    var box = document.createElement("div"), typed = "", typedAt = 0;
+    box.className = "bp-people-pop"; box.id = "bp-people-" + (++pickCount);
+    box.setAttribute("role", "listbox"); box.setAttribute("aria-label", name || "Pessoa");
+    Array.prototype.forEach.call(select.options, function (o, i) {
+      if (o.disabled || (!o.value && select.required)) return;  // "Escolha" não é uma pessoa
+      var item = document.createElement("div"), text = document.createElement("span");
+      item.setAttribute("role", "option"); item.setAttribute("aria-selected", i === select.selectedIndex); item.tabIndex = -1; item.dataset.i = i;
+      text.textContent = o.text.trim();
+      item.appendChild(peopleFace(o)); item.appendChild(text);
+      item.insertAdjacentHTML("beforeend", SVG + '<path d="M20 6 9 17l-5-5"/></svg>');
+      box.appendChild(item);
+    });
+    var items = Array.prototype.slice.call(box.children);
+    if (!items.length) { var none = document.createElement("p"); none.textContent = "Ninguém para escolher."; box.appendChild(none); }
+    var close = function (keep) {
+      document.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true);
+      box.remove(); pickOpen = null; btn.setAttribute("aria-expanded", "false"); btn.removeAttribute("aria-controls");
+      if (!keep) btn.focus();
+    };
+    var choose = function (item) {
+      var changed = select.selectedIndex !== +item.dataset.i;
+      select.selectedIndex = +item.dataset.i;
+      close();
+      if (changed) { select.dispatchEvent(new Event("input", { bubbles: true })); select.dispatchEvent(new Event("change", { bubbles: true })); }
+    };
+    var outside = function (e) { if (!box.contains(e.target) && !btn.contains(e.target)) close(true); };
+    var place = function (e) {
+      if (e && e.target && e.target.nodeType === 1 && box.contains(e.target)) return;
+      if (!btn.isConnected || !btn.offsetParent) { close(true); return; }
+      var r = btn.getBoundingClientRect(), gap = 6;
+      box.style.minWidth = Math.max(r.width, 220) + "px";
+      var h = box.offsetHeight, top = r.bottom + gap;
+      if (top + h > innerHeight - 8) top = r.top - gap - h >= 8 ? r.top - gap - h : Math.max(8, innerHeight - 8 - h);
+      box.style.top = top + "px"; box.style.left = Math.max(8, Math.min(r.left, innerWidth - 8 - box.offsetWidth)) + "px";
+    };
+    box.addEventListener("click", function (e) { var item = e.target.closest("[role=option]"); if (item) choose(item); });
+    box.addEventListener("keydown", function (e) {
+      var at = items.indexOf(document.activeElement), go = null;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (e.key === "Tab") { close(); return; }
+      if ((e.key === "Enter" || (e.key === " " && Date.now() - typedAt > 700)) && at >= 0) { e.preventDefault(); choose(items[at]); return; }
+      if (e.key === "ArrowDown") go = Math.min(at + 1, items.length - 1);
+      else if (e.key === "ArrowUp") go = Math.max(at - 1, 0);
+      else if (e.key === "Home") go = 0;
+      else if (e.key === "End") go = items.length - 1;
+      else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        typed = Date.now() - typedAt > 700 ? e.key : typed + e.key; typedAt = Date.now();
+        items.some(function (x, i) { if (x.textContent.toLowerCase().indexOf(typed.toLowerCase()) === 0) { go = i; return true; } return false; });
+        e.preventDefault();
+      }
+      if (go !== null && items[go]) { e.preventDefault(); items[go].focus(); }
+    });
+    (btn.closest("dialog") || document.body).appendChild(box);
+    if (box.showPopover) { box.setAttribute("popover", "manual"); box.showPopover(); }
+    pickOpen = { btn: btn, close: close };
+    btn.setAttribute("aria-expanded", "true"); btn.setAttribute("aria-controls", box.id);
+    place();
+    var on = box.querySelector("[aria-selected=true]") || items[0];
+    if (on) on.focus({ preventScroll: true });
+    if (on && on.offsetTop + on.offsetHeight > box.clientHeight) box.scrollTop = on.offsetTop - box.clientHeight / 2;
+    document.addEventListener("pointerdown", outside, true);
+    window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
+  }
   var whenNative = window.matchMedia && matchMedia("(hover: none) and (pointer: coarse)").matches;
 
   function init(root) {
     if (!whenNative) root.querySelectorAll("input[type=datetime-local]").forEach(whenField);
+    root.querySelectorAll("select[data-people-pick]").forEach(peopleField);
     root.querySelectorAll("[data-wa-where-box]").forEach(function (box) {
       box.hidden = waMobile;
       var sel = box.querySelector("[data-wa-where]"); if (sel) sel.value = waWhere();

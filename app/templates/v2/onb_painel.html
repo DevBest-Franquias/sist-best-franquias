@@ -9,7 +9,7 @@
 </div>
 <form class="v2-toolbar v2-filters" method="get" role="search">
   <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
-  {% if team %}<select name="pessoa" aria-label="Implantador"><option value="">Todos os implantadores</option>{% for u in choices %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>{% endif %}
+  {% if team %}<select data-people-pick name="pessoa" aria-label="Implantador"><option value="">Todos os implantadores</option>{% for u in choices %}{{ person_option(u, owner == u.id) }}{% endfor %}</select>{% endif %}
   <button class="btn btn-sm" type="submit">{{ icon('search', 14) }}Filtrar</button>
 </form>
 

@@ -35,7 +35,7 @@
   <input type="hidden" name="funcao" value="{{ role }}">
   {% for k, v in extra.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
   <label class="small"><span class="muted">Ver agenda de</span>
-    <select name="pessoa" onchange="this.form.submit()"><option value="">Toda a equipe</option>{% for u in ops %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>
+    <select data-people-pick name="pessoa" onchange="this.form.submit()"><option value="">Toda a equipe</option>{% for u in ops %}{{ person_option(u, owner == u.id) }}{% endfor %}</select>
   </label>
   <noscript><button class="btn btn-sm" type="submit">Ver</button></noscript>
 </form>

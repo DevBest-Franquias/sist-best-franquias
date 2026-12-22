@@ -96,3 +96,10 @@ def avatar(user, cls: str = "v2-avatar") -> Markup:
         return Markup('<span class="{} has-photo" aria-hidden="true"><img src="{}" alt=""></span>').format(cls, photo)
     initial = ((getattr(user, "display_name", "") or "?")[:1]).upper()
     return Markup('<span class="{}" aria-hidden="true">{}</span>').format(cls, escape(initial))
+
+
+def person_option(user, selected=False) -> Markup:
+    """Opção de uma lista de pessoas (2.0.0-alfa.90), com a foto para a lista do BestPipe (v2.js, peopleField)."""
+    return Markup('<option value="{}"{}{}>{}</option>').format(
+        user.id, Markup(' data-photo="{}"').format(url(user)) if url(user) else "",
+        Markup(" selected") if selected else "", user.display_name)

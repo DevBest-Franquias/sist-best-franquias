@@ -24,7 +24,7 @@
     </div>
     <div class="bp-g2">
       <label class="field" data-wa-only hidden>Mensagem de WhatsApp sugerida<select name="mensagem"><option value="">Nenhuma</option>{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if activity and activity.template_id == t.id }}>{{ t.title }}</option>{% endfor %}</select></label>
-      {% if team %}<label class="field">Responsável<select name="responsavel"><option value="">Responsável pelo lead</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if activity and activity.owner_id == u.id }}>{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
+      {% if team %}<label class="field">Responsável<select data-people-pick name="responsavel"><option value="">Responsável pelo lead</option>{% for u in users %}{{ person_option(u, activity and activity.owner_id == u.id) }}{% endfor %}</select></label>{% endif %}
     </div>
     <p class="muted small bp-form-note">{{ icon('clock', 12) }}<span>Fora do horário de operação do responsável, a atividade não é agendada. O horário fica em Cadências.</span></p>
     <div class="form-actions bp-form-foot">

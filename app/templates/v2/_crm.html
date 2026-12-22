@@ -90,7 +90,7 @@
         <option value="">Inseridos individualmente no sistema</option>
         {% for b in bases %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
         <option value="nova">+ Adicionar nova base</option></select></label>{% endif %}
-      {% if team %}<label class="field">SDR responsável<select name="sdr"><option value="">{{ current_user.display_name }}</option>{% for u in sdrs if u.id != current_user.id %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>{% endif %}
+      {% if team %}<label class="field">SDR responsável<select data-people-pick name="sdr"><option value="">{{ current_user.display_name }}</option>{% for u in sdrs if u.id != current_user.id %}{{ person_option(u) }}{% endfor %}</select></label>{% endif %}
       {% if not fixed %}<label class="field" data-base-new hidden>Nome da nova base <span class="req">*</span><input name="base_nova" maxlength="200" placeholder="Ex.: Feira de franquias 2027" disabled></label>{% endif %}
     </div>
     <div class="form-actions">{% if cancel %}<a class="btn btn-sm" href="{{ cancel }}" data-dialog-close>Cancelar</a>{% else %}<button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button>{% endif %}<button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Criar lead</button></div>
@@ -123,7 +123,7 @@
 {% macro schedule_fields(lead, closers, modes, now, required=True) -%}
 <div class="bp-g2" data-schedule>
   <label class="field">Data e hora da reunião {% if required %}<span class="req">*</span>{% endif %}<input type="datetime-local" name="quando" {{ 'required' if required }} min="{{ now.strftime('%Y-%m-%dT%H:%M') }}"></label>
-  <label class="field">Closer {% if required %}<span class="req">*</span>{% endif %}<select name="closer" {{ 'required' if required }}><option value="">Escolha</option>{% for u in closers %}<option value="{{ u.id }}" {{ 'selected' if lead.closer_id == u.id }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+  <label class="field">Closer {% if required %}<span class="req">*</span>{% endif %}<select data-people-pick name="closer" {{ 'required' if required }}><option value="">Escolha</option>{% for u in closers %}{{ person_option(u, lead.closer_id == u.id) }}{% endfor %}</select>{% if not closers %}<small class="bp-hint">Nenhum closer cadastrado: um administrador precisa marcar a função Closer da pessoa em Usuários.</small>{% endif %}</label>
   <label class="field">Tipo de reunião <span class="req">*</span><select name="tipo" data-mode>{% for k, v in modes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
   <label class="field" data-link>Link da sala <span class="req">*</span><input type="url" name="link" placeholder="https://" maxlength="500"></label>
   {#- presencial: local (2.0.0-alfa.68) -#}

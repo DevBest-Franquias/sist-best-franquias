@@ -128,11 +128,14 @@ def team_choices() -> list[User]:
     return User.query.filter_by(active=True).order_by(User.name, User.username).all()
 
 
+def closers_only() -> list[User]:
+    """Quem pode receber reunião: só quem tem a função Closer em Usuários (2.0.0-alfa.90)."""
+    return [u for u in team_choices() if "closer" in secoes.functions_of(u)]
+
+
 def closer_choices() -> list[User]:
-    """Closers (perfil de acesso Closer); sem nenhum cadastrado, qualquer pessoa ativa."""
-    users = team_choices()
-    closers = [u for u in users if "closer" in secoes.functions_of(u)]
-    return closers or users
+    """Closers dos filtros e das metas; sem nenhum cadastrado, qualquer pessoa ativa."""
+    return closers_only() or team_choices()
 
 
 def sdr_choices() -> list[User]:
@@ -788,6 +791,9 @@ def meeting_place(form) -> str:
     raise Refused("Reunião presencial: escolha o local (Escritório Best ou Outro).")
 
 
+NO_CLOSER = "Nenhum closer cadastrado: um administrador precisa marcar a função Closer da pessoa em Usuários."
+
+
 def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None, commit: bool = True,
              activity=None) -> V2Meeting:
     """Agenda a reunião. O lead vai para Reunião agendada nos dois funis. A qualificação do SDR
@@ -807,9 +813,10 @@ def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None,
         raise Refused("Informe a data e a hora da reunião.")
     if when <= now_br():
         raise Refused("A reunião precisa ser no futuro.")
-    closer_id = _user_id(form.get("closer"))
-    if closer_id is None:
-        raise Refused("Escolha o closer da reunião.")
+    closers = closers_only()
+    if not closers:
+        raise Refused(NO_CLOSER)
+    closer_id = _pick(form.get("closer"), closers, "Escolha o closer da reunião.").id
     mode = form.get("tipo", "")
     if mode not in MODES:
         raise Refused("Escolha o tipo de reunião (online ou presencial).")

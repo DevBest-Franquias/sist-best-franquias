@@ -34,10 +34,10 @@
     <option value="">Todos os funis</option>
     {% for group, options in funnels %}<optgroup label="{{ group }}">{% for k, v in options %}<option value="{{ k }}" {{ 'selected' if funnel == k }}>{{ v }}</option>{% endfor %}</optgroup>{% endfor %}
   </select>
-  {% if team %}<select name="pessoa" aria-label="Responsável">
+  {% if team %}<select data-people-pick name="pessoa" aria-label="Responsável">
     <option value="">Todos os responsáveis</option>
     <option value="-1" {{ 'selected' if owner == -1 }}>Sem responsável</option>
-    {% for u in owners %}<option value="{{ u.id }}" {{ 'selected' if owner == u.id }}>{{ u.display_name }}</option>{% endfor %}
+    {% for u in owners %}{{ person_option(u, owner == u.id) }}{% endfor %}
   </select>{% endif %}
   <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
   <span class="v2-leads-count muted" data-live-count><b>{{ total|num }}</b> {{ 'lead' if total == 1 else 'leads' }}</span>
@@ -50,7 +50,7 @@
   <form id="direcionar-marcados" method="post" action="{{ url_for('v2.crm_direct_leads') }}" class="v2-bulk" data-bulk>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <span class="muted"><b data-bulk-count>0</b> marcado(s)</span>
-    <select name="sdr" aria-label="Direcionar para"><option value="" disabled selected>Direcionar para…</option>{% for u in sdrs %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}<option value="0">Sem SDR (só Lead novo)</option></select>
+    <select data-people-pick name="sdr" aria-label="Direcionar para"><option value="" disabled selected>Direcionar para…</option>{% for u in sdrs %}{{ person_option(u) }}{% endfor %}<option value="0">Sem SDR (só Lead novo)</option></select>
     <button class="btn btn-primary btn-sm" type="submit" data-bulk-go disabled>{{ icon('user-check', 14) }}Direcionar</button>
   </form>
   {% endif %}

@@ -1,0 +1,35 @@
+{#- Resumo da qualificação do SDR (2.0.0-alfa.90): quem fez a ligação, quanto durou, a gravação e as respostas -#}
+{% macro qual_summary(lead, data, fields, people, call, count, total) -%}
+{%- set who = people.get(call.user_id) if call else none -%}
+{%- set who = who or people.get(data.get('qual_by')) or people.get(lead.sdr_id) -%}
+{%- set rec = data.get('s2_grav') or (url_for('v2.crm_ligar_gravacao', call_id=call.id) if call and call.record_url else '') -%}
+{%- set at = call.started_at.strftime('%Y-%m-%dT%H:%M') if call else (data.get('qual_at') or '') -%}
+<section class="v2-qual-hero">
+  <img class="v2-qual-glass" src="{{ url_for('static', filename='brand/vidro.webp') }}" alt="" aria-hidden="true">
+  <div class="v2-qual-who">
+    {{ avatar(who, 'v2-avatar v2-qual-av') }}
+    <div><span>{{ 'Ligação feita por' if call else 'Qualificação feita por' }}</span><b>{{ who.display_name if who else 'Usuário removido' }}</b>
+      {% if at %}<small>{{ at[8:10] }}/{{ at[5:7] }}/{{ at[:4] }} às {{ at[11:16] }}</small>{% endif %}</div>
+  </div>
+  <div class="v2-qual-call">
+    <div><span>Duração da ligação</span><b>{{ call_clock(call.duration) if call and call.duration else '—' }}</b></div>
+    {% if rec %}<a class="btn btn-sm" href="{{ rec }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Ouvir gravação</a>
+    {% else %}<small>Sem gravação</small>{% endif %}
+  </div>
+</section>
+<div class="v2-qual-body">
+  <div class="v2-qual-yn">
+    {% for key, label, kind in fields if kind == 'yesno' %}{% set v = data.get(key) %}
+    <div class="{{ 'is-yes' if v == 'Sim' }}"><span class="v2-qual-mark" aria-hidden="true">{{ icon('check' if v == 'Sim' else ('x' if v else 'help-circle'), 16) }}</span><p>{{ label }}</p><b>{{ v or 'Sem resposta' }}</b></div>
+    {% endfor %}
+  </div>
+  {% for key, label, kind in fields if kind != 'yesno' %}{% set v = data.get(key) %}
+  {% if v or key != 's2_info' %}
+  <div class="v2-qual-text {{ 'is-note' if key == 's2_info' }}"><p>{{ label }}</p><div>{% if v %}{{ v }}{% else %}<span class="muted">Sem resposta</span>{% endif %}</div></div>
+  {% endif %}{% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro qual_head(lead, count, total, id='') -%}
+<header class="dialog-head"><div><h2 {% if id %}id="{{ id }}"{% endif %}>Qualificação SDR</h2><p class="muted">{{ lead.name }}</p></div><span class="v2-qual-close"><span class="bp-bd {{ 'green' if count == total }}">{{ count }} de {{ total }} respostas</span><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></span></header>
+{%- endmacro %}

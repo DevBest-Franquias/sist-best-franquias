@@ -31,7 +31,7 @@
 <div class="bp-row bp-wrap bp-filters">
   <div class="bp-seg" role="group" aria-label="Período">{% for k, v in periods.items() %}<a class="{{ 'on' if k == period }}" {% if k == period %}aria-current="true"{% endif %} href="{{ url_for('v2.crm_ligacoes', periodo=k, pessoa=who if team else None) }}">{{ v }}</a>{% endfor %}</div>
   {% if team %}<form method="get" class="bp-row"><input type="hidden" name="periodo" value="{{ period }}">
-    <select name="pessoa" aria-label="Pessoa" onchange="this.form.submit()"><option value="">Todo o time</option>{% for u in choices %}<option value="{{ u.id }}" {{ 'selected' if who == u.id }}>{{ u.display_name }}</option>{% endfor %}</select>
+    <select data-people-pick name="pessoa" aria-label="Pessoa" onchange="this.form.submit()"><option value="">Todo o time</option>{% for u in choices %}{{ person_option(u, who == u.id) }}{% endfor %}</select>
     <noscript><button class="btn btn-sm" type="submit">Ver</button></noscript></form>{% endif %}
 </div>
 
