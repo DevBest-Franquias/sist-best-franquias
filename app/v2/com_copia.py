@@ -20,10 +20,10 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-from sqlalchemy import and_, text
+from sqlalchemy import and_, select, text
 
 from ..models import db, find_user_by_email
-from .com_tabelas import CHAVES, ESQUEMA, PREFIXO, ROTULOS, TABELAS, colunas
+from .com_tabelas import CHAVES, ESQUEMA, PREFIXO, ROTULOS, SENHAS, TABELAS, colunas
 from .models import V2Document
 
 ENV_TOKEN, ENV_CONTA, ENV_BANCO = "COM_D1_TOKEN", "COM_CF_ACCOUNT_ID", "COM_D1_DATABASE_ID"
@@ -152,6 +152,13 @@ def _ligar_pessoas() -> list[dict]:
     return pessoas
 
 
+def _limpar_senhas() -> None:
+    """Fica só a senha de quem continua franqueado (some a de um acesso criado no teste de gravação)."""
+    t = TABELAS["usuarios"]
+    db.session.execute(SENHAS.delete().where(
+        SENHAS.c.usuario_id.not_in(select(t.c.id).where(t.c.perfil == "franqueado"))))
+
+
 def _agrupar(linhas, grupo: int) -> dict:
     out = {}
     for linha in linhas:
@@ -210,6 +217,7 @@ def copiar(user_id: int | None = None) -> dict:
             raise ErroCopia(valendo)
         tabelas = [_espelhar(nome, linhas) for nome, linhas in origem.items()]
         pessoas = _ligar_pessoas()
+        _limpar_senhas()
         problemas = _conferir()
         com_escrita.AppSetting.put(com_escrita.CHAVE, com_escrita.CONSULTA)  # encerra o teste, se havia
         db.session.commit()

@@ -1,5 +1,5 @@
 """Leituras da API de comissões (fase 2), iguais às do sistema de origem (api/src/index.ts), para as telas de lá
-funcionarem sem mudança. Só para o time: o que lá é do franqueado não existe aqui.
+funcionarem sem mudança. O time entra por com_views.py; o franqueado, por com_publico.py, só com a própria unidade.
 
 Os dados vêm das tabelas v2_com_ (cópia, com_copia.py). A ordenação é feita aqui e não no banco: o Postgres ordena texto
 diferente do D1.
@@ -41,8 +41,9 @@ def pessoa(user) -> dict | None:
     return None
 
 
-def _linhas(nome: str) -> list[dict]:
-    return [dict(r) for r in db.session.execute(select(TABELAS[nome])).mappings()]
+def _linhas(nome: str, **filtros) -> list[dict]:
+    t = TABELAS[nome]
+    return [dict(r) for r in db.session.execute(select(t).where(*(t.c[k] == v for k, v in filtros.items()))).mappings()]
 
 
 def _reais(centavos):
@@ -72,8 +73,13 @@ def _inicio_operacao(contrato: str | None) -> str:
 
 
 def dados(u: dict) -> dict:
-    """GET /dados: tudo o que as telas usam, de uma vez."""
+    """GET /dados: tudo o que as telas usam, de uma vez. O franqueado recebe só o que é da unidade dele."""
     admin = u["perfil"] == "admin"
+    fq = u["perfil"] == "franqueado"
+    da_unidade = {"franquia_id": u["franquia_id"]} if fq else {}
+    franquias = _linhas("franquias", **({"id": u["franquia_id"]} if fq else {}))
+    vendas = _linhas("vendas", **da_unidade)
+    masters = [m for m in _linhas("masters") if not fq or m["id"] in {f["master_id"] for f in franquias}]
     arq = {a["id"]: {"id": a["id"], "nome": a["nome"], "tamanho": int(a["tamanho"] / 1024 + 0.5)}
            for a in _linhas("arquivos")}
     parcelas: dict[str, list] = {}
@@ -97,7 +103,7 @@ def dados(u: dict) -> dict:
                "dataInicio": _inicio_operacao(f["data_contrato"]), "taxaFranquia": _reais(f["taxa_franquia"]),
                "investimentoInicial": _reais(f["investimento_inicial"]),
                "masterId": f["master_id"] if f["tem_master"] else None, "fotoId": f["foto_id"]}
-        return {**out, "linkToken": f["link_token"]} if admin else out
+        return {**out, "linkToken": f["link_token"]} if admin or fq else out
 
     usuarios = [x for x in _linhas("usuarios") if (x["perfil"] != "master" if admin else x["id"] == u["id"])]
     cnpjs = sorted(_linhas("cnpjs"), key=lambda x: (x["empresa"], x["nome"]))
@@ -109,7 +115,7 @@ def dados(u: dict) -> dict:
         "produtos": [{"id": p["id"], "nome": p["nome"], "cor": p["cor"], "imposto": p["imposto"],
                       "cnpjId": None if p["sem_nota"] else p["cnpj_id"] or None, "semNota": bool(p["sem_nota"])}
                      for p in produtos],
-        "franquias": [franquia(f) for f in sorted(_linhas("franquias"), key=lambda f: f["codigo"])],
+        "franquias": [franquia(f) for f in sorted(franquias, key=lambda f: f["codigo"])],
         "vendas": [{
             "id": v["id"], "franquiaId": v["franquia_id"], "produtoId": v["produto_id"], "fornecedor": v["fornecedor"],
             "valor": _reais(v["valor"]), "data": v["data"], "cliente": v["cliente"], "bitrix": v["bitrix"],
@@ -117,17 +123,17 @@ def dados(u: dict) -> dict:
             "nova": bool(v["nova"]), "origem": v["origem"], "apolice": arq.get(v["apolice_id"]), "pct": v["pct"],
             "produtoParceiro": v["produto_parceiro"], "cnpjId": v["cnpj_id"] or None, "recPct": v["rec_pct"],
             "recBase": _reais(v["rec_base"]), "criadoEm": v["criado_em"], "criadoPor": v["criado_por"],
-            "parcelas": parcelas.get(v["id"], [])} for v in _recentes(_linhas("vendas"), "data")],
+            "parcelas": parcelas.get(v["id"], [])} for v in _recentes(vendas, "data")],
         "notas": [{
             "id": n["id"], "franquiaId": n["franquia_id"], "mes": n["mes"], "tipo": n["tipo"],
             "valor": _reais(n["valor"]), "cnpjEmit": n["cnpj_emit"], "cnpjTom": n["cnpj_tom"],
             "anexo": arq.get(n["anexo_id"]), "criadoEm": n["criado_em"], "solicitacao": n["etapa"],
-            "comissao": _reais(n["comissao"])} for n in _recentes(_linhas("notas"), "mes", "criado_em")],
+            "comissao": _reais(n["comissao"])} for n in _recentes(_linhas("notas", **da_unidade), "mes", "criado_em")],
         "usuarios": [{"id": x["id"], "nome": x["nome"], "email": x["email"], "perfil": x["perfil"],
                       "ativo": bool(x["ativo"]), "franquiaId": x["franquia_id"], "fotoId": x["foto_id"]}
                      for x in sorted(usuarios, key=lambda x: x["nome"])],
         "masters": [{**{k: x[k] for k in ("id", "nome", "cnpj", "email", "royalties")}, "ativo": bool(x["ativo"])}
-                    for x in sorted(_linhas("masters"), key=lambda x: x["nome"])],
+                    for x in sorted(masters, key=lambda x: x["nome"])],
         "fornecedores": [{
             "id": f["id"], "nome": f["nome"], "ativo": bool(f["ativo"]), "logoId": f["logo_id"],
             "logoPadrao": f["logo_padrao"], "produtos": [x["produto_id"] for x in ligacoes.get(f["id"], [])],
@@ -136,7 +142,7 @@ def dados(u: dict) -> dict:
         "analises": [{
             "id": a["id"], "franquiaId": a["franquia_id"], "mes": a["mes"], "itens": _json(a["itens"]),
             "criadoEm": a["criado_em"], "criadoPor": a["criado_por"], "atualizadoEm": a["atualizado_em"],
-            "atualizadoPor": a["atualizado_por"]} for a in _recentes(_linhas("analises"), "mes", "criado_em")],
+            "atualizadoPor": a["atualizado_por"]} for a in _recentes(_linhas("analises", **da_unidade), "mes", "criado_em")],
     }
 
 

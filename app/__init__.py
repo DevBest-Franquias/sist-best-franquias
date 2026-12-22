@@ -157,6 +157,7 @@ def create_app(config: dict | None = None) -> Flask:
     # As mesmas telas do sistema atual também em /v2/... (moldura da nova versão), sem mudar nada nelas
     v2_shell.register(app, [main_bp, fila_bp, calls_bp, goals_bp, pipeline_bp, users_bp, integration_admin_bp,
                             alerts_bp])
+    csrf.exempt(com_publico_bp)  # API do franqueado: exige cabeçalho próprio (com_publico.py)
     csrf.exempt(integrations_bp)  # webhook e agendador: chamados por fora, sem formulário
 
     app.jinja_env.filters["phone"] = format_phone

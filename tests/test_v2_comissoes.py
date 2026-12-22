@@ -387,7 +387,11 @@ def test_acesso_novo_usa_o_login_do_bestpipe(app, client, origem):
         return client.post(f"{API}/usuarios", json={"nome": "Nova", "perfil": "operador", **dados}, headers=FRONT)
 
     assert "login no BestPipe" in criar(email="ninguem@x.com").json["erro"]
-    assert "ainda não foi definido" in criar(email="f@x.com", perfil="franqueado", franquiaId="f1").json["erro"]
+    franqueado = {"email": "f@x.com", "perfil": "franqueado", "franquiaId": "f1"}  # conta própria, com senha
+    assert criar(**franqueado).status_code == criar(**franqueado, senha="curta").status_code == 400
+    id_ = criar(**franqueado, senha="senha-do-franqueado").json["id"]
+    with app.app_context():
+        assert next(x for x in _linhas("usuarios") if x["id"] == id_)["user_id"] is None
     with app.app_context():
         user = User(username="nova", name="Nova", email="nova@x.com")
         user.set_password("senha123")
@@ -444,3 +448,157 @@ def test_anexo_da_nota_por_link(app, client, origem, monkeypatch):
     assert fora.get(f"/comissoes/anexo/{'0' * 32}").status_code == 404
     _situacao(app, com_escrita.CONSULTA)
     assert fora.get(f"/comissoes/anexo/{token}").status_code == 404
+
+
+# ------------------------------------------------------------------ fase 4: franqueado e links sem login
+
+FORA = "/comissoes/api"
+DADOS_VENDA = {"produtoId": "saude", "fornecedor": "", "data": "2026-12-01", "cliente": "Gil",
+               "bitrix": "https://b.x/2"}
+
+
+@pytest.fixture
+def franqueado(app, client, origem, monkeypatch):
+    """Tudo ligado e o franqueado da unidade f1 dentro, com o que é da f2 para tentar alcançar."""
+    monkeypatch.setattr(cof_arquivos, "read", lambda chave, origem="cof": chave.encode())
+    monkeypatch.setattr(cof_arquivos, "save", lambda *a, **k: None)
+    origem.inserir("arquivos", id="a2", chave="anexos/a2.pdf", nome="outra.pdf", tamanho=9, tipo="application/pdf")
+    origem.con.execute("UPDATE vendas SET apolice_id = CASE id WHEN 'v2' THEN 'a2' END")
+    origem.con.execute("UPDATE franquias SET link_token = ? WHERE id = 'f1'", ["a" * 32])
+    origem.inserir("notas", id="n2", franquia_id="f2", mes="2026-11", tipo="faturamento", valor=1, comissao=1)
+    for id_, unidade in (("an1", "f1"), ("an2", "f2")):
+        origem.inserir("analises", id=id_, franquia_id=unidade, mes="2026-11", itens="[]")
+    _com_dados(app)
+    _situacao(app, com_escrita.LIGADO)
+    client.put(f"{API}/usuarios/u3", json={"senha": "senha-boa"}, headers=FRONT)
+    fora = app.test_client()
+    assert _entrar(fora).status_code == 200
+    return fora
+
+
+def _entrar(cliente, senha="senha-boa", email="Franq@x.com"):
+    return cliente.post(f"{FORA}/login", json={"email": email, "senha": senha}, headers=FRONT)
+
+
+def test_fora_do_ar_ate_a_virada(app, client, origem):
+    _com_dados(app)
+    fora = app.test_client()
+    for situacao in (com_escrita.CONSULTA, com_escrita.TESTE):
+        _situacao(app, situacao)
+        assert _entrar(fora).status_code == 404
+        for caminho in ("/sessao", "/dados", f"/publico/{'a' * 32}", "/arquivos/a1"):
+            assert fora.get(FORA + caminho).status_code == 404
+
+
+def test_franqueado_so_ve_a_propria_unidade(franqueado):
+    d = franqueado.get(f"{FORA}/dados").json
+    assert [f["id"] for f in d["franquias"]] == ["f1"] and [v["id"] for v in d["vendas"]] == ["v1"]
+    assert [n["id"] for n in d["notas"]] == ["n1"] and [a["id"] for a in d["analises"]] == ["an1"]
+    assert [u["id"] for u in d["usuarios"]] == ["u3"] and d["me"]["franquiaId"] == "f1"
+    assert "Davi" not in str(d) and "Unidade Dois" not in str(d)
+
+
+@pytest.mark.parametrize("metodo, caminho, corpo", [
+    ("GET", "/arquivos/a2", None), ("GET", "/vendas/v2/regra-comissao", None),
+    ("PATCH", "/vendas/v2/apolice", {"apoliceId": "$meu"}), ("PATCH", "/vendas/v1/apolice", {"apoliceId": "a2"}),
+    ("PUT", "/analises/an2", {"mes": "2026-11", "itens": [{"vendaId": "v1", "comentario": "x"}]}),
+    ("PUT", "/analises/an1", {"mes": "2026-11", "itens": [{"vendaId": "v2", "comentario": "x"}]}),
+    ("POST", "/analises", {"franquiaId": "f2", "mes": "2026-11", "itens": [{"vendaId": "v2", "comentario": "x"}]}),
+    ("DELETE", "/analises/an2", None), ("PUT", "/minha-foto", {"arquivoId": "a2"}),
+])
+def test_franqueado_nao_alcanca_outra_unidade(app, franqueado, metodo, caminho, corpo):
+    meu = franqueado.post(f"{FORA}/arquivos", data={"arquivo": (io.BytesIO(b"x"), "a.pdf")}, headers=FRONT).json["id"]
+    if corpo and corpo.get("apoliceId") == "$meu":
+        corpo = {"apoliceId": meu}
+    with app.app_context():
+        antes = {t: _linhas(t) for t in ("vendas", "analises", "franquias")}
+    r = franqueado.open(FORA + caminho, method=metodo, json=corpo, headers=FRONT)
+    assert r.status_code in (400, 404, 409), r.data
+    with app.app_context():
+        assert {t: _linhas(t) for t in antes} == antes
+
+
+def test_franqueado_nao_tem_o_resto(app, franqueado):
+    """Nenhuma rota do time responde para ele: nem no endereço de fora, nem no do BestPipe."""
+    livres = {(m, c) for m, c in (("PATCH", "/vendas/<id_>/apolice"), ("POST", "/analises"), ("PUT", "/analises/<id_>"),
+                                  ("DELETE", "/analises/<id_>"), ("POST", "/arquivos/envio"),
+                                  ("POST", "/arquivos/pronto"))}
+    do_time = [(r[0], r[1]) for r in com_escrita.ROTAS]
+    assert len(do_time) > 40 and livres <= set(do_time)
+    for metodo, caminho in do_time:
+        endereco = re.sub("<.*?>", "1", caminho)
+        if (metodo, caminho) not in livres:
+            assert franqueado.open(FORA + endereco, method=metodo, json={}, headers=FRONT).status_code == 403, caminho
+        assert franqueado.open(API + endereco, method=metodo, json={}, headers=FRONT).status_code == 302, caminho
+    for caminho in ("/splitc", "/comissoes", "/produtos-parceiro"):
+        assert franqueado.get(FORA + caminho).status_code == 403
+    for caminho in ("/v2/", "/v2/comissoes/", f"{API}/dados"):
+        assert "/login" in franqueado.get(caminho).headers["Location"]
+
+
+def test_login_do_bestpipe_nao_vale_fora(client, franqueado):
+    assert client.get(f"{FORA}/sessao").json == {"usuario": None}
+    assert client.get(f"{FORA}/dados").status_code == 401
+
+
+def test_franqueado_insere_apolice_e_analise(app, franqueado):
+    def subir(nome="ap.pdf"):
+        return franqueado.post(f"{FORA}/arquivos", data={"arquivo": (io.BytesIO(b"x"), nome)}, headers=FRONT)
+
+    assert subir("p.xlsx").status_code == 415
+    id_ = subir().json["id"]
+    assert franqueado.patch(f"{FORA}/vendas/v1/apolice", json={"apoliceId": id_}, headers=FRONT).status_code == 200
+    assert franqueado.patch(f"{FORA}/vendas/v1/apolice", json={"apoliceId": id_}, headers=FRONT).status_code == 409
+    assert franqueado.get(f"{FORA}/arquivos/{id_}").status_code == 200
+    # a unidade é sempre a da sessão, mesmo pedindo outra
+    corpo = {"franquiaId": "f2", "mes": "2026-12", "itens": [{"vendaId": "v1", "comentario": "revisar"}]}
+    nova = franqueado.post(f"{FORA}/analises", json=corpo, headers=FRONT).json["id"]
+    with app.app_context():
+        assert next(a for a in _linhas("analises") if a["id"] == nova)["franquia_id"] == "f1"
+
+
+def test_senha_do_franqueado(app, client, franqueado, monkeypatch):
+    outro = app.test_client()
+    assert _entrar(outro, "errada").json["erro"] == _entrar(outro, email="nao@existe.com").json["erro"]
+    assert _entrar(outro, email="admin@best.com").status_code == 401  # o time não entra por aqui
+    for _ in range(4):
+        _entrar(outro, "errada")
+    assert _entrar(outro).status_code == 429  # cinco erros: espera, mesmo com a senha certa
+    r = franqueado.put(f"{FORA}/minha-senha", json={"atual": "senha-boa", "nova": "outra-senha"}, headers=FRONT)
+    assert r.status_code == 200 and franqueado.get(f"{FORA}/dados").status_code == 200
+    assert _entrar(outro, "outra-senha").status_code == 200
+    client.put(f"{API}/usuarios/u3", json={"ativo": False}, headers=FRONT)  # desativar derruba na hora
+    assert franqueado.get(f"{FORA}/dados").status_code == outro.get(f"{FORA}/dados").status_code == 401
+    assert _entrar(outro, "outra-senha").status_code == 403
+
+
+def test_link_de_venda(app, client, franqueado, monkeypatch):
+    fora, link = app.test_client(), f"{FORA}/publico/{'a' * 32}"
+    assert fora.get(link).json["unidade"]["codigo"] == "0411"
+    assert fora.get(f"{FORA}/publico/{'b' * 32}").status_code == 404
+
+    def registrar(**dados):
+        return fora.post(f"{link}/vendas", data={**DADOS_VENDA, "apolice": (io.BytesIO(b"x"), "a.pdf"), **dados},
+                         headers=FRONT)
+
+    assert registrar(apolice=(io.BytesIO(b"x"), "a.xlsx")).status_code == 415
+    assert registrar(cliente="").status_code == registrar(bitrix="http//x").status_code == 400
+    assert registrar(franquiaId="f2").status_code == 200
+    with app.app_context():
+        v = next(x for x in _linhas("vendas") if x["cliente"] == "Gil")
+        assert (v["franquia_id"], v["nova"], v["origem"], v["pct"]) == ("f1", 1, "link", 65) and v["apolice_id"]
+    monkeypatch.setattr("app.v2.com_publico.VENDAS_POR_DIA", 1)
+    assert registrar().status_code == 429
+    assert client.post(f"{link}/vendas", data=DADOS_VENDA).status_code == 403  # sem o cabeçalho das telas
+
+
+def test_copia_guarda_so_senha_de_franqueado(app, client, origem):
+    from app.v2.com_tabelas import SENHAS
+
+    _com_dados(app)
+    with app.app_context():
+        com_escrita.definir_senha("u3", "senha-boa")
+        com_escrita.definir_senha("do-teste", "senha-boa")
+        db.session.commit()
+        com_copia.copiar()
+        assert [r.usuario_id for r in db.session.execute(SENHAS.select())] == ["u3"]

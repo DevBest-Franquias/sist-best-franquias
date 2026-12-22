@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.71] — 22/12/2026 · Comissões, fase 4: franqueado e link de venda, fechados até a virada
+
+- **Franqueado com conta própria, fora do BestPipe**: vai continuar no endereço de sempre, que na virada passa a ler os
+  dados daqui. Só alcança a própria unidade, e nada do BestPipe abre para ele.
+- **Link de venda** e **anexo da nota** com as mesmas regras do sistema atual.
+- **Acessos**: o cadastro de franqueado em Comissões → Configurações volta a funcionar, com senha definida pelo
+  administrador. Administrador e operador seguem com o login do BestPipe.
+- Nada muda por enquanto: até a virada, o franqueado usa o sistema atual e este caminho fica fechado.
+
 ## [2.0.0-alfa.70] — 22/12/2026 · Agendar reunião sem o aviso do card
 
 - A janela **Agendar reunião** da ficha do lead não mostra mais o aviso "O card aparece também em Reunião agendada no

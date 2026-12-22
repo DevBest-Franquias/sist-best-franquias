@@ -6,8 +6,9 @@ consultas da API poderem ser portadas sem tradução. Por isso também ficam com
 - datas em texto (AAAA-MM-DD, AAAA-MM ou ISO) e sim/não em 0 e 1;
 - listas em JSON, dentro de texto (linhas das planilhas do SplitC, itens das análises).
 
-O que não vem: sessões, senhas e tentativas de login (usuarios só traz o cadastro). O acesso do franqueado ainda não
-foi decidido (docs/comissoes-integracao.md), então nenhum login é criado aqui.
+O que não vem: sessões, senhas e tentativas de login (usuarios só traz o cadastro). O franqueado tem conta própria, fora
+dos usuários do BestPipe: a senha e a sessão dele ficam em duas tabelas que só existem aqui (SENHAS e SESSOES), e a cópia
+não mexe nelas.
 """
 
 from ..models import db
@@ -75,6 +76,16 @@ def _tabela(nome: str) -> db.Table:
 
 
 TABELAS = {nome: _tabela(nome) for nome in ESQUEMA}
+
+SENHAS = db.Table(PREFIXO + "senhas", db.metadata,
+                  db.Column("usuario_id", db.Text, primary_key=True),
+                  db.Column("senha_hash", db.Text, nullable=False),
+                  db.Column("falhas", db.Integer, nullable=False, default=0),
+                  db.Column("bloqueado_ate", db.BigInteger, nullable=False, default=0))  # segundos
+SESSOES = db.Table(PREFIXO + "sessoes", db.metadata,
+                   db.Column("id", db.Text, primary_key=True),  # sha256 do que está no cookie
+                   db.Column("usuario_id", db.Text, nullable=False, index=True),
+                   db.Column("expira_em", db.BigInteger, nullable=False))  # segundos
 
 
 def colunas(nome: str) -> list[str]:

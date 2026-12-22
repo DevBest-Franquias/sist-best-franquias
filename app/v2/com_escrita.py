@@ -9,8 +9,7 @@ Situação (AppSetting v2.comissoes):
 Cada rota roda numa transação só, uma por vez (trava no Postgres), então nada fica pela metade. O D1 confere as ligações
 entre tabelas no banco; aqui, onde as tabelas são um espelho, quem confere é o código.
 
-Diferenças de propósito em relação à origem: o login é o do BestPipe (não há senha aqui), acesso novo de franqueado é
-recusado até a forma de entrada ser decidida, e a data de "hoje" é a de Brasília (lá é a de Londres).
+Diferenças de propósito em relação à origem: o time entra com o login do BestPipe (senha aqui é só a do franqueado), e a data de "hoje" é a de Brasília (lá é a de Londres).
 """
 
 import json
@@ -24,11 +23,12 @@ from datetime import date, datetime, timedelta, timezone
 from flask import current_app
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from sqlalchemy import func, select, text
+from werkzeug.security import generate_password_hash
 
 from ..models import AppSetting, db, find_user_by_email, request_cache
 from . import cof_arquivos
 from .com_api import _nocase
-from .com_tabelas import TABELAS
+from .com_tabelas import SENHAS, SESSOES, TABELAS
 
 CHAVE = "v2.comissoes"
 CONSULTA, TESTE, LIGADO = "", "teste", "ligado"
@@ -427,8 +427,22 @@ def cnpj_excluir(u, b, id_):
 
 # ------------------------------------------------------------------ acessos
 
-FRANQUEADO_DEPOIS = ("O acesso do franqueado no BestPipe ainda não foi definido. Por enquanto, cadastre só "
-                     "administrador e operador.")
+def definir_senha(usuario_id: str, senha) -> None:
+    """Senha do franqueado (o time usa o login do BestPipe). Troca derruba as sessões abertas."""
+    senha = senha if isinstance(senha, str) else ""
+    if len(senha) < 8:
+        raise Erro(400, "A senha precisa ter pelo menos 8 caracteres.")
+    if len(senha) > 200:
+        raise Erro(400, "Senha muito longa.")
+    tirar_acesso(usuario_id)
+    db.session.execute(SENHAS.insert().values(usuario_id=usuario_id, senha_hash=generate_password_hash(senha),
+                                              falhas=0, bloqueado_ate=0))
+
+
+def tirar_acesso(usuario_id: str, senha: bool = True) -> None:
+    db.session.execute(SESSOES.delete().where(SESSOES.c.usuario_id == usuario_id))
+    if senha:
+        db.session.execute(SENHAS.delete().where(SENHAS.c.usuario_id == usuario_id))
 
 
 def _unidade(v) -> str:
@@ -449,14 +463,16 @@ def _login(email: str, id_: str | None = None) -> int:
 @rota("POST", "/usuarios", admin=True)
 def usuario_novo(u, b):
     perfil = b.get("perfil") if b.get("perfil") in ("admin", "operador", "franqueado") else "operador"
-    if perfil == "franqueado":
-        raise Erro(400, FRANQUEADO_DEPOIS)
+    franqueado = perfil == "franqueado"
     nome, email = _texto(b.get("nome"), 120, True), _email(b.get("email"))
     if _repetido("usuarios", "email", email):
         raise Erro(409, "Já existe um acesso com esse e-mail.")
     id_ = _id()
     _inserir("usuarios", {"id": id_, "nome": nome, "email": email, "perfil": perfil, "ativo": 1,
-                          "criado_em": _agora(), "user_id": _login(email)})
+                          "franquia_id": _unidade(b.get("franquiaId")) if franqueado else None,
+                          "criado_em": _agora(), "user_id": None if franqueado else _login(email)})
+    if franqueado:
+        definir_senha(id_, b.get("senha"))
     return {"id": id_}
 
 
@@ -472,8 +488,6 @@ def usuario_editar(u, b, id_):
             raise Erro(409, "Já existe um acesso com esse e-mail.")
     if b.get("perfil") is not None and id_ != u["id"]:
         novo["perfil"] = b["perfil"] if b["perfil"] in ("admin", "operador", "franqueado") else "operador"
-        if novo["perfil"] == "franqueado" and antes["perfil"] != "franqueado":
-            raise Erro(400, FRANQUEADO_DEPOIS)
         novo["franquia_id"] = _unidade(b.get("franquiaId")) if novo["perfil"] == "franqueado" else None
     if b.get("ativo") is not None:
         if id_ == u["id"]:
@@ -482,8 +496,14 @@ def usuario_editar(u, b, id_):
     depois = {**antes, **novo}
     if depois["perfil"] == "franqueado":
         novo["user_id"] = None
+        if b.get("senha"):
+            definir_senha(id_, b["senha"])
+        elif not depois["ativo"]:
+            tirar_acesso(id_, senha=False)
     elif depois["ativo"] and (novo.keys() & {"email", "perfil", "ativo"}):
         novo["user_id"] = _login(depois["email"])
+    if depois["perfil"] != "franqueado":
+        tirar_acesso(id_)
     if novo:
         _mudar("usuarios", {"id": id_}, **novo)
     return OK
@@ -618,7 +638,7 @@ def _gravar_parcelas(venda_id: str, parcelas: list[dict]) -> None:
     _inserir("parcelas", *({**p, "venda_id": venda_id, "ordem": i} for i, p in enumerate(parcelas)))
 
 
-def _fornecedor(b: dict, produto_id: str, atual: dict | None) -> str:
+def _fornecedor(b: dict, produto_id: str, atual: dict | None = None) -> str:
     """O fornecedor precisa ser um dos ligados à categoria (ativo). Categoria sem fornecedor: fica em branco. Ao editar,
     o que já estava na venda continua valendo. "Outros": vale o nome digitado."""
     nome = _texto(b.get("fornecedor"), 120)
@@ -1030,6 +1050,11 @@ def _novo_arquivo(u: dict, nome: str, tipo: str, tamanho: int) -> dict:
             "nome": limpo or f"arquivo.{ext}", "tamanho": tamanho, "tipo": tipo, "criado_por": u["id"]}
 
 
+def _conferir_tipo(nome, tipo, aceitos: tuple) -> None:
+    if aceitos and _tipo_arquivo(nome or "", tipo or "") not in aceitos:
+        raise Erro(415, "Envie PDF ou imagem (PNG, JPG ou WEBP).")
+
+
 def _guardar_arquivo(a: dict) -> dict:
     _inserir("arquivos", {**a, "criado_em": _agora()})
     return {"id": a["id"], "nome": a["nome"], "tamanho": _arredonda(a["tamanho"] / 1024)}
@@ -1044,10 +1069,11 @@ def _r2(fn, *args):
                         "de escrita.") from exc
 
 
-def receber_arquivo(u: dict, envio) -> dict:
-    """Arquivo que veio na própria requisição (até o limite da Vercel)."""
+def receber_arquivo(u: dict, envio, aceitos: tuple = ()) -> dict:
+    """Arquivo que veio na própria requisição (até o limite da Vercel). `aceitos`: só estes tipos."""
     if envio is None:
         raise Erro(400, "Nenhum arquivo enviado.")
+    _conferir_tipo(envio.filename, envio.mimetype, aceitos)
     corpo = envio.read()
     a = _novo_arquivo(u, envio.filename or "", envio.mimetype or "", len(corpo))
     _r2(cof_arquivos.save, a["chave"], corpo, a["tipo"])
@@ -1059,9 +1085,10 @@ def _assinador() -> URLSafeTimedSerializer:
 
 
 @rota("POST", "/arquivos/envio")
-def arquivo_iniciar(u, b):
+def arquivo_iniciar(u, b, aceitos: tuple = ()):
     """Arquivo grande demais para passar pela Vercel: link para o navegador subir direto no R2. O bucket precisa
-    liberar (CORS) o PUT vindo do endereço do BestPipe."""
+    liberar (CORS) o PUT vindo do endereço da tela."""
+    _conferir_tipo(_texto(b.get("nome"), 500), _texto(b.get("tipo")), aceitos)
     a = _novo_arquivo(u, _texto(b.get("nome"), 500), _texto(b.get("tipo")),
                       int(_numero(b.get("tamanho", AUSENTE), 0, 1e12)))
     if not cof_arquivos.configured("com"):

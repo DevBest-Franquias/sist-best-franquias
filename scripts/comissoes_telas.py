@@ -45,8 +45,10 @@ TROCAS = [
      '    return (await api("POST", "/arquivos/pronto", {envio: s.envio})).id;\n'
      '  }\n'
      '  const fd = new FormData(); fd.append("arquivo", a.file);\n'),
-    # o login é o do BestPipe: não há senha para definir aqui
-    (' else if (!id) return fail("Defina uma senha de pelo menos 8 caracteres.");', ''),
+    # senha, só do franqueado: o time entra com o login do BestPipe
+    ('else if (!id) return fail("Defina uma senha', 'else if (!id && perfil === "franqueado") return fail("Defina uma senha'),
+    ('$("#u-uni-box").hidden = $("#u-p").value !== "franqueado";',
+     '$("#u-uni-box").hidden = $("#u-s-box").hidden = $("#u-p").value !== "franqueado";'),
 ]
 
 

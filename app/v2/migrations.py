@@ -331,6 +331,14 @@ def _modelo_onboarding(conn) -> None:
     load_company_model(conn, datetime.now())
 
 
+def _comissoes_franqueado(conn):
+    """Senha e sessão do franqueado (com_publico.py). O create_all já cria; aqui é para bancos que não passam por ele."""
+    from .com_tabelas import SENHAS, SESSOES
+
+    for tabela in (SENHAS, SESSOES):
+        tabela.create(conn, checkfirst=True)
+
+
 def _onboarding_dias_uteis(conn) -> None:
     """2.0.0-alfa.66: prazos do onboarding pulam feriados, etapas ganham começo e o cadastro no DP vai para a semana 1."""
     from datetime import datetime
@@ -363,6 +371,7 @@ MIGRATIONS = [
     (19, "2.0.0-alfa.63 · modelo de onboarding da Best Franquias, com dias úteis e subtarefas", _modelo_onboarding),
     (20, "2.0.0-alfa.66 · onboarding: feriados fora do prazo, etapas em barra e cadastro no DP na semana 1",
      _onboarding_dias_uteis),
+    (21, "2.0.0-alfa.71 · comissões: senha e sessão do franqueado", _comissoes_franqueado),
 ]
 
 
