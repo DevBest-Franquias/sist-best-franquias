@@ -265,6 +265,22 @@
             <span>{% if st == 'late' %}<em class="late">Atrasada</em> · {% endif %}{{ when_label(a.due_at, now) }}</span>
             <span class="bp-fown">{{ avatar(people.get(a.owner_id), 'v2-avatar bp-fav') }}{{ person(people, a.owner_id) }}{% if a.owner_id == current_user.id %} (você){% endif %}</span>
           </div>
+          {% if a.kind == 'meeting' %}
+          {#- 2.0.0-alfa.80: na reunião de apresentação, sempre a qualificação do SDR e onde a reunião acontece -#}
+          {% set mt = meetings|selectattr('id', 'equalto', a.meeting_id)|first %}
+          <div class="bp-fa bp-fmeet">
+            {%- if data.get('qual_at') -%}
+            <button type="button" class="btn btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('clipboard-check', 13) }}Qualificação SDR</button>
+            {%- endif -%}
+            {%- if mt and mt.mode == 'online' and mt.link -%}
+            <a class="btn btn-sm bp-meet-room" href="{{ mt.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Abrir link da reunião</a>
+            {%- elif mt and mt.place and mt.place.startswith('Escritório Best') -%}
+            <span class="bp-fplace">{{ icon('building', 14) }}<span>Escritório da Best{{ mt.place[15:] }}</span></span>
+            {%- elif mt and mt.place -%}
+            <span class="bp-fplace">{{ icon('map-pin', 14) }}<span>{{ mt.place.split(' · ')[0] }}</span></span>
+            {%- endif -%}
+          </div>
+          {% endif %}
           {% if mine %}<div class="bp-fa">
             {%- if show.sdr and sdr_ctx and not lead.sales_stage and a.kind != 'meeting' -%}
             {#- 2.0.0-alfa.65: as ações do SDR moram na atividade; o id dela vai junto e fica no registro -#}

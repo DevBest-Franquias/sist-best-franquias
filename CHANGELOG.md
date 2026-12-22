@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.80] — 22/12/2026 · Reunião de apresentação com a qualificação do SDR e o local
+
+- Na ficha do lead, a atividade da **reunião de apresentação** (no Foco) traz sempre, para quem abrir a ficha:
+  - o botão **Qualificação SDR**, que abre as respostas da qualificação feita pelo SDR;
+  - reunião online: o botão com a câmera **Abrir link da reunião**, que abre a sala numa aba nova;
+  - reunião em outro local: só o nome do local (sem link);
+  - reunião no escritório: "Escritório da Best", com o andar e a sala.
+
 ## [2.0.0-alfa.79] — 22/12/2026 · WhatsApp abre no app do computador
 
 - **Enviar pelo WhatsApp** (atividades, ficha do lead e COF): no computador, o botão abre o app do WhatsApp instalado,

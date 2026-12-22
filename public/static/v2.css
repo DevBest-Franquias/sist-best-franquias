@@ -1891,3 +1891,9 @@ dialog { overscroll-behavior: contain; }
 .bp-wa-where select { width: auto; height: 34px; min-height: 0; padding: 0 34px 0 12px; font-size: 13px; background-position: right 10px center; margin: 0; }
 .form-actions .bp-wa-where { align-self: center; }
 .bp-wa-where[hidden] { display: none; }
+
+/* 2.0.0-alfa.80: reunião de apresentação no Foco, com a qualificação do SDR e o local ou o link */
+.bp-fmeet { flex-wrap: wrap; justify-content: flex-end; }
+.bp-fplace { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--tint-1);
+  color: var(--text-body); font-size: 13px; font-weight: 600; }
+.bp-fplace .icon { color: var(--text-brand); flex: none; }
