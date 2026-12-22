@@ -9,6 +9,20 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.85] — 22/12/2026 · Calendário próprio com Confirmar e o que o SDR vê na ficha
+
+- **Data e hora** (agendar reunião, atividades, próximo passo e alterar data): calendário do sistema no lugar do seletor
+  do navegador, nos modos diurno e noturno. Tem o mês, os horários de 30 em 30 minutos, um campo para digitar qualquer
+  horário, os atalhos Hoje e Amanhã, a data escolhida por extenso e o botão **Confirmar**, que grava e fecha. Cancelar,
+  Esc ou clicar fora fecham sem mudar. No celular continua o seletor do aparelho.
+- **Pipeline SDR**: na ficha e em Atividades, a atividade da reunião não tem mais a bolinha de concluir, e o registro do
+  resultado (caixa da reunião e aviso "já começou") sai de lá, também para líder e admin. O resultado é registrado pelo
+  Pipeline Closer.
+- Atividade de **outro responsável** aparece sem a bolinha para quem não pode concluir. A regra não mudou: conclui o
+  responsável por ela, um líder ou um admin (o servidor já recusava os demais).
+- **Tempo em cada etapa** saiu do Foco, foi para o topo dos Registros e só aparece para administradores (antes, líderes
+  também viam).
+
 ## [2.0.0-alfa.84] — 22/12/2026 · Atividade do Foco: editar no canto e botões à direita
 
 - Na ficha do lead, o lápis de **editar** a atividade fica no canto superior direito do card, e os botões de ação

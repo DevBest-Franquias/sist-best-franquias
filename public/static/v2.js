@@ -566,7 +566,175 @@
     document.querySelectorAll("[data-wa-where]").forEach(function (s) { s.value = e.target.value; });
   });
 
+  // 2.0.0-alfa.85: data e hora com calendário próprio (mês, horários de 30 em 30 min, qualquer horário digitado e o
+  // botão Confirmar), no lugar do seletor do navegador. O campo original continua no formulário, escondido: é ele que
+  // vai no envio, com o mínimo, o máximo e o obrigatório de sempre. No celular fica o seletor do aparelho.
+  var MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  var SVG = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  var whenOpen = null;
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+  function isoDay(d) { return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); }
+  function dayOf(iso) { return new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)); }
+  function whenText(value) {
+    if (!value) return "";
+    var d = dayOf(value);
+    return DIAS[d.getDay()] + ", " + two(d.getDate()) + "/" + two(d.getMonth() + 1) + "/" + d.getFullYear() + " às " + value.slice(11, 16);
+  }
+  function whenField(input) {
+    if (input.dataset.when) return;
+    input.dataset.when = "1";
+    var wrap = document.createElement("span"), btn = document.createElement("button");
+    wrap.className = "bp-when-field";
+    btn.type = "button"; btn.className = "bp-when-btn";
+    btn.setAttribute("aria-haspopup", "dialog"); btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = "<span></span>" + SVG + '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(btn); wrap.appendChild(input);
+    input.tabIndex = -1;
+    var name = input.getAttribute("aria-label") || (wrap.closest("label") ? wrap.closest("label").textContent.replace("*", "").trim() : "Data e hora");
+    var paint = function () {
+      btn.firstChild.textContent = whenText(input.value) || "Escolha o dia e o horário";
+      btn.classList.toggle("is-empty", !input.value);
+      btn.setAttribute("aria-label", name + ": " + (whenText(input.value) || "não escolhido"));
+    };
+    var checking = false;
+    input.addEventListener("invalid", function () { checking = true; setTimeout(function () { checking = false; }, 0); });
+    input.addEventListener("focus", function () { if (!checking) btn.focus(); });
+    input.addEventListener("input", paint); input.addEventListener("change", paint);
+    if (input.form) input.form.addEventListener("reset", function () { setTimeout(paint, 0); });
+    btn.addEventListener("click", function (e) {
+      e.preventDefault();
+      if (whenOpen && whenOpen.btn === btn) whenOpen.close(); else openWhen(input, btn, name);
+    });
+    paint();
+  }
+  function openWhen(input, btn, name) {
+    if (whenOpen) whenOpen.close();
+    var min = input.min || "", max = input.max || "", now = new Date(), today = isoDay(now);
+    var day = input.value.slice(0, 10), time = input.value.slice(11, 16);
+    var start = dayOf(day || (min && min.slice(0, 10) > today ? min : today));
+    var view = new Date(start.getFullYear(), start.getMonth(), 1);
+    var box = document.createElement("div");
+    box.className = "bp-when-pop"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", name);
+    box.innerHTML =
+      '<div class="bp-when-body"><div class="bp-when-cal"><div class="bp-when-head"><b aria-live="polite"></b>' +
+      '<button type="button" class="icon-btn" data-go="-1" aria-label="Mês anterior">' + SVG + '<path d="m15 18-6-6 6-6"/></svg></button>' +
+      '<button type="button" class="icon-btn" data-go="1" aria-label="Próximo mês">' + SVG + '<path d="m9 18 6-6-6-6"/></svg></button></div>' +
+      '<div class="bp-when-week" aria-hidden="true">' + DIAS.map(function (d) { return "<span>" + d + "</span>"; }).join("") + '</div>' +
+      '<div class="bp-when-days"></div>' +
+      '<div class="bp-when-quick"><button type="button" class="btn btn-sm" data-quick="0">Hoje</button><button type="button" class="btn btn-sm" data-quick="1">Amanhã</button></div></div>' +
+      '<div class="bp-when-time"><label>Horário<input type="text" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off"></label>' +
+      '<div class="bp-when-slots" role="group" aria-label="Horários"></div></div></div>' +
+      '<div class="bp-when-foot"><span aria-live="polite"></span><button type="button" class="btn btn-sm" data-cancel>Cancelar</button>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-ok>Confirmar</button></div>';
+    var days = box.querySelector(".bp-when-days"), slots = box.querySelector(".bp-when-slots"), typed = box.querySelector(".bp-when-time input");
+    var foot = box.querySelector(".bp-when-foot span"), ok = box.querySelector("[data-ok]");
+    var dayOk = function (iso) { return (!min || iso >= min.slice(0, 10)) && (!max || iso <= max.slice(0, 10)); };
+    var whenOk = function (d, t) { var v = d + "T" + t; return (!min || v >= min.slice(0, 16)) && (!max || v <= max.slice(0, 16)); };
+    var timeOk = function (t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(t); };
+    var paintDays = function () {
+      box.querySelector(".bp-when-head b").textContent = MESES[view.getMonth()] + " de " + view.getFullYear();
+      var first = new Date(view.getFullYear(), view.getMonth(), 1 - view.getDay()), html = "", tab = "";
+      for (var i = 0; i < 42; i++) {
+        var d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i), iso = isoDay(d), inside = d.getMonth() === view.getMonth();
+        if (i === 35 && !inside) break;
+        if (inside && dayOk(iso) && (!tab || iso === day || (iso === today && tab !== day))) tab = iso;
+        html += '<button type="button" data-day="' + iso + '" tabindex="-1" class="' + (inside ? "" : "out") + (iso === today ? " today" : "") + (iso === day ? " on" : "") +
+          '"' + (dayOk(iso) ? "" : " disabled") + ' aria-pressed="' + (iso === day) + '" aria-label="' + d.getDate() + " de " + MESES[d.getMonth()] + '">' + d.getDate() + "</button>";
+      }
+      days.innerHTML = html;
+      var t = days.querySelector('[data-day="' + tab + '"]'); if (t) t.tabIndex = 0;
+      var lastBefore = isoDay(new Date(view.getFullYear(), view.getMonth(), 0)), firstAfter = isoDay(new Date(view.getFullYear(), view.getMonth() + 1, 1));
+      box.querySelector('[data-go="-1"]').disabled = !!min && lastBefore < min.slice(0, 10);
+      box.querySelector('[data-go="1"]').disabled = !!max && firstAfter > max.slice(0, 10);
+      box.querySelectorAll("[data-quick]").forEach(function (b) {
+        b.disabled = !dayOk(isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + +b.dataset.quick)));
+      });
+    };
+    var paintSlots = function () {
+      slots.querySelectorAll("button").forEach(function (b) {
+        b.classList.toggle("on", b.textContent === time); b.setAttribute("aria-pressed", b.textContent === time);
+        b.disabled = !!day && !whenOk(day, b.textContent);
+      });
+    };
+    var paintFoot = function () {
+      var full = !!day && timeOk(time), good = full && whenOk(day, time);
+      ok.disabled = !good;
+      foot.className = full && !good ? "bad" : "";
+      foot.textContent = good ? whenText(day + "T" + time) : full ? (min && day + "T" + time < min.slice(0, 16) ? "Esse horário já passou." : "Escolha um horário até agora.")
+        : day ? "Agora escolha o horário." : time ? "Agora escolha o dia." : "Escolha o dia e o horário.";
+    };
+    var pickDay = function (iso, focus) {
+      day = iso; view = new Date(dayOf(iso).getFullYear(), dayOf(iso).getMonth(), 1);
+      paintDays(); paintSlots(); paintFoot();
+      if (focus) { var b = days.querySelector('[data-day="' + iso + '"]'); if (b) b.focus(); }
+    };
+    var close = function (keep) {
+      document.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true);
+      box.remove(); whenOpen = null; btn.setAttribute("aria-expanded", "false");
+      if (!keep) btn.focus();
+    };
+    var confirm = function () {
+      if (ok.disabled) return;
+      input.value = day + "T" + time;
+      input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true }));
+      close();
+    };
+    var outside = function (e) { if (!box.contains(e.target) && !btn.contains(e.target)) close(true); };
+    var place = function (e) {
+      if (e && e.target && e.target.nodeType === 1 && box.contains(e.target)) return;
+      if (!btn.isConnected || !btn.offsetParent) { close(true); return; }
+      var r = btn.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, gap = 6;
+      var top = r.bottom + gap;
+      if (top + h > innerHeight - 8) top = r.top - gap - h >= 8 ? r.top - gap - h : Math.max(8, innerHeight - 8 - h);
+      box.style.top = top + "px"; box.style.left = Math.max(8, Math.min(r.left, innerWidth - 8 - w)) + "px";
+    };
+    var html = "";
+    for (var m = 7 * 60; m <= 21 * 60 + 30; m += 30) html += '<button type="button">' + two(Math.floor(m / 60)) + ":" + two(m % 60) + "</button>";
+    slots.innerHTML = html;
+    typed.value = time;
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.day) pickDay(b.dataset.day, true);
+      else if (b.dataset.go) { view = new Date(view.getFullYear(), view.getMonth() + +b.dataset.go, 1); paintDays(); }
+      else if (b.dataset.quick) pickDay(isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + +b.dataset.quick)));
+      else if (b.parentNode === slots) { time = typed.value = b.textContent; paintSlots(); paintFoot(); }
+      else if (b === ok) confirm();
+      else close();
+    });
+    box.addEventListener("dblclick", function (e) { if (e.target.closest(".bp-when-slots button")) confirm(); });
+    typed.addEventListener("input", function (e) {
+      var n = typed.value.replace(/\D/g, "").slice(0, 4);
+      if (!e.inputType || e.inputType.indexOf("delete") !== 0) typed.value = n.length > 2 ? n.slice(0, 2) + ":" + n.slice(2) : n;
+      time = timeOk(typed.value) ? typed.value : "";
+      paintSlots(); paintFoot();
+    });
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (e.key === "Enter" && e.target === typed) { e.preventDefault(); confirm(); return; }
+      var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      if (!step || !e.target.dataset.day) return;
+      e.preventDefault();
+      var d = dayOf(e.target.dataset.day), next = isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + step));
+      if (dayOk(next)) pickDay(next, true);
+    });
+    (btn.closest("dialog") || document.body).appendChild(box);
+    if (box.showPopover) { box.setAttribute("popover", "manual"); box.showPopover(); }
+    whenOpen = { btn: btn, close: close };
+    btn.setAttribute("aria-expanded", "true");
+    paintDays(); paintSlots(); paintFoot(); place();
+    var near = Math.round(((+time.slice(0, 2) * 60 + +time.slice(3)) / 30) - 14);  // a lista abre perto do horário escolhido
+    var on = slots.children[time ? Math.max(0, Math.min(near, slots.children.length - 1)) : 4]; slots.scrollTop = on.offsetTop - slots.offsetTop - 40;
+    var f = days.querySelector('[tabindex="0"]'); if (f) f.focus({ preventScroll: true });
+    document.addEventListener("pointerdown", outside, true);
+    window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
+  }
+  var whenNative = window.matchMedia && matchMedia("(hover: none) and (pointer: coarse)").matches;
+
   function init(root) {
+    if (!whenNative) root.querySelectorAll("input[type=datetime-local]").forEach(whenField);
     root.querySelectorAll("[data-wa-where-box]").forEach(function (box) {
       box.hidden = waMobile;
       var sel = box.querySelector("[data-wa-where]"); if (sel) sel.value = waWhere();

@@ -330,7 +330,8 @@ def crm_lead(lead_id):
     data = lead.fields()
     cliente_req = [lead.name, lead.phone, lead.email, lead.category, lead.origin]
     origins = list(dict.fromkeys(crm.ORIGINS + ([lead.origin] if lead.origin else [])))
-    times = {f: crm.stage_times(lead, f) for f in ("sdr", "vendas", "onboarding")} if team else None
+    times = {f: crm.stage_times(lead, f) for f in ("sdr", "vendas", "onboarding")} \
+        if current_user.is_admin or current_user.is_master else None  # só o admin (2.0.0-alfa.85)
     open_lead = atividades.is_open_lead(lead)
     if funnel != "onboarding" and lead.onb_stage:
         open_lead = False  # a visão de um funil anterior fica só para leitura

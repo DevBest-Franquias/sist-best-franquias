@@ -4,6 +4,8 @@
 {% block title %}{{ lead.name }}{% endblock %}
 {% set back_url = url_for('v2.crm_lead', lead_id=lead.id) %}
 {% set sdr_ctx = funnel == 'sdr' %}
+{#- 2.0.0-alfa.85: o resultado da reunião é do closer; no pipeline do SDR nada disso aparece (nem para líder e admin) -#}
+{% macro records(m) %}{{ '1' if not sdr_ctx and can_record(m) }}{% endmacro %}
 {% set onb_ctx = funnel == 'onboarding' %}
 {% set closed = not open_lead %}
 {% set sdr_target_keys = sdr_targets|map('first')|list %}
@@ -149,7 +151,7 @@
             <div class="bp-meet-info"><span class="bp-meet-closer">{{ avatar(people.get(m.closer_id), 'v2-avatar bp-meet-av') }}<span><small class="muted">Closer</small><b>{{ person(people, m.closer_id) }}</b></span></span><small class="muted">{{ modes[m.mode] }}{% if m.place %} · {{ m.place }}{% endif %}</small>
             {% if m.link %}<a class="btn btn-sm bp-meet-room" href="{{ m.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Entrar na sala</a>{% endif %}</div>
             {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}
-            {% if m.status == 'agendada' and can_record(m) %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Registrar o que aconteceu</button>
+            {% if m.status == 'agendada' and records(m) %}<button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Registrar o que aconteceu</button>
             {% elif m.status == 'agendada' %}<small class="muted">Só o closer da reunião registra se ela aconteceu.</small>{% endif %}
           </div>
           {% endfor %}
@@ -195,7 +197,7 @@
       <div class="bp-hint err">{{ icon('circle-x', 16) }}<span class="grow"><b>Perdido</b> em {{ (lead.sales_stage_at if lead.sales_stage else lead.sdr_stage_at).strftime('%d/%m/%Y') }} · {{ (lead.sales_lost_reason if lead.sales_stage else lead.lost_reason) or 'sem motivo' }}</span></div>
       {% endif %}
       {% if open_meeting and open_meeting.starts_at <= now %}
-        {% if can_record(open_meeting) %}
+        {% if records(open_meeting) %}
         <div class="bp-hint warn">{{ icon('clipboard-check', 16) }}<span class="grow">A reunião de <b>{{ open_meeting.starts_at.strftime('%d/%m às %H:%M') }}</b> já começou. Registre o que aconteceu: Compareceu, No-show potencial franqueado ou No-show closer.</span><button type="button" class="btn btn-primary btn-sm" data-dialog-open="resultado-{{ open_meeting.id }}">{{ icon('clipboard-check', 14) }}Registrar</button></div>
         {% else %}
         <div class="bp-hint">{{ icon('hourglass', 16) }}<span>A reunião de <b>{{ open_meeting.starts_at.strftime('%d/%m às %H:%M') }}</b> já começou. Aguardando o closer {{ person(people, open_meeting.closer_id) }} registrar o que aconteceu.</span></div>
@@ -256,17 +258,17 @@
         <div class="bp-tlh"><h2>Foco</h2>
           {% if phase in (1, 2) and cadence %}<span class="bp-bd brand" title="{{ cadence.name }}">{{ icon('repeat', 12) }}Cadência {{ phase }}/{{ cadence.steps|length }}</span>{% endif %}
           <span class="grow"></span>
-          {% if times %}<button type="button" class="bp-lnk" data-dialog-open="tempos">{{ icon('timer', 14) }}Tempo em cada etapa</button>{% endif %}
         </div>
         {% for a in pending %}
         {% set st = act_state(a, now) %}{% set mine = can_complete(a, lead) %}
         <div class="bp-fitem {{ 'first' if loop.first }} {{ st }}">
-          {% if mine and a.kind == 'meeting' and open_meeting and open_meeting.id == a.meeting_id and can_record(open_meeting) %}
+          {% if mine and a.kind == 'meeting' and open_meeting and open_meeting.id == a.meeting_id and records(open_meeting) %}
           <button type="button" class="bp-chk" data-dialog-open="resultado-{{ a.meeting_id }}" aria-label="Registrar o resultado da reunião">{{ icon('check', 15) }}</button>
           {% elif mine and a.kind != 'meeting' %}
           <a class="bp-chk" href="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Concluir {{ a.title }}">{{ icon('check', 15) }}</a>
           {% else %}
-          <span class="bp-chk ro" role="img" aria-label="Pendente" title="{{ 'O resultado da reunião é registrado pelo closer da reunião' if a.kind == 'meeting' else 'Só ' ~ person(people, a.owner_id) ~ ' pode concluir esta atividade' }}"></span>
+          {#- quem não pode concluir (atividade de outro responsável) não vê a bolinha; o espaço fica, para alinhar -#}
+          <span class="bp-chk-none" aria-hidden="true"></span>
           {% endif %}
           <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}" title="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
           <div class="bp-fx grow">
@@ -333,7 +335,9 @@
 
       {#- registros, divididos nas fases da jornada (prospecção, closers, onboarding) -#}
       <section class="bp-tlsec" id="registros">
-        <div class="bp-tlh"><h2>Registros</h2><span class="bp-bd">{{ counts.all }}</span></div>
+        <div class="bp-tlh"><h2>Registros</h2><span class="bp-bd">{{ counts.all }}</span>
+          {#- só o admin, e aqui nos registros (2.0.0-alfa.85; antes ficava no Foco, para líder e admin) -#}
+          {% if times %}<span class="grow"></span><button type="button" class="bp-lnk" data-dialog-open="tempos">{{ icon('timer', 14) }}Tempo em cada etapa</button>{% endif %}</div>
         <div class="bp-hchips" role="tablist" aria-label="Filtrar registros" data-hfilter>
           {% for k, t in [('all', 'Tudo'), ('act', 'Atividades'), ('note', 'Anotações'), ('sys', 'Movimentações no card')] %}
           <button type="button" role="tab" aria-selected="{{ 'true' if k == 'all' else 'false' }}" class="{{ 'on' if k == 'all' }}" data-k="{{ k }}">{{ t }}<span>{{ counts[k] }}</span></button>
@@ -461,7 +465,7 @@
 </dialog>
 {% endif %}
 
-{% for m in meetings if m.status == 'agendada' and can_record(m) %}
+{% for m in meetings if m.status == 'agendada' and records(m) %}
 <dialog class="dialog dialog-md" id="resultado-{{ m.id }}" aria-labelledby="resultado-titulo-{{ m.id }}">
   <header class="dialog-head"><div><h2 id="resultado-titulo-{{ m.id }}">O que aconteceu na reunião?</h2><p class="muted">{{ lead.name }} · {{ m.starts_at.strftime('%d/%m às %H:%M') }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
   {{ result_form(m) }}
@@ -470,7 +474,7 @@
 
 {% if times %}
 <dialog class="dialog dialog-sm" id="tempos" aria-labelledby="tempos-titulo">
-  <header class="dialog-head"><div><h2 id="tempos-titulo">Tempo em cada etapa</h2><p class="muted">{{ lead.name }} · só líder e admin veem</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+  <header class="dialog-head"><div><h2 id="tempos-titulo">Tempo em cada etapa</h2><p class="muted">{{ lead.name }} · só administradores veem</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
   {% for f, label in [('sdr', 'Funil de prospecção'), ('vendas', 'Funil de vendas'), ('onboarding', 'Onboarding')] if times[f] %}
   <p class="overline">{{ label }}</p>
   <ul class="v2-times">{% for t in times[f] %}<li class="{{ 'is-current' if t.current }}"><span>{{ t.stage }} <small class="muted">desde {{ t.start.strftime('%d/%m %H:%M') }}</small></span><b>{{ (t.days ~ ' d') if t.days else (t.hours ~ ' h') }}</b></li>{% endfor %}</ul>

@@ -7,7 +7,8 @@
 {% macro act_row(a, show_owner) -%}
 {% set l = leads.get(a.lead_id) %}{% set st = act_state(a, now) %}
 <div class="bp-arow {{ st }}">
-  {% if a.kind == 'meeting' %}
+  {% if a.kind == 'meeting' and role == 'sdr' %}<span class="bp-chk-none" aria-hidden="true"></span>
+  {% elif a.kind == 'meeting' %}
   <a class="bp-chk" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=lead_funnel) }}#agendamento" aria-label="Abrir a reunião de {{ l.name }}">{{ icon('check', 15) }}</a>
   {% else %}
   <a class="bp-chk" href="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, voltar=here) }}" data-modal aria-label="Concluir: {{ a.title }}">{{ icon('check', 15) }}</a>
