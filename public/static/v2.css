@@ -1756,3 +1756,41 @@ dialog { overscroll-behavior: contain; }
 .bp-qdone:not(.part) { color: var(--success); border-color: var(--success); }
 [data-schedule] [hidden] { display: none !important; }  /* campos da reunião que não valem para o tipo/local escolhido */
 .bp-next.bp-next-empty { display: none !important; }
+
+/* 2.0.0-alfa.71: foto do closer no card do pipeline */
+.v2-deal-meta .v2-deal-av { width: 16px; height: 16px; font-size: 9px; flex: none; }
+
+/* 2.0.0-alfa.71: Usuários. Dados da pessoa (foto, nome, e-mail, telefone) e Sessões liberadas em faixas por área */
+.v2-user-data { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3) var(--space-5); align-items: start;
+  border: 1px solid var(--border-subtle); border-radius: 12px; padding: var(--space-4); margin-bottom: var(--space-4); }
+.v2-user-photo { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.v2-user-photo form { margin: 0; }
+.v2-avatar.v2-user-av { width: 88px; height: 88px; font-size: 32px; }
+.v2-user-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-4); margin: 0; }
+.v2-user-fields .field { margin: 0; }
+.v2-user-fields .field:first-of-type { grid-column: 1 / -1; }
+.v2-user-fields-foot { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.v2-user-photo-err, .v2-user-crop { grid-column: 1 / -1; margin: 0; }
+.v2-user-crop .photo-crop { max-width: 280px; margin: 0 auto; }
+@media (max-width: 640px) { .v2-user-data, .v2-user-fields { grid-template-columns: minmax(0, 1fr); } }
+
+.v2-sessions-list { display: flex; flex-direction: column; gap: var(--space-3); }
+.v2-sessions-group { border: 1px solid var(--border-subtle); border-radius: 12px; padding: var(--space-3) var(--space-4); }
+.v2-sessions-group h4 { margin: 0 0 var(--space-2); }
+.v2-sessions-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px var(--space-4); align-items: center; }
+.v2-sessions-grid .v2-session-sub { grid-column: 1 / -1; margin: 6px 0 0; padding-top: 8px; }
+.v2-sessions-grid .v2-session-sep { padding-top: 0; margin: 2px 0; }
+.v2-sessions-grid .v2-session { border-top: 0; padding: 4px 0; min-height: 38px; justify-content: space-between; }
+.v2-sessions-grid .v2-session label span { line-height: 1.25; }
+.v2-sessions-grid .v2-session select { flex: none; width: 128px; }
+@media (max-width: 640px) { .v2-sessions-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* 2.0.0-alfa.71: Gerar contrato/aditivo, lista de candidatos em colunas alinhadas, com o closer */
+.v2-cof-pick a.v2-cand { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: center; gap: var(--space-4); }
+.v2-cand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-cand-model { color: var(--text-muted); font-size: var(--fs-body-s); white-space: nowrap; }
+.v2-cand-closer { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-body-s); }
+.v2-cand-closer > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-avatar.v2-cand-av { width: 26px; height: 26px; font-size: 11px; }
+.v2-cand-form { justify-self: end; }
+@media (max-width: 720px) { .v2-cof-pick a.v2-cand { grid-template-columns: minmax(0, 1fr) auto; } .v2-cand-model, .v2-cand-closer { grid-column: 1; } }

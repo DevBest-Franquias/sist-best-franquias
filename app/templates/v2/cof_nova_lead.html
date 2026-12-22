@@ -9,7 +9,7 @@
 {% if fora %}<div class="bp-hint err" role="alert">{{ icon('alert-triangle', 16) }}<span>Esse lead não está no pipeline do closer: a COF só é gerada para leads que estão nele.</span></div>{% endif %}
 <section class="card">
   <div class="card-head"><h3>1. Escolha o lead</h3></div>
-  <p class="muted">Aparecem só os leads que estão no pipeline do closer (sem os perdidos). Os dados dele já vêm preenchidos na COF.</p>
+  <p class="muted">Aparecem só os leads que estão no pipeline do closer (sem os perdidos). Os dados dele já vêm preenchidos na COF. Sem um lead? <a href="{{ url_for('v2.cof_nova', sem_lead=1) }}">Gerar sem vincular a um lead</a>.</p>
   <form class="v2-cof-bar" method="get" role="search">
     <label class="v2-searchbar">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Buscar por nome, e-mail ou telefone" aria-label="Buscar lead"></label>
   </form>

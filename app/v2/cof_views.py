@@ -336,12 +336,14 @@ def cof_nova():
 
     ligado = _ligado()
     lead = _lead(request.values.get("lead"))
-    # COF só para lead no pipeline (2.0.0-alfa.53): sem ele, a tela começa escolhendo o lead
+    # COF vinculada a um lead só para lead no pipeline (2.0.0-alfa.53): sem ele, a tela começa escolhendo o lead.
+    # Sem vincular a um lead (2.0.0-alfa.71): direto para os dados do candidato.
+    sem_lead = request.values.get("sem_lead") == "1"
     if lead is not None and not (crm.can_see(lead) and cof_envio.no_pipeline(lead)):
-        lead, fora = None, True
+        lead, fora, sem_lead = None, True, False
     else:
         fora = False
-    if lead is None:
+    if lead is None and not sem_lead:
         if request.method == "POST":
             flash("A COF só é gerada para leads que estão no pipeline do closer. Escolha o lead.", "error")
         q = request.args.get("q", "")[:100]
@@ -361,7 +363,7 @@ def cof_nova():
         if a.get("telefone"):
             dados["telefone"] = cof_telas.telefone(dados["telefone"])
         return render_template("v2/cof_nova.html", dados=dados, erros={}, lead=lead, ligado=ligado,
-                               disponiveis=cof_envio.disponiveis(), t=cof_telas)
+                               disponiveis=cof_envio.disponiveis(), t=cof_telas, sem_lead=sem_lead)
 
     dados, erros = cof_envio.validar(request.form)
     if not erros:
@@ -382,7 +384,7 @@ def cof_nova():
             return redirect(url_for("v2.cof_envio", envio_id=envio.id, novo=1))
     shown = dict(dados, cpf=request.form.get("cpf", ""), telefone=request.form.get("telefone", ""))
     return render_template("v2/cof_nova.html", dados=shown, erros=erros, lead=lead, ligado=ligado,
-                           disponiveis=cof_envio.disponiveis(), t=cof_telas), 400
+                           disponiveis=cof_envio.disponiveis(), t=cof_telas, sem_lead=sem_lead), 400
 
 
 @bp.route("/cof/envios/<envio_id>/situacao", methods=["POST"])

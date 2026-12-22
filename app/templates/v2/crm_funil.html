@@ -30,9 +30,9 @@
         <strong>{{ l.name }}</strong>
         <span class="v2-deal-meta">
           {% if sdr %}
-            {% if l.closer_id and col.key == 'reuniao' %}<span>{{ icon('briefcase', 12) }}Closer: {{ person(people, l.closer_id) }}</span>{% elif team %}<span>{{ icon('user', 12) }}{{ person(people, l.sdr_id, 'sem SDR') }}</span>{% endif %}
+            {% if l.closer_id and col.key == 'reuniao' %}<span class="v2-deal-who">{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}Closer: {{ person(people, l.closer_id) }}</span>{% elif team %}<span>{{ icon('user', 12) }}{{ person(people, l.sdr_id, 'sem SDR') }}</span>{% endif %}
           {% elif onb %}
-            <span>{{ icon('briefcase', 12) }}Closer: {{ person(people, l.closer_id, '—') }}</span>
+            <span class="v2-deal-who">{% if l.closer_id %}{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}{% else %}{{ icon('briefcase', 12) }}{% endif %}Closer: {{ person(people, l.closer_id, '—') }}</span>
             {% if team %}<span>{{ icon('rocket', 12) }}{{ person(people, l.impl_id, 'sem implantador') }}</span>{% endif %}
             {% if col.key == 'ganho' and l.consultor_id %}<span>{{ icon('repeat', 12) }}Ongoing: {{ person(people, l.consultor_id) }}</span>{% endif %}
           {% else %}

@@ -24,10 +24,13 @@
   {% if candidatos %}
   <ul class="v2-cof-pick">
     {% for e, tipo_cof in candidatos %}
-    <li><a href="{{ url_for(novo_ep, envio=e.id, **extra_qs) }}">
-      <span class="grow"><b>{{ e.nome_completo }}</b><small class="muted">{{ e.email }}</small></span>
-      <span class="v2-cof-pick-meta"><small>{{ t.MODELO.get(tipo_cof, tipo_cof or '') }} · COF em {{ t.br(e.enviado_em, '%d/%m/%Y') }}</small>
-        {% if e.qualificacao_preenchida_em %}<span class="badge badge-success">Formulário preenchido</span>{% else %}<span class="badge badge-neutral">Formulário não preenchido</span>{% endif %}</span>
+    {#- 2.0.0-alfa.71: nome, modelo, closer (foto e nome) e o formulário, alinhados em colunas -#}
+    {% set c = closers.get(e.id) %}
+    <li><a class="v2-cand" href="{{ url_for(novo_ep, envio=e.id, **extra_qs) }}">
+      <b class="v2-cand-name">{{ e.nome_completo }}</b>
+      <span class="v2-cand-model">{{ t.MODELO.get(tipo_cof, tipo_cof or '') or '—' }}</span>
+      <span class="v2-cand-closer">{% if c %}{{ avatar(c, 'v2-avatar v2-cand-av') }}<span>{{ c.display_name }}</span>{% else %}<span class="muted">Sem closer</span>{% endif %}</span>
+      <span class="v2-cand-form">{% if e.qualificacao_preenchida_em %}<span class="badge badge-success">Formulário preenchido</span>{% else %}<span class="badge badge-neutral">Formulário não preenchido</span>{% endif %}</span>
     </a></li>
     {% endfor %}
   </ul>

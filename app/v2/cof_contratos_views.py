@@ -30,12 +30,30 @@ def cof_contrato_modelos():
                            t=cof_telas, ct=regras, ligado=_ligado(), r2=cof_arquivos.configured())
 
 
+def _closers(candidatos) -> dict:
+    """Closer de cada candidato da lista (2.0.0-alfa.71): o closer do lead da COF; COF sem lead, quem a enviou."""
+    from ..models import User
+    from .cof_models import V2CofPessoa
+    from .models import V2Lead
+
+    envios = [e for e, _tipo in candidatos]
+    leads = {lead.id: lead.closer_id for lead in V2Lead.query.filter(
+        V2Lead.id.in_([e.lead_id for e in envios if e.lead_id])).all()} if any(e.lead_id for e in envios) else {}
+    senders = {p.id: p.user_id for p in V2CofPessoa.query.filter(
+        V2CofPessoa.id.in_({e.enviado_por for e in envios})).all()} if envios else {}
+    wanted = {e.id: leads.get(e.lead_id) or senders.get(e.enviado_por) for e in envios}
+    users = {u.id: u for u in User.query.filter(User.id.in_({i for i in wanted.values() if i})).all()} \
+        if any(wanted.values()) else {}
+    return {envio_id: users.get(user_id) for envio_id, user_id in wanted.items() if users.get(user_id)}
+
+
 def _form(envio, sem, tipo_param, q, base=None, erro=None, enviados=None, status=200):
     """Passos 1 (candidato), 2 (tipo) e 3 (variáveis) de "Gerar contrato"."""
     ctx = {"envio": envio, "sem": sem, "q": q, "erro": erro, "ligado": _ligado(), "t": cof_telas, "doc": "contrato",
            "novo_ep": "v2.cof_contrato_novo", "lista_ep": "v2.cof_contratos", "extra_qs": {}, "so_formulario": True}
     if envio is None and not sem:
-        return render_template("v2/cof_contrato_novo.html", candidatos=regras.buscar_candidatos(q, so_com_formulario=True),
+        candidatos = regras.buscar_candidatos(q, so_com_formulario=True)
+        return render_template("v2/cof_contrato_novo.html", candidatos=candidatos, closers=_closers(candidatos),
                                nao_encontrado=bool(request.values.get("envio")), **ctx), status
     padrao = (regras.tipo_da_cof(envio) if envio else None) or "home_office"
     tipo = tipo_param if tipo_param in regras.TIPOS else padrao
@@ -181,7 +199,8 @@ def _form_aditivo(envio, sem, aditivo_id, q, base=None, erro=None, enviados=None
            "novo_ep": "v2.cof_aditivo_novo", "lista_ep": "v2.cof_aditivos",
            "extra_qs": {"aditivo": aditivo_id} if aditivo_id else {}}
     if envio is None and not sem:
-        return render_template("v2/cof_contrato_novo.html", candidatos=regras.buscar_candidatos(q),
+        candidatos = regras.buscar_candidatos(q)
+        return render_template("v2/cof_contrato_novo.html", candidatos=candidatos, closers=_closers(candidatos),
                                nao_encontrado=bool(request.values.get("envio")), **ctx), status
     disponiveis = [x["a"] for x in regras.listar_aditivos() if x["atual"]]
     escolhido = next((a for a in disponiveis if a.id == aditivo_id), None)

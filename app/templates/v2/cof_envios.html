@@ -4,9 +4,16 @@
 <div class="v2-head"><h1>COF (Circular de Oferta de Franquia)</h1></div>
 <div class="v2-cof-bar">
   <label class="v2-searchbar">{{ icon('search', 16) }}<input type="search" name="q" form="cof-filtros" value="{{ f.q }}" placeholder="Buscar por nome, e-mail, telefone, CPF ou ID da COF" aria-label="Buscar COF"></label>
-  {#- 2.0.0-alfa.53: Modelos é um botão, com Gerar COF ao lado (só para leads no pipeline do closer) -#}
+  {#- 2.0.0-alfa.53: Modelos é um botão, com Gerar COF ao lado. 2.0.0-alfa.71: Gerar COF vinculando a um lead do
+      pipeline do closer ou sem vincular a um lead -#}
   <span class="v2-cof-head-actions"><a class="btn btn-sm" href="{{ url_for('v2.cof_modelos') }}">{{ icon('file-text', 14) }}Modelos</a>
-  <a class="btn btn-primary btn-sm" href="{{ url_for('v2.cof_nova') }}">{{ icon('plus', 14) }}{{ 'Gerar COF' if ligado else 'Prévia de COF' }}</a></span>
+  <details class="v2-dropdown">
+    <summary class="btn btn-primary btn-sm">{{ icon('plus', 14) }}{{ 'Gerar COF' if ligado else 'Prévia de COF' }}{{ icon('chevron-down', 14) }}</summary>
+    <div class="v2-dropdown-menu" role="menu">
+      <a role="menuitem" href="{{ url_for('v2.cof_nova') }}">{{ icon('user-check', 16) }}<span><b>Vincular a um lead</b><small>Um lead do pipeline do closer, com os dados já preenchidos</small></span></a>
+      <a role="menuitem" href="{{ url_for('v2.cof_nova', sem_lead=1) }}">{{ icon('file-text', 16) }}<span><b>Sem vincular a um lead</b><small>Preencha os dados do candidato à mão</small></span></a>
+    </div>
+  </details></span>
 </div>
 
 {% if not ligado %}

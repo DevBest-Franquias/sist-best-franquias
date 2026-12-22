@@ -337,6 +337,18 @@ class V2LeadFile(db.Model):
     uploaded_by = db.Column(db.Integer)
 
 
+class V2UserProfile(db.Model):
+    """Dados de contato de cada pessoa que a tabela de usuários do sistema atual não tem (2.0.0-alfa.71): o telefone,
+    editado pelo admin nos três pontinhos de Usuários."""
+
+    __tablename__ = "v2_user_profile"
+
+    user_id = db.Column(db.Integer, primary_key=True)  # User.id
+    phone = db.Column(db.String(20))  # só os dígitos: DDD + 8 ou 9
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    updated_by = db.Column(db.Integer)
+
+
 class V2UserPhoto(db.Model):
     """Foto de perfil de cada pessoa (2.0.0-alfa.28): quadrada, recortada em círculo no navegador antes de subir.
     Fica no banco, como as planilhas (a Vercel não tem disco); a tabela de usuários do sistema atual não muda."""

@@ -10,6 +10,45 @@
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
 
+  {#- 2.0.0-alfa.71: dados da pessoa (foto, nome, e-mail de login e telefone), editáveis pelo admin -#}
+  <section class="v2-user-data" data-photo-editor>
+    <div class="v2-user-photo">
+      {{ avatar(person, 'v2-avatar v2-user-av') }}
+      <label class="btn btn-sm">{{ icon('upload', 14) }}{{ 'Trocar foto' if has_photo else 'Escolher foto' }}
+        <input type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" data-photo-input></label>
+      {% if has_photo %}
+      <form method="post" action="{{ url_for('v2.user_photo_set', user_id=person.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-ghost" type="submit" name="action" value="remover" data-confirm="Remover a foto de {{ person.display_name }}?">{{ icon('trash', 14) }}Remover</button>
+      </form>
+      {% endif %}
+    </div>
+    <form method="post" action="{{ url_for('v2.user_data', user_id=person.id) }}" class="v2-user-fields">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">Nome <span class="req">*</span><input name="nome" value="{{ person.name or person.display_name }}" maxlength="120" required autocomplete="off"></label>
+      <label class="field">E-mail de login<input name="email" type="email" maxlength="255" value="{{ person.email or '' }}" placeholder="nome@empresa.com.br" autocomplete="off"></label>
+      <label class="field">Telefone<input name="telefone" value="{{ phone }}" inputmode="numeric" data-fone placeholder="(00) 00000-0000" autocomplete="off"></label>
+      <div class="v2-user-fields-foot"><button class="btn btn-sm" type="submit">{{ icon('check', 14) }}Salvar dados</button></div>
+    </form>
+    <p class="hint v2-user-photo-err" data-photo-error role="alert" hidden></p>
+    <form method="post" action="{{ url_for('v2.user_photo_set', user_id=person.id) }}" class="photo-crop-form v2-user-crop" data-photo-form hidden>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="foto" data-photo-data>
+      <div class="photo-crop" data-photo-crop tabindex="0" role="application"
+           aria-label="Recorte da foto: arraste ou use as setas para mover; + e − para o zoom">
+        <canvas width="560" height="560" data-photo-canvas></canvas>
+        <span class="photo-crop-ring" aria-hidden="true"></span>
+      </div>
+      <label class="photo-zoom">{{ icon('search', 14) }}Zoom
+        <input type="range" min="1" max="4" step="0.01" value="1" data-photo-zoom aria-label="Zoom da foto"></label>
+      <p class="hint">Arraste a imagem para ajustar o que fica dentro do círculo.</p>
+      <div class="photo-buttons">
+        <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar foto</button>
+        <button class="btn btn-sm" type="button" data-photo-cancel>Cancelar</button>
+      </div>
+    </form>
+  </section>
+
   <form method="post" action="{{ url_for('v2.user_access', user_id=person.id) }}" class="v2-user-block">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {#- várias funções (2.0.0-alfa.51): a pessoa entra nos pipelines e nas metas de cada uma -#}
@@ -36,17 +75,22 @@
       <input type="hidden" name="personalizar" value="1">
       <p class="muted small">Marque o que a pessoa vê, sessão por sessão. Editor mexe na tela; visualizador só vê.{% if levels is none %} Hoje ela está com as sessões padrão das funções (já marcadas abaixo).{% endif %}</p>
       <div class="v2-sessions-list">
+        {#- 2.0.0-alfa.71: uma faixa por área, com as sessões em duas colunas (sem buraco ao lado das áreas curtas);
+            os grupos do menu (SDR, Closer) ganham um título na linha inteira e a tela de dentro diz onde fica -#}
         {% for grp in catalog %}
         <div class="v2-sessions-group" data-check-group>
           <h4><label><input type="checkbox" data-check-all aria-label="Marcar todas de {{ grp.label }}"> {{ grp.label }}</label></h4>
-          {% set ns = namespace(sub='') %}
+          <div class="v2-sessions-grid">
+          {% set ns = namespace(sub='', parent='') %}
           {% for it in grp["items"] %}
-          {% if it.kind == 'group' and it.sub != ns.sub %}<p class="v2-session-sub">{{ it.sub }}</p>{% endif %}
+          {% if it.kind == 'group' and it.sub != ns.sub %}<p class="v2-session-sub">{{ it.sub }}</p>
+          {% elif it.kind != 'group' and ns.sub %}<p class="v2-session-sub v2-session-sep" aria-hidden="true"></p>{% endif %}
           {% set ns.sub = it.sub if it.kind == 'group' else '' %}
+          {% if not it.kind %}{% set ns.parent = it.label %}{% endif %}
           {% set lv = (levels or defaults).get(it.key) %}
-          <div class="v2-session {{ 'is-locked' if it.locked }} {{ 'is-nested' if it.kind }}">
+          <div class="v2-session {{ 'is-locked' if it.locked }}">
             <label><input type="checkbox" name="pagina" value="{{ it.key }}" {{ 'checked' if lv and not it.locked }} {{ 'disabled' if it.locked }}>
-              <span>{{ it.label }}{% if it.locked %} <small>· só com crachá</small>{% endif %}</span></label>
+              <span>{{ it.label }}{% if it.kind == 'inner' and ns.parent %} <small>· em {{ ns.parent }}</small>{% endif %}{% if it.locked %} <small>· só com crachá</small>{% endif %}</span></label>
             {% if not it.locked %}
             <select name="nivel_{{ it.key }}" aria-label="Nível em {{ it.sub ~ ' › ' if it.sub }}{{ it.label }}">
               <option value="editar" {{ 'selected' if lv != 'ver' }}>Editor</option>
@@ -55,6 +99,7 @@
             {% endif %}
           </div>
           {% endfor %}
+          </div>
         </div>
         {% endfor %}
       </div>
@@ -67,14 +112,6 @@
     </div>
   </form>
 
-  <details class="v2-user-more">
-    <summary>{{ icon('mail', 14) }}E-mail de login</summary>
-    <form method="post" action="{{ url_for('users.set_email', user_id=person.id) }}" class="v2-user-inline">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input name="email" type="email" required maxlength="255" value="{{ person.email or '' }}" aria-label="E-mail de login" placeholder="nome@empresa.com.br">
-      <button class="btn btn-sm" type="submit">Salvar e-mail</button>
-    </form>
-  </details>
   <details class="v2-user-more">
     <summary>{{ icon('key', 14) }}{{ 'Trocar minha senha' if is_me else 'Redefinir a senha' }}</summary>
     <form method="post" action="{{ url_for('users.reset_password', user_id=person.id) }}" class="v2-user-inline">

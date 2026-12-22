@@ -253,7 +253,79 @@ def user_edit(user_id):
                            defaults=acessos.defaults_for(set(secoes.profile_of(person)[1])),
                            is_me=person.id == current_user.id,
                            env_master=bool(person.email) and person.email.lower() in master_emails(),
-                           with_history=person.id in _users_with_history(), min_password=MIN_PASSWORD_LENGTH)
+                           with_history=person.id in _users_with_history(), min_password=MIN_PASSWORD_LENGTH,
+                           phone=_phone_of(person.id), has_photo=fotos.url(person) is not None)
+
+
+def _phone_of(user_id: int) -> str:
+    """Telefone da pessoa, formatado (2.0.0-alfa.71; vazio se não tiver)."""
+    from ..models import db
+    from ..normalize import format_phone
+    from .models import V2UserProfile
+
+    row = db.session.get(V2UserProfile, user_id)
+    return format_phone(row.phone) if row and row.phone else ""
+
+
+@bp.route("/configuracoes/usuarios/<int:user_id>/dados", methods=["POST"])
+def user_data(user_id):
+    """Nome, e-mail de login e telefone da pessoa (2.0.0-alfa.71), pelos três pontinhos de Usuários."""
+    from ..models import User, db, find_user_by_email
+    from ..normalize import normalize_email
+    from .crm import typed_phone
+    from .models import V2UserProfile
+
+    _team_admin_only()
+    person = db.session.get(User, user_id) or abort(404)
+    back = redirect(url_for("v2_users.index") + f"#u{person.id}")
+    name = " ".join((request.form.get("nome") or "").split())[:120]
+    typed_email = (request.form.get("email") or "").strip()
+    email = normalize_email(typed_email) if typed_email else None
+    typed = (request.form.get("telefone") or "").strip()
+    phone = typed_phone(typed) if typed else None
+    if not name:
+        flash("Informe o nome da pessoa.", "error")
+        return back
+    if typed_email and not email:
+        flash("Informe um e-mail válido.", "error")
+        return back
+    if email and find_user_by_email(email, exclude_id=person.id):
+        flash(f"Já existe um usuário com o e-mail '{email}'.", "error")
+        return back
+    if typed and not phone:
+        flash("Telefone inválido: DDD + número (10 ou 11 dígitos).", "error")
+        return back
+    person.name = name
+    if email:
+        person.email = email
+    row = db.session.get(V2UserProfile, person.id)
+    if row is None:
+        row = V2UserProfile(user_id=person.id)
+        db.session.add(row)
+    row.phone, row.updated_by = phone, current_user.id
+    db.session.commit()
+    flash(f"Dados de {person.display_name} salvos.", "success")
+    return back
+
+
+@bp.route("/configuracoes/usuarios/<int:user_id>/foto", methods=["POST"])
+def user_photo_set(user_id):
+    """Foto da pessoa (2.0.0-alfa.71): o admin sobe (recortada em círculo no navegador) ou tira."""
+    from ..models import User, db
+
+    _team_admin_only()
+    person = db.session.get(User, user_id) or abort(404)
+    if request.form.get("action") == "remover":
+        if fotos.remove(person.id):
+            flash(f"Foto de {person.display_name} removida.", "success")
+    else:
+        try:
+            fotos.save(person.id, request.form.get("foto", ""))
+        except fotos.Refused as refused:
+            flash(str(refused), "error")
+        else:
+            flash(f"Foto de {person.display_name} atualizada.", "success")
+    return redirect(url_for("v2_users.index") + f"#u{person.id}")
 
 
 @bp.route("/configuracoes/usuarios/<int:user_id>/acesso", methods=["POST"])

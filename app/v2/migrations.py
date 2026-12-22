@@ -331,6 +331,10 @@ def _modelo_onboarding(conn) -> None:
     load_company_model(conn, datetime.now())
 
 
+def _perfil_usuario(conn) -> None:
+    """2.0.0-alfa.71: tabela v2_user_profile (telefone de cada pessoa), criada pelo create_all."""
+
+
 def _onboarding_dias_uteis(conn) -> None:
     """2.0.0-alfa.66: prazos do onboarding pulam feriados, etapas ganham começo e o cadastro no DP vai para a semana 1."""
     from datetime import datetime
@@ -363,6 +367,7 @@ MIGRATIONS = [
     (19, "2.0.0-alfa.63 · modelo de onboarding da Best Franquias, com dias úteis e subtarefas", _modelo_onboarding),
     (20, "2.0.0-alfa.66 · onboarding: feriados fora do prazo, etapas em barra e cadastro no DP na semana 1",
      _onboarding_dias_uteis),
+    (21, "2.0.0-alfa.71 · telefone de cada pessoa (Usuários)", _perfil_usuario),
 ]
 
 
