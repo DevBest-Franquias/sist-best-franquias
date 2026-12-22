@@ -321,6 +321,16 @@ def _implantacao(conn) -> None:
                      {"p": json.dumps(pages), "u": user_id})
 
 
+def _modelo_onboarding(conn) -> None:
+    """2.0.0-alfa.63: modelo de onboarding da Best Franquias, vindo do Pipedrive, com prazos em dias úteis e subtarefas
+    (colunas v2_onb_plan.workdays e v2_onb_step.checklist pelo NEW_COLUMNS)."""
+    from datetime import datetime
+
+    from .onboarding import load_company_model
+
+    load_company_model(conn, datetime.now())
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -341,6 +351,7 @@ MIGRATIONS = [
     (16, "2.0.0-alfa.44 · bases do sistema atual trazidas para as Bases de leads", _bases_trazidas),
     (17, "2.0.0-alfa.56 · tabelas do sistema de comissões", _comissoes),
     (18, "2.0.0-alfa.61 · implantação do franqueado: painel por semana, cronograma e modelos", _implantacao),
+    (19, "2.0.0-alfa.63 · modelo de onboarding da Best Franquias, com dias úteis e subtarefas", _modelo_onboarding),
 ]
 
 

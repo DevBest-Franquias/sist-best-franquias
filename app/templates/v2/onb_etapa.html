@@ -21,7 +21,19 @@
       {% if step and step.done_at %}<p class="muted small">Concluída em {{ step.done_at.strftime('%d/%m/%Y às %H:%M') }} por {{ person(people, step.done_by) }}.</p>{% endif %}
       {% set waiting = others|selectattr('id', 'in', dep_ids)|rejectattr('done_at')|map(attribute='title')|list %}
       {% if lead and step and not step.done_at and waiting %}<div class="bp-hint warn">{{ icon('lock', 16) }}<span>Depende de etapa em aberto: {{ waiting|join(', ') }}.</span></div>{% endif %}
+      {% if step and lead %}
+      <p class="small"><b>{% if start != end %}{{ start_date.strftime('%d/%m') }} a {% else %}Prazo: {% endif %}{{ end_date.strftime('%d/%m/%Y') }}</b> · {{ person(people, step.owner_id or lead.impl_id) }}</p>
+      {% if step.description %}<div class="onb-desc">{{ step.description|urlize(target='_blank', rel='noopener noreferrer') }}</div>{% endif %}
+      {% if step.subtasks %}
+      <section class="onb-subs" aria-label="Subtarefas"><h3>Subtarefas <span class="bp-bd">{{ step.subtasks|selectattr('at', 'defined')|list|length }}/{{ step.subtasks|length }}</span></h3>
+        {% for i in step.subtasks %}<div class="onb-sub {{ 'is-done' if i.at }}">
+          {% if can_edit %}<form method="post" action="{{ url_for('v2.crm_onb_step_sub', step_id=step.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="texto" value="{{ i.text }}"><input type="hidden" name="feita" value="{{ '0' if i.at else '1' }}"><button type="submit" class="onb-chk" aria-label="{{ 'Reabrir' if i.at else 'Concluir' }} {{ i.text }}">{{ icon('check', 13) }}</button></form>
+          {% else %}<span class="onb-chk" role="img" aria-label="{{ 'Feita' if i.at else 'A fazer' }}">{{ icon('check', 13) }}</span>{% endif %}
+          <span>{{ i.text }}</span></div>{% endfor %}
+      </section>{% endif %}
+      {% endif %}
       {% if can_edit %}
+      {% if step and lead %}<details class="onb-edit"><summary>{{ icon('pencil', 14) }}Editar etapa</summary>{% endif %}
       <form method="post" action="{{ url_for('v2.crm_onb_step_save', step_id=step.id) if step else url_for('v2.crm_onb_step_new', plan_id=plan.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label class="field">Nome da etapa <span class="req">*</span><input name="titulo" required maxlength="200" value="{{ step.title if step else '' }}"></label>
@@ -29,15 +41,18 @@
           <label class="field">Semana<select name="semana">{% for w in (1, 2, 3, 4) %}<option value="{{ w }}" {{ 'selected' if w == week }}>Semana {{ w }}</option>{% endfor %}</select></label>
           <label class="field">Responsável<select name="responsavel"><option value="">Implantador do franqueado</option>{% for p in users %}<option value="{{ p.id }}" {{ 'selected' if step and step.owner_id == p.id }}>{{ p.display_name }}</option>{% endfor %}</select></label>
           {% if model %}
-          <label class="field">Dia de início <span class="req">*</span><input type="number" name="inicio" required min="1" max="365" value="{{ start }}"></label>
-          <label class="field">Dia do prazo <span class="req">*</span><input type="number" name="prazo" required min="1" max="365" value="{{ end }}"></label>
+          {% set unidade = 'dias úteis' if plan.workdays else 'dias' %}
+          <label class="field">Início, em {{ unidade }}<input type="number" name="inicio" min="0" max="364" value="{{ start - 1 if start != end }}" placeholder="Opcional"></label>
+          <label class="field">Prazo, em {{ unidade }} <span class="req">*</span><input type="number" name="prazo" required min="0" max="364" value="{{ end - 1 }}"></label>
           {% else %}
-          <label class="field">Início <span class="req">*</span><input type="date" name="inicio" required min="{{ min_date.isoformat() }}" value="{{ start_date.isoformat() }}"></label>
+          <label class="field">Início (opcional)<input type="date" name="inicio" min="{{ min_date.isoformat() }}" value="{{ start_date.isoformat() if start != end }}"></label>
           <label class="field">Prazo <span class="req">*</span><input type="date" name="prazo" required min="{{ min_date.isoformat() }}" value="{{ end_date.isoformat() }}"></label>
           {% endif %}
         </div>
+        <p class="muted small">{% if model %}Contados do início do onboarding: 0 é o próprio dia. {% endif %}Sem início, a etapa aparece só no dia do prazo.</p>
         {% if step %}<label class="bp-ckl"><input type="checkbox" name="empurrar" value="1" checked>Se o prazo mudar, andar junto as etapas que dependem desta</label>{% endif %}
-        <label class="field">Descrição<textarea name="descricao" rows="8" maxlength="4000" placeholder="O que fazer nesta etapa">{{ (step.description or '') if step else '' }}</textarea></label>
+        <label class="field">Descrição<textarea name="descricao" rows="8" maxlength="6000" placeholder="O que fazer nesta etapa">{{ (step.description or '') if step else '' }}</textarea></label>
+        <label class="field">Subtarefas<textarea name="subtarefas" rows="4" placeholder="Uma por linha">{{ step.subtasks|map(attribute='text')|join('\n') if step }}</textarea></label>
         {% if others %}
         <details class="onb-deps" {{ 'open' if dep_ids }}><summary>Depende de{% if dep_ids %} <span class="bp-bd">{{ dep_ids|length }}</span>{% endif %}</summary>
           <div>{% for o in others %}<label class="bp-ckl"><input type="checkbox" name="depende" value="{{ o.id }}" {{ 'checked' if o.id in dep_ids }}><span>{{ o.title }} <small class="muted">semana {{ o.week }}</small></span></label>{% endfor %}</div>
@@ -47,14 +62,15 @@
           <a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>
           <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button>
         </div>
-      </form>
-      {% else %}
+      </form>{% if step and lead %}</details>{% endif %}
+      {% elif model %}
       <dl class="v2-dl">
-        <dt>Prazo</dt><dd>{% if model %}dia {{ start }} a {{ end }}{% else %}{{ start_date.strftime('%d/%m/%Y') }} a {{ end_date.strftime('%d/%m/%Y') }}{% endif %}</dd>
-        <dt>Responsável</dt><dd>{{ person(people, step.owner_id or (lead.impl_id if lead else none), 'Implantador do franqueado') }}</dd>
+        <dt>Prazo</dt><dd>+{{ end - 1 }} {{ 'dias úteis' if plan.workdays else 'dias' }}</dd>
+        <dt>Responsável</dt><dd>{{ person(people, step.owner_id, 'Implantador do franqueado') }}</dd>
         <dt>Depende de</dt><dd>{{ others|selectattr('id', 'in', dep_ids)|map(attribute='title')|join(', ') or '—' }}</dd>
       </dl>
-      {% if step.description %}<p class="onb-desc">{{ step.description }}</p>{% endif %}
+      {% if step.description %}<div class="onb-desc">{{ step.description|urlize(target='_blank', rel='noopener noreferrer') }}</div>{% endif %}
+      {% if step.subtasks %}<ul>{% for i in step.subtasks %}<li>{{ i.text }}</li>{% endfor %}</ul>{% endif %}
       {% endif %}
     </div>
     {% if step and lead %}

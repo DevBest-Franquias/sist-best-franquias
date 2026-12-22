@@ -1695,8 +1695,10 @@ button.onb-chk:hover { border-color: var(--success); color: var(--success); }
 .onb-pill:hover { filter: brightness(1.12); }
 .is-next .onb-pill { opacity: .75; }
 .onb-lines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: hidden; }
-.onb-lines path { fill: none; stroke: var(--text-muted); stroke-width: 1.3; opacity: .7; }
+.onb-lines path { fill: none; stroke: var(--text-muted); stroke-width: 1.2; opacity: .35; }
 .onb-lines .seta { fill: var(--text-muted); stroke: none; }
+.onb-lines .on { stroke: var(--text-brand); stroke-width: 2; opacity: 1; }
+.onb-lines .seta.on { fill: var(--text-brand); stroke: none; }
 .onb-today { position: absolute; top: 0; bottom: 0; left: var(--nome); right: 0; z-index: 3; pointer-events: none; }
 .onb-today i { position: absolute; top: 56px; bottom: 0; width: 0; border-left: 2px solid var(--text-brand); }
 .onb-today b { position: absolute; top: 4px; left: 4px; font-style: normal; font-size: 10px; padding: 1px 6px; border-radius: 8px; background: var(--btn-primary-bg); color: #fff; }
@@ -1708,6 +1710,15 @@ button.onb-chk:hover { border-color: var(--success); color: var(--success); }
 .onb-notes form { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .onb-notes textarea { width: 100%; }
 .onb-desc, .onb-notes .nt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.onb-desc { margin-top: 8px; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-m, 12px); background: var(--tint-1); font-size: var(--fs-body-s); line-height: 1.5; max-height: 380px; overflow-y: auto; }
+.onb-subs { margin-top: var(--space-4); }
+.onb-subs h3 { margin: 0 0 6px; font-size: var(--fs-body); }
+.onb-sub { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: var(--fs-body-s); }
+.onb-sub form { display: contents; }
+.onb-sub.is-done > span:last-child { color: var(--text-muted); text-decoration: line-through; }
+.onb-edit { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.onb-edit > summary { cursor: pointer; font-weight: 600; color: var(--text-brand); display: flex; align-items: center; gap: 6px; }
+.onb-edit > form { margin-top: var(--space-3); }
 .onb-deps { margin-top: var(--space-3); }
 .onb-deps summary { cursor: pointer; font-weight: 600; color: var(--text-strong); }
 .onb-deps .bp-ckl { margin: 0; }

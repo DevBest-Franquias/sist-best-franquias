@@ -25,7 +25,8 @@ WEEKS = (1, 2, 3, 4)
 DAYS = 30  # prazo padrão da implantação
 MIN_DAYS, MAX_DAYS = 28, 180
 MAX_STEP_DAY = 365
-MAX_DESC = 4000
+MAX_DESC = 6000
+MAX_SUBTASKS = 40
 
 # Dados da unidade, na ficha do lead (visíveis para todas as áreas): chave em V2Lead.data, nome, tipo
 UNIT_FIELDS = [("onb_unidade", "Unidade", "text"), ("onb_cidade", "Cidade e estado", "text"),
@@ -34,8 +35,8 @@ UNIT_FIELDS = [("onb_unidade", "Unidade", "text"), ("onb_cidade", "Cidade e esta
                ("onb_custo_cnpj", "Valor gasto na abertura do CNPJ", "money"),
                ("onb_custo_total", "Valor gasto no onboarding", "money")]
 
-# Modelo que vem pronto (tirado do projeto de onboarding do Pipedrive; a semana 1, a ordem e os dias são uma sugestão
-# para ajustar em Modelos): (semana, título, dia de início, dia de fim, posições das dependências, descrição)
+# Modelo sugerido da alfa.61, trocado na migração 19 pelo da Best Franquias (onb_modelo.py). Fica aqui porque a
+# migração 18 ainda o usa em banco novo: (semana, título, dia de início, dia de fim, posições das dependências, descrição)
 MODEL_NAME = "Implantação padrão (30 dias)"
 MODEL_SEED = [
     (1, "Boas-vindas e reunião de início", 1, 2, (), "Apresentar o cronograma, os contatos e os próximos passos."),
@@ -96,6 +97,22 @@ def date_day(plan: V2OnbPlan, value: date) -> int:
     return (value - plan.starts_on).days + 1
 
 
+def work_day(start: date, number: int) -> int:
+    """Dia corrido (1 = início) do dia útil de número dado (1 = o início, ou a segunda-feira seguinte)."""
+    day = 1
+    while True:
+        if (start + timedelta(days=day - 1)).weekday() < 5:
+            number -= 1
+            if number <= 0:
+                return day
+        day += 1
+
+
+def work_number(start: date, day: int) -> int:
+    """O contrário de work_day: o número do dia útil. Fim de semana conta como a sexta-feira anterior."""
+    return max(sum(1 for n in range(day) if (start + timedelta(days=n)).weekday() < 5), 1)
+
+
 def parse_date(value) -> date:
     try:
         return date.fromisoformat(str(value or "").strip())
@@ -140,15 +157,16 @@ def save_step(plan: V2OnbPlan, step: V2OnbStep | None, form, user_id: int) -> V2
     if not title:
         raise Refused("Informe o nome da etapa.")
     week = _int(form.get("semana"), "Semana", 1, 4)
-    if plan.starts_on:
-        start, end = date_day(plan, parse_date(form.get("inicio"))), date_day(plan, parse_date(form.get("prazo")))
+    if plan.starts_on:  # sem início, a etapa é um marco no dia do prazo
+        end = date_day(plan, parse_date(form.get("prazo")))
+        start = date_day(plan, parse_date(form.get("inicio"))) if form.get("inicio") else end
         if start < 1:
             raise Refused(f"A etapa não pode começar antes do início do onboarding ({plan.starts_on:%d/%m/%Y}).")
         if end > MAX_STEP_DAY:
             raise Refused("O prazo está longe demais do início do onboarding.")
     else:
-        start = _int(form.get("inicio"), "Dia de início", 1, MAX_STEP_DAY)
-        end = _int(form.get("prazo"), "Dia do prazo", 1, MAX_STEP_DAY)
+        end = _int(form.get("prazo"), "Prazo", 0, MAX_STEP_DAY - 1) + 1  # na tela, 0 = no dia do início
+        start = _int(form.get("inicio"), "Início", 0, MAX_STEP_DAY - 1) + 1 if form.get("inicio") else end
     if end < start:
         raise Refused("O prazo não pode ser antes do início da etapa.")
     owner = crm._user_id(form.get("responsavel")) if form.get("responsavel") else None
@@ -167,6 +185,8 @@ def save_step(plan: V2OnbPlan, step: V2OnbStep | None, form, user_id: int) -> V2
     step.title, step.week, step.start_day, step.end_day, step.owner_id = title, week, start, end, owner
     step.description = str(form.get("descricao") or "").strip()[:MAX_DESC] or None
     step.set_deps(deps)
+    if "subtarefas" in form:
+        _save_subtasks(step, form.get("subtarefas"))
     step.updated_at = plan.updated_at = now
     db.session.flush()
     moved = 0
@@ -175,9 +195,8 @@ def save_step(plan: V2OnbPlan, step: V2OnbStep | None, form, user_id: int) -> V2
             for other in _dependents(steps(plan), step.id):
                 if other.done_at:
                     continue
-                delta = max(end - old_end, 1 - other.start_day)  # nunca antes do dia 1
-                other.start_day, other.end_day = other.start_day + delta, other.end_day + delta
-                moved += 1
+                if _push(plan, other, old_end, end):
+                    moved += 1
         if plan.lead_id:
             text = (f"Prazo da etapa {title}: {day_date(plan, old_end):%d/%m/%Y} → {day_date(plan, end):%d/%m/%Y}")
             if moved:
@@ -185,6 +204,47 @@ def save_step(plan: V2OnbPlan, step: V2OnbStep | None, form, user_id: int) -> V2
             _log(plan, text, user_id)
     db.session.commit()
     return step
+
+
+def _push(plan: V2OnbPlan, other: V2OnbStep, old_end: int, end: int) -> bool:
+    """Anda uma etapa o tanto que o prazo da outra andou (em dias úteis, se o cronograma pula fim de semana)."""
+    skip = plan.workdays and plan.starts_on
+    number = (lambda d: work_number(plan.starts_on, d)) if skip else (lambda d: d)
+    back = (lambda n: work_day(plan.starts_on, n)) if skip else (lambda n: n)
+    start, finish = number(other.start_day), number(other.end_day)
+    delta = max(number(end) - number(old_end), 1 - start)  # nunca antes do dia 1
+    if not delta:
+        return False
+    other.start_day, other.end_day = back(start + delta), back(finish + delta)
+    return True
+
+
+def _save_subtasks(step: V2OnbStep, raw) -> None:
+    """Uma subtarefa por linha. A que continua com o mesmo texto continua feita."""
+    old = {i["text"]: i for i in step.subtasks}
+    texts = list(dict.fromkeys(t for t in (" ".join(line.split())[:200] for line in str(raw or "").splitlines()) if t))
+    if len(texts) > MAX_SUBTASKS:
+        raise Refused(f"Use até {MAX_SUBTASKS} subtarefas por etapa.")
+    step.set_subtasks([old.get(t, {"text": t}) for t in texts])
+
+
+def set_subtask(step: V2OnbStep, text: str, done: bool, user_id: int) -> None:
+    plan = db.session.get(V2OnbPlan, step.plan_id)
+    if plan.lead_id is None:
+        raise Refused("Subtarefa de modelo não é concluída.")
+    items = step.subtasks
+    item = next((i for i in items if i["text"] == text), None)
+    if item is None:
+        raise Refused("Essa subtarefa não existe mais. Abra a etapa de novo.")
+    if done:
+        item.update(at=now_br().isoformat(timespec="minutes"), by=user_id)
+        _begin(db.session.get(V2Lead, plan.lead_id), user_id)
+    else:
+        item.pop("at", None)
+        item.pop("by", None)
+    step.set_subtasks(items)
+    step.updated_at = now_br()
+    db.session.commit()
 
 
 def delete_step(step: V2OnbStep, user_id: int) -> None:
@@ -285,11 +345,16 @@ def _model_name(value, except_id: int | None = None) -> str:
 
 
 def _copy_steps(source: V2OnbPlan, target: V2OnbPlan) -> None:
+    """Modelo em dias úteis vira datas do franqueado, pulando os fins de semana a partir do início dele."""
     now, ids = now_br(), {}
+    target.workdays = bool(source.workdays)
+    place = ((lambda n: work_day(target.starts_on, n)) if source.workdays and target.starts_on else (lambda n: n))
     originals = steps(source)
     for s in originals:
         copy = V2OnbStep(plan_id=target.id, week=s.week, title=s.title, description=s.description,
-                         start_day=s.start_day, end_day=s.end_day, owner_id=s.owner_id, created_at=now, updated_at=now)
+                         start_day=place(s.start_day), end_day=place(s.end_day), owner_id=s.owner_id, created_at=now,
+                         updated_at=now)
+        copy.set_subtasks([{"text": i["text"]} for i in s.subtasks])
         db.session.add(copy)
         db.session.flush()
         ids[s.id] = copy
@@ -304,7 +369,7 @@ def create_model(form, user_id: int) -> V2OnbPlan:
     if form.get("copiar"):
         source = _find_model(form.get("copiar"))
     now = now_br()
-    model = V2OnbPlan(name=name, is_default=not models(), days=source.days if source else DAYS, week=1,
+    model = V2OnbPlan(name=name, workdays=True, is_default=not models(), days=source.days if source else DAYS, week=1,
                       created_at=now, created_by=user_id, updated_at=now)
     db.session.add(model)
     db.session.flush()
@@ -321,6 +386,7 @@ def save_model(model: V2OnbPlan, form) -> None:
         for other in models():
             other.is_default = other.id == model.id
     model.name, model.days, model.updated_at = name, days, now_br()
+    model.workdays = bool(form.get("uteis"))
     db.session.commit()
 
 
@@ -368,6 +434,10 @@ def save_plan(plan: V2OnbPlan, form, user_id: int) -> None:
     changes = []
     if starts != plan.starts_on:
         changes.append(f"início {plan.starts_on:%d/%m/%Y} → {starts:%d/%m/%Y}")
+        if plan.workdays:
+            for s in steps(plan):
+                s.start_day = work_day(starts, work_number(plan.starts_on, s.start_day))
+                s.end_day = work_day(starts, work_number(plan.starts_on, s.end_day))
     if days != plan.days:
         changes.append(f"prazo {plan.days} → {days} dias")
     plan.starts_on, plan.days, plan.updated_at = starts, days, now_br()
@@ -379,7 +449,7 @@ def save_plan(plan: V2OnbPlan, form, user_id: int) -> None:
 def apply_model(plan: V2OnbPlan, model_id, user_id: int) -> V2OnbPlan:
     """Troca as etapas do cronograma pelas de outro modelo (só enquanto nada foi concluído nem anotado)."""
     model = _find_model(model_id)
-    if any(s.done_at for s in steps(plan)) or note_counts(plan):
+    if any(s.done_at or any(i.get("at") for i in s.subtasks) for s in steps(plan)) or note_counts(plan):
         raise Refused("O cronograma já tem etapa concluída ou anotação: ajuste as etapas em vez de trocar o modelo.")
     V2OnbStep.query.filter_by(plan_id=plan.id).delete()
     _copy_steps(model, plan)
@@ -554,7 +624,10 @@ def board(owner_id: int | None, search: str) -> dict[int, list[Card]]:
 def gantt(plan: V2OnbPlan, items: list[V2OnbStep]) -> dict:
     """Tudo o que o desenho precisa: cada coluna é um dia, e o normal é caber o prazo inteiro (30 dias) na tela."""
     today = date_day(plan, now_br().date()) if plan.starts_on else None
-    total = max([plan.days] + [s.end_day for s in items])
+    model = plan.starts_on is None
+    week_len = 5 if model and plan.workdays else 7  # no modelo em dias úteis, cada coluna é um dia útil
+    days_total = max(round(plan.days * 5 / 7), 20) if week_len == 5 else plan.days
+    total = max([days_total] + [s.end_day for s in items])
     titles = {s.id: s for s in items}
     counts = note_counts(plan)
     rows = {w: [] for w in WEEKS}
@@ -563,17 +636,18 @@ def gantt(plan: V2OnbPlan, items: list[V2OnbStep]) -> dict:
             "step": s, "state": state(s, today), "left": (s.start_day - 1) * 100 / total,
             "width": (s.end_day - s.start_day + 1) * 100 / total, "start": day_date(plan, s.start_day),
             "end": day_date(plan, s.end_day), "notes": counts.get(s.id, 0),
+            "sub": (sum(1 for i in s.subtasks if i.get("at")), len(s.subtasks)),
             "deps": ",".join(str(d) for d in s.dep_ids if d in titles),
             "waiting": [titles[d].title for d in s.dep_ids if d in titles and not titles[d].done_at]})
     bands = []
     for w in WEEKS:
-        first, last = (w - 1) * 7 + 1, plan.days if w == 4 else w * 7
+        first, last = (w - 1) * week_len + 1, days_total if w == 4 else w * week_len
         bands.append({"label": f"Semana {w}", "first": first, "last": last, "start": day_date(plan, first),
                       "end": day_date(plan, last), "span": last - first + 1})
-    if total > plan.days:
-        bands.append({"label": "Depois do prazo", "first": plan.days + 1, "last": total,
-                      "start": day_date(plan, plan.days + 1), "end": day_date(plan, total),
-                      "span": total - plan.days})
+    if total > days_total:
+        bands.append({"label": "Depois do prazo", "first": days_total + 1, "last": total,
+                      "start": day_date(plan, days_total + 1), "end": day_date(plan, total),
+                      "span": total - days_total})
     days = []
     for n in range(1, total + 1):
         when = day_date(plan, n)
@@ -597,3 +671,59 @@ def seed(conn, now: datetime) -> None:
         ids.append(conn.execute(table.insert().values(
             plan_id=plan_id, week=week, title=title, start_day=start, end_day=end, description=description or None,
             deps=json.dumps([ids[d] for d in deps]), created_at=now, updated_at=now)).inserted_primary_key[0])
+
+
+def load_company_model(conn, now: datetime) -> None:
+    """Migração 19: entra o modelo da Best Franquias (onb_modelo.py) no lugar do modelo sugerido na alfa.61. O sugerido
+    sai se ninguém mexeu nele, e os cronogramas feitos por ele em que ninguém mexeu passam para o modelo novo. O que a
+    equipe já editou, concluiu ou anotou fica como está."""
+    from . import onb_modelo
+
+    plans, table, events = V2OnbPlan.__table__, V2OnbStep.__table__, V2LeadEvent.__table__
+
+    def add_steps(plan_id: int, start: date | None) -> None:
+        ids = {}
+        for key, week, title, due, deps, description in onb_modelo.STEPS:
+            first, last = due if isinstance(due, tuple) else (due, due)
+            place = (lambda n: work_day(start, n + 1)) if start else (lambda n: n + 1)
+            check = [{"text": t} for t in onb_modelo.CHECKLISTS.get(key, [])]
+            ids[key] = conn.execute(table.insert().values(
+                plan_id=plan_id, week=week, title=title, start_day=place(first), end_day=place(last),
+                description=description or None, deps="[]",
+                checklist=json.dumps(check, ensure_ascii=False) if check else None, created_at=now,
+                updated_at=now)).inserted_primary_key[0]
+        for key, _week, _title, _due, deps, _description in onb_modelo.STEPS:
+            conn.execute(table.update().where(table.c.id == ids[key]).values(deps=json.dumps([ids[d] for d in deps])))
+
+    def untouched(plan) -> bool:
+        rows = conn.execute(table.select().where(table.c.plan_id == plan.id)).all()
+        if plan.updated_at != plan.created_at or len(rows) != len(MODEL_SEED):
+            return False
+        if any(r.done_at or r.updated_at != r.created_at for r in rows):
+            return False
+        return conn.execute(events.select().where(events.c.onb_step_id.in_([r.id for r in rows])).limit(1)).first() is None
+
+    every = conn.execute(plans.select()).all()
+    company = [p for p in every if p.lead_id is None]
+    suggested = next((p for p in company if p.name == MODEL_NAME), None)
+    default = next((p for p in company if p.is_default), None)
+    name = onb_modelo.NAME
+    if any(p.name.lower() == name.lower() for p in company):
+        name += " (Pipedrive)"
+    make_default = default is None or (suggested is not None and default.id == suggested.id)
+    if make_default and default is not None:
+        conn.execute(plans.update().where(plans.c.id == default.id).values(is_default=False))
+    model_id = conn.execute(plans.insert().values(name=name, is_default=make_default, days=DAYS, week=1, workdays=True,
+                                                  created_at=now, updated_at=now)).inserted_primary_key[0]
+    add_steps(model_id, None)
+    if suggested is None:
+        return
+    for plan in every:
+        if plan.lead_id is None or plan.name != MODEL_NAME or not make_default or not untouched(plan):
+            continue
+        conn.execute(table.delete().where(table.c.plan_id == plan.id))
+        conn.execute(plans.update().where(plans.c.id == plan.id).values(name=name, workdays=True))
+        add_steps(plan.id, plan.starts_on)
+    if make_default and untouched(suggested):
+        conn.execute(table.delete().where(table.c.plan_id == suggested.id))
+        conn.execute(plans.delete().where(plans.c.id == suggested.id))

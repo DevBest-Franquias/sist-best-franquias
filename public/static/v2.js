@@ -716,9 +716,10 @@
   var chart = root.querySelector("[data-gantt-chart]"), scroll = root.querySelector("[data-gantt-scroll]");
   var svg = root.querySelector("[data-gantt-lines]"), zoom = root.querySelector("[data-gantt-zoom]");
   var total = Number(root.dataset.total), NS = "http://www.w3.org/2000/svg";
-  function add(d, cls) {
+  function add(d, ends, cls) {
     var p = document.createElementNS(NS, "path");
     p.setAttribute("d", d);
+    p.setAttribute("data-ends", ends);
     if (cls) p.setAttribute("class", cls);
     svg.appendChild(p);
   }
@@ -736,16 +737,26 @@
       row.dataset.deps.split(",").forEach(function (id) {
         var from = spots[id];
         if (!from) return;
-        var out = from.r + 6, into = to.l - 7;
-        if (into >= out) add("M" + from.r + " " + from.y + "H" + out + "V" + to.y + "H" + into);
+        var out = from.r + 6, into = to.l - 7, ends = " " + id + " " + row.dataset.ganttStep + " ";
+        if (into >= out) add("M" + from.r + " " + from.y + "H" + out + "V" + to.y + "H" + into, ends);
         else {
           var mid = to.y + (to.y > from.y ? -16 : 16); // começa antes de a outra acabar: contorna por entre as linhas
-          add("M" + from.r + " " + from.y + "H" + out + "V" + mid + "H" + (into - 4) + "V" + to.y + "H" + into);
+          add("M" + from.r + " " + from.y + "H" + out + "V" + mid + "H" + (into - 4) + "V" + to.y + "H" + into, ends);
         }
-        add("M" + (to.l - 1) + " " + to.y + "l-7 -4v8z", "seta");
+        add("M" + (to.l - 1) + " " + to.y + "l-7 -4v8z", ends, "seta");
       });
     });
   }
+  // com muitas dependências, só as da etapa apontada ficam em destaque
+  function focusStep(e) {
+    var row = e.target.closest("[data-gantt-step]");
+    svg.querySelectorAll("path").forEach(function (p) {
+      p.classList.toggle("on", !!row && p.getAttribute("data-ends").indexOf(" " + row.dataset.ganttStep + " ") >= 0);
+    });
+  }
+  chart.addEventListener("mouseover", focusStep);
+  chart.addEventListener("focusin", focusStep);
+  chart.addEventListener("mouseleave", focusStep);
   function setZoom(days) {
     zoom.querySelectorAll("button").forEach(function (b) {
       var on = b.dataset.days === String(days);

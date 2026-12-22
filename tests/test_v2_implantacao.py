@@ -1,12 +1,12 @@
 """Implantação do franqueado: o ganho do closer cria o cronograma pelo modelo, o painel por semana, as etapas com
 dependências, os dados e anotações à vista do closer, e quem pode mexer em quê."""
 
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
 from app.goals import now_br
-from app.v2 import crm, secoes
+from app.v2 import crm, migrations, onb_modelo, secoes
 from app.v2 import onboarding as onb
 from app.v2.models import V2Lead, V2LeadEvent, V2OnbPlan, V2OnbStep
 
@@ -45,7 +45,7 @@ def test_won_contract_creates_the_schedule(app, cena):
         model = onb.default_model()
         plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
         assert (plan.week, plan.days, plan.starts_on) == (1, 30, now_br().date())
-        assert len(onb.steps(plan)) == len(onb.steps(model)) == len(onb.MODEL_SEED)
+        assert len(onb.steps(plan)) == len(onb.steps(model)) == len(onb_modelo.STEPS)
         cnpj = _step(cena["lead"], "Abertura de CNPJ / Acréscimo de CNAE")
         own = {s.id for s in onb.steps(plan)}
         assert "74.90-1-04" in cnpj.description and cnpj.dep_ids and set(cnpj.dep_ids) <= own
@@ -73,17 +73,19 @@ def test_step_done_late_and_notes_reach_the_closer(app, cena):
     with app.app_context():
         V2OnbPlan.query.filter_by(lead_id=lead_id).one().starts_on = now_br().date() - timedelta(days=9)
         db.session.commit()
-        step_id = _step(lead_id, "Boas-vindas e reunião de início").id
-    assert "3 etapas atrasadas" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+        step_id = _step(lead_id, "Enviar mensagem de boas vindas").id
+        late = sum(1 for s in onb.steps(V2OnbPlan.query.filter_by(lead_id=lead_id).one()) if s.end_day < 10)
+        assert late > 2
+    assert f"{late} etapas atrasadas" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
     cena["closer"].post(f"/v2/onboarding/etapas/{step_id}/concluir", data={"feita": "1"})
     with app.app_context():
         assert db.session.get(V2OnbStep, step_id).done_at is None
     cena["impl"].post(f"/v2/onboarding/etapas/{step_id}/concluir", data={"feita": "1"})
     answer = cena["impl"].post(f"/v2/onboarding/etapas/{step_id}/nota", data={"texto": "Reunião feita por vídeo"})
     assert answer.headers["Location"].endswith(f"#etapa-{step_id}")
-    assert "2 etapas atrasadas" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+    assert f"{late - 1} etapas atrasadas" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
     profile = cena["closer"].get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
-    assert "Reunião feita por vídeo" in profile and "Etapa concluída: Boas-vindas" in profile
+    assert "Reunião feita por vídeo" in profile and "Etapa concluída: Enviar mensagem" in profile
     plan = cena["closer"].get(f"/v2/crm/leads/{lead_id}/cronograma").get_data(as_text=True)
     assert "modo leitura" in plan and "Dia 10 de 30" in plan and "Nova etapa" not in plan
     window = cena["closer"].get(f"/v2/onboarding/etapas/{step_id}").get_data(as_text=True)
@@ -99,26 +101,31 @@ def test_deadline_pushes_dependents_and_refuses_cycles(app, cena):
     lead_id, impl = cena["lead"], cena["impl"]
     with app.app_context():
         plan = V2OnbPlan.query.filter_by(lead_id=lead_id).one()
-        mail, access = _step(lead_id, "Cadastro do e-mail e da filial"), _step(lead_id, "Acesso ao Bittrix")
-        sent = _step(lead_id, "Enviar os acessos ao franqueado")
-        ids, before = (mail.id, access.id, sent.id), (access.end_day, sent.end_day)
-        later = onb.day_date(plan, mail.end_day + 3).isoformat()
-        push, cycle = _form(plan, mail, prazo=later, empurrar="1"), _form(plan, mail, depende=[sent.id])
-        backwards = _form(plan, mail, prazo=onb.day_date(plan, mail.start_day - 1).isoformat())
-    impl.post(f"/v2/onboarding/etapas/{ids[0]}", data=push)
+        first, free = _step(lead_id, "Acesso ao SmartAcademy"), _step(lead_id, "Atualizar COF")
+        after = [_step(lead_id, "Treinamentos da SmartAcademy"), _step(lead_id, "Enviar ao franqueado acesso ao Sistema Best")]
+        number = lambda s: onb.work_number(plan.starts_on, s.end_day)  # noqa: E731
+        ids, before, still = [s.id for s in after], [number(s) for s in after], free.end_day
+        first_id, free_id = first.id, free.id
+        later = onb.day_date(plan, onb.work_day(plan.starts_on, number(first) + 3)).isoformat()
+        push = _form(plan, first, prazo=later, empurrar="1")
+        cycle = _form(plan, first, depende=[ids[1]])
+        backwards = _form(plan, after[0], inicio=onb.day_date(plan, after[0].end_day + 1).isoformat())
+    impl.post(f"/v2/onboarding/etapas/{first_id}", data=push)
     with app.app_context():
-        assert tuple(db.session.get(V2OnbStep, i).end_day for i in ids[1:]) == (before[0] + 3, before[1] + 3)
+        moved = [db.session.get(V2OnbStep, i) for i in ids]
+        assert [onb.work_number(plan.starts_on, s.end_day) for s in moved] == [n + 3 for n in before]
+        assert all(onb.day_date(plan, s.end_day).weekday() < 5 for s in moved)
+        assert db.session.get(V2OnbStep, free_id).end_day == still
         assert V2LeadEvent.query.filter(V2LeadEvent.lead_id == lead_id,
                                         V2LeadEvent.text.like("Prazo da etapa%")).count() == 1
-        deps = db.session.get(V2OnbStep, ids[0]).dep_ids
-    assert "fecha um ciclo" in impl.post(f"/v2/onboarding/etapas/{ids[0]}", data=cycle,
+    assert "fecha um ciclo" in impl.post(f"/v2/onboarding/etapas/{first_id}", data=cycle,
                                          follow_redirects=True).get_data(as_text=True)
     assert "antes do início" in impl.post(f"/v2/onboarding/etapas/{ids[0]}", data=backwards,
                                           follow_redirects=True).get_data(as_text=True)
-    impl.post(f"/v2/onboarding/etapas/{ids[1]}", data={"excluir": "1"})
+    impl.post(f"/v2/onboarding/etapas/{first_id}", data={"excluir": "1"})
     with app.app_context():
-        assert db.session.get(V2OnbStep, ids[0]).dep_ids == deps
-        assert db.session.get(V2OnbStep, ids[1]) is None and ids[1] not in db.session.get(V2OnbStep, ids[2]).dep_ids
+        assert db.session.get(V2OnbStep, first_id) is None
+        assert all(first_id not in db.session.get(V2OnbStep, i).dep_ids for i in ids)
 
 
 def test_plan_start_and_model_swap(app, cena):
@@ -128,6 +135,7 @@ def test_plan_start_and_model_swap(app, cena):
     with app.app_context():
         plan = V2OnbPlan.query.filter_by(lead_id=lead_id).one()
         assert (plan.starts_on.isoformat(), plan.days) == ("2027-01-04", 45)
+        assert onb.day_date(plan, _step(lead_id, "Acesso ao Bittrix").end_day) == date(2027, 1, 12)  # 6 dias úteis
         copy_of = onb.default_model().id
         step_id = onb.steps(plan)[0].id
     impl.post("/v2/onboarding/modelos", data={"nome": "Expresso"})
@@ -147,24 +155,24 @@ def test_plan_start_and_model_swap(app, cena):
 
 def test_models_are_edited_without_touching_running_plans(app, cena):
     impl = cena["impl"]
-    assert "Implantação padrão" in impl.get("/v2/onboarding/modelos").get_data(as_text=True)
+    assert "Modelo de onboarding para franqueados" in impl.get("/v2/onboarding/modelos").get_data(as_text=True)
     with app.app_context():
         base = onb.default_model().id
     impl.post("/v2/onboarding/modelos", data={"nome": "Unidade grande", "copiar": base})
     with app.app_context():
         model = V2OnbPlan.query.filter_by(name="Unidade grande").one()
         model_id, total = model.id, len(onb.steps(model))
-        assert total == len(onb.MODEL_SEED)
+        assert total == len(onb_modelo.STEPS)
     impl.post(f"/v2/onboarding/planos/{model_id}/etapas/nova",
               data={"titulo": "Inauguração", "semana": "4", "inicio": "29", "prazo": "30", "responsavel": cena["impl2"]})
-    impl.post(f"/v2/onboarding/modelos/{model_id}", data={"nome": "Unidade grande", "dias": "40", "padrao": "1"})
+    impl.post(f"/v2/onboarding/modelos/{model_id}", data={"nome": "Unidade grande", "dias": "40", "padrao": "1", "uteis": "1"})
     page = impl.get(f"/v2/onboarding/modelos/{model_id}").get_data(as_text=True)
-    assert "Inauguração" in page and "dia 29 a 30" in page
+    assert "Inauguração" in page and "+29 a +30" in page
     impl.post(f"/v2/onboarding/modelos/{model_id}", data={"excluir": "1"})  # o padrão não sai
     with app.app_context():
         assert onb.default_model().id == model_id and len(onb.steps(onb.default_model())) == total + 1
         plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
-        assert plan.days == 30 and len(onb.steps(plan)) == len(onb.MODEL_SEED)
+        assert plan.days == 30 and len(onb.steps(plan)) == len(onb_modelo.STEPS)
         assert V2OnbPlan.query.filter_by(lead_id=None, is_default=True).count() == 1
     impl.post(f"/v2/onboarding/modelos/{base}", data={"excluir": "1"})
     cena["closer"].post("/v2/onboarding/modelos", data={"nome": "Do closer"})
@@ -228,7 +236,6 @@ def test_viewer_only_reads_models(app, cena):
 def test_migration_gives_the_new_pages_to_who_had_the_funnel(app):
     import json
 
-    from app.v2 import migrations
     from app.v2.models import V2UserAccess
 
     user_id = add_user(app, "sob_medida")
@@ -241,3 +248,81 @@ def test_migration_gives_the_new_pages_to_who_had_the_funnel(app):
             "onboarding.funil": "ver", "onboarding.implantacao": "ver", "onboarding.modelos": "ver"}
         assert len(onb.models()) == 1
     assert crm.ONB_OPEN == ("inicio", "implantacao")
+
+
+def test_workdays_skip_weekends():
+    friday, saturday = date(2026, 12, 18), date(2026, 12, 19)
+    assert [onb.work_day(friday, n) for n in (1, 2, 6, 7)] == [1, 4, 8, 11]
+    assert onb.work_day(saturday, 1) == 3 and onb.work_number(saturday, 3) == 1
+    assert all(onb.work_number(friday, onb.work_day(friday, n)) == n for n in range(1, 30))
+
+
+def test_company_model_matches_pipedrive(app):
+    with app.app_context():
+        model = onb.default_model()
+        items = {s.title: s for s in onb.steps(model)}
+        assert (model.name, model.workdays, len(items)) == (onb_modelo.NAME, True, 29)
+        assert [sum(1 for s in items.values() if s.week == w) for w in onb.WEEKS] == [8, 8, 5, 8]
+        assert sum(len(s.dep_ids) for s in items.values()) == 28
+        titles = {s.id: t for t, s in items.items()}
+        best = items["Enviar ao franqueado acesso ao Sistema Best"]
+        assert best.end_day == 15 and {titles[d] for d in best.dep_ids} == {
+            "Acesso ao Split C e Smart C", "Acesso ao Bittrix", "Acesso ao SmartAcademy", "Acesso ao HubSmart"}
+        assert len(items["Planejamento e execução do evento inaugural"].subtasks) == 11
+
+
+def test_subtasks_and_links(app, cena):
+    impl, title = cena["impl"], "Planejamento e execução do evento inaugural"
+    with app.app_context():
+        plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
+        step = _step(cena["lead"], title)
+        step_id, form = step.id, _form(plan, step, subtarefas="Local reservado\nBuffet\n\nBuffet")
+        academy = _step(cena["lead"], "Acesso ao HubSmart").id
+    url = f"/v2/onboarding/etapas/{step_id}"
+    cena["closer"].post(url + "/subtarefa", data={"texto": "Local reservado", "feita": "1"})
+    assert "0/11 subtarefas" in impl.get(f"/v2/crm/leads/{cena['lead']}/cronograma").get_data(as_text=True)
+    impl.post(url + "/subtarefa", data={"texto": "Local reservado", "feita": "1"})
+    impl.post(url + "/subtarefa", data={"texto": "Não existe", "feita": "1"})
+    assert "1/11" in cena["closer"].get(url).get_data(as_text=True)
+    impl.post(url, data=form)  # editar a lista mantém a que já foi feita
+    with app.app_context():
+        assert [(i["text"], bool(i.get("at"))) for i in db.session.get(V2OnbStep, step_id).subtasks] == [
+            ("Local reservado", True), ("Buffet", False)]
+    page = impl.get(f"/v2/onboarding/etapas/{academy}").get_data(as_text=True)
+    assert 'href="https://crm.hub-bnk.com/marketplace/app/733/"' in page and 'target="_blank"' in page
+
+
+def _old_plan(name, lead_id=None, default=False, edited=False):
+    at = datetime(2026, 12, 21, 9, 0)
+    plan = V2OnbPlan(name=name, lead_id=lead_id, is_default=default, days=30, week=3, created_at=at,
+                     starts_on=date(2026, 12, 18) if lead_id else None, updated_at=at)
+    db.session.add(plan)
+    db.session.flush()
+    for week, title, start, end, _deps, text in onb.MODEL_SEED:
+        db.session.add(V2OnbStep(plan_id=plan.id, week=week, title=title, start_day=start, end_day=end,
+                                 description=text, created_at=at, updated_at=at))
+    db.session.flush()
+    if edited:
+        onb.steps(plan)[0].done_at = at
+    return plan
+
+
+def test_company_model_replaces_only_what_nobody_touched(app):
+    with app.app_context():
+        V2OnbStep.query.delete()
+        V2OnbPlan.query.delete()
+        leads = [V2Lead(name=n, phone="2199999000" + str(i), category="inbound", sdr_stage="novo",
+                        sdr_stage_at=now_br(), created_at=now_br(), updated_at=now_br()) for i, n in enumerate("AB")]
+        db.session.add_all(leads)
+        db.session.flush()
+        _old_plan(onb.MODEL_NAME, default=True)
+        clean, used = (_old_plan(onb.MODEL_NAME, l.id, edited=e).id for l, e in zip(leads, (False, True)))
+        db.session.commit()
+        with db.engine.begin() as conn:
+            migrations._modelo_onboarding(conn)
+        db.session.expire_all()
+        assert [(m.name, m.is_default) for m in onb.models()] == [(onb_modelo.NAME, True)]
+        clean, used = db.session.get(V2OnbPlan, clean), db.session.get(V2OnbPlan, used)
+        assert (clean.name, clean.week, clean.workdays, len(onb.steps(clean))) == (onb_modelo.NAME, 3, True, 29)
+        assert all(onb.day_date(clean, s.end_day).weekday() < 5 for s in onb.steps(clean))
+        assert (used.name, len(onb.steps(used))) == (onb.MODEL_NAME, 18)

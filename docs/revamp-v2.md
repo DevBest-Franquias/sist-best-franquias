@@ -224,4 +224,7 @@ Código em `app/v2/onboarding.py` (regras) e `app/v2/onboarding_views.py` (telas
 - **Dependências** avisam (cadeado e aviso na etapa), mas não impedem de concluir, como no Pipedrive. Ao mudar um
   prazo, as etapas em aberto que dependem dela podem andar junto.
 - **Semana do painel** é de quem arrasta: não muda sozinha com a data.
-- **A confirmar**: etapas, dias e dependências do modelo padrão (os nomes vieram cortados nas imagens do Pipedrive).
+- **Modelo da Best Franquias** (2.0.0-alfa.63): copiado do Pipedrive em `app/v2/onb_modelo.py`, carregado pela migração
+  19. Depois dela, a edição é só pela tela Modelos.
+- **Dias úteis** (`v2_onb_plan.workdays`): no modelo os dias das etapas são úteis; na cópia do franqueado viram dias
+  corridos a partir do início dele. **Subtarefas** ficam em `v2_onb_step.checklist` (JSON).

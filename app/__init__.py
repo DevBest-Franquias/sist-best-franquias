@@ -372,6 +372,8 @@ NEW_COLUMNS = [
     ("v2_user_access", "functions", "TEXT"),
     ("v2_user_access", "pages", "TEXT"),
     ("v2_lead_event", "onb_step_id", "INTEGER"),  # anotação feita numa etapa da implantação
+    ("v2_onb_plan", "workdays", "BOOLEAN NOT NULL DEFAULT false"),  # prazos em dias úteis
+    ("v2_onb_step", "checklist", "TEXT"),
 ]
 
 

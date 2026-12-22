@@ -359,6 +359,9 @@ class V2OnbPlan(db.Model):
     is_default = db.Column(db.Boolean, nullable=False, default=False)  # modelo usado quando o closer dá o ganho
     days = db.Column(db.Integer, nullable=False, default=30)  # prazo total
     starts_on = db.Column(db.Date)  # vazio no modelo
+    # Modelo: os dias das etapas são úteis (1 = primeiro dia útil). Franqueado: os dias são corridos, e isto diz que as
+    # datas pulam o fim de semana quando o início muda ou um prazo empurra outros.
+    workdays = db.Column(db.Boolean, nullable=False, default=False)
     week = db.Column(db.Integer, nullable=False, default=1)  # coluna do painel (1 a 4), que a pessoa arrasta
     created_at = db.Column(db.DateTime, nullable=False)
     created_by = db.Column(db.Integer)
@@ -379,6 +382,7 @@ class V2OnbStep(db.Model):
     end_day = db.Column(db.Integer, nullable=False)
     owner_id = db.Column(db.Integer)  # vazio: o implantador do franqueado
     deps = db.Column(db.Text)  # JSON: ids das etapas que vêm antes
+    checklist = db.Column(db.Text)  # JSON: subtarefas [{"text", "at" (quando foi feita), "by"}]
     done_at = db.Column(db.DateTime)
     done_by = db.Column(db.Integer)
     created_at = db.Column(db.DateTime, nullable=False)
@@ -394,6 +398,17 @@ class V2OnbStep(db.Model):
 
     def set_deps(self, ids) -> None:
         self.deps = json.dumps(list(ids))
+
+    @property
+    def subtasks(self) -> list[dict]:
+        try:
+            value = json.loads(self.checklist or "[]")
+        except ValueError:
+            return []
+        return [i for i in value if isinstance(i, dict) and i.get("text")] if isinstance(value, list) else []
+
+    def set_subtasks(self, items) -> None:
+        self.checklist = json.dumps(items, ensure_ascii=False) if items else None
 
 
 from . import cof_models  # noqa: E402,F401 (envio de COF, 2.0.0-alfa.19)

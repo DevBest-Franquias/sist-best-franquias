@@ -9,6 +9,17 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.63] - 22/12/2026 · Onboarding: o modelo da Best Franquias, dias úteis e subtarefas
+
+- **Modelo de onboarding para franqueados**, copiado do Pipedrive: 29 etapas em 4 semanas, com prazos, dependências,
+  descrições e as 11 subtarefas do evento inaugural. Vira o padrão no lugar do modelo sugerido na alfa.61. Os
+  cronogramas em que ninguém mexeu passam para ele; os já trabalhados ficam como estão.
+- **Dias úteis**: o modelo pode pular fins de semana. As datas do franqueado saem do início dele, e mudar o início ou
+  empurrar um prazo continua pulando sábado e domingo. No modelo, os prazos são "+N dias", como no Pipedrive.
+- **Subtarefas** em qualquer etapa, com a contagem no cronograma. **Início** da etapa virou opcional.
+- **Janela da etapa**: a descrição aparece inteira, com os links clicáveis; os campos ficam em Editar etapa.
+- No Gantt, as setas das dependências ficam discretas e as da etapa apontada ganham destaque.
+
 ## [2.0.0-alfa.62] — 22/12/2026 · Anotação sem campo de data
 
 - Na ficha do lead, **Salvar anotação** não tem mais o campo de data e hora (aparecia para o admin master): a
