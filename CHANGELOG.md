@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.48] — 22/12/2026 · Bases de leads no padrão das outras telas
+
+- Sai o bloco roxo do topo de **Bases de leads**: a tela ganhou o título **Bases de leads** (igual ao menu), com os
+  botões Envios, Subir atividade e Nova base ou importar ao lado, como nas outras telas.
+- Bases, contatos e contatos já trabalhados viraram cards, como os do Painel e do COF.
+- Saem os textos "Quanto de cada base já foi trabalhado, por canal" e o aviso da última mensagem do Pipedrive.
+- No sistema atual (1.x), a tela continua como era.
+
 ## [2.0.0-alfa.47] — 22/12/2026 · Sem o nome da tela no topo; título na tela do COF
 
 - O topo deixa de repetir o nome da tela e da área (ex.: "COF · Comercial"), em todas as telas: isso já aparece no

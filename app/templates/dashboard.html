@@ -1,6 +1,25 @@
 {% extends "layout.html" %}
 {% block title %}Bases{% endblock %}
 {% block content %}
+{% if g.v2_shell %}
+{#- nova versão (2.0.0-alfa.48): título e botões como nas outras telas, os números em cards (sem o bloco roxo);
+    Envios saiu do menu e mora aqui, junto com criar e importar base -#}
+<div class="v2-head v2-head-row">
+  <div><h1>Bases de leads</h1></div>
+  <span class="v2-cof-head-actions">
+    <a class="btn btn-sm" href="{{ url_for('main.activity_uploads') }}">{{ icon('history', 14) }}Envios</a>
+    <a class="btn btn-sm" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 14) }}Subir atividade</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('main.new_base') }}">{{ icon('plus', 14) }}Nova base ou importar</a>
+  </span>
+</div>
+<div class="stats v2-bases-stats">
+  <div class="stat stat-brand"><span>{{ totals.bases|num }}</span>bases</div>
+  <div class="stat"><span>{{ totals.contacts|num }}</span>contatos</div>
+  <div class="stat"><span>{{ totals.worked|num }}</span>contatos já trabalhados · {{ totals.worked_percent|pct }}
+    <div class="v2-stat-bar" role="progressbar" aria-label="Contatos já trabalhados" aria-valuenow="{{ totals.worked_percent|round }}" aria-valuemin="0" aria-valuemax="100"><i style="width: {{ totals.worked_percent|round(1) }}%"></i></div>
+  </div>
+</div>
+{% else %}
 <section class="hero">
   <div class="hero-top">
     <div>
@@ -10,14 +29,8 @@
       {% with extra_class='on-hero' %}{% include "_sync_status.html" %}{% endwith %}
     </div>
     <div class="actions">
-      {% if g.v2_shell %}{# nova versão: Envios saiu do menu e mora aqui, junto com criar e importar base #}
-      <a class="btn btn-glass" href="{{ url_for('main.activity_uploads') }}">{{ icon('history', 16) }}Envios</a>
-      <a class="btn btn-glass" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>
-      <a class="btn btn-inverse" href="{{ url_for('main.new_base') }}">{{ icon('plus', 16) }}Nova base ou importar</a>
-      {% else %}
       <a class="btn btn-glass" href="{{ url_for('main.upload_activity') }}">{{ icon('upload', 16) }}Subir atividade</a>
       <a class="btn btn-inverse" href="{{ url_for('main.new_base') }}">{{ icon('plus', 16) }}Adicionar</a>
-      {% endif %}
     </div>
   </div>
   <div class="hero-stats">
@@ -33,6 +46,7 @@
     </div>
   </div>
 </section>
+{% endif %}
 
 {% if not summaries %}
   <div class="card empty">
