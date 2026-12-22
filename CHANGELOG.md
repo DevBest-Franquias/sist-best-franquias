@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.68] - 22/12/2026 · Onboarding: prazo total de 30 dias corridos
+
+- O prazo total volta a ser de **30 dias corridos** a partir do início do onboarding, em 4 semanas. As etapas continuam
+  pulando fins de semana e feriados.
+
 ## [2.0.0-alfa.67] — 22/12/2026 · Comissões, fase 3: gravação travada até a virada, e ícone novo da aba
 
 - **Comissões já sabe gravar**: vendas, parcelas, notas, SplitC, análises, unidades, fornecedores, acessos e
