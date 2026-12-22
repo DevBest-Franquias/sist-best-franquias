@@ -893,8 +893,24 @@ def owner_choices() -> list[User]:
     return sorted([u for u in people().values() if u.id in ids], key=lambda u: u.display_name.lower())
 
 
+def manual_leads() -> BaseLeads | None:
+    """Quadro "Inseridos individualmente no sistema" de Bases de leads (2.0.0-alfa.45): os leads cadastrados um a um
+    (Novo lead), fora de qualquer base, que a pessoa vê. Trabalhado = já saiu de Lead novo. None sem acesso ao CRM."""
+    if not can_open():
+        return None
+    out = BaseLeads()
+    rows = visible().filter(V2Lead.lead_base_id.is_(None), V2Lead.base_id.is_(None)).with_entities(
+        V2Lead.sdr_stage, V2Lead.sales_stage, func.count(V2Lead.id)).group_by(V2Lead.sdr_stage, V2Lead.sales_stage)
+    for sdr_stage, sales_stage, count in rows:
+        out.total += count
+        out.stages[sdr_stage] = out.stages.get(sdr_stage, 0) + count
+        if sdr_stage != "novo" or sales_stage:
+            out.worked += count
+    return out
+
+
 def leads_page(search: str = "", funnel: str = "", origin: str = "", owner_id: int | None = None, page: int = 1,
-               per_page: int = 50, lead_base_id: int | None = None):
+               per_page: int = 50, lead_base_id: int | None = None, manual: bool = False):
     """Tabela de Leads: busca por nome ou telefone, funil (ou etapa), origem e responsável. Responsável é o closer
     quando o lead está no funil de vendas; senão, o SDR."""
     query = visible()
@@ -915,6 +931,8 @@ def leads_page(search: str = "", funnel: str = "", origin: str = "", owner_id: i
         query = query.filter(V2Lead.origin == origin)
     if lead_base_id:
         query = query.filter(V2Lead.lead_base_id == lead_base_id)
+    if manual:  # inseridos individualmente (Novo lead), fora das bases
+        query = query.filter(V2Lead.lead_base_id.is_(None), V2Lead.base_id.is_(None))
     onb, no_onb = V2Lead.onb_stage.isnot(None), V2Lead.onb_stage.is_(None)
     if owner_id == -1:
         query = query.filter(or_(onb & V2Lead.impl_id.is_(None),

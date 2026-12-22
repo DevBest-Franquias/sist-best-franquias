@@ -56,10 +56,10 @@ def register(app, blueprints) -> None:
             return {}
         from .. import version
 
-        from . import menu
+        from . import crm
 
         return {"v2_nav": nav, "app_version": version.NEXT, "legacy_version": version.LEGACY,
-                "build": version.build(), "bases_tabs": menu.bases_tabs}
+                "build": version.build(), "manual_leads": crm.manual_leads}
 
 
 # telas avulsas do sistema atual que a nova versão serve com outro endpoint

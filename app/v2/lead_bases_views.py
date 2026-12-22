@@ -51,46 +51,9 @@ def lead_bases():
     bases = lb.all_bases()
     groups = crm.leads_by_base()
     undirected_total = sum(groups[b.id].undirected for b in bases if b.id in groups)
-    legacy = lb.legacy_overview() if crm.is_team() else []
     return render_template("v2/lead_bases.html", bases=bases, groups=groups, empty=crm.BaseLeads(),
-                           undirected_total=undirected_total, legacy=legacy, **_context())
+                           undirected_total=undirected_total, **_context())
 
-
-@bp.route("/crm/bases/sistema-atual", methods=["POST"])
-def lead_bases_legacy():
-    """Traz as bases do sistema atual para as Bases de leads (2.0.0-alfa.44): uma (base) ou todas, aos pedaços para
-    caber no tempo de uma requisição; o que faltar vai no clique seguinte."""
-    import time
-
-    _team()
-    started, done, left_total, names = time.monotonic(), 0, 0, []
-    wanted = request.form.get("base", type=int)
-    ids = [wanted] if wanted else [row["base"].id for row in lb.legacy_overview() if row["pending"]]
-    for legacy_id in ids:
-        if time.monotonic() - started > 20:
-            left_total += sum(row["pending"] for row in lb.legacy_overview() if row["base"].id == legacy_id)
-            continue
-        try:
-            base, count, left = lb.legacy_import(legacy_id, current_user.id)
-        except crm.Refused as refused:
-            flash(str(refused), "error")
-            continue
-        while left and count and time.monotonic() - started < 20:
-            _, more, left = lb.legacy_import(legacy_id, current_user.id)
-            count += more
-        done += count
-        left_total += left
-        names.append(base.name)
-    if not ids:
-        flash("Nada a trazer: os contatos das bases do sistema atual já estão no CRM.", "info")
-    else:
-        text = f"{done} lead(s) trazido(s) do sistema atual"
-        if names:
-            text += " para " + ", ".join(names[:5]) + ("…" if len(names) > 5 else "")
-        if left_total:
-            text += f". Faltam {left_total}: clique de novo para continuar."
-        flash(text + ("" if left_total else "."), "success" if done else "info")
-    return redirect(url_for("v2.lead_bases") + "#sistema-atual")
 
 
 @bp.route("/crm/bases/nova", methods=["POST"])

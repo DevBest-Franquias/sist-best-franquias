@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.45] — 22/12/2026 · Bases de leads é a tela das bases, com os inseridos individualmente
+
+- **Bases de leads** (menu do Comercial) abre direto a tela das bases do sistema atual, sem abas: as bases, Envios,
+  Subir atividade e Nova base ou importar. As bases do CRM saíram do menu.
+- Novo quadro **Inseridos individualmente no sistema** junto das bases: quantos leads foram cadastrados um a um no CRM
+  (Novo lead), fora das planilhas, e quantos já foram trabalhados. Ver leads abre a lista só com eles (filtro de
+  base em Leads).
+- Sai o **Trazer do sistema atual** da alfa.44: as bases ficam onde estão.
+
 ## [2.0.0-alfa.44] — 22/12/2026 · Trazer as bases do sistema atual para as Bases de leads
 
 - **Trazer do sistema atual**, embaixo de Bases de leads (só para o time): cada base do sistema atual vira uma base de

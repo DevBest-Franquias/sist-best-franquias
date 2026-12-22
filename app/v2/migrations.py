@@ -291,7 +291,7 @@ def _fotos(conn) -> None:
 
 def _bases_trazidas(conn) -> None:
     """2.0.0-alfa.44: coluna v2_lead_base.legacy_base_id (base do sistema atual trazida para as Bases de leads),
-    criada por NEW_COLUMNS; nada a mudar nos dados."""
+    criada por NEW_COLUMNS; nada a mudar nos dados. O botão de trazer saiu na alfa.45 (a coluna fica)."""
 
 
 MIGRATIONS = [

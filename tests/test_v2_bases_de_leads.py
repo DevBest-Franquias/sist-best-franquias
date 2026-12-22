@@ -189,7 +189,7 @@ def test_menu_saved_by_master_gets_legacy_bases_back(app):
         from app.v2 import menu
         sections, _hidden = menu.load()
         crm_pages = next(s for s in sections if s["id"] == "crm")["pages"]
-        assert "crm.bases" in crm_pages  # tela nova cai na seção padrão dela
+        assert "bases" in crm_pages  # Bases de leads (as do sistema atual) no Comercial desde a 2.0.0-alfa.45
         applied = {r[0] for r in db.session.execute(text("SELECT version FROM v2_schema_migration"))}
         assert 8 in applied
 
@@ -267,51 +267,33 @@ def test_sheet_model(app, client):
     assert "Como montar a planilha" in client.get(f"/v2/crm/bases/{base_id}").get_data(as_text=True)
 
 
-def test_bring_legacy_bases_into_lead_bases(app, client, monkeypatch):
-    """2.0.0-alfa.44: o time traz as bases do sistema atual para as Bases de leads: cada uma vira uma base de leads (mesmo
-    nome, prioridade, canais e foco) e cada contato um lead em Lead novo, sem SDR. Telefone que já está no CRM não
-    entra de novo; aos pedaços, o que faltar vai no clique seguinte; as tabelas do sistema atual não mudam."""
-    from app.v2 import lead_bases as lb
 
+def test_lead_bases_is_the_legacy_screen_with_manual_leads(app, client):
+    """2.0.0-alfa.45: Bases de leads do menu é a tela de bases do sistema atual, sem abas (as bases do CRM saíram do
+    menu), com o quadro "Inseridos individualmente no sistema": os leads cadastrados um a um no CRM."""
     with app.app_context():
-        varejo, saude = Base(name="Varejo", priority="A", is_focus=True, focus_note="Agora"), Base(name="Saude")
-        db.session.add_all([varejo, saude])
+        base = Base(name="Varejo")
+        db.session.add(base)
         db.session.flush()
-        varejo.set_channels(["ligacao", "whatsapp"])
-        db.session.add_all([Contact(base_id=varejo.id, full_name=f"Pessoa {chr(65 + i)}", first_name="Pessoa",
-                                    phone=f"1198765400{i}", email=f"p{i}@x.com") for i in range(5)])
-        db.session.add_all([Contact(base_id=saude.id, full_name="Ana Repetida", first_name="Ana", phone="11987654000"),
-                            Contact(base_id=saude.id, full_name="Bia Nova", first_name="Bia", phone="11987654999")])
+        db.session.add(Contact(base_id=base.id, full_name="Contato Legado", first_name="Contato", phone="11987650000"))
         db.session.commit()
-        varejo_id, saude_id = varejo.id, saude.id
-    _new_base(client, name="Saude", rows=[("Já No Crm", "11987654004", "")])  # nome e telefone já usados
-    page = client.get("/v2/crm/bases").get_data(as_text=True)
-    assert 'id="sistema-atual"' in page and "Trazer todas" in page and ">Trazer<" in page
-    monkeypatch.setattr(lb, "LEGACY_CHUNK", 2)
-    client.post("/v2/crm/bases/sistema-atual", data={"base": varejo_id})
+    _new_base(client, name="Planilha", rows=[("Da Planilha", "11987654001", "")])
+    for name, phone in (("Manual Um", "11987654002"), ("Manual Dois", "11987654003")):
+        client.post("/v2/crm/leads/novo", data={"nome": name, "telefone": phone, "categoria": "inbound"})
     with app.app_context():
-        target = V2LeadBase.query.filter_by(legacy_base_id=varejo_id).one()
-        assert target.name == "Varejo" and target.priority == "A" and target.is_focus and target.focus_note == "Agora"
-        assert target.channel_list == ["ligacao", "whatsapp"]
-        leads = V2Lead.query.filter_by(lead_base_id=target.id).all()
-        assert len(leads) == 4  # 2 + 2 no mesmo clique (cabe no tempo); o 11987654004 já era lead
-        assert {l.sdr_stage for l in leads} == {"novo"} and {l.sdr_id for l in leads} == {None}
-        assert all(l.base_id == varejo_id and l.contact_id and l.origin == "Varejo" for l in leads)
-        assert V2LeadEvent.query.filter(V2LeadEvent.text.like("Trazido da base Varejo%")).count() == 4
-    answer = client.post("/v2/crm/bases/sistema-atual", follow_redirects=True).get_data(as_text=True)
-    assert "1 lead(s) trazido(s) do sistema atual para Saude (sistema atual)." in answer
-    with app.app_context():
-        saude_target = V2LeadBase.query.filter_by(legacy_base_id=saude_id).one()
-        assert saude_target.name == "Saude (sistema atual)"  # "Saude" já era uma base de leads
-        assert V2Lead.query.filter_by(phone="11987654000").count() == 1  # Ana Repetida: o telefone já estava
-        assert V2Lead.query.filter_by(lead_base_id=saude_target.id).one().name == "Bia Nova"
-        assert Contact.query.count() == 7 and Base.query.count() == 2  # o sistema atual não muda
-    again = client.post("/v2/crm/bases/sistema-atual", follow_redirects=True).get_data(as_text=True)
-    assert "Nada a trazer" in again
-    with app.app_context():
-        assert V2Lead.query.count() == 6  # 4 + 1 trazidos e o da planilha; nada repetido
-    page = client.get("/v2/crm/bases").get_data(as_text=True).split('id="sistema-atual"')[1]
-    assert "Trazer todas" not in page and "Trazida" in page
-    add_user(app, "sdr", pd_role="sdr")
-    sdr = login(app, "sdr")
-    assert sdr.post("/v2/crm/bases/sistema-atual").status_code in (403, 404)
+        lead = V2Lead.query.filter_by(name="Manual Dois").one()
+        lead.sdr_stage = "tentativa"
+        db.session.commit()
+    page = client.get("/v2/comercial/bases/").get_data(as_text=True)
+    nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert 'is-active" href="/v2/comercial/bases/"' in nav and nav.count(">Bases de leads<") == 1
+    assert 'href="/v2/crm/bases"' not in nav and "Bases do CRM" not in page and 'role="tablist"' not in page
+    card = page.split("base-card-manual")[1].split("base-card-foot")[0]
+    assert "Inseridos individualmente no sistema" in card and "<strong>2</strong>" in card  # o da planilha não conta
+    assert 'href="/v2/crm/leads?base=avulsos"' in card and "Trabalhados" in card
+    leads = client.get("/v2/crm/leads?base=avulsos").get_data(as_text=True)
+    assert "Manual Um" in leads and "Manual Dois" in leads and "Da Planilha" not in leads
+    assert '<option value="avulsos" selected>' in leads
+    # as bases do CRM continuam abrindo pelo endereço (Importar leads, ver todos do pipeline) e acendem Bases de leads
+    crm_bases = client.get("/v2/crm/bases").get_data(as_text=True)
+    assert 'is-active" href="/v2/comercial/bases/"' in crm_bases and 'role="tablist"' not in crm_bases

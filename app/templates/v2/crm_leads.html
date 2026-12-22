@@ -24,6 +24,10 @@
     <option value="">Todas as origens</option>
     {% for o in origins %}<option value="{{ o }}" {{ 'selected' if origin == o }}>{{ o }}</option>{% endfor %}
   </select>
+  <select name="base" aria-label="Base">
+    <option value="">Todas as bases</option>
+    <option value="avulsos" {{ 'selected' if manual }}>Inseridos individualmente</option>
+  </select>
   {% if team %}<select name="pessoa" aria-label="Responsável">
     <option value="">Todos os responsáveis</option>
     <option value="-1" {{ 'selected' if owner == -1 }}>Sem responsável</option>

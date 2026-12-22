@@ -88,8 +88,8 @@ _PAGES = [
          "Metas de reuniões pelo Pipedrive"),
     Page("prospeccao", "Resumo do mês", "calendar-range", "v2.block_tab", _block("comercial", "prospeccao"),
          "prospeccao", "pipedrive", "Metas, funil e ligações por mês"),
-    # Bases do sistema atual: aba de Bases de leads desde a 2.0.0-alfa.43 (antes em Dados do Pipedrive); sozinha no
-    # menu só para quem não abre as bases do CRM (Envios fica dentro dela)
+    # Bases de leads é a tela de bases do sistema atual desde a 2.0.0-alfa.45 (antes em Dados do Pipedrive), com o
+    # quadro dos leads inseridos individualmente; as bases do CRM saíram do menu (Envios fica dentro dela)
     Page("bases", "Bases de leads", "layers", "v2_main.dashboard", {}, "bases", "crm",
          "Bases de contatos do sistema atual (Envios fica dentro de Bases)"),
     Page("fila", "Fila", "list-checks", "v2_fila.index", {}, "fila", "pipedrive", "Fila de contatos do dia"),
@@ -139,7 +139,7 @@ MENU = [
     # saiu do menu na 2.0.0-alfa.35 (os leads se veem nos pipelines e em Bases de leads; a lista abre pelo pipeline)
     {"id": "crm", "label": "Comercial", "icon": "briefcase", "status": "",
      "pages": ["crm.painel", "crm.atividades", "crm.sdr", "crm.metas", "crm.atividades_closer", "crm.vendas",
-               "crm.metas_closer", "crm.bases", "bases", "crm.cadencias", "crm.mensagens",
+               "crm.metas_closer", "bases", "crm.cadencias", "crm.mensagens",
                "cof", "cof.contratos", "cof.formulario"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "",
      "pages": ["onboarding.funil", "onboarding.atividades", "onboarding.painel"]},
@@ -195,33 +195,17 @@ def current_key() -> str | None:
     if endpoint and endpoint.startswith("v2.cof_"):
         return "cof"
     if endpoint and endpoint.startswith("v2.lead_base"):
-        return "crm.bases"
+        return "bases"  # bases do CRM, fora do menu desde a 2.0.0-alfa.45
     if endpoint and endpoint.startswith("v2_main.") and secoes.section_of(endpoint, args) in ("envios", "bases"):
-        return _bases_key()  # envios mora dentro de Bases
+        return "bases"  # envios mora dentro de Bases
     if endpoint == "v2.block_tab":
         block, tab = args.get("block"), args.get("tab", "painel")
         if block == "comercial":
-            return _bases_key() if tab == "base" else tab
+            return "bases" if tab == "base" else tab
         if (block, tab) == ("gestao", "simulador"):
             return "crm.metas_operacao"  # aba de Metas e KPI’s da operação
         return f"{block}.{tab}"
     return secoes.section_of(endpoint, args)
-
-
-def _bases_key() -> str:
-    """Bases do sistema atual: acendem Bases de leads (são uma aba dela, 2.0.0-alfa.43); sem as bases do CRM no
-    perfil, o próprio item delas."""
-    return "crm.bases" if _visible(PAGES["crm.bases"]) else "bases"
-
-
-def bases_tabs() -> list[tuple]:
-    """Abas de Bases de leads (2.0.0-alfa.43): as bases do CRM e as do sistema atual (antes em Dados do Pipedrive)."""
-    tabs = []
-    if secoes.can("crm_bases"):
-        tabs.append(("crm", "Bases do CRM", "layers", url_for("v2.lead_bases")))
-    if secoes.can("bases"):
-        tabs.append(("pipedrive", "Bases do sistema atual", "database", url_for("v2_main.dashboard")))
-    return tabs
 
 
 def _metas_key() -> str:
@@ -273,7 +257,7 @@ def sidebar() -> dict:
         items = []
         for key in section["pages"]:
             page = PAGES[key]
-            if not _visible(page) or (key == "bases" and _visible(PAGES["crm.bases"])):  # aba de Bases de leads
+            if not _visible(page):
                 continue
             item = {"key": key, "label": page.label, "icon": page.icon, "url": url_for(page.endpoint, **page.args),
                     "active": key == here, "group": page.group,

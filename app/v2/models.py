@@ -187,7 +187,7 @@ class V2LeadBase(db.Model):
     focus_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, nullable=False)
     created_by = db.Column(db.Integer)
-    # Base do sistema atual (base.id) de onde a base foi trazida, desde a 2.0.0-alfa.44 (sem chave: só leitura)
+    # Base do sistema atual (base.id) de onde a base foi trazida: só na 2.0.0-alfa.44 (o botão saiu na alfa.45)
     legacy_base_id = db.Column(db.Integer, index=True)
 
     @property

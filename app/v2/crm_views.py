@@ -82,7 +82,8 @@ def crm_leads():
     funnel = request.args.get("funil", "")
     origin = request.args.get("origem", "")
     owner = _owner_arg()
-    rows, total = crm.leads_page(search, funnel, origin, owner, page)
+    manual = request.args.get("base") == "avulsos"  # quadro Inseridos individualmente, em Bases de leads
+    rows, total = crm.leads_page(search, funnel, origin, owner, page, manual=manual)
     now = crm.now_br()
     nexts = atividades.next_by_lead([l.id for l in rows])
     meetings = crm.meetings_by_lead([l.id for l in rows])
@@ -92,7 +93,7 @@ def crm_leads():
                            origins=crm.origin_choices(), owners=crm.owner_choices() if crm.is_team() else [],
                            steps=steps, now=now, stage_label=crm.stage_label, owner_of=crm.owner_of,
                            time_in_stage=crm.time_in_stage, sdrs=crm.sdr_choices(),
-                           filtered=bool(search or funnel or origin or owner),
+                           filtered=bool(search or funnel or origin or owner or manual), manual=manual,
                            **{k: v for k, v in _common().items() if k != "now"})
 
 
