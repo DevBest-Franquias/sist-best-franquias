@@ -159,7 +159,12 @@ const telOk = v => !digitos(v) || [10, 11].includes(digitos(v).length);
 const cnpjOk = v => !digitos(v) || digitos(v).length === 14;
 
 /* ---------------- UI helpers ---------------- */
-function toast(msg, erro) { const t = document.createElement("div"); t.className = "toast" + (erro ? " toast-erro" : ""); t.setAttribute("role", erro ? "alert" : "status"); t.innerHTML = icon(erro ? "info" : "check") + esc(msg); document.body.appendChild(t); setTimeout(() => t.remove(), erro ? 4500 : 2400); }
+function toast(msg, erro) {
+  // erro com uma janela aberta: aparece dentro dela, acima dos botões, sem perder o que foi preenchido
+  const pes = erro ? [...document.querySelectorAll("#layer .dialog-foot")] : [], pe = pes[pes.length - 1];
+  document.querySelector("#layer .dlg-erro")?.remove();
+  if (pe) { const d = document.createElement("div"); d.className = "err dlg-erro"; d.setAttribute("role", "alert"); d.textContent = msg; pe.before(d); d.scrollIntoView({block: "nearest"}); return; }
+  const t = document.createElement("div"); t.className = "toast" + (erro ? " toast-erro" : ""); t.setAttribute("role", erro ? "alert" : "status"); t.innerHTML = icon(erro ? "info" : "check") + esc(msg); document.body.appendChild(t); setTimeout(() => t.remove(), erro ? 4500 : 2400); }
 function openDialog(html, wide) {
   closeMenu();
   $("#layer").innerHTML = `<div class="scrim" data-scrim><div class="dialog ${wide === true ? "wide" : wide || ""}" role="dialog" aria-modal="true">${html}</div></div>`;
@@ -1204,7 +1209,7 @@ function verMotivo(vid, idx, onde) {
 // "Não pago" pede o motivo antes de gravar; depois volta para onde estava (modal de parcelas ou lista)
 function mudaStatus(vid, idx, status, onde, sel) {
   const volta = () => onde === "modal" ? dlgParcelas(vid) : null;
-  const grava = (motivo, btn) => acao(() => api("PATCH", `/parcelas/${vid}/${idx}`, {status, motivo}), status === "nao_pago" ? "Parcela marcada como não paga" : "Status: " + ST_NOME[status], btn).then(ok => { if (ok) volta(); else if (sel) render(); });
+  const grava = (motivo, btn) => acao(() => api("PATCH", `/parcelas/${vid}/${idx}`, {status, motivo}), status === "nao_pago" ? "Parcela marcada como não paga" : "Status: " + ST_NOME[status], btn).then(ok => { if (ok) { if (onde !== "modal") closeDialog(); volta(); } else if (sel) render(); });
   if (status !== "nao_pago") return grava("");
   const pc = DB.vendas.find(v => v.id === vid).parcelas[idx];
   openDialog(`${dlgHead("Parcela não paga", "Ela deixa de contar como parcela a pagar: sai dos totais e da contagem de parcelas.")}
@@ -1212,7 +1217,7 @@ function mudaStatus(vid, idx, status, onde, sel) {
     <div class="err" id="np-err" hidden></div>
     <div class="dialog-foot"><button type="button" class="btn btn-ghost" id="np-c">Cancelar</button><button class="btn btn-primary" type="submit">Salvar</button></div></form>`);
   $("#np-c").onclick = () => { if (onde === "modal") dlgParcelas(vid); else { closeDialog(); render(); } };
-  $("#f-np").onsubmit = e => { e.preventDefault(); const m = $("#np-m").value.trim(); if (!m) { const er = $("#np-err"); er.hidden = false; er.textContent = "Informe o motivo."; return; } if (onde !== "modal") closeDialog(); grava(m, e.submitter); };
+  $("#f-np").onsubmit = e => { e.preventDefault(); const m = $("#np-m").value.trim(); if (!m) { const er = $("#np-err"); er.hidden = false; er.textContent = "Informe o motivo."; return; } grava(m, e.submitter); };
 }
 // Análise por produto: % das vendas de cada produto, seguindo os filtros de unidade e mês (o filtro de produto não entra)
 function analiseProdutos() {

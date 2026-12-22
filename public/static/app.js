@@ -69,9 +69,6 @@
     }
   });
 
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close(); // clique fora fecha
-  });
 })();
 
 // Filtros da tabela de contatos: aplicam sozinhos, sem botão "Filtrar".

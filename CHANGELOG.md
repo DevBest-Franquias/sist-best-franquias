@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.89] — 22/12/2026 · Janelas não fecham sozinhas e mostram o erro dentro delas
+
+- Em todas as janelas do sistema, quando algo é recusado (telefone inválido, horário fora da operação, planilha errada…),
+  o **aviso aparece dentro da própria janela**, acima dos botões, e tudo o que foi preenchido continua lá. Antes a janela
+  fechava, o aviso saía na tela de trás e os dados se perdiam.
+- **Clicar fora não fecha mais** a janela: ela só sai pelo X, pelo Cancelar, pela tecla Esc ou ao concluir.
+- Sem internet, a janela também continua aberta e avisa.
+- Comissões: a janela já não fechava ao clicar fora; agora o erro ao salvar também aparece dentro dela.
+
 ## [2.0.0-alfa.88] — 22/12/2026 · Card do Pipeline Closer com fotos e o tipo da reunião
 
 - Cards do Pipeline Closer: a **foto do SDR e a do closer** no lugar dos ícones, com o papel escrito antes do nome.

@@ -1,9 +1,10 @@
+import json
 import os
 import secrets
 from datetime import datetime, timedelta
 
 import click
-from flask import Flask, flash, g, redirect, request, url_for
+from flask import Flask, flash, g, get_flashed_messages, redirect, request, session, url_for
 from flask_login import LoginManager, current_user
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -225,6 +226,27 @@ def create_app(config: dict | None = None) -> Flask:
 
         flash(ADMIN_ONLY_MESSAGE, "error")
         return redirect(url_for("goals.index" if sdr_owner_id() is not None else "main.dashboard"))
+
+    @app.after_request
+    def modal_form_answer(response):
+        """Formulário enviado de dentro de uma janela (v2.js, 2.0.0-alfa.89): se algo foi recusado, a mensagem volta
+        para a própria janela, que continua aberta com o que a pessoa preencheu; se deu certo, volta o endereço da
+        próxima tela, e os avisos ficam guardados para ela."""
+        if request.method != "POST" or request.headers.get("X-Modal-Form") != "1":
+            return response
+        messages = get_flashed_messages(with_categories=True)
+        errors = [text for category, text in messages if category == "error"]
+        if errors and not any(category == "success" for category, _text in messages):
+            answer = {"errors": errors}
+        elif 300 <= response.status_code < 400:
+            session["_flashes"] = messages
+            answer = {"location": response.headers.get("Location")}
+        else:
+            return response
+        response.set_data(json.dumps(answer))
+        response.status_code, response.mimetype = 200, "application/json"
+        response.headers.pop("Location", None)
+        return response
 
     @app.context_processor
     def upload_limit():

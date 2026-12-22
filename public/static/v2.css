@@ -1992,3 +1992,7 @@ label.field:has(> .req) > .bp-when-field { margin-top: var(--space-4); }
 
 /* 2.0.0-alfa.88: tipo da reunião (online ou presencial) no card do pipeline */
 .v2-deal-meta .v2-deal-mode { padding: 2px 8px; border-radius: 999px; font-weight: 600; background: var(--surface-brand-soft); color: var(--text-brand); }
+
+/* 2.0.0-alfa.89: aviso dentro da janela, acima dos botões */
+.bp-hint.bp-form-note { margin: var(--space-3) 0; font-weight: 600; }
+.bp-hint.bp-form-note.err { color: var(--danger); }

@@ -455,9 +455,68 @@
     }
     var close = e.target.closest("[data-dialog-close]");
     if (close) { var dlg = close.closest("dialog"); if (dlg) { e.preventDefault(); dlg.close(); } return; }
-    if (e.target.tagName === "DIALOG") e.target.close(); // clique fora fecha
+    // 2.0.0-alfa.89: clicar fora não fecha a janela (só o X, Cancelar, Esc ou concluir)
     var ask = e.target.closest("button[data-confirm]");
     if (ask && !window.confirm(ask.dataset.confirm)) e.preventDefault();
+  });
+
+  // 2.0.0-alfa.89: formulário dentro de uma janela. Se o sistema recusar algo, o aviso aparece na própria janela, que
+  // continua aberta e preenchida; se der certo, abre a tela de sempre. Sem JavaScript, o envio é o normal.
+  function formNote(form, text, kind) {
+    var old = form.querySelector(".bp-form-note");
+    if (old) old.remove();
+    if (!text) return;
+    var box = document.createElement("div");
+    box.className = "bp-hint bp-form-note" + (kind === "error" ? " err" : "");
+    box.setAttribute("role", kind === "error" ? "alert" : "status");
+    box.textContent = text;
+    var acts = form.querySelectorAll(".form-actions, .dialog-actions, .dialog-foot"), last = acts[acts.length - 1];
+    if (last) last.parentNode.insertBefore(box, last); else form.appendChild(box);
+    box.scrollIntoView({ block: "nearest" });
+  }
+  function goTo(url) {
+    var to = new URL(url, location.href), same = to.pathname === location.pathname && to.search === location.search;
+    if (same && to.hash) { location.hash = to.hash; location.reload(); } else location.assign(to.href);
+  }
+  document.addEventListener("submit", function (e) {
+    var form = e.target, by = e.submitter;
+    if (e.defaultPrevented || !form.closest("dialog") || form.hasAttribute("data-full-page")) return;
+    if (((by && by.getAttribute("formmethod")) || form.getAttribute("method") || "get").toLowerCase() !== "post") return;
+    e.preventDefault();
+    if (form.dataset.sending) return;
+    var data = new FormData(form);
+    if (by && by.name) data.append(by.name, by.value);
+    var files = (form.getAttribute("enctype") || "").indexOf("multipart") === 0;
+    var url = (by && by.getAttribute("formaction")) || form.getAttribute("action") || location.href;
+    var locked = [];
+    form.dataset.sending = "1";
+    form.setAttribute("aria-busy", "true");
+    form.querySelectorAll("button").forEach(function (b) {
+      if (!b.disabled && b.type === "submit") { b.disabled = true; locked.push(b); }
+    });
+    formNote(form, form.dataset.wait || "");
+    var fail = function (text) {
+      delete form.dataset.sending;
+      form.removeAttribute("aria-busy");
+      locked.forEach(function (b) { b.disabled = false; });
+      formNote(form, text, "error");
+    };
+    fetch(url, { method: "POST", credentials: "same-origin", headers: { "X-Modal-Form": "1" },
+                 body: files ? data : new URLSearchParams(data) })
+      .then(function (r) {
+        if ((r.headers.get("Content-Type") || "").indexOf("application/json") === 0) {
+          return r.json().then(function (answer) {
+            if (answer.errors) fail(answer.errors.join(" "));
+            else if (answer.location) goTo(answer.location);
+            else fail("Não deu para concluir. Tente de novo.");
+          });
+        }
+        if (r.status === 413) { fail("Arquivo grande demais. Envie um arquivo menor ou divida a planilha."); return null; }
+        if (!r.ok) { fail("Não deu para concluir. Copie o que preencheu, recarregue a página e tente de novo."); return null; }
+        // resposta com a tela pronta (ex.: resultado da importação)
+        return r.text().then(function (html) { document.open(); document.write(html); document.close(); });
+      })
+      .catch(function () { fail("Sem conexão com o sistema. Confira a internet e tente de novo; nada do que você preencheu se perdeu."); });
   });
 
   // Sessões liberadas (Usuários): o quadradinho do título marca ou desmarca todas da área (2.0.0-alfa.52)
@@ -853,7 +912,7 @@
           // 2.0.0-alfa.79: abre o app do computador; o registro do envio sai logo depois, para não cortar a abertura
           e.preventDefault();
           waLaunchApp(url);
-          setTimeout(function () { form.submit(); }, 900);
+          setTimeout(function () { form.requestSubmit(); }, 900);
           return;
         }
         var w = waOpenWeb(url);
@@ -863,7 +922,7 @@
         how.value = "copiado";
         if (navigator.clipboard) {
           e.preventDefault();
-          navigator.clipboard.writeText(area.value).then(function () { form.submit(); }, function () {
+          navigator.clipboard.writeText(area.value).then(function () { form.requestSubmit(); }, function () {
             area.select(); window.alert("Não deu para copiar. Selecione o texto e copie manualmente.");
           });
         }
