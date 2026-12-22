@@ -23,6 +23,13 @@ def cof_contratos():
                            ct=regras, ligado=_ligado(), r2=cof_arquivos.configured())
 
 
+@bp.route("/cof/contratos/modelos")
+def cof_contrato_modelos():
+    """Os arquivos base de cada tipo de contrato (2.0.0-alfa.50): antes no fim da lista de contratos."""
+    return render_template("v2/cof_contrato_modelos.html", versoes=regras.versoes(), people=cof_telas.pessoas(),
+                           t=cof_telas, ct=regras, ligado=_ligado(), r2=cof_arquivos.configured())
+
+
 def _form(envio, sem, tipo_param, q, base=None, erro=None, enviados=None, status=200):
     """Passos 1 (candidato), 2 (tipo) e 3 (variáveis) de "Gerar contrato"."""
     ctx = {"envio": envio, "sem": sem, "q": q, "erro": erro, "ligado": _ligado(), "t": cof_telas, "doc": "contrato",

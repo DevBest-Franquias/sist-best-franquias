@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.50] — 22/12/2026 · Contratos: arquivos base em Modelos, como no COF
+
+- Os arquivos base do contrato (**Home Office** e **Sala comercial/Loja física**) ganharam a página **Modelos de
+  contrato**, aberta pelo botão **Modelos** ao lado da busca, como no COF. Lá o admin master sobe uma versão nova
+  sempre que o contrato mudar; as anteriores ficam guardadas. Antes ficavam escondidos no fim da lista de contratos.
+- Na lista de contratos saem o texto de explicação, o botão Gerar contrato (o contrato sai da página da COF) e o
+  cabeçalho "Contratos gerados"; a busca virou uma barra larga em cima da lista.
+- Corrigido: as buscas de Aditivos e de Gerar contrato tinham ganhado um espaço vazio à esquerda na alfa.46.
+
 ## [2.0.0-alfa.49] — 22/12/2026 · Bases de leads: números separados das bases
 
 - Entre os cards de números (bases, contatos, já trabalhados) e as bases agora há mais espaço, uma linha e o título

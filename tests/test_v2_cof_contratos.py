@@ -178,8 +178,9 @@ def test_previa_antes_da_virada(app, r2):
     _seed(app)
     closer = login(app, "closer")
     lista = closer.get("/v2/cof/contratos").get_data(as_text=True)
-    assert "Só consulta e prévia por enquanto" in lista and "Prévia de contrato" in lista
-    assert "Subir nova versão" not in lista and "Versão 4 em uso" in lista
+    assert "Só consulta e prévia por enquanto" in lista and 'href="/v2/cof/contratos/modelos"' in lista
+    modelos = closer.get("/v2/cof/contratos/modelos").get_data(as_text=True)
+    assert "Subir nova versão" not in modelos and "Versão 4 em uso" in modelos
     passo1 = closer.get("/v2/cof/contratos/novo?q=paula").get_data(as_text=True)
     assert "1. Escolha o candidato" in passo1 and f"envio={ENVIO_ID}" in passo1
     assert "Paula Lima Souza" not in closer.get("/v2/cof/contratos/novo?q=ninguem").get_data(as_text=True)
@@ -255,7 +256,13 @@ def test_modelos_de_contrato(app, r2, monkeypatch):
                       ).status_code == 409
     with app.app_context():
         cof_publico.ligar(True)
-    assert "Subir nova versão" in admin.get("/v2/cof/contratos").get_data(as_text=True)
+    # 2.0.0-alfa.50: os arquivos base ficam em Modelos (página própria), não mais no fim da lista
+    lista = admin.get("/v2/cof/contratos").get_data(as_text=True)
+    assert "Subir nova versão" not in lista and 'href="/v2/cof/contratos/modelos"' in lista
+    assert "Gerar contrato" not in lista and "O contrato de franquia em PDF" not in lista and "Contratos gerados</h3>" not in lista
+    modelos = admin.get("/v2/cof/contratos/modelos").get_data(as_text=True)
+    assert "<h1>Modelos de contrato</h1>" in modelos and "Subir nova versão" in modelos
+    assert 'is-active" href="/v2/cof/contratos"' in modelos  # o menu segue em Contratos e aditivos
     assert closer.post("/v2/cof/contratos/modelos/upload", json={"tipo": "home_office", "tamanho": 10}
                        ).status_code == 403
     monkeypatch.setattr(cof_arquivos, "url", lambda key, seconds=300, method="GET", **kw: f"https://r2/{key}?{method}")

@@ -1277,9 +1277,9 @@ button.bp-bd { cursor: pointer; }
 .v2-cof-stats { margin-bottom: var(--space-4); }
 /* Lista de COFs (2.0.0-alfa.46): busca e Modelos numa linha; filtros em grade, com o nome de cada um em cima */
 .v2-cof-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
-.v2-cof-search { flex: 1 1 320px; position: relative; display: flex; align-items: center; margin: 0; color: var(--text-muted); }
-.v2-cof-search .icon { position: absolute; left: 14px; pointer-events: none; }
-.v2-cof-search input { width: 100%; margin: 0; padding-left: 40px; }
+.v2-searchbar { flex: 1 1 320px; position: relative; display: flex; align-items: center; margin: 0; color: var(--text-muted); }
+.v2-searchbar .icon { position: absolute; left: 14px; pointer-events: none; }
+.v2-searchbar input { width: 100%; margin: 0; padding-left: 40px; }
 .v2-cof-filters { margin: 0 0 var(--space-4); padding: var(--space-4); }
 .v2-cof-fgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .v2-cof-f { display: flex; flex-direction: column; gap: 6px; margin: 0; min-width: 0; }
@@ -1555,3 +1555,4 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 .v2-stat-bar i { display: block; height: 100%; border-radius: inherit; background: var(--text-brand); }
 .v2-bases-stats { margin-top: var(--space-5); }
 .v2-bases-title { font-size: var(--fs-h4, 20px); color: var(--text-strong); margin: var(--space-8, 40px) 0 var(--space-4); padding-top: var(--space-5); border-top: 1px solid var(--border-subtle); }
+.v2-cof-modelos-head { margin-bottom: var(--space-4); }
