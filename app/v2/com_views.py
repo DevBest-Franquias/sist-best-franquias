@@ -1,10 +1,25 @@
 """Comissões no BestPipe. Fase 1: trazer os dados do sistema de comissões e conferir os arquivos no R2, em
-Configurações → Dados e integrações. São dados financeiros: por enquanto só o admin master vê e usa este quadro."""
+Configurações → Dados e integrações (só o admin master). Fase 2: as telas do time em Ongoing → Comissões, só consulta.
 
-from flask import abort, flash, redirect, url_for
+As telas são as do sistema de comissões (scripts/comissoes_telas.py), abertas num quadro dentro da moldura do BestPipe
+para os estilos não se misturarem; elas leem a API daqui (com_api.py). Não existe rota que grave: a trava não depende da
+tela. São dados financeiros: além da seção Comissões no perfil, a pessoa precisa ter acesso ativo de administrador ou
+operador no sistema de comissões (com_api.pessoa). Franqueado não entra."""
+
+import gzip
+import json
+from functools import wraps
+from urllib.parse import quote
+
+from flask import Response, abort, flash, g, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from . import bp, cof_arquivos, com_copia
+from ..version import NEXT
+from . import bp, cof_arquivos, com_api, com_copia
+
+SISTEMA_ATUAL = "https://comissoes-best-franquias.vercel.app/"
+SO_CONSULTA = "Aqui é só consulta por enquanto. Para alterar, use o sistema de comissões atual."
+MAX_RESPOSTA = 4_000_000  # a Vercel corta respostas acima de 4,5 MB
 
 
 def reais(centavos: int) -> str:
@@ -65,3 +80,120 @@ def data_com_arquivos():
     else:
         flash(f"Os {f['total']} arquivo(s) de comissões estão no bucket, com o tamanho certo.", "success")
     return _voltar()
+
+
+# ------------------------------------------------------------------ telas do time (fase 2, só consulta)
+
+@bp.route("/comissoes/")
+def com_inicio():
+    pessoa = com_api.pessoa(current_user)
+    relatorio = com_copia.ultimo_relatorio() or {}
+    if relatorio.get("when"):
+        from .cof_views import _br
+
+        relatorio["when_br"] = _br(relatorio["when"])
+    return render_template("v2/comissoes.html", pessoa=pessoa, relatorio=relatorio, sistema=SISTEMA_ATUAL)
+
+
+@bp.route("/comissoes/telas")
+def com_telas():
+    if com_api.pessoa(current_user) is None:
+        abort(403)
+    return render_template("v2/comissoes_telas.html", versao=NEXT,
+                           config={"consulta": SO_CONSULTA, "publico": SISTEMA_ATUAL})
+
+
+def _responder(dados, status: int = 200) -> Response:
+    corpo = json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode()
+    resp = Response(status=status, mimetype="application/json")
+    if len(corpo) > 100_000 and "gzip" in request.headers.get("Accept-Encoding", ""):
+        corpo = gzip.compress(corpo, 6)
+        resp.headers["Content-Encoding"] = "gzip"
+        resp.headers["Vary"] = "Accept-Encoding"
+    resp.set_data(corpo)
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
+
+
+def _api(caminho: str, so_admin: bool = False):
+    """Rota de leitura da API: confere o acesso e responde em JSON, com os mesmos erros do sistema de comissões. O que
+    a função devolve como None vira 404."""
+    def decorar(fn):
+        @wraps(fn)
+        def rota(**args):
+            g.com_pessoa = com_api.pessoa(current_user)
+            if g.com_pessoa is None:
+                return _responder({"erro": "Seu login não tem acesso ao sistema de comissões."}, 403)
+            if so_admin and g.com_pessoa["perfil"] != "admin":
+                return _responder({"erro": "Só administradores podem fazer isso."}, 403)
+            saida = fn(**args)
+            if saida is None:
+                return _responder({"erro": "Não encontrado."}, 404)
+            return saida if isinstance(saida, Response) else _responder(saida)
+
+        return bp.route(f"/comissoes/api{caminho}")(rota)
+    return decorar
+
+
+@_api("/sessao")
+def com_api_sessao():
+    return {"usuario": g.com_pessoa}
+
+
+@_api("/dados")
+def com_api_dados():
+    return com_api.dados(g.com_pessoa)
+
+
+@_api("/splitc")
+def com_api_splitc():
+    return com_api.splitc()
+
+
+@_api("/splitc/<mes_id>")
+def com_api_splitc_mes(mes_id):
+    return com_api.splitc_mes(mes_id)
+
+
+@_api("/splitc-analises")
+def com_api_splitc_analises():
+    return com_api.splitc_analises()
+
+
+@_api("/produtos-parceiro")
+def com_api_produtos_parceiro():
+    return com_api.produtos_parceiro()
+
+
+@_api("/regras-comissao", so_admin=True)
+def com_api_regras():
+    return com_api.regras_comissao()
+
+
+@_api("/vendas/<venda_id>/regra-comissao")
+def com_api_regra_da_venda(venda_id):
+    return com_api.regra_da_venda(venda_id)
+
+
+@_api("/arquivos/<arquivo_id>")
+def com_api_arquivo(arquivo_id):
+    """Apólice, nota, planilha ou foto. O arquivo passa por aqui (as telas também leem planilhas e desenham fotos no
+    PDF); só o que não cabe na resposta da Vercel vai por link assinado do R2, que vence em 2 minutos."""
+    a = com_api.arquivo(arquivo_id)
+    if a is None:
+        return None
+    na_pagina = not request.args.get("baixar") and (a["tipo"] == "application/pdf" or a["tipo"].startswith("image/"))
+    disposicao = "inline" if na_pagina else "attachment"
+    try:
+        if a["tamanho"] > MAX_RESPOSTA:
+            nome = a["nome"].encode("ascii", "ignore").decode().replace('"', "") or "arquivo"
+            return redirect(cof_arquivos.url(a["chave"], 120, filename=nome, disposition=disposicao, origem="com"))
+        corpo = cof_arquivos.read(a["chave"], origem="com")
+    except (cof_arquivos.R2Error, OSError):
+        return _responder({"erro": "Não foi possível abrir o arquivo agora."}, 502)
+    resp = Response(corpo, mimetype=a["tipo"])
+    resp.headers["Content-Disposition"] = f"{disposicao}; filename*=UTF-8''{quote(a['nome'])}"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Content-Security-Policy"] = "sandbox"
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp

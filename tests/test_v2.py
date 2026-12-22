@@ -359,7 +359,7 @@ def test_pages(app, client):
     make_master(app)
     master = login(app, "admin")
     for path in ["/v2/andamento", "/v2/comercial/", "/v2/comercial/bestpipe", "/v2/comercial/prospeccao", "/v2/cof/",
-                 "/v2/comercial/base", "/v2/comercial/comissoes", "/v2/gestao/", "/v2/gestao/simulador",
+                 "/v2/comercial/base", "/v2/comissoes/", "/v2/gestao/", "/v2/gestao/simulador",
                  "/v2/gestao/metas", "/v2/marketing/", "/v2/marketing/copy", "/v2/onboarding/", "/v2/ongoing/",
                  "/v2/versoes"]:
         assert master.get(path).status_code == 200, path

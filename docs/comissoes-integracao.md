@@ -3,8 +3,9 @@
 Plano para o sistema de comissões (`DevBest-Franquias/comissoes-best-franquias`) rodar nativo no BestPipe, com o mesmo
 caminho usado na COF. Levantado em 22/12/2026, a partir do código (último commit lido: `a18163e`).
 
-**Situação:** fase 1 no BestPipe (2.0.0-alfa.56), esperando as variáveis na Vercel para trazer os dados. Franqueado sem
-acesso: a forma de entrada ainda está em decisão.
+**Situação (22/12/2026):** fases 1 e 2 no BestPipe (2.0.0-alfa.56 e alfa.58), esperando as variáveis na Vercel para
+trazer os dados. Tudo só consulta: o sistema atual continua valendo. Franqueado sem acesso: a forma de entrada ainda está
+em decisão.
 
 ## O que existe hoje
 
@@ -95,3 +96,17 @@ Em Configurações → Dados e integrações → Comissões (só o admin master)
 - Senhas, sessões e tentativas de login não são lidas.
 - A conferência compara contas feitas nos dois bancos: linhas por tabela e soma em centavos de vendas, parcelas e notas.
 - Se o sistema de lá ganhar tabela ou coluna nova, o quadro avisa que ela não está vindo.
+
+## Fase 2: como funciona
+
+- Ongoing → Comissões abre as telas do sistema atual num quadro dentro do BestPipe, para os estilos não se misturarem.
+- **Quem entra:** quem é administrador ou operador ativo no sistema de comissões, com o mesmo e-mail do BestPipe, e o admin
+  master. Ter a função Gestor não basta. Operador não vê regras, configurações nem links, como lá.
+- **Só consulta:** não existe rota que grave. Os botões de criar e editar aparecem, mas ao salvar a tela avisa para usar o
+  sistema atual. O PDF da solicitação de pagamento também depende de gravação e fica para a fase 3.
+- **Quando as telas mudarem lá:** `python scripts/comissoes_telas.py ../comissoes-best-franquias`. Ele recria
+  `public/static/comissoes/` e `app/v2/com_regras.json` (não edite à mão). Ajustes do BestPipe: `public/static/comissoes.css`.
+- A tabela de regras fica em `app/`, fora dos arquivos públicos, e só sai pela rota de administrador.
+- Conferência feita com a API original rodando localmente e os mesmos dados fictícios: 171 leituras, como administrador e
+  como operador, em SQLite e Postgres, com respostas iguais. A única diferença é a ordem das categorias dentro de cada
+  fornecedor, que aqui segue a ordem do cadastro de categorias.

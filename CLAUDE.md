@@ -61,6 +61,8 @@
 - Código novo em `app/v2/`, telas em `app/templates/v2/`, estilo em `public/static/v2.css`.
 - Tabelas novas com prefixo `v2_` e migração numerada em `app/v2/migrations.py` (só acrescentar). Nunca alterar
   nem apagar tabela ou coluna do sistema atual por causa da 2.x; ela só lê esses dados.
+- Comissões (`docs/comissoes-integracao.md`): `public/static/comissoes/` e `app/v2/com_regras.json` são gerados por
+  `scripts/comissoes_telas.py`; não edite à mão. A tabela de regras é confidencial: nunca em `public/`.
 - Versionamento: a cada entrega, suba o número em `app/version.py`, escreva a entrada no topo do `CHANGELOG.md` e
   commite. A marca no Git (tag `vX.Y.Z`) é criada pelo job `marcar-versao` do workflow no primeiro deploy que traz
   o número novo; não crie marca à mão (sessão do Claude na nuvem não consegue enviar marcas). A linha `Commit:` do

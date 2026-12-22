@@ -1,0 +1,2 @@
+comissoes-best-franquias a18163e
+Gerado por scripts/comissoes_telas.py: não edite aqui.

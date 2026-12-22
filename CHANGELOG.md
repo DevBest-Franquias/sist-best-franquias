@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.58] — 22/12/2026 · Comissões, fase 2: as telas dentro do BestPipe, só consulta
+
+- **Ongoing → Comissões** abre as telas do sistema de comissões: painel, vendas, regras, simulador, comparativo SplitC,
+  notas, franquias, ranking e configurações, com os dados da última cópia. Para alterar, continua valendo o sistema atual.
+- Entra quem já é administrador ou operador lá, com o mesmo e-mail, e o admin master. A função Gestor sozinha não abre.
+  Nenhum franqueado tem acesso.
+- As leituras foram comparadas com as do sistema atual, com os mesmos dados de teste, e deram iguais.
+
 ## [2.0.0-alfa.57] — 22/12/2026 · Sai a tela Leads
 
 - A tela **Leads** deixou de existir. O endereço antigo leva ao lugar certo: ao pipeline do funil (com a etapa pedida

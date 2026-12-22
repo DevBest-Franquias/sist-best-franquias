@@ -105,8 +105,8 @@ _PAGES = [
          "Contratos e aditivos de franquia em PDF, a partir dos modelos"),
     Page("cof.formulario", "Formulário de qualificação", "list-checks", "v2.cof_formulario_editar", {}, "cof", "crm",
          "Perguntas que o candidato responde no link do formulário"),
-    Page("comissoes", "Comissões", "coins", "v2.block_tab", _block("comercial", "comissoes"),
-         "comissoes", "ongoing", "Sistema próprio, em integração"),
+    Page("comissoes", "Comissões", "coins", "v2.com_inicio", {}, "comissoes", "ongoing",
+         "Vendas, parcelas, notas e SplitC das unidades (consulta)"),
     Page("gestao.painel", "Painel", "gauge", "v2.block_tab", _block("gestao"), "gestao", "gestao",
          "Planejado × real"),
     # dentro de Metas e KPI’s da operação (aba), fora do menu desde a 2.0.0-alfa.33
