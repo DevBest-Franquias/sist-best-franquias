@@ -75,7 +75,6 @@ def test_step_done_late_and_notes_reach_the_closer(app, cena):
         db.session.commit()
         step_id = _step(lead_id, "Enviar mensagem de boas vindas").id
         plan = V2OnbPlan.query.filter_by(lead_id=lead_id).one()
-        number = onb.work_number(plan.starts_on, 10, onb.days_off())
         late = sum(1 for s in onb.steps(plan) if s.end_day < 10)
         assert late > 2
     assert f"{late} etapas atrasadas" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
@@ -89,7 +88,7 @@ def test_step_done_late_and_notes_reach_the_closer(app, cena):
     profile = cena["closer"].get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     assert "Reunião feita por vídeo" in profile and "Etapa concluída: Enviar mensagem" in profile
     plan = cena["closer"].get(f"/v2/crm/leads/{lead_id}/cronograma").get_data(as_text=True)
-    assert "modo leitura" in plan and f"Dia {number} de 30 úteis" in plan and "Nova etapa" not in plan
+    assert "modo leitura" in plan and "Dia 10 de 30" in plan and "Nova etapa" not in plan
     window = cena["closer"].get(f"/v2/onboarding/etapas/{step_id}").get_data(as_text=True)
     assert "Reunião feita por vídeo" in window and "Salvar anotação" not in window
     assert cena["outra"].get(f"/v2/crm/leads/{lead_id}/cronograma").status_code == 404
@@ -208,10 +207,8 @@ def test_old_onboarding_leads_get_a_plan_and_finished_ones_leave(app, cena, clie
                               sdr_stage_at=now, sales_stage="ganho", sales_stage_at=now, onb_stage="implantacao",
                               onb_stage_at=now - timedelta(days=70), created_at=now, updated_at=now))
         db.session.commit()
-        start = (now - timedelta(days=70)).date()
-        over = onb.work_number(start, 71, onb.days_off()) - 30
     page = client.get("/v2/onboarding/implantacao").get_data(as_text=True)
-    assert over > 5 and "Antigo Franqueado" in page and f"{over} dias de atraso" in page
+    assert "Antigo Franqueado" in page and "41 dias de atraso" in page
     client.get("/v2/onboarding/implantacao")
     with app.app_context():
         lead = V2Lead.query.filter_by(name="Antigo Franqueado").one()
@@ -280,7 +277,7 @@ def test_plan_deadline_skips_holidays_and_follows_the_list(app, cena):
     with app.app_context():
         plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
         assert plan.starts_on == date(2026, 12, 14)
-        assert onb.day_date(plan, onb.deadline(plan)) == date(2027, 1, 26)
+        assert onb.summary(plan, onb.steps(plan), date(2026, 12, 22)).ends_on == date(2027, 1, 12)  # 30 corridos
         assert onb.day_date(plan, _step(cena["lead"], title).end_day) == date(2026, 12, 28)
         AppSetting.put("metas.feriados", "2026-12-24")  # emenda cadastrada em Metas
         db.session.commit()

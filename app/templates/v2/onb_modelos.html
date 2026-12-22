@@ -7,7 +7,7 @@
 <div class="onb-models">
   {% for m in models %}
   <a class="v2-deal" href="{{ url_for('v2.crm_onb_model', model_id=m.id) }}"><strong>{{ m.name }}</strong>
-    <span class="v2-deal-meta"><span>{{ icon('list-checks', 12) }}{{ counts[m.id] }} {{ 'etapa' if counts[m.id] == 1 else 'etapas' }}</span><span>{{ icon('calendar', 12) }}{{ m.days }} dias{{ ' úteis' if m.workdays }}</span></span>
+    <span class="v2-deal-meta"><span>{{ icon('list-checks', 12) }}{{ counts[m.id] }} {{ 'etapa' if counts[m.id] == 1 else 'etapas' }}</span><span>{{ icon('calendar', 12) }}{{ m.days }} dias</span></span>
     {% if m.is_default %}<span><span class="badge badge-success">Padrão</span></span>{% endif %}</a>
   {% else %}<p class="muted">Nenhum modelo ainda.</p>{% endfor %}
 </div>

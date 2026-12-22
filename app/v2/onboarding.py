@@ -24,7 +24,7 @@ from .models import V2Lead, V2LeadEvent, V2OnbPlan, V2OnbStep
 
 WEEKS = (1, 2, 3, 4)
 DAYS = 30  # prazo padrão da implantação
-MIN_DAYS, MAX_DAYS = 20, 180
+MIN_DAYS, MAX_DAYS = 28, 180
 MAX_STEP_DAY = 365
 MAX_DESC = 6000
 MAX_SUBTASKS = 40
@@ -180,11 +180,6 @@ def clock(plan: V2OnbPlan):
         return (lambda n: n), (lambda n: n)
     start, off = plan.starts_on, days_off()
     return (lambda d: work_number(start, d, off)), (lambda n: work_day(start, n, off))
-
-
-def deadline(plan: V2OnbPlan) -> int:
-    """Dia corrido em que o prazo total acaba (o dia do início é o 1)."""
-    return clock(plan)[1](plan.days)
 
 
 def suggest_start(week: int, end: int, before: list[int], workdays: bool) -> int:
@@ -641,7 +636,7 @@ class Summary:
     total: int
     done: int
     late: int  # etapas em atraso
-    today: int  # dia da implantação, em dias úteis se o prazo for (1 = início; pode passar do prazo)
+    today: int  # dia da implantação, em dias corridos (1 = início; pode passar do prazo)
     days: int
     ends_on: date | None
 
@@ -677,9 +672,8 @@ STATES = {"done": "Concluída", "late": "Atrasada", "doing": "Em andamento", "ne
 
 def summary(plan: V2OnbPlan, items: list[V2OnbStep], today: date) -> Summary:
     day = date_day(plan, today)
-    number, back = clock(plan)
     return Summary(len(items), sum(1 for s in items if s.done_at), sum(1 for s in items if state(s, day) == "late"),
-                   number(day) if day > 0 else day, plan.days, day_date(plan, back(plan.days)))
+                   day, plan.days, day_date(plan, plan.days))
 
 
 @dataclass
@@ -718,9 +712,10 @@ def board(owner_id: int | None, search: str) -> dict[int, list[Card]]:
 def gantt(plan: V2OnbPlan, items: list[V2OnbStep]) -> dict:
     """Tudo o que o desenho precisa: cada coluna é um dia, e o normal é caber o prazo inteiro (30 dias) na tela."""
     today = date_day(plan, now_br().date()) if plan.starts_on else None
-    back, off = clock(plan)[1], days_off() if plan.workdays else WEEKENDS
-    week_len = 5 if plan.workdays else 7  # no modelo em dias úteis, cada coluna é um dia útil
-    days_total = deadline(plan)
+    off = days_off() if plan.workdays else WEEKENDS
+    week_len = 5 if plan.starts_on is None and plan.workdays else 7  # no modelo em dias úteis, cada coluna é um dia útil
+    # o prazo total é em dias corridos; no modelo em dias úteis, o equivalente (30 corridos = uns 21 úteis)
+    days_total = max(round(plan.days * 5 / 7), 20) if week_len == 5 else plan.days
     total = max([days_total] + [s.end_day for s in items])
     titles = {s.id: s for s in items}
     counts = note_counts(plan)
@@ -739,10 +734,8 @@ def gantt(plan: V2OnbPlan, items: list[V2OnbStep]) -> dict:
             "deps": ",".join(str(d) for d in s.dep_ids if d in titles),
             "waiting": [titles[d].title for d in s.dep_ids if d in titles and not titles[d].done_at]})
     bands = []
-    weeks = -(-plan.days // 5) if plan.workdays else 4
-    for w in range(1, weeks + 1):
-        first = back((w - 1) * week_len + 1) if w > 1 else 1
-        last = days_total if w == weeks else back(w * week_len + 1) - 1
+    for w in WEEKS:
+        first, last = (w - 1) * week_len + 1, days_total if w == 4 else w * week_len
         bands.append({"label": f"Semana {w}", "first": first, "last": last, "start": day_date(plan, first),
                       "end": day_date(plan, last), "span": last - first + 1})
     if total > days_total:

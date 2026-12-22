@@ -9,10 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.69] — 22/12/2026 · Agendar reunião sem o aviso do card
+## [2.0.0-alfa.70] — 22/12/2026 · Agendar reunião sem o aviso do card
 
 - A janela **Agendar reunião** da ficha do lead não mostra mais o aviso "O card aparece também em Reunião agendada no
   funil de vendas do closer…".
+
+## [2.0.0-alfa.69] - 22/12/2026 · Onboarding: prazo total de 30 dias corridos
+
+- O prazo total volta a ser de **30 dias corridos** a partir do início do onboarding, em 4 semanas. As etapas continuam
+  pulando fins de semana e feriados.
 
 ## [2.0.0-alfa.68] — 22/12/2026 · Ficha do lead: qualificação feita, local da reunião e pipeline mantido
 

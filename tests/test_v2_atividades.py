@@ -613,7 +613,7 @@ def test_ficha_qualificacao_feita_local_da_reuniao_e_pipeline(app):
 
 
 def test_agendar_reuniao_sem_aviso_do_card(app):
-    """2.0.0-alfa.69: a janela Agendar reunião não tem mais o aviso "O card aparece também em Reunião agendada…"."""
+    """2.0.0-alfa.70: a janela Agendar reunião não tem mais o aviso "O card aparece também em Reunião agendada…"."""
     add_user(app, "sdr", pd_role="sdr")
     sdr = login(app, "sdr")
     lead = _new_lead(app, sdr)
