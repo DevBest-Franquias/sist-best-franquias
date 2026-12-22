@@ -41,6 +41,7 @@
     <a class="btn btn-primary btn-sm v2-wa" href="{{ envio_link.whatsapp }}" target="_blank" rel="noopener">{{ icon('message-circle', 14) }}Enviar pelo WhatsApp</a>
     <button class="btn btn-sm" type="button" data-copy="{{ envio_link.mensagem }}">{{ icon('copy', 14) }}Copiar mensagem</button>
     <button class="btn btn-sm" type="button" data-copy-email title="Assunto: {{ envio_link.email.assunto }}">{{ icon('mail', 14) }}Copiar e-mail</button>
+    <label class="bp-wa-where small" data-wa-where-box><span>Abrir no</span><select data-wa-where aria-label="Onde abrir o WhatsApp"><option value="app">app do computador</option><option value="web">WhatsApp Web</option></select></label>
     {% if envio_link.whatsapp_formulario %}<a class="btn btn-ghost btn-sm" href="{{ envio_link.whatsapp_formulario }}" target="_blank" rel="noopener" title="Só o link do formulário de qualificação">{{ icon('message-circle', 14) }}Reenviar só o formulário</a>{% endif %}
   </div>
 </section>

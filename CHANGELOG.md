@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.79] — 22/12/2026 · WhatsApp abre no app do computador
+
+- **Enviar pelo WhatsApp** (atividades, ficha do lead e COF): no computador, o botão abre o app do WhatsApp instalado,
+  já na conversa do contato e com a mensagem escrita, em vez de abrir uma aba nova pedindo para conectar o WhatsApp
+  Web. O envio continua registrado no lead logo em seguida.
+- Quem não tem o app escolhe **Abrir no → WhatsApp Web** na janela do envio (fica salvo no navegador). No WhatsApp Web,
+  a conversa abre direto, sempre na mesma aba. No celular nada muda: o link já abre o app.
+
 ## [2.0.0-alfa.78] — 22/12/2026 · Data antes do título nas atividades e confirmação de presença mais simples
 
 - **Atividades** (lista): a data e o horário vêm antes do título, num selo com relógio (vermelho quando atrasada,

@@ -47,3 +47,13 @@ def test_confirmacao_sem_o_aviso_de_sem_proximo_passo(app):
     confirm = _confirm(app, lead.id)
     page = admin.get(f"/v2/crm/atividades/{confirm.id}/concluir").get_data(as_text=True)
     assert "a reunião cria as atividades do closer" not in page
+
+
+def test_whatsapp_escolhe_app_do_computador_ou_web(app):
+    """2.0.0-alfa.79: o envio pelo WhatsApp tem o seletor "Abrir no" (app do computador ou WhatsApp Web)."""
+    admin = login(app, "admin")
+    lead, _ = _scheduled(app, admin)
+    page = admin.get(f"/v2/crm/leads/{lead.id}/whatsapp").get_data(as_text=True)
+    assert "data-wa-where" in page and 'value="app"' in page and 'value="web"' in page
+    js = admin.get("/static/v2.js").get_data(as_text=True)
+    assert "whatsapp://send?" in js and "web.whatsapp.com/send?" in js

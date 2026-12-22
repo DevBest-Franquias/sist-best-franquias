@@ -518,7 +518,59 @@
     return { text: o, changes: n };
   }
 
+  // 2.0.0-alfa.79: WhatsApp no computador abre o app instalado (whatsapp://send), com o contato e o texto prontos, em
+  // vez do wa.me (que no computador leva ao WhatsApp Web numa aba nova). Quem não tem o app escolhe "WhatsApp Web" no
+  // seletor "Abrir no" (fica salvo no navegador). No celular, o wa.me já abre o app e segue igual.
+  var WA_KEY = "bp.whatsapp.onde";
+  var waMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  function waWhere() { try { return localStorage.getItem(WA_KEY) === "web" ? "web" : "app"; } catch (err) { return "app"; } }
+  function waUseApp() { return !waMobile && waWhere() === "app"; }
+  function waParts(url) {
+    var m = /^https:\/\/wa\.me\/(\d*)\/?(?:\?(.*))?$/.exec(url || "");
+    if (!m) return null;
+    var text = null;
+    (m[2] || "").split("&").forEach(function (kv) {
+      var i = kv.indexOf("=");
+      if (i > 0 && kv.slice(0, i) === "text") text = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, " "));
+    });
+    return { phone: m[1], text: text };
+  }
+  function waQuery(p) {
+    var q = [];
+    if (p.phone) q.push("phone=" + p.phone);
+    if (p.text !== null) q.push("text=" + encodeURIComponent(p.text));
+    return q.join("&");
+  }
+  function waLaunchApp(url) {
+    var p = waParts(url);
+    if (!p) return false;
+    window.location.href = "whatsapp://send?" + waQuery(p);
+    return true;
+  }
+  function waOpenWeb(url) {
+    var p = waParts(url);
+    // no computador vai direto ao WhatsApp Web, sempre na mesma aba (sem a página intermediária do wa.me)
+    var w = window.open(p && !waMobile ? "https://web.whatsapp.com/send?" + waQuery(p) : url, waMobile ? "_blank" : "bp-whatsapp");
+    if (w) { try { w.opener = null; } catch (err) { /* outra origem */ } }
+    return w;
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (waUseApp()) { if (waLaunchApp(a.href)) e.preventDefault(); return; }
+    if (!waMobile && waOpenWeb(a.href) !== null) e.preventDefault();
+  });
+  document.addEventListener("change", function (e) {
+    if (!e.target.matches || !e.target.matches("[data-wa-where]")) return;
+    try { localStorage.setItem(WA_KEY, e.target.value); } catch (err) { /* sem armazenamento */ }
+    document.querySelectorAll("[data-wa-where]").forEach(function (s) { s.value = e.target.value; });
+  });
+
   function init(root) {
+    root.querySelectorAll("[data-wa-where-box]").forEach(function (box) {
+      box.hidden = waMobile;
+      var sel = box.querySelector("[data-wa-where]"); if (sel) sel.value = waWhere();
+    });
     // foto com recorte redondo (Minha conta e a janela da pessoa em Usuários, 2.0.0-alfa.72)
     if (window.bpPhotoEditor) root.querySelectorAll("[data-photo-editor]").forEach(window.bpPhotoEditor);
     // abas (ficha do lead: anotação ou atividade)
@@ -628,8 +680,15 @@
       gen();
       form.querySelector("[data-wa-send]").addEventListener("click", function (e) {
         how.value = "enviado";
-        var w = window.open(form.dataset.waBase + encodeURIComponent(area.value), "_blank");
-        if (w) { try { w.opener = null; } catch (err) { /* outra origem */ } }
+        var url = form.dataset.waBase + encodeURIComponent(area.value);
+        if (waUseApp()) {
+          // 2.0.0-alfa.79: abre o app do computador; o registro do envio sai logo depois, para não cortar a abertura
+          e.preventDefault();
+          waLaunchApp(url);
+          setTimeout(function () { form.submit(); }, 900);
+          return;
+        }
+        var w = waOpenWeb(url);
         if (w === null && !window.confirm("O navegador bloqueou a abertura do WhatsApp. Registrar o envio mesmo assim?")) e.preventDefault();
       });
       form.querySelector("[data-wa-copy]").addEventListener("click", function (e) {

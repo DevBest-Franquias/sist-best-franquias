@@ -1885,3 +1885,9 @@ dialog { overscroll-behavior: contain; }
 :root[data-theme="dark"] { --bp-wa-hover: #1c6b40; }
 .btn.bp-wa:not([disabled]):hover, .btn.bp-wa:not([disabled]):focus-visible { background: var(--bp-wa-hover); border-color: var(--bp-wa-hover); color: #fff; }
 .btn.bp-wa:not([disabled]):hover .icon { color: #fff; }
+
+/* 2.0.0-alfa.79: onde abrir o WhatsApp (app do computador ou WhatsApp Web) */
+.bp-wa-where { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--text-muted); }
+.bp-wa-where select { width: auto; height: 34px; min-height: 0; padding: 0 34px 0 12px; font-size: 13px; background-position: right 10px center; margin: 0; }
+.form-actions .bp-wa-where { align-self: center; }
+.bp-wa-where[hidden] { display: none; }
