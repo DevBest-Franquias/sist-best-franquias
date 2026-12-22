@@ -4,6 +4,7 @@ closer e do SDR, próximo passo obrigatório."""
 
 import io
 import json
+import re
 from datetime import datetime, time, timedelta
 
 from app.goals import now_br
@@ -534,7 +535,7 @@ def test_acoes_do_sdr_na_atividade_e_retorno_numerado(app):
         ev = V2LeadEvent.query.filter_by(lead_id=lead.id, kind="dados").order_by(V2LeadEvent.id.desc()).first()
         assert ev.activity_id == t1.id and "na atividade T1" in ev.text
     focus = sdr.get(url).get_data(as_text=True).split("<h2>Foco</h2>")[1].split("Registros")[0]
-    assert "Iniciar qualificação" not in focus and ">Qualificação</button>" in focus.replace("\n", "")
+    assert "Iniciar qualificação" not in focus and "Qualificação feita" in focus  # 2.0.0-alfa.68
 
     # retorno de contato numerado
     done = sdr.get(f"/v2/crm/atividades/{t1.id}/concluir").get_data(as_text=True)
@@ -554,3 +555,58 @@ def test_acoes_do_sdr_na_atividade_e_retorno_numerado(app):
     with app.app_context():
         ev = V2LeadEvent.query.filter_by(lead_id=lead.id, kind="reuniao").one()
         assert ev.activity_id == ret1.id and "na atividade Retorno de contato (1)" in ev.text
+
+
+def test_ficha_qualificacao_feita_local_da_reuniao_e_pipeline(app):
+    """2.0.0-alfa.68: "Qualificação feita" na atividade em que ela foi preenchida; reunião presencial com o local
+    (Escritório Best: andar e sala; Outro: nome e endereço); depois de agendar, a ficha continua no pipeline do SDR."""
+    from app.v2.models import V2Meeting
+
+    add_user(app, "sdr", pd_role="sdr")
+    closer_id = add_user(app, "carla", pd_role="closer")
+    admin = login(app, "admin")
+    lead = _new_lead(app, admin)
+    url = f"/v2/crm/leads/{lead.id}"
+    admin.post(f"{url}/etapa", data={"etapa": "tentativa"})
+    [t1] = _open(app, lead.id)
+    page = admin.get(url).get_data(as_text=True)
+    assert 'name="local"' in page and 'name="andar"' in page and 'name="sala"' in page
+    assert 'name="local_nome"' in page and 'name="local_endereco"' in page
+    side = page.split('class="bp-dleft"')[1].split("</aside>")[0]
+    assert "respostas ·" not in side
+    answers = {"q_vendas": "Sim", "q_atual": "Vendas", "q_fin": "Não", "q_empreender": "Sim", "q_desafio": "Renda",
+               "atividade": t1.id}
+    admin.post(f"{url}/qualificacao", data=answers)
+    focus = admin.get(url).get_data(as_text=True).split("<h2>Foco</h2>")[1].split("Registros")[0]
+    assert "Qualificação feita" in focus and 'class="btn btn-sm bp-qdone"' in focus
+
+    base = {"quando": _fmt(_business(2)), "closer": closer_id, "tipo": "presencial", "email": "x@x.com",
+            "atividade": t1.id}
+    # sem o local, ou com o andar fora da lista, não agenda
+    admin.post(f"{url}/reuniao", data=base)
+    admin.post(f"{url}/reuniao", data=dict(base, local="best", andar="12", sala="3"))
+    admin.post(f"{url}/reuniao", data=dict(base, local="outro", local_nome="Café"))
+    with app.app_context():
+        assert V2Meeting.query.filter_by(lead_id=lead.id).count() == 0
+    # agendada a partir da ficha aberta no pipeline do SDR: volta para a ficha no pipeline do SDR
+    admin.get(f"{url}?funil=sdr")
+    back = admin.post(f"{url}/reuniao", data=dict(base, local="best", andar="29", sala="1203"),
+                      headers={"Referer": f"http://localhost{url}?funil=sdr"})
+    page = admin.get(back.headers["Location"], headers={"Referer": f"http://localhost{url}?funil=sdr"}).get_data(
+        as_text=True)
+    with app.app_context():
+        m = V2Meeting.query.filter_by(lead_id=lead.id).one()
+        assert m.place == "Escritório Best · 29º andar · sala 1203"
+    assert "Escritório Best · 29º andar · sala 1203" in page
+    bar = page.split('class="bp-steps"')[1].split("</div>")[0]
+    assert "Tentativa de contato" in bar and "COF enviada" not in bar  # barra do SDR, em Reunião agendada
+    current = re.search(r'<a class="v2-item is-active"[^>]*>(.*?)</a>', page, re.S).group(1)
+    assert "Pipeline SDR" in current  # o menu marca o pipeline mostrado
+    # aberta de novo pelo pipeline do closer, mostra o funil de vendas
+    page = admin.get(f"{url}?funil=vendas").get_data(as_text=True)
+    assert "COF enviada" in page.split('class="bp-steps"')[1].split("</div>")[0]
+    # outro local
+    with app.app_context():
+        from app.v2 import crm
+        assert crm.meeting_place({"local": "outro", "local_nome": "Café Central", "local_endereco": "Rua A, 10"}) \
+            == "Café Central · Rua A, 10"

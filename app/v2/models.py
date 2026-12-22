@@ -182,6 +182,8 @@ class V2Meeting(db.Model):
     starts_at = db.Column(db.DateTime, nullable=False, index=True)
     mode = db.Column(db.String(12), nullable=False, default="online")  # online | presencial
     link = db.Column(db.String(500))
+    # local da reunião presencial (2.0.0-alfa.68): "Escritório Best · 29º andar · sala 12" ou "Nome · endereço"
+    place = db.Column(db.String(500))
     rescheduled = db.Column(db.Boolean, nullable=False, default=False)  # o lead já tinha tido reunião antes
     status = db.Column(db.String(20), nullable=False, default="agendada", index=True)
     note = db.Column(db.Text)  # observação de quem registrou o resultado

@@ -195,8 +195,9 @@ def current_key(fallback: bool = True) -> str | None:
         # lista e ficha do lead (Leads está fora do menu desde a 2.0.0-alfa.35): o funil de onde a pessoa costuma vir
         if not fallback:
             return None
-        if g.get("v2_menu_key") and secoes.can("onboarding"):
-            return g.v2_menu_key
+        key = g.get("v2_menu_key")  # pipeline mostrado na ficha do lead (2.0.0-alfa.68)
+        if key and secoes.can({"crm.sdr": "funil_sdr", "crm.vendas": "funil_vendas"}.get(key, "onboarding")):
+            return key
         for key, access in (("crm.sdr", "funil_sdr"), ("crm.vendas", "funil_vendas"),
                             ("onboarding.funil", "onboarding")):
             if secoes.can(access):

@@ -1,4 +1,5 @@
 {% extends "v2/layout.html" %}
+{% set lead_funnel = {'sdr': 'sdr', 'closer': 'vendas'}.get(role) %}{#- a ficha abre no pipeline desta tela (2.0.0-alfa.68) -#}
 {% from "v2/_crm.html" import person, act_buttons with context %}
 {% block title %}Atividades{% endblock %}
 {% set here = request.full_path.rstrip('?') %}
@@ -7,12 +8,12 @@
 {% set l = leads.get(a.lead_id) %}{% set st = act_state(a, now) %}
 <div class="bp-arow {{ st }}">
   {% if a.kind == 'meeting' %}
-  <a class="bp-chk" href="{{ url_for('v2.crm_lead', lead_id=l.id) }}#agendamento" aria-label="Abrir a reunião de {{ l.name }}">{{ icon('check', 15) }}</a>
+  <a class="bp-chk" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=lead_funnel) }}#agendamento" aria-label="Abrir a reunião de {{ l.name }}">{{ icon('check', 15) }}</a>
   {% else %}
   <a class="bp-chk" href="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, voltar=here) }}" data-modal aria-label="Concluir: {{ a.title }}">{{ icon('check', 15) }}</a>
   {% endif %}
   <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
-  <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id) }}"><b>{{ a.title }}</b><span>{{ l.name }} · {{ stage_label(l) }}{% if show_owner %} · {{ person(people, a.owner_id) }}{% endif %}</span></a>
+  <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=lead_funnel) }}"><b>{{ a.title }}</b><span>{{ l.name }} · {{ stage_label(l) }}{% if show_owner %} · {{ person(people, a.owner_id) }}{% endif %}</span></a>
   <span class="bp-when">{{ when_label(a.due_at, now) if st != 'today' else a.due_at.strftime('%H:%M') }}</span>
   <span class="bp-ab">{{ act_buttons(a, l, here) }}</span>
 </div>
@@ -45,7 +46,7 @@
   <div class="bp-hint {{ 'ok' if wa.ready }} bp-wabar">{{ icon('message-circle', 16) }}
     <span class="grow"><b>Intensidade do WhatsApp (T2):</b> {{ wa.count }} de {{ wa.total }} tentativas de ligação da T2.
       {% if wa.count >= wa.total - 1 %}A próxima T2 não conectada libera 1 envio de WhatsApp.{% else %}Faltam {{ wa.total - wa.count }} tentativas da T2 para liberar o próximo envio. Até lá, a T2 não conectada leva o lead para Perdido.{% endif %}
-      {% if wa.ready %}WhatsApp liberado para enviar: {% for l in wa.ready %}<a href="{{ url_for('v2.crm_lead', lead_id=l.id) }}">{{ l.name.split()[0] }}</a>{{ ', ' if not loop.last else '.' }}{% endfor %}{% endif %}</span>
+      {% if wa.ready %}WhatsApp liberado para enviar: {% for l in wa.ready %}<a href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=lead_funnel) }}">{{ l.name.split()[0] }}</a>{{ ', ' if not loop.last else '.' }}{% endfor %}{% endif %}</span>
     <span class="bp-gbar" aria-hidden="true"><i style="width:{{ wa.pct }}%"></i></span>
   </div>
   {% endif %}
@@ -70,7 +71,7 @@
       {% for l in stale %}
       <div class="bp-arow">
         <span class="bp-ai warn">{{ icon('alert-triangle', 16) }}</span>
-        <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id) }}"><b>{{ l.name }}</b><span>{{ stage_label(l) }} há {{ time_in_stage(l, now) }}</span></a>
+        <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=lead_funnel) }}"><b>{{ l.name }}</b><span>{{ stage_label(l) }} há {{ time_in_stage(l, now) }}</span></a>
         <a class="btn btn-sm" href="{{ url_for('v2.crm_atividade_nova', lead=l.id, voltar=here) }}" data-modal>{{ icon('plus', 14) }}Agendar</a>
       </div>
       {% endfor %}
@@ -85,7 +86,7 @@
       {% for m in meetings %}{% set l = meeting_leads.get(m.lead_id) %}{% if l %}
       <div class="bp-arow">
         <span class="bp-ai">{{ icon('video', 16) }}</span>
-        <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id) }}"><b>{{ l.name }}</b><span>Reunião agendada · closer {{ person(people, m.closer_id) }} · SDR {{ person(people, m.sdr_id) }}</span></a>
+        <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=lead_funnel) }}"><b>{{ l.name }}</b><span>Reunião agendada · closer {{ person(people, m.closer_id) }} · SDR {{ person(people, m.sdr_id) }}{% if m.place %} · {{ m.place }}{% endif %}</span></a>
         <span class="bp-when">{{ m.starts_at.strftime('%H:%M') }}</span>
         {% if m.link %}<span class="bp-ab"><a class="btn btn-sm" href="{{ m.link }}" target="_blank" rel="noopener">{{ icon('video', 13) }}Entrar</a></span>{% endif %}
       </div>
@@ -141,7 +142,7 @@
         {% if a.done %}{% set l = leads[a.lead_id] %}
         <div class="bp-arow">
           <span class="bp-chk ok">{{ icon('check', 15) }}</span><span class="bp-ai">{{ icon(type_icons[a.type], 16) }}</span>
-          <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id) }}"><b class="strike">{{ a.title }}</b><span>{{ l.name }} · {{ a.result_label or 'Concluída' }}</span></a>
+          <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=lead_funnel) }}"><b class="strike">{{ a.title }}</b><span>{{ l.name }} · {{ a.result_label or 'Concluída' }}</span></a>
           <span class="bp-when">{{ a.due_at.strftime('%H:%M') }}</span>
         </div>
         {% else %}{{ act_row(a, not owner) }}{% endif %}

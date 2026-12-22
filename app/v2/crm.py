@@ -170,6 +170,25 @@ def _log(lead: V2Lead, kind: str, *, funnel: str | None = None, from_stage: str 
                                activity_id=activity.id if activity is not None else None))
 
 
+def qual_activities(lead: V2Lead) -> set[int]:
+    """Atividades em que a qualificação do SDR foi preenchida (2.0.0-alfa.68): pelo registro (desde a 2.0.0-alfa.65);
+    na qualificação salva antes disso, a atividade que estava aberta na hora (só para mostrar no card)."""
+    from .models import V2Activity
+
+    rows = V2LeadEvent.query.filter(V2LeadEvent.lead_id == lead.id, V2LeadEvent.kind == "dados",
+                                    V2LeadEvent.text.like("Qualificação do SDR%")).all()
+    found = {e.activity_id for e in rows if e.activity_id}
+    if found or not rows:
+        return found
+    for event in rows:
+        acts = V2Activity.query.filter(V2Activity.lead_id == lead.id, V2Activity.kind.is_(None),
+                                       V2Activity.created_at <= event.at, V2Activity.cancelled.is_(False)).all()
+        acts = [a for a in acts if not a.done or (a.done_at and a.done_at >= event.at)]
+        if acts:
+            found.add(min(acts, key=lambda a: a.due_at).id)
+    return found
+
+
 def activity_of(lead: V2Lead, value):
     """Atividade aberta do lead em que a ação foi feita (o formulário manda o id em "atividade"); senão, None."""
     from .models import V2Activity
@@ -668,6 +687,28 @@ def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = 
         db.session.commit()
 
 
+MEETING_FLOORS = ("29", "30")  # andares do Escritório Best
+
+
+def meeting_place(form) -> str:
+    """Local da reunião presencial (2.0.0-alfa.68): Escritório Best (andar 29 ou 30 e a sala) ou outro lugar (nome e
+    endereço)."""
+    kind = form.get("local", "")
+    if kind == "best":
+        floor, room = (form.get("andar") or "").strip(), (form.get("sala") or "").strip()
+        if floor not in MEETING_FLOORS:
+            raise Refused("Reunião no Escritório Best: escolha o andar (29 ou 30).")
+        if not room.isdigit() or len(room) > 6:
+            raise Refused("Reunião no Escritório Best: informe o número da sala.")
+        return f"Escritório Best · {floor}º andar · sala {int(room)}"
+    if kind == "outro":
+        name, address = (form.get("local_nome") or "").strip()[:120], (form.get("local_endereco") or "").strip()[:300]
+        if not name or not address:
+            raise Refused("Reunião em outro local: informe o nome e o endereço do local.")
+        return f"{name} · {address}"
+    raise Refused("Reunião presencial: escolha o local (Escritório Best ou Outro).")
+
+
 def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None, commit: bool = True,
              activity=None) -> V2Meeting:
     """Agenda a reunião: ganho do SDR. O lead vai para Reunião agendada nos dois funis. A qualificação do SDR
@@ -696,6 +737,7 @@ def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None,
     link = (form.get("link") or "").strip()
     if mode == "online" and not link.startswith("https://"):
         raise Refused("Reunião online: cole o link da sala (começando com https://).")
+    place = meeting_place(form) if mode == "presencial" else None
     email = normalize_email(form.get("email")) if form.get("email") else lead.email
     if not email:
         raise Refused("Para agendar, informe um e-mail válido do potencial franqueado.")
@@ -705,7 +747,7 @@ def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None,
         lead.email = email
     again = V2Meeting.query.filter_by(lead_id=lead.id).count() > 0
     meeting = V2Meeting(lead_id=lead.id, sdr_id=lead.sdr_id or user_id, closer_id=closer_id, starts_at=when,
-                        mode=mode, link=link[:500] if mode == "online" else None, rescheduled=again,
+                        mode=mode, link=link[:500] if mode == "online" else None, place=place, rescheduled=again,
                         status="agendada", created_at=now, created_by=user_id)
     db.session.add(meeting)
     if lead.sdr_id is None:
@@ -714,7 +756,8 @@ def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None,
     closer = db.session.get(User, closer_id)
     what = "Reunião reagendada" if again else "Reunião agendada"
     _log(lead, "reuniao", funnel="sdr", text=f"{what} para {when:%d/%m/%Y %H:%M} com {closer.display_name} "
-                                            f"({MODES[mode].lower()})", user_id=user_id, at=now, activity=activity)
+                                            f"({MODES[mode].lower()}{' · ' + place if place else ''})",
+         user_id=user_id, at=now, activity=activity)
     _set_sdr(lead, "reuniao", user_id, "Ganho do SDR: reunião agendada", now)
     if lead.sales_stage != "reuniao":
         _set_sales(lead, "reuniao", user_id, f"Entrou no funil de vendas de {closer.display_name}", now)

@@ -360,9 +360,11 @@
     document.body.appendChild(modal);
     return modal;
   }
+  var opened = 0;
   function openDialog(d) {
     if (!d || !d.showModal) return;
     if (!d.open) d.showModal();
+    d.dataset.openOrder = ++opened;
     var f = d.querySelector("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])");
     if (f) f.focus();
   }
@@ -390,6 +392,34 @@
       })
       .catch(function () { location.href = url; });
   }
+  // janela aberta (2.0.0-alfa.68): a rolagem é sempre da janela, mesmo com o cursor fora dela; a tela de trás fica
+  // parada (o CSS trava a página com html:has(dialog:modal))
+  function topModal() {
+    var top = null;
+    document.querySelectorAll("dialog[open]").forEach(function (d) {
+      try { if (!d.matches(":modal")) return; } catch (err) { /* navegador sem :modal */ }
+      if (!top || (+d.dataset.openOrder || 0) >= (+top.dataset.openOrder || 0)) top = d;
+    });
+    return top;
+  }
+  function scroller(d) {
+    if (d.scrollHeight > d.clientHeight + 1) return d;
+    var all = d.querySelectorAll("*");
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
+    }
+    return null;
+  }
+  document.addEventListener("wheel", function (e) {
+    var d = topModal();
+    if (!d) return;
+    var r = d.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
+    e.preventDefault();
+    var box = scroller(d);
+    if (box) box.scrollTop += e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? box.clientHeight : 1);
+  }, { passive: false });
   document.addEventListener("click", function (e) {
     var link = e.target.closest("a[data-modal]");
     if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); load(link.href); return; }
@@ -520,12 +550,27 @@
       };
       box.addEventListener("change", sync); sync();
     });
-    // reunião: link da sala só na online
+    // reunião: link da sala só na online; na presencial, o local (Escritório Best: andar e sala; Outro: nome e endereço)
     root.querySelectorAll("[data-schedule]").forEach(function (box) {
-      var mode = box.querySelector("[data-mode]"), link = box.querySelector("[data-link]");
-      if (!mode || !link) return;
-      var sync = function () { var on = mode.value === "online"; link.hidden = !on; link.querySelector("input").required = on && !link.querySelector("input").disabled; };
+      var mode = box.querySelector("[data-mode]");
+      if (!mode) return;
+      var show = function (el, on) {
+        el.hidden = !on;
+        el.querySelectorAll("input, select").forEach(function (f) { f.required = on && !f.disabled; });
+      };
+      var sync = function () {
+        var online = mode.value === "online", kind = box.querySelector("[data-place-kind]");
+        box.querySelectorAll("[data-link]").forEach(function (el) { show(el, online); });
+        box.querySelectorAll("[data-place]").forEach(function (el) { show(el, !online); });
+        box.querySelectorAll("[data-place-for]").forEach(function (el) {
+          show(el, !online && !!kind && kind.value === el.dataset.placeFor);
+        });
+      };
+      box.addEventListener("change", function (e) { if (e.target === mode || e.target.hasAttribute("data-place-kind")) sync(); });
       mode.addEventListener("change", sync); sync();
+    });
+    root.querySelectorAll("input[data-digits]").forEach(function (input) {
+      input.addEventListener("input", function () { input.value = input.value.replace(/\D/g, "").slice(0, 6); });
     });
     // anexos: nomes dos arquivos escolhidos
     root.querySelectorAll("[data-file-list]").forEach(function (input) {

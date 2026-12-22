@@ -378,6 +378,7 @@ NEW_COLUMNS = [
     ("v2_onb_plan", "workdays", "BOOLEAN NOT NULL DEFAULT false"),  # prazos em dias úteis
     ("v2_onb_step", "checklist", "TEXT"),
     ("v2_lead_event", "activity_id", "INTEGER"),  # atividade em que a qualificação ou o agendamento foi feito
+    ("v2_meeting", "place", "VARCHAR(500)"),  # local da reunião presencial
 ]
 
 

@@ -1749,3 +1749,10 @@ button.onb-chk:hover { border-color: var(--success); color: var(--success); }
 .bp-form-note { display: flex; align-items: flex-start; gap: 6px; margin: var(--space-3) 0 0; line-height: 1.45; }
 .bp-form-note svg { flex-shrink: 0; margin-top: 3px; }
 .bp-form-foot { margin-top: var(--space-5); gap: 10px; }
+
+/* 2.0.0-alfa.68: janela aberta trava a rolagem da tela de trás; Qualificação feita na atividade */
+html:has(dialog:modal) { overflow: hidden; }
+dialog { overscroll-behavior: contain; }
+.bp-qdone:not(.part) { color: var(--success); border-color: var(--success); }
+[data-schedule] [hidden] { display: none !important; }  /* campos da reunião que não valem para o tipo/local escolhido */
+.bp-next.bp-next-empty { display: none !important; }
