@@ -18,59 +18,10 @@
 {% endif %}
 
 <section class="card v2-cof-new">
-  <form method="post" action="{{ url_for('v2.cof_nova') }}" novalidate>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% if lead %}<input type="hidden" name="lead" value="{{ lead.id }}">{% elif sem_lead %}<input type="hidden" name="sem_lead" value="1">{% endif %}
-    {% if erros.geral %}<div class="bp-hint err" role="alert">{{ icon('alert-triangle', 16) }}<span>{{ erros.geral }}</span></div>{% endif %}
-    {% if not disponiveis.values()|select|list %}
-    <div class="bp-hint err">{{ icon('alert-triangle', 16) }}<span>Nenhum modelo de COF foi cadastrado ainda. O admin master precisa subir os PDFs em Modelos de COF.</span></div>
-    {% endif %}
-    <label class="field {{ 'invalid' if erros.nome_completo }}"><span>Nome completo <span class="req">*</span></span>
-      <input name="nome_completo" value="{{ dados.nome_completo }}" maxlength="120" autocomplete="off" required {{ 'aria-invalid=true' if erros.nome_completo }}>
-      {% if erros.nome_completo %}<small class="v2-field-err">{{ erros.nome_completo }}</small>{% endif %}
-    </label>
-    <div class="bp-g2">
-      <label class="field {{ 'invalid' if erros.cpf }}"><span>CPF <span class="req">*</span></span>
-        <input name="cpf" value="{{ dados.cpf }}" inputmode="numeric" placeholder="000.000.000-00" maxlength="14" autocomplete="off" data-mask="cpf" required {{ 'aria-invalid=true' if erros.cpf }}>
-        {% if erros.cpf %}<small class="v2-field-err">{{ erros.cpf }}</small>{% endif %}
-      </label>
-      <label class="field {{ 'invalid' if erros.telefone }}"><span>Telefone (WhatsApp) <span class="req">*</span></span>
-        <input name="telefone" type="tel" value="{{ dados.telefone }}" inputmode="numeric" placeholder="(11) 91234-5678" maxlength="15" autocomplete="off" data-mask="telefone" required {{ 'aria-invalid=true' if erros.telefone }}>
-        {% if erros.telefone %}<small class="v2-field-err">{{ erros.telefone }}</small>{% endif %}
-      </label>
-    </div>
-    <label class="field {{ 'invalid' if erros.email }}"><span>E-mail <span class="req">*</span></span>
-      <input name="email" type="email" value="{{ dados.email }}" inputmode="email" autocomplete="off" required {{ 'aria-invalid=true' if erros.email }}>
-      {% if erros.email %}<small class="v2-field-err">{{ erros.email }}</small>{% endif %}
-    </label>
-    <fieldset class="field v2-cof-models {{ 'invalid' if erros.modelo }}">
-      <legend>Modelo <span class="req">*</span></legend>
-      <div>
-        {% for k, v in t.MODELO.items() %}
-        <label class="v2-cof-model {{ 'off' if not disponiveis[k] }}"><input type="radio" name="modelo" value="{{ k }}" {{ 'checked' if dados.modelo == k }} {{ 'disabled' if not disponiveis[k] }}><span>{{ v }}{% if not disponiveis[k] %}<small class="muted">Indisponível</small>{% endif %}</span></label>
-        {% endfor %}
-      </div>
-      {% if erros.modelo %}<small class="v2-field-err">{{ erros.modelo }}</small>{% endif %}
-    </fieldset>
-    <div class="form-actions">
-      <a class="btn btn-sm" href="{{ url_for('v2.crm_lead', lead_id=lead.id) if lead else url_for('v2.cof_envios') }}">Cancelar</a>
-      {% if ligado %}
-      <button class="btn btn-primary btn-sm" type="submit" data-busy="Gerando...">{{ icon('send', 14) }}Gerar COF</button>
-      {% else %}
-      <button class="btn btn-primary btn-sm" type="submit" formtarget="_blank">{{ icon('file-text', 14) }}Gerar prévia do PDF</button>
-      {% endif %}
-    </div>
-  </form>
+  {% include "v2/_cof_form.html" %}
 </section>
 <script>
 (function () {
-  var masks = {
-    cpf: function (d) { d = d.slice(0, 11); return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1-$2'); },
-    telefone: function (d) { d = d.slice(0, 11); if (d.length <= 2) return d.length ? '(' + d : ''; var n = d.slice(2); var cut = d.length === 11 ? 5 : 4; return '(' + d.slice(0, 2) + ') ' + (n.length > cut ? n.slice(0, cut) + '-' + n.slice(cut) : n); }
-  };
-  document.querySelectorAll('[data-mask]').forEach(function (el) {
-    el.addEventListener('input', function () { el.value = masks[el.dataset.mask](el.value.replace(/\D/g, '')); });
-  });
   var busy = document.querySelector('[data-busy]');
   if (busy) busy.form.addEventListener('submit', function () { setTimeout(function () { busy.disabled = true; busy.lastChild.textContent = busy.dataset.busy; }, 0); });
 })();

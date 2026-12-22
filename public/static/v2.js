@@ -365,6 +365,8 @@
     modal.className = "dialog bp-dlg";
     modal.setAttribute("aria-label", "Janela");
     document.body.appendChild(modal);
+    // depois de algo gravado numa janela que não troca de tela (COF gerada), fechar atualiza a tela de trás
+    modal.addEventListener("close", function () { if (modal.querySelector("[data-reload-on-close]")) location.reload(); });
     return modal;
   }
   var opened = 0;
@@ -514,6 +516,7 @@
         if ((r.headers.get("Content-Type") || "").indexOf("application/json") === 0) {
           return r.json().then(function (answer) {
             if (answer.errors) fail(answer.errors.join(" "));
+            else if (answer.modal) load(answer.modal);  // o próximo passo abre na mesma janela
             else if (answer.location) goTo(answer.location);
             else fail("Não deu para concluir. Tente de novo.");
           });
@@ -921,6 +924,33 @@
   }
   var whenNative = window.matchMedia && matchMedia("(hover: none) and (pointer: coarse)").matches;
 
+  // copiar um texto ([data-copy]) e máscaras de CPF e telefone ([data-mask]), também dentro das janelas
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-copy]");
+    if (!b) return;
+    var text = b.dataset.copy, label = b.lastChild, old = b.dataset.copyLabel || label.textContent;
+    b.dataset.copyLabel = old;
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(function () { window.prompt("Copie:", text); })
+      .finally(function () { label.textContent = "Copiado"; setTimeout(function () { label.textContent = old; }, 2000); });
+  });
+  var MASKS = {
+    cpf: function (d) { d = d.slice(0, 11); return d.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1-$2"); },
+    telefone: function (d) { d = d.slice(0, 11); if (d.length <= 2) return d.length ? "(" + d : ""; var n = d.slice(2), cut = d.length === 11 ? 5 : 4; return "(" + d.slice(0, 2) + ") " + (n.length > cut ? n.slice(0, cut) + "-" + n.slice(cut) : n); }
+  };
+  document.addEventListener("input", function (e) {
+    var mask = e.target.dataset && MASKS[e.target.dataset.mask];
+    if (mask) e.target.value = mask(e.target.value.replace(/\D/g, ""));
+  });
+  // 2.0.0-alfa.95: Compareceu pede o link (gravação ou Granola); nos outros resultados o campo some e não é enviado
+  document.addEventListener("change", function (e) {
+    if (e.target.name !== "resultado" || !e.target.closest(".v2-result")) return;
+    var box = e.target.closest(".v2-result").querySelector("[data-held-link]");
+    if (!box) return;
+    var held = e.target.value === "compareceu", input = box.querySelector("input");
+    box.hidden = !held;
+    input.disabled = !held;
+    if (held) input.focus();
+  });
   function init(root) {
     if (!whenNative) root.querySelectorAll("input[type=datetime-local]").forEach(whenField);
     root.querySelectorAll("select[data-people-pick]").forEach(peopleField);

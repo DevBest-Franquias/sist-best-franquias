@@ -62,5 +62,6 @@ def test_pipeline_closer_exige_a_atividade_da_reuniao(app):
     with app.app_context():
         db.session.get(V2Activity, act_id).cancelled = False
         db.session.commit()
-    admin.post(f"/v2/crm/reunioes/{meeting_id}/resultado", data={"resultado": "compareceu"})
+    admin.post(f"/v2/crm/reunioes/{meeting_id}/resultado", data={"resultado": "compareceu",
+                                                                 "gravacao": "https://gravacao.example.com/r"})
     assert _on_board(admin, lead)  # realizada: continua com o closer até ele mover o card

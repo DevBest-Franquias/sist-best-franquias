@@ -138,13 +138,6 @@
 {% if envio_link %}
 <script>
 (function () {
-  document.querySelectorAll('[data-copy]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var text = b.dataset.copy, label = b.lastChild, old = label.textContent;
-      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(function () { window.prompt('Copie:', text); })
-        .finally(function () { label.textContent = 'Copiado'; setTimeout(function () { label.textContent = old; }, 2000); });
-    });
-  });
   var email = {{ envio_link.email|tojson }};
   // Copia com o visual (fonte, espaços e links). Se o navegador recusar, copia do mesmo jeito que um Ctrl+C na página;
   // só em último caso vai o texto simples, e o botão avisa.

@@ -139,7 +139,7 @@ def test_call_is_registered_by_itself(app, api, cena, client):
         events = V2LeadEvent.query.filter_by(lead_id=cena["lead"], kind="ligacao").all()
         assert [e.text for e in events] == ["Ligação · Atendida · 4min29"]
         assert not db.session.get(V2Activity, cena["act"]).done  # quem diz o resultado da conversa é o SDR
-    page = cena["sdr"].get(f"/v2/crm/leads/{cena['lead']}").get_data(as_text=True)
+    page = cena["sdr"].get("/v2/crm/ligacoes").get_data(as_text=True)  # 2.0.0-alfa.95: a seção saiu da ficha do lead
     assert "Ouvir gravação" in page and "listener.api4com.com" not in page
     audio = cena["sdr"].get(f"/v2/crm/ligacoes/{answer['id']}/gravacao")
     assert audio.headers["Location"] == AUDIO and audio.headers["Cache-Control"] == "no-store"

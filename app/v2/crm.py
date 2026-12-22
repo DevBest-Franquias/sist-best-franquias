@@ -901,7 +901,25 @@ def cancel_meeting(meeting: V2Meeting, note: str, user_id: int) -> None:
     record_result(meeting, "noshow_lead", note, user_id, cancelled=True)
 
 
-def record_result(meeting: V2Meeting, status: str, note: str, user_id: int, cancelled: bool = False) -> None:
+def set_held_link(meeting: V2Meeting, form) -> None:
+    """Compareceu (2.0.0-alfa.95): a reunião online exige o link da gravação; a presencial recebe o do Granola."""
+    from . import resumo_reuniao
+
+    link = (form.get("gravacao" if meeting.mode == "online" else "granola") or "").strip()
+    if len(link) > 500:
+        raise Refused("O link é longo demais.")
+    if meeting.mode == "online":
+        if not link.startswith("https://") or len(link) < 12:
+            raise Refused("Informe o link da reunião gravada (começando com https://).")
+        meeting.record_link = link
+    elif link:
+        if not resumo_reuniao.is_granola(link):
+            raise Refused("O link precisa ser do Granola (https://notes.granola.ai/…).")
+        meeting.granola_link = link
+
+
+def record_result(meeting: V2Meeting, status: str, note: str, user_id: int, cancelled: bool = False,
+                  form=None) -> None:
     """Resultado da reunião: Compareceu ou No-show (do potencial franqueado ou do closer). No-show leva o lead de volta
     para Reagendar e o tira do funil de vendas. Desde a 2.0.0-alfa.81 o closer registra também antes do horário (o
     potencial franqueado pode remarcar direto com ele)."""
@@ -909,6 +927,8 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int, canc
         raise Refused("Escolha o resultado da reunião.")
     if meeting.status != "agendada":
         raise Refused("Essa reunião já tem resultado.")
+    if status == "compareceu":
+        set_held_link(meeting, form or {})
     now = now_br()
     from . import atividades
 

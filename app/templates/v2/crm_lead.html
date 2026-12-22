@@ -1,6 +1,5 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person, meeting_badge, result_form, schedule_fields, act_buttons, reply_chip, confirm_chip, act_type_choice with context %}
-{% from "v2/_ligacoes.html" import call_row with context %}
 {% from "v2/_qualificacao.html" import qual_summary, qual_head with context %}
 {% block title %}{{ lead.name }}{% endblock %}
 {% set back_url = url_for('v2.crm_lead', lead_id=lead.id) %}
@@ -109,16 +108,6 @@
       </details>
       {% endif %}
 
-      {#- ligações pela API4COM (2.0.0-alfa.82) -#}
-      {% set lead_calls = calls_of(lead) %}{% set talked = lead_calls|sum(attribute='duration') %}
-      <details class="bp-sec" id="ligacoes" {{ 'open' if lead_calls and not lead.sales_stage }}>
-        <summary><span class="num">{{ icon('phone', 13) }}</span><span>Ligações</span><span class="bp-bd">{{ lead_calls|length }}{% if talked %} · {{ call_clock(talked) }}{% endif %}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
-        <div class="bp-sb">
-          {% if lead.phone %}<div>{% if dial_on() %}<a class="btn btn-sm" href="tel:{{ lead.phone }}" data-dial="{{ url_for('v2.crm_ligar', lead_id=lead.id) }}">{{ icon('phone', 14) }}Ligar</a>{% else %}<a class="btn btn-sm" href="{{ url_for('v2.crm_ligacoes') }}">{{ icon('plug', 14) }}Conectar a API4COM</a>{% endif %}</div>{% endif %}
-          <div class="bp-list">{% for c in lead_calls %}{{ call_row(c, people) }}{% else %}<p class="muted small">As ligações aparecem aqui sozinhas, com resultado, duração e gravação.</p>{% endfor %}</div>
-        </div>
-      </details>
-
       {#- 1 Qualificação SDR -#}
       <details class="bp-sec" {{ 'open' if sdr_ctx }}>
         <summary><span class="num">1</span><span>Qualificação SDR</span><span class="bp-bd {{ 'green' if qual_count == qual_total }}">{{ qual_count }}/{{ qual_total }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
@@ -142,7 +131,7 @@
       </details>
 
       {#- 2 Agendamento de reunião -#}
-      <details class="bp-sec" {{ 'open' if meetings and (sdr_ctx or open_meeting) }} id="agendamento">
+      <details class="bp-sec" {{ 'open' if meetings and (sdr_ctx or open_meeting or meetings[-1].status == 'compareceu') }} id="agendamento">
         <summary><span class="num">2</span><span>Agendamento de reunião</span>{% if meetings %}<span class="bp-bd">{{ meetings|length }}</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
         <div class="bp-sb">
           {% for m in meetings %}
@@ -154,6 +143,21 @@
             <div class="bp-mline bp-meet-mode is-{{ m.mode }}"><i class="bp-mico">{{ icon('video' if m.mode == 'online' else 'map-pin', 18) }}</i><span><b>Reunião {{ modes[m.mode]|lower }}</b>{% if m.place %}<small>{{ m.place }}</small>{% endif %}</span>
               {%- if m.link and m.status == 'agendada' %}<a class="bp-meet-room" href="{{ m.link }}" target="_blank" rel="noopener" title="Abrir a sala em uma nova aba" aria-label="Abrir a sala da reunião em uma nova aba">{{ icon('external-link', 18) }}</a>{% endif %}</div>
             {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}
+            {#- 2.0.0-alfa.95: gravação da reunião online; resumo da presencial, lido do Granola -#}
+            {% if m.status == 'compareceu' %}
+              {% if m.record_link %}<div class="bp-meet-acts"><a class="btn btn-sm is-wide" href="{{ m.record_link }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Ver gravação da reunião</a></div>{% endif %}
+              {% if m.summary_at %}<div class="bp-meet-acts"><a class="btn btn-sm is-wide" href="{{ url_for('v2.crm_meeting_summary', meeting_id=m.id) }}" target="_blank" rel="noopener">{{ icon('file-text', 14) }}Resumo da reunião</a></div>{% endif %}
+              {% if m.mode == 'presencial' and records(m) %}
+              <details class="bp-meet-granola" {{ 'open' if not m.summary_at }}>
+                <summary>{{ 'Trocar o link do granola' if m.summary_at else 'Criar o resumo da reunião' }}</summary>
+                <form method="post" action="{{ url_for('v2.crm_meeting_granola', meeting_id=m.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <label class="field">Link do granola<input type="url" name="granola" required maxlength="500" placeholder="https://notes.granola.ai/" value="{{ m.granola_link or '' }}"></label>
+                  <button class="btn btn-sm" type="submit">{{ icon('file-text', 14) }}Criar resumo</button>
+                </form>
+              </details>
+              {% endif %}
+            {% endif %}
             {% if m.status == 'agendada' and (records(m) or can_change_meeting(m, lead)) %}
             <div class="bp-meet-acts">
               {% if records(m) %}<button type="button" class="btn btn-sm is-wide" data-dialog-open="resultado-{{ m.id }}">{{ icon('clipboard-check', 14) }}Status da reunião</button>{% endif %}
@@ -173,7 +177,7 @@
           {% for c in cofs %}{% set libera = cof.liberado(c.confirmado_em) %}
           <a href="{{ url_for('v2.cof_envio', envio_id=c.id) }}"><b>{{ c.id_cof or 'COF' }}</b><small class="muted">enviada {{ cof.br(c.enviado_em, '%d/%m/%Y') }} · {% if c.confirmado_em %}confirmada {{ cof.br(c.confirmado_em, '%d/%m') }} · assina a partir de {{ cof.br(libera, '%d/%m') }}{% else %}recebimento pendente{% endif %}{% if c.qualificacao_preenchida_em %} · formulário preenchido{% endif %}</small></a>
           {% endfor %}
-          {% if cof_pode and cof_no_pipeline %}<p><a class="btn btn-sm" href="{{ url_for('v2.cof_nova', lead=lead.id) }}">{{ icon('plus', 14) }}{{ 'Nova COF' if cof_ligado else 'Prévia de COF' }}</a></p>{% endif %}
+          {% if cof_pode and cof_no_pipeline %}<p><a class="btn btn-sm" href="{{ url_for('v2.cof_nova', lead=lead.id, modal=1) }}" data-modal>{{ icon('file-text', 14) }}{{ 'Gerar COF' if cof_ligado else 'Prévia de COF' }}</a></p>{% endif %}
         </div>
       </details>
       {% endif %}

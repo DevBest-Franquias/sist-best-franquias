@@ -9,6 +9,17 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.95] — 22/12/2026 · Gravação e resumo da reunião, COF em janela
+
+- Em **Status da reunião**, ao marcar Compareceu na reunião online aparece o campo **Link da reunião gravada**, obrigatório.
+- Na presencial aparece o campo **Link do granola**: o sistema lê as anotações da nota compartilhada e cria o **resumo da
+  reunião** em PDF, no visual da Best.
+- A gravação e o resumo ficam em Agendamento de reunião, na ficha. Se o Granola não abrir, o resultado é registrado do
+  mesmo jeito e dá para informar o link de novo ali.
+- Na ficha, "Nova COF" virou **Gerar COF** e abre numa janela. Depois de gerar, a mesma janela mostra os links e o botão do
+  WhatsApp.
+- A seção **Ligações** saiu da ficha do lead. As ligações continuam nos registros e na tela Ligações.
+
 ## [2.0.0-alfa.94] — 22/12/2026 · Gravação obrigatória, caixa da reunião e menu recolhido
 
 - Para agendar a reunião e levar o card para **Reunião agendada**, é preciso ter a qualificação completa **e a gravação da

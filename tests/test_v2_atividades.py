@@ -160,7 +160,8 @@ def test_schedule_meeting_from_activity(app):
         m.starts_at = now_br() - timedelta(minutes=5)
         db.session.commit()
         meeting_id = m.id
-    closer.post(f"/v2/crm/reunioes/{meeting_id}/resultado", data={"resultado": "compareceu"})
+    closer.post(f"/v2/crm/reunioes/{meeting_id}/resultado", data={"resultado": "compareceu",
+                                                                  "gravacao": "https://gravacao.example.com/r"})
     assert not any(a.kind in ("meeting", "confirm") for a in _open(app, lead.id))
     # closer: próximo passo obrigatório nas atividades do funil de vendas
     closer.post("/v2/crm/atividades/nova", data={"lead": lead.id, "tipo": "ligacao", "titulo": "Follow-up",
@@ -207,7 +208,7 @@ def test_lead_page_like_the_image(app, client):
     url = f"/v2/crm/leads/{lead.id}"
     page = sdr.get(url).get_data(as_text=True)
     for text in ("Dados do potencial franqueado", "SDR responsável", "Canal de origem", "Qualificação SDR",
-                 "As ligações aparecem aqui sozinhas", "Conectar a API4COM", "Gravação da ligação",
+                 "Gravação da ligação",
                  "Agendamento de reunião",
                  "Anotação", "Anexar arquivo", "Salvar anotação", "Foco", "Iniciar contato", "Registros",
                  "Movimentações no card", 'class="bp-steps"', "Lead novo", "Tentativa de contato",

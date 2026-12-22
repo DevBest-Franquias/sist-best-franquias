@@ -11,7 +11,7 @@ from flask_login import current_user
 
 from ..goals import today_br
 from ..models import db
-from . import atividades, bp, crm, espelho, telefonia
+from . import atividades, bp, crm, espelho, resumo_reuniao, telefonia
 from .models import V2Lead, V2LeadEvent, V2LeadFile, V2Meeting
 
 
@@ -478,14 +478,64 @@ def crm_meeting_result(meeting_id):
     if not crm.can_record(meeting):
         abort(403)
     try:
-        crm.record_result(meeting, request.form.get("resultado", ""), request.form.get("obs", ""), current_user.id)
+        crm.record_result(meeting, request.form.get("resultado", ""), request.form.get("obs", ""), current_user.id,
+                          form=request.form)
     except crm.Refused as refused:
         flash(str(refused), "error")
     else:
         flash(f"Resultado registrado: {crm.MEETING_STATUS[meeting.status]}.", "success")
+        if meeting.status == "compareceu" and meeting.granola_link:
+            _summarize(meeting)
     if request.form.get("voltar") == "reunioes":
         return redirect(url_for("v2.crm_painel") + "#reunioes")
     return _back(lead)
+
+
+def _summarize(meeting: V2Meeting) -> None:
+    """Lê o Granola depois do resultado gravado: se o site falhar, o resultado fica e dá para tentar de novo."""
+    try:
+        resumo_reuniao.generate(meeting, current_user.id)
+    except resumo_reuniao.SummaryError as error:
+        db.session.rollback()
+        flash(f"O resumo da reunião não foi criado. {error}", "warning")
+    else:
+        flash("Resumo da reunião criado. Ele fica em Agendamento de reunião, na ficha do lead.", "success")
+
+
+@bp.route("/crm/reunioes/<int:meeting_id>/granola", methods=["POST"])
+def crm_meeting_granola(meeting_id):
+    """Informar ou trocar o link do Granola depois do resultado (e tentar de novo, se o site não respondeu)."""
+    meeting = db.session.get(V2Meeting, meeting_id) or abort(404)
+    lead = _lead(meeting.lead_id)
+    if not crm.can_record(meeting):
+        abort(403)
+    if meeting.status != "compareceu" or meeting.mode != "presencial":
+        abort(404)
+    try:
+        if not (request.form.get("granola") or "").strip():
+            raise crm.Refused("Informe o link do Granola.")
+        crm.set_held_link(meeting, request.form)
+        db.session.commit()
+    except crm.Refused as refused:
+        db.session.rollback()
+        flash(str(refused), "error")
+    else:
+        _summarize(meeting)
+    return _back(lead, "#agendamento")
+
+
+@bp.route("/crm/reunioes/<int:meeting_id>/resumo.pdf")
+def crm_meeting_summary(meeting_id):
+    meeting = db.session.get(V2Meeting, meeting_id) or abort(404)
+    lead = _lead(meeting.lead_id)
+    if not meeting.summary:
+        abort(404)
+    closer = crm.people().get(meeting.closer_id)
+    content = resumo_reuniao.pdf(meeting, lead.name, closer.display_name if closer else "—")
+    response = send_file(io.BytesIO(content), mimetype="application/pdf",
+                         download_name=f"Resumo da reunião - {lead.name}.pdf")
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @bp.route("/crm/leads/<int:lead_id>/vendas", methods=["POST"])

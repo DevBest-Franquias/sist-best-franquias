@@ -409,6 +409,10 @@ NEW_COLUMNS = [
     ("v2_meeting", "place", "VARCHAR(500)"),  # local da reunião presencial
     ("v2_meeting", "confirm_token", "VARCHAR(40)"),  # link de confirmação de presença (2.0.0-alfa.93)
     ("v2_meeting", "confirmed_at", "TIMESTAMP"),
+    ("v2_meeting", "record_link", "VARCHAR(500)"),  # gravação da reunião online (2.0.0-alfa.95)
+    ("v2_meeting", "granola_link", "VARCHAR(500)"),  # anotações da reunião presencial e o resumo lido delas
+    ("v2_meeting", "summary", "TEXT"),
+    ("v2_meeting", "summary_at", "TIMESTAMP"),
     ("v2_lead", "entrada", "VARCHAR(20)"),  # card criado direto em COF enviada (2.0.0-alfa.77)
 ]
 

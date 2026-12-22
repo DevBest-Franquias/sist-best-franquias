@@ -26,6 +26,11 @@
     <label class="v2-choice is-bad"><input type="radio" name="resultado" value="noshow_lead"><span>{{ icon('x', 14) }}Não compareceu</span></label>
     <label class="v2-choice is-bad"><input type="radio" name="resultado" value="noshow_closer"><span>{{ icon('alert-triangle', 14) }}No-show do closer</span></label>
   </div>
+  {#- 2.0.0-alfa.95: só com Compareceu (v2.js mostra e liga o campo) -#}
+  <label class="field v2-result-link" data-held-link hidden>
+    {%- if m.mode == 'online' %}<span>Link da reunião gravada <span class="req">*</span></span><input type="url" name="gravacao" maxlength="500" placeholder="https://" required disabled>
+    {%- else %}<span>Link do granola</span><input type="url" name="granola" maxlength="500" placeholder="https://notes.granola.ai/" disabled><small class="muted">O sistema lê as anotações e cria o resumo da reunião em PDF.</small>{% endif -%}
+  </label>
   <input type="text" name="obs" maxlength="2000" placeholder="Observação (opcional)" aria-label="Observação">
   <button class="btn btn-primary btn-sm" type="submit">Registrar</button>
 </form>

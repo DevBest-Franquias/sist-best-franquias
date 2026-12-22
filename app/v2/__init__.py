@@ -132,7 +132,7 @@ def _calls_context():
         return Markup('<i hidden data-calls-sync="{}"></i>').format(url_for("v2.crm_ligar_sync")) if dial_on() else ""
 
     return {"dial_on": dial_on, "calls_sync": calls_sync, "call_label": telefonia.result_label,
-            "call_clock": telefonia.clock, "calls_of": telefonia.of_lead}
+            "call_clock": telefonia.clock}
 
 
 @bp.app_context_processor

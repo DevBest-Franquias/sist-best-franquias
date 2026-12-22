@@ -197,6 +197,11 @@ class V2Meeting(db.Model):
     # 2.0.0-alfa.93: link de confirmação de presença (confirmacao.py) e quando a presença foi confirmada
     confirm_token = db.Column(db.String(40), index=True)
     confirmed_at = db.Column(db.DateTime)
+    # 2.0.0-alfa.95: gravação da reunião online; na presencial, o link do Granola e o resumo lido dele (JSON)
+    record_link = db.Column(db.String(500))
+    granola_link = db.Column(db.String(500))
+    summary = db.deferred(db.Column(db.Text))
+    summary_at = db.Column(db.DateTime)
 
 
 # ------------------------------------------------------------------ Bases de leads (2.0.0-alfa.14)

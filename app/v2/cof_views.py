@@ -227,26 +227,46 @@ def cof_envios():
                            filtered=any(v for k, v in f.items() if k != "pagina"), ligado=_ligado())
 
 
+def _links(item, modelo, form_ok: bool) -> dict:
+    """Links e mensagens que o time manda ao candidato."""
+    from . import cof_envio, cof_mensagens
+
+    msg = cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None)
+    msg_form = cof_envio.mensagem_formulario(item) if form_ok else None
+    return {"cof": cof_envio.link(item), "formulario": cof_envio.link_formulario(item) if form_ok else None,
+            "mensagem": msg, "whatsapp": cof_mensagens.link_whatsapp(item.telefone, msg),
+            "whatsapp_formulario": cof_mensagens.link_whatsapp(item.telefone, msg_form) if form_ok else None,
+            # sem o link do formulário quando já foi preenchido: o parágrafo dele sai do e-mail
+            "email": cof_mensagens.email_cof(
+                item.nome_completo, cof_envio.link(item), cof_envio.MODELO.get(modelo.tipo) if modelo else None,
+                None if item.qualificacao_preenchida_em or not form_ok else cof_envio.link_formulario(item))}
+
+
+@bp.route("/cof/envios/<envio_id>/gerada")
+def cof_gerada(envio_id):
+    """Janela que abre depois de Gerar COF na ficha do lead: links e WhatsApp, sem sair da ficha (2.0.0-alfa.95)."""
+    from . import cof_envio
+
+    item = _envio(envio_id)
+    if not _ligado():
+        abort(404)
+    modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
+    lead = _lead(item.lead_id)
+    return render_template("v2/cof_gerada.html", e=item,
+                           envio_link=_links(item, modelo, cof_envio.formulario_liberado(item)),
+                           back=url_for("v2.crm_lead", lead_id=lead.id) if lead else url_for("v2.cof_envios"))
+
+
 @bp.route("/cof/envios/<envio_id>")
 def cof_envio(envio_id):
-    from . import cof_envio, cof_mensagens
+    from . import cof_envio
 
     item = _envio(envio_id)
     people = cof_telas.pessoas()
     lead = _lead(item.lead_id)
     modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
-    envio_link = None
     form_ok = cof_envio.formulario_liberado(item)  # formulário só para lead no pipeline (2.0.0-alfa.53)
-    if _ligado():  # depois da virada: o link que o time manda ao candidato
-        msg = cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None)
-        msg_form = cof_envio.mensagem_formulario(item) if form_ok else None
-        envio_link = {"cof": cof_envio.link(item), "formulario": cof_envio.link_formulario(item) if form_ok else None,
-                      "mensagem": msg, "whatsapp": cof_mensagens.link_whatsapp(item.telefone, msg),
-                      "whatsapp_formulario": cof_mensagens.link_whatsapp(item.telefone, msg_form) if form_ok else None,
-                      # sem o link do formulário quando já foi preenchido: o parágrafo dele sai do e-mail
-                      "email": cof_mensagens.email_cof(
-                          item.nome_completo, cof_envio.link(item), cof_envio.MODELO.get(modelo.tipo) if modelo else None,
-                          None if item.qualificacao_preenchida_em or not form_ok else cof_envio.link_formulario(item))}
+    envio_link = _links(item, modelo, form_ok) if _ligado() else None  # depois da virada: o que o time manda ao candidato
     return render_template("v2/cof_envio.html", e=item, modelo=modelo, eventos=cof_telas.eventos(item),
                            documentos=cof_telas.documentos(item, people), people=people, t=cof_telas, lead=lead,
                            envio_link=envio_link, novo=request.args.get("novo") == "1", form_ok=form_ok)
@@ -328,7 +348,7 @@ def _lead(lead_id):
 @bp.route("/cof/nova", methods=["GET", "POST"])
 def cof_nova():
     """Nova COF. Antes da virada, só gera a prévia do PDF (nada é gravado nem enviado)."""
-    from flask import make_response
+    from flask import jsonify, make_response
 
     from . import cof_envio
 
@@ -339,6 +359,7 @@ def cof_nova():
     # COF vinculada a um lead só para lead no pipeline (2.0.0-alfa.53): sem ele, a tela começa escolhendo o lead.
     # Sem vincular a um lead (2.0.0-alfa.72): direto para os dados do candidato.
     sem_lead = request.values.get("sem_lead") == "1"
+    janela = request.headers.get("X-Modal-Form") == "1"  # enviado da janela da ficha do lead (2.0.0-alfa.95)
     if lead is not None and not (crm.can_see(lead) and cof_envio.no_pipeline(lead)):
         lead, fora, sem_lead = None, True, False
     else:
@@ -362,8 +383,10 @@ def cof_nova():
             dados["cpf"] = cof_telas.cpf(dados["cpf"])
         if a.get("telefone"):
             dados["telefone"] = cof_telas.telefone(dados["telefone"])
-        return render_template("v2/cof_nova.html", dados=dados, erros={}, lead=lead, ligado=ligado,
-                               disponiveis=cof_envio.disponiveis(), t=cof_telas, sem_lead=sem_lead)
+        modal = lead is not None and a.get("modal") == "1"
+        return render_template("v2/cof_gerar.html" if modal else "v2/cof_nova.html", dados=dados, erros={}, lead=lead,
+                               ligado=ligado, disponiveis=cof_envio.disponiveis(), t=cof_telas, sem_lead=sem_lead,
+                               modal=modal)
 
     dados, erros = cof_envio.validar(request.form)
     if not erros:
@@ -380,6 +403,8 @@ def cof_nova():
         except cof_envio.ErroEnvio as exc:
             erros["geral"] = str(exc)
         else:
+            if janela and lead is not None:
+                return jsonify(modal=url_for("v2.cof_gerada", envio_id=envio.id))
             card = ""
             if lead is None and sem_lead:
                 # 2.0.0-alfa.77: sem vincular a um lead, o candidato vira card direto em COF enviada
@@ -388,6 +413,10 @@ def cof_nova():
                         f" Esse telefone já era do lead {novo.name} (#{novo.id}): a COF ficou vinculada a ele.")
             flash("COF gerada. Agora mande o link ao candidato pelo WhatsApp ou copie." + card, "success")
             return redirect(url_for("v2.cof_envio", envio_id=envio.id, novo=1))
+    if janela:  # a janela continua aberta, com o que foi preenchido e a lista do que corrigir (app/__init__.py)
+        for texto in erros.values():
+            flash(texto, "error")
+        return "", 400
     shown = dict(dados, cpf=request.form.get("cpf", ""), telefone=request.form.get("telefone", ""))
     return render_template("v2/cof_nova.html", dados=shown, erros=erros, lead=lead, ligado=ligado,
                            disponiveis=cof_envio.disponiveis(), t=cof_telas, sem_lead=sem_lead), 400
