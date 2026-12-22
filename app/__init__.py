@@ -367,6 +367,7 @@ NEW_COLUMNS = [
     ("v2_lead", "onb_stage_at", "TIMESTAMP"),
     ("v2_lead", "onb_lost_reason", "VARCHAR(80)"),
     ("v2_lead", "consultor_id", "INTEGER"),
+    ("v2_lead_base", "legacy_base_id", "INTEGER"),
 ]
 
 

@@ -9,6 +9,17 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.44] — 22/12/2026 · Trazer as bases do sistema atual para as Bases de leads
+
+- **Trazer do sistema atual**, embaixo de Bases de leads (só para o time): cada base do sistema atual vira uma base de
+  leads com o mesmo nome, prioridade, canais e foco, e cada contato vira um lead em **Lead novo, sem SDR**, como numa
+  planilha importada. Depois é só direcionar para os SDRs.
+- **Trazer todas** ou uma por vez. Base grande vem aos pedaços: o que faltar aparece na tabela e entra no clique
+  seguinte (Continuar).
+- Telefone que já é de um lead do CRM não entra de novo. Se já existe uma base de leads com o mesmo nome, a trazida
+  ganha "(sistema atual)" no nome.
+- As bases do sistema atual não mudam: continuam na aba Bases do sistema atual, com o histórico delas.
+
 ## [2.0.0-alfa.43] — 22/12/2026 · Bases do sistema atual dentro de Bases de leads
 
 - **Bases de leads** ganhou duas abas: **Bases do CRM** (as de antes) e **Bases do sistema atual**, a tela de Bases

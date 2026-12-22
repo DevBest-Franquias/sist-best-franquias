@@ -26,7 +26,7 @@
 {% block content %}
 <div class="v2-head bp-head">
   <div class="grow"><h1>Bases de leads</h1>
-  <p class="muted">Cada base é uma planilha (ou mais de uma) que vira leads do CRM, um por telefone. Os leads entram em Lead novo, sem SDR, e só caem no funil de prospecção de quem receber: use <em>Direcionar</em>. As bases do sistema atual ficam na outra aba.</p></div>
+  <p class="muted">Cada base é uma planilha (ou mais de uma) que vira leads do CRM, um por telefone. Os leads entram em Lead novo, sem SDR, e só caem no funil de prospecção de quem receber: use <em>Direcionar</em>.{% if legacy %} As bases do sistema atual vêm para cá em <a href="#sistema-atual">Trazer do sistema atual</a>, embaixo.{% endif %}</p></div>
   {% set tabs, aba, tabs_label = bases_tabs(), 'crm', 'Bases de leads' %}{% include "v2/_abas.html" %}
 </div>
 
@@ -114,6 +114,41 @@
   </form>
 </dialog>
 {% include "_files_dialog.html" %}
+
+{% if legacy %}
+{% set pending_total = legacy|sum(attribute='pending') %}
+<section class="card" id="sistema-atual">
+  <div class="card-head"><h3>{{ icon('database', 18) }} Trazer do sistema atual</h3>
+  {% if pending_total %}
+  <form method="post" action="{{ url_for('v2.lead_bases_legacy') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary btn-sm" type="submit" data-confirm="Trazer {{ pending_total|num }} contato(s) das bases do sistema atual para as Bases de leads?">{{ icon('download', 14) }}Trazer todas</button>
+  </form>
+  {% endif %}</div>
+  <p class="muted">Cada base do sistema atual vira uma base de leads com o mesmo nome, prioridade, canais e foco, e cada contato vira um lead em Lead novo, sem SDR (como numa planilha importada). Telefone que já é de um lead do CRM não entra de novo. As bases do sistema atual continuam lá, sem mudança, na aba Bases do sistema atual.</p>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Base do sistema atual</th><th class="num">Contatos</th><th>Base de leads</th><th class="num">Faltam trazer</th><th></th></tr></thead>
+    <tbody>
+    {% for row in legacy %}
+    <tr>
+      <td>{{ row.base.name }}</td>
+      <td class="num">{{ row.contacts|num }}</td>
+      <td>{% if row.target %}<a href="{{ url_for('v2.lead_base', base_id=row.target.id) }}">{{ row.target.name }}</a> <span class="muted small">· {{ row.leads|num }} lead(s)</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td class="num">{{ row.pending|num if row.pending else '—' }}</td>
+      <td class="num">{% if row.pending %}
+        <form method="post" action="{{ url_for('v2.lead_bases_legacy') }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="base" value="{{ row.base.id }}">
+          <button class="btn btn-sm" type="submit">{{ 'Continuar' if row.target else 'Trazer' }}</button>
+        </form>
+      {% elif row.target %}<span class="muted small">{{ icon('check', 14) }} Trazida</span>{% else %}<span class="muted small">Já no CRM</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
 {% endblock %}
 {% block scripts %}{{ super() }}<script src="{{ url_for('static', filename='files.js') }}"></script>
 {{ dialog_script() }}

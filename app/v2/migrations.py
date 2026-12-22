@@ -289,6 +289,11 @@ def _fotos(conn) -> None:
     """2.0.0-alfa.28: tabela v2_user_photo (foto de perfil de cada pessoa), criada pelo create_all."""
 
 
+def _bases_trazidas(conn) -> None:
+    """2.0.0-alfa.44: coluna v2_lead_base.legacy_base_id (base do sistema atual trazida para as Bases de leads),
+    criada por NEW_COLUMNS; nada a mudar nos dados."""
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -306,6 +311,7 @@ MIGRATIONS = [
     (14, "2.0.0-alfa.21 · áreas numa lista no topo, na ordem Marketing, Comercial, Onboarding, Ongoing e Gestão",
      _areas_no_topo),
     (15, "2.0.0-alfa.28 · foto de perfil de cada pessoa", _fotos),
+    (16, "2.0.0-alfa.44 · bases do sistema atual trazidas para as Bases de leads", _bases_trazidas),
 ]
 
 

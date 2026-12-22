@@ -3,8 +3,9 @@ planilha, adicionar mais planilhas, nome e descrição, prioridade, canais, foco
 exportar e excluir), só que cada contato da planilha entra direto como lead do CRM (v2_lead.lead_base_id), em Lead
 novo e sem SDR, até o time direcionar.
 
-Nada daqui lê ou escreve nas bases do sistema atual (tabelas base, contact, base_file): elas continuam na seção
-Dados do Pipedrive, como antes. Um telefone que já é de algum lead do CRM não entra de novo (o lead fica onde está).
+As bases do sistema atual (tabelas base e contact) só são lidas: desde a 2.0.0-alfa.44 o time traz cada uma para cá
+(legacy_import), e os contatos viram leads como numa planilha importada. Um telefone que já é de algum lead do CRM não
+entra de novo (o lead fica onde está).
 """
 
 import re
@@ -12,10 +13,10 @@ from dataclasses import dataclass, field
 
 from openpyxl import Workbook
 from openpyxl.styles import Font
-from sqlalchemy import func
+from sqlalchemy import exists, func
 
 from ..goals import now_br
-from ..models import db
+from ..models import Base, Contact, db
 from ..priority import BASE_PRIORITIES
 from ..normalize import first_name_of, normalize_email, normalize_name
 from ..spreadsheet import (EMAIL_ALIASES, EMAIL_KEYWORDS, FIRST_NAME_ALIASES, FULL_NAME_ALIASES, LAST_NAME_ALIASES,
@@ -298,3 +299,69 @@ def direct(base: V2LeadBase, quotas: dict[int, int], user_id: int) -> dict[int |
 
 def safe_filename(name: str) -> str:
     return re.sub(r'[\\/:*?"<>|]+', " ", name).strip() or "base"
+
+
+# ------------------------------------------------------------------ trazer do sistema atual (2.0.0-alfa.44)
+
+LEGACY_CHUNK = 3000  # contatos por vez: cabe no tempo de uma requisição na Vercel; o resto vai no clique seguinte
+
+
+def _pending(query):
+    """Contatos que ainda não viraram lead: nem o contato nem o telefone estão no CRM."""
+    return query.filter(~exists().where(V2Lead.contact_id == Contact.id),
+                        ~exists().where(V2Lead.phone == Contact.phone))
+
+
+def legacy_overview() -> list[dict]:
+    """Bases do sistema atual: quantos contatos, a base de leads para onde foram trazidas e quantos faltam."""
+    bases = Base.query.order_by(Base.name).all()
+    totals = dict(db.session.query(Contact.base_id, func.count(Contact.id)).group_by(Contact.base_id))
+    pending = dict(_pending(db.session.query(Contact.base_id, func.count(Contact.id))).group_by(Contact.base_id))
+    targets = {b.legacy_base_id: b for b in V2LeadBase.query.filter(V2LeadBase.legacy_base_id.isnot(None))}
+    leads = dict(db.session.query(V2Lead.lead_base_id, func.count(V2Lead.id)).filter(
+        V2Lead.lead_base_id.in_([b.id for b in targets.values()] or [0])).group_by(V2Lead.lead_base_id))
+    return [{"base": b, "contacts": totals.get(b.id, 0), "pending": pending.get(b.id, 0), "target": targets.get(b.id),
+             "leads": leads.get(targets[b.id].id, 0) if b.id in targets else 0} for b in bases]
+
+
+def _target(legacy: Base, user_id: int) -> V2LeadBase:
+    """A base de leads da base do sistema atual (criada na primeira vez, com o mesmo nome, prioridade, canais e foco)."""
+    base = V2LeadBase.query.filter_by(legacy_base_id=legacy.id).first()
+    if base is not None:
+        return base
+    name, n = legacy.name[:MAX_NAME], 1
+    while _name_taken(name):
+        n += 1
+        suffix = " (sistema atual)" if n == 2 else f" (sistema atual {n - 1})"
+        name = legacy.name[:MAX_NAME - len(suffix)] + suffix
+    base = V2LeadBase(name=name, description=legacy.description, origin=legacy.name[:120], category="outbound",
+                      priority=legacy.priority or "B", channels=legacy.channels, is_focus=bool(legacy.is_focus),
+                      focus_note=legacy.focus_note, focus_by=legacy.focus_by_id, focus_at=legacy.focus_at,
+                      created_at=now_br(), created_by=user_id, legacy_base_id=legacy.id)
+    db.session.add(base)
+    db.session.flush()
+    return base
+
+
+def legacy_import(legacy_id: int, user_id: int, limit: int = LEGACY_CHUNK) -> tuple[V2LeadBase, int, int]:
+    """Traz até `limit` contatos da base do sistema atual para a base de leads dela, como leads em Lead novo e sem SDR
+    (como numa planilha importada). Pode ser chamado de novo: só entra o que ainda falta. Devolve (base de leads,
+    trazidos agora, que ainda faltam)."""
+    legacy = db.session.get(Base, legacy_id)
+    if legacy is None:
+        raise crm.Refused("Base do sistema atual não encontrada.")
+    base = _target(legacy, user_id)
+    contacts = _pending(Contact.query.filter_by(base_id=legacy.id)).order_by(Contact.id).limit(limit).all()
+    now = now_br()
+    created = [V2Lead(name=(c.full_name or c.first_name)[:255], phone=c.phone, email=c.email, category="outbound",
+                      origin=base.lead_origin[:120], base_id=legacy.id, contact_id=c.id, lead_base_id=base.id,
+                      sdr_id=None, sdr_stage="novo", sdr_stage_at=now, created_at=now, created_by=user_id,
+                      updated_at=now) for c in contacts]
+    db.session.add_all(created)
+    db.session.flush()
+    db.session.add_all([V2LeadEvent(lead_id=lead.id, at=now, user_id=user_id, kind="criado", funnel="sdr",
+                                    to_stage="novo", text=f"Trazido da base {legacy.name} do sistema atual")
+                        for lead in created])
+    db.session.commit()
+    left = _pending(Contact.query.filter_by(base_id=legacy.id)).count()
+    return base, len(created), left
