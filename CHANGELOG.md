@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.84] — 22/12/2026 · Atividade do Foco: editar no canto e botões à direita
+
+- Na ficha do lead, o lápis de **editar** a atividade fica no canto superior direito do card, e os botões de ação
+  (qualificação, agendar, WhatsApp, Ligar…) ficam sempre alinhados à direita, também quando descem para a linha de baixo.
+- **Agendar reunião** presencial no Escritório Best mostra o aviso "Atenção: Você precisa agendar a sala de reuniões no
+  sistema corporativo".
+
 ## [2.0.0-alfa.83] — 22/12/2026 · Importar contatos também dentro de cada base
 
 - Em **Bases de leads**, o botão "+ Cadastrar" passou a se chamar **Importar contatos**. As opções são as mesmas (Lead

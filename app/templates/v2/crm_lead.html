@@ -290,7 +290,7 @@
             {%- endif -%}
           </div>
           {% endif %}
-          {% if mine %}<div class="bp-fa">
+          {% if mine and a.kind != 'meeting' %}<div class="bp-fa">
             {%- if show.sdr and sdr_ctx and not lead.sales_stage and a.kind != 'meeting' -%}
             {#- 2.0.0-alfa.65: as ações do SDR moram na atividade; o id dela vai junto e fica no registro -#}
             {#- 2.0.0-alfa.68: na atividade em que a qualificação foi feita, "Qualificação feita" (abre a qualificação) -#}
@@ -305,7 +305,9 @@
             <button type="button" class="btn btn-sm {{ 'btn-primary' if qual_count == qual_total }}" data-dialog-open="agendar" data-atividade="{{ a.id }}">{{ icon('calendar-plus', 13) }}{{ 'Reagendar reunião' if meetings else 'Agendar reunião' }}</button>
             {%- endif -%}
             {%- endif -%}
-            {{ act_buttons(a, lead, back_url) }}{% if a.kind not in ('meeting', 'wa_wait') %}<a class="icon-btn" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
+            {{ act_buttons(a, lead, back_url) }}</div>
+          {#- 2.0.0-alfa.84: editar no canto superior direito do card, separado das ações -#}
+          {% if a.kind != 'wa_wait' %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}{% endif %}
         </div>
         {% else %}
           {% if lead.sdr_stage == 'novo' and not lead.sales_stage %}

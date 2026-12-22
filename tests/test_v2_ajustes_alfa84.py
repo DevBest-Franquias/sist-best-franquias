@@ -1,0 +1,19 @@
+"""2.0.0-alfa.84: na atividade do Foco, editar fica fora do grupo de ações (canto do card); reunião no Escritório Best
+avisa para agendar a sala no sistema corporativo."""
+
+from .conftest import login
+from .test_v2_atividades import _business, _fmt, _new_lead, _open
+
+
+def test_editar_no_canto_e_aviso_da_sala(app):
+    admin = login(app, "admin")
+    lead = _new_lead(app, admin)
+    admin.post(f"/v2/crm/leads/{lead.id}/etapa", data={"etapa": "tentativa"})
+    page = admin.get(f"/v2/crm/leads/{lead.id}").get_data(as_text=True)
+    item = page.split('<div class="bp-fitem')[1]
+    actions = item.split('<div class="bp-fa">')[1].split("</div>")[0]
+    assert "Iniciar qualificação" in actions and "/editar" not in actions
+    assert 'class="icon-btn bp-fedit"' in item
+    note = page.split('id="agendar"')[1].split("bp-room-note")[1].split("</div>")[0]
+    assert 'data-place-for="best"' in note
+    assert "Você precisa agendar a sala de reuniões no sistema corporativo" in note

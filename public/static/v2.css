@@ -1917,3 +1917,13 @@ dialog { overscroll-behavior: contain; }
 .hero.v2-hero-menu::before { border-radius: inherit; }
 .v2-hero-menu .v2-dropdown-menu { color: var(--text-body); text-align: left; left: 0; right: auto; max-width: calc(100vw - 80px); }
 input.v2-fixed { background: var(--tint-1); color: var(--text-muted); cursor: default; }
+
+/* 2.0.0-alfa.84: atividade do Foco, com o editar no canto superior direito e as ações à direita, embaixo */
+.bp-fitem { position: relative; }
+.bp-fa { margin-left: auto; align-self: flex-end; flex-wrap: wrap; justify-content: flex-end; }
+.bp-fa.bp-fmeet { align-self: center; }
+.bp-fitem:has(> .bp-fedit) { min-height: 108px; }
+.bp-fedit { position: absolute; top: 10px; right: 12px; width: 32px; height: 32px; }
+.bp-fitem:has(> .bp-fedit) .bp-fx { padding-right: 36px; }
+.bp-room-note { margin: var(--space-4) 0 0; }
+.bp-room-note[hidden] { display: none; }
