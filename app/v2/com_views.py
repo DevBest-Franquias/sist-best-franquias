@@ -2,8 +2,8 @@
 Configurações → Dados e integrações (só o admin master). Fase 2: as telas do time em Ongoing → Comissões, só consulta.
 
 As telas são as do sistema de comissões (scripts/comissoes_telas.py), abertas num quadro dentro da moldura do BestPipe
-para os estilos não se misturarem; elas leem a API daqui (com_api.py). Não existe rota que grave: a trava não depende da
-tela. São dados financeiros: além da seção Comissões no perfil, a pessoa precisa ter acesso ativo de administrador ou
+para os estilos não se misturarem; elas leem a API daqui (com_api.py). Fase 3: gravação (com_escrita.py), travada até a
+virada, com um modo de teste só para o admin master; a trava é daqui e não depende da tela. São dados financeiros: além da seção Comissões no perfil, a pessoa precisa ter acesso ativo de administrador ou
 operador no sistema de comissões (com_api.pessoa). Franqueado não entra."""
 
 import gzip
@@ -11,11 +11,14 @@ import json
 from functools import wraps
 from urllib.parse import quote
 
-from flask import Response, abort, flash, g, redirect, render_template, request, url_for
+from flask import Response, abort, current_app, flash, g, redirect, render_template, request, url_for
 from flask_login import current_user
+from sqlalchemy.exc import IntegrityError
 
 from ..version import NEXT
-from . import bp, cof_arquivos, com_api, com_copia
+from .. import csrf
+from ..models import AppSetting, db
+from . import bp, cof_arquivos, com_api, com_copia, com_escrita
 
 SISTEMA_ATUAL = "https://comissoes-best-franquias.vercel.app/"
 SO_CONSULTA = "Aqui é só consulta por enquanto. Para alterar, use o sistema de comissões atual."
@@ -38,7 +41,8 @@ def quadro() -> dict | None:
         if item and item.get("when"):
             item["when_br"] = _br(item["when"])
     return {"d1": com_copia.configurado(), "env": com_copia.ENV_TOKEN, "r2": cof_arquivos.configured("com"),
-            "bucket": cof_arquivos.settings("com")["bucket"], "report": relatorio, "reais": reais}
+            "bucket": cof_arquivos.settings("com")["bucket"], "report": relatorio, "reais": reais,
+            "situacao": com_escrita.situacao()}
 
 
 def _voltar():
@@ -82,7 +86,20 @@ def data_com_arquivos():
     return _voltar()
 
 
-# ------------------------------------------------------------------ telas do time (fase 2, só consulta)
+@bp.route("/configuracoes/dados/comissoes/teste", methods=["POST"])
+def data_com_teste():
+    """Abre o teste de gravação, só para o admin master. Quem encerra é a cópia, que também desfaz o que foi gravado."""
+    if not current_user.is_master:
+        abort(403)
+    com_escrita.travar()
+    if com_escrita.situacao() == com_escrita.CONSULTA and com_copia.ultimo_relatorio():
+        AppSetting.put(com_escrita.CHAVE, com_escrita.TESTE)
+        flash("Teste de gravação aberto: só você grava. Para encerrar e desfazer tudo, use Encerrar teste.", "success")
+    db.session.commit()
+    return _voltar()
+
+
+# ------------------------------------------------------------------ telas do time
 
 @bp.route("/comissoes/")
 def com_inicio():
@@ -92,7 +109,8 @@ def com_inicio():
         from .cof_views import _br
 
         relatorio["when_br"] = _br(relatorio["when"])
-    return render_template("v2/comissoes.html", pessoa=pessoa, relatorio=relatorio, sistema=SISTEMA_ATUAL)
+    return render_template("v2/comissoes.html", pessoa=pessoa, relatorio=relatorio, sistema=SISTEMA_ATUAL,
+                           situacao=com_escrita.situacao(), grava=com_escrita.pode_gravar(current_user))
 
 
 @bp.route("/comissoes/telas")
@@ -100,7 +118,8 @@ def com_telas():
     if com_api.pessoa(current_user) is None:
         abort(403)
     return render_template("v2/comissoes_telas.html", versao=NEXT,
-                           config={"consulta": SO_CONSULTA, "publico": SISTEMA_ATUAL})
+                           config={"consulta": "" if com_escrita.pode_gravar(current_user) else SO_CONSULTA,
+                                   "publico": SISTEMA_ATUAL})
 
 
 def _responder(dados, status: int = 200) -> Response:
@@ -177,12 +196,14 @@ def com_api_regra_da_venda(venda_id):
 
 @_api("/arquivos/<arquivo_id>")
 def com_api_arquivo(arquivo_id):
+    a = com_api.arquivo(arquivo_id)
+    return a and servir_arquivo(a, baixar=bool(request.args.get("baixar")))
+
+
+def servir_arquivo(a: dict, baixar: bool = False) -> Response:
     """Apólice, nota, planilha ou foto. O arquivo passa por aqui (as telas também leem planilhas e desenham fotos no
     PDF); só o que não cabe na resposta da Vercel vai por link assinado do R2, que vence em 2 minutos."""
-    a = com_api.arquivo(arquivo_id)
-    if a is None:
-        return None
-    na_pagina = not request.args.get("baixar") and (a["tipo"] == "application/pdf" or a["tipo"].startswith("image/"))
+    na_pagina = not baixar and (a["tipo"] == "application/pdf" or a["tipo"].startswith("image/"))
     disposicao = "inline" if na_pagina else "attachment"
     try:
         if a["tamanho"] > MAX_RESPOSTA:
@@ -197,3 +218,63 @@ def com_api_arquivo(arquivo_id):
     resp.headers["Content-Security-Policy"] = "sandbox"
     resp.headers["Cache-Control"] = "private, no-store"
     return resp
+
+
+# ------------------------------------------------------------------ gravação (fase 3)
+
+def _gravar(fn, so_admin: bool = False):
+    """Rota que grava. Não usa o csrf_token dos formulários, que vence em 1 hora com a tela aberta: exige, como no
+    sistema de comissões, um cabeçalho próprio, que outro site não consegue mandar (e o cookie é SameSite=Lax)."""
+    @wraps(fn)
+    def rota(**args):
+        if request.headers.get("X-Requested-With") != "comissoes":
+            return _responder({"erro": "Requisição recusada."}, 403)
+        u = com_api.pessoa(current_user)
+        if u is None:
+            return _responder({"erro": "Seu login não tem acesso ao sistema de comissões."}, 403)
+        if so_admin and u["perfil"] != "admin":
+            return _responder({"erro": "Só administradores podem fazer isso."}, 403)
+        try:
+            com_escrita.travar()
+            if not com_escrita.pode_gravar(current_user):
+                raise com_escrita.Erro(409, SO_CONSULTA)
+            saida, soltos = fn(u, **args), []
+            if isinstance(saida, tuple):
+                saida, soltos = saida
+            db.session.commit()
+        except com_escrita.Erro as exc:
+            db.session.rollback()
+            return _responder({"erro": exc.mensagem}, exc.status)
+        except IntegrityError:
+            db.session.rollback()
+            return _responder({"erro": "Outra pessoa alterou isso agora. Atualize a página e tente de novo."}, 409)
+        for chave in soltos:  # só depois de valer; se falhar, sobra um arquivo sem dono no bucket e nada se perde
+            try:
+                cof_arquivos.delete(chave, origem="com")
+            except (cof_arquivos.R2Error, OSError) as exc:
+                current_app.logger.warning("Arquivo de comissões não apagado: %s", exc)
+        return _responder(saida)
+
+    return csrf.exempt(rota)
+
+
+def _registrar(metodo: str, caminho: str, so_admin: bool, fn) -> None:
+    @wraps(fn)
+    def com_corpo(u, **args):
+        corpo = request.get_json(silent=True) if request.data else {}
+        if not isinstance(corpo, dict):
+            raise com_escrita.Erro(400, "Requisição inválida.")
+        return fn(u, corpo, **args)
+
+    bp.add_url_rule(f"/comissoes/api{caminho}", endpoint=f"com_grava_{fn.__name__}",
+                    view_func=_gravar(com_corpo, so_admin), methods=[metodo])
+
+
+for _rota in com_escrita.ROTAS:
+    _registrar(*_rota)
+
+
+@bp.route("/comissoes/api/arquivos", methods=["POST"])
+@_gravar
+def com_grava_arquivo(u):
+    return com_escrita.receber_arquivo(u, request.files.get("arquivo"))

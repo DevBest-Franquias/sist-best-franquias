@@ -1,4 +1,4 @@
-"""Comissões no BestPipe, fase 1: tabelas v2_com_, cópia espelho do D1, conferência em centavos e bucket do R2."""
+"""Comissões no BestPipe: cópia espelho do D1 e conferência (fase 1), telas do time (fase 2) e gravação (fase 3)."""
 
 import io
 import re
@@ -6,8 +6,8 @@ import sqlite3
 
 import pytest
 
-from app.models import User, db
-from app.v2 import cof_arquivos, com_copia
+from app.models import AppSetting, User, db
+from app.v2 import cof_arquivos, com_copia, com_escrita
 from app.v2.com_tabelas import ESQUEMA, TABELAS
 
 from .conftest import login
@@ -194,6 +194,13 @@ def test_arquivos_do_bucket(app, origem, monkeypatch):
 # ------------------------------------------------------------------ fase 2: telas do time, só consulta
 
 API = "/v2/comissoes/api"
+FRONT = {"X-Requested-With": "comissoes"}
+
+
+def _situacao(app, valor):
+    with app.app_context():
+        AppSetting.put(com_escrita.CHAVE, valor)
+        db.session.commit()
 
 
 def _com_dados(app, papel="admin"):
@@ -235,11 +242,12 @@ def test_sem_acesso_ativo_do_time_nao_abre(app, client, origem, mudanca):
     with app.app_context():
         db.session.execute(TABELAS["usuarios"].update().where(TABELAS["usuarios"].c.id == "u1").values(**mudanca))
         db.session.commit()
-    rotas = [r.rule for r in app.url_map.iter_rules() if r.rule.startswith("/v2/comissoes/") and
-             r.rule != "/v2/comissoes/"]
-    assert len(rotas) >= 10
-    for rota in rotas:
-        resposta = client.get(re.sub("<.*?>", "a1", rota))
+    _situacao(app, com_escrita.LIGADO)
+    rotas = [(m, r.rule) for r in app.url_map.iter_rules() if r.rule.startswith("/v2/comissoes/") and
+             r.rule != "/v2/comissoes/" for m in r.methods - {"HEAD", "OPTIONS"}]
+    assert len(rotas) >= 50
+    for metodo, rota in rotas:
+        resposta = client.open(re.sub("<.*?>", "1", rota), method=metodo, headers=FRONT)
         assert resposta.status_code == (403 if "/api/" in rota else 302), rota  # a página volta para o início
     tela = client.get("/v2/comissoes/").get_data(as_text=True)
     assert "Sem acesso" in tela and "iframe" not in tela
@@ -254,11 +262,19 @@ def test_sem_a_secao_no_perfil_nao_abre(app, user_client, origem):
     assert user_client.get(f"{API}/dados").status_code != 200
 
 
-def test_nada_grava(app):
-    """Nenhuma rota de comissões aceita gravação nesta fase, seja qual for a tela que chame."""
-    for r in app.url_map.iter_rules():
-        if r.rule.startswith("/v2/comissoes/"):
-            assert r.methods <= {"GET", "HEAD", "OPTIONS"}, r.rule
+def test_nada_grava_ate_a_virada(app, client, origem):
+    """Em consulta, toda rota que grava é recusada, seja qual for a tela que chame, e nada muda."""
+    _com_dados(app)
+    with app.app_context():
+        antes = {nome: _linhas(nome) for nome in ESQUEMA}
+    rotas = [(m, re.sub("<int:.*?>", "1", re.sub("<(?!int).*?>", "v1", r.rule))) for r in app.url_map.iter_rules()
+             if r.rule.startswith("/v2/comissoes/") for m in r.methods - {"GET", "HEAD", "OPTIONS"}]
+    assert len(rotas) > 40
+    for metodo, rota in rotas:
+        r = client.open(rota, method=metodo, json={}, headers=FRONT)
+        assert r.status_code == 409 and "só consulta" in r.json["erro"], rota
+    with app.app_context():
+        assert antes == {nome: _linhas(nome) for nome in ESQUEMA}
 
 
 def test_master_entra_sem_cadastro_la(app, origem):
@@ -304,3 +320,127 @@ def test_regras_ficam_no_servidor():
     assert com_api.regras_comissao()["consorcio"][0]["parcelas"] and str(
         com_api.regras_comissao()["consorcio"][0]["parcelas"][0]) not in js
     assert "parcelas" not in str(com_api.produtos_parceiro())
+
+
+# ------------------------------------------------------------------ fase 3: gravação
+
+VENDA = {"franquiaId": "f1", "produtoId": "saude", "valor": 1000, "data": "2026-12-01", "cliente": "Eva",
+         "bitrix": "https://b.x/1", "parcelas": [{"mes": "2027-01", "bruto": 10.125, "liquido": 8},
+                                                 {"mes": "2026-12", "bruto": 100, "liquido": 79, "status": "pago"}]}
+
+
+def test_teste_so_do_master_e_a_copia_desfaz(app, client, origem):
+    _com_dados(app)
+    assert client.post("/v2/configuracoes/dados/comissoes/teste").status_code in (302, 403)
+    with app.app_context():
+        assert com_escrita.situacao() == com_escrita.CONSULTA  # administrador comum não abre
+    _situacao(app, com_escrita.TESTE)
+    assert client.post(f"{API}/vendas", json=VENDA, headers=FRONT).status_code == 409
+    assert "teste em andamento" in client.get("/v2/comissoes/").get_data(as_text=True)
+    _situacao(app, com_escrita.CONSULTA)
+    make_master(app)
+    master = client
+    master.post("/v2/configuracoes/dados/comissoes/teste")
+    assert "Teste de gravação." in master.get("/v2/comissoes/").get_data(as_text=True)
+    assert "Encerrar teste" in master.get("/v2/configuracoes/dados").get_data(as_text=True)
+    assert master.post(f"{API}/vendas", json=VENDA, headers=FRONT).status_code == 200
+    with app.app_context():
+        assert len(_linhas("vendas")) == 3
+    master.post(COPIAR)
+    with app.app_context():
+        assert len(_linhas("vendas")) == 2 and com_escrita.situacao() == com_escrita.CONSULTA
+
+
+def test_copia_recusada_depois_de_ligado(app, client, origem):
+    _com_dados(app)
+    _situacao(app, com_escrita.LIGADO)
+    assert client.post(f"{API}/vendas", json=VENDA, headers=FRONT).status_code == 200
+    with app.app_context():
+        with pytest.raises(com_copia.ErroCopia):
+            com_copia.copiar()
+        assert len(_linhas("vendas")) == 3
+
+
+def test_venda_e_parcelas(app, client, origem):
+    _com_dados(app, papel="operador")
+    _situacao(app, com_escrita.LIGADO)
+    sem_cabecalho = client.post(f"{API}/vendas", json=VENDA)  # outro site não consegue mandar o cabeçalho
+    assert sem_cabecalho.status_code == 403
+    id_ = client.post(f"{API}/vendas", json=VENDA, headers=FRONT).json["id"]
+    v = next(x for x in client.get(f"{API}/dados").json["vendas"] if x["id"] == id_)
+    assert v["pct"] == 65 and [(p["mes"], p["bruto"], p["status"]) for p in v["parcelas"]] == [
+        ("2026-12", 100, "pago"), ("2027-01", 10.13, "pendente")]
+    # uma parcela inválida: nada muda, nem a venda
+    ruim = {**VENDA, "cliente": "Outra", "parcelas": [{"mes": "2026-12", "liquido": 0}]}
+    r = client.put(f"{API}/vendas/{id_}", json=ruim, headers=FRONT)
+    assert (r.status_code, r.json["erro"]) == (400, "Número inválido.")
+    with app.app_context():
+        assert {x["cliente"] for x in _linhas("vendas")} == {"Carla", "Davi", "Eva"}
+    assert client.put(f"{API}/config", json={}, headers=FRONT).status_code == 403  # só administrador
+
+
+def test_acesso_novo_usa_o_login_do_bestpipe(app, client, origem):
+    _com_dados(app)
+    _situacao(app, com_escrita.LIGADO)
+
+    def criar(**dados):
+        return client.post(f"{API}/usuarios", json={"nome": "Nova", "perfil": "operador", **dados}, headers=FRONT)
+
+    assert "login no BestPipe" in criar(email="ninguem@x.com").json["erro"]
+    assert "ainda não foi definido" in criar(email="f@x.com", perfil="franqueado", franquiaId="f1").json["erro"]
+    with app.app_context():
+        user = User(username="nova", name="Nova", email="nova@x.com")
+        user.set_password("senha123")
+        db.session.add(user)
+        db.session.commit()
+        uid = user.id
+    id_ = criar(email="Nova@x.com").json["id"]
+    with app.app_context():
+        assert next(x for x in _linhas("usuarios") if x["id"] == id_)["user_id"] == uid
+
+
+def test_arquivos_no_teste_nao_tocam_nos_do_sistema_atual(app, origem, monkeypatch):
+    bucket, apagados = {}, []
+    monkeypatch.setattr(cof_arquivos, "save", lambda k, b, t, origem="cof": bucket.update({(origem, k): b}))
+    monkeypatch.setattr(cof_arquivos, "delete", lambda k, origem="cof": apagados.append(k))
+    monkeypatch.setattr(cof_arquivos, "size", lambda k, origem="cof": 9_000_000)
+    for nome in ("COM_R2_ACCOUNT_ID", "COM_R2_ACCESS_KEY_ID", "COM_R2_SECRET_ACCESS_KEY"):
+        monkeypatch.setenv(nome, "x")
+    origem.inserir("splitc_meses", id="s1", mes="2026-11", arquivo_id="a1", linhas="[]")
+    with app.app_context():
+        com_copia.copiar()
+    make_master(app)
+    master = login(app, "admin")
+    _situacao(app, com_escrita.TESTE)
+
+    def subir():
+        return master.post(f"{API}/arquivos", data={"arquivo": (io.BytesIO(b"abc"), "p.xlsx")}, headers=FRONT).json
+
+    novo = subir()["id"]
+    assert list(bucket) == [("com", f"teste/{novo}.xlsx")]
+    corpo = {"mes": "2026-11", "modo": "substituir", "linhas": [{"contrato": "1", "bruto": 1}]}
+    assert master.post(f"{API}/splitc", json={**corpo, "arquivoId": novo}, headers=FRONT).json["substituiu"]
+    assert apagados == []  # a planilha a1 ainda é do sistema atual
+    master.post(f"{API}/splitc", json={**corpo, "arquivoId": subir()["id"]}, headers=FRONT)
+    assert apagados == [f"teste/{novo}.xlsx"]
+    # acima do limite da Vercel: sobe direto no R2 e só entra depois de conferido o tamanho
+    s = master.post(f"{API}/arquivos/envio", json={"nome": "g.pdf", "tipo": "application/pdf", "tamanho": 9_000_000},
+                    headers=FRONT).json
+    assert "/comissoes-best-arquivos/teste/" in s["url"]
+    assert master.post(f"{API}/arquivos/pronto", json={"envio": s["envio"]}, headers=FRONT).json["nome"] == "g.pdf"
+    assert master.post(f"{API}/arquivos/pronto", json={"envio": s["envio"] + "x"}, headers=FRONT).status_code == 400
+    grande = {"nome": "g.pdf", "tipo": "application/pdf", "tamanho": 11_000_000}
+    assert master.post(f"{API}/arquivos/envio", json=grande, headers=FRONT).status_code == 413
+
+
+def test_anexo_da_nota_por_link(app, client, origem, monkeypatch):
+    monkeypatch.setattr(cof_arquivos, "read", lambda chave, origem="cof": b"%PDF")
+    origem.con.execute("UPDATE notas SET anexo_id = 'a1'")
+    _com_dados(app)
+    _situacao(app, com_escrita.LIGADO)
+    token = client.post(f"{API}/notas/n1/link-anexo", json={}, headers=FRONT).json["token"]
+    fora = app.test_client()  # sem login
+    assert fora.get(f"/comissoes/anexo/{token}").data == b"%PDF"
+    assert fora.get(f"/comissoes/anexo/{'0' * 32}").status_code == 404
+    _situacao(app, com_escrita.CONSULTA)
+    assert fora.get(f"/comissoes/anexo/{token}").status_code == 404

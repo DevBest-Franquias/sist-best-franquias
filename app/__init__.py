@@ -147,6 +147,9 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(integrations_bp)
     from .v2.cof_publico import bp as cof_publico_bp
 
+    from .v2.com_publico import bp as com_publico_bp
+
+    app.register_blueprint(com_publico_bp)  # anexo da nota por link (sem login; só depois de a gravação abrir)
     app.register_blueprint(cof_publico_bp)  # páginas do candidato da COF (sem login; desligadas até a virada)
     app.register_blueprint(v2_bp)  # nova versão (revamp); o perfil de acesso decide o que cada pessoa vê
     from .v2 import shell as v2_shell
@@ -209,7 +212,7 @@ def create_app(config: dict | None = None) -> Flask:
         (v2/secoes.py), que para o SDR é o mesmo: metas e ligações."""
         from .permissions import SDR_BLUEPRINTS, sdr_owner_id
 
-        if g.get("v2_shell") or request.blueprint == "cof_publico":  # páginas do candidato: regras próprias
+        if g.get("v2_shell") or request.blueprint in ("cof_publico", "com_publico"):  # páginas sem login: regras próprias
             return None
         if request.endpoint and request.blueprint not in SDR_BLUEPRINTS and request.endpoint != "static" \
                 and sdr_owner_id() is not None:

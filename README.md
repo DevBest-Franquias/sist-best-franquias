@@ -195,7 +195,7 @@ gunicorn -w 2 -b 0.0.0.0:8000 wsgi:app
 | `COM_D1_TOKEN` | — | Token do Cloudflare só de leitura (D1 Read), para trazer os dados do sistema de comissões. Some depois da virada. |
 | `COM_CF_ACCOUNT_ID` | o mesmo de `R2_ACCOUNT_ID` | Conta do Cloudflare onde está o banco de comissões. |
 | `COM_D1_DATABASE_ID` | banco `comissoes-best` | Id do banco de comissões, se um dia mudar. |
-| `COM_R2_ACCOUNT_ID`, `COM_R2_ACCESS_KEY_ID`, `COM_R2_SECRET_ACCESS_KEY`, `COM_R2_BUCKET` | as da COF; bucket `comissoes-best-arquivos` | Só se o bucket de comissões precisar de outra conta ou chave. |
+| `COM_R2_ACCOUNT_ID`, `COM_R2_ACCESS_KEY_ID`, `COM_R2_SECRET_ACCESS_KEY`, `COM_R2_BUCKET` | as da COF; bucket `comissoes-best-arquivos` | Só se o bucket de comissões precisar de outra conta ou chave. Para gravar arquivos, a chave precisa de *Object Read & Write*. |
 
 Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pytest -n auto` (cada processo cria o próprio banco, `<nome>_gw0`, `_gw1`…).
 

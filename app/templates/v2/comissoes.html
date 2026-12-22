@@ -17,7 +17,11 @@
 </div>
 {% else %}
 <div class="v2-com">
+  {% if situacao == 'teste' %}
+  <p class="v2-com-aviso small teste">{{ icon('alert-triangle', 14) }}<span>{% if grava %}<b>Teste de gravação.</b> O que você gravar aqui é apagado ao encerrar o teste. O que vale continua no <a href="{{ sistema }}" target="_blank" rel="noopener">sistema de comissões atual</a>.{% else %}<b>Só consulta, com um teste em andamento.</b> Os números podem não bater. Use o <a href="{{ sistema }}" target="_blank" rel="noopener">sistema de comissões atual</a>.{% endif %}</span></p>
+  {% elif situacao != 'ligado' %}
   <p class="v2-com-aviso small">{{ icon('eye', 14) }}<span><b>Só consulta.</b> Dados de {{ relatorio.when_br }}. Para alterar, use o <a href="{{ sistema }}" target="_blank" rel="noopener">sistema de comissões atual</a>.</span></p>
+  {% endif %}
   <iframe class="v2-com-quadro" title="Comissões" data-src="{{ url_for('v2.com_telas') }}"></iframe>
 </div>
 <script>

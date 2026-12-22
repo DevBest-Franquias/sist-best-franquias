@@ -4,8 +4,9 @@ O banco de lá é um Cloudflare D1, que não aceita conexão direta: é lido pel
 um token que só tem leitura (D1 Read). Senhas e sessões não são pedidas.
 
 É um espelho, diferente da cópia da COF: além de trazer o que é novo e atualizar o que mudou, tira daqui o que foi
-excluído lá. Lá as parcelas são regravadas a cada edição da venda; uma que sobrasse aqui estragaria os totais. Nada é
-gravado no BestPipe por outro caminho até a virada, então não há o que perder. Ou entra tudo ou não entra nada: se a
+excluído lá. Lá as parcelas são regravadas a cada edição da venda; uma que sobrasse aqui estragaria os totais. Se havia
+um teste de gravação (com_escrita.py), a cópia desfaz o que foi gravado nele e o encerra. Depois da virada ela é
+recusada, porque apagaria o que foi criado aqui. Ou entra tudo ou não entra nada: se a
 leitura falhar no meio, o que já estava aqui fica como estava.
 
 No fim confere com contas feitas lá, separadas da cópia: linhas de cada tabela, e quantidade e soma em centavos das
@@ -191,6 +192,11 @@ def copiar(user_id: int | None = None) -> dict:
     if not configurado():
         raise ErroCopia(f"Falta a variável {ENV_TOKEN} na Vercel (e {ENV_CONTA}, se a conta do Cloudflare não for a "
                         "mesma do R2 da COF).")
+    from . import com_escrita
+
+    valendo = "As comissões já valem no BestPipe: trazer os dados de novo apagaria o que foi criado aqui."
+    if com_escrita.situacao() == com_escrita.LIGADO:
+        raise ErroCopia(valendo)
     inicio = datetime.now(timezone.utc).replace(tzinfo=None)
     origem = {nome: _ler(nome) for nome in ESQUEMA}
     if not origem["franquias"] and db.session.execute(TABELAS["franquias"].select().limit(1)).first():
@@ -199,9 +205,13 @@ def copiar(user_id: int | None = None) -> dict:
                         f"{ENV_BANCO}.")
     avisos = _novidades(origem)
     try:
+        com_escrita.travar()
+        if com_escrita.situacao() == com_escrita.LIGADO:
+            raise ErroCopia(valendo)
         tabelas = [_espelhar(nome, linhas) for nome, linhas in origem.items()]
         pessoas = _ligar_pessoas()
         problemas = _conferir()
+        com_escrita.AppSetting.put(com_escrita.CHAVE, com_escrita.CONSULTA)  # encerra o teste, se havia
         db.session.commit()
     except Exception:
         db.session.rollback()

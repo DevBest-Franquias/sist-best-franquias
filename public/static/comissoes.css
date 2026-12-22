@@ -9,3 +9,6 @@
 .topbar .nav-a { color: var(--neutral-600); }
 .topbar .nav-a:hover { background: var(--purple-50); color: var(--roxo-escuro); }
 .topbar .nav-a.active { background: var(--purple-100); color: var(--roxo-escuro); font-weight: 600; }
+
+/* O login é o do BestPipe: não há senha para definir no cadastro de acesso */
+#u-s-box { display: none; }

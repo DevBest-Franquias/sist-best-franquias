@@ -103,12 +103,15 @@
   <div class="bp-list">
     <div class="bp-arow"><span class="bp-ai">{{ icon('database', 16) }}</span><span class="grow"><b>Banco de comissões</b><br><span class="muted small">Só leitura, pela API do Cloudflare. Token na variável <code>{{ com.env }}</code> da Vercel.</span></span>{% if com.d1 %}<span class="bp-bd green">Configurado</span>{% else %}<span class="bp-bd amber">Falta a variável</span>{% endif %}</div>
     <div class="bp-arow"><span class="bp-ai">{{ icon('file-text', 16) }}</span><span class="grow"><b>Arquivos no R2</b><br><span class="muted small">Bucket <code>{{ com.bucket }}</code>. Usa as chaves da COF ou, se houver, as variáveis <code>COM_R2_</code>.</span></span>{% if com.r2 %}<span class="bp-bd green">Configurado</span>{% else %}<span class="bp-bd amber">Faltam as variáveis</span>{% endif %}</div>
+    <div class="bp-arow"><span class="bp-ai">{{ icon('pencil', 16) }}</span><span class="grow"><b>Gravação</b><br><span class="muted small">{% if com.situacao == 'teste' %}Teste aberto: só o admin master grava em Ongoing → Comissões. Encerrar traz os dados do sistema atual de novo e apaga o que foi gravado no teste.{% else %}Travada até a virada. No teste, só o admin master grava, e tudo é desfeito ao encerrar. O sistema atual não é afetado.{% endif %}</span></span>{% if com.situacao == 'teste' %}<span class="bp-bd amber">Em teste</span>{% else %}<span class="bp-bd">Só consulta</span>{% endif %}</div>
   </div>
   <div class="bp-row">
     <form method="post" action="{{ url_for('v2.data_com_copiar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn btn-primary btn-sm" type="submit" {{ 'disabled' if not com.d1 }}>{{ icon('download', 14) }}{{ 'Trazer de novo' if com.report and com.report.tables else 'Trazer os dados' }}</button></form>
+      <button class="btn btn-primary btn-sm" type="submit" {{ 'disabled' if not com.d1 }}>{{ icon('download', 14) }}{{ 'Encerrar teste' if com.situacao == 'teste' else 'Trazer de novo' if com.report and com.report.tables else 'Trazer os dados' }}</button></form>
     <form method="post" action="{{ url_for('v2.data_com_arquivos') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-sm" type="submit" {{ 'disabled' if not (com.r2 and com.report and com.report.tables) }}>{{ icon('check-circle', 14) }}Conferir arquivos no R2</button></form>
+    {% if com.situacao != 'teste' %}<form method="post" action="{{ url_for('v2.data_com_teste') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm" type="submit" {{ 'disabled' if not (com.report and com.report.tables) }}>{{ icon('pencil', 14) }}Testar gravação</button></form>{% endif %}
     <span class="muted small">Pode rodar quantas vezes precisar: deixa a cópia daqui igual ao sistema de comissões, inclusive no que foi excluído lá.</span>
   </div>
   {% set c = com.report %}

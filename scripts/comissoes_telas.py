@@ -25,12 +25,28 @@ TROCAS = [
     ('  const op = {method: metodo,',
      '  if (window.BESTPIPE.consulta && metodo !== "GET") throw new Error(window.BESTPIPE.consulta);\n'
      '  const op = {method: metodo,'),
+    # recusa em JSON, para a mensagem aparecer na tela
+    ('headers: {"X-Requested-With": "comissoes"}', 'headers: {"X-Requested-With": "comissoes", Accept: "application/json"}'),
     # sessão do BestPipe vencida: o servidor manda para a tela de login, que não cabe dentro do quadro
     ('  const j = await r.json().catch(() => ({}));',
      '  if (r.redirected) { window.top.location.reload(); throw new Error("Sessão expirada"); }\n'
      '  const j = await r.json().catch(() => ({}));'),
     # link de venda do franqueado: continua no endereço de sempre
     ('location.origin + location.pathname + "#/registrar/"', 'window.BESTPIPE.publico + "#/registrar/"'),
+    # anexo da nota sem login (vai no PDF de solicitação de pagamento)
+    ('${location.origin}/api/publico/anexo/', '${location.origin}/comissoes/anexo/'),
+    # arquivo que não passa pela Vercel (acima de 4 MB): o navegador sobe direto no R2
+    ('  const fd = new FormData(); fd.append("arquivo", a.file);\n',
+     '  if (a.file.size > 4000000) {\n'
+     '    const s = await api("POST", "/arquivos/envio", {nome: a.file.name, tipo: a.file.type, tamanho: a.file.size});\n'
+     '    let foi; try { foi = (await fetch(s.url, {method: "PUT", body: a.file, headers: {"Content-Type": s.tipo}})).ok; } '
+     'catch (e) { foi = false; }\n'
+     '    if (!foi) throw new Error("O arquivo não subiu. Se ele tem mais de 4 MB, avise o administrador do BestPipe.");\n'
+     '    return (await api("POST", "/arquivos/pronto", {envio: s.envio})).id;\n'
+     '  }\n'
+     '  const fd = new FormData(); fd.append("arquivo", a.file);\n'),
+    # o login é o do BestPipe: não há senha para definir aqui
+    (' else if (!id) return fail("Defina uma senha de pelo menos 8 caracteres.");', ''),
 ]
 
 

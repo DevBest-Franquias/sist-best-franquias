@@ -141,27 +141,27 @@ def read(object_key: str, origem: str = "cof") -> bytes:
         raise R2Error(f"R2 respondeu {exc.code} ao ler {object_key}.") from exc
 
 
-def save(object_key: str, body: bytes, content_type: str = "application/pdf") -> None:
+def save(object_key: str, body: bytes, content_type: str = "application/pdf", origem: str = "cof") -> None:
     try:
-        with _request("PUT", object_key, body, content_type):
+        with _request("PUT", object_key, body, content_type, origem=origem):
             return None
     except urllib.error.HTTPError as exc:
         raise R2Error(f"R2 respondeu {exc.code} ao gravar {object_key}.") from exc
 
 
-def delete(object_key: str) -> None:
+def delete(object_key: str, origem: str = "cof") -> None:
     try:
-        with _request("DELETE", object_key):
+        with _request("DELETE", object_key, origem=origem):
             return None
     except urllib.error.HTTPError as exc:
         if exc.code != 404:
             raise R2Error(f"R2 respondeu {exc.code} ao apagar {object_key}.") from exc
 
 
-def size(object_key: str) -> int | None:
+def size(object_key: str, origem: str = "cof") -> int | None:
     """Tamanho do arquivo, ou None se ele não existe no bucket."""
     try:
-        with _request("HEAD", object_key) as response:
+        with _request("HEAD", object_key, origem=origem) as response:
             return int(response.headers.get("Content-Length") or 0)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:

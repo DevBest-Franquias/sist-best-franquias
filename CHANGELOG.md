@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.67] — 22/12/2026 · Comissões, fase 3: gravação travada até a virada, e ícone novo da aba
+
+- **Comissões já sabe gravar**: vendas, parcelas, notas, SplitC, análises, unidades, fornecedores, acessos e
+  configurações, com as mesmas regras do sistema atual. Fica travado até a virada: o sistema atual continua valendo.
+- **Testar gravação** (Configurações → Dados e integrações, só o admin master): grava de verdade nas telas de comissões e,
+  ao encerrar, tudo volta a ser igual ao sistema atual.
+- O PDF de solicitação de pagamento funciona no teste, com o link da nota abrindo sem login.
+- **Ícone da aba do navegador**: "b" branco sobre o roxo da marca, nítido também no modo escuro.
+
 ## [2.0.0-alfa.66] - 22/12/2026 · Onboarding: 30 dias úteis sem feriados e etapas em barra
 
 - **Prazo de 30 dias úteis**, contados do início do onboarding: pula fins de semana e feriados. Os feriados nacionais

@@ -3,9 +3,9 @@
 Plano para o sistema de comissões (`DevBest-Franquias/comissoes-best-franquias`) rodar nativo no BestPipe, com o mesmo
 caminho usado na COF. Levantado em 22/12/2026, a partir do código (último commit lido: `a18163e`).
 
-**Situação (22/12/2026):** fases 1 e 2 no BestPipe (2.0.0-alfa.56 e alfa.58), esperando as variáveis na Vercel para
-trazer os dados. Tudo só consulta: o sistema atual continua valendo. Franqueado sem acesso: a forma de entrada ainda está
-em decisão.
+**Situação (22/12/2026):** fases 1 e 2 prontas, com os dados reais conferidos ao centavo e os 82 arquivos no bucket.
+Fase 3 (gravação) pronta e travada: o sistema atual continua valendo, e só o admin master grava, num teste que se desfaz.
+Franqueado sem acesso: a forma de entrada ainda está em decisão.
 
 ## O que existe hoje
 
@@ -77,7 +77,6 @@ Na alternativa A eles continuam no mesmo endereço. Na B, o sistema antigo redir
 
 ## Falta confirmar
 
-- Se o R2 do comissões está na mesma conta do Cloudflare da COF, e se a chave que o BestPipe usa alcança esse bucket.
 - Tamanho da resposta de `/api/dados` com os dados reais: ela traz tudo de uma vez e precisa caber nos 4,5 MB.
 
 ## Fase 1: como usar
@@ -110,3 +109,22 @@ Em Configurações → Dados e integrações → Comissões (só o admin master)
 - Conferência feita com a API original rodando localmente e os mesmos dados fictícios: 171 leituras, como administrador e
   como operador, em SQLite e Postgres, com respostas iguais. A única diferença é a ordem das categorias dentro de cada
   fornecedor, que aqui segue a ordem do cadastro de categorias.
+
+## Fase 3: como funciona
+
+- As regras de gravação estão em `app/v2/com_escrita.py`, com a mesma validação e as mesmas mensagens da API de lá.
+- **Três situações** (AppSetting `v2.comissoes`): consulta (padrão), teste e ligado. A trava é do servidor e vale para
+  toda rota que grava.
+- **Teste:** Configurações → Dados e integrações → Comissões → Testar gravação. Só o admin master grava. Encerrar teste
+  traz os dados do sistema atual de novo e apaga o que foi gravado. Arquivo enviado no teste vai para a pasta `teste/` do
+  bucket e pode ficar lá; os arquivos do sistema atual nunca são apagados.
+- **Ligado:** quem liga é a virada (fase 5). A partir daí a cópia é recusada, porque apagaria o que foi criado aqui.
+- **Arquivos:** a chave do R2 precisa de *Object Read & Write*. Acima de 4 MB (limite da Vercel) o navegador envia direto
+  ao bucket, que precisa liberar no CORS o `PUT` vindo do endereço do BestPipe.
+- **Anexo da nota sem login:** `/comissoes/anexo/<token>`, o link que vai no PDF de solicitação de pagamento.
+- **Diferenças de propósito:** não há senha (administrador e operador entram com o login do BestPipe de mesmo e-mail);
+  acesso novo de franqueado é recusado até a decisão; "hoje" é a data de Brasília (lá é a de Londres, que vira às 21h).
+- Não vieram, porque nenhuma tela usa: comparativos antigos, % por produto da unidade e pagar o mês inteiro.
+- Conferência: 173 gravações iguais na API original e aqui, válidas e inválidas, comparando as respostas e depois todas
+  as tabelas linha a linha, em SQLite e Postgres. Só uma resposta mudou: excluir uma planilha que também é apólice de uma
+  venda dá erro lá; aqui a planilha sai do mês e o arquivo continua na venda.

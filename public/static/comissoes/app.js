@@ -58,7 +58,7 @@ let DB = null, SESSAO = null;
 const SIMULADOR_ATIVO = false; // Simulador pausado: some do menu e o endereço volta para o Painel
 async function api(metodo, caminho, dados) {
   if (window.BESTPIPE.consulta && metodo !== "GET") throw new Error(window.BESTPIPE.consulta);
-  const op = {method: metodo, headers: {"X-Requested-With": "comissoes"}, credentials: "same-origin"};
+  const op = {method: metodo, headers: {"X-Requested-With": "comissoes", Accept: "application/json"}, credentials: "same-origin"};
   if (dados instanceof FormData) op.body = dados;
   else if (dados !== undefined) { op.headers["Content-Type"] = "application/json"; op.body = JSON.stringify(dados); }
   let r;
@@ -113,6 +113,12 @@ async function acao(fn, msg, btn) {
 }
 async function enviaArquivo(a) {
   if (!a || !a.file) return a ? a.id : null;
+  if (a.file.size > 4000000) {
+    const s = await api("POST", "/arquivos/envio", {nome: a.file.name, tipo: a.file.type, tamanho: a.file.size});
+    let foi; try { foi = (await fetch(s.url, {method: "PUT", body: a.file, headers: {"Content-Type": s.tipo}})).ok; } catch (e) { foi = false; }
+    if (!foi) throw new Error("O arquivo não subiu. Se ele tem mais de 4 MB, avise o administrador do BestPipe.");
+    return (await api("POST", "/arquivos/pronto", {envio: s.envio})).id;
+  }
   const fd = new FormData(); fd.append("arquivo", a.file);
   const r = await api("POST", "/arquivos", fd);
   return r.id;
@@ -3066,7 +3072,7 @@ async function baixarPdfPagamento(fid, m) {
     const d = dadosNotaSplitc(fid, reg);
     if (!d.ls.length) throw new Error(`Nenhuma linha desta unidade está classificada como Confere no Comparativo SplitC de ${mesLongo(m)}.`);
     const ns = DB.notas.filter(n => n.franquiaId === fid && n.mes === m && n.tipo === "faturamento" && n.anexo), links = {};
-    await Promise.all(ns.map(async n => { const r = await api("POST", `/notas/${n.id}/link-anexo`, {}); links[n.id] = `${location.origin}/api/publico/anexo/${r.token}`; }));
+    await Promise.all(ns.map(async n => { const r = await api("POST", `/notas/${n.id}/link-anexo`, {}); links[n.id] = `${location.origin}/comissoes/anexo/${r.token}`; }));
     await salvaPdf(htmlPdfPagamento(d, links), nomeSolicitacao("de pagamento", d.f, m));
     toast("PDF baixado");
   } catch (x) { toast(x.message || "Não deu para gerar o PDF.", true); }
@@ -3990,7 +3996,7 @@ function dlgUsuario(id) {
     if (DB.usuarios.some(x => x.email.toLowerCase() === email && x.id !== id)) return fail("Já existe um cadastro com esse e-mail.");
     const dados = {nome:$("#u-n").value.trim(), email, perfil};
     if (perfil === "franqueado") { dados.franquiaId = $("#u-f").value; if (!dados.franquiaId) return fail("Escolha a unidade do franqueado."); }
-    const s = $("#u-s").value; if (s) dados.senha = s; else if (!id) return fail("Defina uma senha de pelo menos 8 caracteres.");
+    const s = $("#u-s").value; if (s) dados.senha = s;
     const btn = e.submitter; btn.disabled = true;
     try { id ? await api("PUT", "/usuarios/" + id, dados) : await api("POST", "/usuarios", dados); closeDialog(); await recarregar(); render(); toast("Cadastro salvo"); }
     catch (x) { fail(x.message); btn.disabled = false; }

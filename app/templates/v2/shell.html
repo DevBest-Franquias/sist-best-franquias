@@ -10,7 +10,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}Nova versão{% endblock %} · BestPipe</title>
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='brand/favicon.png') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='brand/favicon.png') }}?v=2">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='brand/apple-touch-icon.png') }}">
   <link rel="preload" href="{{ url_for('static', filename='brand/ZalandoSans-Variable.ttf') }}" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='v2.css') }}">
@@ -48,7 +49,7 @@
       <a href="{{ url_for('v2.home') }}" title="Início">
         <img class="only-light" src="{{ url_for('static', filename='brand/logo-roxoescuro.png') }}" alt="Best Franquias">
         <img class="only-dark" src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias">
-        <img class="v2-brand-mini" src="{{ url_for('static', filename='brand/favicon.png') }}" alt="Best Franquias">
+        <img class="v2-brand-mini" src="{{ url_for('static', filename='brand/favicon.png') }}?v=2" alt="Best Franquias">
         <span class="v2-brand-name">BestPipe</span>
       </a>
       <button type="button" class="icon-btn v2-menu-close" data-menu-close aria-label="Fechar o menu">{{ icon('x', 16) }}</button>
