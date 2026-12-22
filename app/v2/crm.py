@@ -4,7 +4,7 @@
 Regras (desenho inicial, combinado em 18/12/2026; o funil ainda vai ser redesenhado):
 - todo lead começa em Lead novo; de lá só vai para Tentativa de contato, e nunca volta para Lead novo;
 - agendar (data, hora, closer, tipo) leva o lead para Reunião agendada no funil de prospecção e, ao mesmo tempo, para
-  Reunião agendada no funil de vendas do closer. Desde a 2.0.0-alfa.73 o ganho do SDR é a reunião realizada: quando o
+  Reunião agendada no funil de vendas do closer. Desde a 2.0.0-alfa.74 o ganho do SDR é a reunião realizada: quando o
   closer registra que o potencial franqueado compareceu, o lead vai para Reunião realizada no funil de prospecção;
 - cada agendamento é uma linha própria (v2_meeting); reagendar cria outra, nada é sobrescrito. É daí que saem
   agendadas, reagendadas, realizadas e no-show;
@@ -34,7 +34,7 @@ SDR_STAGES = [("novo", "Lead novo"), ("tentativa", "Tentativa de contato"), ("re
               ("reagendar", "Reagendar"), ("reuniao", "Reunião agendada"), ("realizada", "Reunião realizada"),
               ("perdido", "Perdido")]
 SDR_LABEL = dict(SDR_STAGES)
-# ganho do SDR (2.0.0-alfa.73): a reunião realizada, que só o closer registra (antes era a reunião agendada)
+# ganho do SDR (2.0.0-alfa.74): a reunião realizada, que só o closer registra (antes era a reunião agendada)
 SDR_WIN = "realizada"
 
 SALES_STAGES = [("reuniao", "Reunião agendada"), ("cof", "COF enviada"), ("apto_cfe", "Apto para CFE"),

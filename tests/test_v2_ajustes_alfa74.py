@@ -1,4 +1,4 @@
-"""2.0.0-alfa.73: Reunião realizada é o ganho do SDR (só pelo closer), ficha do lead sem troca de funil e sem a linha
+"""2.0.0-alfa.74: Reunião realizada é o ganho do SDR (só pelo closer), ficha do lead sem troca de funil e sem a linha
 de baixo do nome, qualificação só para ler até clicar em Editar, reunião com a foto do closer e o botão da sala, sem COF
 no funil do SDR e Gestão à Vista vira Liderança."""
 

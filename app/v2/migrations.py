@@ -344,7 +344,7 @@ def _perfil_usuario(conn) -> None:
 
 
 def _reuniao_realizada(conn) -> None:
-    """2.0.0-alfa.73: o ganho do SDR passa a ser a reunião realizada. Leads em Reunião agendada cuja reunião já teve
+    """2.0.0-alfa.74: o ganho do SDR passa a ser a reunião realizada. Leads em Reunião agendada cuja reunião já teve
     comparecimento vão para a nova etapa Reunião realizada do funil de prospecção."""
     conn.execute(text("UPDATE v2_lead SET sdr_stage = 'realizada' WHERE sdr_stage = 'reuniao' AND EXISTS "
                       "(SELECT 1 FROM v2_meeting m WHERE m.lead_id = v2_lead.id AND m.status = 'compareceu')"))
@@ -384,7 +384,7 @@ MIGRATIONS = [
      _onboarding_dias_uteis),
     (21, "2.0.0-alfa.71 · comissões: senha e sessão do franqueado", _comissoes_franqueado),
     (22, "2.0.0-alfa.72 · telefone de cada pessoa (Usuários)", _perfil_usuario),
-    (23, "2.0.0-alfa.73 · funil de prospecção: etapa Reunião realizada (ganho do SDR)", _reuniao_realizada),
+    (23, "2.0.0-alfa.74 · funil de prospecção: etapa Reunião realizada (ganho do SDR)", _reuniao_realizada),
 ]
 
 

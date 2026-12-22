@@ -116,7 +116,7 @@ def test_crm_lead_through_both_funnels(app, client):
     _past(app, second_id)
     closer.post(f"/v2/crm/reunioes/{second_id}/resultado", data={"resultado": "compareceu"})
     lead = _lead(app, "Maria Silva")
-    # 2.0.0-alfa.73: o comparecimento é o ganho do SDR (Reunião realizada); no funil de vendas segue em Reunião agendada
+    # 2.0.0-alfa.74: o comparecimento é o ganho do SDR (Reunião realizada); no funil de vendas segue em Reunião agendada
     assert lead.sdr_stage == "realizada" and lead.sales_stage == "reuniao"
     # SDR não mexe mais no card depois do resultado
     sdr.post(f"{url}/etapa", data={"etapa": "perdido", "motivo": crm.SDR_LOST[0]})

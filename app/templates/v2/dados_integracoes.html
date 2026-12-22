@@ -99,20 +99,20 @@
 
 {% if com %}
 <section class="bp-panel" id="comissoes">
-  <div class="bp-ph"><h3>Comissões</h3><span class="muted small">Cópia do sistema de comissões, que continua valendo: nada muda lá. Só o admin master vê este quadro, e nenhum franqueado tem acesso por aqui</span></div>
+  <div class="bp-ph"><h3>Comissões</h3><span class="muted small">{% if com.situacao == 'ligado' %}As comissões valem no BestPipe. O franqueado entra só pelo endereço de sempre{% else %}Cópia do sistema de comissões, que continua valendo: nada muda lá{% endif %}. Só o admin master vê este quadro</span></div>
   <div class="bp-list">
     <div class="bp-arow"><span class="bp-ai">{{ icon('database', 16) }}</span><span class="grow"><b>Banco de comissões</b><br><span class="muted small">Só leitura, pela API do Cloudflare. Token na variável <code>{{ com.env }}</code> da Vercel.</span></span>{% if com.d1 %}<span class="bp-bd green">Configurado</span>{% else %}<span class="bp-bd amber">Falta a variável</span>{% endif %}</div>
     <div class="bp-arow"><span class="bp-ai">{{ icon('file-text', 16) }}</span><span class="grow"><b>Arquivos no R2</b><br><span class="muted small">Bucket <code>{{ com.bucket }}</code>. Usa as chaves da COF ou, se houver, as variáveis <code>COM_R2_</code>.</span></span>{% if com.r2 %}<span class="bp-bd green">Configurado</span>{% else %}<span class="bp-bd amber">Faltam as variáveis</span>{% endif %}</div>
-    <div class="bp-arow"><span class="bp-ai">{{ icon('pencil', 16) }}</span><span class="grow"><b>Gravação</b><br><span class="muted small">{% if com.situacao == 'teste' %}Teste aberto: só o admin master grava em Ongoing → Comissões. Encerrar traz os dados do sistema atual de novo e apaga o que foi gravado no teste.{% else %}Travada até a virada. No teste, só o admin master grava, e tudo é desfeito ao encerrar. O sistema atual não é afetado.{% endif %}</span></span>{% if com.situacao == 'teste' %}<span class="bp-bd amber">Em teste</span>{% else %}<span class="bp-bd">Só consulta</span>{% endif %}</div>
+    <div class="bp-arow"><span class="bp-ai">{{ icon('pencil', 16) }}</span><span class="grow"><b>Gravação</b><br><span class="muted small">{% if com.situacao == 'ligado' %}Ligada para administradores e operadores, em Ongoing → Comissões.{% elif com.situacao == 'teste' %}Teste aberto: só o admin master grava em Ongoing → Comissões. Encerrar traz os dados do sistema atual de novo e apaga o que foi gravado no teste.{% else %}Travada até a virada. No teste, só o admin master grava, e tudo é desfeito ao encerrar. O sistema atual não é afetado.{% endif %}</span></span>{% if com.situacao == 'ligado' %}<span class="bp-bd green">Ligada</span>{% elif com.situacao == 'teste' %}<span class="bp-bd amber">Em teste</span>{% else %}<span class="bp-bd">Só consulta</span>{% endif %}</div>
   </div>
   <div class="bp-row">
-    <form method="post" action="{{ url_for('v2.data_com_copiar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn btn-primary btn-sm" type="submit" {{ 'disabled' if not com.d1 }}>{{ icon('download', 14) }}{{ 'Encerrar teste' if com.situacao == 'teste' else 'Trazer de novo' if com.report and com.report.tables else 'Trazer os dados' }}</button></form>
+    {% if com.situacao != 'ligado' %}<form method="post" action="{{ url_for('v2.data_com_copiar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary btn-sm" type="submit" {{ 'disabled' if not com.d1 }}{% if com.virada.em %} data-confirm="Trazer os dados de novo apaga o que foi gravado aqui enquanto as comissões estavam ligadas, desde {{ com.virada.em }}. Continuar?"{% endif %}>{{ icon('download', 14) }}{{ 'Encerrar teste' if com.situacao == 'teste' else 'Trazer de novo' if com.report and com.report.tables else 'Trazer os dados' }}</button></form>{% endif %}
     <form method="post" action="{{ url_for('v2.data_com_arquivos') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-sm" type="submit" {{ 'disabled' if not (com.r2 and com.report and com.report.tables) }}>{{ icon('check-circle', 14) }}Conferir arquivos no R2</button></form>
-    {% if com.situacao != 'teste' %}<form method="post" action="{{ url_for('v2.data_com_teste') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if com.situacao == '' %}<form method="post" action="{{ url_for('v2.data_com_teste') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-sm" type="submit" {{ 'disabled' if not (com.report and com.report.tables) }}>{{ icon('pencil', 14) }}Testar gravação</button></form>{% endif %}
-    <span class="muted small">Pode rodar quantas vezes precisar: deixa a cópia daqui igual ao sistema de comissões, inclusive no que foi excluído lá.</span>
+    {% if com.situacao != 'ligado' %}<span class="muted small">Pode rodar quantas vezes precisar: deixa a cópia daqui igual ao sistema de comissões, inclusive no que foi excluído lá.</span>{% endif %}
   </div>
   {% set c = com.report %}
   {% if c and c.tables %}
@@ -134,6 +134,40 @@
   {% if c and c.files %}
   <p class="small {{ 'muted' if not (c.files.missing_count or c.files.different_count) }}">Arquivos conferidos em {{ c.files.when_br }}: {{ c.files.total }}{% if c.files.missing_count %}, <b>faltam {{ c.files.missing_count }}</b>: {{ c.files.missing|join(', ') }}{% endif %}{% if c.files.different_count %}, <b>{{ c.files.different_count }} com outro tamanho</b>: {{ c.files.different|join(', ') }}{% endif %}.</p>
   {% endif %}
+
+  {% set v = com.virada %}
+  <div class="v2-virada" id="virada-comissoes">
+    <div class="v2-virada-head">
+      <h4>{{ icon('rocket', 16) }} Virada</h4>
+      {% if com.situacao == 'ligado' %}<span class="bp-bd green">Ligado no BestPipe</span>{% else %}<span class="bp-bd amber">Sistema de comissões em uso</span>{% endif %}
+    </div>
+    {% if com.situacao == 'ligado' %}
+    <p class="small">As comissões valem no BestPipe{% if v.em %} desde {{ v.em }}{% if v.por %}, ligadas por {{ v.por }}{% endif %}{% endif %}. Se alguém do time ficou sem acesso, crie o login com o mesmo e-mail em Usuários e salve o acesso da pessoa de novo em Comissões → Configurações. Guarde o banco antigo por algumas semanas antes de apagar; o projeto do endereço antigo e o bucket ficam.</p>
+    <form method="post" action="{{ url_for('v2.data_com_virada') }}" class="bp-row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-ghost btn-sm" name="acao" value="desligar" type="submit" data-confirm="Voltar ao sistema de comissões antigo? O que foi gravado aqui desde a virada não existe lá.">{{ icon('undo', 14) }}Desligar e voltar ao sistema antigo</button></form>
+    {% else %}
+    <p class="small muted">Ligar passa as comissões inteiras para o BestPipe: o time usa Ongoing → Comissões, e o franqueado segue no endereço de sempre, com a mesma senha. Só liga se a cópia final conferir, e pode ser desfeito aqui.</p>
+    <ul class="v2-virada-lista">
+      {% for i in v.itens %}
+      <li class="{{ 'is-ok' if i.ok else ('is-err' if i.obrigatorio else 'is-warn') }}">{{ icon('check-circle' if i.ok else ('circle-x' if i.obrigatorio else 'alert-triangle'), 16) }}<span><b>{{ i.titulo }}</b>{% if not i.obrigatorio %} <small class="muted">(recomendado)</small>{% endif %}<br><small class="muted">{{ i.detalhe }}</small></span></li>
+      {% endfor %}
+    </ul>
+    <ol class="small v2-virada-passos">
+      <li>Avise o time para parar de usar o sistema de comissões.</li>
+      <li>Publique a mudança do endereço antigo. A partir daí ele mostra "em atualização", e nada mais entra no sistema antigo.</li>
+      <li>Ligue aqui. Leva cerca de um minuto, e o endereço antigo volta a abrir para os franqueados.</li>
+    </ol>
+    <form method="post" action="{{ url_for('v2.data_com_virada') }}" class="v2-virada-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="v2-virada-check"><input type="checkbox" name="confirmo" value="1" required><span>O time já parou de usar o sistema de comissões.</span></label>
+      <button class="btn btn-primary btn-sm" name="acao" value="ligar" type="submit" {{ 'disabled' if not v.pronto }} data-confirm="Fazer a cópia final e ligar as comissões no BestPipe?">{{ icon('rocket', 14) }}Fazer a cópia final e ligar</button>
+    </form>
+    {% endif %}
+    {% if v.falta_cors %}
+    <details class="small"><summary>Regra CORS do bucket {{ com.bucket }}</summary>
+      <p class="muted">No Cloudflare: R2 → {{ com.bucket }} → Settings → CORS policy → Edit. Cole e salve.</p>
+      <pre class="v2-virada-cors">{{ v.cors }}</pre></details>
+    {% endif %}
+  </div>
 </section>
 {% endif %}
 

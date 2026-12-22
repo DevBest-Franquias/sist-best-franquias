@@ -1,7 +1,8 @@
 """Cópia dos dados do sistema de comissões para as tabelas v2_com_ do BestPipe (fase 1).
 
 O banco de lá é um Cloudflare D1, que não aceita conexão direta: é lido pela API do Cloudflare, só com SELECT e com
-um token que só tem leitura (D1 Read). Senhas e sessões não são pedidas.
+um token que só tem leitura (D1 Read). Senhas e sessões não são pedidas, com uma exceção: na virada vêm os
+códigos (hash) das senhas dos franqueados, para ninguém precisar trocar a sua.
 
 É um espelho, diferente da cópia da COF: além de trazer o que é novo e atualizar o que mudou, tira daqui o que foi
 excluído lá. Lá as parcelas são regravadas a cada edição da venda; uma que sobrasse aqui estragaria os totais. Se havia
@@ -30,6 +31,7 @@ ENV_TOKEN, ENV_CONTA, ENV_BANCO = "COM_D1_TOKEN", "COM_CF_ACCOUNT_ID", "COM_D1_D
 BANCO_PADRAO = "7ba7a2f3-987c-4bec-b305-df9b63fd2443"  # comissoes-best (não é segredo: está no wrangler.toml de lá)
 RELATORIO = ("comissoes", "copia", "ultima")
 PAGINA = 1000
+VIRADA_EM, VIRADA_POR = "v2.comissoes_virada_em", "v2.comissoes_virada_por"
 PAGINA_PESADA = 5  # tabelas com uma planilha inteira em cada linha
 PESADAS = {"splitc_meses", "comparativos"}
 # tabelas de lá que não vêm de propósito
@@ -152,6 +154,21 @@ def _ligar_pessoas() -> list[dict]:
     return pessoas
 
 
+def _trazer_senhas() -> list[str]:
+    """Só na virada: o código da senha de cada franqueado (com_publico.py confere nesse formato). Devolve o que falta;
+    faltando alguma, não traz nenhuma."""
+    linhas = consultar("SELECT id, nome, ativo, senha_hash FROM usuarios WHERE perfil = 'franqueado'")
+    boas = [x for x in linhas if str(x["senha_hash"] or "").startswith("pbkdf2$")]
+    faltam = [f"Franqueado sem senha válida lá: {x['nome']}" for x in linhas if x["ativo"] and x not in boas]
+    if faltam:
+        return faltam
+    db.session.execute(SENHAS.delete())
+    if boas:
+        db.session.execute(SENHAS.insert(), [{"usuario_id": x["id"], "senha_hash": x["senha_hash"], "falhas": 0,
+                                              "bloqueado_ate": 0} for x in boas])
+    return []
+
+
 def _limpar_senhas() -> None:
     """Fica só a senha de quem continua franqueado (some a de um acesso criado no teste de gravação)."""
     t = TABELAS["usuarios"]
@@ -194,8 +211,9 @@ def totais() -> dict:
     return {k: int(v) for k, v in linha.items()}
 
 
-def copiar(user_id: int | None = None) -> dict:
-    """Espelha tudo e devolve (e guarda) o relatório."""
+def copiar(user_id: int | None = None, virada: bool = False) -> dict:
+    """Espelha tudo e devolve (e guarda) o relatório. `virada`: é a cópia final; se tudo conferir, traz as senhas dos
+    franqueados e liga as comissões no BestPipe na mesma transação. Se não, fica como uma cópia comum."""
     if not configurado():
         raise ErroCopia(f"Falta a variável {ENV_TOKEN} na Vercel (e {ENV_CONTA}, se a conta do Cloudflare não for a "
                         "mesma do R2 da COF).")
@@ -219,7 +237,14 @@ def copiar(user_id: int | None = None) -> dict:
         pessoas = _ligar_pessoas()
         _limpar_senhas()
         problemas = _conferir()
-        com_escrita.AppSetting.put(com_escrita.CHAVE, com_escrita.CONSULTA)  # encerra o teste, se havia
+        if virada:  # coluna que a cópia não conhece seria dado perdido
+            problemas += avisos
+            problemas += [] if problemas else _trazer_senhas()
+        ligar = virada and not problemas
+        # fora da virada, encerra o teste, se havia
+        com_escrita.AppSetting.put(com_escrita.CHAVE, com_escrita.LIGADO if ligar else com_escrita.CONSULTA)
+        com_escrita.AppSetting.put(VIRADA_EM, inicio.isoformat(timespec="seconds") if ligar else "")
+        com_escrita.AppSetting.put(VIRADA_POR, str(user_id or "") if ligar else "")
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -250,9 +275,22 @@ def ultimo_relatorio() -> dict | None:
     return doc.as_dict() if doc else None
 
 
-def conferir_arquivos(user_id: int | None = None) -> dict:
-    """Compara a tabela de arquivos com o que está no bucket: se existe e se tem o mesmo tamanho."""
+def _chave_grava() -> bool:
     from . import cof_arquivos
+
+    try:
+        cof_arquivos.save("teste/conferencia.txt", b"ok", "text/plain", origem="com")
+        cof_arquivos.delete("teste/conferencia.txt", origem="com")
+    except (cof_arquivos.R2Error, OSError):
+        return False
+    return True
+
+
+def conferir_arquivos(user_id: int | None = None) -> dict:
+    """Compara a tabela de arquivos com o que está no bucket (se existe e se tem o mesmo tamanho) e testa se a chave
+    grava e se os dois endereços podem mandar arquivo grande direto."""
+    from . import cof_arquivos
+    from .com_publico import SITES
 
     no_bucket = cof_arquivos.listar("com")
     tabela = TABELAS["arquivos"]
@@ -262,6 +300,8 @@ def conferir_arquivos(user_id: int | None = None) -> dict:
     relatorio = ultimo_relatorio() or {}
     relatorio["files"] = {"when": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds"),
                           "total": len(linhas), "missing": faltam[:50], "missing_count": len(faltam),
-                          "different": diferentes[:50], "different_count": len(diferentes)}
+                          "different": diferentes[:50], "different_count": len(diferentes),
+                          "grava": _chave_grava(),
+                          "sem_cors": [s for s in SITES if not cof_arquivos.aceita_envio_de(s, "com")]}
     _guardar(relatorio, user_id)
     return relatorio["files"]

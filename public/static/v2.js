@@ -433,7 +433,7 @@
         var from = inside && inside.querySelector("input[name=atividade]");
         slot.value = open.dataset.atividade || (from ? from.value : "");
       }
-      // qualificação (2.0.0-alfa.73): "ver" abre só a leitura; Editar mostra o formulário
+      // qualificação (2.0.0-alfa.74): "ver" abre só a leitura; Editar mostra o formulário
       var qualView = target && target.querySelector("[data-qual-view]");
       if (qualView) {
         var ver = open.dataset.qualMode === "ver";

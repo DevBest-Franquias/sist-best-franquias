@@ -1,8 +1,11 @@
 """Comissões no BestPipe: cópia espelho do D1 e conferência (fase 1), telas do time (fase 2) e gravação (fase 3)."""
 
+import base64
+import hashlib
 import io
 import re
 import sqlite3
+from email.message import Message
 
 import pytest
 
@@ -174,6 +177,8 @@ def test_arquivos_do_bucket(app, origem, monkeypatch):
                            "<NextContinuationToken>prox</NextContinuationToken></ListBucketResult>").encode())
 
     monkeypatch.setattr(cof_arquivos.urllib.request, "urlopen", abrir)
+    monkeypatch.setattr(com_copia, "_chave_grava", lambda: False)
+    monkeypatch.setattr(cof_arquivos, "aceita_envio_de", lambda site, origem: "bestpipe" in site)
     for nome, valor in (("R2_ACCOUNT_ID", "conta"), ("R2_ACCESS_KEY_ID", "k"), ("R2_SECRET_ACCESS_KEY", "s"),
                         ("R2_BUCKET", "bucket-da-cof")):
         monkeypatch.setenv(nome, valor)
@@ -183,6 +188,7 @@ def test_arquivos_do_bucket(app, origem, monkeypatch):
         com_copia.copiar()
         f = com_copia.conferir_arquivos()
         assert (f["total"], f["missing"], f["different"]) == (3, ["sumiu.pdf"], ["cortado.pdf"])
+        assert not f["grava"] and f["sem_cors"] == ["https://comissoes-best-franquias.vercel.app"]
         assert com_copia.copiar()["files"]["missing_count"] == 1  # a conferência sobrevive a uma cópia nova
     assert "/comissoes-best-arquivos?" in pedidos[0] and "continuation-token=prox" in pedidos[1]
     # as chaves próprias valem no lugar das da COF, sem mexer nas da COF
@@ -485,9 +491,9 @@ def test_fora_do_ar_ate_a_virada(app, client, origem):
     fora = app.test_client()
     for situacao in (com_escrita.CONSULTA, com_escrita.TESTE):
         _situacao(app, situacao)
-        assert _entrar(fora).status_code == 404
+        assert _entrar(fora).status_code == 503
         for caminho in ("/sessao", "/dados", f"/publico/{'a' * 32}", "/arquivos/a1"):
-            assert fora.get(FORA + caminho).status_code == 404
+            assert fora.get(FORA + caminho).status_code == 503
 
 
 def test_franqueado_so_ve_a_propria_unidade(franqueado):
@@ -602,3 +608,110 @@ def test_copia_guarda_so_senha_de_franqueado(app, client, origem):
         db.session.commit()
         com_copia.copiar()
         assert [r.usuario_id for r in db.session.execute(SENHAS.select())] == ["u3"]
+
+
+# ------------------------------------------------------------------ fase 5: a virada
+
+VIRADA = "/v2/configuracoes/dados/comissoes/virada"
+
+
+def _codigo_de_la(senha):
+    """Como o sistema de origem guarda a senha (hashSenha, em api/src/index.ts)."""
+    sal = b"0123456789abcdef"
+    codigo = hashlib.pbkdf2_hmac("sha256", senha.encode(), sal, 100_000)
+    return f"pbkdf2$100000${base64.b64encode(sal).decode()}${base64.b64encode(codigo).decode()}"
+
+
+@pytest.fixture
+def pronto(app, client, origem, monkeypatch):
+    """Tudo certo para virar; cada teste estraga uma coisa. Devolve o que muda de um para outro."""
+    estado = {"antigo": True, "grava": True, "bucket": {"anexos/a1.pdf": 100}}
+    origem.con.execute("UPDATE usuarios SET senha_hash = ? WHERE id = 'u3'", [_codigo_de_la("senha-de-lá")])
+    monkeypatch.setattr("app.v2.com_views._endereco_antigo_aponta_para_ca", lambda: estado["antigo"])
+    monkeypatch.setattr(com_copia, "_chave_grava", lambda: estado["grava"])
+    monkeypatch.setattr(cof_arquivos, "listar", lambda origem: estado["bucket"])
+    monkeypatch.setattr(cof_arquivos, "aceita_envio_de", lambda site, origem: True)
+    _com_dados(app)
+    make_master(app)
+    return estado
+
+
+def _situacao_agora(app):
+    with app.app_context():
+        return com_escrita.situacao()
+
+
+def test_virada(app, client, origem, pronto):
+    origem.inserir("vendas", id="v3", franquia_id="f1", produto_id="saude", data="2026-12-20", cliente="Última", pct=65)
+    client.post(VIRADA, data={"acao": "ligar", "confirmo": "1"})
+    assert _situacao_agora(app) == com_escrita.LIGADO
+    pagina = client.get("/v2/configuracoes/dados").get_data(as_text=True)
+    assert "Virada feita" in pagina and "Desligar e voltar ao sistema antigo" in pagina
+    assert COPIAR not in pagina  # trazer de novo apagaria o que foi criado aqui
+    # o franqueado entra com a mesma senha, e a última venda de lá veio
+    fora = app.test_client()
+    assert _entrar(fora, "errada").status_code == 401
+    assert _entrar(fora, "senha-de-lá").status_code == 200
+    assert {v["id"] for v in fora.get(f"{FORA}/dados").json["vendas"]} == {"v1", "v3"}
+    troca = {"atual": "senha-de-lá", "nova": "senha-nova-1"}
+    assert fora.put(f"{FORA}/minha-senha", json=troca, headers=FRONT).status_code == 200
+    assert _entrar(app.test_client(), "senha-nova-1").status_code == 200
+    # desligar volta para consulta e avisa que a próxima cópia apaga o que foi gravado aqui
+    client.post(VIRADA, data={"acao": "desligar"})
+    assert _situacao_agora(app) == com_escrita.CONSULTA and fora.get(f"{FORA}/dados").status_code == 503
+    assert "apaga o que foi gravado aqui" in client.get("/v2/configuracoes/dados").get_data(as_text=True)
+    client.post(COPIAR)
+    assert "apaga o que foi gravado aqui" not in client.get("/v2/configuracoes/dados").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("estraga", ["antigo", "grava", "bucket", "confirmo", "coluna", "senha", "copia"])
+def test_virada_nao_liga_pela_metade(app, client, origem, pronto, estraga, monkeypatch):
+    from app.v2.com_tabelas import SENHAS
+
+    if estraga in pronto:
+        pronto[estraga] = type(pronto[estraga])()
+    elif estraga == "coluna":
+        origem.con.execute("ALTER TABLE vendas ADD COLUMN nova_coluna TEXT")
+    elif estraga == "senha":
+        origem.con.execute("UPDATE usuarios SET senha_hash = 'x' WHERE id = 'u3'")
+    elif estraga == "copia":
+        monkeypatch.setattr(com_copia, "_conferir", lambda: ["Vendas: 3 lá, 2 aqui"])
+    client.post(VIRADA, data={"acao": "ligar", "confirmo": "" if estraga == "confirmo" else "1"})
+    assert _situacao_agora(app) == com_escrita.CONSULTA
+    assert "ada foi ligado" in (pagina := client.get("/v2/configuracoes/dados").get_data(as_text=True)) \
+        or "Confirme que o time" in pagina
+    with app.app_context():
+        assert not db.session.execute(SENHAS.select()).first()
+
+
+def test_virada_so_do_master(app, client, origem):
+    _com_dados(app)
+    client.post(VIRADA, data={"acao": "ligar", "confirmo": "1"})
+    assert _situacao_agora(app) == com_escrita.CONSULTA
+
+
+@pytest.mark.parametrize("marca, esperado", [("bestpipe", True), (None, False)])
+def test_reconhece_o_endereco_antigo(app, origem, monkeypatch, marca, esperado):
+    """Já apontando para cá, ele responde 503 (fechado) com a marca; o sistema antigo responde 200 sem ela."""
+    from app.v2 import com_views
+
+    r = app.test_client().get(f"{FORA}/sessao")
+    assert (r.status_code, r.headers["X-Comissoes"]) == (503, "bestpipe")
+
+    def abrir(url, timeout=None):
+        assert url == "https://comissoes-best-franquias.vercel.app/api/sessao"
+        cabecalhos = Message()
+        if marca:
+            cabecalhos["X-Comissoes"] = marca
+            raise com_views.urllib.error.HTTPError(url, 503, "", cabecalhos, io.BytesIO())
+        resposta = io.BytesIO(b"{}")
+        resposta.headers = cabecalhos
+        return resposta
+
+    monkeypatch.setattr(com_views.urllib.request, "urlopen", abrir)
+    assert com_views._endereco_antigo_aponta_para_ca() is esperado
+
+
+def test_link_de_arquivo_sem_login_explica(app, client, franqueado):
+    r = app.test_client().get(f"{FORA}/arquivos/a1", headers={"Accept": "text/html"})
+    assert r.status_code == 401 and "entre com a conta da sua unidade" in r.get_data(as_text=True)

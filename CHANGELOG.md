@@ -9,7 +9,7 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.73] — 22/12/2026 · Reunião realizada é o ganho do SDR, ficha do lead mais limpa e Liderança
+## [2.0.0-alfa.74] — 22/12/2026 · Reunião realizada é o ganho do SDR, ficha do lead mais limpa e Liderança
 
 - **Pipeline SDR**: nova coluna **Reunião realizada**, entre Reunião agendada e Perdido. Ela é o ganho do SDR (antes o
   ganho era a reunião agendada). O lead só vai para lá quando o closer registra que o potencial franqueado compareceu;
@@ -28,6 +28,14 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
   - a seção **COF** não aparece no funil do SDR;
   - o botão **WhatsApp** das atividades tem a borda no mesmo verde do texto.
 - **Gestão à Vista** passa a se chamar **Liderança** (área do menu, telas e avisos de metas).
+## [2.0.0-alfa.73] — 22/12/2026 · Comissões, fase 5: a virada pronta para ligar
+
+- **Virada** em Configurações → Dados e integrações → Comissões (só o admin master): lista do que falta, cópia final e
+  liga só se tudo bater. Dá para desligar no mesmo lugar.
+- **Franqueados mantêm a senha**: ela vem na cópia final, ainda codificada, e ninguém precisa trocar nada.
+- **Nenhuma venda se perde no meio**: o BestPipe só liga depois que o endereço antigo parou de gravar no sistema antigo.
+  Nesses minutos ele mostra "em atualização".
+- **Conferir arquivos no R2** também testa se a chave grava e se arquivos acima de 4 MB podem subir.
 
 ## [2.0.0-alfa.72] — 22/12/2026 · Closer com foto, COF sem lead, dados da pessoa e sessões por área
 

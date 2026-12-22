@@ -201,7 +201,7 @@ class _Done:
     id: int = 0
 
 
-SDR_BAR = ["novo", "tentativa", "retorno", "reagendar", "reuniao", "realizada"]  # realizada: 2.0.0-alfa.73
+SDR_BAR = ["novo", "tentativa", "retorno", "reagendar", "reuniao", "realizada"]  # realizada: 2.0.0-alfa.74
 SALES_BAR = ["reuniao", "cof", "apto_cfe", "alinhamentos", "assinatura"]
 ONB_BAR = ["inicio", "implantacao"]
 BARS = {"sdr": SDR_BAR, "vendas": SALES_BAR, "onboarding": ONB_BAR}
