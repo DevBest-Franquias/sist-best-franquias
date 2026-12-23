@@ -947,7 +947,9 @@ def _set_duration(meeting: V2Meeting, link: str, form) -> None:
         found = int(minutes) * 60
     if not 0 < found <= duracao_reuniao.MAX_SECONDS:
         found = meeting.record_seconds if meeting.record_link == link else None
-    if found and found != meeting.record_seconds:
+    if not found:  # obrigatória desde a 2.0.0-alfa.105
+        raise Refused("Não deu para ler a duração por esse link. Informe quantos minutos a reunião durou.")
+    if found != meeting.record_seconds:
         lead = db.session.get(V2Lead, meeting.lead_id)
         _log(lead, "reuniao", funnel="vendas", user_id=current_user.id,
              text=f"Duração da reunião de {meeting.starts_at:%d/%m às %H:%M}: {telefonia.clock(found)} "
@@ -957,11 +959,14 @@ def _set_duration(meeting: V2Meeting, link: str, form) -> None:
 
 def set_held_link(meeting: V2Meeting, form) -> None:
     """Compareceu (2.0.0-alfa.95): a reunião online exige o link da gravação; a presencial, o do Granola
-    (obrigatório desde a 2.0.0-alfa.103). Só dispensa o link quem marca "Dei mole, não gravei" ao registrar
-    (2.0.0-alfa.104)."""
+    (obrigatório desde a 2.0.0-alfa.103). "Dei mole, não gravei" dispensa o link: ao registrar
+    (2.0.0-alfa.104) e depois, na ficha, enquanto não há link (2.0.0-alfa.105)."""
     from . import resumo_reuniao
 
-    if form.get("sem_gravacao") and meeting.status == "agendada":
+    if form.get("sem_gravacao") and not (meeting.record_link or meeting.granola_link):
+        if meeting.status == "compareceu" and not meeting.no_record:
+            _log(db.session.get(V2Lead, meeting.lead_id), "reuniao", funnel="vendas", user_id=current_user.id,
+                 text=f"Reunião de {meeting.starts_at:%d/%m às %H:%M}: não gravada")
         meeting.no_record = True
         return
     link = (form.get("gravacao" if meeting.mode == "online" else "granola") or "").strip()

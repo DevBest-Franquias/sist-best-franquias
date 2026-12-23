@@ -112,7 +112,8 @@ def test_ao_colar_le_e_ao_salvar_registra(app, monkeypatch):
     assert _saved(app, lead_id)[1] == 3000 and "50min00 (informada)" in _saved(app, lead_id)[2][-1]
     for bad in ({"gravacao_seg": "-5"}, {"gravacao_seg": "999999"}, {"gravacao_seg": "0", "gravacao_min": "x"}):
         admin.post(f"{url}/gravacao", data=dict(bad, gravacao=OUTRO + "?" + str(bad)[-9:-2]))
-        assert _saved(app, lead_id)[1] is None  # link novo sem duração não herda a do outro
+        # link novo sem duração não herda a do outro: desde a alfa.105 é recusado e fica o que estava
+        assert _saved(app, lead_id)[:2] == (OUTRO + "?2", 3000)
 
 
 def test_status_da_reuniao_tambem_registra(app, monkeypatch):

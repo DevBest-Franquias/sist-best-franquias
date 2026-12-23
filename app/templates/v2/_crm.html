@@ -18,14 +18,19 @@
 {%- endmacro %}
 
 {#- Link da reunião gravada, com a duração lida do link ao colar (2.0.0-alfa.101, v2.js). Se não der para ler, a pessoa
-    pode informar os minutos. -#}
+    informa os minutos (obrigatório desde a 2.0.0-alfa.105). -#}
 {% macro meet_rec(m, off=False) -%}
 <div class="bp-rec" data-meet-rec="{{ url_for('v2.crm_meeting_duration', meeting_id=m.id) }}">
   <label class="field"><span>Link da reunião gravada <span class="req">*</span></span><input type="url" name="gravacao" maxlength="500" placeholder="https://" value="{{ m.record_link or '' }}" required {{ 'disabled' if off }}></label>
   <input type="hidden" name="gravacao_seg" value="{{ m.record_seconds or '' }}">
   <p class="bp-rec-time" data-rec-time role="status"{% if not m.record_seconds %} hidden{% endif %}>{{ icon('clock', 14) }}<span>Duração da reunião: <b>{{ call_clock(m.record_seconds) }}</b></span></p>
-  <label class="field" data-rec-min hidden><span>Duração em minutos (opcional)</span><input name="gravacao_min" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="Ex.: 45" autocomplete="off"></label>
+  {%- set ask = m.record_link and not m.record_seconds %}
+  <label class="field" data-rec-min{{ '' if ask else ' hidden' }}><span>Duração em minutos <span class="req">*</span></span><input name="gravacao_min" inputmode="numeric" maxlength="4" pattern="0*[1-9][0-9]*" title="Só o número de minutos" placeholder="Ex.: 45" autocomplete="off" required {{ '' if ask and not off else 'disabled' }}></label>
 </div>
+{%- endmacro %}
+
+{% macro no_link(off=False) -%}
+<label class="v2-nolink"><input type="checkbox" name="sem_gravacao" value="1" {{ 'disabled' if off }}><span>Dei mole, não gravei</span></label>
 {%- endmacro %}
 
 {% macro result_form(m, back='') -%}
@@ -45,7 +50,7 @@
       {% endif %}
     </div>
     {#- 2.0.0-alfa.104: marcada, o link some e não é pedido -#}
-    <label class="v2-nolink"><input type="checkbox" name="sem_gravacao" value="1" disabled><span>Dei mole, não gravei</span></label>
+    {{ no_link(True) }}
   </div>
   <input type="text" name="obs" maxlength="2000" placeholder="Observação (opcional)" aria-label="Observação">
   <button class="btn btn-primary btn-sm" type="submit">Registrar</button>

@@ -987,16 +987,22 @@
     recTimer = setTimeout(function () { readRecording(box); }, 400);
   });
   // 2.0.0-alfa.101: duração da reunião gravada; o servidor lê os sites que conhece e o navegador tenta os outros
+  function askMinutes(box, on) {  // escondido, o campo não pode ser exigido
+    var typed = box.querySelector("[data-rec-min]");
+    typed.hidden = !on;
+    typed.querySelector("input").disabled = !on || box.querySelector("[name=gravacao]").disabled;
+  }
   function readMeeting(box) {
     var link = box.querySelector("[name=gravacao]"), keep = box.querySelector("[name=gravacao_seg]"), url = link.value.trim();
-    var line = box.querySelector("[data-rec-time]"), text = line.querySelector("span"), typed = box.querySelector("[data-rec-min]");
+    var line = box.querySelector("[data-rec-time]"), text = line.querySelector("span");
     line.hidden = !/^https:\/\/\S+\.\S+$/.test(url);
-    if (line.hidden) return;
+    if (line.hidden) { link.setCustomValidity(""); return; }
     text.textContent = "Lendo a duração da reunião…";
     function show(s, tip) {
       if (link.value.trim() !== url) return;  // já trocaram o link
       keep.value = s || 0;  // 0: tentou e não conseguiu
-      typed.hidden = !!s;
+      link.setCustomValidity("");
+      askMinutes(box, !s);
       text.textContent = s ? "Duração da reunião: " : tip;
       if (s) { var b = document.createElement("b"); b.textContent = clockText(s); text.appendChild(b); }
     }
@@ -1017,7 +1023,8 @@
     if (!box) return;
     box.querySelector("[name=gravacao_seg]").value = "";
     box.querySelector("[name=gravacao_min]").value = "";
-    box.querySelector("[data-rec-min]").hidden = true;
+    askMinutes(box, false);
+    e.target.setCustomValidity(e.target.value.trim() ? "Aguarde: lendo a duração da reunião." : "");
     clearTimeout(meetTimer);
     meetTimer = setTimeout(function () { readMeeting(box); }, 500);
   });
@@ -1054,15 +1061,16 @@
   // 2.0.0-alfa.95: Compareceu pede o link (gravação ou Granola); nos outros resultados o campo some e não é enviado.
   // 2.0.0-alfa.104: "Dei mole, não gravei" dispensa o link
   document.addEventListener("change", function (e) {
-    var form = (e.target.name === "resultado" || e.target.name === "sem_gravacao") && e.target.closest(".v2-result");
-    var box = form && form.querySelector("[data-held-link]");
-    if (!box) return;
-    var picked = form.querySelector("[name=resultado]:checked"), held = !!picked && picked.value === "compareceu";
-    var none = box.querySelector("[name=sem_gravacao]"), link = box.querySelector("[data-held-url]"), input = link.querySelector("input");
-    box.hidden = !held;
-    none.disabled = !held;
+    var form = (e.target.name === "resultado" || e.target.name === "sem_gravacao") && e.target.closest(".v2-result, .bp-meet-link");
+    var link = form && form.querySelector("[data-held-url]");
+    if (!link) return;
+    var box = form.querySelector("[data-held-link]"), picked = form.querySelector("[name=resultado]:checked");
+    var held = !box || (!!picked && picked.value === "compareceu");  // na ficha, a reunião já é Compareceu
+    var none = form.querySelector("[name=sem_gravacao]"), input = link.querySelector("input"), typed = link.querySelector("[data-rec-min]");
+    if (box) { box.hidden = !held; none.disabled = !held; }
     link.hidden = none.checked;
     input.disabled = !held || none.checked;
+    if (typed) typed.querySelector("input").disabled = input.disabled || typed.hidden;
     if (!input.disabled) input.focus();
   });
   // Reunião não gravada: o lápis mostra o campo, para quando o link aparecer

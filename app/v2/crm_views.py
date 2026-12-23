@@ -505,6 +505,9 @@ def crm_meeting_result(meeting_id):
     return _back(lead)
 
 
+NOT_RECORDED = "Registrado: a reunião não foi gravada."
+
+
 def _summarize(meeting: V2Meeting) -> None:
     """Lê o Granola depois do resultado gravado: se o site falhar, o resultado fica e dá para tentar de novo."""
     try:
@@ -532,7 +535,10 @@ def crm_meeting_granola(meeting_id):
         db.session.rollback()
         flash(str(refused), "error")
     else:
-        _summarize(meeting)
+        if meeting.no_record:
+            flash(NOT_RECORDED, "success")
+        else:
+            _summarize(meeting)
     return _back(lead, "#agendamento")
 
 
@@ -552,6 +558,9 @@ def crm_meeting_recording(meeting_id):
         db.session.rollback()
         flash(str(refused), "error")
     else:
+        if meeting.no_record:
+            flash(NOT_RECORDED, "success")
+            return _back(lead, "#agendamento")
         time_ = f" Duração da reunião: {telefonia.clock(meeting.record_seconds)}." if meeting.record_seconds else ""
         flash(f"Link da reunião gravada salvo.{time_}", "success")
     return _back(lead, "#agendamento")

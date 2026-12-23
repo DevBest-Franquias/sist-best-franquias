@@ -55,7 +55,7 @@ def test_online_exige_a_gravacao(app):
     for link in ("", "gravacao", "http://sem-seguranca.example.com"):
         admin.post(url, data={"resultado": "compareceu", "gravacao": link})
         assert _meeting(app, meeting_id)[:2] == ("agendada", None)
-    admin.post(url, data={"resultado": "compareceu", "gravacao": "https://gravacao.example.com/r"})
+    admin.post(url, data={"resultado": "compareceu", "gravacao": "https://gravacao.example.com/r", "gravacao_min": "45"})
     assert _meeting(app, meeting_id)[:2] == ("compareceu", "https://gravacao.example.com/r")
     assert 'href="https://gravacao.example.com/r"' in admin.get(f"/v2/crm/leads/{lead.id}?funil=vendas").get_data(as_text=True)
 

@@ -161,7 +161,7 @@ def test_schedule_meeting_from_activity(app):
         db.session.commit()
         meeting_id = m.id
     closer.post(f"/v2/crm/reunioes/{meeting_id}/resultado", data={"resultado": "compareceu",
-                                                                  "gravacao": "https://gravacao.example.com/r"})
+                                                                  "gravacao": "https://gravacao.example.com/r", "gravacao_min": "45"})
     assert not any(a.kind in ("meeting", "confirm") for a in _open(app, lead.id))
     # closer: próximo passo obrigatório nas atividades do funil de vendas
     closer.post("/v2/crm/atividades/nova", data={"lead": lead.id, "tipo": "ligacao", "titulo": "Follow-up",

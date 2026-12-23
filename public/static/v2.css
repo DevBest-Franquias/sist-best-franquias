@@ -2132,5 +2132,7 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 .bp-norec { font-size: 13px; color: var(--text-muted); }
 .v2-nolink { display: inline-flex; align-items: center; gap: 8px; margin: var(--space-3) 0 0; font-size: 14px; cursor: pointer; }
 .v2-nolink input { width: 16px; height: 16px; margin: 0; accent-color: var(--text-brand); }
-.v2-result [data-held-url][hidden] + .v2-nolink { margin-top: 0; }
-.v2-result [data-held-url][hidden] { display: none; }
+[data-held-url][hidden] { display: none; }
+[data-held-url][hidden] + .v2-nolink { margin-top: 0; }
+[data-save=none], form:has([name=sem_gravacao]:checked) [data-save=link] { display: none; }
+form:has([name=sem_gravacao]:checked) [data-save=none] { display: inline; }

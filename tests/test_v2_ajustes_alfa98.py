@@ -33,7 +33,7 @@ def test_link_da_gravacao_na_ficha(app):
     for bad in ("", "gravacao", "http://sem-seguranca.example.com", "javascript:alert(1)"):
         admin.post(url, data={"gravacao": bad})
         assert _record(app, meeting_id) is None
-    login(app, "carla").post(url, data={"gravacao": LINK})  # a closer da reunião
+    login(app, "carla").post(url, data={"gravacao": LINK, "gravacao_min": "45"})  # a closer da reunião
     assert _record(app, meeting_id) == LINK
     sec = section(admin)
     assert f'href="{LINK}"' in sec and f'value="{LINK}"' in sec  # o campo continua, com o link

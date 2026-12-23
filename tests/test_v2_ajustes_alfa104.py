@@ -36,11 +36,11 @@ def test_nao_gravou_dispensa_o_link(app, monkeypatch, mode, field, route):
         assert V2LeadEvent.query.filter(V2LeadEvent.text.like("%Compareceu%não gravada%")).count() == 1
     html = page()
     assert "Reunião não gravada" in html and 'class="bp-meet-link" hidden' in html
-    # depois do registro, a caixa não vale: só o link troca a situação
+    # depois do registro, o link troca a situação
     admin.post(f"{url}/{route}", data={"sem_gravacao": "1"})
     assert saved() == ("compareceu", True, None)
     link = "https://notes.granola.ai/d/abc" if mode == "presencial" else "https://gravacao.example.com/1"
-    admin.post(f"{url}/{route}", data={field: link})
+    admin.post(f"{url}/{route}", data={field: link, "gravacao_min": "45"})
     assert saved() == ("compareceu", False, link) and "Reunião não gravada" not in page()
 
 

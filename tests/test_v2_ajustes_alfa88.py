@@ -21,5 +21,5 @@ def test_card_com_fotos_e_tipo_da_reuniao(app):
         db.session.commit()
     assert "</svg>Presencial</span>" in _card(admin, "funil-vendas")
     admin.post(f"/v2/crm/reunioes/{meeting_id}/resultado", data={"resultado": "compareceu",
-                                                                 "gravacao": "https://gravacao.example.com/r"})
+                                                                 "gravacao": "https://gravacao.example.com/r", "gravacao_min": "45"})
     assert "</svg>Presencial</span>" in _card(admin, "funil-vendas")  # segue dizendo depois do comparecimento

@@ -109,7 +109,7 @@ def _registrar(app, client, lead_id, status="compareceu"):
         meeting.status = "agendada"
         db.session.commit()
         url = f"/v2/crm/reunioes/{meeting.id}/resultado"
-    client.post(url, data={"resultado": status, "gravacao": "https://gravacao.example.com/r"})
+    client.post(url, data={"resultado": status, "gravacao": "https://gravacao.example.com/r", "gravacao_min": "45"})
     with app.app_context():
         return [(a.id, a.owner_id, a.type, a.due_at - a.created_at) for a in V2Activity.query.filter_by(kind="cof")]
 

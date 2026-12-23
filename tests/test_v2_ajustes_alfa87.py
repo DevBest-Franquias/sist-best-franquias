@@ -101,7 +101,7 @@ def test_com_reuniao_marcada_nao_perde_o_lead(app):
 def test_ganho_so_em_assinatura_e_pagamento(app):
     admin, lead, meeting_id = _setup(app)
     admin.post(f"/v2/crm/reunioes/{meeting_id}/resultado", data={"resultado": "compareceu",
-                                                                 "gravacao": "https://gravacao.example.com/r"})
+                                                                 "gravacao": "https://gravacao.example.com/r", "gravacao_min": "45"})
     url = f"/v2/crm/leads/{lead.id}?funil=vendas"
     assert crm.SALES_LABEL["assinatura"] == "Assinatura e pagamento"
     for stage in ("reuniao", "cof", "apto_cfe", "alinhamentos", "assinatura"):

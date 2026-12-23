@@ -45,7 +45,7 @@ def test_reuniao_realizada_e_o_ganho_do_sdr(app):
     _past(app, meeting.id)
     closer = login(app, "carla")
     closer.post(f"/v2/crm/reunioes/{meeting.id}/resultado", data={"resultado": "compareceu",
-                                                                 "gravacao": "https://gravacao.example.com/r"})
+                                                                 "gravacao": "https://gravacao.example.com/r", "gravacao_min": "45"})
     assert _stage(app, lead.id) == "realizada"
     assert "Ganho do SDR" in admin.get(f"{url}?funil=sdr").get_data(as_text=True)
     with app.app_context():
