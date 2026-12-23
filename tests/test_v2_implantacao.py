@@ -104,17 +104,18 @@ def test_deadline_pushes_dependents_and_refuses_cycles(app, cena):
         plan = V2OnbPlan.query.filter_by(lead_id=lead_id).one()
         first, free = _step(lead_id, "Acesso ao SmartAcademy"), _step(lead_id, "Atualizar COF")
         after = [_step(lead_id, "Treinamentos da SmartAcademy"), _step(lead_id, "Enviar ao franqueado acesso ao Sistema Best")]
-        number = lambda s: onb.work_number(plan.starts_on, s.end_day)  # noqa: E731
+        off = onb.days_off()  # o app também pula feriados: sem isso o teste falha quando um cai no meio (Natal, Ano-Novo)
+        number = lambda s: onb.work_number(plan.starts_on, s.end_day, off)  # noqa: E731
         ids, before, still = [s.id for s in after], [number(s) for s in after], free.end_day
         first_id, free_id = first.id, free.id
-        later = onb.day_date(plan, onb.work_day(plan.starts_on, number(first) + 3)).isoformat()
+        later = onb.day_date(plan, onb.work_day(plan.starts_on, number(first) + 3, off)).isoformat()
         push = _form(plan, first, prazo=later, empurrar="1")
         cycle = _form(plan, first, depende=[ids[1]])
         backwards = _form(plan, after[0], inicio=onb.day_date(plan, after[0].end_day + 1).isoformat())
     impl.post(f"/v2/onboarding/etapas/{first_id}", data=push)
     with app.app_context():
         moved = [db.session.get(V2OnbStep, i) for i in ids]
-        assert [onb.work_number(plan.starts_on, s.end_day) for s in moved] == [n + 3 for n in before]
+        assert [onb.work_number(plan.starts_on, s.end_day, onb.days_off()) for s in moved] == [n + 3 for n in before]
         assert all(onb.day_date(plan, s.end_day).weekday() < 5 for s in moved)
         assert db.session.get(V2OnbStep, free_id).end_day == still
         assert V2LeadEvent.query.filter(V2LeadEvent.lead_id == lead_id,

@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.98] — 23/12/2026 · Link da reunião gravada na ficha e card sem o texto repetido
+
+- Nos pipelines, sai o texto "Sem próximo passo" do card: o ícone de alerta no canto já mostra que falta atividade.
+- Em **Agendamento de reunião**, a reunião online com Compareceu tem sempre o campo **Link da reunião gravada**, para
+  informar ou trocar, também nas registradas antes sem o link. Na presencial continua o **Link do granola**, que cria o
+  resumo em PDF.
+
 ## [2.0.0-alfa.97] — 22/12/2026 · Alerta no card e dados do lead só para leitura
 
 - Nos pipelines, o card sem atividade agendada mostra um **ícone de alerta** no canto superior direito.

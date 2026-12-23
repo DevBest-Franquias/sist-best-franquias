@@ -33,7 +33,7 @@
     <div class="v2-col-body">
       {% for l in col.leads %}
       {% set m = open_meetings.get(l.id) %}
-      {#- 2.0.0-alfa.96: card aberto sem atividade agendada ganha o ícone de alerta no canto (mesma regra do "Sem próximo passo") -#}
+      {#- 2.0.0-alfa.97: card aberto sem atividade agendada ganha o ícone de alerta no canto (no lugar do "Sem próximo passo") -#}
       {% set sem_passo = not m and col.key not in ('novo', 'perdido', 'perda', 'ganho') and not nexts.get(l.id) and not (sdr and col.key in ('reuniao', 'realizada')) %}
       {% if picking %}<label class="v2-deal-check" hidden><input type="checkbox" name="lead" value="{{ l.id }}" form="devolver-base" data-pick-box {{ 'disabled' if not l.base_id }}><span class="visually-hidden">Selecionar {{ l.name }}</span></label>{% endif %}
       <a class="v2-deal" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=funnel) }}"{% if picking %} data-pick-card{% if not l.base_id %} data-pick-off title="Cadastrado à mão: não veio de uma base"{% endif %}{% endif %}>
@@ -57,7 +57,6 @@
           {% elif col.key in ('perdido', 'perda') %}<span>{{ icon('circle-x', 12) }}{{ (l.lost_reason if sdr else (l.onb_lost_reason if onb else l.sales_lost_reason)) or 'Perdido' }}</span>
           {% elif col.key == 'ganho' %}<span>{{ icon('trophy', 12) }}{{ 'Onboarding concluído' if onb else 'Ganho' }}</span>
           {% elif nexts.get(l.id) %}{% set a = nexts[l.id] %}{% set st = act_state(a, now) %}<span class="v2-next {{ 'is-late' if st == 'late' }}{{ ' is-today' if st == 'today' }}">{% if st == 'late' %}<span class="v2-next-dot" aria-hidden="true"></span>{% endif %}{{ icon(type_icons[a.type], 12) }}{{ act_line(a, now) }}</span>
-          {% elif not (sdr and col.key in ('reuniao', 'realizada')) %}<span class="v2-next is-none">{{ icon('alert-triangle', 12) }}Sem próximo passo</span>
           {% endif %}
         </span>
       </a>

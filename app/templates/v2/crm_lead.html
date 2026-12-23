@@ -149,7 +149,17 @@
             {% if m.status == 'compareceu' %}
               {% if m.record_link %}<div class="bp-meet-acts"><a class="btn btn-sm is-wide" href="{{ m.record_link }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Ver gravação da reunião</a></div>{% endif %}
               {% if m.summary_at %}<div class="bp-meet-acts"><a class="btn btn-sm is-wide" href="{{ url_for('v2.crm_meeting_summary', meeting_id=m.id) }}" target="_blank" rel="noopener">{{ icon('file-text', 14) }}Resumo da reunião</a></div>{% endif %}
-              {% if m.mode == 'presencial' and records(m) %}
+              {#- 2.0.0-alfa.98: o campo do link fica sempre aqui, também na online registrada sem a gravação -#}
+              {% if m.mode == 'online' and records(m) %}
+              <details class="bp-meet-granola" {{ 'open' if not m.record_link }}>
+                <summary>{{ 'Trocar o link da gravação' if m.record_link else 'Informar a gravação da reunião' }}</summary>
+                <form method="post" action="{{ url_for('v2.crm_meeting_recording', meeting_id=m.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <label class="field">Link da reunião gravada<input type="url" name="gravacao" required maxlength="500" placeholder="https://" value="{{ m.record_link or '' }}"></label>
+                  <button class="btn btn-sm" type="submit">{{ icon('check', 14) }}Salvar link</button>
+                </form>
+              </details>
+              {% elif m.mode == 'presencial' and records(m) %}
               <details class="bp-meet-granola" {{ 'open' if not m.summary_at }}>
                 <summary>{{ 'Trocar o link do granola' if m.summary_at else 'Criar o resumo da reunião' }}</summary>
                 <form method="post" action="{{ url_for('v2.crm_meeting_granola', meeting_id=m.id) }}">

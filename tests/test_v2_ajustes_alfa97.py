@@ -20,7 +20,7 @@ def test_alerta_no_card_sem_atividade_agendada(app):
         db.session.get(V2Lead, lead.id).sales_stage = "cof"
         db.session.commit()
     card = _card(admin, lead.id)
-    assert "v2-deal-alert" in card and "Sem atividade agendada" in card and "Sem próximo passo" in card
+    assert "v2-deal-alert" in card and "Sem atividade agendada" in card and "Sem próximo passo" not in card
 
 
 def test_dados_do_lead_abrem_para_leitura(app):

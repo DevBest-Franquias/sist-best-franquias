@@ -524,6 +524,26 @@ def crm_meeting_granola(meeting_id):
     return _back(lead, "#agendamento")
 
 
+@bp.route("/crm/reunioes/<int:meeting_id>/gravacao", methods=["POST"])
+def crm_meeting_recording(meeting_id):
+    """Informar ou trocar o link da reunião online gravada depois do resultado (2.0.0-alfa.98)."""
+    meeting = db.session.get(V2Meeting, meeting_id) or abort(404)
+    lead = _lead(meeting.lead_id)
+    if not crm.can_record(meeting):
+        abort(403)
+    if meeting.status != "compareceu" or meeting.mode != "online":
+        abort(404)
+    try:
+        crm.set_held_link(meeting, request.form)
+        db.session.commit()
+    except crm.Refused as refused:
+        db.session.rollback()
+        flash(str(refused), "error")
+    else:
+        flash("Link da reunião gravada salvo.", "success")
+    return _back(lead, "#agendamento")
+
+
 @bp.route("/crm/reunioes/<int:meeting_id>/resumo.pdf")
 def crm_meeting_summary(meeting_id):
     meeting = db.session.get(V2Meeting, meeting_id) or abort(404)
