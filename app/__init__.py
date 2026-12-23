@@ -411,6 +411,7 @@ NEW_COLUMNS = [
     ("v2_meeting", "confirmed_at", "TIMESTAMP"),
     ("v2_meeting", "record_link", "VARCHAR(500)"),  # gravação da reunião online (2.0.0-alfa.95)
     ("v2_meeting", "record_seconds", "INTEGER"),  # duração lida da gravação (2.0.0-alfa.101)
+    ("v2_meeting", "no_record", "BOOLEAN"),  # o closer não gravou a reunião (2.0.0-alfa.104)
     ("v2_meeting", "granola_link", "VARCHAR(500)"),  # anotações da reunião presencial e o resumo lido delas
     ("v2_meeting", "summary", "TEXT"),
     ("v2_meeting", "summary_at", "TIMESTAMP"),

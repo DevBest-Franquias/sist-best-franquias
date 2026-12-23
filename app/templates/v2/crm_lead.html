@@ -144,15 +144,16 @@
               {% if m.record_seconds and not records(m) %}<p class="bp-rec-time">{{ icon('clock', 14) }}<span>Duração da reunião: <b>{{ call_clock(m.record_seconds) }}</b></span></p>{% endif %}
               {% if m.record_link %}<div class="bp-meet-acts"><a class="btn btn-sm is-wide" href="{{ m.record_link }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Ver gravação da reunião</a></div>{% endif %}
               {% if m.summary_at %}<div class="bp-meet-acts"><a class="btn btn-sm is-wide" href="{{ url_for('v2.crm_meeting_summary', meeting_id=m.id) }}" target="_blank" rel="noopener">{{ icon('file-text', 14) }}Resumo da reunião</a></div>{% endif %}
+              {% if m.no_record %}<div class="bp-recline bp-norec">{{ icon('circle-x', 14) }}<span>Reunião não gravada</span>{% if records(m) %}<button type="button" class="icon-btn" data-show-link aria-label="Informar o link da reunião" title="Informar o link da reunião">{{ icon('pencil', 14) }}</button>{% endif %}</div>{% endif %}
               {#- 2.0.0-alfa.98: o campo do link fica sempre aqui, também na online registrada sem a gravação; 101: direto, sem sanfona -#}
               {% if m.mode == 'online' and records(m) %}
-              <form class="bp-meet-link" method="post" action="{{ url_for('v2.crm_meeting_recording', meeting_id=m.id) }}">
+              <form class="bp-meet-link"{{ ' hidden' if m.no_record }} method="post" action="{{ url_for('v2.crm_meeting_recording', meeting_id=m.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 {{ meet_rec(m) }}
                 <button class="btn btn-sm" type="submit">{{ icon('check', 14) }}Salvar link</button>
               </form>
               {% elif m.mode == 'presencial' and records(m) %}
-              <form class="bp-meet-link" method="post" action="{{ url_for('v2.crm_meeting_granola', meeting_id=m.id) }}">
+              <form class="bp-meet-link"{{ ' hidden' if m.no_record }} method="post" action="{{ url_for('v2.crm_meeting_granola', meeting_id=m.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <label class="field"><span>Link do granola <span class="req">*</span></span><input type="url" name="granola" required maxlength="500" placeholder="https://notes.granola.ai/" value="{{ m.granola_link or '' }}"></label>
                 <button class="btn btn-sm" type="submit">{{ icon('file-text', 14) }}{{ 'Atualizar resumo' if m.summary_at else 'Criar resumo' }}</button>

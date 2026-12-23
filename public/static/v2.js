@@ -1051,15 +1051,27 @@
     e.preventDefault(); e.stopPropagation();  // o lápis fica no summary: não abre nem fecha a seção
     secEdit((pen || cancel).closest("details"), !!pen);
   });
-  // 2.0.0-alfa.95: Compareceu pede o link (gravação ou Granola); nos outros resultados o campo some e não é enviado
+  // 2.0.0-alfa.95: Compareceu pede o link (gravação ou Granola); nos outros resultados o campo some e não é enviado.
+  // 2.0.0-alfa.104: "Dei mole, não gravei" dispensa o link
   document.addEventListener("change", function (e) {
-    if (e.target.name !== "resultado" || !e.target.closest(".v2-result")) return;
-    var box = e.target.closest(".v2-result").querySelector("[data-held-link]");
+    var form = (e.target.name === "resultado" || e.target.name === "sem_gravacao") && e.target.closest(".v2-result");
+    var box = form && form.querySelector("[data-held-link]");
     if (!box) return;
-    var held = e.target.value === "compareceu", input = box.querySelector("input");
+    var picked = form.querySelector("[name=resultado]:checked"), held = !!picked && picked.value === "compareceu";
+    var none = box.querySelector("[name=sem_gravacao]"), link = box.querySelector("[data-held-url]"), input = link.querySelector("input");
     box.hidden = !held;
-    input.disabled = !held;
-    if (held) input.focus();
+    none.disabled = !held;
+    link.hidden = none.checked;
+    input.disabled = !held || none.checked;
+    if (!input.disabled) input.focus();
+  });
+  // Reunião não gravada: o lápis mostra o campo, para quando o link aparecer
+  document.addEventListener("click", function (e) {
+    var pen = e.target.closest("[data-show-link]");
+    if (!pen) return;
+    var form = pen.closest(".bp-meet").querySelector(".bp-meet-link");
+    form.hidden = !form.hidden;
+    if (!form.hidden) form.querySelector("input[type=url]").focus();
   });
   function init(root) {
     root.querySelectorAll("[data-audio-clock]").forEach(function (b) {

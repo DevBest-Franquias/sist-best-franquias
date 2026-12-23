@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.104] — 23/12/2026 · Reunião não gravada
+
+- Em Status da reunião, a caixa **Dei mole, não gravei** dispensa o link, na reunião online e na presencial.
+- O histórico do lead registra que a reunião não foi gravada, e a ficha mostra **Reunião não gravada**. O lápis ao lado
+  abre o campo, se o link aparecer depois.
+
 ## [2.0.0-alfa.103] — 23/12/2026 · Janela Status da reunião e títulos da ficha
 
 - **Registrar** fica embaixo, no centro da janela, e a observação ocupa a mesma largura do campo do link.

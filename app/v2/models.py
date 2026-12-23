@@ -201,6 +201,7 @@ class V2Meeting(db.Model):
     record_link = db.Column(db.String(500))
     record_seconds = db.Column(db.Integer)  # duração da reunião, lida da gravação (2.0.0-alfa.101)
     granola_link = db.Column(db.String(500))
+    no_record = db.Column(db.Boolean)  # "Dei mole, não gravei": Compareceu sem link (2.0.0-alfa.104)
     summary = db.deferred(db.Column(db.Text))
     summary_at = db.Column(db.DateTime)
 

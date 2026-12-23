@@ -957,9 +957,13 @@ def _set_duration(meeting: V2Meeting, link: str, form) -> None:
 
 def set_held_link(meeting: V2Meeting, form) -> None:
     """Compareceu (2.0.0-alfa.95): a reunião online exige o link da gravação; a presencial, o do Granola
-    (obrigatório desde a 2.0.0-alfa.103)."""
+    (obrigatório desde a 2.0.0-alfa.103). Só dispensa o link quem marca "Dei mole, não gravei" ao registrar
+    (2.0.0-alfa.104)."""
     from . import resumo_reuniao
 
+    if form.get("sem_gravacao") and meeting.status == "agendada":
+        meeting.no_record = True
+        return
     link = (form.get("gravacao" if meeting.mode == "online" else "granola") or "").strip()
     if len(link) > 500:
         raise Refused("O link é longo demais.")
@@ -973,6 +977,7 @@ def set_held_link(meeting: V2Meeting, form) -> None:
         if not resumo_reuniao.is_granola(link):
             raise Refused("O link precisa ser do Granola (https://notes.granola.ai/…).")
         meeting.granola_link = link
+    meeting.no_record = False
 
 
 def record_result(meeting: V2Meeting, status: str, note: str, user_id: int, cancelled: bool = False,
@@ -997,6 +1002,8 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int, canc
     meeting.status, meeting.result_at, meeting.result_by = status, now, user_id
     meeting.note = (note or "").strip()[:MAX_NOTE] or None
     text = f"Reunião de {meeting.starts_at:%d/%m %H:%M}: {MEETING_STATUS[status]}{' · cancelada' if cancelled else ''}"
+    if meeting.no_record:
+        text += " · não gravada"
     if meeting.note:
         text += f" · {meeting.note}"
     _log(lead, "resultado", funnel="vendas", text=text, user_id=user_id, at=now)
