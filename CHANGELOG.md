@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.100] — 23/12/2026 · Nomes novos de etapas do Pipeline do Closer
+
+- **COF enviada** passa a se chamar **COF (prazo 10 dias) + Qualificação**, e **Alinhamentos finais**, **Alinhamentos
+  finais + Background check**: na coluna, na barra de etapas da ficha, nos registros e nos filtros. As etapas são as
+  mesmas: os leads, o histórico e os números não mudam.
+- Nome de etapa longo aparece inteiro, em duas linhas, na coluna e na barra de etapas.
+
 ## [2.0.0-alfa.99] — 23/12/2026 · COF enviada só com a COF gerada e atividade Enviar COF
 
 - No Pipeline do Closer, o lead só passa para **COF enviada** depois de a **COF dele ser gerada**. Vale na barra de etapas

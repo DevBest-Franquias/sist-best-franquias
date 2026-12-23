@@ -11,7 +11,7 @@
 
 {% if sem_lead and not lead and ligado %}
 {#- 2.0.0-alfa.77: sem vincular a um lead, o candidato vira card direto em COF enviada -#}
-<div class="bp-hint">{{ icon('kanban', 16) }}<span><b>Vai virar card no Pipeline do Closer.</b> Ao gerar a COF, o candidato entra direto em COF enviada, com você como closer, em Inseridos individualmente no sistema (sem passar pelo SDR). Se o telefone já for de um lead, a COF fica vinculada a ele.</span></div>
+<div class="bp-hint">{{ icon('kanban', 16) }}<span><b>Vai virar card no Pipeline do Closer.</b> Ao gerar a COF, o candidato entra direto em <b>COF (prazo 10 dias) + Qualificação</b>, com você como closer, em Inseridos individualmente no sistema (sem passar pelo SDR). Se o telefone já for de um lead, a COF fica vinculada a ele.</span></div>
 {% endif %}
 {% if not ligado %}
 <div class="bp-hint">{{ icon('info', 16) }}<span><b>Só prévia por enquanto.</b> A COF continua sendo enviada no envio-cof até a virada. Aqui o botão gera o PDF como o candidato receberia, com um ID de exemplo, para conferir o modelo. Nada é gravado nem enviado.</span></div>

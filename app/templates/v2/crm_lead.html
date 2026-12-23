@@ -45,14 +45,14 @@
       <div class="bp-steps" role="group" aria-label="Etapas do {{ funnel_name[funnel] }}">
         {% for b in bar %}
           {% if b.can and b.key == 'reuniao' and sdr_ctx %}
-          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}" data-dialog-open="agendar" title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}">{{ b.label }}</button>
+          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}{{ ' is-long' if b.label|length > 26 }}" data-dialog-open="agendar" title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}">{{ b.label }}</button>
           {% elif b.can %}
           <form method="post" action="{{ move_url }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="{{ b.key }}">
-            <button type="submit" class="{{ 'done' if b.done }}" title="Mover para {{ b.label }}{% if b.full %} · {{ b.full }} nesta etapa{% endif %}">{{ b.label }}</button>
+            <button type="submit" class="{{ 'done' if b.done }}{{ ' is-long' if b.label|length > 26 }}" title="Mover para {{ b.label }}{% if b.full %} · {{ b.full }} nesta etapa{% endif %}">{{ b.label }}</button>
           </form>
           {% else %}
-          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}" disabled title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}" {{ 'aria-current=step' if b.current }}>{{ b.label }}</button>
+          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}{{ ' is-long' if b.label|length > 26 }}" disabled title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}" {{ 'aria-current=step' if b.current }}>{{ b.label }}</button>
           {% endif %}
         {% endfor %}
       </div>

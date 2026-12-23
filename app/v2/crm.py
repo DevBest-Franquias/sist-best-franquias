@@ -37,9 +37,9 @@ SDR_LABEL = dict(SDR_STAGES)
 # ganho do SDR (2.0.0-alfa.74): a reunião realizada, que só o closer registra (antes era a reunião agendada)
 SDR_WIN = "realizada"
 
-SALES_STAGES = [("reuniao", "Reunião agendada"), ("cof", "COF enviada"), ("apto_cfe", "Apto para CFE"),
-                ("alinhamentos", "Alinhamentos finais"), ("assinatura", "Assinatura e pagamento"), ("ganho", "Ganho"),
-                ("perda", "Perda")]
+SALES_STAGES = [("reuniao", "Reunião agendada"), ("cof", "COF (prazo 10 dias) + Qualificação"), ("apto_cfe", "Apto para CFE"),
+                ("alinhamentos", "Alinhamentos finais + Background check"), ("assinatura", "Assinatura e pagamento"),
+                ("ganho", "Ganho"), ("perda", "Perda")]
 SALES_LABEL = dict(SALES_STAGES)
 # Onboarding (2.0.0-alfa.22): o lead entra em Início do onboarding quando o closer marca Ganho e escolhe o
 # implantador; o ganho do onboarding (o implantador escolhe o consultor estratégico) leva o franqueado ao Ongoing
@@ -321,7 +321,7 @@ def create_from_cof(envio, user_id: int) -> tuple[V2Lead, bool]:
     envio.lead_id = lead.id
     _log(lead, "criado", funnel="vendas", text=f"origem {COF_ORIGIN} · card criado ao gerar a COF {envio.id_cof} "
                                                "sem vincular a um lead", user_id=user_id, at=now)
-    _set_sales(lead, "cof", user_id, "Direto em COF enviada: qualificado e apresentado ao vivo, sem o fluxo do SDR",
+    _set_sales(lead, "cof", user_id, f"Direto em {SALES_LABEL['cof']}: qualificado e apresentado ao vivo, sem o fluxo do SDR",
                now)
     atividades.create(lead, "ligacao_whatsapp", "Prazo da COF: verificar liberação para CFE", now + timedelta(days=10),
                       user_id, user_id, auto=True)

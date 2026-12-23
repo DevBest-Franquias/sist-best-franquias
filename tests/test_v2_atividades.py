@@ -600,12 +600,12 @@ def test_ficha_qualificacao_feita_local_da_reuniao_e_pipeline(app):
         assert m.place == "Escritório Best · 29º andar · sala 1203"
     assert "Escritório Best · 29º andar · sala 1203" in page
     bar = page.split('class="bp-steps"')[1].split("</div>")[0]
-    assert "Tentativa de contato" in bar and "COF enviada" not in bar  # barra do SDR, em Reunião agendada
+    assert "Tentativa de contato" in bar and "COF (prazo 10 dias) + Qualificação" not in bar  # barra do SDR, em Reunião agendada
     current = re.search(r'<a class="v2-item is-active"[^>]*>(.*?)</a>', page, re.S).group(1)
     assert "Pipeline SDR" in current  # o menu marca o pipeline mostrado
     # aberta de novo pelo pipeline do closer, mostra o funil de vendas
     page = admin.get(f"{url}?funil=vendas").get_data(as_text=True)
-    assert "COF enviada" in page.split('class="bp-steps"')[1].split("</div>")[0]
+    assert "COF (prazo 10 dias) + Qualificação" in page.split('class="bp-steps"')[1].split("</div>")[0]
     # outro local
     with app.app_context():
         from app.v2 import crm

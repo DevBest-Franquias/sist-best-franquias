@@ -11,7 +11,7 @@
     <summary class="btn btn-primary btn-sm">{{ icon('plus', 14) }}{{ 'Gerar COF' if ligado else 'Prévia de COF' }}{{ icon('chevron-down', 14) }}</summary>
     <div class="v2-dropdown-menu" role="menu">
       <a role="menuitem" href="{{ url_for('v2.cof_nova') }}">{{ icon('user-check', 16) }}<span><b>Vincular a um lead</b><small>Um lead do pipeline do closer, com os dados já preenchidos</small></span></a>
-      <a role="menuitem" href="{{ url_for('v2.cof_nova', sem_lead=1) }}">{{ icon('file-text', 16) }}<span><b>Sem vincular a um lead</b><small>Para quem já foi qualificado ao vivo: o card nasce direto em COF enviada</small></span></a>
+      <a role="menuitem" href="{{ url_for('v2.cof_nova', sem_lead=1) }}">{{ icon('file-text', 16) }}<span><b>Sem vincular a um lead</b><small>Para quem já foi qualificado ao vivo: o card nasce direto em COF (prazo 10 dias) + Qualificação</small></span></a>
     </div>
   </details></span>
 </div>
