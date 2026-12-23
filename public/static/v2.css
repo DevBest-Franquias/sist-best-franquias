@@ -1115,6 +1115,8 @@ button.bp-bd { cursor: pointer; }
 .bp-ropt:has(input:checked), .bp-opt:has(input:checked) { border-color: var(--btn-primary-bg); background: var(--surface-brand-soft); }
 .bp-ropt.neg:has(input:checked) { border-color: var(--danger); background: var(--danger-soft); }
 .bp-ropt input, .bp-opt input { accent-color: var(--btn-primary-bg); width: 18px; height: 18px; flex: none; }
+.bp-ropt.is-off { cursor: not-allowed; color: var(--text-muted); background: var(--surface-subtle); }
+.bp-ropt.is-off:hover { border-color: var(--border-subtle); }
 .bp-ropt small { display: block; font-weight: 500; color: var(--text-muted); font-size: 12.5px; }
 .bp-opts { display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-2); }
 .bp-meetbox, .bp-next { margin-top: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); border-radius: 16px; background: var(--surface-subtle); }
@@ -1773,6 +1775,10 @@ button.onb-chk:hover { border-color: var(--success); color: var(--success); }
 
 /* Ficha do lead (2.0.0-alfa.64): foto do responsável na atividade, tipo de atividade sem quebrar linha e o rodapé
    do editar atividade com respiro */
+/* foto de SDR, closer… nos dados do lead (2.0.0-alfa.99): no vão antes do nome, que segue alinhado aos outros campos */
+.v2-dl .bp-who { position: relative; }
+.v2-dl dt:has(+ .bp-who) { padding-right: 18px; } /* rótulo longo (Consultor estratégico) não encosta na foto */
+.v2-dl .bp-who-av { position: absolute; right: 100%; top: 50%; width: 22px; height: 22px; margin-right: 6px; font-size: 11px; transform: translateY(-50%); }
 .bp-fown .bp-fav { width: 18px; height: 18px; font-size: 10px; font-weight: 700; }
 .bp-type span { white-space: nowrap; }
 .bp-typegrid { grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); }

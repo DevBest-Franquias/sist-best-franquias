@@ -131,7 +131,20 @@ def _calls_context():
         """Marca a tela que, aberta, busca em segundo plano as ligações discadas direto no Webphone."""
         return Markup('<i hidden data-calls-sync="{}"></i>').format(url_for("v2.crm_ligar_sync")) if dial_on() else ""
 
-    return {"dial_on": dial_on, "calls_sync": calls_sync, "call_label": telefonia.result_label,
+    def cof_step(activity, lead):
+        """Atividade Enviar COF (2.0.0-alfa.99): o botão gera a COF ou, já gerada, abre os links para enviar."""
+        from . import cof_envio, cof_publico, cof_telas
+
+        if activity.kind != "cof" or not secoes.can("cof") or not cof_publico.ligado():
+            return None
+        cofs = cof_telas.do_lead(lead)
+        if cofs:
+            return {"label": "Enviar COF", "url": url_for("v2.cof_gerada", envio_id=cofs[0].id)}
+        if not cof_envio.no_pipeline(lead):
+            return None
+        return {"label": "Gerar COF", "url": url_for("v2.cof_nova", lead=lead.id, modal=1)}
+
+    return {"cof_step": cof_step, "dial_on": dial_on, "calls_sync": calls_sync, "call_label": telefonia.result_label,
             "call_clock": telefonia.clock}
 
 

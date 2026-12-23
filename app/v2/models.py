@@ -277,7 +277,7 @@ class V2Activity(db.Model):
     type = db.Column(db.String(20), nullable=False)  # ligacao | whatsapp | ligacao_whatsapp | video
     title = db.Column(db.String(200), nullable=False)
     due_at = db.Column(db.DateTime, nullable=False, index=True)
-    kind = db.Column(db.String(20))  # wa_send | wa_wait | meeting | confirm | info (vazio = comum)
+    kind = db.Column(db.String(20))  # wa_send | wa_wait | meeting | confirm | cof | info (vazio = comum)
     meeting_id = db.Column(db.Integer, index=True)
     cadence_id = db.Column(db.Integer)
     cadence_step = db.Column(db.Integer)

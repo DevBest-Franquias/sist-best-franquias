@@ -9,6 +9,17 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.99] — 23/12/2026 · COF enviada só com a COF gerada e atividade Enviar COF
+
+- No Pipeline do Closer, o lead só passa para **COF enviada** depois de a **COF dele ser gerada**. Vale na barra de etapas
+  da ficha e ao concluir uma atividade, e também não dá para pular direto para uma etapa seguinte. O sistema avisa e a
+  seção COF da ficha já vem aberta com o botão **Gerar COF**.
+- Ao registrar **Compareceu** para um lead sem COF gerada, o closer recebe na hora a atividade **Enviar COF**, com prazo de
+  10 minutos. O botão dela abre o **Gerar COF** e, com a COF pronta, os links para enviar.
+- Depois da data e hora da reunião, **Remarcar** e **Cancelar** somem da ficha: fica só **Status da reunião**.
+- Em **Dados do potencial franqueado**, a foto do **SDR** e do **closer** aparece ao lado do nome.
+- Quem já estava depois de COF enviada sem COF no sistema continua andando normalmente.
+
 ## [2.0.0-alfa.98] — 23/12/2026 · Link da reunião gravada na ficha e card sem o texto repetido
 
 - Nos pipelines, sai o texto "Sem próximo passo" do card: o ícone de alerta no canto já mostra que falta atividade.

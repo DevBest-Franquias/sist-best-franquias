@@ -24,10 +24,10 @@
       <legend>Resultado <span class="req">*</span></legend>
       <div class="bp-res" role="radiogroup">
         {% for r in results %}
-        <label class="bp-ropt {{ 'neg' if r.to in ('perdido', 'perda') }}">
-          <input type="radio" name="resultado" value="{{ r.id }}" required data-res="{{ r.id }}" {{ 'data-meet' if r.meet }}>
+        <label class="bp-ropt {{ 'neg' if r.to in ('perdido', 'perda') }}{{ ' is-off' if r.blocked }}">
+          <input type="radio" name="resultado" value="{{ r.id }}" required data-res="{{ r.id }}" {{ 'data-meet' if r.meet }} {{ 'disabled' if r.blocked }}>
           <span><b>{{ r.label }}</b>
-            <small>{% if r.note %}{{ r.note }}{% else %}{% if r.hint %}{{ r.hint }} · {% endif %}{% if r.to %}Move para {{ stage_name(r) }}{% if r.loss %} ({{ r.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}{% endif %}</small></span>
+            <small>{% if r.blocked %}{{ r.blocked }}{% elif r.note %}{{ r.note }}{% else %}{% if r.hint %}{{ r.hint }} · {% endif %}{% if r.to %}Move para {{ stage_name(r) }}{% if r.loss %} ({{ r.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}{% endif %}</small></span>
         </label>
         {% endfor %}
       </div>

@@ -162,7 +162,9 @@
 {#- Botões de contato de uma atividade aberta: enviar mensagem (ou travado, ou o status da enviada) e ligar -#}
 {% macro act_buttons(a, lead, back_url) -%}
 {{ reply_chip(a, lead, back_url) }}
-{% if a.type in has_wa and reply_status(a) != 'aguardando' %}
+{% set step = cof_step(a, lead) %}
+{% if step %}<a class="btn btn-sm btn-primary" href="{{ step.url }}" data-modal>{{ icon('file-text', 13) }}{{ step.label }}</a>
+{% elif a.type in has_wa and reply_status(a) != 'aguardando' %}
   {% if wa_locked(lead, a) %}<button type="button" class="btn btn-sm bp-wa" disabled title="{{ lock_tip(lead) }}">{{ icon('lock', 13) }}Enviar mensagem</button>
   {% else %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=a.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 13) }}Enviar mensagem</a>{% endif %}
 {% endif %}

@@ -545,6 +545,20 @@ def on_meeting_result(lead: V2Lead, meeting: V2Meeting, status: str, user_id: in
             activity.result_label = "Encerrada: reunião registrada pelo closer"
 
 
+COF_KIND, COF_TITLE, COF_MINUTES = "cof", "Enviar COF", 10
+
+
+def after_held(lead: V2Lead, meeting: V2Meeting, user_id: int | None) -> None:
+    """Compareceu sem COF gerada (2.0.0-alfa.99): o closer recebe Enviar COF na hora, com 10 minutos de prazo. O
+    horário de operação não empurra o prazo: a reunião acabou de acontecer."""
+    from . import crm
+
+    if not crm.cof_missing(lead) or any(a.kind == COF_KIND for a in open_of(lead)):
+        return
+    create(lead, "whatsapp", COF_TITLE, now_br() + timedelta(minutes=COF_MINUTES), lead.closer_id or meeting.closer_id,
+           user_id, kind=COF_KIND, auto=True, fit=False)
+
+
 def after_no_show(lead: V2Lead, status: str, user_id: int | None) -> None:
     label = "No-show potencial franqueado" if status == "noshow_lead" else "No-show closer"
     create(lead, "ligacao_whatsapp", f"Reagendar reunião ({label})", now_br() + timedelta(hours=1), lead.sdr_id,
@@ -568,6 +582,7 @@ class Result:
     funnel: str = "sdr"
     pick: str | None = None  # quem a pessoa escolhe ao concluir: "implantador" (ganho) ou "consultor" (onboarding)
     note: str | None = None  # texto de baixo no lugar de "Move para …" (2.0.0-alfa.78)
+    blocked: str = ""  # por que ainda não dá para escolher (2.0.0-alfa.99)
 
 
 def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
@@ -650,6 +665,8 @@ def _sales_results(lead: V2Lead) -> list[Result]:
     allowed_from = {"realizada": ("reuniao",), "cfe": ("cof",), "alinhado": ("apto_cfe",),
                     "contrato": ("apto_cfe", "alinhamentos"), "assinou": ("assinatura",)}
     items = [r for r in items if stage in allowed_from[r.id]]
+    if items and stage == "reuniao" and crm.cof_missing(lead):
+        items[0].blocked = crm.COF_FIRST
     items.append(Result("seguir", "Conversa feita, segue na mesma etapa", funnel="vendas",
                         next={"type": "ligacao_whatsapp", "days": 2, "title": "Follow-up"}))
     if held:

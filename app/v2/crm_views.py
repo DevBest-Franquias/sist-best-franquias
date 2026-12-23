@@ -356,6 +356,8 @@ def crm_lead(lead_id):
     return render_template("v2/crm_lead.html", lead=lead, has_plan=onboarding.has_plan(lead),
                            unit=onboarding.unit_rows(lead), step_titles=onboarding.step_titles(lead), cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
                            cof_no_pipeline=no_pipeline(lead),
+                           # a próxima etapa pede a COF (2.0.0-alfa.99): a seção já vem aberta
+                           cof_falta=lead.sales_stage == "reuniao" and crm.held(lead) and crm.cof_missing(lead),
                            cof_ligado=cof_pode and cof_publico.ligado(), items=items, journey=crm.journey(items),
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,
                            sdr_targets=crm.sdr_targets(lead),
@@ -364,7 +366,7 @@ def crm_lead(lead_id):
                            implantadores=crm.implantador_choices(), consultores=crm.consultor_choices(),
                            sdr_lost=crm.SDR_LOST, sales_lost=crm.SALES_LOST, closers=crm.closers_only(),
                            sdrs=crm.sdr_choices(), show=show, times=times, can_record=crm.can_record,
-                           can_change_meeting=_can_change_meeting, results=crm.RESULTS, pending=pending, files=files, counts=counts, data=data,
+                           can_change_meeting=_shows_change, results=crm.RESULTS, pending=pending, files=files, counts=counts, data=data,
                            qual_fields=crm.QUAL_FIELDS, qual_count=crm.qual_count(lead),
                            qual_total=len(crm.QUAL_REQUIRED), qual_missing=crm.schedule_missing(lead), qual_acts=qual_acts, qual_call=telefonia.of_qualification(lead, qual_acts), cliente_count=sum(1 for v in cliente_req if v),
                            origins=origins, open_lead=open_lead, phase=phase, cadence=cadence,
@@ -441,6 +443,16 @@ def _can_change_meeting(meeting: V2Meeting, lead: V2Lead) -> bool:
     return meeting.status == "agendada" and (crm.can_work_sdr(lead) or crm.can_record(meeting))
 
 
+def _shows_change(meeting: V2Meeting, lead: V2Lead) -> bool:
+    return _can_change_meeting(meeting, lead) and not crm.meeting_passed(meeting)
+
+
+def _refuse_passed(meeting: V2Meeting) -> None:
+    """A ficha pode ter sido aberta antes do horário: a API também recusa."""
+    if meeting.status == "agendada" and crm.meeting_passed(meeting):
+        raise crm.Refused(crm.MEETING_PASSED)
+
+
 @bp.route("/crm/reunioes/<int:meeting_id>/remarcar", methods=["POST"])
 def crm_meeting_reschedule(meeting_id):
     old = db.session.get(V2Meeting, meeting_id) or abort(404)
@@ -448,6 +460,7 @@ def crm_meeting_reschedule(meeting_id):
     if old.status == "agendada" and not _can_change_meeting(old, lead):
         abort(403)
     try:
+        _refuse_passed(old)
         meeting = crm.schedule(lead, request.form, current_user.id, replacing=old)
     except crm.Refused as refused:
         flash(str(refused), "error")
@@ -463,6 +476,7 @@ def crm_meeting_cancel(meeting_id):
     if meeting.status == "agendada" and not _can_change_meeting(meeting, lead):
         abort(403)
     try:
+        _refuse_passed(meeting)
         crm.cancel_meeting(meeting, request.form.get("obs", ""), current_user.id)
     except crm.Refused as refused:
         flash(str(refused), "error")

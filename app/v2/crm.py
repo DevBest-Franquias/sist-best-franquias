@@ -917,6 +917,15 @@ def can_record(meeting: V2Meeting) -> bool:
     return is_team() or meeting.closer_id == current_user.id
 
 
+MEETING_PASSED = ("O horário da reunião já passou: não dá mais para remarcar nem cancelar. O closer registra o que "
+                  "aconteceu em Status da reunião.")
+
+
+def meeting_passed(meeting: V2Meeting) -> bool:
+    """Chegou a data e a hora (2.0.0-alfa.99): Remarcar e Cancelar somem, só fica Status da reunião."""
+    return meeting.starts_at <= now_br()
+
+
 def cancel_meeting(meeting: V2Meeting, note: str, user_id: int) -> None:
     """Cancelar reunião (2.0.0-alfa.92): no-show do potencial franqueado sem marcar outra. A atividade da reunião é
     cancelada, o lead sai do funil de vendas e volta para o SDR, em Reagendar."""
@@ -967,6 +976,8 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int, canc
     _log(lead, "resultado", funnel="vendas", text=text, user_id=user_id, at=now)
     if status == "compareceu" and lead.sdr_stage == "reuniao":
         _set_sdr(lead, SDR_WIN, user_id, "Ganho do SDR: reunião realizada", now)
+    if status == "compareceu":
+        atividades.after_held(lead, meeting, user_id)
     if status in NO_SHOW:
         _set_sdr(lead, "reagendar", user_id, MEETING_STATUS[status], now)
         _set_sales(lead, None, user_id, "Saiu do funil de vendas (no-show)", now)
@@ -994,6 +1005,25 @@ def sales_targets(lead: V2Lead) -> list[tuple[str, str]]:
     return [(k, v) for k, v in SALES_STAGES if k != lead.sales_stage and (k != "ganho" or lead.sales_stage == "assinatura")]
 
 
+COF_FIRST = "Gere a COF deste lead antes: o botão Gerar COF fica na ficha do lead, em COF."
+
+
+def cof_missing(lead: V2Lead) -> bool:
+    """Falta gerar a COF do lead (2.0.0-alfa.99): sem ela, o card não chega em COF enviada nem pula para depois. Vale
+    com o envio de COF ligado (desligado, o sistema só gera a prévia). Conta a COF que a ficha mostra: a ligada ao lead
+    ou a do mesmo e-mail ou telefone, fora as excluídas."""
+    from . import cof_publico, cof_telas
+
+    return cof_publico.ligado() and not cof_telas.do_lead(lead)
+
+
+def _needs_cof(lead: V2Lead, to: str) -> bool:
+    if to in ("reuniao", "perda"):
+        return False
+    # quem já passou de COF enviada antes desta regra segue adiante; voltar para COF enviada pede a COF
+    return (to == "cof" or lead.sales_stage in ("reuniao", "perda")) and cof_missing(lead)
+
+
 def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True,
                implantador=None) -> None:
     """Move no funil de vendas. No Ganho o closer escolhe o implantador e o lead entra no onboarding."""
@@ -1007,6 +1037,8 @@ def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str 
         raise Refused(f"O Ganho só sai da etapa {SALES_LABEL['assinatura']}.")
     if to not in dict(sales_targets(lead)):
         raise Refused("Registre que o potencial franqueado compareceu à reunião antes de mover no funil de vendas.")
+    if _needs_cof(lead, to):
+        raise Refused(COF_FIRST)
     if to == "perda":
         if reason not in SALES_LOST:
             raise Refused("Escolha o motivo da perda.")
