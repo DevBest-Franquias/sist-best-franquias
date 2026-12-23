@@ -203,3 +203,30 @@ def test_rate_limit(app):
     codes = [c.post(f"/cof/{TOKEN}/confirmar", headers=IP).status_code for _ in range(11)]
     assert codes[:10] == [302] * 10 and codes[10] == 429
     assert c.post(f"/cof/{TOKEN}/confirmar", headers={"X-Forwarded-For": "1.2.3.4"}).status_code == 302  # outro IP
+
+
+def test_candidate_pages_work_with_csrf_on_in_https(app):
+    """Como em produção: HTTPS, proteção de formulários ligada e o navegador sem mandar o endereço de origem (as
+    páginas pedem isso, para o link pessoal não vazar). Nos outros testes a proteção fica desligada."""
+    _seed(app)
+    with app.app_context():
+        cof_publico.ligar(True)
+    app.config["WTF_CSRF_ENABLED"] = True
+    candidato = app.test_client()
+    https = {"base_url": "https://localhost"}
+    pagina = candidato.get(f"/cof/{TOKEN}", **https)
+    assert pagina.headers["Referrer-Policy"] == "no-referrer"
+    assert candidato.post(f"/cof/{TOKEN}/aberto", **https).status_code == 200
+    confirmar = candidato.post(f"/cof/{TOKEN}/confirmar", **https)
+    assert confirmar.status_code == 302 and _envio(app).confirmado_em and _envio(app).aberto_em
+    assert candidato.post(f"/qualificacao/{TOKEN_FORM}/aberto", **https).status_code == 200
+    # chegam na regra da página (dados faltando, link inexistente), não na recusa da proteção
+    for rota in (f"/qualificacao/{TOKEN_FORM}", "/c/AAAAAAAAAAAA"):
+        assert b"Bad Request" not in candidato.post(rota, data={}, **https).data
+    respostas = {"formulario_id": "00000000-0000-0000-0000-0000000000f1", "q-p1": "Sim", "q-p2": "Padaria",
+                 "q-p5": "1990-05-04", "q-p4-logradouro": "Rua A", "q-p4-numero": "10", "q-p4-bairro": "Centro",
+                 "q-p4-cidade": "Niterói", "q-p4-uf": "RJ", "q-p4-cep": "24000-000", "aceite": "1"}
+    assert candidato.post(f"/qualificacao/{TOKEN_FORM}", data=respostas, **https).status_code == 302
+    assert _envio(app).qualificacao_preenchida_em
+    # o resto do sistema continua protegido
+    assert candidato.post("/login", data={"username": "admin", "password": "senha123"}, **https).status_code == 400

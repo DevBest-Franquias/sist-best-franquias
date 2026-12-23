@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.110] — 23/12/2026 · Candidato volta a conseguir confirmar a COF
+
+- Corrigido: ao clicar em confirmar o recebimento da COF, o candidato via "Bad Request: The referrer header is missing".
+  O mesmo erro barrava o envio do **formulário de qualificação** e do **link de cadastro**, e impedia o registro de
+  **link aberto** e de formulário aberto. Os links já mandados voltam a funcionar, sem precisar gerar de novo.
+- Quem demora mais de 1 hora para preencher o formulário também não perde mais o envio.
+
 ## [2.0.0-alfa.109] — 23/12/2026 · Links do e-mail da COF atrás de texto e envio por e-mail preparado
 
 - **E-mail da COF**: nenhum endereço aparece mais escrito. O link da COF sai como **Acessar a minha COF**, o do formulário
