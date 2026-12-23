@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.107] — 23/12/2026 · Mensagens que somem e bolinha das opções
+
+- As mensagens de erro e de aviso também somem sozinhas, depois de 8 segundos (mais, se o texto for longo). Com o mouse
+  em cima, elas esperam.
+- Corrigido: ao escolher uma opção de bolinha (como o Modelo, em Gerar COF), aparecia um contorno oval em volta dela.
+
 ## [2.0.0-alfa.106] — 23/12/2026 · Concluir atividade do SDR depois da reunião
 
 - Corrigido: a atividade do SDR que continuava aberta depois da reunião realizada abria **Concluir atividade** sem nenhuma

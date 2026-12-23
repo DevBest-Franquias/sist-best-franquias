@@ -23,10 +23,15 @@ document.addEventListener("change", (event) => {
   input.reportValidity();
 });
 
-// Mensagens de sucesso somem sozinhas; as de erro ficam até a próxima ação
-document.querySelectorAll(".container > .flash-success").forEach((flash) => {
-  setTimeout(() => {
+// As mensagens somem sozinhas: 5 segundos no sucesso, 8 nas outras (mais, se o texto for longo). Com o mouse em cima, esperam
+document.querySelectorAll(".container > [data-flash]").forEach((flash) => {
+  const base = flash.classList.contains("flash-success") ? 5000 : 8000;
+  const wait = Math.max(base, Math.min(flash.textContent.length * 80, 16000));
+  const hide = () => {
     flash.classList.add("is-hiding");
     setTimeout(() => flash.remove(), 400);
-  }, 5000);
+  };
+  let timer = setTimeout(hide, wait);
+  flash.addEventListener("mouseenter", () => clearTimeout(timer));
+  flash.addEventListener("mouseleave", () => { clearTimeout(timer); timer = setTimeout(hide, 2000); });
 });

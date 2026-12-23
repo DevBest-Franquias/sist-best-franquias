@@ -1,5 +1,9 @@
 /* Nova versão (v2): menu vertical com os 5 blocos (reunião de 18/12/2026) e abas no topo de cada bloco.
    Usa os mesmos tokens do sistema atual (style.css), nos modos diurno e noturno. */
+/* Bolinha de opção: sem a altura e a borda dos campos de texto, que deixavam o contorno oval (2.0.0-alfa.107) */
+input[type=radio] { width: 18px; height: 18px; padding: 0; border: 0; flex: none; accent-color: var(--text-brand); }
+input[type=radio]:focus { box-shadow: none; }
+input[type=radio]:focus-visible { outline: 2px solid var(--text-brand); outline-offset: 2px; border-radius: 50%; }
 
 body.v2 { background: var(--surface-page); }
 .v2-shell { --v2-side-w: var(--v2-side-saved, 256px); display: grid; grid-template-columns: var(--v2-side-w) minmax(0, 1fr); min-height: 100vh;
