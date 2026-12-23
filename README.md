@@ -127,7 +127,7 @@ flask --app wsgi set-password matheus
 
 ### Deploy pelo GitHub Actions (desde 18/12/2026)
 
-O workflow `.github/workflows/deploy-vercel.yml` roda os testes (SQLite e Postgres 18) em todo push e pull
+O workflow `.github/workflows/deploy-vercel.yml` roda os testes (SQLite e Postgres 18, ao mesmo tempo) em todo push e pull
 request e, num push na `main`, publica na Vercel com a CLI. O repositório **não** fica ligado ao Git da Vercel:
 no plano Hobby ela barra o deploy de commits de quem não é dono da conta, e assim cada pessoa commita no
 próprio nome. A publicação sai de uma cópia fora do repositório, sem a pasta `.git`, para a Vercel não receber

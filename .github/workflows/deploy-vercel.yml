@@ -27,9 +27,14 @@ permissions:
   contents: read
 
 jobs:
+  # Os mesmos testes nos dois bancos, em duas máquinas ao mesmo tempo (o deploy espera as duas passarem).
   testes:
+    name: testes (${{ matrix.banco }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      matrix:
+        banco: [SQLite, Postgres]
     services:
       postgres:
         image: postgres:18
@@ -53,8 +58,10 @@ jobs:
       # -n auto: um processo de testes por núcleo da máquina (pytest-xdist); no Postgres, cada processo usa um
       # banco próprio (tests/conftest.py)
       - name: Testes (SQLite)
+        if: matrix.banco == 'SQLite'
         run: pytest -q -n auto
       - name: Testes (Postgres, como o Neon)
+        if: matrix.banco == 'Postgres'
         run: pytest -q -n auto
         env:
           TEST_DATABASE_URL: postgresql://app:app@localhost:5432/prospeccao_test

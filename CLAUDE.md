@@ -16,13 +16,15 @@
 
 ## Deploy
 
-- `.github/workflows/deploy-vercel.yml`: a cada push na `main`, roda os testes (SQLite e Postgres) e publica
+- `.github/workflows/deploy-vercel.yml`: a cada push na `main`, roda os testes (SQLite e Postgres, ao mesmo tempo) e publica
   na Vercel com a CLI e o segredo `VERCEL_TOKEN`. Pull request roda só os testes.
 - A integração Git da Vercel fica **desligada**; não religue (no plano Hobby ela barra commits de quem não é
   dono da conta). Configuração e problemas comuns: README → *Deploy pelo GitHub Actions*.
-- Push feito por sessão do Claude na nuvem não dispara o workflow, e a sessão não acessa as rotas de Actions da API.
-  Depois do push, mande o sinal de deploy e confira a publicação:
-  1. `gh api -X POST repos/DevBest-Franquias/sist-best-franquias/dispatches -f event_type=deploy` (responde 204);
+- Push feito por sessão do Claude na nuvem dispara o workflow (visto em 22/12/2026; antes não disparava). Depois do push:
+  1. confira se apareceu a execução do commit: `gh api 'repos/DevBest-Franquias/sist-best-franquias/actions/runs?per_page=5'`.
+     Só se ela não aparecer em 1 minuto, mande o sinal
+     `gh api -X POST repos/DevBest-Franquias/sist-best-franquias/dispatches -f event_type=deploy` (responde 204): com as
+     duas coisas, o mesmo commit é testado e publicado duas vezes e atrasa a fila;
   2. espere o `commit` de https://sist-bestpipe.vercel.app/versao.json ficar igual ao `git rev-parse HEAD`
      (testes + deploy levam alguns minutos);
   3. se não publicar em uns 15 minutos, peça para a pessoa olhar o Actions (o deploy falhou ou nem começou).
