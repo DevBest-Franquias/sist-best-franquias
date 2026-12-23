@@ -727,6 +727,10 @@ details.card[open] > .card-summary { margin-bottom: var(--space-2); }
 .v2-result { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .v2-result > input[type=text] { flex: 1 1 200px; min-width: 0; }
 .v2-result-options { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Na janela (2.0.0-alfa.103): observação na largura toda e Registrar embaixo, no centro; na lista do Painel, segue em linha */
+:is(.dialog, .bp-modal) .v2-result { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--space-4); }
+:is(.dialog, .bp-modal) .v2-result > input[type=text] { flex: none; width: 100%; }
+:is(.dialog, .bp-modal) .v2-result > .btn { align-self: center; min-width: 160px; margin-top: var(--space-1); }
 .v2-choice { margin: 0; }
 .v2-choice input { position: absolute; opacity: 0; pointer-events: none; }
 .v2-choice span { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; cursor: pointer;
@@ -2107,7 +2111,8 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 
 /* 2.0.0-alfa.95: link da gravação ou do Granola no resultado da reunião, e o resumo na ficha */
 .v2-result .v2-result-link { flex: 1 0 100%; margin: 4px 0 0; }
-.v2-result .v2-result-link[hidden] { display: none; }
+:is(.dialog, .bp-modal) .v2-result .v2-result-link { flex: none; margin: 0; }
+.v2-result .v2-result-link[hidden], .bp-rec [hidden] { display: none !important; }
 .bp-meet-link { display: grid; gap: 10px; margin-top: 4px; }
 .bp-meet-link .field { margin: 0; }
 .bp-meet-link .btn { width: 100%; height: 40px; justify-content: center; }

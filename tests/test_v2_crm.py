@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from app.goals import now_br
 from app.models import (Activity, ActivityUpload, Base, Contact, PipedriveDeal, PipedrivePerson, PipedrivePipeline,
                         PipedriveStage, User, db)
-from app.v2 import crm
+from app.v2 import crm, resumo_reuniao
 from app.v2.models import V2Lead, V2LeadEvent, V2Meeting
 
 from .conftest import login
@@ -42,7 +42,7 @@ def _qualify(client, url):
     assert client.post(f"{url}/qualificacao", data=QUAL).status_code == 302
 
 
-def test_crm_lead_through_both_funnels(app, client):
+def test_crm_lead_through_both_funnels(app, client, monkeypatch):
     """Lead novo → tentativa → reunião agendada (ganho do SDR, entra no funil de vendas) → no-show (volta para
     Reagendar, sai do funil de vendas) → reagendada → compareceu → closer avança até o ganho. Tudo registrado."""
     sdr_id = add_user(app, "sdr", pd_role="sdr")
@@ -115,7 +115,9 @@ def test_crm_lead_through_both_funnels(app, client):
     closer.post(f"{url}/vendas", data={"etapa": "cof"})
     assert _lead(app, "Maria Silva").sales_stage == "reuniao"
     _past(app, second_id)
-    closer.post(f"/v2/crm/reunioes/{second_id}/resultado", data={"resultado": "compareceu"})
+    monkeypatch.setattr(resumo_reuniao, "fetch", lambda url: "")  # sem acessar o site do Granola
+    closer.post(f"/v2/crm/reunioes/{second_id}/resultado",
+                data={"resultado": "compareceu", "granola": "https://notes.granola.ai/d/abc"})
     lead = _lead(app, "Maria Silva")
     # 2.0.0-alfa.74: o comparecimento é o ganho do SDR (Reunião realizada); no funil de vendas segue em Reunião agendada
     assert lead.sdr_stage == "realizada" and lead.sales_stage == "reuniao"

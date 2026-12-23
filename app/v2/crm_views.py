@@ -526,8 +526,6 @@ def crm_meeting_granola(meeting_id):
     if meeting.status != "compareceu" or meeting.mode != "presencial":
         abort(404)
     try:
-        if not (request.form.get("granola") or "").strip():
-            raise crm.Refused("Informe o link do Granola.")
         crm.set_held_link(meeting, request.form)
         db.session.commit()
     except crm.Refused as refused:

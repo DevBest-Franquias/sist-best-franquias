@@ -956,7 +956,8 @@ def _set_duration(meeting: V2Meeting, link: str, form) -> None:
 
 
 def set_held_link(meeting: V2Meeting, form) -> None:
-    """Compareceu (2.0.0-alfa.95): a reunião online exige o link da gravação; a presencial recebe o do Granola."""
+    """Compareceu (2.0.0-alfa.95): a reunião online exige o link da gravação; a presencial, o do Granola
+    (obrigatório desde a 2.0.0-alfa.103)."""
     from . import resumo_reuniao
 
     link = (form.get("gravacao" if meeting.mode == "online" else "granola") or "").strip()
@@ -966,7 +967,9 @@ def set_held_link(meeting: V2Meeting, form) -> None:
         if not link.startswith("https://") or len(link) < 12:
             raise Refused("Informe o link da reunião gravada (começando com https://).")
         _set_duration(meeting, link, form)
-    elif link:
+    else:
+        if not link:
+            raise Refused("Informe o link do Granola.")
         if not resumo_reuniao.is_granola(link):
             raise Refused("O link precisa ser do Granola (https://notes.granola.ai/…).")
         meeting.granola_link = link

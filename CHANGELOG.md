@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.103] — 23/12/2026 · Janela Status da reunião e títulos da ficha
+
+- **Registrar** fica embaixo, no centro da janela, e a observação ocupa a mesma largura do campo do link.
+- Na ficha do lead, os títulos das seções ficaram sem os contadores ao lado (5/5, 1).
+- Na reunião presencial, o **link do granola é obrigatório** para registrar Compareceu.
+- Na reunião online, a duração e o campo de minutos só aparecem depois de informar o link.
+
 ## [2.0.0-alfa.102] — 23/12/2026 · Formato da reunião no card
 
 - No card de Reunião agendada, o formato aparece só como **Online** ou **Presencial**, sem a palavra "Reunião".
