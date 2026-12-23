@@ -710,7 +710,9 @@ def results_for(activity: V2Activity, lead: V2Lead) -> list[Result]:
         return _onb_results(lead)
     if funnel == "vendas":
         return _sales_results(lead)
-    return _sdr_results(activity, lead)
+    # 2.0.0-alfa.106: atividade do SDR que ficou aberta depois da parte dele (reunião realizada, por exemplo) não tem
+    # resultado de prospecção: só se marca como feita, sem mexer na etapa
+    return _sdr_results(activity, lead) or [Result("feita", "Atividade feita", no_next=True)]
 
 
 def stage_name(result: Result) -> str:

@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.106] — 23/12/2026 · Concluir atividade do SDR depois da reunião
+
+- Corrigido: a atividade do SDR que continuava aberta depois da reunião realizada abria **Concluir atividade** sem nenhuma
+  opção de resultado e não dava para concluir. Agora aparece **Atividade feita**, já marcada, e a etapa do lead não muda.
+
 ## [2.0.0-alfa.105] — 23/12/2026 · Duração da reunião obrigatória
 
 - Na reunião online, se o sistema não ler a duração pelo link, informar os minutos passa a ser **obrigatório**.
