@@ -37,13 +37,19 @@
 .cp-ok { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: var(--fs-body-s); color: var(--success); }
 .cp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .cp-frame { padding: 0; overflow: hidden; }
-.cp-frame iframe { display: block; width: 100%; height: 78dvh; border: 0; background: var(--neutral-200); }
-.cp-mobile-only { display: none; }
+.cp-wide .cp-wrap { max-width: 1560px; }
+.cp-main.cp-wide { padding-top: 16px; }
+.cp-frame iframe { display: block; width: 100%; height: max(560px, calc(100dvh - 112px)); border: 0; background: var(--neutral-200); }
+.cp-doc [hidden] { display: none; }
+/* Celular e iPad: a leitura ocupa a tela, com os botões grandes */
+.cp-wide .cp-read { justify-content: center; gap: 16px; min-height: calc(100dvh - 300px); }
+.cp-read .cp-icon { width: 80px; height: 80px; }
+.cp-read .cp-lead { max-width: 440px; }
+.cp-read .btn { max-width: 440px; margin: 0; }
 @media (max-width: 767px) {
-  .cp-frame { display: none; }
-  .cp-mobile-only { display: flex; }
   .cp-actions, .cp-actions .btn { width: 100%; }
   .cp-card { padding: 24px 20px; }
+  .cp-card.cp-frame { padding: 0; margin: 0 -16px; border-width: 1px 0; border-radius: 0; }
 }
 
 /* Formulário de qualificação */

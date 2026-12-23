@@ -1,5 +1,7 @@
 {% extends "v2/cof_publico_base.html" %}
 {% block title %}Sua COF{% endblock %}
+{% block top_class %}{{ "cp-wide" if envio.confirmado_em }}{% endblock %}
+{% block main_class %}{{ "cp-wide" if envio.confirmado_em }}{% endblock %}
 {% block content %}
 {% if not envio.confirmado_em %}
 <section class="cp-card cp-center cp-narrow" aria-labelledby="cp-title">
@@ -19,15 +21,20 @@
       <h1 class="cp-h1">Sua Circular de Oferta de Franquia</h1>
       <p class="cp-ok">{{ icon('check-circle', 16) }}Recebimento confirmado em {{ confirmado }}</p>
     </div>
-    <div class="cp-actions">
+    <div class="cp-actions" data-cp-actions hidden>
       <a class="btn" href="{{ url_for('cof_publico.cof_pdf', token=token) }}" target="_blank" rel="noopener">{{ icon('external-link', 16) }}Abrir em tela cheia</a>
       <a class="btn btn-primary" href="{{ url_for('cof_publico.cof_pdf', token=token, download=1) }}">{{ icon('download', 16) }}Baixar PDF</a>
     </div>
   </div>
-  <div class="cp-card cp-frame"><iframe src="{{ url_for('cof_publico.cof_pdf', token=token) }}" title="COF da Best Franquias"></iframe></div>
-  <div class="cp-card cp-center cp-mobile-only">
-    <span class="cp-icon">{{ icon('file-text', 28) }}</span>
-    <p class="muted">No celular, toque em um dos botões acima para ler o documento.</p>
+  {# O script põe o quadro só onde o navegador mostra PDF dentro da página: em celular e iPad ele baixaria sozinho ou
+     mostraria só a primeira folha, e contaria como COF visualizada. Miniaturas fechadas, página na largura do quadro. #}
+  <div class="cp-card cp-frame" data-cp-pdf="{{ url_for('cof_publico.cof_pdf', token=token) }}#navpanes=0&amp;view=FitH" hidden></div>
+  <div class="cp-card cp-center cp-read" data-cp-read>
+    <span class="cp-icon">{{ icon('file-text', 36) }}</span>
+    <h2 class="cp-h2">Sua COF está pronta para leitura</h2>
+    <p class="cp-lead">O documento abre em tela cheia, no leitor de PDF do seu aparelho.</p>
+    <a class="btn btn-primary btn-l btn-block" href="{{ url_for('cof_publico.cof_pdf', token=token) }}" target="_blank" rel="noopener">{{ icon('external-link', 18) }}Ler a COF</a>
+    <a class="btn btn-l btn-block" href="{{ url_for('cof_publico.cof_pdf', token=token, download=1) }}">{{ icon('download', 18) }}Baixar PDF</a>
   </div>
 </section>
 {% endif %}
@@ -38,6 +45,16 @@
   (function () {
     var token = document.querySelector('meta[name="csrf-token"]').content;
     try { fetch({{ url_for('cof_publico.cof_aberto', token=token)|tojson }}, {method: "POST", keepalive: true, headers: {"X-CSRFToken": token}}); } catch (e) {}
+    var quadro = document.querySelector("[data-cp-pdf]");
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    var mostra = "pdfViewerEnabled" in navigator ? navigator.pdfViewerEnabled : !/Android|Mobile/.test(navigator.userAgent);
+    if (quadro && mostra && !ios) {
+      var pdf = document.createElement("iframe");
+      pdf.title = "COF da Best Franquias"; pdf.src = quadro.dataset.cpPdf;
+      quadro.appendChild(pdf); quadro.hidden = false;
+      document.querySelector("[data-cp-actions]").hidden = false;
+      document.querySelector("[data-cp-read]").hidden = true;
+    }
     document.querySelectorAll("[data-cp-once]").forEach(function (form) {
       form.addEventListener("submit", function () { var b = form.querySelector("button"); setTimeout(function () { b.disabled = true; }, 0); });
     });

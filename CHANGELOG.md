@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.111] — 23/12/2026 · COF maior na página do candidato
+
+- **Computador**: depois de confirmar, a COF ocupa quase a tela toda (até 1560 px de largura; eram 960), com as miniaturas
+  fechadas e a página na largura do visualizador.
+- **Celular e iPad**: a tela mostra **Ler a COF** e **Baixar PDF** em botões grandes, e o documento abre em tela cheia no
+  leitor do aparelho.
+- Corrigido: em celular e iPad, abrir a página já contava como "COF visualizada". Agora só conta quando a pessoa toca em
+  Ler ou Baixar.
+
 ## [2.0.0-alfa.110] — 23/12/2026 · Candidato volta a conseguir confirmar a COF
 
 - Corrigido: ao clicar em confirmar o recebimento da COF, o candidato via "Bad Request: The referrer header is missing".
