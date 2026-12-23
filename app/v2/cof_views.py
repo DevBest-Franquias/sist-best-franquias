@@ -227,19 +227,27 @@ def cof_envios():
                            filtered=any(v for k, v in f.items() if k != "pagina"), ligado=_ligado())
 
 
+def _email(item, modelo, form_ok: bool, assinatura: str | None = None) -> dict:
+    """O e-mail da COF do candidato. Sem o link do formulário quando já foi preenchido: o parágrafo dele sai."""
+    from . import cof_envio, cof_mensagens
+
+    return cof_mensagens.email_cof(
+        item.nome_completo, cof_envio.link(item), cof_envio.MODELO.get(modelo.tipo) if modelo else None,
+        None if item.qualificacao_preenchida_em or not form_ok else cof_envio.link_formulario(item),
+        assinatura=assinatura)
+
+
 def _links(item, modelo, form_ok: bool) -> dict:
     """Links e mensagens que o time manda ao candidato."""
-    from . import cof_envio, cof_mensagens
+    from . import cof_envio, cof_mensagens, email_envio
 
     msg = cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None)
     msg_form = cof_envio.mensagem_formulario(item) if form_ok else None
     return {"cof": cof_envio.link(item), "formulario": cof_envio.link_formulario(item) if form_ok else None,
             "mensagem": msg, "whatsapp": cof_mensagens.link_whatsapp(item.telefone, msg),
             "whatsapp_formulario": cof_mensagens.link_whatsapp(item.telefone, msg_form) if form_ok else None,
-            # sem o link do formulário quando já foi preenchido: o parágrafo dele sai do e-mail
-            "email": cof_mensagens.email_cof(
-                item.nome_completo, cof_envio.link(item), cof_envio.MODELO.get(modelo.tipo) if modelo else None,
-                None if item.qualificacao_preenchida_em or not form_ok else cof_envio.link_formulario(item))}
+            "email": _email(item, modelo, form_ok), "email_ativo": email_envio.ativo(), "caixa": email_envio.caixa(),
+            "email_enviado_em": cof_envio.email_enviado_em(item)}
 
 
 @bp.route("/cof/envios/<envio_id>/gerada")
@@ -450,6 +458,71 @@ def cof_excluir(envio_id):
     flash(f"Solicitação de {item.nome_completo} excluída. O registro e o PDF ficam guardados como prova de entrega.",
           "success")
     return redirect(url_for("v2.cof_envios"))
+
+
+@bp.route("/cof/envios/<envio_id>/email", methods=["POST"])
+def cof_enviar_email(envio_id):
+    """Manda o e-mail da COF ao candidato pela caixa da COF (só depois de ligado em Dados e integrações)."""
+    from . import cof_envio, email_envio
+
+    item = _envio(envio_id)
+    if not _ligado() or not email_envio.ativo():
+        abort(404)
+    modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
+    mensagem = _email(item, modelo, cof_envio.formulario_liberado(item), assinatura=current_user.display_name)
+    try:
+        cof_envio.enviar_email(item, mensagem, cof_envio.pessoa_de(current_user))
+        flash(f"E-mail enviado para {item.email}.", "success")
+    except cof_envio.ErroEnvio as exc:
+        flash(str(exc), "error")
+    return redirect(url_for("v2.cof_envio", envio_id=item.id) + "#enviar")
+
+
+@bp.route("/configuracoes/dados/cof/email", methods=["POST"])
+def data_cof_email():
+    """E-mail da COF: teste para o próprio admin master, ligar e desligar."""
+    from . import cof_mensagens, email_envio
+
+    if not current_user.is_master:
+        abort(403)
+    acao = request.form.get("acao")
+    if acao == "testar":
+        para = (current_user.email or "").strip()
+        exemplo = cof_mensagens.EXEMPLO
+        mensagem = cof_mensagens.email_cof(exemplo["nome"], exemplo["link"], exemplo["modelo"],
+                                           exemplo["link_formulario"], assinatura=current_user.display_name)
+        if not para:
+            flash("Seu login não tem e-mail. Preencha em Usuários para receber o teste.", "error")
+        else:
+            try:
+                email_envio.enviar(para, current_user.display_name, f"[Teste] {mensagem['assunto']}", mensagem["html"])
+                email_envio.marcar_testado()
+                db.session.commit()
+                flash(f"Teste enviado para {para}. Veja se chegou (e se não caiu no spam) antes de ligar.", "success")
+            except email_envio.ErroEmail as exc:
+                flash(str(exc), "error")
+    elif acao == "ligar":
+        if email_envio.testado():
+            email_envio.ligar(True)
+            db.session.commit()
+            flash("E-mail da COF ligado: o botão Enviar por e-mail aparece na COF de cada candidato.", "success")
+        else:
+            flash("Mande o e-mail de teste antes de ligar.", "error")
+    elif acao == "desligar":
+        email_envio.ligar(False)
+        db.session.commit()
+        flash("E-mail da COF desligado. O time continua com o WhatsApp e o Copiar e-mail.", "success")
+    else:
+        abort(400)
+    return redirect(url_for("v2.data_integrations") + "#email-cof")
+
+
+def email_quadro() -> dict:
+    """Quadro E-mail da COF em Dados e integrações."""
+    from . import email_envio
+
+    return {"faltando": email_envio.faltando(), "testado": email_envio.testado(), "ativo": email_envio.ativo(),
+            "caixa": email_envio.caixa(), "para": current_user.email}
 
 
 # ------------------------------------------------------------------ modelos de COF

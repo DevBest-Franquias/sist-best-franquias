@@ -5,7 +5,7 @@ Mesmas regras do envio-cof (src/lib/envios.ts, situacao.ts e validacao.ts):
   e-mail em minúsculas, telefone com DDD válido (celular com 9 na frente), modelo home_office ou sala_comercial;
 - a COF sai do modelo atual do tipo escolhido, com nome, CPF, e-mail, data por extenso e o ID da COF; o PDF vai para
   o R2 em envios/{id}.pdf e o link do candidato é um token aleatório de 43 caracteres;
-- o envio por e-mail fica desligado (como no envio-cof hoje): o time manda o link pelo WhatsApp ou copia;
+- o time manda o link pelo WhatsApp, copia, ou envia por e-mail (email_envio.py; desligado até o master ligar);
 - negociação e status da qualificação mudam com registro no histórico (de/para e quem mudou);
 - excluir é só do admin master e é lógico: o registro, o PDF e o histórico ficam como prova de entrega.
 
@@ -234,7 +234,7 @@ def criar(dados: dict, pessoa: V2CofPessoa, origem: str = "painel", quem: tuple 
     db.session.add(V2CofEvento(
         envio_id=envio.id, tipo="enviado", admin_id=None if cadastro else pessoa.id, ip=quem[0], user_agent=quem[1],
         detalhe=(f"Dados preenchidos pelo próprio candidato no link de cadastro de {pessoa.nome or pessoa.email}."
-                 if cadastro else "Link gerado para envio manual (e-mail desativado)."), criado_em=agora))
+                 if cadastro else "Link gerado para envio manual."), criado_em=agora))
     db.session.commit()
     return envio
 
@@ -304,6 +304,38 @@ def mensagem_whatsapp(envio: V2CofEnvio, tipo: str | None) -> str:
 def mensagem_formulario(envio: V2CofEnvio) -> str:
     return cof_mensagens.aplicar(cof_mensagens.atual("whatsapp_qualificacao")["texto"], envio.nome_completo,
                                  link_formulario(envio), personalizadas=cof_mensagens.variaveis())
+
+
+# --- e-mail ----------------------------------------------------------------------------------------------------
+
+EMAIL_SAIU = ("email_enviado", "reenviado")
+
+
+def email_enviado_em(envio: V2CofEnvio) -> datetime | None:
+    return (db.session.query(db.func.max(V2CofEvento.criado_em))
+            .filter(V2CofEvento.envio_id == envio.id, V2CofEvento.tipo.in_(EMAIL_SAIU)).scalar())
+
+
+def enviar_email(envio: V2CofEnvio, mensagem: dict, pessoa: V2CofPessoa) -> None:
+    """Manda o e-mail e registra no histórico, dando certo ou não. O status da COF não muda: ele acompanha o candidato
+    (aberto, confirmado), e o link pode já ter ido pelo WhatsApp."""
+    from . import email_envio
+
+    # prende a linha: dois cliques ao mesmo tempo não mandam dois e-mails
+    V2CofEnvio.query.filter_by(id=envio.id).with_for_update().populate_existing().one()
+    ultimo = email_enviado_em(envio)
+    if ultimo and (utcnow() - ultimo).total_seconds() < 60:
+        db.session.rollback()
+        raise ErroEnvio("Este e-mail acabou de ser enviado. Espere um minuto para reenviar.")
+    tipo, detalhe, erro = "reenviado" if ultimo else "email_enviado", f"Para {envio.email}, por {email_envio.caixa()}.", None
+    try:
+        email_envio.enviar(envio.email, envio.nome_completo, mensagem["assunto"], mensagem["html"])
+    except email_envio.ErroEmail as exc:
+        tipo, detalhe, erro = "falha", f"E-mail para {envio.email}: {exc}", exc
+    db.session.add(V2CofEvento(envio_id=envio.id, tipo=tipo, admin_id=pessoa.id, detalhe=detalhe, criado_em=utcnow()))
+    db.session.commit()
+    if erro:
+        raise ErroEnvio(str(erro)) from erro
 
 
 # --- situação e exclusão ---------------------------------------------------------------------------------------

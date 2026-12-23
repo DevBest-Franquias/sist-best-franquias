@@ -7,11 +7,12 @@
     <div><h2>COF gerada</h2><p class="muted">{{ e.nome_completo }}{% if e.id_cof %} · {{ e.id_cof }}{% endif %}</p></div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
-  <div class="bp-hint ok">{{ icon('check-circle', 16) }}<span>Agora mande o link ao candidato pelo WhatsApp ou copie. O link é pessoal.</span></div>
+  <div class="bp-hint ok">{{ icon('check-circle', 16) }}<span>Agora mande o link ao candidato pelo WhatsApp{{ ', por e-mail' if envio_link.email_ativo }} ou copie. O link é pessoal.</span></div>
   <label class="field">Link da COF<span class="v2-copy"><input readonly value="{{ envio_link.cof }}"><button class="btn btn-sm" type="button" data-copy="{{ envio_link.cof }}">{{ icon('copy', 14) }}Copiar</button></span></label>
   {% if envio_link.formulario %}<label class="field">Link do formulário de qualificação<span class="v2-copy"><input readonly value="{{ envio_link.formulario }}"><button class="btn btn-sm" type="button" data-copy="{{ envio_link.formulario }}">{{ icon('copy', 14) }}Copiar</button></span></label>{% endif %}
   <div class="v2-cof-actions">
     <a class="btn btn-sm bp-wa" href="{{ envio_link.whatsapp }}" target="_blank" rel="noopener">{{ icon('message-circle', 14) }}Enviar pelo WhatsApp</a>
+    {% if envio_link.email_ativo %}<form method="post" action="{{ url_for('v2.cof_enviar_email', envio_id=e.id) }}" class="v2-cof-email" data-full-page><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm" type="submit" data-confirm="{{ 'Reenviar' if envio_link.email_enviado_em else 'Enviar' }} o e-mail da COF para {{ e.email }}?">{{ icon('mail', 14) }}{{ 'Reenviar por e-mail' if envio_link.email_enviado_em else 'Enviar por e-mail' }}</button></form>{% endif %}
     <button class="btn btn-sm" type="button" data-copy="{{ envio_link.mensagem }}">{{ icon('copy', 14) }}Copiar mensagem</button>
     <a class="btn btn-sm" href="{{ url_for('v2.cof_pdf', envio_id=e.id) }}" target="_blank" rel="noopener">{{ icon('file-text', 14) }}Ver o PDF</a>
   </div>

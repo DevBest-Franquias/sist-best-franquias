@@ -12,7 +12,7 @@ v2_cof_pessoa, ligada ao login do BestPipe pelo e-mail; as outras tabelas contin
 Listas fixas (texto):
 - tipo de modelo: home_office, sala_comercial
 - status do envio: enviado, aberto, confirmado, falha_envio
-- evento: enviado, aberto, confirmado, reenviado, falha, visualizado, qualificacao_aberta, qualificacao_preenchida,
+- evento: enviado, aberto, confirmado, email_enviado, reenviado, falha, visualizado, qualificacao_aberta, qualificacao_preenchida,
   negociacao_alterada, status_qualificacao_alterado, excluido
 - origem: painel, rapido, link_cadastro
 - negociação: em_andamento, cancelada, convertida

@@ -3,6 +3,8 @@
 Mesmos textos e mesmas regras do envio-cof (src/lib/mensagens-core.ts): vale a mensagem gravada mais recente de cada
 chave (V2CofMensagem; sem nenhuma, o texto original abaixo) e as variáveis personalizadas do master
 (V2CofVariavel). No WhatsApp a variável com link entra como o próprio link; no e-mail, como [texto](link).
+No e-mail nenhum endereço aparece escrito (2.0.0-alfa.109): todo link fica atrás de um texto. {link} e {link_formulario}
+usam TEXTO_LINK; quem quiser outro texto escreve [texto]({link}) na mensagem.
 """
 
 from __future__ import annotations
@@ -14,6 +16,8 @@ from .cof_models import V2CofMensagem, V2CofVariavel
 
 CHAVES = ("whatsapp_cof", "email_cof", "whatsapp_qualificacao")
 APRESENTACAO_BEST = "https://canva.link/69m9h5pkqk5bttv"
+TEXTO_LINK = {"link": "Acessar a minha COF", "link_formulario": "Formulário de Qualificação do Franqueado"}
+TEXTO_ENDERECO = {APRESENTACAO_BEST: "Apresentação da Best Franquias"}
 
 # Variáveis personalizadas que vinham criadas no envio-cof (valem enquanto a tabela estiver vazia).
 VARIAVEIS_INICIAIS = [
@@ -140,6 +144,15 @@ def aplicar(modelo: str, nome_completo: str, link: str, modelo_cof: str | None =
         texto = re.sub(r",?[ \t]*(?:do[ \t]+)?modelo[ \t]*\{modelo\}", "", texto, flags=re.I)
     if not valores["link_formulario"] and "{link_formulario}" in texto:
         texto = "\n\n".join(p for p in re.split(r"\n[ \t]*\n+", texto) if "{link_formulario}" not in p)
+    if canal == "email":
+        # [texto]({link}): o endereço entra no link que já existe; {link} sozinho ganha o texto padrão
+        enderecos = {k: valores[k] for k in TEXTO_LINK}
+        enderecos.update({p["nome"]: (p.get("url") or "").strip() for p in personalizadas or [] if p.get("url")})
+        texto = re.sub(r"\]\(\{([a-z0-9_]+)\}\)",
+                       lambda m: f"]({enderecos[m[1]]})" if enderecos.get(m[1]) else m[0], texto)
+        for nome_var, rotulo in TEXTO_LINK.items():
+            if valores[nome_var]:
+                valores[nome_var] = f"[{rotulo}]({valores[nome_var]})"
     return re.sub(r"\{([a-z0-9_]+)\}", lambda m: valores.get(m[1], m[0]), texto)
 
 
@@ -350,9 +363,14 @@ def _escapar(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
+def _texto_do_endereco(url: str) -> str:
+    """O que aparece no lugar de um endereço solto: o nome conhecido ou só o site (exemplo.com.br)."""
+    return TEXTO_ENDERECO.get(url.rstrip("/")) or re.sub(r"^www\.", "", re.split(r"[/?#]", url.split("://", 1)[1])[0])
+
+
 def _links(linha: str) -> list[tuple[str, str | None]]:
     trechos, fim = [], 0
-    for m in re.finditer(r'\[([^\]\n]+)\]\((https?://[^\s)]+)\)|(https?://[^\s<>"]+)', linha):
+    for m in re.finditer(r'\[([^\]\n]+)\]\((https?://[^\s)]+)\)|((?:https?://|(?<![\w.@/-])www\.)[^\s<>"]+)', linha):
         solto, sobra = m[3], ""
         if solto:
             p = re.search(r"[.,;:!?)]+$", solto)
@@ -360,7 +378,10 @@ def _links(linha: str) -> list[tuple[str, str | None]]:
                 sobra, solto = p[0], solto[:-len(p[0])]
         if m.start() > fim:
             trechos.append((linha[fim:m.start()], None))
-        trechos.append((solto, solto) if solto else (m[1], m[2]))
+        if solto and solto.startswith("www."):
+            trechos.append((solto, f"https://{solto}"))
+        else:
+            trechos.append((_texto_do_endereco(solto), solto) if solto else (m[1], m[2]))
         if sobra:
             trechos.append((sobra, None))
         fim = m.end()
@@ -401,11 +422,16 @@ def montar_email(texto_final: str) -> tuple[str, str]:
 
 
 def email_cof(nome: str, link: str, modelo: str | None, link_formulario: str | None,
-              mensagem: dict | None = None, personalizadas: list[dict] | None = None) -> dict:
-    """Assunto, texto e HTML do e-mail da COF de um candidato (botão Copiar e-mail)."""
+              mensagem: dict | None = None, personalizadas: list[dict] | None = None,
+              assinatura: str | None = None) -> dict:
+    """Assunto, texto e HTML do e-mail da COF de um candidato. assinatura: no envio pelo sistema, o nome de quem envia
+    entra depois da despedida ("Atenciosamente,"); no Copiar e-mail quem assina é o Outlook ou o Gmail da pessoa."""
     m = mensagem or atual("email_cof")
     final = aplicar(m["texto"], nome, link, modelo, link_formulario,
                     personalizadas if personalizadas is not None else variaveis(), canal="email")
+    if assinatura and final.rstrip().endswith(","):
+        nome_assina = re.sub("[\u0002\u0003\\s]+", " ", assinatura).strip()
+        final = f"{final.rstrip()}\n{_PROTEGE_INI}{nome_assina}{_PROTEGE_FIM}\nBest Franquias"
     texto, html = montar_email(final)
     return {"assunto": (m.get("assunto") or "").strip() or ASSUNTO_EMAIL, "texto": texto, "html": html}
 

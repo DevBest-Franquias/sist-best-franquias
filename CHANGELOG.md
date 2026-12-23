@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.109] — 23/12/2026 · Links do e-mail da COF atrás de texto e envio por e-mail preparado
+
+- **E-mail da COF**: nenhum endereço aparece mais escrito. O link da COF sai como **Acessar a minha COF**, o do formulário
+  como **Formulário de Qualificação do Franqueado** e a apresentação como **Apresentação da Best Franquias**, todos
+  clicáveis. Vale para o Copiar e-mail, a prévia de Mensagens e o texto que já estava editado. Outro endereço solto no
+  texto mostra só o site; para escolher o texto, escreva `[texto]({link})` na mensagem. O WhatsApp não muda.
+- **Envio por e-mail pela caixa cof@bestfranquias.com.br** (Microsoft 365), pronto e **desligado**. Em Configurações → Dados
+  e integrações → E-mail da COF, o admin master manda um teste para si e liga. Ligado, a COF do candidato e a janela COF
+  gerada ganham o botão **Enviar por e-mail**, com o nome de quem enviou no fim; o histórico registra envio, reenvio e falha.
+
 ## [2.0.0-alfa.108] — 23/12/2026 · Duração das gravações do Teams
 
 - O link da reunião gravada no **Teams** (SharePoint) também tem a duração lida ao colar: pelo servidor, se o link for

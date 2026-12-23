@@ -1488,6 +1488,7 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 .v2-msg-preview.is-email { border: 1px solid var(--border-subtle); background: #fff; color: #34303D; }
 .v2-msg-preview.is-email .v2-msg-subject { margin: 0 0 var(--space-3); }
 .v2-cof-assunto { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
+.v2-cof-actions .v2-cof-email { display: contents; }
 .v2-msg-subject { padding-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-caption); }
 .v2-msg-foot { grid-column: 1 / -1; }
 .v2-msg-foot .form-actions { justify-content: flex-end; }

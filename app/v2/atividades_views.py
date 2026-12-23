@@ -507,7 +507,8 @@ def data_integrations():
     return render_template("v2/dados_integracoes.html", counts=counts, com=com_views.quadro(),
                            calls_on=V2CallUser.query.filter_by(active=True).count(),
                            can_pipedrive=crm.secoes.can("integracao"), cof=cof_views.status(),
-                           virada=cof_views.virada() if current_user.is_master else None)
+                           virada=cof_views.virada() if current_user.is_master else None,
+                           email=cof_views.email_quadro() if current_user.is_master else None)
 
 
 @bp.route("/configuracoes/dados/exportar")

@@ -192,12 +192,41 @@ gunicorn -w 2 -b 0.0.0.0:8000 wsgi:app
 | `COF_DATABASE_URL` | — | Banco do sistema envio-cof, só lido, para trazer os dados do envio de COF (Configurações → Dados e integrações). Some depois da virada. |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | — | Acesso ao bucket privado do R2 com os PDFs da COF, contratos e aditivos (as mesmas do envio-cof). |
 | `R2_BUCKET` | `sist-envio-cof` | Bucket dos PDFs. |
+| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` | — | Aplicativo da Microsoft que envia o e-mail da COF ([passo a passo](#e-mail-da-cof)). |
+| `MAIL_SENDER` | `cof@bestfranquias.com.br` | Caixa que envia o e-mail da COF. |
 | `COM_D1_TOKEN` | — | Token do Cloudflare só de leitura (D1 Read), para trazer os dados do sistema de comissões. Some depois da virada. |
 | `COM_CF_ACCOUNT_ID` | o mesmo de `R2_ACCOUNT_ID` | Conta do Cloudflare onde está o banco de comissões. |
 | `COM_D1_DATABASE_ID` | banco `comissoes-best` | Id do banco de comissões, se um dia mudar. |
 | `COM_R2_ACCOUNT_ID`, `COM_R2_ACCESS_KEY_ID`, `COM_R2_SECRET_ACCESS_KEY`, `COM_R2_BUCKET` | as da COF; bucket `comissoes-best-arquivos` | Só se o bucket de comissões precisar de outra conta ou chave. Para gravar arquivos, a chave precisa de *Object Read & Write*. |
 
 Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pytest -n auto` (cada processo cria o próprio banco, `<nome>_gw0`, `_gw1`…).
+
+### E-mail da COF
+
+O BestPipe envia pela caixa `cof@bestfranquias.com.br` usando o Microsoft Graph (`app/v2/email_envio.py`), sem SMTP. Quem
+faz os passos 1 a 3 é um administrador do Microsoft 365.
+
+1. **Caixa:** `cof@bestfranquias.com.br` precisa existir no Microsoft 365 (pode ser caixa compartilhada).
+2. **Aplicativo:** em entra.microsoft.com → *Registros de aplicativo* → *Novo registro*, crie `BestPipe COF` (só contas deste
+   diretório). Anote o *ID do diretório (locatário)* e o *ID do aplicativo (cliente)*. Em *Certificados e segredos*, crie um
+   segredo do cliente e copie o **Valor** (só aparece uma vez). Anote a validade: vencido, o envio para.
+3. **Permissão só para essa caixa:** no PowerShell do Exchange Online. O *ID do objeto* é o de *Aplicativos empresariais* →
+   `BestPipe COF`, não o do registro.
+
+   ```powershell
+   Connect-ExchangeOnline
+   New-ServicePrincipal -AppId <ID do aplicativo> -ObjectId <ID do objeto> -DisplayName "BestPipe COF"
+   New-ManagementScope -Name "Caixa da COF" -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'cof@bestfranquias.com.br'"
+   New-ManagementRoleAssignment -App <ID do objeto> -Role "Application Mail.Send" -CustomResourceScope "Caixa da COF"
+   Test-ServicePrincipalAuthorization -Identity <ID do objeto> -Resource cof@bestfranquias.com.br
+   ```
+
+   **Não** adicione `Mail.Send` em *Permissões de API* no Entra: as duas permissões se somam, e a do Entra deixaria o
+   aplicativo enviar por qualquer caixa da empresa. A permissão pode levar até 2 horas para valer. Referência:
+   [RBAC para aplicativos no Exchange Online](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac).
+4. **Vercel:** cadastre `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` e `AZURE_CLIENT_SECRET` e rode o workflow de deploy de novo.
+5. **BestPipe:** Configurações → Dados e integrações → *E-mail da COF* → *Mandar teste para mim*. Chegou certo, *Ligar para o
+   time*. Trocar o aplicativo ou a caixa pede um teste novo.
 
 ## Nova versão (2.x, em construção)
 

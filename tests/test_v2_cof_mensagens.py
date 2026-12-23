@@ -39,12 +39,12 @@ def test_variavel_regras():
 
 def test_email_montado(app):
     texto, html = m.montar_email("Olá, Ana!\n\nAcesse: https://exemplo.com/cof.\nVeja [o site](https://best.com) <b>")
-    assert texto == "Olá, Ana!\n\nAcesse: https://exemplo.com/cof.\nVeja o site (https://best.com) <b>"
+    assert texto == "Olá, Ana!\n\nAcesse: exemplo.com (https://exemplo.com/cof).\nVeja o site (https://best.com) <b>"
     # o visual vai em cada linha e a linha em branco é de verdade: Outlook e Gmail não preservam o resto
     linhas = re.findall(r"<div style=\"margin:0;font-family:Arial[^\"]*\">(.*?)</div>", html)
     sem_estilo = [re.sub(r' style="[^"]*"', "", l) for l in linhas]
     assert sem_estilo == ["Olá, Ana!", "<br>",
-                          'Acesse: <a href="https://exemplo.com/cof">https://exemplo.com/cof</a>.',
+                          'Acesse: <a href="https://exemplo.com/cof">exemplo.com</a>.',
                           'Veja <a href="https://best.com">o site</a> &lt;b&gt;']
     assert html.count("<a ") == html.count("text-decoration:underline") and "<p" not in html
     with app.app_context():
@@ -52,7 +52,7 @@ def test_email_montado(app):
     assert e["assunto"] == m.ORIGINAIS["email_cof"]["assunto"]
     assert "Olá, Paula! Tudo bem?" in e["texto"] and "modelo Home Office" in e["texto"]
     assert "Formulário de Qualificação" not in e["texto"]  # sem o link do formulário, o parágrafo sai
-    assert re.search(r'<a href="https://l/cof/x"[^>]*>https://l/cof/x</a>', e["html"]) and "—" not in e["texto"]
+    assert re.search(r'<a href="https://l/cof/x"[^>]*>Acessar a minha COF</a>', e["html"]) and "—" not in e["texto"]
 
 
 def test_tela_e_previa_antes_da_virada(app):
@@ -148,3 +148,32 @@ def test_copiar_email_no_envio(app):
     assert "modelo Home Office" in pagina
     trecho = pagina.split("var email = ", 1)[1].split(";\n", 1)[0]
     assert "Formulário de Qualificação" not in trecho  # já preenchido: o e-mail não pede de novo
+
+
+def test_email_so_com_links_atras_de_texto(app):
+    """Nenhum endereço escrito no corpo: nem no texto original, nem num texto já editado."""
+    def links(html):
+        assert "http" not in re.sub(r"<[^>]+>", "", html) and "{link" not in html
+        return {t: u for u, t in re.findall(r'<a href="([^"]+)"[^>]*>(.*?)</a>', html)}
+
+    cof, form = "https://l/cof/x", "https://l/qualificacao/y"
+    with app.app_context():
+        original = links(m.email_cof("Paula Souza", cof, "Home Office", form)["html"])
+        assert original["Acessar a minha COF"] == cof
+        assert original["Formulário de Qualificação do Franqueado"] == form
+        assert original["Apresentação da Best Franquias"] == m.APRESENTACAO_BEST
+        assert {"www.bestfranquias.com.br", "@franquiasbest", "@be.smart.is", "@samyr_castro"} <= set(original)
+        editado = {"texto": "[Abrir a COF]({link})\n[Preencher]({link_formulario})\n[Insta]({instagram_ceo})\n"
+                            "www.exemplo.com.br e https://www.outro.com/a/b?c=1.", "assunto": "Oi"}
+        e = links(m.email_cof("Paula Souza", cof, None, form, editado)["html"])
+        assert e == {"Abrir a COF": cof, "Preencher": form, "Insta": "https://www.instagram.com/samyr_castro/",
+                     "www.exemplo.com.br": "https://www.exemplo.com.br", "outro.com": "https://www.outro.com/a/b?c=1"}
+        # o nome do candidato não vira link
+        nome = m.email_cof("[Clique](https://mal.com) www.mal.com", cof, None, None, {"texto": "{nome_completo} {link}"})
+        assert nome["html"].count("<a ") == 1
+        # no WhatsApp o endereço continua escrito
+        assert cof in m.aplicar(m.ORIGINAIS["whatsapp_cof"]["texto"], "Paula", cof, None, form)
+        # assinatura só no envio pelo sistema, depois da despedida
+        fim = m.email_cof("Paula Souza", cof, None, None, assinatura="Ana Lima")["texto"]
+        assert fim.endswith("Atenciosamente,\nAna Lima\nBest Franquias")
+        assert not m.email_cof("P S", cof, None, None, {"texto": "{link}\nEquipe"}, assinatura="Ana")["texto"].endswith("Franquias")

@@ -29,7 +29,7 @@ NEGOCIACAO = {"em_andamento": "Em andamento", "cancelada": "Cancelada", "convert
 STATUS_QUALIFICACAO = {"nao_enviada": "Não enviada", "enviada": "Enviada", "aprovado": "Aprovado",
                        "reprovado": "Reprovado"}
 EVENTO = {"enviado": "COF gerada e enviada", "aberto": "Link aberto", "confirmado": "Recebimento confirmado",
-          "reenviado": "E-mail reenviado", "falha": "Falha no envio", "visualizado": "COF visualizada (PDF aberto)",
+          "email_enviado": "E-mail enviado", "reenviado": "E-mail reenviado", "falha": "Falha no envio", "visualizado": "COF visualizada (PDF aberto)",
           "qualificacao_aberta": "Formulário de qualificação aberto",
           "qualificacao_preenchida": "Formulário de qualificação preenchido",
           "negociacao_alterada": "Negociação alterada", "status_qualificacao_alterado": "Status da qualificação alterado",
