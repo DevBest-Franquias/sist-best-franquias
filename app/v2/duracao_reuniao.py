@@ -2,6 +2,8 @@
 
 - Google Drive (onde o Google Meet guarda a gravação): lê só o cabeçalho do MP4, em pedaços pequenos, sem baixar o vídeo.
   O arquivo precisa estar compartilhado com qualquer pessoa que tenha o link.
+- SharePoint (onde o Teams guarda a gravação, 2.0.0-alfa.108): também só o cabeçalho, quando o link é aberto. Quando só
+  quem é da empresa abre, `browser_video` dá o endereço para o navegador de quem colou tentar, já conectado à Microsoft.
 - Loom e Vimeo: a duração vem do oEmbed deles. YouTube: da própria página do vídeo.
 - Qualquer outro link não é acessado pelo servidor: quem tenta ler é o navegador de quem colou (v2.js).
 
@@ -9,6 +11,7 @@ Só os sites da lista são acessados, também nos redirecionamentos: o link vem 
 
 from __future__ import annotations
 
+import http.cookiejar
 import json
 import re
 import struct
@@ -30,6 +33,7 @@ LOOM = ("loom.com", "www.loom.com")
 VIMEO = ("vimeo.com", "www.vimeo.com", "player.vimeo.com")
 
 UNREADABLE = "Não deu para ler a duração por esse link."
+TEAMS_TIP = UNREADABLE + " Na gravação do Teams, entre na sua conta Microsoft neste navegador e cole o link de novo."
 DRIVE_TIP = UNREADABLE + " No Google Drive, compartilhe a gravação com qualquer pessoa que tenha o link."
 
 
@@ -43,14 +47,18 @@ def _host(url: str) -> str:
         return ""
 
 
+def is_sharepoint(url: str) -> bool:
+    return re.fullmatch(r"[a-z0-9-]+\.sharepoint\.com", _host(url)) is not None
+
+
 def _allowed(url: str) -> bool:
     host = _host(url)
-    return host in DRIVE + YOUTUBE + LOOM + VIMEO or host.endswith(".googleusercontent.com")
+    return host in DRIVE + YOUTUBE + LOOM + VIMEO or host.endswith(".googleusercontent.com") or is_sharepoint(url)
 
 
 def knows(url: str) -> bool:
     """O servidor sabe ler esse link? Se não, quem tenta é o navegador."""
-    return _host(url) in DRIVE + YOUTUBE + LOOM + VIMEO
+    return _host(url) in DRIVE + YOUTUBE + LOOM + VIMEO or is_sharepoint(url)
 
 
 def is_drive(url: str) -> bool:
@@ -64,14 +72,15 @@ class _Known(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def _get(url: str, start: int | None = None, size: int = MAX_PAGE) -> tuple[int, bytes]:
+def _get(url: str, start: int | None = None, size: int = MAX_PAGE, cookies=None) -> tuple[int, bytes]:
     """(status, corpo). Com start, pede só aquele pedaço do arquivo."""
     if not _allowed(url):
         raise urllib.error.URLError("fora da lista")
     headers = {"User-Agent": "Mozilla/5.0 (compatible; BestPipe)", "Accept-Language": "pt-BR,pt;q=0.9"}
     if start is not None:
         headers["Range"] = f"bytes={start}-{start + size - 1}"
-    with urllib.request.build_opener(_Known).open(urllib.request.Request(url, headers=headers), timeout=TIMEOUT) as r:
+    handlers = [_Known] if cookies is None else [_Known, urllib.request.HTTPCookieProcessor(cookies)]
+    with urllib.request.build_opener(*handlers).open(urllib.request.Request(url, headers=headers), timeout=TIMEOUT) as r:
         return r.status, r.read(size)
 
 
@@ -136,6 +145,47 @@ def _drive(url: str, deadline: float) -> int | None:
     return mp4_seconds(read)
 
 
+def clean(url: str) -> str:
+    """O link do SharePoint sem o que não muda o vídeo (nav, referrer…): copiado do navegador, passa fácil dos 500."""
+    if not is_sharepoint(url):
+        return url
+    parts = urlsplit(url)
+    query = parse_qs(parts.query)
+    keep = {k: query[k][0] for k in ("id", "e") if query.get(k)}
+    if not keep and not re.match(r"/:v:/", parts.path):
+        return url
+    return f"https://{_host(url)}{parts.path}" + ("?" + urlencode(keep) if keep else "")
+
+
+def browser_video(url: str) -> str:
+    """Endereço do arquivo de vídeo do SharePoint, para o navegador ler; vazio nos outros sites."""
+    if not is_sharepoint(url):
+        return ""
+    parts = urlsplit(clean(url))
+    query = parse_qs(parts.query)
+    base = f"https://{_host(url)}"
+    if re.match(r"/:v:/", parts.path):  # link de compartilhamento
+        return f"{base}{parts.path}?" + urlencode({**{k: v[0] for k, v in query.items()}, "download": 1})
+    page = re.fullmatch(r"(.*)/_layouts/15/stream\.aspx", parts.path, re.I)
+    if page and query.get("id"):  # endereço copiado da tela do vídeo
+        return f"{base}{page.group(1)}/_layouts/15/download.aspx?" + urlencode({"SourceUrl": query["id"][0]})
+    return ""
+
+
+def _sharepoint(url: str, deadline: float) -> int | None:
+    source, cookies = browser_video(url), http.cookiejar.CookieJar()  # o link aberto libera o arquivo por cookie
+    if not source:
+        return None
+
+    def read(start: int, size: int) -> bytes:
+        if time.monotonic() > deadline:
+            raise TimeoutError
+        status, body = _get(source, start, size, cookies)
+        return body if status == 206 or start == 0 else b""
+
+    return mp4_seconds(read)
+
+
 def _oembed(endpoint: str, url: str) -> int | None:
     data = json.loads(_get(f"{endpoint}?url={quote(url, safe='')}")[1])
     return round(float(data.get("duration") or 0)) if isinstance(data, dict) else None
@@ -152,6 +202,8 @@ def seconds(url: str) -> int | None:
     try:
         if host in DRIVE:
             value = _drive(url, time.monotonic() + BUDGET)
+        elif is_sharepoint(url):
+            value = _sharepoint(url, time.monotonic() + BUDGET)
         elif host in LOOM:
             value = _oembed("https://www.loom.com/v1/oembed", url)
         elif host in VIMEO:

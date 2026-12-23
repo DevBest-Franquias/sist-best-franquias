@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.108] — 23/12/2026 · Duração das gravações do Teams
+
+- O link da reunião gravada no **Teams** (SharePoint) também tem a duração lida ao colar: pelo servidor, se o link for
+  aberto, ou pelo navegador de quem colou, se a pessoa estiver com a conta Microsoft aberta nele. Se nenhum dos dois
+  conseguir, os minutos continuam obrigatórios.
+- O link do SharePoint é guardado sem os trechos que não mudam o vídeo, e um link muito longo não é mais cortado ao colar.
+
 ## [2.0.0-alfa.107] — 23/12/2026 · Mensagens que somem e bolinha das opções
 
 - As mensagens de erro e de aviso também somem sozinhas, depois de 8 segundos (mais, se o texto for longo). Com o mouse

@@ -574,11 +574,13 @@ def crm_meeting_duration(meeting_id):
     _lead(meeting.lead_id)
     if not crm.can_record(meeting):
         abort(403)
-    link = (request.form.get("link") or "").strip()[:500]
+    link = (request.form.get("link") or "").strip()[:crm.MAX_PASTED_LINK]
     if not duracao_reuniao.knows(link):
         return jsonify(segundos=0, navegador=True, aviso=duracao_reuniao.UNREADABLE)
-    return jsonify(segundos=duracao_reuniao.seconds(link) or 0, navegador=False,
-                   aviso=duracao_reuniao.DRIVE_TIP if duracao_reuniao.is_drive(link) else duracao_reuniao.UNREADABLE)
+    video = duracao_reuniao.browser_video(link)  # Teams: se o servidor não abrir, o navegador tenta (2.0.0-alfa.108)
+    tip = duracao_reuniao.TEAMS_TIP if duracao_reuniao.is_sharepoint(link) else \
+        duracao_reuniao.DRIVE_TIP if duracao_reuniao.is_drive(link) else duracao_reuniao.UNREADABLE
+    return jsonify(segundos=duracao_reuniao.seconds(link) or 0, navegador=bool(video), video=video, aviso=tip)
 
 
 @bp.route("/crm/reunioes/<int:meeting_id>/resumo.pdf")

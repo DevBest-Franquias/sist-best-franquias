@@ -1013,7 +1013,7 @@
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (d) {
         if (d.segundos || !d.navegador) show(d.segundos, d.aviso);
-        else audioSeconds(url, function (s) { show(s, d.aviso); });
+        else audioSeconds(d.video || url, function (s) { show(s, d.aviso); });
       })
       .catch(function () { show(0, "Não deu para ler a duração agora."); });
   }

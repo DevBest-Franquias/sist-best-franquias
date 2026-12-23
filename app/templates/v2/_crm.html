@@ -21,7 +21,7 @@
     informa os minutos (obrigatório desde a 2.0.0-alfa.105). -#}
 {% macro meet_rec(m, off=False) -%}
 <div class="bp-rec" data-meet-rec="{{ url_for('v2.crm_meeting_duration', meeting_id=m.id) }}">
-  <label class="field"><span>Link da reunião gravada <span class="req">*</span></span><input type="url" name="gravacao" maxlength="500" placeholder="https://" value="{{ m.record_link or '' }}" required {{ 'disabled' if off }}></label>
+  <label class="field"><span>Link da reunião gravada <span class="req">*</span></span><input type="url" name="gravacao" maxlength="3000" placeholder="https://" value="{{ m.record_link or '' }}" required {{ 'disabled' if off }}></label>
   <input type="hidden" name="gravacao_seg" value="{{ m.record_seconds or '' }}">
   <p class="bp-rec-time" data-rec-time role="status"{% if not m.record_seconds %} hidden{% endif %}>{{ icon('clock', 14) }}<span>Duração da reunião: <b>{{ call_clock(m.record_seconds) }}</b></span></p>
   {%- set ask = m.record_link and not m.record_seconds %}

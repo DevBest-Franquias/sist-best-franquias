@@ -932,6 +932,9 @@ def cancel_meeting(meeting: V2Meeting, note: str, user_id: int) -> None:
     record_result(meeting, "noshow_lead", note, user_id, cancelled=True)
 
 
+MAX_PASTED_LINK = 3000  # o do SharePoint é limpo antes de guardar, em até 500 (duracao_reuniao.clean)
+
+
 def _set_duration(meeting: V2Meeting, link: str, form) -> None:
     """Guarda a gravação e quantos minutos a reunião teve (2.0.0-alfa.101). A tela já manda a duração lida ao colar o
     link (0: tentou e não conseguiu); sem ela, o servidor lê agora. Não achou, valem os minutos digitados."""
@@ -946,7 +949,7 @@ def _set_duration(meeting: V2Meeting, link: str, form) -> None:
     if typed:
         found = int(minutes) * 60
     if not 0 < found <= duracao_reuniao.MAX_SECONDS:
-        found = meeting.record_seconds if meeting.record_link == link else None
+        found = meeting.record_seconds if duracao_reuniao.clean(meeting.record_link or "") == link else None
     if not found:  # obrigatória desde a 2.0.0-alfa.105
         raise Refused("Não deu para ler a duração por esse link. Informe quantos minutos a reunião durou.")
     if found != meeting.record_seconds:
@@ -961,7 +964,7 @@ def set_held_link(meeting: V2Meeting, form) -> None:
     """Compareceu (2.0.0-alfa.95): a reunião online exige o link da gravação; a presencial, o do Granola
     (obrigatório desde a 2.0.0-alfa.103). "Dei mole, não gravei" dispensa o link: ao registrar
     (2.0.0-alfa.104) e depois, na ficha, enquanto não há link (2.0.0-alfa.105)."""
-    from . import resumo_reuniao
+    from . import duracao_reuniao, resumo_reuniao
 
     if form.get("sem_gravacao") and not (meeting.record_link or meeting.granola_link):
         if meeting.status == "compareceu" and not meeting.no_record:
@@ -970,6 +973,8 @@ def set_held_link(meeting: V2Meeting, form) -> None:
         meeting.no_record = True
         return
     link = (form.get("gravacao" if meeting.mode == "online" else "granola") or "").strip()
+    if meeting.mode == "online" and len(link) <= MAX_PASTED_LINK:
+        link = duracao_reuniao.clean(link)
     if len(link) > 500:
         raise Refused("O link é longo demais.")
     if meeting.mode == "online":
