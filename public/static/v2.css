@@ -1188,8 +1188,6 @@ button.bp-bd { cursor: pointer; }
 .bp-locked { display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 12px; background: var(--surface-subtle); color: var(--text-muted); font-size: 13.5px; border: 1px dashed var(--border-subtle); }
 .bp-dleft .field { font-size: 13px; }
 .bp-dleft div.field { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
-.bp-inline-form { display: flex; align-items: flex-end; gap: 6px; margin: 0; }
-.bp-inline-form .field { flex: 1; }
 .bp-sb > .btn { align-self: flex-start; margin-top: var(--space-2); }
 .bp-comp { border: 1px solid var(--border-subtle); border-radius: 20px; background: var(--surface-card); box-shadow: 0 1px 2px rgba(78, 0, 142, .06), 0 8px 24px -14px rgba(78, 0, 142, .25); overflow: hidden; }
 .bp-ctabs { display: flex; gap: 4px; padding: 6px 12px 0; border-bottom: 1px solid var(--tint-1); }
@@ -1843,9 +1841,8 @@ dialog { overscroll-behavior: contain; }
    um campo e outro (antes o título parecia ser do campo de cima) */
 .bp-sb .field { gap: 4px; }
 .bp-sb .field > :is(input, select, textarea, .bp-locked) { margin-top: 0; }
-.bp-sb label.field, .bp-sb div.field, .bp-sb .bp-inline-form { margin-top: var(--space-4); }
+.bp-sb label.field, .bp-sb div.field { margin-top: var(--space-4); }
 .bp-sb > .field:first-child, .bp-sb > form:first-child > .field:first-of-type { margin-top: var(--space-1); }
-.bp-sb .bp-inline-form .field { margin-top: 0; }
 /* qualificação: leitura ou edição na mesma janela */
 #qualificacao [hidden] { display: none !important; }
 /* reunião: closer com foto e botão da sala */
@@ -2093,16 +2090,13 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 .bp-mico, .bp-meet-av { display: grid; place-items: center; flex: none; width: 40px; height: 40px; }
 .bp-mico { border-radius: 12px; background: var(--tint-2); color: var(--text-brand); }
 .bp-meet-av { font-size: 14px; }
-.bp-meet-mode { position: relative; margin: 0 -8px; padding: 8px; border-radius: 14px; background: var(--tint-2); }
-.bp-meet-mode small { color: var(--text-body); }
-.bp-meet-mode .bp-mico { background: var(--btn-primary-bg); color: #fff; }
-.bp-meet:not(.is-agendada) .bp-meet-mode { background: var(--tint-1); }
-.bp-meet:not(.is-agendada) .bp-meet-mode .bp-mico { background: var(--tint-2); color: var(--text-brand); }
-.bp-meet a.bp-meet-room { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; color: var(--text-brand); transition: background .15s ease; }
-.bp-meet a.bp-meet-room::after { content: ""; position: absolute; inset: 0; border-radius: 14px; } /* a faixa toda abre a sala */
-.bp-meet-mode:hover a.bp-meet-room { background: var(--tint-2); }
-.bp-meet a.bp-meet-room:focus-visible { outline: none; }
-.bp-meet a.bp-meet-room:focus-visible::after { outline: 2px solid var(--focus-ring, var(--primary)); outline-offset: 2px; }
+.bp-meet-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bp-meet-mode { display: inline-flex; align-items: center; gap: 6px; background: var(--tint-2); color: var(--text-brand); white-space: nowrap; }
+.bp-meet-mode .icon { flex: none; margin: 0; }
+.bp-meet a.bp-meet-mode { color: var(--text-brand); text-decoration: none; transition: background .15s ease; }
+.bp-meet a.bp-meet-mode:hover { background: var(--tint-3); }
+.bp-meet-place { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--text-body); font-size: 13px; }
+.bp-meet-place .icon { flex: none; margin-top: 2px; color: var(--text-brand); }
 .bp-meet-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
 .bp-meet-acts .btn { width: 100%; height: 40px; justify-content: center; }
 .bp-meet-acts .is-wide { grid-column: 1 / -1; }
@@ -2114,9 +2108,10 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 /* 2.0.0-alfa.95: link da gravação ou do Granola no resultado da reunião, e o resumo na ficha */
 .v2-result .v2-result-link { flex: 1 0 100%; margin: 4px 0 0; }
 .v2-result .v2-result-link[hidden] { display: none; }
-.bp-meet-granola > summary { cursor: pointer; color: var(--text-brand); font-size: 13px; font-weight: 600; }
-.bp-meet-granola form { display: grid; gap: 8px; margin-top: 10px; }
-.bp-meet-granola .btn { width: 100%; height: 40px; justify-content: center; }
+.bp-meet-link { display: grid; gap: 10px; margin-top: 4px; }
+.bp-meet-link .field { margin: 0; }
+.bp-meet-link .btn { width: 100%; height: 40px; justify-content: center; }
+.bp-rec [data-rec-min] { margin-top: 10px; }
 
 /* 2.0.0-alfa.96: gravação da ligação com a duração */
 .bp-rec { min-width: 0; }
@@ -2124,5 +2119,8 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 .bp-rec-time { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--text-muted); font-size: 12.5px; font-weight: 400; }
 .bp-rec-time .icon { flex: none; color: var(--text-brand); }
 .bp-rec-time b { color: var(--text-strong); }
-.bp-inline-form:has(.bp-rec) { align-items: flex-start; }
-.bp-inline-form:has(.bp-rec) > .btn { margin-top: 30px; }
+.bp-recview { margin-top: var(--space-3); }
+.bp-recline { display: flex; align-items: center; gap: 6px; }
+.bp-recline a { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-brand); }
+.bp-recline .icon { flex: none; }
+.bp-recview .bp-rec-time { margin-top: 4px; }

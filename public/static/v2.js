@@ -986,6 +986,41 @@
     clearTimeout(recTimer);
     recTimer = setTimeout(function () { readRecording(box); }, 400);
   });
+  // 2.0.0-alfa.101: duração da reunião gravada; o servidor lê os sites que conhece e o navegador tenta os outros
+  function readMeeting(box) {
+    var link = box.querySelector("[name=gravacao]"), keep = box.querySelector("[name=gravacao_seg]"), url = link.value.trim();
+    var line = box.querySelector("[data-rec-time]"), text = line.querySelector("span"), typed = box.querySelector("[data-rec-min]");
+    line.hidden = !/^https:\/\/\S+\.\S+$/.test(url);
+    if (line.hidden) return;
+    text.textContent = "Lendo a duração da reunião…";
+    function show(s, tip) {
+      if (link.value.trim() !== url) return;  // já trocaram o link
+      keep.value = s || 0;  // 0: tentou e não conseguiu
+      typed.hidden = !!s;
+      text.textContent = s ? "Duração da reunião: " : tip;
+      if (s) { var b = document.createElement("b"); b.textContent = clockText(s); text.appendChild(b); }
+    }
+    var body = new FormData();
+    body.append("csrf_token", document.querySelector('meta[name="csrf-token"]').content);
+    body.append("link", url);
+    fetch(box.dataset.meetRec, { method: "POST", body: body, credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        if (d.segundos || !d.navegador) show(d.segundos, d.aviso);
+        else audioSeconds(url, function (s) { show(s, d.aviso); });
+      })
+      .catch(function () { show(0, "Não deu para ler a duração agora."); });
+  }
+  var meetTimer = null;
+  document.addEventListener("input", function (e) {
+    var box = e.target.name === "gravacao" && e.target.closest("[data-meet-rec]");
+    if (!box) return;
+    box.querySelector("[name=gravacao_seg]").value = "";
+    box.querySelector("[name=gravacao_min]").value = "";
+    box.querySelector("[data-rec-min]").hidden = true;
+    clearTimeout(meetTimer);
+    meetTimer = setTimeout(function () { readMeeting(box); }, 500);
+  });
   // 2.0.0-alfa.96: salvar algo na ficha recarrega a tela; as seções abertas e a posição continuam como estavam
   var SECS = "v2-ficha-secoes";
   function secName(d) { var s = d.querySelector("summary > span:nth-of-type(2)"); return s ? s.textContent.trim() : ""; }

@@ -199,6 +199,7 @@ class V2Meeting(db.Model):
     confirmed_at = db.Column(db.DateTime)
     # 2.0.0-alfa.95: gravação da reunião online; na presencial, o link do Granola e o resumo lido dele (JSON)
     record_link = db.Column(db.String(500))
+    record_seconds = db.Column(db.Integer)  # duração da reunião, lida da gravação (2.0.0-alfa.101)
     granola_link = db.Column(db.String(500))
     summary = db.deferred(db.Column(db.Text))
     summary_at = db.Column(db.DateTime)

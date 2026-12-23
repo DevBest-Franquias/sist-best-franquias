@@ -6,12 +6,12 @@ import io
 from urllib.parse import urlsplit
 from dataclasses import dataclass
 
-from flask import abort, flash, g, redirect, render_template, request, send_file, session, url_for
+from flask import abort, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user
 
 from ..goals import today_br
 from ..models import db
-from . import atividades, bp, crm, espelho, resumo_reuniao, telefonia
+from . import atividades, bp, crm, duracao_reuniao, espelho, resumo_reuniao, telefonia
 from .models import V2Lead, V2LeadEvent, V2LeadFile, V2Meeting
 
 
@@ -554,8 +554,24 @@ def crm_meeting_recording(meeting_id):
         db.session.rollback()
         flash(str(refused), "error")
     else:
-        flash("Link da reunião gravada salvo.", "success")
+        time_ = f" Duração da reunião: {telefonia.clock(meeting.record_seconds)}." if meeting.record_seconds else ""
+        flash(f"Link da reunião gravada salvo.{time_}", "success")
     return _back(lead, "#agendamento")
+
+
+@bp.route("/crm/reunioes/<int:meeting_id>/duracao", methods=["POST"])
+def crm_meeting_duration(meeting_id):
+    """Lê a duração do link que acabou de ser colado (2.0.0-alfa.101). Nada é gravado: quem grava é Salvar. Em site que o
+    servidor não conhece, `navegador` pede para a tela tentar abrir o vídeo direto."""
+    meeting = db.session.get(V2Meeting, meeting_id) or abort(404)
+    _lead(meeting.lead_id)
+    if not crm.can_record(meeting):
+        abort(403)
+    link = (request.form.get("link") or "").strip()[:500]
+    if not duracao_reuniao.knows(link):
+        return jsonify(segundos=0, navegador=True, aviso=duracao_reuniao.UNREADABLE)
+    return jsonify(segundos=duracao_reuniao.seconds(link) or 0, navegador=False,
+                   aviso=duracao_reuniao.DRIVE_TIP if duracao_reuniao.is_drive(link) else duracao_reuniao.UNREADABLE)
 
 
 @bp.route("/crm/reunioes/<int:meeting_id>/resumo.pdf")

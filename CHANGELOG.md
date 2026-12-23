@@ -9,6 +9,17 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.101] — 23/12/2026 · Duração da reunião gravada
+
+- Ao colar o **Link da reunião gravada**, o sistema descobre **quantos minutos a reunião durou**, mostra embaixo do campo e
+  registra na reunião e no histórico do lead. Vale na ficha e em Status da reunião.
+- Lê gravações do **Google Drive** (onde o Google Meet guarda; precisa estar compartilhada com qualquer pessoa que tenha o
+  link), Loom, Vimeo, YouTube e links diretos do vídeo. Quando não dá para ler, aparece um campo para informar os minutos.
+- Em Qualificação SDR, no lugar do link na caixa editável, **Gravação da ligação do SDR**: clicar abre em outra aba, e o
+  lápis ao lado abre a janela para trocar o link. A duração muda junto com o link.
+- Em Agendamento de reunião, o campo do link (gravação ou Granola) aparece direto, sem precisar abrir, e
+  o formato fica pequeno em cima, ao lado do status: **Online** (na reunião agendada, clicar abre a sala) ou **Presencial**.
+
 ## [2.0.0-alfa.100] — 23/12/2026 · Nomes novos de etapas do Pipeline do Closer
 
 - **COF enviada** passa a se chamar **COF (prazo 10 dias) + Qualificação**, e **Alinhamentos finais**, **Alinhamentos

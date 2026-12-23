@@ -45,3 +45,20 @@
   <p class="bp-rec-time" data-rec-time role="status"{% if not data.get('s2_grav_seg') %} hidden{% endif %}>{{ icon('clock', 14) }}<span>Duração da ligação: <b>{{ call_clock(data.get('s2_grav_seg')) }}</b></span></p>
 </div>
 {%- endmacro %}
+
+{#- Gravação na ficha (2.0.0-alfa.101): o link abre em nova aba, o lápis abre a janela para trocar e a duração acompanha
+    o link. Sem a duração guardada, o navegador lê do próprio áudio (v2.js) -#}
+{% macro rec_view(data, call, can_edit) -%}
+{%- set own = url_for('v2.crm_ligar_gravacao', call_id=call.id) if call and call.record_url else '' -%}
+{%- set link = data.get('s2_grav') or own -%}
+{%- set secs = data.get('s2_grav_seg') if data.get('s2_grav') else (call.duration if own) -%}
+<div class="bp-recview">
+  {% if link %}
+  <div class="bp-recline"><a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Gravação da ligação do SDR</a>
+    {%- if can_edit %}<button type="button" class="icon-btn" data-dialog-open="gravacao-sdr" aria-label="Editar o link da gravação" title="Editar o link da gravação">{{ icon('pencil', 14) }}</button>{% endif %}</div>
+  <p class="bp-rec-time">{{ icon('clock', 14) }}<span>Duração da ligação: <b{% if not secs %} data-audio-clock="{{ link }}"{% endif %}>{{ call_clock(secs) if secs else '—' }}</b></span></p>
+  {% elif can_edit %}
+  <button type="button" class="btn btn-sm" data-dialog-open="gravacao-sdr">{{ icon('plus', 14) }}Informar a gravação da ligação <span class="req">*</span></button>
+  {% else %}<p class="muted small">Sem gravação da ligação do SDR.</p>{% endif %}
+</div>
+{%- endmacro %}

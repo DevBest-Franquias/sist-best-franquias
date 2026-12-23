@@ -93,9 +93,9 @@ def test_ficha_do_lead_ajustes(app):
     # reunião: sem o texto de regra, com a foto do closer e o botão da sala em nova aba
     meet = page.split('class="bp-meet ')[1].split("</details>")[0]
     assert "Até o horário" not in meet and "bp-meet-av" in meet
-    # 2.0.0-alfa.94: a sala abre pelo ícone ao lado de Reunião online
-    assert 'class="bp-meet-room" href="https://meet.example.com/x" target="_blank"' in meet
-    assert "Entrar na sala" not in meet and "Reunião online" in meet
+    # 2.0.0-alfa.101: a sala abre pelo formato, pequeno em cima
+    assert 'class="badge bp-meet-mode is-online" href="https://meet.example.com/x" target="_blank"' in meet
+    assert "Entrar na sala" not in meet and "</svg>Online<svg" in meet
     # qualificação: "Ver qualificação" abre a leitura; o formulário só com Editar
     assert 'data-qual-mode="ver">' in page and "data-qual-view" in page and "data-qual-edit" in page
     assert "data-qual-form" in page

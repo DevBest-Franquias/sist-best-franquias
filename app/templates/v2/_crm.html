@@ -17,6 +17,17 @@
 <span class="badge nowrap {{ 'badge-success' if m.status == 'compareceu' else ('badge-danger' if m.status in ('noshow_lead', 'noshow_closer') else ('badge-neutral' if m.status == 'cancelada' else 'badge-warning')) }}">{{ meeting_status[m.status] }}</span>
 {%- endmacro %}
 
+{#- Link da reunião gravada, com a duração lida do link ao colar (2.0.0-alfa.101, v2.js). Se não der para ler, a pessoa
+    pode informar os minutos. -#}
+{% macro meet_rec(m, off=False) -%}
+<div class="bp-rec" data-meet-rec="{{ url_for('v2.crm_meeting_duration', meeting_id=m.id) }}">
+  <label class="field"><span>Link da reunião gravada <span class="req">*</span></span><input type="url" name="gravacao" maxlength="500" placeholder="https://" value="{{ m.record_link or '' }}" required {{ 'disabled' if off }}></label>
+  <input type="hidden" name="gravacao_seg" value="{{ m.record_seconds or '' }}">
+  <p class="bp-rec-time" data-rec-time role="status"{% if not m.record_seconds %} hidden{% endif %}>{{ icon('clock', 14) }}<span>Duração da reunião: <b>{{ call_clock(m.record_seconds) }}</b></span></p>
+  <label class="field" data-rec-min hidden><span>Duração em minutos (opcional)</span><input name="gravacao_min" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="Ex.: 45" autocomplete="off"></label>
+</div>
+{%- endmacro %}
+
 {% macro result_form(m, back='') -%}
 <form method="post" action="{{ url_for('v2.crm_meeting_result', meeting_id=m.id) }}" class="v2-result">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -27,10 +38,11 @@
     <label class="v2-choice is-bad"><input type="radio" name="resultado" value="noshow_closer"><span>{{ icon('alert-triangle', 14) }}No-show do closer</span></label>
   </div>
   {#- 2.0.0-alfa.95: só com Compareceu (v2.js mostra e liga o campo) -#}
-  <label class="field v2-result-link" data-held-link hidden>
-    {%- if m.mode == 'online' %}<span>Link da reunião gravada <span class="req">*</span></span><input type="url" name="gravacao" maxlength="500" placeholder="https://" required disabled>
-    {%- else %}<span>Link do granola</span><input type="url" name="granola" maxlength="500" placeholder="https://notes.granola.ai/" disabled><small class="muted">O sistema lê as anotações e cria o resumo da reunião em PDF.</small>{% endif -%}
-  </label>
+  {% if m.mode == 'online' %}
+  <div class="v2-result-link" data-held-link hidden>{{ meet_rec(m, True) }}</div>
+  {% else %}
+  <label class="field v2-result-link" data-held-link hidden><span>Link do granola</span><input type="url" name="granola" maxlength="500" placeholder="https://notes.granola.ai/" disabled><small class="muted">O sistema lê as anotações e cria o resumo da reunião em PDF.</small></label>
+  {% endif %}
   <input type="text" name="obs" maxlength="2000" placeholder="Observação (opcional)" aria-label="Observação">
   <button class="btn btn-primary btn-sm" type="submit">Registrar</button>
 </form>

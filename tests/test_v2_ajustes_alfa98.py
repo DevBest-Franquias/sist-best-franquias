@@ -29,14 +29,14 @@ def test_link_da_gravacao_na_ficha(app):
     assert admin.post(url, data={"gravacao": LINK}).status_code == 404  # ainda agendada
     _set(app, meeting_id, status="compareceu")  # registrada antes de o link existir
     sec = section(admin)
-    assert url in sec and "Link da reunião gravada" in sec and '<details class="bp-meet-granola" open>' in sec
+    assert url in sec and "Link da reunião gravada" in sec
     for bad in ("", "gravacao", "http://sem-seguranca.example.com", "javascript:alert(1)"):
         admin.post(url, data={"gravacao": bad})
         assert _record(app, meeting_id) is None
     login(app, "carla").post(url, data={"gravacao": LINK})  # a closer da reunião
     assert _record(app, meeting_id) == LINK
     sec = section(admin)
-    assert f'href="{LINK}"' in sec and "Trocar o link da gravação" in sec
+    assert f'href="{LINK}"' in sec and f'value="{LINK}"' in sec  # o campo continua, com o link
     assert login(app, "sergio").post(url, data={"gravacao": LINK + "2"}).status_code in (302, 403)  # o SDR não registra
     assert _record(app, meeting_id) == LINK
 

@@ -81,5 +81,5 @@ def test_tipo_da_reuniao_em_destaque(app):
     lead_id = lead.id
     page = admin.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     box = page.split('id="agendamento"')[1].split("</details>")[0]
-    assert "bp-meet-mode is-online" in box and "Reunião online" in box
-    assert "badge" not in box and "Só o closer da reunião" not in box
+    assert "bp-meet-mode is-online" in box and "</svg>Online<svg" in box  # 2.0.0-alfa.101: pequeno, em cima
+    assert "badge-warning" not in box and "Só o closer da reunião" not in box

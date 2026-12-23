@@ -932,6 +932,29 @@ def cancel_meeting(meeting: V2Meeting, note: str, user_id: int) -> None:
     record_result(meeting, "noshow_lead", note, user_id, cancelled=True)
 
 
+def _set_duration(meeting: V2Meeting, link: str, form) -> None:
+    """Guarda a gravação e quantos minutos a reunião teve (2.0.0-alfa.101). A tela já manda a duração lida ao colar o
+    link (0: tentou e não conseguiu); sem ela, o servidor lê agora. Não achou, valem os minutos digitados."""
+    from . import duracao_reuniao, telefonia
+
+    measured = (form.get("gravacao_seg") or "").strip()
+    found = int(measured) if measured.isdecimal() and len(measured) < 6 else 0
+    if not found and measured != "0":
+        found = duracao_reuniao.seconds(link) or 0
+    minutes = (form.get("gravacao_min") or "").strip()
+    typed = not found and minutes.isdecimal() and len(minutes) < 5
+    if typed:
+        found = int(minutes) * 60
+    if not 0 < found <= duracao_reuniao.MAX_SECONDS:
+        found = meeting.record_seconds if meeting.record_link == link else None
+    if found and found != meeting.record_seconds:
+        lead = db.session.get(V2Lead, meeting.lead_id)
+        _log(lead, "reuniao", funnel="vendas", user_id=current_user.id,
+             text=f"Duração da reunião de {meeting.starts_at:%d/%m às %H:%M}: {telefonia.clock(found)} "
+                  f"({'informada' if typed else 'lida da gravação'})")
+    meeting.record_link, meeting.record_seconds = link, found
+
+
 def set_held_link(meeting: V2Meeting, form) -> None:
     """Compareceu (2.0.0-alfa.95): a reunião online exige o link da gravação; a presencial recebe o do Granola."""
     from . import resumo_reuniao
@@ -942,7 +965,7 @@ def set_held_link(meeting: V2Meeting, form) -> None:
     if meeting.mode == "online":
         if not link.startswith("https://") or len(link) < 12:
             raise Refused("Informe o link da reunião gravada (começando com https://).")
-        meeting.record_link = link
+        _set_duration(meeting, link, form)
     elif link:
         if not resumo_reuniao.is_granola(link):
             raise Refused("O link precisa ser do Granola (https://notes.granola.ai/…).")
