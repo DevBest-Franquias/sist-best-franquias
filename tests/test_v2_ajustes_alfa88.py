@@ -15,11 +15,11 @@ def test_card_com_fotos_e_tipo_da_reuniao(app):
     admin, lead, meeting_id = _setup(app)
     card = _card(admin, "funil-vendas")
     assert card.count("v2-deal-av") == 2 and "SDR: Sergio" in card and "Closer: Carla" in card
-    assert "Reunião online" in card and "Reunião online" in _card(admin, "funil-prospeccao")
+    assert "</svg>Online</span>" in card and "</svg>Online</span>" in _card(admin, "funil-prospeccao")
     with app.app_context():
         db.session.get(V2Meeting, meeting_id).mode = "presencial"
         db.session.commit()
-    assert "Reunião presencial" in _card(admin, "funil-vendas")
+    assert "</svg>Presencial</span>" in _card(admin, "funil-vendas")
     admin.post(f"/v2/crm/reunioes/{meeting_id}/resultado", data={"resultado": "compareceu",
                                                                  "gravacao": "https://gravacao.example.com/r"})
-    assert "Reunião presencial" in _card(admin, "funil-vendas")  # segue dizendo depois do comparecimento
+    assert "</svg>Presencial</span>" in _card(admin, "funil-vendas")  # segue dizendo depois do comparecimento

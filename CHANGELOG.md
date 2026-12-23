@@ -9,6 +9,10 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.102] — 23/12/2026 · Formato da reunião no card
+
+- No card de Reunião agendada, o formato aparece só como **Online** ou **Presencial**, sem a palavra "Reunião".
+
 ## [2.0.0-alfa.101] — 23/12/2026 · Duração da reunião gravada
 
 - Ao colar o **Link da reunião gravada**, o sistema descobre **quantos minutos a reunião durou**, mostra embaixo do campo e

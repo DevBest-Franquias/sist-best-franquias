@@ -51,7 +51,7 @@
             {% if team %}<span class="v2-deal-who">{% if l.closer_id %}{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}{% else %}{{ icon('briefcase', 12) }}{% endif %}Closer: {{ person(people, l.closer_id, '—') }}</span>{% endif %}
             {% if col.key == 'ganho' and l.impl_id %}<span>{{ icon('rocket', 12) }}Onboarding: {{ person(people, l.impl_id) }}</span>{% endif %}
           {% endif %}
-          {% if col.key == 'reuniao' and meeting_modes.get(l.id) in modes %}{% set mode = meeting_modes[l.id] %}<span class="v2-deal-mode is-{{ mode }}">{{ icon('video' if mode == 'online' else 'map-pin', 12) }}Reunião {{ modes[mode]|lower }}</span>{% endif %}
+          {% if col.key == 'reuniao' and meeting_modes.get(l.id) in modes %}{% set mode = meeting_modes[l.id] %}<span class="v2-deal-mode is-{{ mode }}">{{ icon('video' if mode == 'online' else 'map-pin', 12) }}{{ modes[mode] }}</span>{% endif %}
           {% if m %}<span class="{{ 'text-danger' if m.starts_at <= now }}">{{ icon('calendar', 12) }}{{ m.starts_at.strftime('%d/%m %H:%M') }}{{ ' · registrar' if m.starts_at <= now }}</span>
           {% elif col.key == 'novo' %}<span>{{ icon('play', 12) }}Aguardando iniciar o contato</span>
           {% elif col.key in ('perdido', 'perda') %}<span>{{ icon('circle-x', 12) }}{{ (l.lost_reason if sdr else (l.onb_lost_reason if onb else l.sales_lost_reason)) or 'Perdido' }}</span>
