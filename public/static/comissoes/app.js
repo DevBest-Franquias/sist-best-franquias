@@ -3466,7 +3466,8 @@ function dlgNota(id, pre = {}) {
       const f = franqById(st.franquiaId), ja = DB.notas.some(x => x.tipo === "royalty" && x.franquiaId === st.franquiaId && x.mes === st.mes);
       box.innerHTML = `<div class="nf-auto-head"><div><b>Nota de royalties</b><span>Soma dos royalties (R) das parcelas Confere de ${m} no Comparativo SplitC${d.semNota ? ` · ${d.semNota} de categoria sem nota ficou de fora` : ""}</span></div></div>
         <div class="nf-opcs"><div class="nf-opc on nf-opc-fixo"><span class="nf-opc-id">${digitos(f?.cnpj) ? `<b class="num">${esc(MASCARAS.cnpj(f.cnpj))}</b>` : `<b class="nf-sem-cnpj">Unidade sem CNPJ cadastrado</b>`}<span>${esc(f ? nomeUni(f) : "")} · tomador da nota</span></span>
-        <span class="nf-opc-v"><b class="num">${brl(d.roy)}</b>${ja ? "<span><em>já registrada</em></span>" : ""}</span></div></div>`;
+        <span class="nf-opc-v"><b class="num">${brl(d.roy)}</b>${ja ? "<span><em>já registrada</em></span>" : ""}</span></div></div>
+        <dl class="nf-conf" aria-label="Valores para conferência">${[["Comissão total recebida", d.bruto], ["Comissão total líquida", d.liq], ["Comissão do franqueado", d.rep], ["Royalties", d.roy]].map(([t, v]) => `<div><dt>${t}</dt><dd class="num">${brl(v)}</dd></div>`).join("")}</dl>`;
       if (!(d.roy > 0)) return;
       st.valor = fmtIn(d.roy); $("#n-v").value = st.valor; autoSel = 0; podeSalvar();
       return;

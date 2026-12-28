@@ -158,3 +158,8 @@ td .btn-ghost { border-color: var(--border); }
 .spj-sem-t svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--roxo-escuro); }
 .spj-mover { width: auto; max-width: 230px; }
 @media (max-width: 560px) { .spj-sem .spj-arq { flex-wrap: wrap; } .spj-mover { max-width: none; flex: 1; } }
+
+/* Registrar nota de royalties: de onde sai o valor, só para conferir (2.0.0-alfa.116) */
+.nf-conf { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 0; padding: 0 14px; font-size: 12.5px; color: var(--text-muted); }
+.nf-conf > div { display: flex; justify-content: space-between; gap: 12px; }
+.nf-conf dt, .nf-conf dd { margin: 0; font-weight: 400; }
