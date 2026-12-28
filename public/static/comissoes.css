@@ -170,3 +170,13 @@ td .btn-ghost { border-color: var(--border); }
 .arte-txt { flex: 1 1 200px; min-width: 0; font-size: 13px; }
 .arte-txt b { display: block; font-size: 14px; color: var(--text-strong); overflow-wrap: anywhere; }
 .arte-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Janelas de pagamento: quanto cada franqueado recebeu por janela e no mês (2.0.0-alfa.118) */
+.spj-fr { margin-top: 18px; }
+.spj-fr-t { display: flex; flex-direction: column; gap: 1px; margin-bottom: 8px; }
+.spj-fr-t b { color: var(--text-strong); font-size: 14px; }
+.spj-fr-t span { color: var(--text-muted); font-size: 12.5px; }
+.spj-fr th span { display: block; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.spj-fr .tbl-wrap { margin: 0; padding: 0; }
+.spj-fr td.num { white-space: nowrap; }
+.spj-fr .spj-fr-tot { font-weight: 700; color: var(--roxo-escuro); }

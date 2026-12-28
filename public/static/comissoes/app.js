@@ -2381,6 +2381,39 @@ function spcAlterna(mes) {
   const abre = !SPC.ab.has(mes); abre ? SPC.ab.add(mes) : SPC.ab.delete(mes);
   const b = document.querySelector(`[data-spj="${mes}"]`); if (!b) return;
   b.querySelector(".spj-abre").setAttribute("aria-expanded", abre); b.classList.toggle("aberta", abre); b.querySelector(".spj-corpo").hidden = !abre;
+  if (abre) spcCarregaFranq(mes);
+}
+// Franqueados das planilhas do mês: a comissão de cada um por janela e no mês. Linha que veio em mais de um arquivo conta uma vez
+// só, na janela do primeiro (a mesma regra da análise). Linha sem unidade fica numa linha à parte, para o total bater com os arquivos.
+function spcPorFranq(x, reg) {
+  const jan = new Map(spcPls(x).map(p => [p.id, p.janela || 0])), us = new Map();
+  spcCruzar(reg).filter(r => r.l).forEach(r => {
+    const k = r.f ? r.f.id : "", j = (r.l.pls || []).map(p => jan.get(p)).find(Boolean) || 0;
+    if (!us.has(k)) us.set(k, {f: r.f || null, siglas: new Set(), n: 0, j: [0, 0, 0, 0, 0], tot: 0});
+    const u = us.get(k), c = r.com || 0;
+    u.n++; u.j[j] = r2(u.j[j] + c); u.tot = r2(u.tot + c);
+    if (!r.f && r.l.sigla) u.siglas.add(r.l.sigla);
+  });
+  return [...us.values()].sort((a, b) => !a.f - !b.f || (a.f ? a.f.codigo.localeCompare(b.f.codigo, "pt-BR", {numeric: true}) : 0));
+}
+function spcTabFranq(x, reg) {
+  const us = spcPorFranq(x, reg), cols = SPC_JANELAS.map(([j, nome]) => [j, `Janela ${j}`, nome.split(" - ")[1]]);
+  if (us.some(u => u.j[0])) cols.unshift([0, "Sem janela", "a definir"]);
+  const val = v => v ? brl(v) : '<span class="muted">—</span>', nf = us.filter(u => u.f).length;
+  const cels = (js, tot) => cols.map(([j, t, d]) => `<td class="r num" data-label="${t} · ${d}">${val(js[j])}</td>`).join("") + `<td class="r num spj-fr-tot" data-label="Total no mês">${brl(tot)}</td>`;
+  const quem = u => u.f ? `<div class="spc-an-uni">${avatarUni(u.f, "avatar-s")}<div><b>${esc(u.f.codigo)}</b><span class="muted">${esc(nomeUni(u.f))}</span></div></div>`
+    : `<div class="spc-an-uni"><div><b>Sem unidade no sistema</b><span class="muted">${u.siglas.size ? "Sigla " + esc([...u.siglas].join(", ")) : "Linhas sem sigla"}</span></div></div>`;
+  return `<div class="spj-fr-t"><b>${nf} franqueado${nf === 1 ? "" : "s"} nas planilhas</b><span>Comissão de cada um, pelo valor das planilhas (bruto × 0,79 × 0,65).</span></div>
+    <div class="tbl-wrap"><table class="tbl-cards compact"><thead><tr><th>Franqueado</th>${cols.map(([, t, d]) => `<th class="r">${t}<span>${d}</span></th>`).join("")}<th class="r">Total no mês</th></tr></thead>
+    <tbody>${us.map(u => `<tr><td>${quem(u)}</td>${cels(u.j, u.tot)}</tr>`).join("")}</tbody>
+    <tfoot><tr><td>Total</td>${cels(cols.reduce((o, [j]) => (o[j] = r2(sum(us, u => u.j[j])), o), []), r2(sum(us, u => u.tot)))}</tr></tfoot></table></div>`;
+}
+// As linhas do mês são pesadas: só vêm quando a sanfona abre
+async function spcCarregaFranq(mes) {
+  const x = SPC.lista?.find(y => y.mes === mes), box = () => document.querySelector(`[data-spjf="${mes}"]`);
+  if (!x || SPC.cache[x.id] && box()?.dataset.ok) return;
+  let html; try { const reg = await spcRegDoMes(mes); if (!reg) return; html = spcTabFranq(x, reg); } catch (e) { html = `<p class="spj-vazia">Não deu para carregar os franqueados: ${esc(e.message)}</p>`; }
+  const b = box(); if (b && SPC.lista?.includes(x)) { b.innerHTML = html; if (SPC.cache[x.id]) b.dataset.ok = "1"; }
 }
 function spcMesJanelas(mes) {
   const x = SPC.lista.find(y => y.mes === mes), pls = spcPls(x), ab = SPC.ab.has(mes), sem = pls.filter(p => !p.janela), usadas = SPC_JANELAS.filter(([j]) => spcNaJanela(x, j).length).length;
@@ -2396,6 +2429,7 @@ function spcMesJanelas(mes) {
         return `<div class="spj-jan"><div class="spj-jan-t"><b>${nome}</b><span class="num" aria-label="${ls.length} de ${SPC_MAX} arquivos">${ls.length}/${SPC_MAX}</span></div>
           ${ls.length ? `<div class="spj-arqs">${ls.map(p => spcArquivo(x, p)).join("")}</div>` : `<p class="spj-vazia">Nenhum arquivo</p>`}
           <button class="btn btn-ghost btn-s" onclick="spcEscolher('${mes}', ${j})" ${cheia ? `disabled title="A janela já tem ${SPC_MAX} arquivos"` : ""}>${icon("plus")}Adicionar arquivo</button></div>`; }).join("")}</div>
+      ${x ? `<div class="spj-fr" data-spjf="${mes}" ${SPC.cache[x.id] ? 'data-ok="1"' : ""}>${SPC.cache[x.id] ? spcTabFranq(x, SPC.cache[x.id]) : '<p class="spj-vazia">Carregando os franqueados…</p>'}</div>` : ""}
     </div></section>`;
 }
 // um arquivo da janela: abre os dados lidos; o administrador exclui; sem janela, escolhe a janela
@@ -2441,6 +2475,7 @@ async function telaComparativo() {
     </div>
     ${spcCardAnalises()}
     ${reg ? spcAnalise(reg) : ""}`);
+  SPC.ab.forEach(spcCarregaFranq);
 }
 const spcTrocaMes = id => { SPC.mesId = id; SPC.filtro = ""; return spcRedesenha(); };
 const spcAbrir = id => { SPC.mesId = id; SPC.unidade = ""; SPC.filtro = ""; return telaComparativo(); };
