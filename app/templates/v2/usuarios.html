@@ -45,7 +45,11 @@
         {% elif u.is_admin %}<span class="badge badge-success">{{ icon('shield', 12) }}Administrador</span>{% endif %}
         {% if not u.active %}<span class="badge">desativado</span>{% endif %}
       </div>
-      <a class="icon-btn" href="{{ url_for('v2.user_edit', user_id=u.id) }}" data-modal title="Ações de {{ u.display_name }}" aria-label="Ações de {{ u.display_name }}">{{ icon('ellipsis', 18) }}</a>
+      <div class="v2-users-acts">
+        {#- 2.0.0-alfa.126: abre o sistema como a pessoa vê -#}
+        {% if ver_como_pode(u) %}<form method="post" action="{{ url_for('v2.ver_como_entrar', user_id=u.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" title="Ver o sistema como {{ u.display_name }}" aria-label="Ver o sistema como {{ u.display_name }}">{{ icon('eye', 18) }}</button></form>{% endif %}
+        <a class="icon-btn" href="{{ url_for('v2.user_edit', user_id=u.id) }}" data-modal title="Ações de {{ u.display_name }}" aria-label="Ações de {{ u.display_name }}">{{ icon('ellipsis', 18) }}</a>
+      </div>
     </li>
     {% endfor %}
   </ul>

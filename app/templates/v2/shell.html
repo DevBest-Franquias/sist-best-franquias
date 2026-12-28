@@ -41,7 +41,14 @@
     })();
   </script>
 </head>
-<body class="v2">
+<body class="v2{{ ' is-ver-como' if ver_como_ativo() }}">
+{#- Admin vendo o sistema como outra pessoa (app/ver_como.py) -#}
+{% if ver_como_ativo() %}
+<div class="v2-ver-como" role="status">
+  <span class="v2-ver-como-who">{{ icon('eye', 16) }}<span>Vendo como <b>{{ current_user.display_name }}</b> <small>{{ current_user.v2_level }} · só visualização, nada é gravado</small></span></span>
+  <form method="post" action="{{ url_for('v2.ver_como_sair') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm" type="submit">{{ icon('log-out', 14) }}Voltar para minha conta</button></form>
+</div>
+{% endif %}
 {% block body %}
 <div class="v2-shell">
   <aside class="v2-side" id="v2-menu" aria-label="Menu do sistema">

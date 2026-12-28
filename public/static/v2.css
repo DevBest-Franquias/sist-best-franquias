@@ -1271,7 +1271,7 @@ button.bp-bd { cursor: pointer; }
 
 /* Usuários (2.0.0-alfa.18): lista enxuta com cargo e crachás; o resto no modal dos três pontinhos */
 .v2-users-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.v2-users-row { display: grid; grid-template-columns: 34px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .8fr) minmax(0, .8fr) 36px; align-items: center; gap: var(--space-3);
+.v2-users-row { display: grid; grid-template-columns: 34px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .8fr) minmax(0, .8fr) 80px; align-items: center; gap: var(--space-3);
   padding: 10px 4px; border-top: 1px solid var(--border-subtle); scroll-margin-top: 140px; }
 .v2-users-row:first-child { border-top: 0; }
 .v2-users-row:target { background: var(--tint-1); border-radius: 12px; }
@@ -1288,7 +1288,7 @@ button.bp-bd { cursor: pointer; }
 .v2-users-help dt { font-weight: 700; color: var(--text-strong); font-size: var(--fs-body-s); }
 .v2-users-help dd { margin: 0; font-size: var(--fs-body-s); }
 @media (max-width: 760px) {
-  .v2-users-row { grid-template-columns: 34px minmax(0, 1fr) 36px; }
+  .v2-users-row { grid-template-columns: 34px minmax(0, 1fr) 80px; }
   .v2-users-head { display: none; }
   .v2-users-tags, .v2-users-sessions { grid-column: 2 / 3; grid-row: 2; }
   .v2-users-sessions { grid-row: 3; }
@@ -2182,3 +2182,21 @@ form:has([name=sem_gravacao]:checked) [data-save=none] { display: inline; }
 .v2-play button:focus-visible { outline: 2px solid var(--purple-400); outline-offset: 2px; }
 .v2-play button:disabled { opacity: .4; cursor: not-allowed; }
 .v2-col.is-picking .v2-play { display: none; }
+
+/* Ver como: faixa fixa enquanto o admin vê o sistema como outra pessoa (2.0.0-alfa.126) */
+.v2-users-acts { display: flex; justify-content: flex-end; gap: 6px; }
+.v2-ver-como { position: fixed; z-index: 58; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-4); max-width: calc(100vw - 24px);
+  width: max-content; padding: 8px 8px 8px 18px; border-radius: 999px; background: var(--best-roxo-escuro, #4E008E); color: #fff; border: 1px solid rgba(255, 255, 255, .28); box-shadow: var(--shadow-l); }
+.v2-ver-como-who { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--fs-body-s); line-height: 1.3; }
+.v2-ver-como-who svg { flex: none; }
+.v2-ver-como-who small { display: block; font-size: var(--fs-caption); color: rgba(255, 255, 255, .82); }
+.v2-ver-como form { flex: none; }
+.v2-ver-como .btn { background: #fff; border-color: #fff; color: #4E008E; }
+.v2-ver-como .btn:hover { background: #EFE6FF; border-color: #EFE6FF; }
+.is-ver-como .v2-page { padding-bottom: 96px; }
+.is-ver-como .v2-dock { bottom: 88px; }
+@media (max-width: 640px) {
+  .v2-ver-como { width: calc(100vw - 24px); bottom: 12px; border-radius: 20px; padding: 12px 14px; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+  .is-ver-como .v2-page { padding-bottom: 150px; }
+  .is-ver-como .v2-dock { bottom: 130px; }
+}

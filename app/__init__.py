@@ -32,7 +32,9 @@ def load_user(session_id: str):
     # Sessão vale só para usuário ativo e com a mesma senha de quando entrou
     if user is None or not user.active or user.get_id() != session_id:
         return None
-    return user
+    from . import ver_como
+
+    return ver_como.swap(user)  # admin vendo o sistema como outra pessoa (2.0.0-alfa.126)
 
 
 # Repositório: public/static é servido pela CDN na Vercel e pelo Flask no resto.
@@ -204,13 +206,18 @@ def create_app(config: dict | None = None) -> Flask:
               "Divida a planilha em partes menores ou salve como .xlsx (que é compactado).", "error")
         return redirect(request.path if request.method == "POST" else url_for("main.dashboard"))
 
+    from . import ver_como
+    app.before_request_funcs.setdefault(None, []).insert(0, ver_como.gate)  # antes das outras regras de acesso
+    app.jinja_env.globals["ver_como_ativo"] = ver_como.active
+    app.jinja_env.globals["ver_como_pode"] = lambda person: ver_como.allowed(current_user, person)
+
     @app.before_request
     def require_own_password():
         """Primeiro acesso: criar a própria senha e dizer como quer ser chamado antes de usar o sistema."""
         if (not current_user.is_authenticated and request.endpoint == "auth.login"
                 and request.method == "GET" and not User.query.first()):
             return redirect(url_for("auth.setup"))
-        if (current_user.is_authenticated and current_user.needs_setup
+        if (current_user.is_authenticated and current_user.needs_setup and not ver_como.active()
                 and request.endpoint not in ("auth.first_password", "auth.logout", "static")):
             return redirect(url_for("auth.first_password"))
 

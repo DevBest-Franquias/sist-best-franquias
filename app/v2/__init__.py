@@ -298,6 +298,29 @@ def user_edit(user_id):
                            phone=_phone_of(person.id), has_photo=fotos.url(person) is not None)
 
 
+@bp.route("/configuracoes/usuarios/<int:user_id>/ver-como", methods=["POST"])
+def ver_como_entrar(user_id):
+    """O admin passa a ver o sistema como a pessoa, só para visualizar (2.0.0-alfa.126)."""
+    from .. import ver_como
+    from ..models import User, db
+
+    _team_admin_only()
+    person = db.session.get(User, user_id) or abort(404)
+    if not ver_como.allowed(current_user, person):
+        flash("Não dá para ver como essa pessoa: ela está desativada, é admin master ou é você.", "error")
+        return redirect(url_for("v2_users.index"))
+    ver_como.start(person)
+    return redirect(url_for("v2.home"))
+
+
+@bp.route("/ver-como/sair", methods=["POST"])
+def ver_como_sair():
+    from .. import ver_como
+
+    seen = ver_como.stop()
+    return redirect(url_for("v2_users.index") + (f"#u{seen}" if seen else ""))
+
+
 def _phone_of(user_id: int) -> str:
     """Telefone da pessoa, formatado (2.0.0-alfa.72; vazio se não tiver)."""
     from ..models import db

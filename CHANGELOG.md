@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.126] — 28/12/2026 · Ver o sistema como outra pessoa
+
+- **Usuários**: o ícone de olho abre o sistema como aquela pessoa vê, com o menu, as telas e os leads dela. Uma faixa fixa mostra
+  quem está sendo visto e traz o botão para voltar à própria conta.
+- É só visualização: nada é gravado e nenhuma ação sai no nome da pessoa.
+- Só administradores usam. O admin master só pode ser visto por outro admin master.
+
 ## [2.0.0-alfa.125] — 28/12/2026 · Play no card de Lead novo
 
 - **Pipeline SDR**: em Lead novo o card não abre mais. Ele mostra a base do lead e um botão de play, que leva para Tentativa de
