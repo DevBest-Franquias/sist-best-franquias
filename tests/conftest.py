@@ -1,7 +1,9 @@
 import io
 import os
+import shutil
 
 import pytest
+from jinja2 import FileSystemBytecodeCache
 from openpyxl import Workbook
 
 import app.models as models
@@ -14,39 +16,20 @@ from werkzeug.security import generate_password_hash
 models.generate_password_hash = lambda password: generate_password_hash(password, method="pbkdf2:sha256:1")
 
 
-def _postgres_for_worker(url: str) -> str:
-    """Com pytest -n (xdist), cada processo usa um banco próprio no mesmo Postgres (prospeccao_test_gw0, _gw1…):
-    os testes criam e apagam todas as tabelas, e dois processos no mesmo banco se atropelariam."""
-    worker = os.environ.get("PYTEST_XDIST_WORKER")
-    if not worker:
-        return url
-    base, _, name = url.rpartition("/")
-    name, query = (name.split("?", 1) + [""])[:2]
-    database = f"{name}_{worker}"
-    if database not in _created:
-        import psycopg
-
-        admin_url = url.replace("postgresql+psycopg://", "postgresql://", 1)
-        with psycopg.connect(admin_url, autocommit=True) as conn:
-            if not conn.execute("SELECT 1 FROM pg_database WHERE datname = %s", (database,)).fetchone():
-                conn.execute(f'CREATE DATABASE "{database}"')
-        _created.add(database)
-    return f"{base}/{database}" + (f"?{query}" if query else "")
+# O banco pronto (tabelas, migrações e os dois usuários) é criado uma vez por processo e copiado para cada teste: criar do
+# zero a cada teste levava mais da metade do tempo da suíte. A criação do zero tem os testes dela (test_permissions e
+# test_tweaks2). O mesmo vale para as telas compiladas pelo Jinja, guardadas em disco e refeitas quando o arquivo muda.
+_ready: dict = {}
 
 
-_created: set = set()
+def _new_app(database_url: str):
+    app = create_app({"TESTING": True, "WTF_CSRF_ENABLED": False, "SQLALCHEMY_DATABASE_URI": database_url})
+    app.jinja_env.bytecode_cache = _ready["jinja"]
+    return app
 
 
-@pytest.fixture
-def app(tmp_path):
-    # TEST_DATABASE_URL=postgresql://... roda a suíte contra um Postgres (ex.: igual ao Neon)
-    database_url = os.environ.get("TEST_DATABASE_URL")
-    database_url = _postgres_for_worker(database_url) if database_url else f"sqlite:///{tmp_path / 'test.db'}"
-    app = create_app({
-        "TESTING": True,
-        "WTF_CSRF_ENABLED": False,
-        "SQLALCHEMY_DATABASE_URI": database_url,
-    })
+def _fill(database_url: str) -> None:
+    app = _new_app(database_url)
     with app.app_context():
         admin = User(username="admin", name="Admin", is_admin=True)
         admin.set_password("senha123")
@@ -57,10 +40,52 @@ def app(tmp_path):
         # a tela antiga. Em produção ele começa desligado (abre a nova versão); test_v2 testa os dois jeitos.
         db.session.add(AppSetting(key="v2.sistema_atual", value="ligado"))
         db.session.commit()
+        db.session.remove()
+        db.engine.dispose()
+
+
+def _postgres(url: str):
+    """Bancos deste processo no Postgres de TEST_DATABASE_URL: o pronto (…_modelo) e o do teste, copiado dele. O nome leva
+    o processo do pytest -n (_gw0, _gw1…): dois processos no mesmo banco se atropelariam. O banco da URL só serve para
+    dar os comandos, nunca é mexido."""
+    import psycopg
+
+    base, _, name = url.rpartition("/")
+    name, query = (name.split("?", 1) + [""])[:2]
+    name = f"{name}_{os.environ.get('PYTEST_XDIST_WORKER') or 'solo'}"
+    query = f"?{query}" if query else ""
+
+    def run(*commands: str) -> None:
+        with psycopg.connect(url.replace("postgresql+psycopg://", "postgresql://", 1), autocommit=True) as conn:
+            for command in commands:
+                conn.execute(command)
+
+    if "postgres" not in _ready:
+        run(f'DROP DATABASE IF EXISTS "{name}_modelo" WITH (FORCE)', f'CREATE DATABASE "{name}_modelo"')
+        _fill(f"{base}/{name}_modelo{query}")
+        _ready["postgres"] = True
+    run(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)', f'CREATE DATABASE "{name}" TEMPLATE "{name}_modelo"')
+    return f"{base}/{name}{query}"
+
+
+def _sqlite(tmp_path, tmp_path_factory) -> str:
+    if "sqlite" not in _ready:
+        _ready["sqlite"] = tmp_path_factory.mktemp("modelo") / "modelo.db"
+        _fill(f"sqlite:///{_ready['sqlite']}")
+    shutil.copyfile(_ready["sqlite"], tmp_path / "test.db")
+    return f"sqlite:///{tmp_path / 'test.db'}"
+
+
+@pytest.fixture
+def app(tmp_path, tmp_path_factory):
+    # TEST_DATABASE_URL=postgresql://... roda a suíte contra um Postgres (ex.: igual ao Neon)
+    if "jinja" not in _ready:
+        _ready["jinja"] = FileSystemBytecodeCache(str(tmp_path_factory.mktemp("jinja")))
+    server = os.environ.get("TEST_DATABASE_URL")
+    app = _new_app(_postgres(server) if server else _sqlite(tmp_path, tmp_path_factory))
     yield app
     with app.app_context():
         db.session.remove()
-        db.drop_all()
         db.engine.dispose()
 
 

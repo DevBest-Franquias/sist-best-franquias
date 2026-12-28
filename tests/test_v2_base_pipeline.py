@@ -178,12 +178,11 @@ def test_play_comeca_a_cadencia_escolhida(app):
     acts = _acts(app, lead_id)
     assert [(kind, step) for _, kind, step, _, _ in acts] == [(None, 0), (None, 1), (None, 2)]  # sem a T1
     page = sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
-    assert "Cadência 1/3" in page and "Aplicar outra cadência" not in page
+    assert "Cadência 1/3" not in page and "Aplicar outra cadência" not in page  # sem o selo (2.0.0-alfa.132)
     # não conectada: segue para o passo já agendado, sem criar outra tentativa
     sdr.post(f"/v2/crm/atividades/{acts[0][0]}/concluir", data={"resultado": "nao_con"})
     acts = _acts(app, lead_id)
     assert len(acts) == 3 and [a[3] for a in acts] == [False, True, True]
-    assert "Cadência 2/3" in sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     # conectou e não tem interesse: o que sobra da cadência é encerrado
     sdr.post(f"/v2/crm/atividades/{acts[1][0]}/concluir", data={"resultado": "sem_interesse"})
     assert not any(a[3] for a in _acts(app, lead_id))

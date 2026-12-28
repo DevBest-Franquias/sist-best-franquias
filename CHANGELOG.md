@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.132] — 28/12/2026 · Ajustes na ficha do lead e publicação mais rápida
+
+- **Ficha do lead → Foco**: saiu o selo "Cadência 1/2" ao lado do título.
+- **Agendar atividade** (na ficha e na janela): primeiro Responsável e Quando, lado a lado; embaixo, em toda a largura, O que fazer.
+- **Publicação**: os testes reaproveitam o banco e as telas já preparados, e cada entrega entra no ar mais rápido.
+
 ## [2.0.0-alfa.131] — 28/12/2026 · Janelas da ficha do lead mais simples
 
 - **Ficha do lead → Qualificação SDR**: abaixo do título da janela fica só o nome do cliente, e saiu o campo "Gravação da

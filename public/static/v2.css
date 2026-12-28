@@ -2228,3 +2228,6 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 .v2-pipe-form label.field .v2-pipe-qty input { margin-top: 0; }
 /* o campo de arquivo invisível não alarga a página */
 .bp-file { position: relative; }
+/* 2.0.0-alfa.132: Agendar atividade, espaços iguais entre as linhas */
+.bp-type { margin: 0; }
+.bp-cbody .bp-g2 { row-gap: var(--space-3); }

@@ -89,3 +89,13 @@ def test_janela_da_qualificacao_so_com_o_nome(app):
     assert window.count('id="qual-titulo"') == 1 and "respostas. Para agendar" not in window
     assert 'name="s2_grav"' not in window
     assert window.split('id="qual-titulo">Qualificação SDR</h2>')[1].startswith(f'<p class="muted">{lead.name}</p>')
+
+
+def test_ordem_dos_campos_da_atividade(app):
+    """2.0.0-alfa.132: Responsável e Quando na primeira linha, O que fazer embaixo (na ficha e na janela)."""
+    admin, lead, _ = _setup(app)
+    record = _focus(admin, lead.id, "sdr")[0].split('data-panel="atividade" hidden')[1].split("</form>")[0]
+    window = admin.get(f"/v2/crm/atividades/nova?lead={lead.id}").get_data(as_text=True)
+    for form in (record, window):
+        places = [form.index(f'name="{name}"') for name in ("tipo", "responsavel", "quando", "titulo", "mensagem")]
+        assert places == sorted(places)
