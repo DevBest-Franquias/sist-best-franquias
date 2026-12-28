@@ -43,7 +43,7 @@ SECTIONS = {
         ("integracao", "Integração", "v2_integration_admin.index", {}),
         ("alertas", "Alertas", "v2_alerts.index", {}),
         ("versoes", "Versões", "v2.versions", {}),
-        ("andamento", "Andamento da 2.0", "v2.overview", {}),
+        ("andamento", "Backlog", "v2.overview", {}),
     ],
 }
 CONFIG_BLOCK = {"key": "configuracoes", "label": "Configurações", "icon": "settings",

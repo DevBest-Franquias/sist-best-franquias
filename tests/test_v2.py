@@ -118,7 +118,7 @@ def test_legacy_screens_inside_new_version(app, client):
         assert 'href="/metas' not in page and 'href="/fila' not in page and 'href="/usuarios' not in page, path
     # aba ativa e área destacada
     metas = client.get("/v2/comercial/metas").get_data(as_text=True)
-    assert 'class="v2-where" aria-hidden="true"></div>' in metas  # 2.0.0-alfa.47: sem nome da tela no topo
+    assert 'class="v2-where"' not in metas and '<header class="v2-top">' in metas  # sem a barra do topo (alfa.138)
     # redirecionamento de uma tela do sistema atual continua na nova versão
     saved = client.post("/v2/comercial/fila/cadencia", data={"canal": [""], "espera": ["0"]})
     assert saved.status_code == 302 and saved.headers["Location"].startswith("/v2/comercial/fila")
@@ -785,8 +785,8 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     side = metas.split('class="v2-nav"')[1].split("</nav>")[0]
     opened = side.split('data-group="closer"')[1].split(">")[0]
     assert "open" in opened and 'is-active" href="/v2/crm/metas?funcao=closer"' in side
-    top = metas.split('<header class="v2-top">')[1].split("</header>")[0]
-    assert "Closer" not in top and "Metas e KPI" not in top  # 2.0.0-alfa.47: o topo não repete o menu
+    top = metas.split('<header class="v2-top">')[1].split("</header>")[0]  # só o botão do menu, no celular (alfa.138)
+    assert top.count("<button") == 1 and "data-menu-open" in top and "Closer" not in top and "Metas e KPI" not in top  # 2.0.0-alfa.47: o topo não repete o menu
     assert ">Comissões<" not in nav and ">Guia de copy e contratos<" not in nav
     # escolher outra área: abre a primeira tela dela e o menu lateral troca
     ongoing = client.get("/v2/ongoing/painel").get_data(as_text=True)
@@ -826,11 +826,13 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     assert ">Menu<" not in client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
 
 def test_progress_backlog_and_log(app, client, user_client):
-    """Andamento da 2.0: porcentagem no topo, backlog que o administrador edita e o log das versões da 2.x."""
+    """Backlog: porcentagem na lista de Configurações (2.0.0-alfa.138; antes no topo), backlog que o administrador edita e o log das versões da 2.x."""
     page = client.get("/v2/andamento").get_data(as_text=True)
     assert "Backlog" in page and "Log de versões da 2.0" in page and version.NEXT in page
-    assert 'class="v2-progress-pill' in client.get("/v2/comercial/painel").get_data(as_text=True)
-    assert 'class="v2-progress-pill' not in user_client.get("/v2/comercial/fila").get_data(as_text=True)
+    cfg = client.get("/v2/comercial/painel").get_data(as_text=True).split("data-top-menu")[1].split("</details>")[0]
+    option = cfg.split('href="/v2/andamento"')[1].split("</a>")[0]
+    assert "<span>Backlog</span>" in option and "%</b>" in option and "v2-backlog-bar" in option
+    assert "v2-backlog-bar" not in user_client.get("/v2/comercial/fila").get_data(as_text=True)
     from app.v2 import andamento
 
     with app.app_context():
@@ -890,7 +892,9 @@ def test_account_menu_and_profile_photo(app, client, user_client):
     from app.v2.models import V2UserPhoto
 
     page = client.get("/v2/crm/atividades").get_data(as_text=True)
-    top = page.split('class="v2-top"')[1].split("</header>")[0]
+    side = page.split('class="v2-side"')[1].split("</aside>")[0]
+    top = side.split('class="v2-side-scroll"')[0]  # 2.0.0-alfa.138: a pessoa em cima do menu e o logo embaixo
+    assert "Olá, Admin!" in top and "v2-brand" not in top and side.index("v2-side-scroll") < side.index("v2-brand")
     me = top.split("data-me-menu")[1].split("</details>")[0]
     assert 'href="/v2/conta"' in me and ">Editar perfil<" in me and 'data-theme-set="light"' in me
     assert 'data-theme-set="dark"' in me and ">Sair<" in me and "data-logout" in me
@@ -946,7 +950,7 @@ def test_area_in_side_menu_and_settings_icon_on_top(app, client, user_client):
     Configurações sai do rodapé do menu: fica só o ícone no topo, com as telas numa lista."""
     page = client.get("/v2/configuracoes/usuarios").get_data(as_text=True)
     side = page.split('class="v2-side"')[1].split("</aside>")[0]
-    top = page.split('class="v2-top"')[1].split("</header>")[0]
+    top, side = side.split('class="v2-side-scroll"')
     assert "data-area-menu" in side and "data-area-menu" not in top
     assert side.count(">Comercial<") == 1  # só na lista de áreas; a área não tem mais título próprio no menu
     assert "Configurações" not in side and "v2-sec-config" not in side
@@ -969,7 +973,7 @@ def test_varias_funcoes_e_sessoes_liberadas(app, client, user_client):
     # todas as sessões do sistema: áreas, as de dentro das sanfonas, dados do Pipedrive, topo e configurações
     # 2.0.0-alfa.52: sempre aberta, com as sanfonas (SDR, Closer) como subtítulos e um "marcar todas" por área
     for text in ("> Comercial</label></h4>", '<p class="v2-session-sub">SDR</p>', '<p class="v2-session-sub">Closer</p>',
-                 "> Dados do Pipedrive</label></h4>", "> Topo</label></h4>", "Versão 2.0 (andamento)",
+                 "> Dados do Pipedrive</label></h4>", "Backlog", "Alertas (sino)",
                  "> Configurações</label></h4>", 'value="envios"', 'name="nivel_cof.contratos"', "só com crachá",
                  "data-check-all", 'type="hidden" name="personalizar" value="1"'):
         assert text in modal, text
@@ -1000,7 +1004,9 @@ def test_varias_funcoes_e_sessoes_liberadas(app, client, user_client):
     side = page.split('class="v2-nav"')[1].split("</nav>")[0]
     assert 'href="/v2/crm/funil-prospeccao"' in side and 'href="/v2/crm/cadencias"' in side
     assert 'href="/v2/crm/funil-vendas"' not in side and "Só visualização" not in page
-    assert "v2-progress-pill" in page  # Versão 2.0 no topo
+    assert "v2-backlog-bar" in page  # Backlog em Configurações
+    assert "data-area-menu" not in page  # uma área só (Comercial): sem a lista de áreas (2.0.0-alfa.138)
+    assert "data-area-menu" in client.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
     # tela não marcada: volta para a primeira liberada
     resp = user_client.get("/v2/crm/funil-vendas")
     assert resp.status_code == 302 and resp.headers["Location"].endswith("/v2/crm/funil-prospeccao")

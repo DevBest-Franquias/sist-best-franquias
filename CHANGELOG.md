@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.138] — 28/12/2026 · Sem a barra do topo
+
+- **Todas as telas**: a barra do topo saiu e o conteúdo começa no alto da tela. No celular fica só o botão que abre o menu.
+- **Menu lateral**: em cima, a foto da pessoa com "Olá, nome!" (abre perfil, tema e sair), Configurações e o sino; embaixo, o logo da
+  Best Franquias e o botão de recolher.
+- **Configurações → Backlog**: a barra "Versão 2.0" virou o item Backlog, com a porcentagem e o progresso. É a antiga tela Andamento
+  da 2.0.
+- **Ficha do lead → Canal de origem (administrador)**: agora é clicável em todos os leads. Se o telefone foi corrigido na ficha, o contato
+  é achado pelo e-mail ou pelo nome; se saiu da base, abre a base; se não veio de base, abre em Inseridos individualmente no sistema.
+- **Menu lateral → Área**: quem tem uma área só não vê mais a lista de áreas.
+- **Pipelines**: as colunas descem até perto do fim da tela.
+
 ## [2.0.0-alfa.137] — 28/12/2026 · Reagendar em Agendamento de reunião
 
 - **Ficha do lead → Agendamento de reunião**: quando a última reunião foi cancelada ou não aconteceu e não há outra marcada, aparece o

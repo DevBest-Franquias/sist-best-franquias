@@ -1,7 +1,7 @@
 """Sessões liberadas de cada pessoa (2.0.0-alfa.51): tela por tela, como editor ou visualizador.
 
 A lista sai do próprio menu (menu.MENU): as telas de cada área, as que ficam dentro das sanfonas (SDR, Closer), os
-dados do Pipedrive, o que fica no topo (Versão 2.0 e o sino de alertas) e as configurações. Quem não tem nada marcado
+dados do Pipedrive e as configurações (com o Backlog e o sino de alertas). Quem não tem nada marcado
 fica com as sessões padrão das funções (secoes.PROFILES), como editor em todas.
 
 - Editor: abre a tela e mexe nela.
@@ -21,8 +21,8 @@ LEVELS = {"editar": "Editor", "ver": "Visualizador"}
 ADMIN_ONLY = {"usuarios", "dados", "integracao"}
 # Telas que ficam dentro de outra (não estão no menu, mas entram na lista logo depois dela)
 INSIDE = {"bases": ["envios"]}
-TOP = [("andamento", "Versão 2.0 (andamento)"), ("alertas", "Alertas (sino)")]
-CONFIG = [("usuarios", "Usuários"), ("dados", "Dados e integrações"), ("versoes", "Versões")]
+CONFIG = [("usuarios", "Usuários"), ("dados", "Dados e integrações"), ("versoes", "Versões"), ("andamento", "Backlog"),
+          ("alertas", "Alertas (sino)")]
 # Ações que gravam e não são uma tela do menu: a sessão de onde elas saem
 WRITE_KEYS = {"v2.save_goals": "gestao.metas", "v2.add_goal_person": "gestao.metas",
               "v2.remove_goal_person": "gestao.metas", "v2.save_goal_vis": "gestao.metas",
@@ -39,7 +39,7 @@ def _page_sections(page) -> set[str]:
 
 
 def catalog() -> list[dict]:
-    """Grupos (área, dados do Pipedrive, topo, configurações), cada um com as sessões na ordem do menu."""
+    """Grupos (área, dados do Pipedrive, configurações), cada um com as sessões na ordem do menu."""
     from . import menu
 
     groups = []
@@ -57,10 +57,9 @@ def catalog() -> list[dict]:
             for inner in INSIDE.get(key, []):
                 items.append(item(menu.PAGES[inner], page.label, "inner"))
         groups.append({"id": section["id"], "label": section["label"], "items": items})
-    for gid, label, entries in (("topo", "Topo", TOP), ("configuracoes", "Configurações", CONFIG)):
-        groups.append({"id": gid, "label": label, "items": [
-            {"key": key, "label": text, "sub": "", "kind": "", "sections": {key}, "locked": key in ADMIN_ONLY}
-            for key, text in entries]})
+    groups.append({"id": "configuracoes", "label": "Configurações", "items": [
+        {"key": key, "label": text, "sub": "", "kind": "", "sections": {key}, "locked": key in ADMIN_ONLY}
+        for key, text in CONFIG]})
     return groups
 
 

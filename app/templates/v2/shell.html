@@ -52,19 +52,62 @@
 {% block body %}
 <div class="v2-shell">
   <aside class="v2-side" id="v2-menu" aria-label="Menu do sistema">
-    <div class="v2-brand">
-      <a href="{{ url_for('v2.home') }}" title="Início">
-        <img class="only-light" src="{{ url_for('static', filename='brand/logo-roxoescuro.png') }}" alt="Best Franquias">
-        <img class="only-dark" src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias">
-        <img class="v2-brand-mini" src="{{ url_for('static', filename='brand/favicon.png') }}?v=2" alt="Best Franquias">
-        <span class="v2-brand-name">BestPipe</span>
-      </a>
-      {#- recolher o menu (2.0.0-alfa.94): ficam só os ícones; a escolha vale para as próximas telas -#}
-      <button type="button" class="icon-btn v2-side-toggle" data-side-toggle aria-controls="v2-menu" title="Recolher o menu" aria-label="Recolher o menu">{{ icon('panel-left', 18) }}</button>
+    {#- 2.0.0-alfa.138: a barra do topo saiu. A pessoa, as configurações e o sino abrem o menu lateral; o logo fecha -#}
+    <div class="v2-hello">
+      {#- Conta da pessoa: a foto (ou a inicial) e o nome abrem Editar perfil, Tema e Sair -#}
+      {% set my_photo = photo_url(current_user) %}
+      <details class="v2-me" data-me-menu>
+        <summary class="v2-me-btn {{ 'is-active' if request.endpoint == 'v2.account' }}" title="Sua conta ({{ current_user.display_name }})" aria-label="Sua conta: {{ current_user.display_name }}">
+          <span class="v2-avatar {{ 'has-photo' if my_photo }}" aria-hidden="true">{% if my_photo %}<img src="{{ my_photo }}" alt="">{% else %}{{ (current_user.display_name or '?')[:1]|upper }}{% endif %}</span>
+          <span class="v2-hello-text">Olá, {{ (current_user.display_name or '').split()[0] if (current_user.display_name or '').strip() else 'tudo bem' }}!</span>
+        </summary>
+        <div class="v2-me-menu" aria-label="Sua conta">
+          <div class="v2-me-who">
+            <span class="v2-avatar {{ 'has-photo' if my_photo }}" aria-hidden="true">{% if my_photo %}<img src="{{ my_photo }}" alt="">{% else %}{{ (current_user.display_name or '?')[:1]|upper }}{% endif %}</span>
+            <span class="v2-me-name"><b>{{ current_user.display_name }}</b><small>{{ current_user.v2_level }}{% for b in current_user.v2_badges %} <span class="v2-badge-mini">{{ b }}</span>{% endfor %}</small></span>
+          </div>
+          <a class="v2-me-opt" href="{{ url_for('v2.account') }}">{{ icon('user', 16) }}<span>Editar perfil</span></a>
+          <div class="v2-me-theme" role="group" aria-label="Tema">
+            <span class="v2-me-label">{{ icon('sun', 16) }}<span>Tema</span></span>
+            <span class="v2-me-seg">
+              <button type="button" data-theme-set="light">Claro</button>
+              <button type="button" data-theme-set="dark">Escuro</button>
+            </span>
+          </div>
+          <form method="post" action="{{ url_for('auth.logout') }}" data-logout>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="v2-me-opt is-danger" type="submit">{{ icon('log-out', 16) }}<span>Sair</span></button>
+          </form>
+        </div>
+      </details>
+      {% if nav.config %}
+      {#- Configurações: o ícone abre a lista de telas; o Backlog traz quanto da 2.0 está pronto (2.0.0-alfa.138) -#}
+      <details class="v2-me v2-cfg" data-top-menu>
+        <summary class="icon-btn {{ 'is-active' if nav.config_open }}" title="Configurações" aria-label="Configurações">{{ icon('settings', 16) }}</summary>
+        <div class="v2-me-menu" aria-label="Configurações">
+          <p class="v2-me-label v2-cfg-title">Configurações</p>
+          {% for t in nav.config %}
+          {% set pct = nav.progress.percent if t.key == 'andamento' and nav.progress else none %}
+          <a class="v2-me-opt {{ 'is-active' if t.active }}{{ ' v2-backlog-opt' if pct is not none }}" href="{{ t.url }}" {{ 'aria-current=page' if t.active }}>{{ icon(t.icon, 16) }}<span>{{ t.label }}</span>{% if pct is not none %}<b>{{ pct }}%</b><i class="v2-backlog-bar" aria-hidden="true"><i style="width: {{ pct }}%"></i></i>{% endif %}</a>
+          {% endfor %}
+        </div>
+      </details>
+      {% endif %}
+      {% if nav.can_alerts %}
+      {% set n_alerts = alert_count() %}
+      <details class="bell" data-bell data-url="{{ url_for('alerts.new_alerts') }}" data-seen-url="{{ url_for('alerts.seen') }}">
+        <summary class="icon-btn" title="Notificações" aria-label="Notificações{{ ' (' ~ n_alerts ~ ' novas)' if n_alerts }}">{{ icon('bell', 16) }}{% if n_alerts %}<span class="nav-badge" data-bell-count>{{ n_alerts }}</span>{% endif %}</summary>
+        <div class="bell-menu" role="dialog" aria-label="Notificações">
+          <div class="bell-head"><strong>Notificações</strong><a href="{{ url_for('alerts.index') }}">Ver todas{{ ' e limites' if current_user.is_admin }}</a></div>
+          <div class="bell-body" data-bell-body><p class="muted">Carregando…</p></div>
+        </div>
+      </details>
+      {% endif %}
       <button type="button" class="icon-btn v2-menu-close" data-menu-close aria-label="Fechar o menu">{{ icon('x', 16) }}</button>
     </div>
-    {% if nav.area %}
-    {#- Áreas da empresa, uma por vez (no topo do menu lateral desde a 2.0.0-alfa.33, no lugar do nome da área): escolher
+    <div class="v2-side-scroll" data-side-scroll>
+    {% if nav.area and nav.sections|length > 1 %}
+    {#- (2.0.0-alfa.138: quem tem uma área só não vê a lista.) Áreas da empresa, uma por vez (no topo do menu lateral desde a 2.0.0-alfa.33, no lugar do nome da área): escolher
         uma abre a primeira tela dela e o menu passa a mostrar as telas dela. A lista abre dentro do menu, empurrando as telas -#}
     <details class="v2-area v2-area-side" data-area-menu>
       <summary class="v2-area-btn" title="Trocar de área" aria-label="Área: {{ nav.area.label }}. Trocar de área">
@@ -120,7 +163,7 @@
         groups.forEach(function (d) { if (mini || (!active && d.dataset.group === last)) d.open = true; });
       })();
     </script>
-    {#- Dados do Pipedrive (legado) ficam na tela de Andamento da 2.0 (botão Versão 2.0 do topo); aqui no rodapé só
+    {#- Dados do Pipedrive (legado) ficam na tela de Andamento da 2.0 (Configurações → Backlog); aqui no rodapé só
         para quem não abre essa tela e tem telas do Pipedrive no perfil (sem isso, ficaria sem caminho até elas) -#}
     {% set legacy_here = nav.pipedrive and not nav.progress %}
     {% if nav.legacy_on or legacy_here %}
@@ -140,6 +183,16 @@
       {% endif %}
     </div>
     {% endif %}
+    </div>
+    <div class="v2-brand">
+      <a href="{{ url_for('v2.home') }}" title="Início">
+        <img class="only-light" src="{{ url_for('static', filename='brand/logo-roxoescuro.png') }}" alt="Best Franquias">
+        <img class="only-dark" src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias">
+        <img class="v2-brand-mini" src="{{ url_for('static', filename='brand/favicon.png') }}?v=2" alt="Best Franquias">
+      </a>
+      {#- recolher o menu (2.0.0-alfa.94): ficam só os ícones; a escolha vale para as próximas telas -#}
+      <button type="button" class="icon-btn v2-side-toggle" data-side-toggle aria-controls="v2-menu" title="Recolher o menu" aria-label="Recolher o menu">{{ icon('panel-left', 18) }}</button>
+    </div>
   </aside>
   {#- recolher/abrir o menu: alça na borda do menu, fora da lista (não ocupa espaço do menu) -#}
   <div class="v2-side-resize" data-side-resize role="separator" aria-orientation="vertical" aria-controls="v2-menu" tabindex="0"
@@ -147,68 +200,9 @@
   <div class="v2-scrim" data-menu-close hidden></div>
 
   <div class="v2-col-main">
+    {#- só no celular e no tablet: o botão que abre o menu (no computador não há barra no topo) -#}
     <header class="v2-top">
-      <div class="v2-top-row">
-        <button type="button" class="icon-btn v2-menu-open" data-menu-open aria-controls="v2-menu" aria-expanded="false" aria-label="Abrir o menu">{{ icon('menu', 18) }}</button>
-        {#- sem seta de voltar no topo (2.0.0-alfa.35): o menu lateral leva direto a cada tela -#}
-        {#- sem o nome da tela e da área no topo desde a 2.0.0-alfa.47 (repetia o menu e o título da tela); fica o espaço -#}
-        <div class="v2-where" aria-hidden="true"></div>
-        <div class="v2-actions">
-          {% if nav.progress %}
-          <a class="v2-progress-pill {{ 'is-active' if request.endpoint == 'v2.overview' }}" href="{{ url_for('v2.overview') }}" title="Andamento da versão 2.0: {{ nav.progress.percent }}% pronto ({{ nav.progress.done }} feitos, {{ nav.progress.doing }} em andamento, {{ nav.progress.todo }} a fazer)">
-            {{ icon('sparkles', 16) }}<span class="v2-progress-text"><small>Versão 2.0</small><b>{{ nav.progress.percent }}%</b></span>
-            <span class="v2-progress-track" aria-hidden="true"><span style="width: {{ nav.progress.percent }}%"></span></span>
-          </a>
-          {% endif %}
-          {% if nav.config %}
-          {#- Configurações (2.0.0-alfa.33): só o ícone no topo, com as telas numa lista; saiu do rodapé do menu lateral -#}
-          <details class="v2-me v2-cfg" data-top-menu>
-            <summary class="icon-btn {{ 'is-active' if nav.config_open }}" title="Configurações" aria-label="Configurações">{{ icon('settings', 16) }}</summary>
-            <div class="v2-me-menu" aria-label="Configurações">
-              <p class="v2-me-label v2-cfg-title">Configurações</p>
-              {% for t in nav.config %}
-              <a class="v2-me-opt {{ 'is-active' if t.active }}" href="{{ t.url }}" {{ 'aria-current=page' if t.active }}>{{ icon(t.icon, 16) }}<span>{{ t.label }}</span></a>
-              {% endfor %}
-            </div>
-          </details>
-          {% endif %}
-          {% if nav.can_alerts %}
-          {% set n_alerts = alert_count() %}
-          <details class="bell" data-bell data-url="{{ url_for('alerts.new_alerts') }}" data-seen-url="{{ url_for('alerts.seen') }}">
-            <summary class="icon-btn" title="Notificações" aria-label="Notificações{{ ' (' ~ n_alerts ~ ' novas)' if n_alerts }}">{{ icon('bell', 16) }}{% if n_alerts %}<span class="nav-badge" data-bell-count>{{ n_alerts }}</span>{% endif %}</summary>
-            <div class="bell-menu" role="dialog" aria-label="Notificações">
-              <div class="bell-head"><strong>Notificações</strong><a href="{{ url_for('alerts.index') }}">Ver todas{{ ' e limites' if current_user.is_admin }}</a></div>
-              <div class="bell-body" data-bell-body><p class="muted">Carregando…</p></div>
-            </div>
-          </details>
-          {% endif %}
-          {#- Conta da pessoa: a foto (ou a inicial) abre Editar perfil, Tema e Sair -#}
-          {% set my_photo = photo_url(current_user) %}
-          <details class="v2-me" data-me-menu>
-            <summary class="v2-me-btn {{ 'is-active' if request.endpoint == 'v2.account' }}" title="Sua conta ({{ current_user.display_name }})" aria-label="Sua conta: {{ current_user.display_name }}">
-              <span class="v2-avatar {{ 'has-photo' if my_photo }}" aria-hidden="true">{% if my_photo %}<img src="{{ my_photo }}" alt="">{% else %}{{ (current_user.display_name or '?')[:1]|upper }}{% endif %}</span>
-            </summary>
-            <div class="v2-me-menu" aria-label="Sua conta">
-              <div class="v2-me-who">
-                <span class="v2-avatar {{ 'has-photo' if my_photo }}" aria-hidden="true">{% if my_photo %}<img src="{{ my_photo }}" alt="">{% else %}{{ (current_user.display_name or '?')[:1]|upper }}{% endif %}</span>
-                <span class="v2-me-name"><b>{{ current_user.display_name }}</b><small>{{ current_user.v2_level }}{% for b in current_user.v2_badges %} <span class="v2-badge-mini">{{ b }}</span>{% endfor %}</small></span>
-              </div>
-              <a class="v2-me-opt" href="{{ url_for('v2.account') }}">{{ icon('user', 16) }}<span>Editar perfil</span></a>
-              <div class="v2-me-theme" role="group" aria-label="Tema">
-                <span class="v2-me-label">{{ icon('sun', 16) }}<span>Tema</span></span>
-                <span class="v2-me-seg">
-                  <button type="button" data-theme-set="light">Claro</button>
-                  <button type="button" data-theme-set="dark">Escuro</button>
-                </span>
-              </div>
-              <form method="post" action="{{ url_for('auth.logout') }}" data-logout>
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="v2-me-opt is-danger" type="submit">{{ icon('log-out', 16) }}<span>Sair</span></button>
-              </form>
-            </div>
-          </details>
-        </div>
-      </div>
+      <button type="button" class="icon-btn v2-menu-open" data-menu-open aria-controls="v2-menu" aria-expanded="false" aria-label="Abrir o menu">{{ icon('menu', 18) }}</button>
     </header>
 
     <main class="container v2-page {% block main_class %}{% endblock %}">

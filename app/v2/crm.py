@@ -292,16 +292,21 @@ def base_names(leads) -> dict[int, str]:
             or (lead.origin or "Base excluída" if lead.base_id or lead.lead_base_id else INDIVIDUAL) for lead in leads}
 
 
+def _same_phones(phone: str | None) -> list[str]:
+    """O número e ele com (ou sem) o 9 depois do DDD: contam como o mesmo."""
+    if not phone or len(phone) < 10:
+        return [phone] if phone else []
+    if len(phone) == 10:
+        return [phone, phone[:2] + "9" + phone[2:]]
+    return [phone, phone[:2] + phone[3:]] if phone[2] == "9" else [phone]
+
+
 def registered(phone: str) -> list[dict]:
     """Onde o telefone já está (2.0.0-alfa.124): leads do CRM e contatos das bases, um item por base. A planilha põe o 9
     em todo número de 10 dígitos (normalize_phone), então o número com e sem o 9 depois do DDD conta como o mesmo."""
     from ..models import Base, Contact
 
-    same = [phone]
-    if len(phone) == 10:
-        same.append(phone[:2] + "9" + phone[2:])
-    elif phone[2] == "9":
-        same.append(phone[:2] + phone[3:])
+    same = _same_phones(phone)
     leads = V2Lead.query.filter(V2Lead.phone.in_(same)).order_by(V2Lead.id).all()
     names, bases = base_names(leads), {lead.base_id for lead in leads}
     found = [{"lead": lead, "name": lead.name, "phone": lead.phone, "email": lead.email, "base": names[lead.id],
@@ -427,13 +432,42 @@ def origin_base(form, user_id: int):
     return base
 
 
-def base_contact(lead: V2Lead):
-    """O contato do lead dentro da base de onde ele veio (None: não veio de base ou o contato saiu dela)."""
+def _contact_in(base_id: int, lead: V2Lead):
+    """O contato do lead numa base: pelo telefone; se ele foi corrigido na ficha, pelo e-mail ou pelo nome (só quando
+    um único contato da base bate)."""
     from ..models import Contact
 
-    if lead.contact_id and (contact := db.session.get(Contact, lead.contact_id)) is not None:
-        return contact
-    return Contact.query.filter_by(base_id=lead.base_id, phone=lead.phone).first() if lead.base_id else None
+    rows = Contact.query.filter(Contact.base_id == base_id)
+    found = rows.filter(Contact.phone.in_(_same_phones(lead.phone))).first()
+    for column, value in ((Contact.email, lead.email), (Contact.full_name, lead.name)):
+        if found is None and value:
+            same = rows.filter(func.lower(column) == value.lower()).limit(2).all()
+            found = same[0] if len(same) == 1 else None
+    return found
+
+
+def origin_place(lead: V2Lead) -> dict | None:
+    """Aonde leva o canal de origem do lead (2.0.0-alfa.138: em todos os leads). O contato dentro da base de onde ele
+    veio; se ele não está mais nela, a base; fora de qualquer base, o lead em Inseridos individualmente no sistema.
+    None: a base foi excluída e o telefone não está em nenhuma outra."""
+    from ..models import Base, Contact
+    from .models import V2LeadBase
+
+    contact = db.session.get(Contact, lead.contact_id) if lead.contact_id else None
+    old = db.session.get(V2LeadBase, lead.lead_base_id) if lead.lead_base_id else None
+    names = {n.lower() for n in (lead.origin, old.name if old else None) if n}
+    ids = [i for i in (lead.base_id, old.legacy_base_id if old else None) if i]
+    if contact is None:
+        by_name = [b.id for b in Base.query.filter(func.lower(Base.name).in_(names)).order_by(Base.id)] if names else []
+        bases = [i for i in dict.fromkeys(ids + by_name) if db.session.get(Base, i) is not None]
+        contact = next((c for c in (_contact_in(i, lead) for i in bases) if c is not None), None)
+        if contact is None and bases:
+            return {"base_id": bases[0], "search": None}
+        if contact is None and not (lead.base_id or lead.lead_base_id):
+            return {"base_id": None, "search": lead.phone or lead.name}
+        if contact is None:
+            contact = Contact.query.filter(Contact.phone.in_(_same_phones(lead.phone))).order_by(Contact.id).first()
+    return {"base_id": contact.base_id, "search": contact.phone} if contact is not None else None
 
 
 def _add_contact(base, lead: V2Lead) -> None:

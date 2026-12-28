@@ -189,16 +189,17 @@
     if (open) root.dataset.menu = "open"; else delete root.dataset.menu;
     if (scrim) scrim.hidden = !open;
     if (openBtn) openBtn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open && side) { var here = side.querySelector(".v2-item.is-active") || side.querySelector("a"); if (here) here.focus({ preventScroll: true }); }
+    if (open && side) { var here = side.querySelector(".v2-item.is-active") || side.querySelector(".v2-nav a, a"); if (here) here.focus({ preventScroll: true }); }
   };
   if (openBtn) openBtn.addEventListener("click", function () { setMenu(true); });
   document.querySelectorAll("[data-menu-close]").forEach(function (el) { el.addEventListener("click", function () { setMenu(false); if (openBtn) openBtn.focus(); }); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && root.dataset.menu === "open") { setMenu(false); if (openBtn) openBtn.focus(); } });
   // a tela aberta fica visível no menu (menu longo)
   var current = side && side.querySelector(".v2-item.is-active");
-  if (current && side.scrollHeight > side.clientHeight) {
-    var top = current.getBoundingClientRect().top - side.getBoundingClientRect().top;
-    if (top > side.clientHeight - 120) side.scrollTop = top - side.clientHeight / 2;
+  var list = side && side.querySelector("[data-side-scroll]");
+  if (current && list && list.scrollHeight > list.clientHeight) {
+    var top = current.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (top > list.clientHeight - 80) list.scrollTop = top - list.clientHeight / 2;
   }
 
   var tabs = document.querySelector("[data-tabs]");

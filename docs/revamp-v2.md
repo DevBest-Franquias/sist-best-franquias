@@ -132,7 +132,7 @@ dela (desde a 2.0.0-alfa.5); cada seção recolhe e abre. O admin master muda se
 - **Dados do Pipedrive**: o que ainda chega do Pipedrive, para conferência enquanto ele estiver ativo, e a
   prospecção ativa com as bases do sistema atual (Bases, Fila e Ligações). O funil (antes "Pipeline") é a Lei da
   Substituição com esses dados.
-- **Andamento da 2.0** (Configurações): porcentagem pronta (também no topo das telas), backlog e log de versões.
+- **Backlog** (Configurações; até a alfa.137, Andamento da 2.0): porcentagem pronta (também na lista de Configurações), backlog e log de versões.
 
 Onde a tela ainda não existe, ela mostra o que vai entrar e o que falta (template `v2/placeholder.html`).
 

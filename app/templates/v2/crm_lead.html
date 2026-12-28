@@ -10,9 +10,9 @@
 {% set onb_ctx = funnel == 'onboarding' %}
 {% set closed = not open_lead %}
 {% set can_schedule = show.sdr and lead.sdr_stage in ('tentativa', 'retorno', 'reagendar') and not open_meeting %}
-{#- 2.0.0-alfa.136: para o admin, o canal de origem abre o contato dentro da base, em Bases de leads -#}
+{#- 2.0.0-alfa.136: para o admin, o canal de origem abre o contato dentro da base, em Bases de leads (alfa.138: em todos os leads) -#}
 {% macro origin_text() -%}
-{% if base_contact %}<a class="v2-origin-link" href="{{ url_for('v2_main.base_detail', base_id=base_contact.base_id, q=base_contact.phone, _anchor='contatos') }}" title="Abrir o contato na base de leads">{{ lead.origin or 'Base de leads' }}</a>{% else %}{{ lead.origin or '—' }}{% endif %}
+{% if origin_place %}{% set o = origin_place %}<a class="v2-origin-link" href="{{ url_for('v2_main.base_detail', base_id=o.base_id, q=o.search, _anchor='contatos') if o.base_id else url_for('v2.crm_manual_leads', busca=o.search) }}" title="{{ ('Abrir o contato na base de leads' if o.search else 'Abrir a base de leads (o contato não está mais nela)') if o.base_id else 'Abrir em Inseridos individualmente no sistema' }}">{{ lead.origin or ('Base de leads' if o.base_id else 'Inserido individualmente') }}</a>{% else %}{{ lead.origin or '—' }}{% endif %}
 {%- endmacro %}
 {% set sdr_target_keys = sdr_targets|map('first')|list %}
 {% set sales_target_keys = sales_targets|map('first')|list %}

@@ -2,7 +2,7 @@
 
 from html import unescape
 
-from app.models import Contact, db
+from app.models import Base, Contact, db
 from app.v2 import crm
 from app.v2.models import V2Lead
 
@@ -29,18 +29,27 @@ def test_canal_de_origem_abre_o_contato_na_base(app):
     table = page.split('id="contatos"')[1].split("<tbody>")[1].split("</tbody>")[0]
     assert name in table and table.count("phone-link") == 1  # só o contato dele
     assert "<a" not in _origin(sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True))  # só para o admin
-    with app.app_context():  # sem o vínculo direto, acha pelo telefone; sem o contato, fica só o texto
+    # 2.0.0-alfa.138: telefone corrigido na ficha e sem o vínculo direto, acha o contato pelo nome
+    with app.app_context():
         lead = db.session.get(V2Lead, lead_id)
-        contact_id, lead.contact_id = lead.contact_id, None
-        db.session.flush()
-        assert crm.base_contact(lead).id == contact_id
+        contact_id, lead.contact_id, lead.phone, lead.email = lead.contact_id, None, "21911112222", None
+        db.session.commit()
+        assert crm.origin_place(lead) == {"base_id": base_id, "search": phone}
+        lead.base_id = None  # só o nome da base na origem (trocada pelo lápis): vale do mesmo jeito
+        lead.origin = db.session.get(Base, base_id).name.upper()
+        assert crm.origin_place(lead) == {"base_id": base_id, "search": phone}
+        db.session.rollback()
         db.session.delete(db.session.get(Contact, contact_id))
         db.session.commit()
-    assert "<a" not in _origin(admin.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True))
+    # o contato saiu da base: abre a base
+    cell = _origin(admin.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True))
+    assert cell.split('href="')[1].split('"')[0].endswith(f"/bases/{base_id}#contatos")
 
 
-def test_lead_sem_base_fica_so_com_o_texto(app):
+def test_lead_sem_base_abre_em_inseridos(app):
     admin = login(app, "admin")
     lead = _new_lead(app, admin)
     admin.post(f"/v2/crm/leads/{lead.id}/etapa", data={"etapa": "tentativa"})
-    assert "<a" not in _origin(admin.get(f"/v2/crm/leads/{lead.id}").get_data(as_text=True))
+    url = _origin(admin.get(f"/v2/crm/leads/{lead.id}").get_data(as_text=True)).split('href="')[1].split('"')[0]
+    assert url == f"/v2/crm/bases/inseridos?busca={lead.phone}"
+    assert f"/v2/crm/leads/{lead.id}" in admin.get(url).get_data(as_text=True)
