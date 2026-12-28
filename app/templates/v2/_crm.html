@@ -181,8 +181,10 @@
 {%- endmacro %}
 
 {#- Ligar: pelo Webphone para quem conectou a API4COM; sem conexão, abre o discador do aparelho -#}
-{% macro call_button(a, lead) -%}
-{% if a.type in has_call and lead.phone and a.kind != 'confirm' %}<a class="btn btn-sm" href="tel:{{ lead.phone }}"{% if dial_on() %} data-dial="{{ url_for('v2.crm_ligar', lead_id=lead.id) }}" data-dial-act="{{ a.id }}"{% endif %}>{{ icon('phone', 13) }}Ligar</a>{% endif %}
+{% macro call_button(a, lead, back_url='') -%}
+{#- 2.0.0-alfa.123: clicou em Ligar, a atividade já conta como realizada; falta só o resultado -#}
+{% if a.id in dialed() and a.kind != 'meeting' %}<span class="bp-bd green">{{ icon('check', 12) }}Ligação feita</span><a class="btn btn-sm btn-primary" href="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, ligacao=1, voltar=back_url or none) }}" data-modal>{{ icon('clipboard-check', 13) }}Registrar resultado</a>{% endif %}
+{% if a.type in has_call and lead.phone and a.kind != 'confirm' %}<a class="btn btn-sm" href="tel:{{ lead.phone }}"{% if dial_on() %} data-dial="{{ url_for('v2.crm_ligar', lead_id=lead.id) }}" data-dial-act="{{ a.id }}" data-dial-result="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, ligacao=1) }}"{% endif %}>{{ icon('phone', 13) }}Ligar</a>{% endif %}
 {%- endmacro %}
 
 {#- Botões de contato de uma atividade aberta: enviar mensagem (ou travado, ou o status da enviada) e ligar -#}
@@ -194,7 +196,7 @@
   {% if wa_locked(lead, a) %}<button type="button" class="btn btn-sm bp-wa" disabled title="{{ lock_tip(lead) }}">{{ icon('lock', 13) }}Enviar mensagem</button>
   {% else %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=a.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 13) }}Enviar mensagem</a>{% endif %}
 {% endif %}
-{{ call_button(a, lead) }}
+{{ call_button(a, lead, back_url) }}
 {%- endmacro %}
 
 {#- Como a planilha de leads é lida (colunas de lead_bases.SHEET_COLUMNS) e o modelo para baixar -#}

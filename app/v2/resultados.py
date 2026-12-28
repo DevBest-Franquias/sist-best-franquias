@@ -2,7 +2,8 @@
 por dia e no mês, com metas (por dia ou por mês, uma principal) e o que cada função vê.
 
 De onde vem cada número (só dados da 2.0, nada do Pipedrive):
-- ligações realizadas: atividades de Ligação ou Ligação + WhatsApp concluídas pelo SDR no dia;
+- ligações realizadas: atividades de Ligação ou Ligação + WhatsApp em que o SDR clicou em Ligar (2.0.0-alfa.123: contam
+  no dia do primeiro clique, mesmo antes do resultado) ou, sem ligação por aqui, as que ele concluiu no dia;
 - ligações conectadas: as concluídas com resultado de conversa (agendou, pediu para falar depois, sem interesse,
   número errado);
 - contatos únicos: cada potencial franqueado conta uma vez por dia;
@@ -23,7 +24,7 @@ from datetime import date, datetime, timedelta
 
 from ..goals import now_br
 from ..models import db
-from .models import V2Activity, V2Document, V2Lead, V2LeadEvent, V2Meeting
+from .models import V2Activity, V2Call, V2Document, V2Lead, V2LeadEvent, V2Meeting
 
 IND = {
     "sdr": [
@@ -219,16 +220,23 @@ def compute(role: str, people: set[int], month: date) -> dict[date, dict]:
     if not people:
         return _finish(rows)
     if role == "sdr":
-        acts = (V2Activity.query.filter(V2Activity.done.is_(True), V2Activity.done_at >= start,
-                                        V2Activity.done_at < end, V2Activity.done_by.in_(people),
-                                        V2Activity.type.in_(("ligacao", "ligacao_whatsapp")),
-                                        ~V2Activity.kind.in_(("wa_wait", "wa_send", "meeting")) | V2Activity.kind.is_(None))
+        first = (db.session.query(db.func.min(V2Call.id).label("id")).filter(
+            V2Call.activity_id.isnot(None), V2Call.source == "bestpipe", V2Call.status != "falhou")
+            .group_by(V2Call.activity_id).subquery())
+        calls = db.session.query(V2Call.activity_id, V2Call.user_id, V2Call.started_at).join(
+            first, first.c.id == V2Call.id).subquery()
+        when = db.func.coalesce(calls.c.started_at, V2Activity.done_at)
+        who = db.func.coalesce(calls.c.user_id, V2Activity.done_by)
+        acts = (db.session.query(V2Activity, when).outerjoin(calls, calls.c.activity_id == V2Activity.id)
+                .filter(calls.c.user_id.isnot(None) | V2Activity.done.is_(True), when >= start, when < end,
+                        who.in_(people), V2Activity.type.in_(("ligacao", "ligacao_whatsapp")),
+                        ~V2Activity.kind.in_(("wa_wait", "wa_send", "meeting")) | V2Activity.kind.is_(None))
                 .all())
-        for a in acts:
-            row = rows[a.done_at.date()]
+        for a, at in acts:
+            row = rows[at.date()]
             row["calls"] += 1
             row["uTry"].add(a.lead_id)
-            if a.result in CONNECTED:
+            if a.done and a.result in CONNECTED:
                 row["conv"] += 1
                 row["uConv"].add(a.lead_id)
         for m in V2Meeting.query.filter(V2Meeting.created_at >= start, V2Meeting.created_at < end,

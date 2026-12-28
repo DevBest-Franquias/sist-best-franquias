@@ -498,7 +498,7 @@ def test_ficha_do_lead_ajustes_do_sdr(app):
     assert "Iniciar qualificação" in focus and 'data-dialog-open="qualificacao"' in focus and "bp-fav" in focus
     act = _open(app, lead.id)[0]
     done = sdr.get(f"/v2/crm/atividades/{act.id}/concluir").get_data(as_text=True)
-    assert "pediu para retornar contato" in done and "pediu para ligar depois" not in done and 'name="obs"' not in done
+    assert "Pediu para retornar contato" in done and "pediu para ligar depois" not in done and 'name="obs"' not in done
     edit = sdr.get(f"/v2/crm/atividades/{act.id}/editar").get_data(as_text=True)
     assert "bp-form-foot" in edit and "Ligação + WhatsApp" in edit
     # com a qualificação preenchida, o botão sai do foco

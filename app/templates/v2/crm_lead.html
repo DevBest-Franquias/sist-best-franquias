@@ -288,7 +288,7 @@
           <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}" title="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
           <div class="bp-fx grow">
             <b>{{ a.title }}{% if loop.first %}<span class="bp-bd brand nxt">Próximo passo</span>{% endif %}</b>
-            {% set waits = reply_status(a) == 'aguardando' %}<span>{% if st == 'late' %}<em class="late">{{ 'Prazo vencido' if waits else 'Atrasada' }}</em> · {% endif %}{{ 'Resposta até ' if waits }}{{ when_label(a.due_at, now) }}</span>
+            {% set waits = reply_status(a) == 'aguardando' %}<span>{% if st == 'late' and a.id not in dialed() %}<em class="late">{{ 'Prazo vencido' if waits else 'Atrasada' }}</em> · {% endif %}{{ 'Resposta até ' if waits }}{{ when_label(a.due_at, now) }}</span>
             <span class="bp-fown">{{ avatar(people.get(a.owner_id), 'v2-avatar bp-fav') }}{{ person(people, a.owner_id) }}{% if a.owner_id == current_user.id %} (você){% endif %}</span>
           </div>
           {% if a.kind == 'meeting' %}
@@ -310,7 +310,7 @@
           {% endif %}
           {% if not mine and reply_status(a) %}<div class="bp-fa">{{ reply_chip(a, lead, back_url, False) }}</div>{% endif %}
           {#- 2.0.0-alfa.112: o SDR liga para os leads dele mesmo quando a atividade é de outra pessoa (concluir segue com o dono) -#}
-          {% if not mine and show.sdr and a.type in has_call and lead.phone and a.kind not in ('confirm', 'meeting') %}<div class="bp-fa">{{ call_button(a, lead) }}</div>{% endif %}
+          {% if not mine and show.sdr and a.type in has_call and lead.phone and a.kind not in ('confirm', 'meeting') %}<div class="bp-fa">{{ call_button(a, lead, back_url) }}</div>{% endif %}
           {% if mine and a.kind != 'meeting' %}<div class="bp-fa">
             {%- if show.sdr and sdr_ctx and not lead.sales_stage and a.kind != 'meeting' -%}
             {#- 2.0.0-alfa.65: as ações do SDR moram na atividade; o id dela vai junto e fica no registro -#}

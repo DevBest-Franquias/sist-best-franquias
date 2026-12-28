@@ -1011,6 +1011,11 @@ button.bp-bd { cursor: pointer; }
 .v2-call-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .v2-call-table { overflow-x: auto; }
 .v2-dock { position: fixed; right: 20px; bottom: 20px; z-index: 60; width: min(340px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: 20px; background: var(--surface-card); color: var(--text-body); box-shadow: 0 16px 40px rgba(0, 0, 0, .28); display: grid; gap: 10px; }
+.v2-dock.in-modal { position: static; width: auto; box-shadow: none; border-radius: 14px; background: var(--surface-brand-soft); grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; }
+.v2-dock.in-modal .v2-dock-foot { grid-area: 1 / 2 / 3 / 3; }
+.v2-dock.in-modal .v2-dock-close { display: none; }
+.v2-call-live { margin-bottom: 14px; }
+.v2-call-live:empty { display: none; }
 .v2-dock p { margin: 0; font-size: 14px; }
 .v2-dock .is-bad { color: var(--danger); }
 .v2-dock-foot { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1121,6 +1126,10 @@ button.bp-bd { cursor: pointer; }
 .bp-dlg { width: min(680px, 94vw); }
 .bp-dlg.wide { width: min(860px, 94vw); }
 .bp-res { display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-2); }
+.bp-res .bp-ropt { margin: 0; }
+.bp-res-h { margin: 4px 0 0; font-weight: 700; font-size: 14px; color: var(--text-strong); }
+.bp-res-h small { display: block; font-weight: 500; color: var(--text-muted); font-size: 12.5px; }
+.bp-res-why { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px; }
 .bp-ropt, .bp-opt { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1.5px solid var(--border-subtle); border-radius: 14px; cursor: pointer; font-weight: 600; color: var(--text-strong); font-size: 14.5px; background: var(--surface-card); }
 .bp-ropt:hover, .bp-opt:hover { border-color: var(--tint-3); }
 .bp-ropt:has(input:checked), .bp-opt:has(input:checked) { border-color: var(--btn-primary-bg); background: var(--surface-brand-soft); }

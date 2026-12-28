@@ -155,7 +155,8 @@ def _calendar(owner, now, common):
 def crm_atividade_concluir(activity_id):
     activity, lead = _activity(activity_id)
     back = _safe_back(url_for("v2.crm_lead", lead_id=lead.id))
-    if not at.can_complete(activity, lead):
+    dialing = request.method == "GET" and request.args.get("ligacao") == "1"
+    if not at.can_report(activity, lead, dialing):
         if request.method == "POST":
             abort(403)
         flash("Somente o responsável pode concluir esta atividade.", "error")
@@ -175,6 +176,7 @@ def crm_atividade_concluir(activity_id):
     suggestions = {r.id: at.suggestion(r, activity, lead) for r in results}
     meeting = db.session.get(V2Meeting, activity.meeting_id) if activity.meeting_id else None
     return render_template("v2/atividade_concluir.html", activity=activity, lead=lead, results=results,
+                           dialing=dialing, qual_open=crm.qual_missing(lead), reasons=at.REASONS, no_talk=at.NO_TALK,
                            suggestions=suggestions, stage_name=at.stage_name, back=back, meeting=meeting,
                            closers=crm.closers_only(), modes=crm.MODES, now=crm.now_br(),
                            picks={"implantador": ("Implantador do onboarding", crm.implantador_choices()),

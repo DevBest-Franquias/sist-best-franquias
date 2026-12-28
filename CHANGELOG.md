@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.123] — 28/12/2026 · Ligar abre o resultado da ligação e já conta na meta
+
+- Clicar em **Ligar** pelo Webphone abre junto a janela **Resultado da ligação**, com o andamento da chamada e o Desligar
+  dentro dela. Não conectada pede o motivo: não atendeu, caixa postal, ocupado ou recusou, desligado ou fora de área.
+  Quando a API4COM diz que ninguém atendeu, o motivo já vem marcado para conferir.
+- O clique já vale como **ligação realizada** nas Metas e KPI's do SDR, no dia da chamada, uma vez por atividade. Sem o
+  resultado, a atividade mostra **Ligação feita** e o botão **Registrar resultado**.
+- Quem ligou registra o resultado mesmo quando a atividade é de outra pessoa.
+- Closer e implantação ganharam o resultado **Não conectada**, com nova tentativa para o dia seguinte.
+
 ## [2.0.0-alfa.122] — 28/12/2026 · Comissão recebida preenchida no pagamento da nota
 
 - Ao confirmar o **Pagamento realizado** da nota de faturamento, a **comissão recebida** das parcelas dela é preenchida com o

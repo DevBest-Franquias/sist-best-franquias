@@ -4,11 +4,12 @@
 {% block content %}
 <div class="bp-modal" data-modal-body>
   <header class="dialog-head">
-    <div><h2>Concluir atividade</h2>
+    <div><h2>{{ 'Resultado da ligação' if dialing else 'Concluir atividade' }}</h2>
       <p class="muted">{{ icon(type_icons[activity.type], 14) }} {{ activity.title }} · <a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ lead.name }}</a> · {{ when_label(activity.due_at, now) }}</p></div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
 
+  {% if dialing %}<div class="v2-call-live" data-call-live></div>{% endif %}
   {% if activity.kind == 'meeting' %}
     {#- 2.0.0-alfa.81: o closer registra também antes do horário -#}
     {% if meeting and meeting.status == 'agendada' and can_record %}
@@ -22,13 +23,23 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back }}">
     <fieldset class="field">
       <legend>Resultado <span class="req">*</span></legend>
-      <div class="bp-res" role="radiogroup">
-        {% for r in results %}
+      {% macro option(r, value, label, sub, reason='') -%}
         <label class="bp-ropt {{ 'neg' if r.to in ('perdido', 'perda') }}{{ ' is-off' if r.blocked }}">
-          <input type="radio" name="resultado" value="{{ r.id }}" required data-res="{{ r.id }}" {{ 'data-meet' if r.meet }} {{ 'disabled' if r.blocked }} {{ 'checked' if results|length == 1 }}>
-          <span><b>{{ r.label }}</b>
-            <small>{% if r.blocked %}{{ r.blocked }}{% elif r.note %}{{ r.note }}{% else %}{% if r.hint %}{{ r.hint }} · {% endif %}{% if r.to %}Move para {{ stage_name(r) }}{% if r.loss %} ({{ r.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}{% endif %}</small></span>
+          <input type="radio" name="resultado" value="{{ value }}" required data-res="{{ r.id }}" {{ 'data-reason=%s'|format(reason) if reason }} {{ 'data-meet' if r.meet }} {{ 'disabled' if r.blocked }} {{ 'checked' if results|length == 1 }}>
+          <span><b>{{ label }}</b>{% if sub %}<small>{% if r.blocked %}{{ r.blocked }}{% elif r.note %}{{ r.note }}{% else %}{% if r.hint %}{{ r.hint }} · {% endif %}{% if r.to %}Move para {{ stage_name(r) }}{% if r.loss %} ({{ r.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}{% endif %}</small>{% endif %}</span>
         </label>
+      {%- endmacro %}
+      {#- 2.0.0-alfa.123: ligação separada em Não conectada (com o motivo) e Conectada -#}
+      {% set lost = results|selectattr('id', 'in', no_talk)|first %}
+      <div class="bp-res" role="radiogroup" aria-label="Resultado">
+        {% if lost %}
+        <p class="bp-res-h">{{ lost.label }}<small>{% if lost.hint %}{{ lost.hint }} · {% endif %}{% if lost.to %}Move para {{ stage_name(lost) }}{% if lost.loss %} ({{ lost.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}</small></p>
+        <div class="bp-res-why">{% for k, v in reasons.items() %}{{ option(lost, lost.id ~ ':' ~ k, v, False, k) }}{% endfor %}</div>
+        <p class="bp-res-h">Conectada<small>Falamos com a pessoa</small></p>
+        {% endif %}
+        {% for r in results if r is not sameas lost %}
+        {% set name = r.label|replace('Conectada · ', '') if lost else r.label %}
+        {{ option(r, r.id, name[:1]|upper ~ name[1:], True) }}
         {% endfor %}
       </div>
     </fieldset>
@@ -70,8 +81,10 @@
     {% endfor %}
 
     <div class="form-actions">
-      <a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>
-      <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Concluir</button>
+      {#- na ficha abre a qualificação na mesma tela, com a chamada ativa; de outra tela, vai para a ficha -#}
+      {% if dialing and qual_open and results|selectattr('meet')|list %}<a class="btn btn-sm" href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}" data-dialog-open="qualificacao" data-atividade="{{ activity.id }}">{{ icon('clipboard-check', 13) }}Preencher qualificação</a>{% endif %}
+      <a class="btn btn-sm" href="{{ back }}" data-dialog-close>{{ 'Registrar depois' if dialing else 'Cancelar' }}</a>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}{{ 'Salvar resultado' if dialing else 'Concluir' }}</button>
     </div>
   </form>
   {% endif %}

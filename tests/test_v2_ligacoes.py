@@ -196,12 +196,21 @@ def test_sdr_calls_own_lead_even_if_the_activity_is_from_someone_else(app, api, 
         db.session.commit()
     page = cena["sdr"].get(f"/v2/crm/leads/{lead}").get_data(as_text=True)
     assert page.count(f'data-dial-act="{act}"') == 1
-    assert f"/v2/crm/atividades/{act}/concluir" not in page
+    assert "Registrar resultado" not in page
+    done = {"resultado": "nao_con:caixa"}
+    cena["sdr"].post(f"/v2/crm/atividades/{act}/concluir", data=done)  # ainda não ligou: recusado
+    with app.app_context():
+        assert not db.session.get(V2Activity, act).done
     call = cena["sdr"].post(f"/v2/crm/leads/{lead}/ligar", data={"atividade": act})
     assert call.status_code == 200
     cena["sdr"].post(cena["hook"], json=_notice(_ref(api)))
     state = cena["sdr"].get(call.get_json()["url"]).get_json()
-    assert state["ended"] and state["finish"] is None  # concluir segue só com o responsável
+    assert state["ended"] and f"/v2/crm/atividades/{act}/concluir" in state["finish"]  # quem ligou registra (alfa.123)
+    assert "Registrar resultado" in cena["sdr"].get(f"/v2/crm/leads/{lead}").get_data(as_text=True)
+    cena["sdr"].post(f"/v2/crm/atividades/{act}/concluir", data=done)
+    with app.app_context():
+        saved = db.session.get(V2Activity, act)
+        assert saved.done and saved.result == "nao_con" and saved.result_label == "Não conectada · caixa postal"
     assert cena["outro"].get(f"/v2/crm/leads/{lead}").status_code == 404
 
 
@@ -339,3 +348,79 @@ def test_lead_is_found_with_or_without_the_nine(app, api, cena):
         assert tel.lead_by_phone(tel.dialed_phone("+552133334444"), cena["sdr1"]).id == exact
         assert tel.lead_by_phone(tel.dialed_phone("02187654321"), cena["sdr1"]).id == cena["lead"]
         assert tel.dialed_phone("1013") is None and tel.lead_by_phone(None, 1) is None
+
+
+def _made(app, *people):
+    from app.v2 import resultados
+
+    with app.app_context():
+        rows = resultados.compute("sdr", set(people), now_br().date().replace(day=1))
+        return {d.day: (r["calls"], r["conv"]) for d, r in rows.items() if r["calls"]}
+
+
+def test_click_opens_the_result_and_already_counts(app, api, cena):
+    page = cena["sdr"].get(f"/v2/crm/leads/{cena['lead']}").get_data(as_text=True)
+    url = f"/v2/crm/atividades/{cena['act']}/concluir"
+    assert f'data-dial-result="{url}?ligacao=1"' in page and "Ligação feita" not in page
+    modal = cena["sdr"].get(f"{url}?ligacao=1").get_data(as_text=True)
+    assert "Resultado da ligação" in modal and "data-call-live" in modal and "Registrar depois" in modal
+    assert "Preencher qualificação" in modal
+    for key in ("nao", "caixa", "ocupado", "fora"):
+        assert f'value="nao_con:{key}"' in modal
+    assert "Reunião agendada com o closer" in modal and "Conectada · " not in modal
+    assert "data-call-live" not in cena["sdr"].get(url).get_data(as_text=True)
+    assert _made(app, cena["sdr1"]) == {}
+    call = _dial(cena).get_json()
+    today = now_br().day
+    assert "ligacao=1" in call["finish"] and call["reason"] is None  # dá para registrar durante a ligação
+    assert _made(app, cena["sdr1"]) == {today: (1, 0)} and _made(app, cena["sdr2"]) == {}
+    for path in (f"/v2/crm/leads/{cena['lead']}", "/v2/crm/atividades"):
+        page = cena["sdr"].get(path).get_data(as_text=True)
+        assert "Ligação feita" in page and "Registrar resultado" in page
+    cena["sdr"].post(cena["hook"], json=_notice(_ref(api), hangupCause="NUMBER_CHANGED"))
+    assert cena["sdr"].get(call["url"]).get_json()["reason"] == "caixa"
+    with app.app_context():  # segunda ligação da mesma atividade não conta de novo
+        db.session.add(V2Call(ref="b2", user_id=cena["sdr1"], lead_id=cena["lead"], activity_id=cena["act"], status="encerrada",
+                              phone="21987654321", source="bestpipe", started_at=now_br(), created_at=now_br()))
+        db.session.commit()
+    when = (now_br() + timedelta(days=3)).replace(hour=10, minute=0)
+    while when.weekday() > 4:
+        when += timedelta(days=1)
+    cena["sdr"].post(url, data={"resultado": "ligar_depois", "prox_quando": when.strftime("%Y-%m-%dT%H:%M")})
+    assert _made(app, cena["sdr1"]) == {today: (1, 1)}
+    assert "Ligação feita" not in cena["sdr"].get(f"/v2/crm/leads/{cena['lead']}").get_data(as_text=True)
+
+
+def test_result_saved_later_counts_on_the_day_of_the_call(app, cena):
+    first = now_br().replace(day=1, hour=9)
+    with app.app_context():
+        db.session.add(V2Call(ref="c1", user_id=cena["sdr1"], lead_id=cena["lead"], activity_id=cena["act"], status="encerrada",
+                              phone="21987654321", source="bestpipe", started_at=first, created_at=first))
+        act = db.session.get(V2Activity, cena["act"])
+        act.done, act.done_at, act.done_by, act.result = True, first + timedelta(days=5), cena["sdr2"], "nao_con"
+        db.session.commit()
+    assert _made(app, cena["sdr1"], cena["sdr2"]) == {1: (1, 0)} and _made(app, cena["sdr2"]) == {}
+
+
+def test_refused_call_does_not_count(app, api, cena):
+    api.errors["POST", "/calls"] = 424
+    _dial(cena)
+    assert _made(app, cena["sdr1"]) == {}
+    assert "Ligação feita" not in cena["sdr"].get(f"/v2/crm/leads/{cena['lead']}").get_data(as_text=True)
+
+
+def test_closer_marks_not_answered_and_gets_a_new_try(app, cena):
+    with app.app_context():
+        lead = db.session.get(V2Lead, cena["lead"])
+        lead.sales_stage, lead.sales_stage_at, lead.closer_id, lead.sdr_stage = "cof", now_br(), cena["sdr2"], "realizada"
+        db.session.get(V2Activity, cena["act"]).owner_id = cena["sdr2"]
+        db.session.commit()
+    admin = login(app, "admin")
+    url = f"/v2/crm/atividades/{cena['act']}/concluir"
+    assert 'value="nao_atendeu:ocupado"' in admin.get(url).get_data(as_text=True)
+    admin.post(url, data={"resultado": "nao_atendeu:ocupado"})
+    with app.app_context():
+        assert db.session.get(V2Activity, cena["act"]).result_label == "Não conectada · ocupado ou recusou"
+        new = V2Activity.query.filter_by(lead_id=cena["lead"], done=False, cancelled=False).one()
+        assert (new.title, new.owner_id, db.session.get(V2Lead, cena["lead"]).sales_stage) == (
+            "Nova tentativa de contato", cena["sdr2"], "cof")

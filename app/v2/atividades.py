@@ -33,6 +33,10 @@ TYPE_ICONS = {"ligacao": "phone", "whatsapp": "message-circle", "ligacao_whatsap
               "video": "video"}
 HAS_CALL = {"ligacao", "ligacao_whatsapp"}
 HAS_WA = {"whatsapp", "ligacao_whatsapp"}
+# Ligação não conectada: por que não falamos (2.0.0-alfa.123). Vai no resultado como "nao_con:caixa"
+NO_TALK = ("nao_con", "nao_atendeu")  # tentativa do SDR (cria a próxima sozinha) | demais etapas
+REASONS = {"nao": "Não atendeu", "caixa": "Caixa postal", "ocupado": "Ocupado ou recusou",
+           "fora": "Desligado ou fora de área"}
 T_KINDS = ("t1", "t2", "wa_send", "wa_wait")  # fases da Tentativa de contato
 WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 WEEKDAYS_LONG = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
@@ -585,6 +589,12 @@ class Result:
     blocked: str = ""  # por que ainda não dá para escolher (2.0.0-alfa.99)
 
 
+def _no_talk(funnel: str) -> Result:
+    """Não conectada fora da tentativa do SDR: segue na etapa, com nova tentativa que a pessoa pode ajustar."""
+    return Result("nao_atendeu", "Não conectada", funnel=funnel, hint="Não conseguimos falar com ninguém",
+                  next={"type": "ligacao", "days": 1, "title": "Nova tentativa de contato"})
+
+
 def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
     stage, kind = lead.sdr_stage, activity.kind
     is_call = activity.type in HAS_CALL and kind != "wa_wait"
@@ -601,6 +611,8 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
                           hint="Encerrar agora, sem esperar o fim do prazo"))
         return out
     if kind == "confirm" or stage == "reuniao":
+        if is_call and kind != "confirm":
+            out.append(_no_talk("sdr"))
         out.append(Result("confirmou", "Presença confirmada pelo potencial franqueado", no_next=True))
         # 2.0.0-alfa.78: pedir para reagendar e sem interesse levam o lead de volta para o SDR, em Reagendar (a
         # reunião é cancelada); "número inválido" saiu daqui
@@ -706,10 +718,9 @@ def results_for(activity: V2Activity, lead: V2Lead) -> list[Result]:
     if activity.kind == "meeting":
         return []
     funnel = funnel_of(activity, lead)
-    if funnel == "onboarding":
-        return _onb_results(lead)
-    if funnel == "vendas":
-        return _sales_results(lead)
+    if funnel in ("onboarding", "vendas"):
+        found = _onb_results(lead) if funnel == "onboarding" else _sales_results(lead)
+        return ([_no_talk(funnel)] if activity.type in HAS_CALL else []) + found
     # 2.0.0-alfa.106: atividade do SDR que ficou aberta depois da parte dele (reunião realizada, por exemplo) não tem
     # resultado de prospecção: só se marca como feita, sem mexer na etapa
     return _sdr_results(activity, lead) or [Result("feita", "Atividade feita", no_next=True)]
@@ -797,6 +808,17 @@ def can_complete(activity: V2Activity, lead: V2Lead) -> bool:
         (activity.owner_id is None and (crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead)))
 
 
+def can_report(activity: V2Activity, lead: V2Lead, dialing: bool = False) -> bool:
+    """Quem registra o resultado: quem conclui a atividade ou quem ligou por ela (2.0.0-alfa.123). dialing: a janela
+    abre junto com a chamada, antes de a ligação estar gravada."""
+    from . import crm, telefonia
+
+    if can_complete(activity, lead):
+        return True
+    return (dialing and activity.type in HAS_CALL or current_user.id in telefonia.dialed().get(activity.id, ())) and (
+        crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead))
+
+
 def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     """Conclui a atividade com o resultado escolhido. Devolve a mensagem para a pessoa."""
     from . import crm
@@ -808,7 +830,8 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     if activity.kind == "wa_send":
         raise Refused("Envie o WhatsApp para concluir esta atividade.")
     options = {r.id: r for r in results_for(activity, lead)}
-    result = options.get(form.get("resultado", ""))
+    chosen, _, reason = form.get("resultado", "").partition(":")
+    result = options.get(chosen)
     if result is None:
         raise Refused("Escolha o resultado da atividade.")
     note = (form.get("obs") or "").strip()[:MAX_NOTE]
@@ -847,6 +870,8 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     activity.done, activity.done_at, activity.done_by, activity.cancelled = True, now, user_id, False
     activity.result, activity.note = result.id, note or None
     activity.result_label = result.label
+    if result.id in NO_TALK and reason in REASONS:
+        activity.result_label += f" · {REASONS[reason][0].lower()}{REASONS[reason][1:]}"
     if result.id == "confirmou":  # confirmou por telefone ou mensagem: vale como o link (2.0.0-alfa.93)
         meeting = db.session.get(V2Meeting, activity.meeting_id) if activity.meeting_id else crm.open_meeting(lead)
         if meeting is not None and meeting.status == "agendada" and not meeting.confirmed_at:

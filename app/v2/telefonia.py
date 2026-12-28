@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
 from cryptography.fernet import Fernet, InvalidToken
-from flask import current_app
+from flask import current_app, g
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 
@@ -509,6 +509,26 @@ def clock(seconds: int | None) -> str:
 
 def is_stuck(call: V2Call) -> bool:
     return call.status in OPEN and call.started_at < now_br() - STUCK_AFTER
+
+
+def dialed() -> dict[int, set[int]]:
+    """Atividades abertas em que alguém já clicou em Ligar, e quem ligou (2.0.0-alfa.123): contam como realizadas e só
+    falta o resultado. Lido uma vez por página."""
+    if "v2_dialed" not in g:
+        g.v2_dialed = {}
+        for act, user in (db.session.query(V2Call.activity_id, V2Call.user_id)
+                          .join(V2Activity, V2Activity.id == V2Call.activity_id)
+                          .filter(V2Activity.done.is_(False), V2Activity.cancelled.is_(False), V2Call.source == "bestpipe",
+                                  V2Call.status != "falhou").distinct()):
+            g.v2_dialed.setdefault(act, set()).add(user)
+    return g.v2_dialed
+
+
+def no_talk_reason(call: V2Call) -> str | None:
+    """Motivo sugerido na janela do resultado quando a ligação termina sem conversa (chave de atividades.REASONS)."""
+    if call.status != "encerrada" or call.answered or call.cause == "UNALLOCATED_NUMBER":
+        return None
+    return {"NUMBER_CHANGED": "caixa", "USER_BUSY": "ocupado", "CALL_REJECTED": "ocupado"}.get(call.cause, "nao")
 
 
 def talked(calls: list[V2Call]) -> bool:

@@ -1177,7 +1177,7 @@
       var meet = form.querySelector("[data-meet-fields]");
       var sync = function () {
         var c = form.querySelector("input[name=resultado]:checked");
-        form.querySelectorAll("[data-next-for]").forEach(function (box) { setEnabled(box, !!c && box.dataset.nextFor === c.value); });
+        form.querySelectorAll("[data-next-for]").forEach(function (box) { setEnabled(box, !!c && box.dataset.nextFor === c.dataset.res); });
         if (meet) {
           var on = !!c && c.hasAttribute("data-meet");
           setEnabled(meet, on);
@@ -1554,19 +1554,44 @@
     if (text) n.textContent = text;
     return n;
   }
+  // com a janela do resultado aberta, a chamada aparece dentro dela: atrás, o Desligar ficaria sem clique
+  function place() {
+    if (!dock) return;
+    var slot = document.querySelector("dialog[open] [data-call-live]");
+    (slot || document.body).appendChild(dock);
+    dock.classList.toggle("in-modal", !!slot);
+  }
+  document.addEventListener("v2:modal", function () { setTimeout(place, 0); });
+  document.addEventListener("close", place, true);
+  function openResult(url) {
+    var a = el("a");
+    a.href = url + "&voltar=" + encodeURIComponent(location.pathname + location.search);
+    a.setAttribute("data-modal", "");
+    a.hidden = true;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  // a API4COM disse que ninguém atendeu: já deixa marcado o motivo, se a pessoa ainda não escolheu
+  function suggest(call) {
+    var form = call.reason && document.querySelector("dialog[open] [data-call-live] ~ form[data-complete]");
+    if (!form || form.querySelector("[name=resultado]:checked")) return;
+    var opt = form.querySelector('[data-reason="' + call.reason + '"]');
+    if (opt) { opt.checked = true; opt.dispatchEvent(new Event("change", { bubbles: true })); }
+  }
   function show(title, text, bad, buttons) {
     if (!dock) {
       dock = el("section", "v2-dock");
       dock.setAttribute("role", "status");
       dock.setAttribute("aria-live", "polite");
-      document.body.appendChild(dock);
+      place();
     }
     dock.textContent = "";
     dock.appendChild(el("strong", "", title));
     dock.appendChild(el("p", bad ? "is-bad" : "", text));
     var foot = el("div", "v2-dock-foot");
     (buttons || []).forEach(function (b) { foot.appendChild(b); });
-    var close = el("button", "btn btn-ghost btn-sm", "Fechar");
+    var close = el("button", "btn btn-ghost btn-sm v2-dock-close", "Fechar");
     close.type = "button";
     close.onclick = function () { clearTimeout(timer); turn++; dock.remove(); dock = null; };
     foot.appendChild(close);
@@ -1576,8 +1601,8 @@
   function draw(call) {
     var buttons = [];
     if (call.finish) {
-      var a = el("a", "btn btn-primary btn-sm", "Registrar resultado");
-      a.href = call.finish + "?voltar=" + encodeURIComponent(location.pathname + location.search);
+      var a = el("a", "btn btn-primary btn-sm v2-dock-close", "Registrar resultado");
+      a.href = call.finish + "&voltar=" + encodeURIComponent(location.pathname + location.search);
       a.setAttribute("data-modal", "");
       buttons.push(a);
     }
@@ -1592,6 +1617,7 @@
     }
     show(call.lead || "Ligação", call.label + (call.clock ? " · " + call.clock : "")
       + (call.talking !== null ? " · " + time(call.talking) : ""), false, buttons);
+    suggest(call);
   }
   function watch(url, mine, n) {
     clearTimeout(timer);
@@ -1606,6 +1632,11 @@
         .catch(function () { if (mine === turn && n < 400) watch(url, mine, n + 5); });
     }, n < 20 ? 3000 : 10000);
   }
+  function closeResult() {
+    var slot = document.querySelector("dialog[open] [data-call-live]");
+    if (slot) slot.closest("dialog").close();
+    place();
+  }
   var busy = false;
   document.addEventListener("click", function (e) {
     var link = e.target.closest("[data-dial]");
@@ -1617,9 +1648,18 @@
     var mine = ++turn;
     link.setAttribute("aria-disabled", "true");
     show("Ligando", "Abrindo o Webphone. Fale por ele quando o lead atender.");
+    var failed = false, result = link.dataset.dialResult;
+    // 2.0.0-alfa.123: a janela do resultado abre junto com a chamada
+    if (result) openResult(result);
+    document.addEventListener("v2:modal", function late() {
+      document.removeEventListener("v2:modal", late);
+      if (failed) setTimeout(closeResult, 0);
+    });
     post(link.dataset.dial, { atividade: link.dataset.dialAct })
       .then(function (call) { if (mine === turn) { draw(call); watch(call.url, mine, 0); } })
       .catch(function (err) {
+        failed = true;
+        closeResult();
         if (mine === turn) show("Não ligou", err.message || "Não deu para confirmar a ligação. Confira o Webphone antes de tentar de novo.", true);
       })
       .then(function () { busy = false; link.removeAttribute("aria-disabled"); });
