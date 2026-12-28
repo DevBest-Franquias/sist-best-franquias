@@ -25,6 +25,8 @@ def _lead(lead_id: int) -> V2Lead:
 
 
 def _back(lead: V2Lead, anchor: str = ""):
+    if crm.waiting(lead):  # em Lead novo a ficha não abre
+        return redirect(url_for("v2.crm_sdr"))
     return redirect(url_for("v2.crm_lead", lead_id=lead.id) + anchor)
 
 
@@ -291,6 +293,9 @@ def _kept_funnel(lead: V2Lead) -> str | None:
 @bp.route("/crm/leads/<int:lead_id>")
 def crm_lead(lead_id):
     lead = _lead(lead_id)
+    if crm.waiting(lead):
+        flash(f"{lead.name} está em Lead novo. Dê o play no card para iniciar o contato e abrir a ficha.", "info")
+        return redirect(url_for("v2.crm_sdr", busca=lead.phone or lead.name))
     atividades.safe_expire()
     meetings = V2Meeting.query.filter_by(lead_id=lead.id).order_by(V2Meeting.id).all()
     qual_acts = crm.qual_activities(lead)
@@ -420,6 +425,20 @@ def _act(lead_id: int, who: str):
     if not allowed:
         abort(403)
     return lead
+
+
+@bp.route("/crm/leads/<int:lead_id>/play", methods=["POST"])
+def crm_play(lead_id):
+    """Play do card em Lead novo: leva para Tentativa de contato com o SDR que clicou e continua no pipeline."""
+    try:
+        lead = crm.play(lead_id, current_user)
+    except crm.Refused as refused:
+        db.session.rollback()
+        flash(str(refused), "error")
+    else:
+        flash(f"{lead.name} agora está em {crm.SDR_LABEL[lead.sdr_stage]}.", "success")
+    back = request.form.get("voltar") or ""
+    return redirect(back if back.startswith("/v2/") and "//" not in back else url_for("v2.crm_sdr"))
 
 
 @bp.route("/crm/leads/<int:lead_id>/etapa", methods=["POST"])
@@ -710,7 +729,9 @@ def _board(funnel: str, template: str):
     ids = [lead.id for col in columns for lead in col.leads]
     choices = {"sdr": crm.sdr_choices, "vendas": crm.closer_choices, "onboarding": crm.implantador_choices}[funnel]()
     atividades.safe_expire()
-    return render_template(template, columns=columns, owner=owner, search=search, choices=choices,
+    waiting = [lead for col in columns for lead in col.leads if crm.waiting(lead)]
+    return render_template(template, columns=columns, base_of=crm.base_names(waiting),
+                           play_blockers={lead.id: crm.play_blocker(lead, current_user) for lead in waiting}, owner=owner, search=search, choices=choices,
                            open_meetings=crm.meetings_by_lead(ids), meeting_modes=crm.modes_by_lead(ids),
                            nexts=atividades.next_by_lead(ids), max_cards=crm.MAX_CARDS, funnel=funnel,
                            me=current_user, **_common())

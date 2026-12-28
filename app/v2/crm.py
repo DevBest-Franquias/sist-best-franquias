@@ -279,27 +279,33 @@ def typed_phone(value) -> str | None:
 INDIVIDUAL = "Inseridos individualmente no sistema"  # a origem de quem não está em nenhuma base
 
 
+def base_names(leads) -> dict[int, str]:
+    """Nome da base de cada lead: a do sistema, a de leads antiga da 2.0 ou Inseridos individualmente no sistema."""
+    from ..models import Base
+    from .models import V2LeadBase
+
+    names = {}
+    for attr, model in (("base_id", Base), ("lead_base_id", V2LeadBase)):
+        ids = {getattr(lead, attr) for lead in leads} - {None}
+        names[attr] = dict(db.session.query(model.id, model.name).filter(model.id.in_(ids))) if ids else {}
+    return {lead.id: names["base_id"].get(lead.base_id) or names["lead_base_id"].get(lead.lead_base_id)
+            or (lead.origin or "Base excluída" if lead.base_id or lead.lead_base_id else INDIVIDUAL) for lead in leads}
+
+
 def registered(phone: str) -> list[dict]:
     """Onde o telefone já está (2.0.0-alfa.124): leads do CRM e contatos das bases, um item por base. A planilha põe o 9
     em todo número de 10 dígitos (normalize_phone), então o número com e sem o 9 depois do DDD conta como o mesmo."""
     from ..models import Base, Contact
-    from .models import V2LeadBase
 
     same = [phone]
     if len(phone) == 10:
         same.append(phone[:2] + "9" + phone[2:])
     elif phone[2] == "9":
         same.append(phone[:2] + phone[3:])
-    found, bases = [], set()
-    for lead in V2Lead.query.filter(V2Lead.phone.in_(same)).order_by(V2Lead.id):
-        if lead.base_id:
-            base = db.session.get(Base, lead.base_id)
-            bases.add(lead.base_id)
-        else:
-            base = db.session.get(V2LeadBase, lead.lead_base_id) if lead.lead_base_id else None
-        found.append({"lead": lead, "name": lead.name, "phone": lead.phone, "email": lead.email,
-                      "base": base.name if base else INDIVIDUAL if not (lead.base_id or lead.lead_base_id)
-                      else lead.origin or "Base excluída", "base_id": lead.base_id})
+    leads = V2Lead.query.filter(V2Lead.phone.in_(same)).order_by(V2Lead.id).all()
+    names, bases = base_names(leads), {lead.base_id for lead in leads}
+    found = [{"lead": lead, "name": lead.name, "phone": lead.phone, "email": lead.email, "base": names[lead.id],
+              "base_id": lead.base_id} for lead in leads]
     contacts = db.session.query(Contact, Base).join(Base, Base.id == Contact.base_id).filter(Contact.phone.in_(same))
     for contact, base in contacts.order_by(Contact.id):
         if base.id not in bases:
@@ -826,6 +832,47 @@ def sdr_targets(lead: V2Lead) -> list[tuple[str, str]]:
     return [(k, v) for k, v in SDR_STAGES if k not in ("novo", "reuniao", SDR_WIN, stage)]
 
 
+def waiting(lead: V2Lead) -> bool:
+    """Card em Lead novo: a ficha só abre depois do play, que leva para Tentativa de contato (2.0.0-alfa.125)."""
+    return lead.sdr_stage == "novo" and not lead.sales_stage and not lead.onb_stage
+
+
+def is_sdr(user) -> bool:
+    return "sdr" in secoes.functions_of(user)
+
+
+def play_blocker(lead: V2Lead, user) -> str | None:
+    """Por que a pessoa não pode dar o play no card (None: pode). O SDR inicia os dele e os que estão sem SDR; o time,
+    qualquer um, mas o lead sem SDR só com quem tem a função, porque é dessa pessoa que ele passa a ser."""
+    if not is_sdr(user) and lead.sdr_id is None:
+        return "Card sem SDR: só quem tem a função SDR em Usuários pode iniciar."
+    if not is_team(user) and lead.sdr_id not in (None, user.id):
+        return "Esse lead é de outro SDR."
+    return None
+
+
+def play(lead_id: int, user) -> V2Lead:
+    """Botão de play do card em Lead novo: o lead passa a ser do SDR que clicou e vai para Tentativa de contato, com a
+    primeira atividade. Líder ou admin sem a função SDR inicia pelo SDR que já é o responsável."""
+    # a linha fica travada até gravar: com dois cliques juntos, o segundo já vê o lead iniciado
+    lead = V2Lead.query.filter_by(id=lead_id).with_for_update().populate_existing().first()
+    if lead is None:
+        raise Refused("Esse lead não existe mais.")
+    if not waiting(lead):
+        who = people().get(lead.sdr_id)
+        raise Refused(f"{lead.name} já foi iniciado{f' por {who.display_name}' if who else ''}.")
+    blocked = play_blocker(lead, user)
+    if blocked:
+        raise Refused(blocked)
+    if is_sdr(user) and lead.sdr_id != user.id:
+        old = people().get(lead.sdr_id)
+        lead.sdr_id = user.id
+        _log(lead, "responsavel", text=f"SDR: {old.display_name if old else '—'} → {user.display_name} · iniciou o contato",
+             user_id=user.id)
+    move_sdr(lead, "tentativa", user.id)
+    return lead
+
+
 def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True,
              auto: bool = False) -> None:
     if to not in SDR_LABEL:
@@ -1334,7 +1381,12 @@ def board(funnel: str, owner_id: int | None = None, search: str = "", full: str 
     full: etapa que mostra todos os leads ("ver todos", desde a 2.0.0-alfa.57); as outras param em MAX_CARDS."""
     stages, attr_name, owner_name, since_name = BOARDS[funnel]
     attr, owner_col = getattr(V2Lead, attr_name), getattr(V2Lead, owner_name)
-    query = visible().filter(attr.isnot(None))
+    query = visible()
+    if funnel == "sdr" and not is_team() and is_sdr(current_user):
+        # 2.0.0-alfa.125: o SDR também vê os cards sem SDR em Lead novo, para dar o play e ficar com o lead
+        query = V2Lead.query.filter(or_(V2Lead.id.in_(query.with_entities(V2Lead.id)),
+                                        and_(V2Lead.sdr_stage == "novo", V2Lead.sdr_id.is_(None))))
+    query = query.filter(attr.isnot(None))
     if funnel == "sdr":
         # o que foi direcionado para algum SDR e, desde a 2.0.0-alfa.75, os cards sem SDR em Lead novo (criados a
         # partir das bases de leads, para o time direcionar). Os leads sem SDR das Bases de leads antigas da 2.0

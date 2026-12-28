@@ -63,8 +63,8 @@ def test_crm_lead_through_both_funnels(app, client, monkeypatch):
         assert V2Lead.query.count() == 1
 
     url = f"/v2/crm/leads/{lead.id}"
-    page = sdr.get(url).get_data(as_text=True)
-    assert "Maria Silva" in page and "funil de prospecção" in page and "Iniciar contato" in page
+    page = sdr.get(url, follow_redirects=True).get_data(as_text=True)  # a ficha não abre: volta para o pipeline
+    assert "Maria Silva está em Lead novo" in page and "Iniciar contato" in page
     # de Lead novo só vai para Tentativa de contato; Perdido não aparece
     sdr.post(f"{url}/etapa", data={"etapa": "perdido", "motivo": crm.SDR_LOST[0]})
     assert _lead(app, "Maria Silva").sdr_stage == "novo"
@@ -250,7 +250,7 @@ def test_crm_visibility_by_owner(app, client):
     assert "Contato 0" in board and "Aguardando iniciar o contato" not in board
     assert "Contato 0" not in outro.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
     assert outro.get(f"/v2/crm/leads/{lead_id}").status_code == 404  # lead de outro SDR
-    assert sdr.get(f"/v2/crm/leads/{lead_id}").status_code == 200
+    assert sdr.get(f"/v2/crm/leads/{lead_id}").headers["Location"].startswith("/v2/crm/funil-prospeccao?busca=")
     # SDR não tem a lista de leads nem o botão de atualizar
     assert sdr.get("/v2/crm/leads").status_code == 302
     assert sdr.get("/v2/crm/bases").status_code == 302

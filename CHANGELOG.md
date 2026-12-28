@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.125] — 28/12/2026 · Play no card de Lead novo
+
+- **Pipeline SDR**: em Lead novo o card não abre mais. Ele mostra a base do lead e um botão de play, que leva para Tentativa de
+  contato, cria a primeira atividade e vincula o lead ao SDR que clicou. A ficha abre a partir daí.
+- O SDR passa a ver em Lead novo também os cards sem SDR, para dar o play. Os que já são de outro SDR continuam só com ele.
+- Devolver cards para a base: o botão continua só para administradores e líderes, agora com teste que garante isso.
+
 ## [2.0.0-alfa.124] — 28/12/2026 · Novo lead sem telefone repetido
 
 - **Novo lead** não aceita telefone que já está em uma base ou no pipeline: uma janela mostra o cadastro que existe, a base e a

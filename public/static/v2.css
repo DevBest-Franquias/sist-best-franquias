@@ -2170,3 +2170,15 @@ form:has([name=sem_gravacao]:checked) [data-save=none] { display: inline; }
 .v2-dup-base { display: flex; align-items: center; gap: 8px; margin: 0; }
 .v2-dup > .btn { margin-top: var(--space-4); }
 .bp-modal > .v2-dup ~ .form-actions { margin-top: var(--space-5); }
+
+/* Card em Lead novo: não abre; o play inicia o contato (2.0.0-alfa.125) */
+.v2-deal.is-waiting:hover { border-color: var(--border-subtle); transform: none; }
+.v2-deal-meta .v2-deal-base { align-items: flex-start; flex-basis: 100%; line-height: 1.35; }
+.v2-deal-base svg { flex: none; margin-top: 2px; }
+.v2-play { flex: none; margin: -2px -2px -8px 0; }
+.v2-play button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--btn-primary-bg); color: #fff; cursor: pointer; transition: transform .15s ease, filter .15s ease; }
+.v2-play button svg { fill: currentColor; margin-left: 2px; }
+.v2-play button:hover:not(:disabled) { filter: brightness(1.15); transform: scale(1.06); }
+.v2-play button:focus-visible { outline: 2px solid var(--purple-400); outline-offset: 2px; }
+.v2-play button:disabled { opacity: .4; cursor: not-allowed; }
+.v2-col.is-picking .v2-play { display: none; }

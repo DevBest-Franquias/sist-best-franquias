@@ -232,7 +232,7 @@
 
       {#- registrar: anotação ou atividade -#}
       {% if can_act %}
-      {% set act_tab = open_lead and not (lead.sdr_stage == 'novo' and not lead.sales_stage) %}
+      {% set act_tab = open_lead %}
       <section class="bp-comp" data-tabs>
         <div class="bp-ctabs" role="tablist" aria-label="Registrar">
           <button type="button" role="tab" class="on" aria-selected="true" data-tab="nota">{{ icon('sticky-note', 16) }}Anotação</button>
@@ -330,13 +330,7 @@
           {% if a.kind != 'wa_wait' and not waits %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}{% endif %}
         </div>
         {% else %}
-          {% if lead.sdr_stage == 'novo' and not lead.sales_stage %}
-          <div class="bp-hint">{{ icon('play', 16) }}<span class="grow"><b>Lead novo.</b> Para começar, mova para <b>Tentativa de contato</b>: a atividade {{ cadence.steps[0].title if cadence and cadence.steps else 'T1 - Primeira tentativa de ligação' }} é criada automaticamente.</span>
-            {% if show.sdr %}<form method="post" action="{{ url_for('v2.crm_move_sdr', lead_id=lead.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="tentativa"><button class="btn btn-primary btn-sm" type="submit">{{ icon('play', 14) }}Iniciar contato</button></form>{% endif %}
-          </div>
-          {% else %}
           <div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span class="grow">Nenhuma atividade agendada. Etapa sem atividade é negócio parado.</span>{% if can_act %}<button type="button" class="btn btn-primary btn-sm" data-tab-go="atividade">{{ icon('plus', 14) }}Agendar próximo passo</button>{% endif %}</div>
-          {% endif %}
         {% endfor %}
         {% if show.sdr and not lead.sales_stage and lead.sdr_stage in ('retorno', 'reagendar', 'tentativa') and cadences|length > 1 %}
         <details class="bp-more">

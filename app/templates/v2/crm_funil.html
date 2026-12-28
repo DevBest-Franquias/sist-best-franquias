@@ -36,9 +36,13 @@
       {#- 2.0.0-alfa.97: card aberto sem atividade agendada ganha o ícone de alerta no canto (no lugar do "Sem próximo passo") -#}
       {% set sem_passo = not m and col.key not in ('novo', 'perdido', 'perda', 'ganho') and not nexts.get(l.id) and not (sdr and col.key in ('reuniao', 'realizada')) %}
       {% if picking %}<label class="v2-deal-check" hidden><input type="checkbox" name="lead" value="{{ l.id }}" form="devolver-base" data-pick-box {{ 'disabled' if not l.base_id }}><span class="visually-hidden">Selecionar {{ l.name }}</span></label>{% endif %}
-      <a class="v2-deal" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=funnel) }}"{% if picking %} data-pick-card{% if not l.base_id %} data-pick-off title="Cadastrado à mão: não veio de uma base"{% endif %}{% endif %}>
-        <span class="v2-deal-head"><strong>{{ l.name }}</strong>{% if sem_passo %}<span class="v2-deal-alert" title="Sem atividade agendada">{{ icon('alert-triangle', 16) }}<span class="visually-hidden">Sem atividade agendada</span></span>{% endif %}</span>
+      {#- 2.0.0-alfa.125: em Lead novo o card não abre; mostra a base e o play, que leva para Tentativa de contato -#}
+      {% set parado = sdr and col.key == 'novo' %}
+      <{{ 'div' if parado else 'a' }} class="v2-deal{{ ' is-waiting' if parado }}"{% if not parado %} href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=funnel) }}"{% endif %}{% if picking %} data-pick-card{% if not l.base_id %} data-pick-off title="Cadastrado à mão: não veio de uma base"{% endif %}{% endif %}>
+        <span class="v2-deal-head"><strong>{{ l.name }}</strong>{% if sem_passo %}<span class="v2-deal-alert" title="Sem atividade agendada">{{ icon('alert-triangle', 16) }}<span class="visually-hidden">Sem atividade agendada</span></span>{% endif %}
+          {%- if parado %}{% set why = play_blockers[l.id] %}<form class="v2-play" method="post" action="{{ url_for('v2.crm_play', lead_id=l.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ request.full_path.rstrip('?') }}"><button type="submit" title="{{ why or 'Iniciar contato: vai para Tentativa de contato' }}" aria-label="Iniciar contato com {{ l.name }}" {{ 'disabled' if why }}>{{ icon('play', 14) }}</button></form>{% endif %}</span>
         <span class="v2-deal-meta">
+          {% if parado %}<span class="v2-deal-base" title="Base do lead">{{ icon('layers', 12) }}{{ base_of[l.id] }}</span>{% endif %}
           {% if sdr %}
             {#- 2.0.0-alfa.124: foto do SDR e, quando o lead já tem, do closer -#}
             <span class="v2-deal-who">{% if l.sdr_id %}{{ avatar(people.get(l.sdr_id), 'v2-avatar v2-deal-av') }}{% else %}{{ icon('user', 12) }}{% endif %}SDR: {{ person(people, l.sdr_id, '—') }}</span>
@@ -60,7 +64,7 @@
           {% elif nexts.get(l.id) %}{% set a = nexts[l.id] %}{% set st = act_state(a, now) %}<span class="v2-next {{ 'is-late' if st == 'late' }}{{ ' is-today' if st == 'today' }}">{% if st == 'late' %}<span class="v2-next-dot" aria-hidden="true"></span>{% endif %}{{ icon(type_icons[a.type], 12) }}{{ act_line(a, now) }}</span>
           {% endif %}
         </span>
-      </a>
+      </{{ 'div' if parado else 'a' }}>
       {% else %}
       <p class="v2-col-empty">Nenhum lead</p>
       {% endfor %}

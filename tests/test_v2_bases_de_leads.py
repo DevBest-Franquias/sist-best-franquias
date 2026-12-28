@@ -97,7 +97,7 @@ def test_lead_bases_import_direct_and_manage(app, client):
     with app.app_context():
         assert V2Lead.query.filter_by(sdr_id=bia).count() == 3
     sdr_board = login(app, "ana").get("/v2/crm/funil-prospeccao").get_data(as_text=True)
-    assert sdr_board.count('class="v2-deal"') == 3
+    assert sdr_board.count('class="v2-deal is-waiting"') == 3
 
     # o SDR não abre as bases nem direciona
     sdr = login(app, "ana")
@@ -342,10 +342,10 @@ def test_novo_lead_pelo_pipeline(app, client):
     with app.app_context():
         lead = V2Lead.query.filter_by(name="Lead Do Pipeline").one()
         assert lead.lead_base_id is None and lead.base_id is None and lead.sdr_stage == "novo"
-    # endereço de volta de fora do sistema é ignorado (vai para a ficha do lead)
+    # endereço de volta de fora do sistema é ignorado (vai para o pipeline: em Lead novo a ficha não abre)
     resp = client.post("/v2/crm/leads/novo", data={"nome": "Outro Lead", "telefone": "21987654312",
                                                    "categoria": "inbound", "voltar": "https://exemplo.com/"})
-    assert "/v2/crm/leads/" in resp.headers["Location"]
+    assert resp.headers["Location"].endswith("/v2/crm/funil-prospeccao")
 
 
 def test_novo_lead_com_origem_na_base(app, client):

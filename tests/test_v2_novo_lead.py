@@ -98,7 +98,7 @@ def test_telefone_que_ja_e_de_um_lead(app):
     assert _post(client, sdr=str(sdr), base=str(base))["location"]
     dialog = _post(client, nome="Outra", sdr=str(sdr))["dialog"]
     # o lead também é contato da base dele: aparece uma vez só
-    assert dialog.count("v2-dup-base") == 1 and "Feira" in dialog and "Lead novo" in dialog and "Abrir lead" in dialog
+    assert dialog.count("v2-dup-base") == 1 and "Feira" in dialog and "Lead novo" in dialog and "Ver no pipeline" in dialog
     # outro SDR não pode abrir a ficha, mas vê de quem é e em qual base está
     dialog = _post(login(app, "sonia"), nome="Outra")["dialog"]
     assert "Ana Prado" in dialog and "Feira" in dialog and "Abrir lead" not in dialog
@@ -126,12 +126,12 @@ def test_card_mostra_sdr_e_closer_com_foto(app):
     client = login(app, "admin")
     sdr, closer = add_user(app, "sergio", pd_role="sdr"), add_user(app, "carla", pd_role="closer")
     _post(client, sdr=str(sdr))
-    card = client.get("/v2/crm/funil-prospeccao").get_data(as_text=True).split('class="v2-deal"')[1].split("</a>")[0]
+    card = client.get("/v2/crm/funil-prospeccao").get_data(as_text=True).split('class="v2-deal is-waiting"')[1].split("</div>")[0]
     assert card.count("v2-deal-av") == 1 and "SDR: " in card and "Closer: " not in card
     assert "Aguardando iniciar" not in card
     with app.app_context():
         V2Lead.query.one().closer_id = closer
         db.session.commit()
         assert db.session.get(User, closer) is not None
-    card = client.get("/v2/crm/funil-prospeccao").get_data(as_text=True).split('class="v2-deal"')[1].split("</a>")[0]
+    card = client.get("/v2/crm/funil-prospeccao").get_data(as_text=True).split('class="v2-deal is-waiting"')[1].split("</div>")[0]
     assert card.count("v2-deal-av") == 2 and "SDR: " in card and "Closer: " in card

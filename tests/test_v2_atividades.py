@@ -206,11 +206,12 @@ def test_lead_page_like_the_image(app, client):
     sdr = login(app, "sdr")
     lead = _new_lead(app, sdr)
     url = f"/v2/crm/leads/{lead.id}"
+    sdr.post(f"{url}/play")  # em Lead novo a ficha não abre (2.0.0-alfa.125)
     page = sdr.get(url).get_data(as_text=True)
     for text in ("Dados do potencial franqueado", "SDR responsável", "Canal de origem", "Qualificação SDR",
                  "Gravação da ligação",
                  "Agendamento de reunião",
-                 "Anotação", "Anexar arquivo", "Salvar anotação", "Foco", "Iniciar contato", "Registros",
+                 "Anotação", "Anexar arquivo", "Salvar anotação", "Foco", "Registros",
                  "Movimentações no card", 'class="bp-steps"', "Lead novo", "Tentativa de contato",
                  "Retorno de contato", "Reunião agendada", "Reagendar", "v2-journey-step is-prospeccao"):
         assert text in page, text
