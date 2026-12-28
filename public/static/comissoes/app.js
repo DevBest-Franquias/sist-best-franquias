@@ -3322,23 +3322,26 @@ async function dlgPagamentoNota(n, sel) {
   } catch (e) { if (e.message !== "Sessão expirada") toast(e.message, true); return; } finally { sel.disabled = false; }
   const f = franqById(n.franquiaId), g = d && (d.notas.find(y => digitos(y.cnpj) === digitos(n.cnpjTom)) || (d.notas.length === 1 ? d.notas[0] : null));
   const ls = g ? g.ls : [], com = ls.filter(l => l.s), sem = ls.filter(l => !l.s), mudam = com.filter(l => stOf(l.s.pc) !== "pago"), k = mudam.length;
-  const pl = (q, um, varios) => q === 1 ? um : `${q} ${varios}`, st = pc => `<span class="badge ${{pago: "b-ok", nao_pago: "b-off"}[stOf(pc)] || "b-pend"}">${ST_NOME[stOf(pc)]}</span>`;
+  const vazias = com.filter(l => l.s.pc.recebida == null), q = vazias.length, digitadas = com.length - q;
+  const pl = (x, um, varios) => x === 1 ? um : `${x} ${varios}`, st = pc => `<span class="badge ${{pago: "b-ok", nao_pago: "b-off"}[stOf(pc)] || "b-pend"}">${ST_NOME[stOf(pc)]}</span>`;
   const nota = (t, cls = "") => `<div class="note ${cls}" style="margin:12px 0 0">${icon("info")}<div>${t}</div></div>`;
   const dif = g ? r2(g.liq - n.valor) : 0;
   openDialog(`${dlgHead("Pagamento realizado", `Nota de faturamento de ${esc(mesLongo(n.mes))} · ${esc(uniLabel(f))} · ${esc(nomeUni(f))}`)}
-    <p style="margin:0 0 12px">${k ? `Ao confirmar, ${k === 1 ? "a parcela desta nota passa" : `as <b>${k} parcelas</b> desta nota passam`} para <b>Pago</b> em Vendas.`
+    <p style="margin:0 0 12px">${k ? `Ao confirmar, ${k === 1 ? "a parcela desta nota passa" : `as <b>${k} parcelas</b> desta nota passam`} para <b>Pago</b> em Vendas${q ? ", com a <b>comissão recebida</b> igual à provisionada" : ""}.`
+      : q ? "As parcelas desta nota já estão como <b>Pago</b> em Vendas. Ao confirmar, a <b>comissão recebida</b> que está vazia fica igual à provisionada."
       : com.length ? "As parcelas desta nota já estão como <b>Pago</b> em Vendas. Só a etapa da nota vai mudar."
       : "Não encontrei parcelas desta nota: nenhuma linha <b>Confere</b> dela no Comparativo SplitC está ligada a uma parcela. Só a etapa da nota vai mudar."}</p>
-    ${com.length ? `<div class="tbl-wrap spc-pl-tab"><table class="compact pag-nf"><thead><tr><th>Cliente</th><th>Parcela</th><th class="r">Valor líquido</th><th>Status</th></tr></thead><tbody>
-      ${com.map(l => `<tr><td><b>${esc(l.cliente || "—")}</b><span class="muted">${esc(l.venda.numeroApolice || "sem apólice")}</span></td><td>${esc(mesMedio(l.mes))}<span class="muted">${esc(l.parc)}</span></td><td class="r num">${brl(l.liquido)}</td>
+    ${com.length ? `<div class="tbl-wrap spc-pl-tab"><table class="compact pag-nf"><thead><tr><th>Cliente</th><th>Parcela</th><th class="r">Valor líquido</th><th class="r">Comissão recebida</th><th>Status</th></tr></thead><tbody>
+      ${com.map(l => `<tr><td><b>${esc(l.cliente || "—")}</b><span class="muted">${esc(l.venda.numeroApolice || "sem apólice")}</span></td><td>${esc(mesMedio(l.mes))}<span class="muted">${esc(l.parc)}</span></td><td class="r num">${brl(l.liquido)}</td><td class="r num">${l.s.pc.recebida == null ? `<b>${brl(l.rep)}</b>` : `${brl(l.s.pc.recebida)}<span class="muted">já digitada</span>`}</td>
         <td class="pag-nf-st">${st(l.s.pc)}${stOf(l.s.pc) === "pago" ? "" : `${icon("chevron-right")}<span class="badge b-ok">Pago</span>`}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${digitadas && (k || q) ? nota(`${pl(digitadas, "Uma parcela já tem", "parcelas já têm")} a comissão recebida digitada. Esse valor não muda.`) : ""}
     ${sem.length ? nota(`${pl(sem.length, "Uma linha", "linhas")} da nota (${brl(sum(sem, l => l.liquido))}) não ${sem.length === 1 ? "tem" : "têm"} parcela cadastrada em Vendas, então não há o que marcar.`) : ""}
     ${g && Math.abs(dif) > CMP_TOL ? nota(`O valor da nota é ${brl(n.valor)}, mas as linhas Confere somam hoje ${brl(g.liq)}. Confira a lista antes de confirmar.`) : ""}
-    <div class="dialog-foot" style="margin-top:20px"><button class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-primary" id="pg-ok">${icon("check")}${k ? "Confirmar pagamento" : "Mudar a etapa"}</button></div>`, "pag-nf-dlg");
+    <div class="dialog-foot" style="margin-top:20px"><button class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-primary" id="pg-ok">${icon("check")}${k || q ? "Confirmar pagamento" : "Mudar a etapa"}</button></div>`, "pag-nf-dlg");
   $("#pg-ok").onclick = e => acao(async () => {
-    const r = await api("PATCH", `/notas/${n.id}/solicitacao`, {solicitacao: "pag_realizado", parcelas: mudam.map(l => ({vendaId: l.venda.id, idx: l.s.idx, mes: l.s.mes}))});
+    const r = await api("PATCH", `/notas/${n.id}/solicitacao`, {solicitacao: "pag_realizado", parcelas: com.filter(l => mudam.includes(l) || vazias.includes(l)).map(l => ({vendaId: l.venda.id, idx: l.s.idx, mes: l.s.mes}))});
     closeDialog(); return r;
-  }, r => "Pagamento realizado" + (r.pagas ? ` · ${r.pagas} parcela${r.pagas === 1 ? " marcada" : "s marcadas"} como Pago` : ""), e.currentTarget);
+  }, r => "Pagamento realizado" + (r.pagas ? ` · ${r.pagas} parcela${r.pagas === 1 ? " marcada" : "s marcadas"} como Pago` : r.preenchidas ? " · comissão recebida preenchida" : ""), e.currentTarget);
 }
 function menuNota(btn, id) {
   const n = DB.notas.find(x => x.id === id);

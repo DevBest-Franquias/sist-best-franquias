@@ -35,7 +35,8 @@ def test_marca_so_as_parcelas_da_nota(tela):
     parcela = next(v for v in tela.get(f"{API}/dados").json["vendas"] if v["id"] == "v1")["parcelas"][0]
     assert parcela["pago"] and parcela["pagoEm"]
     # de novo: a que já está paga não conta; voltar a etapa não desfaz a parcela
-    assert _etapa(tela, "pag_realizado", ("v1", 0, "2026-11")).json["pagas"] == 0
+    r = _etapa(tela, "pag_realizado", ("v1", 0, "2026-11")).json
+    assert (r["pagas"], r["preenchidas"]) == (0, 0)
     assert _etapa(tela, "pag_solicitado").status_code == 200
     assert _estado(tela) == ("pag_solicitado", {**ANTES, ("v1", 0): "pago"})
 
@@ -55,3 +56,23 @@ def test_com_erro_nada_muda(tela, etapa, parcelas, status):
 def test_sem_parcelas_muda_so_a_etapa(tela):
     assert _etapa(tela, "pag_realizado").json["pagas"] == 0
     assert _estado(tela) == ("pag_realizado", ANTES)
+
+
+def _recebidas(tela):
+    v1 = next(v for v in tela.get(f"{API}/dados").json["vendas"] if v["id"] == "v1")
+    return [p["recebida"] for p in v1["parcelas"]]
+
+
+def test_preenche_a_comissao_recebida_so_onde_esta_vazia(tela):
+    r = _etapa(tela, "pag_realizado", ("v1", 0, "2026-11"))
+    assert r.json["preenchidas"] == 1
+    assert _recebidas(tela) == [51.36, None]  # 79,01 x 65%, como na tela; a parcela de fora da nota segue vazia
+
+
+def test_comissao_digitada_nao_muda_e_a_paga_vazia_e_preenchida(tela):
+    # a fixture numera as parcelas a partir de 1
+    for ordem, corpo in ((1, {"recebida": 40}), (2, {"status": "pago"})):
+        assert tela.patch(f"{API}/parcelas/v1/{ordem}", json=corpo, headers=FRONT).status_code == 200
+    r = _etapa(tela, "pag_realizado", ("v1", 0, "2026-11"), ("v1", 1, "2026-12")).json
+    assert (r["pagas"], r["preenchidas"]) == (1, 1)
+    assert _recebidas(tela) == [40, 51.36]

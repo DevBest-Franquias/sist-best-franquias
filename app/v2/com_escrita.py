@@ -1101,14 +1101,15 @@ def nota_excluir(u, b, id_):
     return OK
 
 
-def _pagar_parcelas(nota: dict, lista: list) -> int:
+def _pagar_parcelas(nota: dict, lista: list) -> dict:
     """Marca como Pago as parcelas da nota que ainda não estão: [{vendaId, idx, mes}], com idx = a posição na venda. A
     tela sabe quais são (as linhas Confere do Comparativo SplitC, do CNPJ da nota); aqui se confere que são da unidade
-    e que nada mudou desde que ela abriu. Devolve quantas mudaram."""
+    e que nada mudou desde que ela abriu. A comissão recebida que está vazia fica igual à provisionada; a digitada não
+    muda. Devolve quantas passaram para Pago e quantas tiveram a comissão preenchida."""
     if len(lista) > MAX_LINHAS_SPLITC:
         raise Erro(400, "Parcelas demais.")
-    t, das_vendas, mudou = TABELAS["parcelas"], {}, 0
-    vendas = {v["id"] for v in _linhas("vendas", franquia_id=nota["franquia_id"])}
+    t, das_vendas, pagas, preenchidas = TABELAS["parcelas"], {}, 0, 0
+    vendas = {v["id"]: v["pct"] for v in _linhas("vendas", franquia_id=nota["franquia_id"])}
     for p in map(_dict, lista):
         venda_id, idx = _texto(p.get("vendaId"), 40, True), int(_numero(p.get("idx", AUSENTE), 0, 1000))
         if venda_id not in vendas:
@@ -1119,15 +1120,20 @@ def _pagar_parcelas(nota: dict, lista: list) -> int:
         parcelas = das_vendas[venda_id]
         if idx >= len(parcelas) or parcelas[idx]["mes"] != p.get("mes"):
             raise Erro(409, "As parcelas mudaram. Atualize a página e tente de novo.")
-        if parcelas[idx]["status"] != "pago":
-            mudou += _mudar("parcelas", {"venda_id": venda_id, "ordem": parcelas[idx]["ordem"]},
-                            **_status_parcela({"status": "pago"}))
-    return mudou
+        atual, novo = parcelas[idx], {}
+        if atual["status"] != "pago":
+            novo, pagas = _status_parcela({"status": "pago"}), pagas + 1
+        if atual["recebida"] is None:  # a mesma conta da tela (divide, no app.js), para dar o mesmo centavo
+            novo["recebida"], preenchidas = _cent(atual["liquido"] / 100 * vendas[venda_id] / 100), preenchidas + 1
+        if novo:
+            _mudar("parcelas", {"venda_id": venda_id, "ordem": atual["ordem"]}, **novo)
+    return {"pagas": pagas, "preenchidas": preenchidas}
 
 
 @rota("PATCH", "/notas/<id_>/solicitacao")
 def nota_solicitacao(u, b, id_):
-    """Etapa da nota. Em "Pagamento realizado", as parcelas da nota (depois do aviso na tela) passam para Pago junto."""
+    """Etapa da nota. Em "Pagamento realizado", as parcelas da nota (depois do aviso na tela) passam para Pago junto,
+    com a comissão recebida."""
     n = _achar("notas", id_, 404, "Nota não encontrada.")
     etapa = b.get("solicitacao") if isinstance(b.get("solicitacao"), str) else ""
     if etapa not in ETAPAS_NOTA.get(n["tipo"], ("", "solicitado", "enviado")):
@@ -1136,7 +1142,7 @@ def nota_solicitacao(u, b, id_):
     if parcelas and etapa != "pag_realizado":
         raise Erro(400, "Só o pagamento realizado muda as parcelas.")
     _mudar("notas", {"id": id_}, etapa=etapa)
-    return {**OK, "pagas": _pagar_parcelas(n, parcelas)}
+    return {**OK, **_pagar_parcelas(n, parcelas)}
 
 
 @rota("POST", "/notas/<id_>/link-anexo")

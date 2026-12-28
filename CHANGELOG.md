@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.122] — 28/12/2026 · Comissão recebida preenchida no pagamento da nota
+
+- Ao confirmar o **Pagamento realizado** da nota de faturamento, a **comissão recebida** das parcelas dela é preenchida com o
+  valor provisionado. A que já foi digitada não muda.
+
 ## [2.0.0-alfa.121] — 28/12/2026 · Gravação exigida só sem ligação pela API4COM
 
 - Para **agendar a reunião**, o link da gravação volta a ser exigido só quando o lead não tem ligação pela API4COM. A
