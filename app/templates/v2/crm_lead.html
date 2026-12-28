@@ -335,7 +335,8 @@
             {% if a.kind != 'wa_wait' and not waits %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
         </div>
         {% else %}
-          <div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span class="grow">Nenhuma atividade agendada. Etapa sem atividade é negócio parado.</span>{% if can_act %}<button type="button" class="btn btn-primary btn-sm" data-tab-go="atividade">{{ icon('plus', 14) }}Agendar próximo passo</button>{% endif %}</div>
+          {% if has_activity %}<div class="bp-hint">{{ icon('info', 16) }}<span class="grow">Você não tem atividade aberta neste lead.</span>{% if can_act %}<button type="button" class="btn btn-sm" data-tab-go="atividade">{{ icon('plus', 14) }}Agendar próximo passo</button>{% endif %}</div>{% else %}
+          <div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span class="grow">Nenhuma atividade agendada. Etapa sem atividade é negócio parado.</span>{% if can_act %}<button type="button" class="btn btn-primary btn-sm" data-tab-go="atividade">{{ icon('plus', 14) }}Agendar próximo passo</button>{% endif %}</div>{% endif %}
         {% endfor %}
       </section>
       {% endif %}

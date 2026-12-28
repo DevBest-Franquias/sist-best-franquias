@@ -319,7 +319,7 @@ def crm_lead(lead_id):
     done = atividades.closed_of(lead)
     calls = telefonia.of_lead(lead)
     items = sorted(events + [_Done(a, a.done_at or a.due_at) for a in done], key=lambda e: e.at, reverse=True)
-    pending = atividades.open_of(lead)
+    pending = atividades.shown_of(lead)  # cada um vê só as próprias atividades (2.0.0-alfa.147)
     files = {}
     for f in V2LeadFile.query.filter_by(lead_id=lead.id).order_by(V2LeadFile.id).all():
         files.setdefault(f.event_id, []).append(f)
@@ -379,7 +379,8 @@ def crm_lead(lead_id):
                            implantadores=crm.implantador_choices(), consultores=crm.consultor_choices(),
                            sdr_lost=crm.SDR_LOST, sales_lost=crm.SALES_LOST, closers=crm.closers_only(),
                            sdrs=crm.sdr_choices(), show=show, times=times, can_record=crm.can_record,
-                           can_change_meeting=_shows_change, results=crm.RESULTS, pending=pending, files=files, counts=counts, data=data,
+                           can_change_meeting=_shows_change, results=crm.RESULTS, pending=pending,
+                           has_activity=bool(pending or atividades.with_activity([lead.id])), files=files, counts=counts, data=data,
                            qual_fields=crm.QUAL_FIELDS,
                            qual_left=crm.qual_missing(lead), qual_acts=qual_acts, qual_call=telefonia.of_qualification(lead, qual_acts),
                            act_calls=telefonia.of_activities(calls, done), talked=telefonia.talked(calls),
@@ -734,7 +735,7 @@ def _board(funnel: str, template: str):
     return render_template(template, columns=columns, onb_cards=cards, base_of=crm.base_names(waiting),
                            play_blockers={lead.id: crm.play_blocker(lead, current_user) for lead in waiting}, owner=owner, search=search, choices=choices,
                            open_meetings=crm.meetings_by_lead(ids), meeting_modes=crm.modes_by_lead(ids),
-                           nexts=atividades.next_by_lead(ids), max_cards=crm.MAX_CARDS, funnel=funnel,
+                           nexts=atividades.next_by_lead(ids), busy=atividades.with_activity(ids), max_cards=crm.MAX_CARDS, funnel=funnel,
                            me=current_user, **_common())
 
 

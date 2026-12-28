@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.147] — 28/12/2026 · Cada um vê as próprias atividades
+
+- **Ficha do lead → Foco e cards dos pipelines**: a pessoa vê só as atividades em que ela é a responsável. Antes via também as dos outros
+  no lead dela, sem poder concluir. Administrador e líder (gestor) seguem vendo as de todos. O histórico, em Registros, não muda.
+- **Toda atividade tem responsável**: se o SDR ou o closer sai do lead sem ninguém no lugar, as atividades em aberto ficam com quem fez a
+  troca até alguém assumir. As que estavam sem responsável passaram para quem cuida do lead.
+- **Atividade agendada pelo SDR ou closer**: fica sempre com quem agendou. Antes, com a reunião marcada, a do SDR ia para o closer.
+- **Ver como**: o aviso "Vendo como" saiu de cima da tela e fica reduzido no rodapé do menu, com o botão Voltar. No celular, fica na faixa
+  do botão do menu.
+
 ## [2.0.0-alfa.146] — 28/12/2026 · Funis, painel de implantação e integrações com visual novo
 
 - **Todos os funis**: cada etapa tem a sua cor, no ponto e no topo da coluna, e o próximo passo fica separado no pé do card.

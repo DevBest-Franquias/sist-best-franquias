@@ -614,21 +614,25 @@ def _activity_role(activity, lead: V2Lead) -> str:
     return "implantador" if lead.onb_stage else ("closer" if lead.sales_stage else "sdr")
 
 
-def _hand_over(lead: V2Lead, role: str, old_id: int | None, new_id: int | None) -> int:
+def _hand_over(lead: V2Lead, role: str, old_id: int | None, new_id: int | None, user_id: int | None = None) -> int:
     """As atividades em aberto do responsável antigo passam para o novo (2.0.0-alfa.86: também do SDR e do closer).
-    Sem ninguém no lugar, ficam sem responsável até alguém assumir o papel. As de outras pessoas não mudam."""
+    Sem ninguém no lugar, ficam com quem tirou o responsável (user_id) até alguém assumir o papel: toda atividade tem
+    responsável (2.0.0-alfa.147). As de outras pessoas não mudam."""
     from .atividades import open_of
 
     if role in ("implantador", "consultor") and not (old_id and new_id):
         return 0
     others = {getattr(lead, attr) for key, (attr, _) in OWNER_ROLES.items() if key != role}
-    count = 0
+    everyone, count = people(), 0
     for activity in open_of(lead):
-        if activity.owner_id != old_id:
+        holder = everyone.get(activity.owner_id)
+        # ninguém no papel até agora: as que ficaram com o líder ou admin que tirou o responsável anterior
+        kept = old_id is None and holder is not None and holder.id not in others and is_team(holder)
+        if activity.owner_id != old_id and not kept:
             continue
         if role in ("sdr", "closer") and (old_id is None or old_id in others) and _activity_role(activity, lead) != role:
             continue
-        activity.owner_id = new_id
+        activity.owner_id = new_id or user_id
         count += 1
     return count
 
@@ -658,7 +662,7 @@ def set_owner(lead: V2Lead, role: str, value, user_id: int) -> bool:
     if role == "closer" and new_id:
         for meeting in V2Meeting.query.filter_by(lead_id=lead.id, status="agendada"):
             meeting.closer_id = new_id
-    moved = _hand_over(lead, role, old_id, new_id)
+    moved = _hand_over(lead, role, old_id, new_id, user_id)
     text = f"{label}: {old.display_name if old else '—'} → {new.display_name if new else '—'}"
     if moved and new_id:
         text += f" · {moved} atividade{'s' if moved > 1 else ''} em aberto {'passaram' if moved > 1 else 'passou'} junto"

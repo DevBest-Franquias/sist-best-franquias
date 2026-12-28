@@ -417,6 +417,10 @@ def create(lead: V2Lead, type_: str, title: str, due: datetime, owner_id: int | 
            kind: str | None = None, template_id: int | None = None, meeting_id: int | None = None,
            cadence_id: int | None = None, cadence_step: int | None = None, auto: bool = False,
            fit: bool = True) -> V2Activity:
+    from . import crm
+
+    # toda atividade tem responsável (2.0.0-alfa.147): sem ninguém no papel, quem cuida do lead agora ou quem criou
+    owner_id = owner_id or crm.owner_of(lead) or lead.sdr_id or lead.closer_id or lead.impl_id or user_id
     if fit and owner_id:
         due = fit_op(due, owner_id)
     activity = V2Activity(lead_id=lead.id, owner_id=owner_id, type=type_, title=title[:MAX_TITLE],
@@ -432,6 +436,15 @@ def create(lead: V2Lead, type_: str, title: str, due: datetime, owner_id: int | 
 def open_of(lead: V2Lead) -> list[V2Activity]:
     return (V2Activity.query.filter_by(lead_id=lead.id, done=False, cancelled=False)
             .order_by(V2Activity.due_at, V2Activity.id).all())
+
+
+def shown_of(lead: V2Lead) -> list[V2Activity]:
+    """Atividades abertas que a pessoa logada vê na ficha (2.0.0-alfa.147): só as que são dela e as em que ela já
+    clicou em Ligar e falta o resultado. Líder e administrador veem as de todos."""
+    from . import crm
+
+    team = crm.is_team()
+    return [a for a in open_of(lead) if team or (a.owner_id is not None and can_report(a, lead))]
 
 
 def closed_of(lead: V2Lead) -> list[V2Activity]:
@@ -997,7 +1010,8 @@ def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | 
     due = parse_when(form.get("quando"))
     if not title or due is None:
         raise Refused("Informe o que fazer e quando.")
-    owner = crm.owner_of(lead) or user_id
+    # quem não é do time agenda para si (2.0.0-alfa.147: antes, com a reunião marcada, a do SDR ia para o closer)
+    owner = (crm.owner_of(lead) if crm.is_team() else None) or user_id
     if crm.is_team() and form.get("responsavel"):
         owner = crm._user_id(form.get("responsavel")) or owner
     if activity is not None and not crm.is_team():
@@ -1246,15 +1260,26 @@ class NextStep:
     icon: str = "calendar"
 
 
+def with_activity(lead_ids) -> set[int]:
+    """Leads que têm atividade aberta, de quem for (o alerta "Sem atividade agendada" do card)."""
+    ids = list(lead_ids)
+    rows = db.session.query(V2Activity.lead_id).filter(
+        V2Activity.lead_id.in_(ids), V2Activity.done.is_(False), V2Activity.cancelled.is_(False)).distinct() if ids else []
+    return {lead_id for (lead_id,) in rows}
+
+
 def next_by_lead(lead_ids) -> dict[int, V2Activity]:
+    """Próxima atividade de cada lead, entre as que a pessoa logada vê: só as dela, desde a 2.0.0-alfa.147; líder e administrador veem as de todos."""
+    from . import crm
+
     ids = list(lead_ids)
     if not ids:
         return {}
-    rows = (V2Activity.query.filter(V2Activity.lead_id.in_(ids), V2Activity.done.is_(False),
-                                    V2Activity.cancelled.is_(False))
-            .order_by(V2Activity.due_at, V2Activity.id).all())
+    query = V2Activity.query.filter(V2Activity.lead_id.in_(ids), V2Activity.done.is_(False), V2Activity.cancelled.is_(False))
+    if not crm.is_team():
+        query = query.filter(V2Activity.owner_id == current_user.id)
     out = {}
-    for activity in rows:
+    for activity in query.order_by(V2Activity.due_at, V2Activity.id).all():
         out.setdefault(activity.lead_id, activity)
     return out
 
