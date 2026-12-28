@@ -2145,7 +2145,6 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 /* 2.0.0-alfa.91: reunião encerrada (remarcada, no-show…) fica mais discreta que a marcada */
 .bp-meet:not(.is-agendada) .bp-meet:not(.is-agendada) 
 /* 2.0.0-alfa.92: Remarcar e Cancelar lado a lado na reunião */
-.bp-meet-acts .bp-lose { border-color: var(--danger); }
 .bp-meet-acts .bp-lose:hover { background: var(--danger-soft); color: var(--danger); }
 
 /* 2.0.0-alfa.93: presença na reunião (Aguardando confirmação / Confirmada) */
@@ -2410,3 +2409,5 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 /* 2.0.0-alfa.148: no celular, os botões da atividade quebram de linha em vez de passar da borda */
 @media (max-width: 600px) { .bp-ab { flex-wrap: wrap; max-width: 100%; } }
 @media (max-width: 640px) { .bp-hint:has(> .btn) { flex-wrap: wrap; } .bp-hint:has(> .btn) > .grow { flex: 1 1 calc(100% - 40px); } }
+/* 2.0.0-alfa.150: Cancelar (reunião) e Perdido com a linha em volta também vermelha */
+.btn.bp-lose, .btn.bp-lose:hover { border-color: var(--danger); }
