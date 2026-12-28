@@ -205,6 +205,52 @@ def test_sdr_calls_own_lead_even_if_the_activity_is_from_someone_else(app, api, 
     assert cena["outro"].get(f"/v2/crm/leads/{lead}").status_code == 404
 
 
+def _card(cena):
+    """O card da atividade concluída e a linha da ligação, nos registros da ficha."""
+    page = cena["sdr"].get(f"/v2/crm/leads/{cena['lead']}").get_data(as_text=True)
+    assert "listener.api4com.com" not in page
+    items = page.split('id="registros"')[1].split("<li ")
+    return next(i for i in items if "bp-tcard" in i), next((i for i in items if "Ligação · Atendida" in i), "")
+
+
+def _finish_act(app, cena):
+    with app.app_context():
+        act = db.session.get(V2Activity, cena["act"])
+        act.done, act.done_at, act.done_by, act.result_label = True, now_br(), cena["sdr1"], "Conectada"
+        db.session.commit()
+
+
+def test_done_activity_shows_the_call(app, api, cena):
+    answer = _dial(cena).get_json()
+    cena["sdr"].post(cena["hook"], json=_notice(_ref(api), recordUrl=None))  # a gravação ainda não está pronta
+    _finish_act(app, cena)
+    card, line = _card(cena)
+    assert "Atendida · <b>4min29</b>" in card and "Ouvir gravação" not in card + line
+    with app.app_context():
+        call_ref = db.session.get(V2Call, answer["id"]).ref
+    api.rows = [_row("uuid-1", minutes=1, metadata={"callRef": call_ref})]  # a busca seguinte traz
+    cena["sdr"].post("/v2/crm/ligacoes/sincronizar", data={"agora": "1"})
+    card, line = _card(cena)
+    link = f'href="/v2/crm/ligacoes/{answer["id"]}/gravacao" target="_blank"'
+    assert link in card and link in line and "4min29" in card
+
+
+def test_webphone_call_enters_the_activity_done_after_it(app, api, cena):
+    _finish_act(app, cena)  # concluída antes de a ligação chegar da lista
+    api.rows = [_row("w1", minutes=0.05)]
+    with app.app_context():
+        act = db.session.get(V2Activity, cena["act"])
+        act.done_at = act.done_at + timedelta(seconds=30)
+        db.session.commit()
+        same_day = act.done_at.date() == (now_br() - timedelta(seconds=3)).date()
+    cena["sdr"].post("/v2/crm/ligacoes/sincronizar", data={"agora": "1"})
+    assert ("1min05" in _card(cena)[0]) == same_day
+    with app.app_context():  # a de outra pessoa não entra na atividade dela
+        V2Call.query.update({"user_id": cena["sdr2"]})
+        db.session.commit()
+    assert "1min05" not in _card(cena)[0]
+
+
 def test_webphone_calls_come_from_the_list(app, api, cena):
     answer = _dial(cena).get_json()
     api.rows = [_row("w1"), _row("w2", to="+552133334444", duration=0, hangup_cause="USER_BUSY"),

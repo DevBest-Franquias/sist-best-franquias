@@ -573,24 +573,11 @@ def qual_missing(lead: V2Lead) -> int:
     return len(QUAL_REQUIRED) - qual_count(lead)
 
 
-def has_recording(lead: V2Lead) -> bool:
-    """Gravação da ligação de qualificação: o link colado na ficha ou a da ligação feita pelo BestPipe."""
-    from . import telefonia
-
-    if (lead.fields().get("s2_grav") or "").strip():
-        return True
-    call = telefonia.of_qualification(lead, qual_activities(lead))
-    return call is not None and bool(call.record_url)
-
-
 def schedule_missing(lead: V2Lead) -> str:
-    """O que falta preencher para agendar a reunião (vazio: nada). 2.0.0-alfa.94: a gravação também é obrigatória."""
-    missing, parts = qual_missing(lead), []
-    if missing:
-        parts.append(f"{missing} de {len(QUAL_REQUIRED)} respostas da qualificação")
-    if not has_recording(lead):
-        parts.append("o link da gravação da ligação")
-    return " e ".join(parts)
+    """O que falta preencher para agendar a reunião (vazio: nada). Desde a 2.0.0-alfa.118 a gravação não é mais exigida:
+    a da ligação pela API4COM entra sozinha, e só depois de desligar."""
+    missing = qual_missing(lead)
+    return f"{missing} de {len(QUAL_REQUIRED)} respostas da qualificação" if missing else ""
 
 
 def _recording_seconds(lead: V2Lead, link: str, measured) -> int | None:

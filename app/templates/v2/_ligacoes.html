@@ -1,3 +1,8 @@
+{#- Gravação em outra aba (2.0.0-alfa.118). O endereço é daqui: só abre para quem pode ver a ligação -#}
+{% macro call_rec(c) -%}
+{% if c.record_url %}<a class="v2-call-link" href="{{ url_for('v2.crm_ligar_gravacao', call_id=c.id) }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 12) }}Ouvir gravação</a>{% endif %}
+{%- endmacro %}
+
 {#- Uma ligação: resultado, duração e gravação. lead: mostra de quem é (tela Ligações) -#}
 {% macro call_row(c, people, lead=None, show_who=True, open_lead=True) -%}
 <div class="bp-arow v2-call">

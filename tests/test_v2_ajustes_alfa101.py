@@ -163,7 +163,8 @@ def test_gravacao_da_ligacao_do_sdr(app):
     sec, _page = section(admin)
     assert "9min17" not in sec and f'data-audio-clock="{OUTRO}?2"' in sec
     admin.post(f"{url}/qualificacao", data={"s2_grav": "", "s2_grav_seg": ""})
-    assert "Informar a gravação da ligação" in section(admin)[0]
+    sec, _page = section(admin)  # 2.0.0-alfa.118: sem o botão obrigatório
+    assert "Informar a gravação" not in sec and "entram aqui sozinhas" in sec
     # quem não edita a qualificação vê o link, sem o lápis
     admin.post(f"{url}/qualificacao", data={"s2_grav": OUTRO, "s2_grav_seg": "557"})
     sec, page = section(login(app, "carla"))

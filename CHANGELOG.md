@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.118] — 28/12/2026 · Ligação da API4COM dentro da atividade concluída
+
+- **Atividade concluída** mostra a ligação feita nela: resultado, duração e **Ouvir gravação**. Vale também para a discada
+  direto no Webphone: ela entra na atividade de ligação que a mesma pessoa concluiu em seguida, no mesmo dia.
+- As linhas de ligação dos registros também ganharam o link da gravação.
+- Saiu o botão obrigatório **Informar a gravação da ligação**. A gravação não é mais exigida para agendar a reunião (as
+  respostas da qualificação continuam). O campo do link fica na qualificação, opcional, para ligação feita por fora.
+- Gravação que fica pronta depois do fim da ligação entra na busca seguinte.
+
 ## [2.0.0-alfa.117] — 28/12/2026 · Arte de produtos e fornecedores
 
 - Comissões → **Regra de comissões**: botão **Arte de produtos e fornecedores**, que baixa o arquivo.
