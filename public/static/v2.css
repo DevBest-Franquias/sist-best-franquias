@@ -1153,12 +1153,11 @@ button.bp-bd { cursor: pointer; }
 .bp-steprow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bp-steps { display: flex; gap: 3px; overflow-x: auto; padding-bottom: 2px; flex: 1 1 520px; min-width: 0; }
 .bp-steps form { display: contents; }
-.bp-steps button { flex: 1 0 auto; height: 36px; padding: 0 18px 0 22px; border: 0; background: var(--tint-1); font: inherit; font-size: 13px; font-weight: 600; color: var(--text-body); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); white-space: nowrap; cursor: pointer; transition: background var(--dur-base); }
+.bp-steps button { flex: 1 0 auto; height: 36px; padding: 0 18px 0 22px; border: 0; background: var(--tint-2); font: inherit; font-size: 13px; font-weight: 600; color: var(--text-brand); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); white-space: nowrap; cursor: pointer; transition: background var(--dur-base); }
 .bp-steps button.is-long { flex: 1 1 auto; min-width: 200px; white-space: normal; line-height: 1.2; text-align: center; text-wrap: balance; } /* em duas linhas */
 .bp-steps > :first-child, .bp-steps > form:first-child button { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); border-radius: 10px 0 0 10px; padding-left: 14px; }
-.bp-steps button:not([disabled]):hover { background: var(--tint-2); }
+.bp-steps button:not([disabled]):not(.cur):hover { background: color-mix(in srgb, var(--tint-2) 82%, var(--text-brand)); }
 .bp-steps button[disabled] { cursor: default; }
-.bp-steps button.done { background: var(--tint-2); color: var(--text-brand); }
 .bp-steps button.cur { background: var(--btn-primary-bg); color: #fff; }
 .bp-steps small { font-weight: 500; opacity: .8; margin-left: 6px; }
 .bp-steprow > form { margin: 0; }

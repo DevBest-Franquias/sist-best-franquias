@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.151] — 28/12/2026 · Etapas do lead numa cor só
+
+- **Ficha do lead**: na barra de etapas, só a atual fica em roxo forte; todas as outras têm a mesma cor, as que já passaram e as que
+  ainda vêm. Vale para a prospecção, as vendas e o onboarding.
+
 ## [2.0.0-alfa.150] — 28/12/2026 · Contorno vermelho no Cancelar
 
 - **Ficha do lead**: o botão Cancelar da reunião e o Perdido, no alto, têm a linha em volta vermelha, como o texto.
