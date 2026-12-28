@@ -1783,10 +1783,9 @@ button.onb-chk:hover { border-color: var(--success); color: var(--success); }
 
 /* Ficha do lead (2.0.0-alfa.64): foto do responsável na atividade, tipo de atividade sem quebrar linha e o rodapé
    do editar atividade com respiro */
-/* foto de SDR, closer… nos dados do lead (2.0.0-alfa.99): no vão antes do nome, que segue alinhado aos outros campos */
-.v2-dl .bp-who { position: relative; }
-.v2-dl dt:has(+ .bp-who) { padding-right: 18px; } /* rótulo longo (Consultor estratégico) não encosta na foto */
-.v2-dl .bp-who-av { position: absolute; right: 100%; top: 50%; width: 22px; height: 22px; margin-right: 6px; font-size: 11px; transform: translateY(-50%); }
+/* foto de SDR, closer… nos dados do lead (2.0.0-alfa.99) */
+.v2-dl .bp-who { display: flex; align-items: center; gap: 8px; } /* a foto começa na linha dos outros dados (alfa.141) */
+.v2-dl .bp-who-av { width: 22px; height: 22px; font-size: 11px; }
 .bp-fown .bp-fav { width: 18px; height: 18px; font-size: 10px; font-weight: 700; }
 .bp-type span { white-space: nowrap; }
 .bp-typegrid { grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); }
