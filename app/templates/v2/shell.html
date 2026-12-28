@@ -151,9 +151,9 @@
         groups.forEach(function (d) { if (mini || (!active && d.dataset.group === last)) d.open = true; });
       })();
     </script>
-    {#- Dados do Pipedrive (legado) ficam na tela de Andamento da 2.0 (Configurações → Backlog); aqui no rodapé só
-        para quem não abre essa tela e tem telas do Pipedrive no perfil (sem isso, ficaria sem caminho até elas) -#}
-    {% set legacy_here = nav.pipedrive and not nav.progress %}
+    {#- Dados do Pipedrive (legado) ficam em Configurações → Backlog. Aqui no rodapé, desde a 2.0.0-alfa.149, só para quem não
+        tem nenhuma outra tela liberada (sem isso, o menu dela ficaria vazio) -#}
+    {% set legacy_here = nav.pipedrive and not nav.area %}
     {% if nav.legacy_on or legacy_here %}
     <div class="v2-side-foot">
       {% if legacy_here %}{% set p = nav.pipedrive %}

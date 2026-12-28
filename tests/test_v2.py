@@ -1036,3 +1036,15 @@ def test_varias_funcoes_e_sessoes_liberadas(app, client, user_client):
     client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"funcao": ["sdr"], "personalizar": "1"})
     with app.app_context():
         assert secoes.page_levels(db.session.get(User, comum_id)) is None
+
+
+def test_menu_sem_dados_do_pipedrive(app, client):
+    """2.0.0-alfa.149: Dados do Pipedrive sai do rodapé do menu; só fica para quem não tem nenhuma outra tela."""
+    sdr_id = add_user(app, "sergio", pd_role="sdr")
+    sdr = login(app, "sergio")
+    page = sdr.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    assert 'data-group="sdr"' in page and "data-legacy" not in page and "Dados do Pipedrive" not in page
+    client.post(f"/v2/configuracoes/usuarios/{sdr_id}/acesso", data={"funcao": "sdr", "personalizar": "1",
+                                                                     "pagina": ["ligacoes"], "nivel_ligacoes": "ver"})
+    page = sdr.get("/v2/", follow_redirects=True).get_data(as_text=True)
+    assert "data-legacy" in page and "data-area-menu" not in page
