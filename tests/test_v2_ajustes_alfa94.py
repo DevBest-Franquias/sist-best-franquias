@@ -46,7 +46,9 @@ def _call(app, lead_id, **values):
 def test_sem_ligacao_nem_link_nao_agenda(app):
     admin, lead_id, url, form = _ready(app)
     page = admin.get(url).get_data(as_text=True)
-    assert "falta preencher <b>o link da gravação (ou ligar pelo botão Ligar)</b>" in page and "Colar o link</button>" in page
+    assert "falta preencher <b>o link da gravação (ou ligar pelo botão Ligar)</b>" in page
+    section = page.split("<span>Qualificação SDR</span>")[1].split("</details>")[0]
+    assert "Aguardando a gravação da ligação" in section and "Ligou por fora" not in page  # 2.0.0-alfa.129
     answer = admin.post(f"{url}/reuniao", data=form, follow_redirects=True).get_data(as_text=True)
     assert "falta preencher o link da gravação (ou ligar pelo botão Ligar)." in answer and _stage(app, lead_id) == "tentativa"
     _call(app, lead_id, answered=False, duration=0, cause="NO_ANSWER")  # não atendida não vale
@@ -67,7 +69,7 @@ def test_ligacao_da_api4com_sem_gravacao_ainda_agenda(app, values, text):
     admin, lead_id, url, form = _ready(app)
     call_id = _call(app, lead_id, **values)
     page = admin.get(url).get_data(as_text=True)
-    assert "falta preencher" not in page and "Colar o link</button>" not in page
+    assert "falta preencher" not in page and "Aguardando a gravação" not in page
     assert text in page and f'data-rec-wait="/v2/crm/ligacoes/{call_id}/estado"' in page
     admin.post(f"{url}/reuniao", data=form)
     assert _stage(app, lead_id) == "reuniao"

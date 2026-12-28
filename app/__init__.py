@@ -426,6 +426,7 @@ NEW_COLUMNS = [
     ("v2_meeting", "summary", "TEXT"),
     ("v2_meeting", "summary_at", "TIMESTAMP"),
     ("v2_lead", "entrada", "VARCHAR(20)"),  # card criado direto em COF enviada (2.0.0-alfa.77)
+    ("v2_lead", "cadence_id", "INTEGER"),  # cadência escolhida ao criar o card a partir da base (2.0.0-alfa.129)
     ("v2_com_splitc_planilhas", "janela", "INTEGER"),
 ]
 

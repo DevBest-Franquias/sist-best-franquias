@@ -226,15 +226,17 @@ def crm_base_pipeline(base_id):
         if key.startswith("qtd_") and key[4:].isdigit():
             quotas[int(key[4:])] = raw
     try:
+        cadence = base_pipeline.chosen_cadence(request.form.get("cadencia"))
         given = base_pipeline.transfer(base, request.form.getlist("ddd"), request.form.get("quantidade"),
-                                       request.form.get("distribuir") == "sim", quotas, current_user.id)
+                                       request.form.get("distribuir") == "sim", quotas, current_user.id, cadence)
     except crm.Refused as refused:
         flash(str(refused), "error")
         return redirect(back)
     total = sum(given.values())
     to_sdr = {uid: n for uid, n in given.items() if uid}
     detail = f" ({_given_text(to_sdr)})" if to_sdr else ", sem SDR (direcione no Pipeline SDR)"
-    flash(f"{total} card(s) criado(s) em Lead novo no Pipeline SDR{detail}.", "success")
+    flash(f"{total} card(s) criado(s) em Lead novo no Pipeline SDR{detail}."
+          + (f" Cadência: {cadence.name}." if cadence else ""), "success")
     return redirect(back)
 
 
@@ -349,11 +351,7 @@ def crm_lead(lead_id):
     open_lead = atividades.is_open_lead(lead)
     if funnel != "onboarding" and lead.onb_stage:
         open_lead = False  # a visão de um funil anterior fica só para leitura
-    phase = None
-    if funnel == "sdr" and lead.sdr_stage == "tentativa":
-        kinds = {a.kind for a in pending}
-        phase = 3 if kinds & {"wa_send", "wa_wait"} else 2 if "t2" in kinds else 1 if "t1" in kinds else None
-    cadence = atividades.default_cadence()
+    cadence = atividades.cadence_position(lead, pending) if funnel == "sdr" else None
     from . import cof_telas
 
     cof_pode = crm.secoes.can("cof")
@@ -384,8 +382,8 @@ def crm_lead(lead_id):
                            qual_total=len(crm.QUAL_REQUIRED), qual_missing=crm.schedule_missing(lead), qual_acts=qual_acts, qual_call=telefonia.of_qualification(lead, qual_acts),
                            act_calls=telefonia.of_activities(calls, done), talked=telefonia.talked(calls),
                            live_call=next((c for c in calls if telefonia.record_state(c) == "andamento"), None), call_at={(c.user_id, c.started_at): c for c in calls}, cliente_count=sum(1 for v in cliente_req if v),
-                           origins=origins, open_lead=open_lead, phase=phase, cadence=cadence,
-                           cadences=atividades.cadences(), templates=atividades.templates(),
+                           origins=origins, open_lead=open_lead, cadence=cadence,
+                           templates=atividades.templates(),
                            can_act=(show["sdr"] or show["sales"] or show["onb"]) and (team or show["onb"]
                                                                                        or not lead.onb_stage),
                            neg_results=NEG_RESULTS,

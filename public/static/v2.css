@@ -1876,6 +1876,7 @@ dialog { overscroll-behavior: contain; }
 .v2-pipe-form fieldset.field { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .v2-pipe-form legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
 .v2-pipe-form label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; margin: 0; }
+.v2-pipe-form label.field > small { font-weight: 400; }
 .v2-pipe-ddds { display: flex; flex-wrap: wrap; gap: 6px; max-height: 168px; overflow-y: auto; }
 .v2-pipe-ddd input { position: absolute; opacity: 0; }
 .v2-pipe-ddd span { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border-radius: 12px; border: 1.5px solid var(--border-subtle); cursor: pointer; font-weight: 400; }
@@ -2138,6 +2139,10 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 .bp-rec-time { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--text-muted); font-size: 12.5px; font-weight: 400; }
 .bp-rec-time .icon { flex: none; color: var(--text-brand); }
 .bp-rec-time b { color: var(--text-strong); }
+/* Aguardando, na Qualificação e no Agendamento de reunião da ficha (2.0.0-alfa.129) */
+.bp-wait { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text-muted); font-size: 13.5px; }
+.bp-wait .icon { flex: none; color: var(--text-brand); }
+.bp-recview:has(> .bp-wait:only-child):first-child { margin-top: 0; }
 /* Ligação dentro da atividade concluída e nos registros (2.0.0-alfa.118) */
 .v2-call-of { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0 0; font-size: 13.5px; color: var(--text-body); }
 .v2-call-of > .icon { flex: none; color: var(--text-brand); }

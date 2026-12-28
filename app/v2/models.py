@@ -136,6 +136,7 @@ class V2Lead(db.Model):
     # Como o card entrou fora do fluxo do SDR (2.0.0-alfa.77): "cof" = criado direto em COF enviada, ao gerar uma COF
     # sem vincular a um lead (o time já qualificou e apresentou o projeto ao vivo). Vazio = fluxo normal.
     entrada = db.Column(db.String(20))
+    cadence_id = db.Column(db.Integer)  # V2Cadence.id escolhida ao criar o card a partir da base (2.0.0-alfa.129); vazio = a padrão
 
     def field(self, key: str, default=None):
         return self.fields().get(key, default)

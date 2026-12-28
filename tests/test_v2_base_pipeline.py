@@ -5,7 +5,7 @@ ainda não andaram."""
 from app.goals import now_br
 from app.models import Base, Contact, db
 from app.v2 import base_pipeline
-from app.v2.models import V2Activity, V2Lead, V2LeadEvent
+from app.v2.models import V2Activity, V2Cadence, V2Lead, V2LeadEvent
 
 from .conftest import login
 from .test_v2 import add_user
@@ -129,3 +129,103 @@ def test_devolver_para_a_base(app):
         assert Contact.query.filter_by(base_id=base_id).count() == 6  # os contatos continuam na base
         assert V2LeadEvent.query.filter(V2LeadEvent.lead_id.in_([l.id for l in leads[1:]])).count() == 0
         assert base_pipeline.summary(base_id)["free"] == 4
+
+
+def _reactivation(app) -> int:
+    with app.app_context():
+        return V2Cadence.query.filter_by(key="reativacao").one().id
+
+
+def _start(app, client, base_id, cadence):
+    """Cria um card com a cadência, já com o SDR, e dá o play como ele."""
+    ana = add_user(app, "ana", pd_role="sdr")
+    client.post(f"/v2/crm/bases-de-leads/{base_id}/pipeline",
+                data={"quantidade": "1", "distribuir": "sim", f"qtd_{ana}": "1", "cadencia": cadence})
+    lead = _leads(app, base_id)[0]
+    sdr = login(app, "ana")
+    sdr.post(f"/v2/crm/leads/{lead.id}/play")
+    return sdr, lead.id
+
+
+def _acts(app, lead_id):
+    with app.app_context():
+        return [(a.id, a.kind, a.cadence_step, a.is_open, a.title) for a in
+                V2Activity.query.filter_by(lead_id=lead_id).order_by(V2Activity.id)]
+
+
+def test_escolhe_a_cadencia_ao_criar_os_cards(app):
+    """2.0.0-alfa.129: a cadência se escolhe no Criar cards no Pipeline, com a padrão já marcada."""
+    base_id, other = _seed(app), _reactivation(app)
+    admin = login(app, "admin")
+    page = admin.get(f"/v2/comercial/bases/bases/{base_id}").get_data(as_text=True)
+    select = page.split('name="cadencia"')[1].split("</select>")[0]
+    assert select.startswith(" required") and select.count(" selected") == 1
+    assert "Cadência de tentativas de ligação · 2 passos (padrão)" in select.split("selected")[1].split("</option>")[0]
+    assert "Reativação de leads antigos · 3 passos" in select
+    url = f"/v2/crm/bases-de-leads/{base_id}/pipeline"
+    admin.post(url, data={"quantidade": "1", "distribuir": "nao", "cadencia": "9999"})
+    assert _leads(app, base_id) == []
+    done = admin.post(url, data={"quantidade": "2", "distribuir": "nao", "cadencia": other}, follow_redirects=True)
+    assert "Cadência: Reativação de leads antigos." in done.get_data(as_text=True)
+    leads = _leads(app, base_id)
+    assert [lead.cadence_id for lead in leads] == [other, other]
+    assert _acts(app, leads[0].id) == []  # só começa no play
+
+
+def test_play_comeca_a_cadencia_escolhida(app):
+    base_id, other = _seed(app), _reactivation(app)
+    sdr, lead_id = _start(app, login(app, "admin"), base_id, other)
+    acts = _acts(app, lead_id)
+    assert [(kind, step) for _, kind, step, _, _ in acts] == [(None, 0), (None, 1), (None, 2)]  # sem a T1
+    page = sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
+    assert "Cadência 1/3" in page and "Aplicar outra cadência" not in page
+    # não conectada: segue para o passo já agendado, sem criar outra tentativa
+    sdr.post(f"/v2/crm/atividades/{acts[0][0]}/concluir", data={"resultado": "nao_con"})
+    acts = _acts(app, lead_id)
+    assert len(acts) == 3 and [a[3] for a in acts] == [False, True, True]
+    assert "Cadência 2/3" in sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
+    # conectou e não tem interesse: o que sobra da cadência é encerrado
+    sdr.post(f"/v2/crm/atividades/{acts[1][0]}/concluir", data={"resultado": "sem_interesse"})
+    assert not any(a[3] for a in _acts(app, lead_id))
+
+
+def test_retorno_encerra_os_passos_que_sobram(app):
+    base_id, other = _seed(app), _reactivation(app)
+    sdr, lead_id = _start(app, login(app, "admin"), base_id, other)
+    sdr.post(f"/v2/crm/leads/{lead_id}/etapa", data={"etapa": "retorno"})
+    assert _leads(app, base_id)[0].sdr_stage == "retorno" and not any(a[3] for a in _acts(app, lead_id))
+
+
+def test_ultimo_passo_e_cadencia_padrao(app):
+    base_id, other = _seed(app), _reactivation(app)
+    sdr, lead_id = _start(app, login(app, "admin"), base_id, other)
+    for _ in range(3):
+        current = next(a for a in _acts(app, lead_id) if a[3])
+        sdr.post(f"/v2/crm/atividades/{current[0]}/concluir", data={"resultado": "nao_con"})
+    assert [a[4] for a in _acts(app, lead_id) if a[3]] == ["Nova tentativa de contato"]
+    # sem escolher (formulário antigo aberto) e com a cadência excluída: vale a padrão, com a T1
+    admin = login(app, "admin")
+    admin.post(f"/v2/crm/bases-de-leads/{base_id}/pipeline", data={"quantidade": "2", "distribuir": "nao"})
+    second, third = _leads(app, base_id)[1:3]
+    with app.app_context():
+        db.session.get(V2Lead, third.id).cadence_id = other
+        db.session.commit()
+    admin.post(f"/v2/crm/cadencias/{other}/excluir")
+    for lead in (second, third):
+        sdr.post(f"/v2/crm/leads/{lead.id}/play")
+        assert [a[1] for a in _acts(app, lead.id)] == ["t1"]
+
+
+def test_ficha_nova_mostra_aguardando(app):
+    """2.0.0-alfa.129: Qualificação SDR e Agendamento de reunião sem nada mostram só o relógio e Aguardando."""
+    base_id = _seed(app)
+    sdr, lead_id = _start(app, login(app, "admin"), base_id, "")
+    page = sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
+    for title in ("Qualificação SDR", "Agendamento de reunião"):
+        section = page.split(f"<span>{title}</span>")[1].split("</details>")[0]
+        assert "</svg><span>Aguardando</span>" in section and "Ligue pelo botão" not in section
+    # perdido: não está mais aguardando nada
+    [act] = _acts(app, lead_id)
+    sdr.post(f"/v2/crm/atividades/{act[0]}/concluir", data={"resultado": "sem_interesse"})
+    page = sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
+    assert "<span>Aguardando</span>" not in page and "Nenhuma reunião agendada." in page

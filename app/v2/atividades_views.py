@@ -334,22 +334,6 @@ def crm_cadencia_excluir(cadence_id):
     return redirect(url_for("v2.crm_cadencias"))
 
 
-@bp.route("/crm/leads/<int:lead_id>/cadencia", methods=["POST"])
-def crm_cadencia_aplicar(lead_id):
-    lead = _lead(lead_id)
-    if not crm.can_work_sdr(lead):
-        abort(403)
-    cadence = db.session.get(V2Cadence, request.form.get("cadencia", type=int) or 0)
-    if cadence is None:
-        flash("Escolha a cadência.", "error")
-    elif lead.sdr_stage in ("novo", "perdido") or lead.sales_stage:
-        flash("A cadência vale para leads em contato no funil de prospecção (fora de Lead novo e Perdido).", "error")
-    else:
-        count = at.apply_cadence(lead, cadence, current_user.id)
-        flash(f"Cadência {cadence.name} aplicada: {count} atividade(s) criada(s).", "success")
-    return redirect(url_for("v2.crm_lead", lead_id=lead.id))
-
-
 @bp.route("/crm/cadencias/horario/<int:user_id>", methods=["POST"])
 def crm_horario(user_id):
     _team_only()

@@ -400,6 +400,11 @@
       <label class="field">Quantos leads vão virar card?
         <span class="v2-pipe-qty"><input type="number" name="quantidade" min="1" max="{{ ps.free }}" required inputmode="numeric" data-pipe-qty><small class="muted">de <b data-pipe-max data-all="{{ ps.free }}">{{ ps.free|num }}</b> disponíveis</small><button type="button" class="btn btn-ghost btn-sm" data-pipe-all>Todos</button></span>
       </label>
+      {#- 2.0.0-alfa.129: a cadência se escolhe aqui (saiu da ficha do lead) -#}
+      <label class="field"><span>Cadência <span class="req">*</span></span>
+        <select name="cadencia" required>{% for c in pipeline_cadences() if c.steps %}<option value="{{ c.id }}" {{ 'selected' if c.is_default }}>{{ c.name }} · {{ c.steps|length }} {{ 'passo' if c.steps|length == 1 else 'passos' }}{{ ' (padrão)' if c.is_default }}</option>{% endfor %}</select>
+        <small class="muted">Vale para todos os cards criados agora e começa quando o SDR dá o play.</small>
+      </label>
       <fieldset class="field">
         <legend>Já distribuir os leads para os SDRs?</legend>
         <div class="bp-yesno"><label><input type="radio" name="distribuir" value="nao" checked><span>Não</span></label><label><input type="radio" name="distribuir" value="sim"><span>Sim</span></label></div>

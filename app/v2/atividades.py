@@ -309,6 +309,36 @@ def default_cadence() -> V2Cadence | None:
         V2Cadence.query.filter_by(key="tentativas").first()
 
 
+def cadence_of(lead: V2Lead) -> V2Cadence | None:
+    """Cadência do lead: a escolhida ao criar os cards a partir da base (2.0.0-alfa.129); sem ela, a padrão."""
+    chosen = db.session.get(V2Cadence, lead.cadence_id) if lead.cadence_id else None
+    return chosen if chosen is not None and chosen.steps else default_cadence()
+
+
+def cadence_position(lead: V2Lead, pending) -> tuple[V2Cadence, int] | None:
+    """Em que passo da cadência o lead está, na Tentativa de contato (None: fora dela)."""
+    cadence = cadence_of(lead)
+    if cadence is None or lead.sales_stage or lead.sdr_stage != "tentativa":
+        return None
+    if cadence.is_default:
+        kinds = {a.kind for a in pending}
+        step = None if kinds & {"wa_send", "wa_wait"} else 2 if "t2" in kinds else 1 if "t1" in kinds else None
+    else:
+        steps = [a.cadence_step for a in pending if a.cadence_id == cadence.id and a.cadence_step is not None]
+        step = min(steps) + 1 if steps else None
+    return (cadence, step) if step else None
+
+
+def next_cadence_step(activity: V2Activity) -> V2Activity | None:
+    """Passo seguinte, já agendado, da cadência escolhida para o lead (na padrão, a T2 só nasce quando a T1 não conecta)."""
+    if not activity.cadence_id or activity.cadence_step is None or activity.kind in T_KINDS:
+        return None
+    return V2Activity.query.filter(
+        V2Activity.lead_id == activity.lead_id, V2Activity.cadence_id == activity.cadence_id,
+        V2Activity.cadence_step > activity.cadence_step, V2Activity.done.is_(False),
+        V2Activity.cancelled.is_(False)).order_by(V2Activity.cadence_step).first()
+
+
 def templates() -> list[V2Template]:
     return V2Template.query.order_by(V2Template.id).all()
 
@@ -425,10 +455,12 @@ def closed_of(lead: V2Lead) -> list[V2Activity]:
 
 
 def cancel_open(lead: V2Lead, why: str, *, kinds=None, owner_id: int | None = None, keep: int | None = None,
-                exclude_kinds=()) -> int:
+                exclude_kinds=(), cadence: bool = False) -> int:
+    """cadence: com kinds, leva junto os passos de cadência em aberto."""
     now, count = now_br(), 0
     for activity in open_of(lead):
-        if activity.id == keep or (kinds is not None and activity.kind not in kinds) or activity.kind in exclude_kinds:
+        wanted = kinds is None or activity.kind in kinds or (cadence and activity.cadence_id)
+        if activity.id == keep or not wanted or activity.kind in exclude_kinds:
             continue
         if owner_id is not None and activity.owner_id != owner_id:
             continue
@@ -438,10 +470,13 @@ def cancel_open(lead: V2Lead, why: str, *, kinds=None, owner_id: int | None = No
 
 
 def start_contact(lead: V2Lead, user_id: int | None) -> V2Activity | None:
-    """Lead novo → Tentativa de contato: cria a T1 (primeiro passo da cadência padrão)."""
+    """Lead novo → Tentativa de contato: cria a T1 (primeiro passo da cadência padrão) ou, com outra cadência escolhida
+    para o lead, todos os passos dela."""
     if any(a.kind in T_KINDS for a in open_of(lead)):
         return None
-    cadence = default_cadence()
+    cadence = cadence_of(lead)
+    if cadence is not None and not cadence.is_default:
+        return apply_cadence(lead, cadence, user_id)
     step = (cadence.steps[0] if cadence and cadence.steps else
             {"type": "ligacao", "title": "T1 - Primeira tentativa de ligação"})
     owner = lead.sdr_id or user_id
@@ -475,7 +510,7 @@ def on_stage(lead: V2Lead, funnel: str, from_stage: str | None, to_stage: str | 
             db.session.flush()
             start_contact(lead, user_id)
         if from_stage == "tentativa" and to_stage != "tentativa":
-            cancel_open(lead, "Encerrada: lead saiu de Tentativa de contato", kinds=T_KINDS)
+            cancel_open(lead, "Encerrada: lead saiu de Tentativa de contato", kinds=T_KINDS, cadence=True)
         if from_stage == "reuniao" and to_stage not in ("reuniao", "realizada"):
             cancel_open(lead, "Encerrada: reunião desmarcada", kinds=("meeting", "confirm"))
         if to_stage == "perdido":
@@ -637,6 +672,8 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
                 nao.to, nao.loss, nao.auto = "perdido", "Não atende / sem retorno", False
                 nao.hint += (f" · {count} de {total} tentativas da T2: WhatsApp não liberado "
                              f"(faltam {total - count})")
+        elif next_cadence_step(activity) is not None:
+            nao.hint += " · segue para o próximo passo da cadência, já agendado"
         else:
             nao.hint += " · cria a próxima tentativa (regra manhã/tarde)"
         out.append(nao)
@@ -769,6 +806,8 @@ def suggestion(result: Result, activity: V2Activity, lead: V2Lead) -> dict | Non
     if result.no_next or (result.to in ("perdido", "perda", "ganho")):
         return None
     owner = _owner_for(result, activity, lead)
+    if result.id == "nao_con" and next_cadence_step(activity) is not None:
+        return None  # o próximo passo da cadência escolhida já está agendado (2.0.0-alfa.129)
     if result.id == "nao_con":
         due = slot_next(owner)
         if lead.sdr_stage == "tentativa" and activity.kind == "t1":
@@ -970,21 +1009,22 @@ def delete(activity: V2Activity, lead: V2Lead, user_id: int) -> None:
     db.session.commit()
 
 
-def apply_cadence(lead: V2Lead, cadence: V2Cadence, user_id: int) -> int:
-    """Cria as atividades de uma cadência (dia 0 = agora; os outros dias às 10h), no horário do SDR."""
+def apply_cadence(lead: V2Lead, cadence: V2Cadence, user_id: int | None) -> V2Activity | None:
+    """Cria as atividades de uma cadência (dia 0 = agora; os outros dias às 10h), no horário do SDR. Devolve a
+    primeira. Quem chama grava."""
     owner = lead.sdr_id or user_id
-    now = now_br()
+    now, first = now_br(), None
     for index, step in enumerate(cadence.steps):
         day = int(step.get("day") or 0)
         due = now + timedelta(minutes=15) if day == 0 else datetime.combine(now.date() + timedelta(days=day),
                                                                             time(10, 0))
-        create(lead, step.get("type") if step.get("type") in TYPES else "ligacao", step.get("title") or "Passo",
-               due, owner, user_id, cadence_id=cadence.id, cadence_step=index, template_id=step.get("template"),
-               auto=True)
+        activity = create(lead, step.get("type") if step.get("type") in TYPES else "ligacao",
+                          step.get("title") or "Passo", due, owner, user_id, cadence_id=cadence.id, cadence_step=index,
+                          template_id=step.get("template"), auto=True)
+        first = first or activity
     _log(lead, f"Cadência aplicada: {cadence.name} ({len(cadence.steps)} passos)", user_id)
     lead.updated_at = now
-    db.session.commit()
-    return len(cadence.steps)
+    return first
 
 
 # ------------------------------------------------------------------ WhatsApp

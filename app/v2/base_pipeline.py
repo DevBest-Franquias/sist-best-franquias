@@ -16,7 +16,7 @@ from sqlalchemy import func, or_, select
 from ..goals import now_br
 from ..models import Contact, db
 from . import crm
-from .models import V2Call, V2Lead, V2LeadEvent
+from .models import V2Cadence, V2Call, V2Lead, V2LeadEvent
 
 MAX_RETURN = 2000  # cards devolvidos de uma vez
 TIER_ORDER = {"A": 0, "B": 1, "C": 2}
@@ -72,8 +72,22 @@ def _int(value) -> int:
         raise crm.Refused("Use só números nas quantidades.") from None
 
 
-def transfer(base, ddds, quantity, distribute: bool, quotas: dict, user_id: int) -> dict[int | None, int]:
-    """Cria os cards em Lead novo. Devolve quantos ficaram com cada SDR (None = sem SDR)."""
+def chosen_cadence(value) -> V2Cadence | None:
+    """Cadência escolhida no Criar cards no Pipeline (vazio = a padrão)."""
+    from . import atividades
+
+    if not str(value or "").strip():
+        return atividades.default_cadence()
+    cadence = next((c for c in atividades.cadences() if str(c.id) == str(value).strip()), None)
+    if cadence is None:
+        raise crm.Refused("Essa cadência não existe mais. Escolha outra.")
+    return cadence
+
+
+def transfer(base, ddds, quantity, distribute: bool, quotas: dict, user_id: int,
+             cadence: V2Cadence | None = None) -> dict[int | None, int]:
+    """Cria os cards em Lead novo. Devolve quantos ficaram com cada SDR (None = sem SDR). A cadência começa quando o
+    SDR dá o play no card (2.0.0-alfa.129)."""
     from ..priority import contact_tiers
 
     # DDD escolhido sem contato livre não vira "todos os DDDs": a conta dá zero e o pedido é recusado
@@ -118,7 +132,7 @@ def transfer(base, ddds, quantity, distribute: bool, quotas: dict, user_id: int)
     now = now_br()
     origin = " ".join(base.name.split())[:120]
     leads = [V2Lead(name=c.full_name[:255], phone=c.phone, email=c.email, category="outbound", origin=origin,
-                    base_id=base.id, contact_id=c.id, sdr_id=owner, sdr_stage="novo", sdr_stage_at=now,
+                    base_id=base.id, contact_id=c.id, sdr_id=owner, cadence_id=cadence.id if cadence else None, sdr_stage="novo", sdr_stage_at=now,
                     created_at=now, created_by=user_id, updated_at=now)
              for c, owner in zip(contacts, owners)]
     db.session.add_all(leads)
@@ -127,6 +141,7 @@ def transfer(base, ddds, quantity, distribute: bool, quotas: dict, user_id: int)
     for lead in leads:
         who = names.get(lead.sdr_id)
         text = f"origem {origin} · card criado a partir da base" + (f" · SDR {who.display_name}" if who else "")
+        text += f" · cadência {cadence.name}" if cadence else ""
         events.append(V2LeadEvent(lead_id=lead.id, kind="criado", funnel="sdr", to_stage="novo", text=text,
                                   user_id=user_id, at=now))
     db.session.add_all(events)

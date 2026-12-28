@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.129] — 28/12/2026 · Cadência escolhida na base de leads
+
+- **Bases de leads → Criar cards no Pipeline**: a cadência dos leads se escolhe aqui, com a padrão já marcada. Ela começa quando o
+  SDR dá o play no card.
+- Com uma cadência diferente da padrão, os passos dela são agendados no play, no lugar da T1. Ligação não conectada segue para o
+  próximo passo, e os que sobram são encerrados quando o lead sai de Tentativa de contato.
+- **Ficha do lead**: saiu "Aplicar outra cadência". Qualificação SDR e Agendamento de reunião mostram só "Aguardando", com o
+  relógio, enquanto não há nada; o link de uma ligação feita por fora se cola no formulário da qualificação.
+
 ## [2.0.0-alfa.128] — 28/12/2026 · Card do pipeline alinhado
 
 - **Pipelines**: nos cards, a foto e os ícones têm o mesmo tamanho e os textos começam na mesma coluna.
