@@ -25,6 +25,7 @@ def test_canal_de_origem_abre_o_contato_na_base(app):
     cell = _origin(admin.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True))
     url = cell.split('href="')[1].split('"')[0]
     assert url.endswith(f"/bases/{base_id}?q={phone}#contatos") and url.startswith("/v2/")
+    assert "<svg" in cell.split("</span>")[1]  # 2.0.0-alfa.142: o ícone de abrir ao lado do nome
     page = admin.get(url.split("#")[0]).get_data(as_text=True)
     table = page.split('id="contatos"')[1].split("<tbody>")[1].split("</tbody>")[0]
     assert name in table and table.count("phone-link") == 1  # só o contato dele
