@@ -52,7 +52,7 @@
 {% block body %}
 <div class="v2-shell">
   <aside class="v2-side" id="v2-menu" aria-label="Menu do sistema">
-    {#- 2.0.0-alfa.138: a barra do topo saiu. A pessoa, as configurações e o sino abrem o menu lateral; o logo fecha -#}
+    {#- 2.0.0-alfa.138: a barra do topo saiu. A pessoa e o sino abrem o menu lateral; o logo e as configurações fecham -#}
     <div class="v2-hello">
       {#- Conta da pessoa: a foto (ou a inicial) e o nome abrem Editar perfil, Tema e Sair -#}
       {% set my_photo = photo_url(current_user) %}
@@ -80,19 +80,6 @@
           </form>
         </div>
       </details>
-      {% if nav.config %}
-      {#- Configurações: o ícone abre a lista de telas; o Backlog traz quanto da 2.0 está pronto (2.0.0-alfa.138) -#}
-      <details class="v2-me v2-cfg" data-top-menu>
-        <summary class="icon-btn {{ 'is-active' if nav.config_open }}" title="Configurações" aria-label="Configurações">{{ icon('settings', 16) }}</summary>
-        <div class="v2-me-menu" aria-label="Configurações">
-          <p class="v2-me-label v2-cfg-title">Configurações</p>
-          {% for t in nav.config %}
-          {% set pct = nav.progress.percent if t.key == 'andamento' and nav.progress else none %}
-          <a class="v2-me-opt {{ 'is-active' if t.active }}{{ ' v2-backlog-opt' if pct is not none }}" href="{{ t.url }}" {{ 'aria-current=page' if t.active }}>{{ icon(t.icon, 16) }}<span>{{ t.label }}</span>{% if pct is not none %}<b>{{ pct }}%</b><i class="v2-backlog-bar" aria-hidden="true"><i style="width: {{ pct }}%"></i></i>{% endif %}</a>
-          {% endfor %}
-        </div>
-      </details>
-      {% endif %}
       {% if nav.can_alerts %}
       {% set n_alerts = alert_count() %}
       <details class="bell" data-bell data-url="{{ url_for('alerts.new_alerts') }}" data-seen-url="{{ url_for('alerts.seen') }}">
@@ -190,6 +177,20 @@
         <img class="only-dark" src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias">
         <img class="v2-brand-mini" src="{{ url_for('static', filename='brand/favicon.png') }}?v=2" alt="Best Franquias">
       </a>
+      {% if nav.config %}
+      {#- Configurações: o ícone abre a lista de telas; o Backlog traz quanto da 2.0 está pronto (2.0.0-alfa.138).
+          Desde a alfa.139, no rodapé do menu, ao lado do logo -#}
+      <details class="v2-me v2-cfg" data-top-menu>
+        <summary class="icon-btn {{ 'is-active' if nav.config_open }}" title="Configurações" aria-label="Configurações">{{ icon('settings', 16) }}</summary>
+        <div class="v2-me-menu" aria-label="Configurações">
+          <p class="v2-me-label v2-cfg-title">Configurações</p>
+          {% for t in nav.config %}
+          {% set pct = nav.progress.percent if t.key == 'andamento' and nav.progress else none %}
+          <a class="v2-me-opt {{ 'is-active' if t.active }}{{ ' v2-backlog-opt' if pct is not none }}" href="{{ t.url }}" {{ 'aria-current=page' if t.active }}>{{ icon(t.icon, 16) }}<span>{{ t.label }}</span>{% if pct is not none %}<b>{{ pct }}%</b><i class="v2-backlog-bar" aria-hidden="true"><i style="width: {{ pct }}%"></i></i>{% endif %}</a>
+          {% endfor %}
+        </div>
+      </details>
+      {% endif %}
       {#- recolher o menu (2.0.0-alfa.94): ficam só os ícones; a escolha vale para as próximas telas -#}
       <button type="button" class="icon-btn v2-side-toggle" data-side-toggle aria-controls="v2-menu" title="Recolher o menu" aria-label="Recolher o menu">{{ icon('panel-left', 18) }}</button>
     </div>
