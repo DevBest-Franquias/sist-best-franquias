@@ -8,7 +8,7 @@ from .test_v2_ajustes_alfa85 import _setup
 
 def _card(client, lead_id):
     page = client.get("/v2/crm/funil-vendas").get_data(as_text=True)
-    return page.split(f'/v2/crm/leads/{lead_id}?funil=vendas"')[1].split("</a>")[0]
+    return page.split(f'href="/v2/crm/leads/{lead_id}?funil=vendas"')[1].split("</a>")[0]
 
 
 def test_alerta_no_card_sem_atividade_agendada(app):

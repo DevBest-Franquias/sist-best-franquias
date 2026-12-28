@@ -95,7 +95,11 @@ def test_admin_sem_a_funcao_sdr(app):
     sergio = add_user(app, "sergio", pd_role="sdr")
     com, sem = _lead(app, sdr=sergio), _lead(app, "Bia Reis", "21987654322")
     admin = login(app, "admin")
-    assert _board(admin).count("só quem tem a função SDR em Usuários pode iniciar") == 1
+    page = _board(admin)
+    why = "só quem tem a função SDR em Usuários pode iniciar"
+    # um card só com o play travado; desde a 2.0.0-alfa.153 o motivo vai também no arrastar (data-hold), do mesmo card
+    assert page.count(why) == 2 and len([b for b in page.split("<button")[1:] if why in b.split(">")[0]]) == 1
+    assert len([c for c in page.split("data-hold=\"")[1:] if why in c.split("\"")[0]]) == 1
     admin.post(f"/v2/crm/leads/{com}/play")
     admin.post(f"/v2/crm/leads/{sem}/play")
     assert _get(app, com).sdr_stage == "tentativa" and _get(app, com).sdr_id == sergio
