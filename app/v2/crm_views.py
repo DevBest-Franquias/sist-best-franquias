@@ -371,6 +371,7 @@ def crm_lead(lead_id):
                            cof_ligado=cof_pode and cof_publico.ligado(), items=items, journey=crm.journey(items),
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,
                            sdr_targets=crm.sdr_targets(lead),
+                           base_contact=crm.base_contact(lead) if current_user.is_admin else None,
                            held_by_meeting=crm.MEETING_HOLDS if crm.open_meeting(lead) is not None and current == "reuniao"
                            else "",
                            sales_targets=[] if lead.onb_stage else crm.sales_targets(lead),

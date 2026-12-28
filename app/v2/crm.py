@@ -427,6 +427,15 @@ def origin_base(form, user_id: int):
     return base
 
 
+def base_contact(lead: V2Lead):
+    """O contato do lead dentro da base de onde ele veio (None: não veio de base ou o contato saiu dela)."""
+    from ..models import Contact
+
+    if lead.contact_id and (contact := db.session.get(Contact, lead.contact_id)) is not None:
+        return contact
+    return Contact.query.filter_by(base_id=lead.base_id, phone=lead.phone).first() if lead.base_id else None
+
+
 def _add_contact(base, lead: V2Lead) -> None:
     """Põe o lead como contato da base (como entraria por planilha); se o telefone já está nela, não duplica."""
     from ..models import Contact
