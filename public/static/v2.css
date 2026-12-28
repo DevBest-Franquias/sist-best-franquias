@@ -2231,3 +2231,5 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 /* 2.0.0-alfa.136: canal de origem que abre o contato na base (administradores) */
 .v2-origin-link { color: var(--text-brand); text-decoration: underline; text-underline-offset: 3px; }
 #contatos { scroll-margin-top: 90px; }
+/* 2.0.0-alfa.137: Reagendar reunião em Agendamento de reunião */
+.bp-meet-again { width: 100%; justify-content: center; margin-top: var(--space-3); }

@@ -9,6 +9,7 @@
 {% macro records(m) %}{{ '1' if not sdr_ctx and can_record(m) }}{% endmacro %}
 {% set onb_ctx = funnel == 'onboarding' %}
 {% set closed = not open_lead %}
+{% set can_schedule = show.sdr and lead.sdr_stage in ('tentativa', 'retorno', 'reagendar') and not open_meeting %}
 {#- 2.0.0-alfa.136: para o admin, o canal de origem abre o contato dentro da base, em Bases de leads -#}
 {% macro origin_text() -%}
 {% if base_contact %}<a class="v2-origin-link" href="{{ url_for('v2_main.base_detail', base_id=base_contact.base_id, q=base_contact.phone, _anchor='contatos') }}" title="Abrir o contato na base de leads">{{ lead.origin or 'Base de leads' }}</a>{% else %}{{ lead.origin or '—' }}{% endif %}
@@ -175,6 +176,8 @@
             {% endif %}
           </div>
           {% endfor %}
+          {#- 2.0.0-alfa.137: sem reunião marcada (cancelada ou no-show), reagenda daqui mesmo, sem depender do Foco -#}
+          {% if meetings and can_schedule %}<button type="button" class="btn btn-sm btn-primary bp-meet-again" data-dialog-open="agendar">{{ icon('calendar-plus', 14) }}Reagendar reunião</button>{% endif %}
         </div>
       </details>
 
@@ -432,7 +435,7 @@
   {% endif %}
 </dialog>
 
-{% if show.sdr and lead.sdr_stage in ('tentativa', 'retorno', 'reagendar') and not open_meeting %}
+{% if can_schedule %}
 <dialog class="dialog dialog-md" id="agendar" aria-labelledby="agendar-titulo">
   <form method="post" action="{{ url_for('v2.crm_schedule', lead_id=lead.id) }}" data-schedule>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="atividade" value="">
