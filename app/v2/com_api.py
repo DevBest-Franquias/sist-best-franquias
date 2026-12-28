@@ -148,6 +148,25 @@ def dados(u: dict) -> dict:
 
 # ------------------------------------------------------------------ Comparativo SplitC
 
+def com_origem(linhas: list[dict], planilhas: list[dict]) -> list[dict]:
+    """Garante em cada linha do mês os ids das planilhas em que ela veio ("pls"): é o que diz a janela da linha. Linha
+    gravada antes das janelas não tem: vale a planilha em que entrou e, se não falta na última, a última."""
+    if not planilhas:  # mês de antes do registro das planilhas: as linhas não têm origem conhecida
+        return [{**linha, "pls": linha.get("pls", [])} for linha in linhas]
+    por_nome = {p["arquivo_nome"]: p["id"] for p in reversed(planilhas[1:])}
+    for linha in linhas:
+        if "pls" not in linha:
+            primeira = por_nome.get(linha.get("entrou"), planilhas[0]["id"])
+            ultima = planilhas[-1]["id"]
+            linha["pls"] = [primeira] + ([ultima] if ultima != primeira and not linha.get("ausente") else [])
+    return linhas
+
+
+def planilhas_do_mes(mes_id: str) -> list[dict]:
+    """Da primeira enviada para a última."""
+    return sorted(_linhas("splitc_planilhas", mes_id=mes_id), key=lambda p: (p["criado_em"], p["id"]))
+
+
 def splitc() -> list[dict]:
     """GET /splitc: os meses e as planilhas de cada um, sem as linhas (que são pesadas)."""
     lista = "CAST(linhas AS json)" if db.engine.dialect.name == "postgresql" else "linhas"
@@ -159,7 +178,7 @@ def splitc() -> list[dict]:
     for p in sorted(_linhas("splitc_planilhas"), key=lambda p: p["criado_em"]):
         planilhas.setdefault(p["mes_id"], []).append({
             "id": p["id"], "arquivoId": p["arquivo_id"] or None, "arquivoNome": p["arquivo_nome"], "n": p["n"],
-            "novas": p["novas"], "saiu": p["saiu"], "criadoEm": p["criado_em"], "criadoPor": p["criado_por"]})
+            "novas": p["novas"], "saiu": p["saiu"], "janela": p["janela"], "criadoEm": p["criado_em"], "criadoPor": p["criado_por"]})
     return [{"id": x["id"], "mes": x["mes"], "arquivoId": x["arquivo_id"] or None, "arquivoNome": x["arquivo_nome"],
              "n": x["n"], "marcas": x["marcas"], "criadoEm": x["criado_em"], "criadoPor": x["criado_por"],
              "planilhas": planilhas.get(x["id"], [])} for x in meses]
@@ -173,7 +192,8 @@ def splitc_mes(mes_id: str) -> dict | None:
     marcas = db.session.execute(select(k).where(k.c.mes_id == mes_id)).mappings()
     return {"id": x["id"], "mes": x["mes"], "arquivoId": x["arquivo_id"] or None, "arquivoNome": x["arquivo_nome"],
             "criadoEm": x["criado_em"], "criadoPor": x["criado_por"],
-            "linhas": [{**linha, "bruto": _reais(linha.get("bruto"))} for linha in _json(x["linhas"])],
+            "linhas": [{**linha, "bruto": _reais(linha.get("bruto"))} 
+                       for linha in com_origem(_json(x["linhas"]), planilhas_do_mes(mes_id))],
             "marcas": {m["chave"]: {"situacao": m["situacao"], "motivo": m["motivo"], "em": m["atualizado_em"],
                                     "por": m["atualizado_por"]} for m in marcas}}
 

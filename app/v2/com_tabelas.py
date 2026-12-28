@@ -61,7 +61,8 @@ ROTULOS = {nome: rotulo for nome, (rotulo, _c, _cols) in ESQUEMA.items()}
 CHAVES = {nome: chave for nome, (_r, chave, _cols) in ESQUEMA.items()}
 _INDICES = {"vendas": "franquia_id", "parcelas": "mes", "notas": "mes", "splitc_planilhas": "mes_id"}
 # colunas que só existem aqui: a cópia não mexe nelas
-LOCAIS = {"usuarios": ["user_id"]}  # User.id do BestPipe (só administrador e operador; nunca franqueado)
+LOCAIS = {"usuarios": ["user_id"],  # User.id do BestPipe (só administrador e operador; nunca franqueado)
+          "splitc_planilhas": ["janela"]}  # janela de pagamento, 1 a 4 (2.0.0-alfa.113); vazio = enviada antes das janelas
 
 
 def _tabela(nome: str) -> db.Table:

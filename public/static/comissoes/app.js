@@ -2074,9 +2074,9 @@ const CMP_COLS = {
   produto: {letra: null, nomes: ["splitc - produto", "fp: produto", "produto"]},
 };
 const CMP_TOL = 0.05; // diferença aceita por arredondamento (R$)
-// Registro mensal: uma planilha por mês (GET/POST /api/splitc). mesId = mês aberto na análise (undefined = o mais recente);
+// Janelas de pagamento mensal: 4 janelas por mês (GET/POST /api/splitc); ab = meses abertos na sanfona. mesId = mês aberto na análise (undefined = o mais recente);
 // cache = meses já baixados (id → dados); unidade = filtro ("" = todas, "_sem" = linhas sem unidade); filtro = quadro clicado
-let SPC = {lista: null, mesId: undefined, cache: {}, unidade: "", filtro: "", vis: [], reg: null};
+let SPC = {lista: null, ab: null, mesId: undefined, cache: {}, unidade: "", filtro: "", vis: [], reg: null};
 // Comissão a partir do bruto da planilha (a planilha não traz a comissão): bruto × 0,79 (sem os 21% de imposto) × 0,65
 const SPC_LIQ = 0.79, SPC_PCT = 0.65;
 const spcComissao = b => b == null ? null : r2(b * SPC_LIQ * SPC_PCT);
@@ -2242,7 +2242,7 @@ function spcCruzar(reg) {
   return res;
 }
 
-// Registro mensal: clicar na planilha abre os dados lidos dela num modal; o download fica só dentro do modal
+// Janelas de pagamento: clicar na planilha abre os dados lidos dela num modal; o download fica só dentro do modal
 async function spcVerPlanilha(id, nome, mes, em, por) {
   const baixar = `/v2/comissoes/api/arquivos/${encodeURIComponent(id)}?baixar=1`;
   openDialog(`${dlgHead(esc(nome), `Planilha de ${esc(mesLongo(mes))} · enviada em ${esc(dataBR(em))}${por ? " por " + esc(por) : ""}`)}
@@ -2348,6 +2348,63 @@ function spcCmpRes() {
       : `<div class="empty" style="padding:24px">Nenhuma linha neste grupo.</div>`}`;
 }
 
+/* janelas de pagamento do mês: uma sanfona por mês, com 4 janelas de até 4 arquivos */
+const SPC_MAX = 4;
+const SPC_JANELAS = [[1, "Janela 1 - Dia 15"], [2, "Janela 2 - Dia 20"], [3, "Janela 3 - Dia 25"], [4, "Janela 4 (excepcional) - Dia 29"]];
+const spcJanNome = j => (SPC_JANELAS.find(x => x[0] === j) || [])[1] || "";
+const spcCap = t => esc(t).replace(/^./, c => c.toUpperCase());
+const spcPls = x => !x ? [] : x.planilhas && x.planilhas.length ? x.planilhas : [{arquivoId: x.arquivoId, arquivoNome: x.arquivoNome, n: x.n, novas: x.n, saiu: 0, criadoEm: x.criadoEm, criadoPor: x.criadoPor}];
+const spcNaJanela = (x, j) => spcPls(x).filter(p => p.janela === j);
+// do mês atual até o mais antigo com planilha (no mínimo o mês anterior), mais algum mês à frente que já tenha planilha
+function spcMeses() {
+  const com = SPC.lista.map(x => x.mes), ini = [...com, addM(MES_ATUAL, -1)].sort()[0], meses = new Set(com);
+  for (let m = MES_ATUAL; m >= ini; m = addM(m, -1)) meses.add(m);
+  return [...meses].sort().reverse();
+}
+function spcAlterna(mes) {
+  const abre = !SPC.ab.has(mes); abre ? SPC.ab.add(mes) : SPC.ab.delete(mes);
+  const b = document.querySelector(`[data-spj="${mes}"]`); if (!b) return;
+  b.querySelector(".spj-abre").setAttribute("aria-expanded", abre); b.classList.toggle("aberta", abre); b.querySelector(".spj-corpo").hidden = !abre;
+}
+function spcMesJanelas(mes) {
+  const x = SPC.lista.find(y => y.mes === mes), pls = spcPls(x), ab = SPC.ab.has(mes), sem = pls.filter(p => !p.janela), usadas = SPC_JANELAS.filter(([j]) => spcNaJanela(x, j).length).length;
+  const s = n => n === 1 ? "" : "s";
+  return `<section class="spj-mes ${ab ? "aberta" : ""}" data-spj="${mes}">
+    <div class="spj-top"><button type="button" class="spj-abre" aria-expanded="${ab}" aria-controls="spj-${mes}" onclick="spcAlterna('${mes}')"><span class="nf-seta">${icon("chevron-right")}</span>
+        <span class="spj-tit"><b>${spcCap(mesLongo(mes))}</b><span>${x ? `${pls.length} arquivo${s(pls.length)}${usadas ? ` em ${usadas} janela${s(usadas)}` : ""} · ${x.n} linha${s(x.n)} · ${x.marcas} classificada${s(x.marcas)}` : "Nenhum arquivo ainda"}</span></span></button>
+      ${x ? `<div class="spj-ac">${x.id === SPC.mesId ? `<span class="badge b-brand">Em análise</span>` : `<button class="btn btn-ghost btn-s" onclick="spcAbrir('${x.id}')">${icon("eye")}Abrir análise</button>`}
+        ${isAdmin() ? `<button class="icon-btn" title="Excluir todas as planilhas deste mês" aria-label="Excluir as planilhas de ${esc(mesLongo(mes))}" onclick="spcExcluir('${x.id}')">${icon("trash-2")}</button>` : ""}</div>` : ""}</div>
+    <div class="spj-corpo" id="spj-${mes}" ${ab ? "" : "hidden"}>
+      ${sem.length ? `<div class="spj-sem"><div class="spj-sem-t">${icon("info")}<span><b>Sem janela definida.</b> ${sem.length === 1 ? "Este arquivo foi enviado" : "Estes arquivos foram enviados"} antes das janelas. Escolha a janela ${sem.length === 1 ? "dele" : "de cada um"}.</span></div>${sem.map(p => spcArquivo(x, p, true)).join("")}</div>` : ""}
+      <div class="spj-grid">${SPC_JANELAS.map(([j, nome]) => { const ls = spcNaJanela(x, j), cheia = ls.length >= SPC_MAX;
+        return `<div class="spj-jan"><div class="spj-jan-t"><b>${nome}</b><span class="num" aria-label="${ls.length} de ${SPC_MAX} arquivos">${ls.length}/${SPC_MAX}</span></div>
+          ${ls.length ? `<div class="spj-arqs">${ls.map(p => spcArquivo(x, p)).join("")}</div>` : `<p class="spj-vazia">Nenhum arquivo</p>`}
+          <button class="btn btn-ghost btn-s" onclick="spcEscolher('${mes}', ${j})" ${cheia ? `disabled title="A janela já tem ${SPC_MAX} arquivos"` : ""}>${icon("plus")}Adicionar arquivo</button></div>`; }).join("")}</div>
+    </div></section>`;
+}
+// um arquivo da janela: abre os dados lidos; o administrador exclui; sem janela, escolhe a janela
+function spcArquivo(x, p, semJanela) {
+  const nome = p.arquivoNome || "planilha", primeira = spcPls(x)[0] === p;
+  return `<div class="spj-arq"><div class="spc-pl">${p.arquivoId ? `<button type="button" class="spc-arq" data-id="${esc(p.arquivoId)}" data-nome="${esc(nome)}" onclick="spcVerPlanilha(this.dataset.id, this.dataset.nome, '${x.mes}', '${esc(String(p.criadoEm).slice(0, 10))}', this.dataset.por)" data-por="${esc(p.criadoPor || "")}" title="Ver os dados de ${esc(nome)}">${icon("file-spreadsheet")}<span>${esc(nome)}</span></button>` : `<span class="muted">${esc(nome)}</span>`}
+      <span class="spc-pl-info">${esc(dataBR(String(p.criadoEm).slice(0, 10)))}${p.criadoPor ? " · " + esc(p.criadoPor) : ""} · ${p.n} linha${p.n === 1 ? "" : "s"}${primeira ? "" : ` · <b class="spc-pl-n">${p.novas} nova${p.novas === 1 ? "" : "s"}</b>${p.saiu ? ` · <b class="spc-pl-s">${p.saiu} não ${p.saiu === 1 ? "veio" : "vieram"}</b>` : ""}`}</span></div>
+    ${semJanela && p.id ? `<select class="select spj-mover" aria-label="Janela de ${esc(nome)}" onchange="spcMover('${x.id}', '${p.id}', +this.value, this)"><option value="">Escolher janela</option>${SPC_JANELAS.map(([j, n]) => `<option value="${j}" ${spcNaJanela(x, j).length >= SPC_MAX ? "disabled" : ""}>${n}</option>`).join("")}</select>` : ""}
+    ${isAdmin() && p.id ? `<button class="icon-btn" title="Excluir este arquivo" aria-label="Excluir ${esc(nome)}" onclick="spcExcluirArquivo('${x.id}', '${p.id}')">${icon("trash-2")}</button>` : ""}</div>`;
+}
+async function spcMover(id, pid, janela, sel) {
+  if (!janela) return;
+  sel.disabled = true;
+  try { await api("PUT", `/splitc/${id}/planilhas/${pid}`, {janela}); } catch (e) { sel.disabled = false; sel.value = ""; return toast(e.message, true); }
+  SPC.lista = null; await spcRedesenha(); toast(`Arquivo na ${spcJanNome(janela)}`);
+}
+function spcExcluirArquivo(id, pid) {
+  const x = SPC.lista.find(y => y.id === id), p = x && spcPls(x).find(y => y.id === pid); if (!p) return;
+  confirmar(`Excluir ${esc(p.arquivoNome || "a planilha")}?`, `As linhas de ${esc(mesLongo(x.mes))} que só vieram neste arquivo saem da análise, com a classificação delas. As outras continuam.`, "Excluir", async btn => {
+    btn.disabled = true;
+    try { await api("DELETE", `/splitc/${id}/planilhas/${pid}`); } catch (e) { btn.disabled = false; return toast(e.message, true); }
+    closeDialog(); SPC.lista = null; delete SPC.cache[id]; await spcRedesenha(); toast("Arquivo excluído");
+  });
+}
+
 /* tela */
 async function telaComparativo() {
   if (!SPC.lista) {
@@ -2357,22 +2414,14 @@ async function telaComparativo() {
   if (!SPC.analises) { try { SPC.analises = await api("GET", "/splitc-analises"); } catch (e) { SPC.analises = []; toast(e.message, true); } }
   if (SPC.mesId === undefined || (SPC.mesId && !SPC.lista.some(x => x.id === SPC.mesId))) { SPC.mesId = SPC.lista[0]?.id || null; SPC.unidade = ""; SPC.filtro = ""; }
   if (SPC.mesId && !SPC.cache[SPC.mesId]) { try { SPC.cache[SPC.mesId] = await api("GET", "/splitc/" + SPC.mesId); } catch (e) { toast(e.message, true); } }
-  const reg = SPC.mesId ? SPC.cache[SPC.mesId] : null, lista = SPC.lista;
+  const reg = SPC.mesId ? SPC.cache[SPC.mesId] : null;
+  if (!SPC.ab) SPC.ab = new Set([reg ? reg.mes : MES_ATUAL]); // começa com o mês em análise aberto
   shell("comparativo", `
-    <div class="page-head"><div><h1>Comparativo SplitC</h1><p class="muted">Suba a planilha do SplitC de cada mês e confira, unidade por unidade, se cada apólice aparece no sistema e na planilha.</p></div>
+    <div class="page-head"><div><h1>Comparativo SplitC</h1><p class="muted">Suba as planilhas do SplitC de cada janela de pagamento e confira, unidade por unidade, se cada apólice aparece no sistema e na planilha.</p></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="dlgComoFunciona()">${icon("info")}Como funciona</button><button class="btn btn-primary" onclick="spcEscolher()">${icon("upload")}Subir planilha do mês</button><button class="btn btn-ghost" onclick="dlgCmpPlanilhas()">${icon("arrow-left-right")}Comparativo entre planilhas</button></div></div>
     <div class="card">
-      <div class="card-head"><div><h2>Registro mensal</h2><div class="muted" style="font-size:13px">O mês pode ter mais de uma planilha. Cada planilha nova é comparada com as linhas que o mês já tem: as linhas novas entram na análise, as que não vieram ficam marcadas, e as classificações feitas continuam.</div></div></div>
-      ${lista.length ? `<div class="tbl-wrap"><table class="tbl-cards compact spc-reg"><thead><tr><th>Mês</th><th>Planilhas enviadas</th><th class="r">Linhas</th><th class="r">Classificadas</th><th></th></tr></thead><tbody>
-      ${lista.map(x => { const pls = x.planilhas && x.planilhas.length ? x.planilhas : [{arquivoId: x.arquivoId, arquivoNome: x.arquivoNome, n: x.n, novas: x.n, saiu: 0, criadoEm: x.criadoEm, criadoPor: x.criadoPor}];
-        return `<tr class="${x.id === SPC.mesId ? "cmp-sel" : ""}"><td><b style="color:var(--text-strong)">${esc(mesLongo(x.mes))}</b>${pls.length > 1 ? `<div class="muted" style="font-size:12px">${pls.length} planilhas</div>` : ""}</td>
-        <td><div class="spc-pls">${pls.map((pl, k) => `<div class="spc-pl">${pl.arquivoId ? `<button type="button" class="spc-arq" data-id="${esc(pl.arquivoId)}" data-nome="${esc(pl.arquivoNome || "planilha")}" onclick="spcVerPlanilha(this.dataset.id, this.dataset.nome, '${x.mes}', '${esc(String(pl.criadoEm).slice(0, 10))}', '${esc(pl.criadoPor || "")}')" title="Ver os dados da planilha">${icon("file-spreadsheet")}<span>${esc(pl.arquivoNome || "planilha")}</span></button>` : `<span class="muted">${esc(pl.arquivoNome || "—")}</span>`}
-          <span class="spc-pl-info">${esc(dataBR(String(pl.criadoEm).slice(0, 10)))}${pl.criadoPor ? " · " + esc(pl.criadoPor) : ""} · ${pl.n} linha${pl.n === 1 ? "" : "s"}${k ? ` · <b class="spc-pl-n">${pl.novas} nova${pl.novas === 1 ? "" : "s"}</b>${pl.saiu ? ` · <b class="spc-pl-s">${pl.saiu} não vi${pl.saiu === 1 ? "eio" : "eram"}</b>` : ""}` : ""}</span></div>`).join("")}</div></td>
-        <td class="r num">${x.n}</td><td class="r num">${x.marcas}</td>
-        <td class="r" style="white-space:nowrap">${x.id === SPC.mesId ? `<span class="badge b-brand">Em análise</span>` : `<button class="btn btn-ghost btn-s" onclick="spcAbrir('${x.id}')">${icon("eye")}Abrir análise</button>`}
-          <button class="btn btn-ghost btn-s" onclick="spcEscolher('${x.mes}')" title="Juntar mais uma planilha a este mês">${icon("plus")}Adicionar planilha</button>
-          ${isAdmin() ? `<button class="icon-btn" title="Excluir as planilhas deste mês" aria-label="Excluir as planilhas de ${esc(mesLongo(x.mes))}" onclick="spcExcluir('${x.id}')">${icon("trash-2")}</button>` : ""}</td></tr>`; }).join("")}
-      </tbody></table></div>` : `<div class="empty">Nenhuma planilha ainda. Use <b>Subir planilha do mês</b> para enviar a primeira.</div>`}
+      <div class="card-head"><div><h2>Janelas de pagamento mensal</h2><div class="muted" style="font-size:13px">Abra o mês e coloque as planilhas em cada janela: até ${SPC_MAX} arquivos por janela. Todas as janelas do mês entram na mesma análise.</div></div></div>
+      <div class="spj">${spcMeses().map(spcMesJanelas).join("")}</div>
     </div>
     ${spcCardAnalises()}
     ${reg ? spcAnalise(reg) : ""}`);
@@ -2673,7 +2722,7 @@ function spcDlgPlan(i) {
 }
 // "Como funciona": colunas da planilha e o que cada coluna da análise mostra
 function dlgComoFunciona() {
-  openDialog(`${dlgHead("Como funciona", "Suba uma planilha por mês. A análise cruza cada linha com as parcelas cadastradas pelo contrato, e a classificação é feita por você.")}
+  openDialog(`${dlgHead("Como funciona", "Cada mês tem 4 janelas de pagamento, com até 4 arquivos cada. A análise cruza cada linha com as parcelas cadastradas pelo contrato, e a classificação é feita por você.")}
       <div class="tbl-wrap"><table class="tbl-cards compact"><thead><tr><th>Coluna da planilha do SplitC</th><th>No sistema</th></tr></thead><tbody>
         <tr><td><b>B · Sigla que recebeu</b></td><td>Sigla da unidade (Franquias → Editar)</td></tr>
         <tr><td><b>C · SplitC - competência</b></td><td>Mês da parcela (sugere o mês da planilha)</td></tr>
@@ -2689,7 +2738,7 @@ function dlgComoFunciona() {
         <tr><td><b>Conferência do valor</b></td><td><b>Igualado</b> quando bruto e comissão batem (diferença de até ${brl(CMP_TOL)}); senão, <b>Divergente</b></td></tr>
         <tr><td><b>Classificação</b></td><td>Feita por você: Confere ou Divergente (com o motivo)</td></tr>
       </tbody></table></div>
-      <div class="note" style="margin:16px 0 0">${icon("info")}<div>Uma planilha nova num mês que já tem planilha é juntada ao mês: as linhas novas entram (com "entrou em"), as que não vieram ficam marcadas ("não veio em") e as classificações continuam. "Substituir tudo" apaga as planilhas, as linhas e as classificações do mês. Contrato sem zeros à esquerda ou pontuação conta como o mesmo. Planilha em XLSX ou CSV.</div></div>
+      <div class="note" style="margin:16px 0 0">${icon("info")}<div>As planilhas das 4 janelas somam na mesma análise do mês. Linha que o mês já tem não entra de novo, mesmo em outra janela; as novas entram (com "entrou em") e as classificações continuam. Se a janela já tem planilha, as linhas dela que não vieram na nova ficam marcadas ("não veio em"). "Substituir a janela" troca só as planilhas daquela janela. Contrato sem zeros à esquerda ou pontuação conta como o mesmo. Planilha em XLSX ou CSV.</div></div>
       <div class="dialog-foot" style="margin-top:20px"><button class="btn btn-primary" onclick="closeDialog()">Entendi</button></div>`, "wide2");
 }
 function spcExcluir(id) {
@@ -2697,14 +2746,14 @@ function spcExcluir(id) {
   confirmar(`Excluir as planilhas de ${mesLongo(x.mes)}?`, "Todas as planilhas do mês, as linhas e as classificações feitas serão apagadas. As vendas não mudam.", "Excluir",
     btn => acao(async () => { await api("DELETE", "/splitc/" + id); closeDialog(); SPC.lista = null; delete SPC.cache[id]; if (SPC.mesId === id) SPC.mesId = undefined; }, "Planilha excluída", btn));
 }
-// "Subir planilha do mês" (ou "Adicionar planilha" de um mês): escolhe o arquivo, lê no navegador e confirma o mês
-function spcEscolher(mesFixo) {
+// "Subir planilha do mês" (ou "Adicionar arquivo" de uma janela): escolhe o arquivo, lê no navegador e confirma o mês e a janela
+function spcEscolher(mesFixo, janFixa) {
   const inp = document.createElement("input");
   inp.type = "file"; inp.accept = ".xlsx,.csv";
-  inp.onchange = () => { const f = inp.files[0]; if (!f) return; if (f.size > 20 * 1024 * 1024) return toast("A planilha passa de 20 MB.", true); spcPreparar(f, mesFixo); };
+  inp.onchange = () => { const f = inp.files[0]; if (!f) return; if (f.size > 20 * 1024 * 1024) return toast("A planilha passa de 20 MB.", true); spcPreparar(f, mesFixo, janFixa); };
   inp.click();
 }
-async function spcPreparar(file, mesFixo) {
+async function spcPreparar(file, mesFixo, janFixa) {
   toast("Lendo a planilha…");
   let linhas;
   try { linhas = await cmpLerPlanilha(file); if (!linhas.length) throw new Error("A planilha não tem linhas com dados."); }
@@ -2716,64 +2765,68 @@ async function spcPreparar(file, mesFixo) {
   const meses = []; for (let m = addM(MES_ATUAL, 1); m >= addM(MES_ATUAL, -24); m = addM(m, -1)) meses.push(m);
   if (!meses.includes(sugerido)) meses.push(sugerido);
   SPC.envio = {file, linhas: linhas.map(l => ({sigla: l.sigla, competencia: l.competencia, cliente: l.cliente, contrato: l.contrato, fornecedor: l.fornecedor, parcela: l.parcela, produto: l.produto, bruto: l.bruto}))};
-  openDialog(`${dlgHead(mesFixo ? `Adicionar planilha em ${mesLongo(mesFixo)}` : "Subir planilha do mês", `${esc(file.name)} · ${linhas.length} linha${linhas.length === 1 ? "" : "s"}`)}
+  openDialog(`${dlgHead(mesFixo ? `Adicionar em ${mesLongo(mesFixo)}` : "Subir planilha do mês", `${esc(file.name)} · ${linhas.length} linha${linhas.length === 1 ? "" : "s"}`)}
     <div class="field"><label for="spc-mes">Mês da planilha</label><select class="select" id="spc-mes" ${mesFixo ? "disabled" : ""} onchange="spcAvisoSubst()">${meses.map(m => `<option value="${m}" ${m === sugerido ? "selected" : ""}>${mesLongo(m)}</option>`).join("")}</select>
       <span class="help">Competências na planilha: ${Object.entries(porComp).sort().map(([k, n]) => `${k ? mesMedio(k) : "sem competência"} (${n})`).join(", ")}</span></div>
+    <div class="field"><label for="spc-jan">Janela de pagamento</label><select class="select" id="spc-jan" ${janFixa ? "disabled" : ""} onchange="spcAvisoSubst()"><option value="">Escolha a janela</option>${SPC_JANELAS.map(([j, n]) => `<option value="${j}" ${j === janFixa ? "selected" : ""}>${n}</option>`).join("")}</select></div>
     ${Object.keys(semUni).length ? `<div class="note" style="margin:0 0 12px;background:var(--warning-soft);color:var(--warning-ink)">${icon("info")}<div><b>Siglas sem unidade cadastrada:</b> ${Object.entries(semUni).map(([sg, n]) => `${esc(sg)} (${n})`).join(", ")}. As linhas entram na análise como "Sem unidade". Cadastre a sigla em Franquias → Editar para ligá-las à unidade.</div></div>` : ""}
     <div class="field"><label>Confira as primeiras linhas lidas</label><div class="tbl-wrap"><table class="compact spc-prev"><thead><tr><th>Cliente</th><th>Apólice (coluna B)</th><th class="r">B - bruto (coluna F)</th><th class="r">C - comissão</th></tr></thead><tbody>
       ${linhas.slice(0, 5).map(l => `<tr><td>${esc(l.cliente || "—")}</td><td class="num">${esc(l.contrato || "—")}</td><td class="r num">${l.bruto == null ? "—" : brl(l.bruto)}</td><td class="r num">${l.bruto == null ? "—" : brl(spcComissao(l.bruto))}</td></tr>`).join("")}
       </tbody></table></div><span class="help">C = bruto × 0,79 × 0,65.</span></div>
     <div id="spc-subst"></div>
-    <div class="dialog-foot" style="margin-top:16px"><button class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-ghost spc-subst-btn" id="spc-subst-btn" style="display:none" onclick="spcSubstituir(this)">${icon("refresh-cw")}Substituir tudo</button><button class="btn btn-primary" id="spc-ok" onclick="spcConfirmar(this)">${icon("upload")}Registrar planilha</button></div>`);
+    <div class="dialog-foot" style="margin-top:16px"><button class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-ghost spc-subst-btn" id="spc-subst-btn" style="display:none" onclick="spcSubstituir(this)">${icon("refresh-cw")}Substituir a janela</button><button class="btn btn-primary" id="spc-ok" onclick="spcConfirmar(this)">${icon("upload")}Registrar planilha</button></div>`);
   spcAvisoSubst();
 }
 // Identidade da linha (a API usa a mesma conta): contrato, parcela, competência, bruto em centavos, sigla e cliente
 const spcChaveLinha = l => [cmpContrato(l.contrato), String(l.parcela ?? "").trim(), l.competencia || "", l.bruto == null ? "" : String(Math.round(l.bruto * 100)), String(l.sigla ?? "").toUpperCase(), cmpNorm(l.cliente)].join("|");
-// Compara a planilha nova com as linhas que o mês já tem: novas (entram) e as do mês que não vieram (ficam marcadas)
-function spcDiff(atuais, novas) {
+// Compara a planilha nova com as linhas que o mês já tem: novas (entram) e as da mesma janela que não vieram (ficam marcadas)
+function spcDiff(atuais, novas, daJanela) {
   const livres = new Map(), usadas = new Set(), entram = [];
   atuais.forEach((l, i) => { const k = spcChaveLinha(l); if (!livres.has(k)) livres.set(k, []); livres.get(k).push(i); });
   novas.forEach(l => { const f = livres.get(spcChaveLinha(l)); if (f && f.length) usadas.add(f.shift()); else entram.push(l); });
-  return {entram, saem: atuais.filter((l, i) => !usadas.has(i))};
+  return {entram, saem: atuais.filter((l, i) => !usadas.has(i) && (l.pls || []).some(p => daJanela.has(p)))};
 }
 // Mês que já tem planilha: mostra o que muda ao juntar esta planilha (linhas novas e linhas que não vieram)
 async function spcAvisoSubst() {
   const mes = $("#spc-mes")?.value, x = (SPC.lista || []).find(y => y.mes === mes), box = $("#spc-subst"), ok = $("#spc-ok"), sb = $("#spc-subst-btn");
   if (!box || !ok) return;
-  sb.style.display = x ? "" : "none"; sb.dataset.conf = ""; sb.innerHTML = `${icon("refresh-cw")}Substituir tudo`; sb.classList.remove("btn-danger");
-  ok.innerHTML = `${icon(x ? "plus" : "upload")}${x ? "Adicionar ao mês" : "Registrar planilha"}`;
-  if (!x) { box.innerHTML = ""; return; }
+  const jan = +$("#spc-jan").value || 0, pls = jan ? spcNaJanela(x, jan) : [], cheia = pls.length >= SPC_MAX;
+  sb.style.display = pls.length ? "" : "none"; sb.dataset.conf = ""; sb.innerHTML = `${icon("refresh-cw")}Substituir a janela`; sb.classList.remove("btn-danger");
+  ok.disabled = !jan || cheia;
+  ok.innerHTML = `${icon(x ? "plus" : "upload")}${x ? "Adicionar à janela" : "Registrar planilha"}`;
+  if (!x || !jan) { box.innerHTML = ""; return; }
   box.innerHTML = `<div class="note" style="margin:0">${icon("info")}<div>Comparando com as planilhas de ${esc(mesLongo(mes))}…</div></div>`;
   let reg; try { reg = SPC.cache[x.id] || (SPC.cache[x.id] = await api("GET", "/splitc/" + x.id)); } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
-  if ($("#spc-mes")?.value !== mes) return;
-  const d = spcDiff(reg.linhas, SPC.envio.linhas), np = (x.planilhas || []).length || 1;
+  if ($("#spc-mes")?.value !== mes || (+$("#spc-jan")?.value || 0) !== jan) return;
+  const ids = new Set(pls.map(p => p.id)), d = spcDiff(reg.linhas, SPC.envio.linhas, ids), np = pls.length, nl = reg.linhas.filter(l => (l.pls || []).some(p => ids.has(p))).length;
   const lista = ls => `<ul class="spc-diff-l">${ls.slice(0, 6).map(l => `<li><b>${esc(l.cliente || "Sem cliente")}</b> · <span class="num">${esc(l.contrato || "sem contrato")}</span>${l.parcela ? ` · parcela ${esc(l.parcela)}` : ""}${l.bruto != null ? ` · ${brl(l.bruto)}` : ""}</li>`).join("")}${ls.length > 6 ? `<li class="muted">e mais ${ls.length - 6}</li>` : ""}</ul>`;
   box.innerHTML = `<div class="spc-diff">
-    <div class="spc-diff-t">${esc(mesLongo(mes)).replace(/^./, c => c.toUpperCase())} já tem ${np} planilha${np > 1 ? "s" : ""} e ${reg.linhas.length} linhas. Ao adicionar esta planilha:</div>
-    ${!d.entram.length && !d.saem.length ? `<div class="spc-diff-b">${icon("circle-check")}<div>As linhas são as mesmas do mês: nada muda na análise. A planilha fica registrada.</div></div>` : ""}
+    <div class="spc-diff-t">${esc(spcJanNome(jan))} ${np ? `já tem ${np} arquivo${np > 1 ? "s" : ""} e ${nl} linha${nl === 1 ? "" : "s"}` : "ainda está vazia"}. ${cheia ? `O limite é de ${SPC_MAX} arquivos: exclua um deles ou substitua a janela.` : "Ao adicionar esta planilha:"}</div>
+    ${!d.entram.length && !d.saem.length ? `<div class="spc-diff-b">${icon("circle-check")}<div>As linhas já estão no mês: nada muda na análise. A planilha fica registrada.</div></div>` : ""}
     ${d.entram.length ? `<div class="spc-diff-b spc-diff-n">${icon("plus")}<div><b>${d.entram.length} linha${d.entram.length > 1 ? "s novas entram" : " nova entra"}</b> na análise.${lista(d.entram)}</div></div>` : ""}
-    ${d.saem.length ? `<div class="spc-diff-b spc-diff-s">${icon("info")}<div><b>${d.saem.length} linha${d.saem.length > 1 ? "s" : ""} do mês não ${d.saem.length > 1 ? "vieram" : "veio"}</b> nesta planilha. Continua${d.saem.length > 1 ? "m" : ""} na análise, com o aviso "não veio em ${esc(SPC.envio.file.name)}".${lista(d.saem)}</div></div>` : ""}
-    <div class="muted" style="font-size:12px;margin-top:8px">As classificações feitas continuam. "Substituir tudo" apaga as planilhas, as ${reg.linhas.length} linhas e as ${x.marcas} classificações do mês e fica só com esta planilha.</div></div>`;
+    ${d.saem.length ? `<div class="spc-diff-b spc-diff-s">${icon("info")}<div><b>${d.saem.length} linha${d.saem.length > 1 ? "s" : ""} da janela não ${d.saem.length > 1 ? "vieram" : "veio"}</b> nesta planilha. Continua${d.saem.length > 1 ? "m" : ""} na análise, com o aviso "não veio em ${esc(SPC.envio.file.name)}".${lista(d.saem)}</div></div>` : ""}
+    <div class="muted" style="font-size:12px;margin-top:8px">As classificações feitas continuam.${np ? ` "Substituir a janela" tira ${np > 1 ? `os ${np} arquivos` : "o arquivo"} desta janela, com as linhas e as classificações que só ${np > 1 ? "eles trouxeram" : "ele trouxe"}, e coloca esta planilha. As outras janelas não mudam.` : ""}</div></div>`;
 }
-// "Substituir tudo": pede um segundo clique antes de apagar o mês
+// "Substituir a janela": pede um segundo clique antes de tirar as planilhas da janela
 function spcSubstituir(btn) {
-  if (!btn.dataset.conf) { btn.dataset.conf = "1"; btn.classList.add("btn-danger"); btn.innerHTML = `${icon("refresh-cw")}Confirmar: apagar e substituir`; return; }
+  if (!btn.dataset.conf) { btn.dataset.conf = "1"; btn.classList.add("btn-danger"); btn.innerHTML = `${icon("refresh-cw")}Confirmar: tirar e substituir`; return; }
   spcConfirmar(btn, "substituir");
 }
 async function spcConfirmar(btn, modo) {
   const mes = $("#spc-mes").value, existente = (SPC.lista || []).find(y => y.mes === mes), env = SPC.envio;
-  if (!env) return;
+  const janela = +$("#spc-jan").value || null;
+  if (!env || !janela) return;
   modo = existente ? (modo || "adicionar") : "";
   document.querySelectorAll("#layer .dialog-foot .btn").forEach(b => b.disabled = true);
   let r;
   try {
     const arquivoId = await enviaArquivo({file: env.file});
-    r = await api("POST", "/splitc", {mes, arquivoId, arquivoNome: env.file.name, linhas: env.linhas, modo});
+    r = await api("POST", "/splitc", {mes, arquivoId, arquivoNome: env.file.name, linhas: env.linhas, modo, janela});
   } catch (e) { document.querySelectorAll("#layer .dialog-foot .btn").forEach(b => b.disabled = false); return toast(e.message, true); }
   closeDialog(); SPC.envio = null; SPC.lista = null; if (existente) delete SPC.cache[existente.id];
-  SPC.mesId = r.id; SPC.filtro = ""; if (!existente) SPC.unidade = "";
+  SPC.mesId = r.id; SPC.ab?.add(mes); SPC.filtro = ""; if (!existente) SPC.unidade = "";
   await telaComparativo();
-  toast(modo === "adicionar" ? `Planilha adicionada em ${mesLongo(mes)}: ${r.novas} linha${r.novas === 1 ? " nova" : "s novas"}${r.saiu ? `, ${r.saiu} não ${r.saiu === 1 ? "veio" : "vieram"}` : ""}` : modo === "substituir" ? `Planilhas de ${mesLongo(mes)} substituídas` : `Planilha de ${mesLongo(mes)} registrada`);
+  toast(modo === "adicionar" ? `Planilha adicionada em ${mesLongo(mes)}: ${r.novas} linha${r.novas === 1 ? " nova" : "s novas"}${r.saiu ? `, ${r.saiu} não ${r.saiu === 1 ? "veio" : "vieram"}` : ""}` : modo === "substituir" ? `${spcJanNome(janela)} substituída em ${mesLongo(mes)}` : `Planilha registrada em ${mesLongo(mes)}, ${spcJanNome(janela)}`);
 }
 
 /* ---- Franquias ---- */

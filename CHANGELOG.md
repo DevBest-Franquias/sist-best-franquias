@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.113] — 28/12/2026 · Janelas de pagamento no Comparativo SplitC
+
+- "Registro mensal" virou **Janelas de pagamento mensal**: uma sanfona por mês, cada uma com 4 janelas (dias 15, 20, 25 e
+  29, a excepcional) de até 4 arquivos.
+- As planilhas de todas as janelas somam na mesma análise do mês. Uma linha só fica como "não veio" quando falta numa
+  planilha nova da **mesma janela**.
+- O administrador exclui **um arquivo só**: saem as linhas que só ele trouxe. "Substituir" troca só a janela.
+- Planilha enviada antes das janelas aparece como **Sem janela definida**, para escolher a janela dela.
+
 ## [2.0.0-alfa.112] — 28/12/2026 · Botão Ligar para o SDR em todos os leads dele
 
 - Na ficha do lead, o SDR vê **Ligar** em toda atividade de ligação dos leads dele, mesmo quando o responsável pela

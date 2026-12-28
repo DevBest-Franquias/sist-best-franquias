@@ -26,8 +26,8 @@ from sqlalchemy import func, select, text
 from werkzeug.security import generate_password_hash
 
 from ..models import AppSetting, db, find_user_by_email, request_cache
-from . import cof_arquivos
-from .com_api import _nocase
+from . import cof_arquivos, com_api
+from .com_api import _linhas, _nocase
 from .com_tabelas import SENHAS, SESSOES, TABELAS
 
 CHAVE = "v2.comissoes"
@@ -38,6 +38,7 @@ TIPOS_ARQUIVO = {"application/pdf": "pdf", "image/png": "png", "image/jpeg": "jp
                  "application/xml": "xml", "text/xml": "xml", XLSX: "xlsx", "text/csv": "csv"}
 TIPOS_FOTO = ("image/png", "image/jpeg", "image/webp")
 MAX_LINHAS_SPLITC = 6000
+JANELAS_SPLITC, MAX_POR_JANELA = (1, 2, 3, 4), 4  # janelas de pagamento do mês: dias 15, 20, 25 e 29
 ETAPAS_NOTA = {"faturamento": ("", "solicitado_cliente", "enviado_cliente", "pag_solicitado", "pag_realizado"),
                "royalty": ("", "solicitada_fin", "enviada_fin", "enviada_franq")}
 AUSENTE = object()  # campo que não veio (em JavaScript, undefined: não é o mesmo que null)
@@ -848,10 +849,58 @@ def _soltar_planilhas(ids: list[str]) -> list[str]:
     return chaves
 
 
+def _janela(v, obrigatoria=False) -> int | None:
+    if _vazio(v) and not obrigatoria:
+        return None
+    if isinstance(v, bool) or v not in JANELAS_SPLITC:
+        raise Erro(400, "Escolha a janela de pagamento.")
+    return int(v)
+
+
+def _cabe_na_janela(mes_id: str, janela: int) -> None:
+    if len(_linhas("splitc_planilhas", mes_id=mes_id, janela=janela)) >= MAX_POR_JANELA:
+        raise Erro(409, f"A janela {janela} já tem {MAX_POR_JANELA} arquivos.")
+
+
+def _tirar_planilhas(mes: dict, saem: set[str]) -> list[str]:
+    """Tira planilhas do mês com as linhas que só elas trouxeram. As outras linhas ficam, com a classificação de cada
+    uma (a chave dela é a posição na lista, por isso é refeita). Devolve os arquivos que as planilhas usavam."""
+    todas = com_api.planilhas_do_mes(mes["id"])
+    linhas = com_api.com_origem(json.loads(mes["linhas"] or "[]"), todas)
+    ficam = [p for p in todas if p["id"] not in saem]
+    nomes = {p["id"]: p["arquivo_nome"] or "planilha nova" for p in ficam}
+    nomes_que_saem = {p["arquivo_nome"] or "planilha nova" for p in todas if p["id"] in saem}
+    resto, posicao = [], {}
+    for i, linha in enumerate(linhas):
+        antes, linha["pls"] = linha["pls"], [p for p in linha["pls"] if p not in saem]
+        if antes and not linha["pls"]:
+            continue
+        if antes and antes[0] != linha["pls"][0]:
+            linha["entrou"] = nomes[linha["pls"][0]]
+            if linha["pls"][0] == ficam[0]["id"]:
+                linha.pop("entrou")
+        if linha.get("ausente") in nomes_que_saem:
+            linha.pop("ausente")
+        posicao[f"p{i}"] = f"p{len(resto)}"
+        resto.append(linha)
+    marcas = _linhas("splitc_marcas", mes_id=mes["id"])
+    _apagar("splitc_marcas", mes_id=mes["id"])
+    _inserir("splitc_marcas", *({**m, "chave": posicao.get(m["chave"], m["chave"])} for m in marcas
+                                if m["chave"] in posicao or m["chave"].startswith("s:")))
+    for id_ in saem:
+        _apagar("splitc_planilhas", id=id_)
+    novo = {"linhas": _json(resto)}
+    if ficam:
+        novo |= {"arquivo_id": ficam[0]["arquivo_id"], "arquivo_nome": ficam[0]["arquivo_nome"]}
+    _mudar("splitc_meses", {"id": mes["id"]}, **novo)
+    return sorted({p["arquivo_id"] for p in todas if p["id"] in saem and p["arquivo_id"]})
+
+
 @rota("POST", "/splitc")
 def splitc_enviar(u, b):
     """Mês novo: cria. Mês que já tem planilha: "adicionar" junta (linha nova marcada com "entrou", a que não veio com
-    "ausente", classificações mantidas) e "substituir" apaga o que havia e grava a nova."""
+    "ausente", classificações mantidas) e "substituir" apaga o que havia e grava a nova. Com a janela de pagamento, só
+    as linhas da mesma janela podem faltar na planilha nova, e "substituir" troca só as planilhas da janela."""
     mes, agora, nome = _mes(b.get("mes")), _agora(), _texto(b.get("arquivoNome"))
     lista = _lista(b.get("linhas"))
     if not lista:
@@ -860,15 +909,25 @@ def splitc_enviar(u, b):
         raise Erro(400, f"A planilha passa de {MAX_LINHAS_SPLITC} linhas.")
     linhas = [_linha_splitc(v) for v in lista]
     arquivo_id = _arquivo_ou_nada(b.get("arquivoId"), "Arquivo da planilha não encontrado.")
-    antiga = _um("splitc_meses", mes=mes)
+    antiga, janela = _um("splitc_meses", mes=mes), _janela(b.get("janela"))
     modo = ("substituir" if b.get("modo") == "substituir" or b.get("substituir") is True
             else "adicionar" if b.get("modo") == "adicionar" else "")
     if antiga and not modo:
         raise Erro(409, "Este mês já tem planilha. Escolha adicionar ou substituir.")
-    envio = {"id": _id(), "arquivo_id": arquivo_id, "arquivo_nome": nome, "n": len(linhas), "criado_em": agora,
+    velhos: list[str] = []
+    if antiga and janela and modo == "substituir":
+        da_janela = {p["id"] for p in _linhas("splitc_planilhas", mes_id=antiga["id"], janela=janela)}
+        if len(da_janela) < len(_linhas("splitc_planilhas", mes_id=antiga["id"])):  # as outras janelas ficam como estão
+            velhos = _tirar_planilhas(antiga, da_janela) if da_janela else []
+            antiga, modo = _um("splitc_meses", mes=mes), "adicionar"
+    elif antiga and janela:
+        _cabe_na_janela(antiga["id"], janela)
+    envio = {"id": _id(), "janela": janela, "arquivo_id": arquivo_id, "arquivo_nome": nome, "n": len(linhas), "criado_em": agora,
              "criado_por": u["nome"]}
     if antiga and modo == "adicionar":
-        atuais = json.loads(antiga["linhas"] or "[]")
+        planilhas = com_api.planilhas_do_mes(antiga["id"])
+        atuais = com_api.com_origem(json.loads(antiga["linhas"] or "[]"), planilhas)
+        da_janela = {p["id"] for p in planilhas if janela is None or p["janela"] == janela}
         livres: dict[tuple, list[int]] = {}
         for i, linha in enumerate(atuais):
             livres.setdefault(_chave_linha(linha), []).append(i)
@@ -878,20 +937,23 @@ def splitc_enviar(u, b):
             if fila:
                 usadas.add(fila.pop(0))
             else:
-                novas.append({**linha, "entrou": nome or "planilha nova"})
+                novas.append({**linha, "entrou": nome or "planilha nova", "pls": [envio["id"]]})
+        saiu = 0
         for i, linha in enumerate(atuais):
             if i in usadas:
                 linha.pop("ausente", None)
-            else:
+                linha["pls"].append(envio["id"])
+            elif da_janela.intersection(linha["pls"]):
                 linha["ausente"] = nome or "planilha nova"
+                saiu += 1
         if len(atuais) + len(novas) > MAX_LINHAS_SPLITC:
             raise Erro(400, f"O mês passaria de {MAX_LINHAS_SPLITC} linhas.")
-        saiu = len(atuais) - len(usadas)
         _mudar("splitc_meses", {"id": antiga["id"]}, linhas=_json(atuais + novas))
         _inserir("splitc_planilhas", {**envio, "mes_id": antiga["id"], "novas": len(novas), "saiu": saiu})
-        return {"id": antiga["id"], "adicionou": True, "novas": len(novas), "saiu": saiu}
+        return {"id": antiga["id"], "adicionou": True, "novas": len(novas), "saiu": saiu}, _soltar_planilhas(velhos)
     velhos = _apagar_mes(antiga["id"]) if antiga else []
     id_ = _id()
+    linhas = [{**linha, "pls": [envio["id"]]} for linha in linhas]
     _inserir("splitc_meses", {"id": id_, "mes": mes, "arquivo_id": arquivo_id, "arquivo_nome": nome,
                               "linhas": _json(linhas), "criado_em": agora, "criado_por": u["nome"]})
     _inserir("splitc_planilhas", {**envio, "mes_id": id_, "novas": len(linhas), "saiu": 0})
@@ -902,6 +964,34 @@ def splitc_enviar(u, b):
 def splitc_excluir(u, b, id_):
     _achar("splitc_meses", id_, 404, "Planilha do mês não encontrada.")
     return OK, _soltar_planilhas(_apagar_mes(id_))
+
+
+def _achar_planilha(mes_id: str, id_: str) -> dict:
+    planilha = _um("splitc_planilhas", id=id_, mes_id=mes_id)
+    if planilha is None:
+        raise Erro(404, "Planilha não encontrada.")
+    return planilha
+
+
+@rota("DELETE", "/splitc/<id_>/planilhas/<planilha_id>", admin=True)
+def splitc_excluir_planilha(u, b, id_, planilha_id):
+    """Uma planilha só. Era a única do mês: o mês sai junto, com as classificações."""
+    mes = _achar("splitc_meses", id_, 404, "Planilha do mês não encontrada.")
+    _achar_planilha(id_, planilha_id)
+    linhas = com_api.com_origem(json.loads(mes["linhas"] or "[]"), com_api.planilhas_do_mes(id_))
+    if all(linha["pls"] == [planilha_id] for linha in linhas) and len(_linhas("splitc_planilhas", mes_id=id_)) == 1:
+        return {**OK, "mes": False}, _soltar_planilhas(_apagar_mes(id_))
+    return {**OK, "mes": True}, _soltar_planilhas(_tirar_planilhas(mes, {planilha_id}))
+
+
+@rota("PUT", "/splitc/<id_>/planilhas/<planilha_id>")
+def splitc_mudar_janela(u, b, id_, planilha_id):
+    """Põe a planilha em outra janela (é como as enviadas antes das janelas ganham a delas)."""
+    janela = _janela(b.get("janela"), obrigatoria=True)
+    if _achar_planilha(id_, planilha_id)["janela"] != janela:
+        _cabe_na_janela(id_, janela)
+        _mudar("splitc_planilhas", {"id": planilha_id}, janela=janela)
+    return OK
 
 
 @rota("PUT", "/splitc/<id_>/marcas")
