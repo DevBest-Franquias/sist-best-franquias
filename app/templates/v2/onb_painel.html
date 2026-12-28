@@ -4,10 +4,7 @@
 {% block title %}Painel de implantação{% endblock %}
 {% block version_footer %}{% endblock %}
 {% block content %}
-<div class="v2-head v2-head-row onb-top">
-  <h1>Painel de implantação</h1>
-  <p class="muted" data-live-count>{{ total }} {{ 'franqueado' if total == 1 else 'franqueados' }}{% if late %} · <b class="text-danger">{{ late }} com atraso</b>{% endif %}</p>
-</div>
+<div class="v2-head onb-top"><h1>Painel de implantação</h1></div>
 <form class="v2-toolbar v2-filters" method="get" role="search" data-live>
   <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
   {% if team %}<select data-people-pick name="pessoa" aria-label="Implantador"><option value="">Todos os implantadores</option>{% for u in choices %}{{ person_option(u, owner == u.id) }}{% endfor %}</select>{% endif %}
@@ -15,6 +12,19 @@
 </form>
 
 <div data-live-area>
+{#- 2.0.0-alfa.146: o retrato de todos os projetos antes do quadro -#}
+{% if total %}<section class="onb-over" aria-label="Resumo da implantação">
+  <div class="onb-over-main">
+    <p><b>{{ view.total }}</b> {{ 'franqueado' if view.total == 1 else 'franqueados' }} em implantação</p>
+    <div class="onb-over-bar" aria-hidden="true">{% for kind, label, n in view.parts %}<i class="is-{{ kind }}" style="flex-grow: {{ n }}"></i>{% endfor %}</div>
+    <ul>{% for kind, label, n in view.parts %}<li class="is-{{ kind }}"><b>{{ n }}</b> {{ label|lower }}</li>{% endfor %}</ul>
+  </div>
+  <div class="onb-over-tiles">
+    <div>{{ ring(view.pct, view.pct ~ '%', view.pct ~ '% das etapas concluídas') }}<span><b>{{ view.done }} de {{ view.steps }}</b><small>etapas concluídas</small></span></div>
+    <div><span><b class="{{ 'text-danger' if view.late_steps }}">{{ view.late_steps }}</b><small>{{ 'etapa atrasada' if view.late_steps == 1 else 'etapas atrasadas' }}</small></span></div>
+    <div><span><b>{{ view.ending }}</b><small>{{ 'termina' if view.ending == 1 else 'terminam' }} o prazo em 7 dias</small></span></div>
+  </div>
+</section>{% endif %}
 <div class="v2-board onb-board" role="list" aria-label="Semanas da implantação" data-onb-board>
   {% for week, cards in columns.items() %}
   <section class="v2-col" role="listitem" aria-label="Semana {{ week }}" data-week="{{ week }}">
@@ -28,7 +38,6 @@
         </div>
         {{ now_at(c) }}
         <span class="v2-deal-meta">
-          {% if team %}<span>{{ icon('rocket', 12) }}{{ person(people, c.lead.impl_id, 'sem implantador') }}</span>{% endif %}
           <span>{{ icon('calendar', 12) }}{{ c.plan.starts_on|dia_sem }} a {{ c.sum.ends_on|dia_sem }}</span>
         </span>
         <span class="onb-card-foot">
@@ -37,6 +46,7 @@
           {% elif c.sum.finished %}<span class="badge badge-success">Etapas concluídas</span>
           {% elif c.sum.today < 1 %}<span class="badge badge-neutral">Começa em {{ c.plan.starts_on.strftime('%d/%m') }}</span>
           {% else %}<span class="badge badge-success">Em dia · dia {{ c.sum.today }} de {{ c.sum.days }}</span>{% endif %}
+          {% if team %}<span class="onb-card-who" title="Implantador: {{ person(people, c.lead.impl_id, 'sem implantador') }}">{% if c.lead.impl_id in people %}{{ avatar(people[c.lead.impl_id], 'v2-avatar') }}{% else %}{{ icon('rocket', 14) }}{% endif %}<span class="visually-hidden">Implantador: {{ person(people, c.lead.impl_id, 'sem implantador') }}</span></span>{% endif %}
           {#- 2.0.0-alfa.145: no computador se arrasta; a lista fica para o toque (não arrasta) e para o teclado -#}
           <form method="post" action="{{ url_for('v2.crm_onb_move', lead_id=c.lead.id) }}" data-onb-move class="onb-move">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

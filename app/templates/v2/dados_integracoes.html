@@ -9,6 +9,25 @@
   </div>
 </div>
 
+{#- 2.0.0-alfa.146: as integrações primeiro, um card para cada, com a situação no canto -#}
+{% macro app(name, kind, symbol, state, tone, text, href='', action='Abrir', hue='') %}
+<article class="v2-app">
+  <header><span class="v2-app-ic {{ hue }}">{{ icon(symbol, 20) }}</span><span class="bp-bd {{ tone }}">{% if tone == 'green' %}{{ icon('check', 12) }}{% endif %}{{ state }}</span></header>
+  <h3>{{ name }}</h3><small>{{ kind }}</small>
+  <p>{{ text }}</p>
+  {% if href %}<a class="btn btn-sm" href="{{ href }}">{{ action }}</a>{% endif %}
+</article>
+{% endmacro %}
+<h2 class="v2-apps-title">Integrações</h2>
+<div class="v2-apps">
+  {{ app('API4COM', 'Ligações', 'phone', (calls_on ~ (' pessoa conectada' if calls_on == 1 else ' pessoas conectadas')) if calls_on else 'Ninguém conectado', 'green' if calls_on else 'amber', 'Ligações e gravação na ficha do lead. Cada pessoa conecta a própria conta em Ligações.', url_for('v2.crm_ligacoes'), hue='is-blue') }}
+  {{ app('WhatsApp', 'Mensagens', 'message-circle', 'Ativo', 'green', 'Abre a conversa com o texto pronto no app do computador, ou no WhatsApp Web, e registra o envio no lead.', url_for('v2.crm_mensagens'), 'Ver mensagens', 'is-green') }}
+  {{ app('Envio de COF', 'Documentos', 'file-text', 'Ligado no BestPipe' if (virada and virada.ligado) else ('Arquivos conectados' if cof.r2 else 'Faltam as variáveis'), 'green' if (virada and virada.ligado) or cof.r2 else 'amber', 'COF, contratos e aditivos. Os PDFs ficam guardados no R2, da Cloudflare.', '#cof', 'Ver configuração') }}
+  {% if email %}{{ app('E-mail da COF', 'Microsoft 365', 'mail', 'Ligado' if email.ativo else 'Desligado', 'green' if email.ativo else 'amber', 'Manda a COF pela caixa ' ~ email.caixa ~ ', com o texto de Mensagens.', '#email-cof', 'Ver configuração', 'is-amber') }}{% endif %}
+  {% if com %}{{ app('Comissões', 'Cloudflare', 'database', 'Ligado no BestPipe' if com.situacao == 'ligado' else ('Em teste' if com.situacao == 'teste' else 'Só consulta'), 'green' if com.situacao == 'ligado' else 'amber', 'Vendas, parcelas e notas dos franqueados, em Ongoing → Comissões.', '#comissoes', 'Ver configuração') }}{% endif %}
+  {{ app('Pipedrive', 'Sistema legado', 'plug', 'Legado', '', 'Os dados continuam chegando e ficam à parte, em Dados do Pipedrive. Eles não entram no CRM da 2.0.', url_for('v2_integration_admin.index') if can_pipedrive else '', hue='is-gray') }}
+</div>
+
 <section class="bp-panel">
   <div class="bp-ph"><h3>Dados do BestPipe</h3><span class="muted small">Só o CRM da nova versão (a 2.0 começa do zero, sem os dados do Pipedrive)</span></div>
   <div class="bp-tiles">
@@ -185,14 +204,4 @@
   </div>
 </section>
 {% endif %}
-
-<section class="bp-panel">
-  <div class="bp-ph"><h3>Integrações</h3></div>
-  <div class="bp-list">
-    <div class="bp-arow"><span class="bp-ai">{{ icon('phone', 16) }}</span><span class="grow"><b>API4COM</b><br><span class="muted small">Ligações e gravação na ficha do lead. Cada pessoa conecta a própria conta em Ligações.</span></span><span class="bp-bd {{ 'green' if calls_on }}">{{ calls_on }} {{ 'pessoa conectada' if calls_on == 1 else 'pessoas conectadas' }}</span><a class="btn btn-sm" href="{{ url_for('v2.crm_ligacoes') }}">{{ icon('arrow-right', 14) }}Abrir</a></div>
-    <div class="bp-arow"><span class="bp-ai">{{ icon('message-circle', 16) }}</span><span class="grow"><b>WhatsApp</b><br><span class="muted small">O envio abre a conversa com o texto pronto no app do WhatsApp instalado no computador (ou no WhatsApp Web, se a pessoa escolher) e fica registrado no lead.</span></span><span class="bp-bd green">Ativo</span></div>
-    <div class="bp-arow"><span class="bp-ai">{{ icon('plug', 16) }}</span><span class="grow"><b>Pipedrive (sistema legado)</b><br><span class="muted small">Os dados do Pipedrive continuam chegando e ficam guardados à parte, na seção Dados do Pipedrive, até o Pipedrive ser desligado. Eles não entram no CRM da 2.0.</span></span>
-      {% if can_pipedrive %}<a class="btn btn-sm" href="{{ url_for('v2_integration_admin.index') }}">{{ icon('arrow-right', 14) }}Abrir</a>{% else %}<span class="bp-bd">Legado</span>{% endif %}</div>
-  </div>
-</section>
 {% endblock %}

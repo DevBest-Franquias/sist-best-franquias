@@ -453,3 +453,34 @@ def test_note_marks_the_step(app, cena):
     cena["impl"].post(f"/v2/onboarding/etapas/{step_id}/nota", data={"texto": "Pediu mais prazo"})
     page = cena["impl"].get(url).get_data(as_text=True)
     assert "has-notes" in page and "1 anotação" in page
+
+
+def test_board_overview_counts_the_projects(app, cena):
+    page = cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+    assert "em implantação" in page and "<b>1</b> em dia" in page and "0 de " in page
+    with app.app_context():
+        plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
+        plan.starts_on -= timedelta(days=40)
+        db.session.commit()
+        cards = list(onb.cards([db.session.get(V2Lead, cena["lead"])]).values())
+        view = onb.overview(cards, onb.now_br().date())
+        assert view["parts"] == [("late", "Com atraso", 1)] and view["late_steps"] == view["steps"] and view["ending"] == 0
+    assert "<b>1</b> com atraso" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+
+
+def test_integrations_page_opens_with_the_cards(app, cena):
+    with app.app_context():
+        boss = User.query.filter_by(username="admin").first()
+        if boss is None:
+            boss = User(username="admin")
+            db.session.add(boss)
+        boss.is_admin = boss.is_superadmin = True
+        boss.must_change_password = False
+        boss.set_password("senha12345")
+        db.session.commit()
+    client = app.test_client()
+    client.post("/login", data={"username": "admin", "password": "senha12345"})
+    page = client.get("/v2/configuracoes/dados").get_data(as_text=True)
+    for name in ("API4COM", "WhatsApp", "Envio de COF", "Pipedrive"):
+        assert f"<h3>{name}</h3>" in page
+    assert page.index('class="v2-apps"') < page.index("Dados do BestPipe")

@@ -56,7 +56,7 @@ def crm_onb_board():
     columns = onb.board(owner, search)
     cards = [c for col in columns.values() for c in col]
     return render_template("v2/onb_painel.html", columns=columns, owner=owner, search=search, total=len(cards),
-                           late=sum(1 for c in cards if c.sum.late or c.sum.over), choices=crm.implantador_choices(),
+                           view=onb.overview(cards, crm.now_br().date()), choices=crm.implantador_choices(),
                            **_common())
 
 

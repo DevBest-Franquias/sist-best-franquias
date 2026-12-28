@@ -750,6 +750,24 @@ def board(owner_id: int | None, search: str) -> dict[int, list[Card]]:
     return out
 
 
+def overview(items: list[Card], today: date) -> dict:
+    """Resumo do alto do painel: em que situação está cada projeto e o andamento de todos juntos."""
+    def kind(c: Card) -> str:
+        if c.sum.finished:
+            return "done"
+        if c.sum.over or c.sum.late:
+            return "late"
+        return "soon" if c.sum.today < 1 else "ok"
+
+    kinds = [kind(c) for c in items]
+    total, done = sum(c.sum.total for c in items), sum(c.sum.done for c in items)
+    ending = sum(1 for c in items if not c.sum.finished and c.sum.ends_on and 0 <= (c.sum.ends_on - today).days <= 7)
+    parts = [("ok", "Em dia"), ("late", "Com atraso"), ("soon", "A começar"), ("done", "Etapas concluídas")]
+    return {"total": len(items), "parts": [(k, label, kinds.count(k)) for k, label in parts if k in kinds],
+            "steps": total, "done": done, "pct": round(done * 100 / total) if total else 0,
+            "late_steps": sum(c.sum.late for c in items), "ending": ending}
+
+
 def gantt(plan: V2OnbPlan, items: list[V2OnbStep]) -> dict:
     """Tudo o que o desenho precisa: cada coluna é um dia, e o normal é caber o prazo inteiro (30 dias) na tela."""
     now = now_br()  # horário de Brasília

@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.146] — 28/12/2026 · Funis, painel de implantação e integrações com visual novo
+
+- **Todos os funis**: cada etapa tem a sua cor, no ponto e no topo da coluna, e o próximo passo fica separado no pé do card.
+- **Painel de implantação**: resumo no alto, com quantos franqueados estão em dia e com atraso, etapas concluídas, etapas atrasadas e
+  quem termina o prazo em 7 dias. O resumo acompanha o filtro. O implantador aparece pela foto, no pé do card.
+- **Dados e integrações**: as integrações vêm primeiro, um card para cada, com a situação no canto. No celular a tela não passa mais da borda.
+
 ## [2.0.0-alfa.145] — 28/12/2026 · Onboarding redesenhado e telas que não recarregam
 
 - **Todas as telas**: salvar, concluir, mover ou anotar não recarrega mais a página. Só o miolo da tela é atualizado: a rolagem, as

@@ -312,7 +312,7 @@ def test_goals_and_data_pages(app, client):
         assert rs.config()["vis"]["sdr"]["calls"]  # recusado
     # Configurações → Dados e integrações (admin)
     page = client.get("/v2/configuracoes/dados").get_data(as_text=True)
-    assert "API4COM" in page and "0 pessoas conectadas" in page and "Pipedrive (sistema legado)" in page
+    assert "API4COM" in page and "Ninguém conectado" in page and "Sistema legado" in page
     export = client.get("/v2/configuracoes/dados/exportar")
     data = json.loads(export.data)
     assert export.status_code == 200 and {"leads", "atividades", "reunioes", "cadencias", "mensagens"} <= set(data)

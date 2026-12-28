@@ -18,7 +18,7 @@ import subprocess
 from functools import lru_cache
 
 LEGACY = "1.0.3"
-NEXT = "2.0.0-alfa.145"
+NEXT = "2.0.0-alfa.146"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHANGELOG = os.path.join(ROOT, "CHANGELOG.md")
