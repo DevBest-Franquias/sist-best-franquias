@@ -1,4 +1,4 @@
-"""2.0.0-alfa.94: gravação da ligação obrigatória para agendar, caixa da reunião e selo de respostas fora do resumo."""
+"""2.0.0-alfa.94: o que falta para agendar (a gravação deixou de ser exigida na 2.0.0-alfa.118), caixa da reunião e selo de respostas fora do resumo."""
 
 from datetime import timedelta
 
@@ -31,17 +31,13 @@ def _stage(app, lead_id):
         return db.session.get(V2Lead, lead_id).sdr_stage
 
 
-def test_sem_gravacao_nao_agenda(app):
+def test_sem_gravacao_agenda(app):
     admin, lead_id, url, form = _ready(app)
     page = admin.get(url).get_data(as_text=True)
-    assert "falta preencher <b>o link da gravação da ligação</b>" in page and "Qualificação feita</button>" not in page
-    answer = admin.post(f"{url}/reuniao", data=form, follow_redirects=True).get_data(as_text=True)
-    assert "Para agendar a reunião, falta preencher o link da gravação da ligação." in answer
-    assert _stage(app, lead_id) == "tentativa"
-    admin.post(f"{url}/qualificacao", data={"s2_grav": "gravacao"})  # não é link
-    admin.post(f"{url}/reuniao", data=form)
-    assert _stage(app, lead_id) == "tentativa"
-    admin.post(f"{url}/qualificacao", data={"s2_grav": "https://gravacao.example.com/1"})
+    assert "falta preencher" not in page and "Continuar qualificação" not in page
+    admin.post(f"{url}/qualificacao", data={"s2_grav": "gravacao"})  # não é link: não grava
+    with app.app_context():
+        assert not db.session.get(V2Lead, lead_id).fields().get("s2_grav")
     admin.post(f"{url}/reuniao", data=form)
     assert _stage(app, lead_id) == "reuniao"
 

@@ -325,6 +325,8 @@ def _seconds(value) -> int:
 
 def _finish(call: V2Call, duration, cause, record_url, ended_at: datetime | None = None) -> None:
     if call.status == "encerrada":
+        if call.duration and not call.record_url:  # a gravação pode ficar pronta depois do aviso de fim
+            call.record_url = _record_url(record_url)
         return
     call.status, call.duration = "encerrada", _seconds(duration)
     call.cause = re.sub(r"[^A-Z_]", "", str(cause or "").upper())[:40] or None
@@ -440,7 +442,7 @@ def _import(user_id: int, extension: str, row: dict, since: datetime) -> int:
     if known is None and ref:
         known = V2Call.query.filter_by(ref=ref, user_id=user_id).first()
     if known is not None:
-        if known.user_id == user_id and known.status != "encerrada":
+        if known.user_id == user_id and (known.status != "encerrada" or known.duration and not known.record_url):
             known = V2Call.query.filter_by(id=known.id).with_for_update().populate_existing().one()
             _finish(known, row.get("duration"), row.get("hangup_cause"), row.get("record_url"), ended)
             db.session.commit()
@@ -523,6 +525,26 @@ def result_label(call: V2Call) -> str:
 def of_lead(lead: V2Lead) -> list[V2Call]:
     return (V2Call.query.filter(V2Call.lead_id == lead.id, V2Call.status != "falhou")
             .order_by(V2Call.started_at.desc(), V2Call.id.desc()).all())
+
+
+def of_activities(calls: list[V2Call], activities) -> dict[int, list[V2Call]]:
+    """Ligações de cada atividade concluída, da mais antiga para a mais nova (2.0.0-alfa.118): as do botão Ligar já têm a
+    atividade; a discada direto no Webphone fica na primeira atividade de ligação que a mesma pessoa concluiu depois
+    dela, no mesmo dia. Calculado na hora: a do Webphone pode chegar depois de a atividade ser concluída."""
+    from .atividades import HAS_CALL
+
+    done = sorted((a for a in activities if a.done and not a.cancelled and a.done_at), key=lambda a: a.done_at)
+    found: dict[int, list[V2Call]] = {}
+    for call in sorted(calls, key=lambda c: (c.started_at, c.id)):
+        if call.status != "encerrada":
+            continue
+        owner = call.activity_id
+        if owner is None:
+            owner = next((a.id for a in done if a.type in HAS_CALL and a.done_by == call.user_id
+                          and a.done_at >= call.started_at and a.done_at.date() == call.started_at.date()), None)
+        if owner is not None:
+            found.setdefault(owner, []).append(call)
+    return found
 
 
 def of_qualification(lead: V2Lead, activity_ids: set[int]) -> V2Call | None:

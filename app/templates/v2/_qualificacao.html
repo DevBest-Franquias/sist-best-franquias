@@ -40,7 +40,7 @@
 {% macro rec_field(data, call) -%}
 {%- set own = call and call.record_url -%}
 <div class="field grow bp-rec" data-rec>
-  <label><span>Gravação da ligação {% if own %}<small class="muted">(já gravada pelo BestPipe)</small>{% else %}<span class="req">*</span>{% endif %}</span><input name="s2_grav" type="url" placeholder="https://" value="{{ data.get('s2_grav') or '' }}" maxlength="500"></label>
+  <label><span>Gravação da ligação {% if own %}<small class="muted">(já gravada pelo BestPipe)</small>{% else %}<small class="muted">(opcional)</small>{% endif %}</span><input name="s2_grav" type="url" placeholder="https://" value="{{ data.get('s2_grav') or '' }}" maxlength="500"></label>
   <input type="hidden" name="s2_grav_seg" value="{{ data.get('s2_grav_seg') or '' }}">
   <p class="bp-rec-time" data-rec-time role="status"{% if not data.get('s2_grav_seg') %} hidden{% endif %}>{{ icon('clock', 14) }}<span>Duração da ligação: <b>{{ call_clock(data.get('s2_grav_seg')) }}</b></span></p>
 </div>
@@ -57,8 +57,7 @@
   <div class="bp-recline"><a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Gravação da ligação do SDR</a>
     {%- if can_edit %}<button type="button" class="icon-btn" data-dialog-open="gravacao-sdr" aria-label="Editar o link da gravação" title="Editar o link da gravação">{{ icon('pencil', 14) }}</button>{% endif %}</div>
   <p class="bp-rec-time">{{ icon('clock', 14) }}<span>Duração da ligação: <b{% if not secs %} data-audio-clock="{{ link }}"{% endif %}>{{ call_clock(secs) if secs else '—' }}</b></span></p>
-  {% elif can_edit %}
-  <button type="button" class="btn btn-sm" data-dialog-open="gravacao-sdr">{{ icon('plus', 14) }}Informar a gravação da ligação <span class="req">*</span></button>
+  {% elif can_edit %}<p class="muted small">Ligando pelo botão Ligar, a gravação e a duração entram aqui sozinhas.</p>
   {% else %}<p class="muted small">Sem gravação da ligação do SDR.</p>{% endif %}
 </div>
 {%- endmacro %}

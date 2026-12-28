@@ -1,5 +1,6 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person, meeting_badge, meet_rec, no_link, result_form, schedule_fields, act_buttons, call_button, reply_chip, confirm_chip, act_type_choice with context %}
+{% from "v2/_ligacoes.html" import call_rec with context %}
 {% from "v2/_qualificacao.html" import qual_summary, qual_head, rec_field, rec_view with context %}
 {% block title %}{{ lead.name }}{% endblock %}
 {% set back_url = url_for('v2.crm_lead', lead_id=lead.id) %}
@@ -376,6 +377,7 @@
                 <li data-k="act"><span class="bp-tdot {{ '' if a.cancelled else ('bad' if neg else 'ok') }}">{{ icon(type_icons[a.type], 15) }}</span>
                   <div class="bp-tcard"><div class="th"><b>{{ a.title }}</b>{% if a.cancelled %}<span class="bp-bd">{{ 'Excluída' if a.result_label == 'Excluída' else 'Cancelada' }}</span>{% else %}<span class="bp-bd {{ 'neg' if neg else 'green' }}">{{ icon('x' if neg else 'check', 12) }}{{ a.result_label or 'Concluída' }}</span>{% endif %}</div>
                   <small>{{ types[a.type] }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }} · {{ person(people, a.done_by or a.owner_id, 'BestPipe (automático)') }}</small>
+                  {% for c in act_calls.get(a.id, []) %}<p class="v2-call-of">{{ icon('phone', 13) }}<span>{{ call_label(c) }}{% if c.duration %} · <b>{{ call_clock(c.duration) }}</b>{% endif %}</span>{{ call_rec(c) }}</p>{% endfor %}
                   {% if a.note %}<p class="q">“{{ a.note }}”</p>{% endif %}
                   {% if a.cancelled and a.result_label and a.result_label != 'Excluída' %}<small>{{ a.result_label }}</small>{% endif %}</div></li>
               {% elif e.kind == 'nota' %}
@@ -394,7 +396,7 @@
                     {% if e.kind == 'etapa' %}{% set labels = sdr_label if e.funnel == 'sdr' else (onb_label if e.funnel == 'onboarding' else sales_label) %}Moveu para <b>{{ labels.get(e.to_stage, '') if e.to_stage else 'fora do funil' }}</b> ({{ funnel_name.get(e.funnel, 'funil de vendas') }}){% if e.text %} · {{ e.text }}{% endif %}
                     {% elif e.kind == 'criado' %}Lead criado · #{{ lead.id }}{% if e.text %} · {{ e.text|replace('Criado à mão · ', '') }}{% endif %}
                     {% elif e.kind == 'responsavel' %}Responsável · {{ e.text }}
-                    {% else %}{{ e.text }}{% endif %}
+                    {% else %}{{ e.text }}{% if e.kind == 'ligacao' and (e.user_id, e.at) in call_at %} {{ call_rec(call_at[(e.user_id, e.at)]) }}{% endif %}{% endif %}
                   </span><small>{{ person(people, e.user_id, 'BestPipe (automático)') }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }}</small>{{ edit_date(e) }}</div></li>
               {% endif %}
               {% endfor %}
@@ -420,7 +422,7 @@
   </div>
   <form method="post" action="{{ url_for('v2.crm_qualificacao', lead_id=lead.id) }}" data-qual-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="atividade" value="">
-    <header class="dialog-head"><div><h2 id="qual-titulo">Qualificação SDR</h2><p class="muted">{{ lead.name }} · {{ qual_count }} de {{ qual_total }} respostas. Para agendar a reunião, preencha todas e o link da gravação.</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <header class="dialog-head"><div><h2 id="qual-titulo">Qualificação SDR</h2><p class="muted">{{ lead.name }} · {{ qual_count }} de {{ qual_total }} respostas. Para agendar a reunião, preencha todas.</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <div class="bp-qform">
       {% for key, label, kind in qual_fields %}
       {% if kind == 'yesno' %}
@@ -431,7 +433,7 @@
       <label class="field">{{ label }} <span class="req">*</span><input name="{{ key }}" value="{{ data.get(key, '') }}" maxlength="300"></label>
       {% endif %}
       {% endfor %}
-      {#- 2.0.0-alfa.94: obrigatória para agendar; a ligação feita pelo BestPipe já traz a gravação -#}
+      {#- 2.0.0-alfa.94: a ligação feita pelo BestPipe já traz a gravação; o link é só para ligação feita por fora (2.0.0-alfa.118: opcional) -#}
       {{ rec_field(data, qual_call) }}
     </div>
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar qualificação</button></div>

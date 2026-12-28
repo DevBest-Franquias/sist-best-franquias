@@ -303,6 +303,7 @@ def crm_lead(lead_id):
     session[KEPT_FUNNEL] = {"id": lead.id, "funil": funnel}
     events = crm.events(lead)
     done = atividades.closed_of(lead)
+    calls = telefonia.of_lead(lead)
     items = sorted(events + [_Done(a, a.done_at or a.due_at) for a in done], key=lambda e: e.at, reverse=True)
     pending = atividades.open_of(lead)
     files = {}
@@ -368,7 +369,8 @@ def crm_lead(lead_id):
                            sdrs=crm.sdr_choices(), show=show, times=times, can_record=crm.can_record,
                            can_change_meeting=_shows_change, results=crm.RESULTS, pending=pending, files=files, counts=counts, data=data,
                            qual_fields=crm.QUAL_FIELDS, qual_count=crm.qual_count(lead),
-                           qual_total=len(crm.QUAL_REQUIRED), qual_missing=crm.schedule_missing(lead), qual_acts=qual_acts, qual_call=telefonia.of_qualification(lead, qual_acts), cliente_count=sum(1 for v in cliente_req if v),
+                           qual_total=len(crm.QUAL_REQUIRED), qual_missing=crm.schedule_missing(lead), qual_acts=qual_acts, qual_call=telefonia.of_qualification(lead, qual_acts),
+                           act_calls=telefonia.of_activities(calls, done), call_at={(c.user_id, c.started_at): c for c in calls}, cliente_count=sum(1 for v in cliente_req if v),
                            origins=origins, open_lead=open_lead, phase=phase, cadence=cadence,
                            cadences=atividades.cadences(), templates=atividades.templates(),
                            can_act=(show["sdr"] or show["sales"] or show["onb"]) and (team or show["onb"]
