@@ -42,7 +42,7 @@
 {% macro rec_field(data, call, talked) -%}
 {%- set own = call and call.record_url -%}
 <div class="field grow bp-rec" data-rec>
-  <label><span>Gravação da ligação {% if own %}<small class="muted">(já gravada pelo BestPipe)</small>{% elif talked %}<small class="muted">(opcional: a da API4COM entra sozinha)</small>{% else %}<span class="req">*</span>{% endif %}</span><input name="s2_grav" type="url" placeholder="https://" value="{{ data.get('s2_grav') or '' }}" maxlength="500"></label>
+  <label><span>Gravação da ligação {% if own %}<small class="muted">(já gravada pelo BestPipe)</small>{% elif talked %}<small class="muted">(opcional: a da API4COM entra sozinha)</small>{% endif %}</span><input name="s2_grav" type="url" placeholder="https://" value="{{ data.get('s2_grav') or '' }}" maxlength="500"></label>
   <input type="hidden" name="s2_grav_seg" value="{{ data.get('s2_grav_seg') or '' }}">
   <p class="bp-rec-time" data-rec-time role="status"{% if not data.get('s2_grav_seg') %} hidden{% endif %}>{{ icon('clock', 14) }}<span>Duração da ligação: <b>{{ call_clock(data.get('s2_grav_seg')) }}</b></span></p>
 </div>

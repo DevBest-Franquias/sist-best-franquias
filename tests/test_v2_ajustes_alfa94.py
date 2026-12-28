@@ -1,4 +1,4 @@
-"""2.0.0-alfa.94: o que falta para agendar (a gravação só é exigida sem ligação pela API4COM), caixa da reunião e selo de respostas fora do resumo."""
+"""2.0.0-alfa.94: o que falta para agendar (a gravação deixou de ser exigida na alfa.134), caixa da reunião e selo de respostas fora do resumo."""
 
 from datetime import timedelta
 
@@ -43,7 +43,7 @@ def _call(app, lead_id, **values):
         return call.id
 
 
-def test_sem_ligacao_nem_link_nao_agenda(app):
+def test_sem_ligacao_nem_link_tambem_agenda(app):
     admin, lead_id, url, form = _ready(app)
     page = admin.get(url).get_data(as_text=True)
     section = page.split("<span>Qualificação SDR</span>")[1].split("</details>")[0]
@@ -52,16 +52,10 @@ def test_sem_ligacao_nem_link_nao_agenda(app):
     assert 'data-dialog-open="gravacao-sdr"' in section and "Continuar qualificação" not in page
     window = page.split('id="agendar"')[1].split("</dialog>")[0]
     assert "falta preencher" not in window and "ganho do SDR" not in window
-    answer = admin.post(f"{url}/reuniao", data=form, follow_redirects=True).get_data(as_text=True)
-    assert "falta preencher o link da gravação (ou ligar pelo botão Ligar)." in answer and _stage(app, lead_id) == "tentativa"
-    _call(app, lead_id, answered=False, duration=0, cause="NO_ANSWER")  # não atendida não vale
-    admin.post(f"{url}/reuniao", data=form)
-    assert _stage(app, lead_id) == "tentativa"
-    admin.post(f"{url}/qualificacao", data={"s2_grav": "gravacao"})  # não é link
-    admin.post(f"{url}/reuniao", data=form)
-    assert _stage(app, lead_id) == "tentativa"
-    admin.post(f"{url}/qualificacao", data={"s2_grav": "https://gravacao.example.com/1"})
-    admin.post(f"{url}/reuniao", data=form)
+    admin.post(f"{url}/qualificacao", data={"s2_grav": "gravacao"})  # não é link: não grava
+    with app.app_context():
+        assert not db.session.get(V2Lead, lead_id).fields().get("s2_grav")
+    admin.post(f"{url}/reuniao", data=form)  # 2.0.0-alfa.134: a gravação não impede o agendamento
     assert _stage(app, lead_id) == "reuniao"
 
 

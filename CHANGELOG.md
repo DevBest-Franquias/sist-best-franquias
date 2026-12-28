@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.134] — 28/12/2026 · Agendar reunião sem exigir a gravação
+
+- **Agendar reunião**: a ligação pelo botão Ligar e o link da gravação deixaram de ser obrigatórios. As respostas da qualificação
+  continuam obrigatórias.
+
 ## [2.0.0-alfa.133] — 28/12/2026 · Deploy com menos minutos do Actions
 
 - Com dois envios seguidos, os testes do mais antigo são cancelados e ele vai ao ar junto com o mais novo.
