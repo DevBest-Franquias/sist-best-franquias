@@ -52,6 +52,7 @@ def test_sdr_arrasta_com_as_regras_da_ficha(app):
     page = sdr.get(card["ficha"].replace("&amp;", "&")).get_data(as_text=True)
     assert 'data-dialog-open="perdido"' in page and 'data-dialog-open="agendar"' in page
     assert "location" in sdr.post(card["move"], data={"etapa": "retorno"}, headers=token).get_json()
+    card = _card(sdr, "sdr", lead_id)  # o quadro atualiza e mostra o aviso do envio anterior
     # o que a regra não deixa continua barrado no servidor, com o motivo
     assert sdr.post(card["move"], data={"etapa": "novo"}, headers=token).get_json()["errors"]
     with app.app_context():

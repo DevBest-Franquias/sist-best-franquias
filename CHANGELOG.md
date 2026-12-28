@@ -21,6 +21,11 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
   comissões.
 - **Quadros**: ao arrastar perto da borda, o quadro rola sozinho até as últimas etapas.
 
+## [2.0.0-alfa.151] — 28/12/2026 · Etapas do lead numa cor só
+
+- **Ficha do lead**: na barra de etapas, só a atual fica em roxo forte; todas as outras têm a mesma cor, as que já passaram e as que
+  ainda vêm. Vale para a prospecção, as vendas e o onboarding.
+
 ## [2.0.0-alfa.150] — 28/12/2026 · Contorno vermelho no Cancelar
 
 - **Ficha do lead**: o botão Cancelar da reunião e o Perdido, no alto, têm a linha em volta vermelha, como o texto.
