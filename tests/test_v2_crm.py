@@ -247,7 +247,7 @@ def test_crm_visibility_by_owner(app, client):
     sdr = login(app, "sdr")
     outro = login(app, "outro")
     board = sdr.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
-    assert "Contato 0" in board and "Aguardando iniciar o contato" in board
+    assert "Contato 0" in board and "Aguardando iniciar o contato" not in board
     assert "Contato 0" not in outro.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
     assert outro.get(f"/v2/crm/leads/{lead_id}").status_code == 404  # lead de outro SDR
     assert sdr.get(f"/v2/crm/leads/{lead_id}").status_code == 200

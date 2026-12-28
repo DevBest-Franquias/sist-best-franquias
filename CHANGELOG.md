@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.124] — 28/12/2026 · Novo lead sem telefone repetido
+
+- **Novo lead** não aceita telefone que já está em uma base ou no pipeline: uma janela mostra o cadastro que existe, a base e a
+  etapa dele. O formulário continua preenchido por baixo.
+- **Origem** é obrigatória, em ordem alfabética, e já vem em Inseridos individualmente no sistema.
+- **SDR responsável** lista só quem tem a função SDR em Usuários.
+- **Pipeline SDR**: o card mostra a foto do SDR e a do closer, quando o lead já tem um. Saiu "Aguardando iniciar o contato" dos
+  cards de Lead novo.
+- Saiu a categoria (inbound ou outbound) do Novo lead e da ficha do lead: ela é da base, não do lead.
+
 ## [2.0.0-alfa.123] — 28/12/2026 · Ligar abre o resultado da ligação e já conta na meta
 
 - Clicar em **Ligar** pelo Webphone abre junto a janela **Resultado da ligação**, com o andamento da chamada e o Desligar

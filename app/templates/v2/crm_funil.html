@@ -40,7 +40,9 @@
         <span class="v2-deal-head"><strong>{{ l.name }}</strong>{% if sem_passo %}<span class="v2-deal-alert" title="Sem atividade agendada">{{ icon('alert-triangle', 16) }}<span class="visually-hidden">Sem atividade agendada</span></span>{% endif %}</span>
         <span class="v2-deal-meta">
           {% if sdr %}
-            {% if l.closer_id and col.key in ('reuniao', 'realizada') %}<span class="v2-deal-who">{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}Closer: {{ person(people, l.closer_id) }}</span>{% elif team %}<span>{{ icon('user', 12) }}{{ person(people, l.sdr_id, 'sem SDR') }}</span>{% endif %}
+            {#- 2.0.0-alfa.124: foto do SDR e, quando o lead já tem, do closer -#}
+            <span class="v2-deal-who">{% if l.sdr_id %}{{ avatar(people.get(l.sdr_id), 'v2-avatar v2-deal-av') }}{% else %}{{ icon('user', 12) }}{% endif %}SDR: {{ person(people, l.sdr_id, '—') }}</span>
+            {% if l.closer_id %}<span class="v2-deal-who">{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}Closer: {{ person(people, l.closer_id) }}</span>{% endif %}
           {% elif onb %}
             <span class="v2-deal-who">{% if l.closer_id %}{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}{% else %}{{ icon('briefcase', 12) }}{% endif %}Closer: {{ person(people, l.closer_id, '—') }}</span>
             {% if team %}<span>{{ icon('rocket', 12) }}{{ person(people, l.impl_id, 'sem implantador') }}</span>{% endif %}
@@ -53,7 +55,6 @@
           {% endif %}
           {% if col.key == 'reuniao' and meeting_modes.get(l.id) in modes %}{% set mode = meeting_modes[l.id] %}<span class="v2-deal-mode is-{{ mode }}">{{ icon('video' if mode == 'online' else 'map-pin', 12) }}{{ modes[mode] }}</span>{% endif %}
           {% if m %}<span class="{{ 'text-danger' if m.starts_at <= now }}">{{ icon('calendar', 12) }}{{ m.starts_at.strftime('%d/%m %H:%M') }}{{ ' · registrar' if m.starts_at <= now }}</span>
-          {% elif col.key == 'novo' %}<span>{{ icon('play', 12) }}Aguardando iniciar o contato</span>
           {% elif col.key in ('perdido', 'perda') %}<span>{{ icon('circle-x', 12) }}{{ (l.lost_reason if sdr else (l.onb_lost_reason if onb else l.sales_lost_reason)) or 'Perdido' }}</span>
           {% elif col.key == 'ganho' %}<span>{{ icon('trophy', 12) }}{{ 'Onboarding concluído' if onb else 'Ganho' }}</span>
           {% elif nexts.get(l.id) %}{% set a = nexts[l.id] %}{% set st = act_state(a, now) %}<span class="v2-next {{ 'is-late' if st == 'late' }}{{ ' is-today' if st == 'today' }}">{% if st == 'late' %}<span class="v2-next-dot" aria-hidden="true"></span>{% endif %}{{ icon(type_icons[a.type], 12) }}{{ act_line(a, now) }}</span>
@@ -70,5 +71,5 @@
 </div>
 </div>
 {% if sdr and team %}<form id="devolver-base" method="post" action="{{ url_for('v2.crm_devolver_base') }}" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ request.full_path.rstrip('?') }}"></form>{% endif %}
-{% if sdr %}{{ new_lead_dialog(categories, team, choices, voltar=request.full_path.rstrip('?'), bases=bases) }}{% endif %}
+{% if sdr %}{{ new_lead_dialog(team, voltar=request.full_path.rstrip('?')) }}{% endif %}
 {% endblock %}

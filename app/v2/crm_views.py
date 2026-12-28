@@ -39,7 +39,7 @@ def _owner_arg() -> int | None:
 def _common() -> dict:
     return {"sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL, "onb_label": crm.ONB_LABEL,
             "meeting_status": crm.MEETING_STATUS,
-            "modes": crm.MODES, "categories": crm.CATEGORIES, "people": crm.people(), "team": crm.is_team(),
+            "modes": crm.MODES, "origin_options": crm.origin_options, "lead_sdrs": crm.sdrs_only, "people": crm.people(), "team": crm.is_team(),
             "now": crm.now_br(), "crm_can": crm.secoes.can, "type_icons": atividades.TYPE_ICONS,
             "types": atividades.TYPES, "act_state": atividades.state, "act_line": atividades.line,
             "has_wa": atividades.HAS_WA, "has_call": atividades.HAS_CALL, "when_label": atividades.when_label}
@@ -101,7 +101,7 @@ def crm_manual_leads():
     return render_template("v2/crm_inseridos.html", rows=rows, total=total, page=page, per_page=50, search=search,
                            blockers={l.id: crm.delete_blocker(l) for l in rows},
                            steps=steps, now=now, stage_label=crm.stage_label, owner_of=crm.owner_of,
-                           time_in_stage=crm.time_in_stage, sdrs=crm.sdr_choices(), bases=crm.origin_bases(),
+                           time_in_stage=crm.time_in_stage, sdrs=crm.sdr_choices(),
                            **{k: v for k, v in _common().items() if k != "now"})
 
 
@@ -111,13 +111,20 @@ def crm_lead_new():
         abort(404)
     try:
         lead = crm.create(request.form, current_user.id)
+    except crm.Duplicate as same:
+        db.session.rollback()
+        # da janela do Novo lead: outra janela por cima mostra o cadastro que já existe, e o formulário fica como estava
+        view = {"same": same, "can_see": crm.can_see, "stage_label": crm.stage_label, **_common()}
+        if request.headers.get("X-Modal-Form") == "1":
+            return jsonify({"dialog": render_template("v2/_lead_duplicado.html", janela=True, **view)})
+        return render_template("v2/lead_duplicado.html", **view)
     except crm.Refused as refused:
         flash(str(refused), "error")
         return redirect(request.referrer or url_for("v2.crm_sdr"))
     # cadastro pelo pipeline (2.0.0-alfa.54): volta para ele; o lead fica na base Inseridos individualmente no sistema
     voltar = request.form.get("voltar", "")
     if voltar.startswith("/v2/") and "//" not in voltar:
-        base = lead.origin if lead.base_id else "Inseridos individualmente no sistema"
+        base = lead.origin if lead.base_id else crm.INDIVIDUAL
         flash(f"Lead {lead.name} criado em Lead novo, na base {base}.", "success")
         return redirect(voltar)
     flash(f"Lead {lead.name} criado em Lead novo.", "success")
@@ -156,7 +163,7 @@ def crm_cadastrar_lead():
     volta para Bases de leads ou, aberto dentro de uma base, para ela (o lead já entra nela)."""
     fixed, back = _opened_base()
     return render_template("v2/bases_cadastrar_lead.html", back=back, can_create=_can_create_lead(), fixed=fixed,
-                           sdrs=crm.sdr_choices(), bases=crm.origin_bases(), **_common())
+                           **_common())
 
 
 @bp.route("/crm/bases/importar")
@@ -330,7 +337,7 @@ def crm_lead(lead_id):
                                                   and crm.open_meeting(lead) is None))}
            for i, k in enumerate(bar_keys)]
     data = lead.fields()
-    cliente_req = [lead.name, lead.phone, lead.email, lead.category, lead.origin]
+    cliente_req = [lead.name, lead.phone, lead.email, lead.origin]
     origins = list(dict.fromkeys(crm.ORIGINS + ([lead.origin] if lead.origin else [])))
     times = {f: crm.stage_times(lead, f) for f in ("sdr", "vendas", "onboarding")} \
         if current_user.is_admin or current_user.is_master else None  # só o admin (2.0.0-alfa.85)
@@ -706,7 +713,6 @@ def _board(funnel: str, template: str):
     return render_template(template, columns=columns, owner=owner, search=search, choices=choices,
                            open_meetings=crm.meetings_by_lead(ids), meeting_modes=crm.modes_by_lead(ids),
                            nexts=atividades.next_by_lead(ids), max_cards=crm.MAX_CARDS, funnel=funnel,
-                           bases=crm.origin_bases() if funnel == "sdr" else [],
                            me=current_user, **_common())
 
 

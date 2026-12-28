@@ -80,6 +80,15 @@ class Refused(ValueError):
     """Movimento que as regras do funil não deixam fazer (a mensagem vai para a pessoa)."""
 
 
+class Duplicate(Refused):
+    """Novo lead com telefone que já está no sistema: `found` são os cadastros (veja registered)."""
+
+    def __init__(self, phone: str, found: list):
+        super().__init__(f"Esse telefone já é de {found[0]['name']}, em {found[0]['base']}. Não é possível cadastrar "
+                         "de novo.")
+        self.phone, self.found = phone, found
+
+
 # ------------------------------------------------------------------ quem vê e quem mexe
 
 def is_team(user=None) -> bool:
@@ -138,10 +147,14 @@ def closer_choices() -> list[User]:
     return closers_only() or team_choices()
 
 
+def sdrs_only() -> list[User]:
+    """Quem pode ser escolhido no Novo lead: só quem tem a função SDR em Usuários (2.0.0-alfa.124)."""
+    return [u for u in team_choices() if "sdr" in secoes.functions_of(u)]
+
+
 def sdr_choices() -> list[User]:
-    users = team_choices()
-    sdrs = [u for u in users if "sdr" in secoes.functions_of(u)]
-    return sdrs or users
+    """SDRs dos filtros e das metas; sem nenhum cadastrado, qualquer pessoa ativa."""
+    return sdrs_only() or team_choices()
 
 
 def implantador_choices() -> list[User]:
@@ -263,6 +276,39 @@ def typed_phone(value) -> str | None:
     return phone
 
 
+INDIVIDUAL = "Inseridos individualmente no sistema"  # a origem de quem não está em nenhuma base
+
+
+def registered(phone: str) -> list[dict]:
+    """Onde o telefone já está (2.0.0-alfa.124): leads do CRM e contatos das bases, um item por base. A planilha põe o 9
+    em todo número de 10 dígitos (normalize_phone), então o número com e sem o 9 depois do DDD conta como o mesmo."""
+    from ..models import Base, Contact
+    from .models import V2LeadBase
+
+    same = [phone]
+    if len(phone) == 10:
+        same.append(phone[:2] + "9" + phone[2:])
+    elif phone[2] == "9":
+        same.append(phone[:2] + phone[3:])
+    found, bases = [], set()
+    for lead in V2Lead.query.filter(V2Lead.phone.in_(same)).order_by(V2Lead.id):
+        if lead.base_id:
+            base = db.session.get(Base, lead.base_id)
+            bases.add(lead.base_id)
+        else:
+            base = db.session.get(V2LeadBase, lead.lead_base_id) if lead.lead_base_id else None
+        found.append({"lead": lead, "name": lead.name, "phone": lead.phone, "email": lead.email,
+                      "base": base.name if base else INDIVIDUAL if not (lead.base_id or lead.lead_base_id)
+                      else lead.origin or "Base excluída", "base_id": lead.base_id})
+    contacts = db.session.query(Contact, Base).join(Base, Base.id == Contact.base_id).filter(Contact.phone.in_(same))
+    for contact, base in contacts.order_by(Contact.id):
+        if base.id not in bases:
+            bases.add(base.id)
+            found.append({"lead": None, "name": contact.full_name, "phone": contact.phone, "email": contact.email,
+                          "base": base.name, "base_id": base.id})
+    return found
+
+
 def create(form, user_id: int) -> V2Lead:
     name = normalize_name(form.get("nome"))[:255]
     if not name:
@@ -274,19 +320,21 @@ def create(form, user_id: int) -> V2Lead:
     email = normalize_email(raw_email)
     if raw_email and not email:
         raise Refused("E-mail inválido.")
-    category = form.get("categoria", "")
-    if category not in CATEGORIES:
-        raise Refused("Escolha a categoria do lead (inbound ou outbound).")
-    same = V2Lead.query.filter_by(phone=phone).first()
-    if same is not None:
-        raise Refused(f"Esse telefone já é do lead {same.name} (#{same.id}).")
+    found = registered(phone)
+    if found:
+        raise Duplicate(phone, found)
     sdr_id = user_id
-    if is_team() and form.get("sdr"):
-        sdr_id = _user_id(form.get("sdr")) or user_id
+    if is_team() and "sdr" in form:
+        sdrs = {u.id for u in sdrs_only()}
+        sdr_id = _user_id(form.get("sdr"))
+        if sdrs and sdr_id not in sdrs:
+            raise Refused("Escolha o SDR responsável: só quem tem a função SDR em Usuários.")
+        if not sdrs:
+            sdr_id = None
     base = origin_base(form, user_id)
     origin = base.name if base is not None else (form.get("origem") or "Cadastro manual")
     now = now_br()
-    lead = V2Lead(name=name, phone=phone, email=email, category=category,
+    lead = V2Lead(name=name, phone=phone, email=email, category="outbound",  # inbound ou outbound é da base, não do lead
                   origin=" ".join(origin.split())[:120], sdr_id=sdr_id, base_id=base.id if base is not None else None,
                   sdr_stage="novo", sdr_stage_at=now, created_at=now, created_by=user_id, updated_at=now)
     db.session.add(lead)
@@ -336,13 +384,19 @@ def origin_bases():
     return sorted(Base.query.all(), key=lambda b: b.name.casefold())
 
 
+def origin_options() -> list[tuple]:
+    """Origem do Novo lead: as bases e "Inseridos individualmente no sistema" (já escolhida), em ordem alfabética."""
+    options = [(b.id, b.name) for b in origin_bases()] + [("individual", INDIVIDUAL)]
+    return sorted(options, key=lambda o: o[1].casefold())
+
+
 def origin_base(form, user_id: int):
     """Base escolhida na Origem do Novo lead (2.0.0-alfa.55): uma das bases ou uma nova, criada aqui com o nome dado.
     Sem base, o lead fica em Inseridos individualmente no sistema."""
     from ..models import Base
 
     choice = (form.get("base") or "").strip()
-    if not choice:
+    if choice in ("", "individual"):
         return None
     if choice != "nova":
         try:

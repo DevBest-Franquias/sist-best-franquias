@@ -1,0 +1,18 @@
+{#- Novo lead com telefone que já está no sistema (2.0.0-alfa.124): mostra o cadastro que existe e em qual base ele está.
+    `janela`: aberta por cima do Novo lead (v2.js), que continua preenchido. -#}
+{% from "v2/_crm.html" import person with context %}
+<div class="bp-modal" data-modal-body>
+  <header class="dialog-head"><div><h2>Lead já cadastrado</h2><p class="muted">O telefone <b>{{ same.phone|phone }}</b> já está no sistema. Não é possível cadastrar de novo.</p></div>
+    {% if janela %}<button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button>{% endif %}</header>
+  {% for item in same.found[:5] %}{% set lead = item.lead %}
+  <section class="v2-dup">
+    <p class="v2-dup-base">{{ icon('layers', 14) }}<span>Cadastrado em <b>{{ item.base }}</b></span></p>
+    <dl class="v2-dl"><dt>Nome</dt><dd>{{ item.name }}</dd><dt>Telefone</dt><dd>{{ item.phone|phone }}</dd><dt>E-mail</dt><dd>{{ item.email or '—' }}</dd>
+      <dt>Etapa</dt><dd>{{ stage_label(lead) if lead else 'Só na base, sem card no pipeline' }}</dd>
+      {% if lead %}<dt>SDR</dt><dd>{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% if lead.closer_id %}<dt>Closer</dt><dd>{{ person(people, lead.closer_id) }}</dd>{% endif %}{% endif %}</dl>
+    {% if lead and can_see(lead) %}<a class="btn btn-sm" href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ icon('user', 14) }}Abrir lead</a>
+    {% elif not lead and crm_can('bases') %}<a class="btn btn-sm" href="{{ url_for('v2_main.base_detail', base_id=item.base_id) }}">{{ icon('layers', 14) }}Abrir base</a>{% endif %}
+  </section>
+  {% endfor %}
+  <div class="form-actions">{% if janela %}<button type="button" class="btn btn-primary btn-sm" data-dialog-close>Entendi</button>{% else %}<a class="btn btn-primary btn-sm" href="{{ request.referrer or url_for('v2.crm_sdr') }}">Voltar</a>{% endif %}</div>
+</div>

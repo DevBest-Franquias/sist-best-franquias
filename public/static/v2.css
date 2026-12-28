@@ -2163,3 +2163,10 @@ form:has([name=sem_gravacao]:checked) [data-save=none] { display: inline; }
 .v2-new-user-role { align-items: end; }
 .v2-new-user-role .field { display: block; margin: 0; }
 .v2-new-user-role .v2-tick { min-height: 44px; margin: 0; }
+
+/* Lead já cadastrado: o cadastro que existe e a base dele (2.0.0-alfa.124) */
+.v2-dup { padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: 16px; }
+.v2-dup + .v2-dup { margin-top: var(--space-3); }
+.v2-dup-base { display: flex; align-items: center; gap: 8px; margin: 0; }
+.v2-dup > .btn { margin-top: var(--space-4); }
+.bp-modal > .v2-dup ~ .form-actions { margin-top: var(--space-5); }

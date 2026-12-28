@@ -5,7 +5,7 @@
 {% block content %}
 <div class="bp-modal" data-modal-body>
   {% if can_create %}
-  {{ new_lead_form(categories, team, sdrs, voltar=back, bases=bases, cancel=back, fixed=fixed) }}
+  {{ new_lead_form(team, voltar=back, cancel=back, fixed=fixed) }}
   {% else %}
   <header class="dialog-head"><div><h2>Novo lead</h2></div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>

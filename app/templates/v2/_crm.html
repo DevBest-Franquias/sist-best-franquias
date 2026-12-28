@@ -100,7 +100,7 @@
 
 {#- Formulário do Novo lead: no diálogo do Pipeline SDR e de Inseridos, e na janela do Importar contatos de Bases de
     leads (2.0.0-alfa.60). `fixed`: a base já escolhida, quando aberto dentro dela (2.0.0-alfa.83) -#}
-{% macro new_lead_form(categories, team, sdrs, voltar='', bases=(), cancel='', fixed=None) -%}
+{% macro new_lead_form(team, voltar='', cancel='', fixed=None) -%}
   <form method="post" action="{{ url_for('v2.crm_lead_new') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if voltar %}<input type="hidden" name="voltar" value="{{ voltar }}">{% endif %}
@@ -110,22 +110,21 @@
       <label class="field">Nome do potencial franqueado <span class="req">*</span><input name="nome" required maxlength="255" autocomplete="off"></label>
       <label class="field">Telefone <span class="req">*</span><input name="telefone" required inputmode="numeric" autocomplete="off" placeholder="(11) 98765-4321" maxlength="15" pattern="\(\d{2}\) \d{4,5}-\d{4}" title="DDD + número: 10 ou 11 dígitos" data-fone></label>
       <label class="field">E-mail<input name="email" type="email" maxlength="255"></label>
-      <label class="field">Categoria <span class="req">*</span><select name="categoria" required><option value="">Escolha</option>{% for k, v in categories.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
-      {% if fixed %}<label class="field">Origem<input class="v2-fixed" value="{{ fixed.name }}" readonly tabindex="-1"></label><input type="hidden" name="base" value="{{ fixed.id }}">
-      {% else %}<label class="field">Origem<select name="base" data-base-origin>
-        <option value="">Inseridos individualmente no sistema</option>
-        {% for b in bases %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+      {#- 2.0.0-alfa.124: só quem tem a função SDR; quem cadastra já vem escolhido se for SDR -#}
+      {% if team %}{% set sdrs = lead_sdrs() %}<label class="field">SDR responsável{% if sdrs %} <span class="req">*</span>{% endif %}<select data-people-pick name="sdr" {{ 'required' if sdrs }}><option value="">{{ 'Escolha' if sdrs else 'Ninguém tem a função SDR' }}</option>{% for u in sdrs %}{{ person_option(u, u.id == current_user.id) }}{% endfor %}</select></label>{% endif %}
+      {% if fixed %}<label class="field v2-span-2">Origem<input class="v2-fixed" value="{{ fixed.name }}" readonly tabindex="-1"></label><input type="hidden" name="base" value="{{ fixed.id }}">
+      {% else %}<label class="field v2-span-2">Origem <span class="req">*</span><select name="base" required data-base-origin>
+        {% for value, name in origin_options() %}<option value="{{ value }}" {{ 'selected' if value == 'individual' }}>{{ name }}</option>{% endfor %}
         <option value="nova">+ Adicionar nova base</option></select></label>{% endif %}
-      {% if team %}<label class="field">SDR responsável<select data-people-pick name="sdr"><option value="">{{ current_user.display_name }}</option>{% for u in sdrs if u.id != current_user.id %}{{ person_option(u) }}{% endfor %}</select></label>{% endif %}
-      {% if not fixed %}<label class="field" data-base-new hidden>Nome da nova base <span class="req">*</span><input name="base_nova" maxlength="200" placeholder="Ex.: Feira de franquias 2027" disabled></label>{% endif %}
+      {% if not fixed %}<label class="field v2-span-2" data-base-new hidden>Nome da nova base <span class="req">*</span><input name="base_nova" maxlength="200" placeholder="Ex.: Feira de franquias 2027" disabled></label>{% endif %}
     </div>
     <div class="form-actions">{% if cancel %}<a class="btn btn-sm" href="{{ cancel }}" data-dialog-close>Cancelar</a>{% else %}<button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button>{% endif %}<button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Criar lead</button></div>
   </form>
 {%- endmacro %}
 
-{% macro new_lead_dialog(categories, team, sdrs, voltar='', bases=()) -%}
+{% macro new_lead_dialog(team, voltar='') -%}
 <dialog class="dialog dialog-md" id="novo-lead" aria-labelledby="novo-lead-titulo">
-{{ new_lead_form(categories, team, sdrs, voltar=voltar, bases=bases) }}
+{{ new_lead_form(team, voltar=voltar) }}
 </dialog>
 {%- endmacro %}
 

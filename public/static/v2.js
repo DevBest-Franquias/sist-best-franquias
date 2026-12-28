@@ -401,6 +401,17 @@
       })
       .catch(function () { location.href = url; });
   }
+  // janela por cima de outra, com o conteúdo que veio do sistema (2.0.0-alfa.124); ao fechar, a de baixo continua
+  function over(html) {
+    var d = document.createElement("dialog"), h;
+    d.className = "dialog bp-dlg";
+    d.innerHTML = html;
+    h = d.querySelector("h2");
+    if (h) { h.id = "bp-over-title"; d.setAttribute("aria-labelledby", "bp-over-title"); }
+    d.addEventListener("close", function () { d.remove(); });
+    document.body.appendChild(d);
+    openDialog(d);
+  }
   // janela aberta (2.0.0-alfa.68): a rolagem é sempre da janela, mesmo com o cursor fora dela; a tela de trás fica
   // parada (o CSS trava a página com html:has(dialog:modal))
   function topModal() {
@@ -517,6 +528,7 @@
           return r.json().then(function (answer) {
             if (answer.errors) fail(answer.errors.join(" "));
             else if (answer.modal) load(answer.modal);  // o próximo passo abre na mesma janela
+            else if (answer.dialog) { fail(""); over(answer.dialog); }  // aviso por cima; o formulário fica como está
             else if (answer.location) goTo(answer.location);
             else fail("Não deu para concluir. Tente de novo.");
           });

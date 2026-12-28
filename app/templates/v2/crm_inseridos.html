@@ -21,5 +21,5 @@
   {% endif %}
 </section>
 </div>
-{% if crm_can('funil_sdr') or crm_can('crm') %}{{ new_lead_dialog(categories, team, sdrs, voltar=request.full_path.rstrip('?'), bases=bases) }}{% endif %}
+{% if crm_can('funil_sdr') or crm_can('crm') %}{{ new_lead_dialog(team, voltar=request.full_path.rstrip('?')) }}{% endif %}
 {% endblock %}
