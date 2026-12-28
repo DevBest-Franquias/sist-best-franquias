@@ -66,7 +66,7 @@
         <input name="password" type="text" minlength="{{ min_password }}" required autocomplete="off" placeholder="Mínimo {{ min_password }} caracteres">
         <span class="muted small">No primeiro acesso a pessoa cria a própria senha.</span>
       </label>
-      <div class="bp-g2">
+      <div class="bp-g2 v2-new-user-role">
         <label class="field">Função<select name="cargo">{% for key in functions %}<option value="{{ key }}" {{ 'selected' if key == 'usuario' }}>{{ profiles[key][0] }}</option>{% endfor %}</select></label>
         <label class="v2-tick"><input type="checkbox" name="is_admin" value="1" {{ 'checked' if form.is_admin }}> {{ icon('shield', 14) }}Crachá de administrador</label>
       </div>

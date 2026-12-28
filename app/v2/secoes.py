@@ -77,6 +77,9 @@ PROFILES = {
     "implantador": ("Implantador", "O onboarding dos franqueados depois do contrato assinado: o funil de onboarding "
                     "e as próprias atividades.", ["onboarding", "atividades", "alertas"]),
     "consultor": ("Consultor estratégico", "O acompanhamento dos franqueados no Ongoing.", ["ongoing", "alertas"]),
+    # 2.0.0-alfa.115: começa só com os alertas; as telas se marcam em cada pessoa (Usuários → Sessões liberadas)
+    "acelerador": ("Acelerador", "Só os alertas; as outras telas se marcam em cada pessoa, nas sessões liberadas.",
+                   ["alertas"]),
     "usuario": ("Usuário", "As telas de trabalho do comercial (fila, bases, ligações, metas, funil e envios) "
                 "e os alertas.", ["fila", "bases", "ligacoes", "metas", "pipeline", "envios", "alertas"]),
     "personalizado": ("Personalizado", "Marque tela por tela.", []),  # antigo; hoje o cargo leva as telas marcadas
@@ -276,11 +279,11 @@ def section_groups(keys: list[str]) -> list[tuple[str, list[tuple[str, str]]]]:
 
 # Função de cada pessoa no time, que vale também para quem tem o crachá de admin ou admin master: os crachás dão
 # acesso a tudo, mas não mudam o que a pessoa faz (Ramon Capone continua gestor comercial, quem é SDR continua SDR).
-FUNCTIONS = ("sdr", "closer", "implantador", "consultor", "gestor", "usuario")
+FUNCTIONS = ("sdr", "closer", "implantador", "consultor", "acelerador", "gestor", "usuario")
 
 
 def function_of(user) -> str:
-    """Função principal no time (sdr, closer, implantador, consultor, gestor ou usuario), salva em Usuários; sem
+    """Função principal no time (sdr, closer, implantador, consultor, acelerador, gestor ou usuario), salva em Usuários; sem
     nada, usuário. Quem tem várias (2.0.0-alfa.51): a primeira, na ordem de FUNCTIONS; todas em functions_of."""
     saved = saved_access(user)
     if saved is not None:

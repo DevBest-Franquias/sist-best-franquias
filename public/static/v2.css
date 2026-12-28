@@ -2141,3 +2141,9 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 [data-held-url][hidden] + .v2-nolink { margin-top: 0; }
 [data-save=none], form:has([name=sem_gravacao]:checked) [data-save=link] { display: none; }
 form:has([name=sem_gravacao]:checked) [data-save=none] { display: inline; }
+
+/* 2.0.0-alfa.115: respiro entre o último campo e os botões das janelas; Novo usuário com o crachá na linha da função */
+.bp-modal form > .form-actions { margin-top: var(--space-5); }
+.v2-new-user-role { align-items: end; }
+.v2-new-user-role .field { display: block; margin: 0; }
+.v2-new-user-role .v2-tick { min-height: 44px; margin: 0; }
