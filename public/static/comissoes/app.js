@@ -111,10 +111,10 @@ async function acao(fn, msg, btn) {
   catch (e) { if (e.message !== "Sessão expirada") toast(e.message, true); return false; }
   finally { if (btn && btn.isConnected) btn.disabled = false; }
 }
-async function enviaArquivo(a) {
+async function enviaArquivo(a, envio = "/arquivos/envio") {
   if (!a || !a.file) return a ? a.id : null;
   if (a.file.size > 4000000) {
-    const s = await api("POST", "/arquivos/envio", {nome: a.file.name, tipo: a.file.type, tamanho: a.file.size});
+    const s = await api("POST", envio, {nome: a.file.name, tipo: a.file.type, tamanho: a.file.size});
     let foi; try { foi = (await fetch(s.url, {method: "PUT", body: a.file, headers: {"Content-Type": s.tipo}})).ok; } catch (e) { foi = false; }
     if (!foi) throw new Error("O arquivo não subiu. Se ele tem mais de 4 MB, avise o administrador do BestPipe.");
     return (await api("POST", "/arquivos/pronto", {envio: s.envio})).id;
@@ -1120,10 +1120,10 @@ function excluirArquivo(vid, tipo) {
   confirmar(`Excluir a ${T.nome}?`, `${esc(v?.cliente || "")}${v?.[tipo] ? " · " + esc(v[tipo].nome) : ""}. A venda fica sem o arquivo e você pode inserir outro depois.`, "Excluir",
     b => acao(async () => { await api("PATCH", `/vendas/${vid}/${T.rota}`, {[T.campo]: null}); closeDialog(); }, `${Nome} excluída`, b));
 }
-function escolheArquivo(fn) {
+function escolheArquivo(fn, maxMb = 10) {
   const inp = document.createElement("input");
   inp.type = "file"; inp.accept = ".pdf,image/*";
-  inp.onchange = () => { const f = inp.files[0]; if (!f) return; if (f.size > 10 * 1024 * 1024) return toast("O arquivo passa de 10 MB.", true); fn(f); };
+  inp.onchange = () => { const f = inp.files[0]; if (!f) return; if (f.size > maxMb * 1024 * 1024) return toast(`O arquivo passa de ${maxMb} MB.`, true); fn(f); };
   inp.click();
 }
 // Uma linha por parcela de cada venda, filtrada pelo mês da parcela
@@ -1834,6 +1834,22 @@ function dlgFornecedorCat(cat, f) {
     <p class="muted" style="font-size:12.5px;margin:12px 0 0">${esc(M.nota)}</p>
     <div class="dialog-foot" style="margin-top:18px"><button type="button" class="btn btn-primary" onclick="closeDialog()">Fechar</button></div>`);
 }
+// Arte de produtos e fornecedores: um arquivo para baixar na Regra de comissões, trocado em Configurações → Arte
+const urlArte = a => `/v2/comissoes/api/arquivos/${encodeURIComponent(a.id)}?baixar=1`;
+function botaoArte() {
+  const a = DB.config.arte, miolo = `${icon("download")}Arte de produtos e fornecedores`;
+  return a ? `<a class="btn btn-primary btn-s" href="${urlArte(a)}" download title="Baixar ${esc(a.nome)}">${miolo}</a>`
+    : `<button type="button" class="btn btn-ghost btn-s" onclick="semArte()">${miolo}</button>`;
+}
+function semArte() { CTAB = "arte"; location.hash = "#/config"; toast("Ainda não há arquivo. Envie a arte aqui."); }
+function trocarArte(btn) {
+  const troca = !!DB.config.arte;
+  escolheArquivo(f => acao(async () => { const id = await enviaArquivo({file: f}, "/arte/envio"); await api("PUT", "/arte", {arquivoId: id}); }, troca ? "Arte trocada" : "Arte enviada", btn), 50);
+}
+function excluirArte() {
+  confirmar("Excluir a arte?", `${esc(DB.config.arte.nome)}. O botão da Regra de comissões fica sem arquivo até você enviar outro.`, "Excluir",
+    b => acao(async () => { await api("PUT", "/arte", {arquivoId: null}); closeDialog(); }, "Arte excluída", b));
+}
 async function telaComissoes() {
   if (!REGRAS) {
     shell("comissoes", `<div class="page-head"><div><div class="overline">Guia</div><h1>Regra de comissões</h1></div></div><div class="card"><div class="empty">Carregando as regras de comissão…</div></div>`);
@@ -1847,7 +1863,7 @@ async function telaComissoes() {
   const estornos = COM_ESTORNO[cat] ? (REGRAS.estornos || []).filter(e => e.aba.includes(COM_ESTORNO[cat]) && e.fornecedor.toLowerCase() === COM.forn.toLowerCase()) : [];
   const recCls = {sim: "b-ok", parcelada: "b-brand", nao: "b-pend", depende: "b-late"}[C.recorrente] || "b-pend";
   shell("comissoes", `
-    <div class="page-head"><div><div class="overline">Guia</div><h1>Regra de comissões</h1><p class="muted">Escolha o produto e o fornecedor para ver quanto paga, como paga e se tem recorrência.</p></div></div>
+    <div class="page-head"><div><div class="overline">Guia</div><h1>Regra de comissões</h1><p class="muted">Escolha o produto e o fornecedor para ver quanto paga, como paga e se tem recorrência.</p></div>${botaoArte()}</div>
     <div class="com-topo">
       <div class="seg com-seg" role="group" aria-label="Produto">${COM_CATS.map(k => `<button class="${k === cat ? "on" : ""}" onclick="COM.cat='${k}';COM.forn='';telaComissoes()">${esc(G.categorias[k]?.nome || k)}</button>`).join("")}</div>
       <h2 style="margin:18px 0 2px">${esc(C.nome)}</h2><div class="muted" style="font-size:14px">${esc(C.resumo || "")}</div>
@@ -3915,6 +3931,11 @@ function telaConfig() {
         <td><span class="badge ${m.ativo ? "b-ok" : "b-off"}">${m.ativo ? "Ativo" : "Inativo"}</span></td>
         <td class="r"><button class="btn btn-ghost btn-s" onclick="dlgMaster('${m.id}')">${icon("pencil")}Editar</button></td></tr>`).join("")}
       </tbody></table></div>` : `<div class="empty">Nenhum master franqueado cadastrado ainda.</div>`}</div>`;
+  } else if (CTAB === "arte") {
+    const a = DB.config.arte, tam = a && (a.tamanho >= 1024 ? (a.tamanho / 1024).toFixed(1).replace(".", ",") + " MB" : a.tamanho + " KB");
+    corpo = `<div class="card"><div class="card-head"><div><h2>Arte de produtos e fornecedores</h2><div class="muted" style="font-size:13px">O arquivo que o botão da Regra de comissões baixa. PDF ou imagem, até 50 MB.</div></div>${a ? "" : `<button class="btn btn-primary btn-s" onclick="trocarArte(this)">${icon("upload")}Enviar arquivo</button>`}</div>
+      ${a ? `<div class="arte-arq">${icon("file-check")}<div class="arte-txt"><b>${esc(a.nome)}</b><span class="muted">${tam} · enviado em ${new Date(a.em).toLocaleDateString("pt-BR")}</span></div>
+        <div class="arte-acoes"><a class="btn btn-ghost btn-s" href="${urlArte(a)}" download>${icon("download")}Baixar</a><button class="btn btn-ghost btn-s" onclick="excluirArte()">${icon("trash-2")}Excluir</button><button class="btn btn-primary btn-s" onclick="trocarArte(this)">${icon("upload")}Trocar arquivo</button></div></div>` : `<div class="empty">Nenhum arquivo enviado ainda.</div>`}</div>`;
   } else {
     const eu = me();
     corpo = `<div class="card"><div class="card-head"><div><h2>Acessos</h2><div class="muted" style="font-size:13px">Quem entra no sistema.</div></div><button class="btn btn-primary btn-s" onclick="dlgUsuario()">${icon("user-plus")}Novo cadastro</button></div>
@@ -3928,7 +3949,7 @@ function telaConfig() {
   }
   shell("config", `
     <div class="page-head"><div><div class="overline">Sistema</div><h1>Configurações</h1></div></div>
-    <div class="tabs"><button class="tab ${CTAB==="produtos"?"on":""}" onclick="CTAB='produtos';telaConfig()">Categorias</button><button class="tab ${CTAB==="fornecedores"?"on":""}" onclick="CTAB='fornecedores';telaConfig()">Fornecedores</button><button class="tab ${CTAB==="cnpjs"?"on":""}" onclick="CTAB='cnpjs';telaConfig()">CNPJs</button><button class="tab ${CTAB==="masters"?"on":""}" onclick="CTAB='masters';telaConfig()">Master franqueados</button><button class="tab ${CTAB==="acessos"?"on":""}" onclick="CTAB='acessos';telaConfig()">Acessos</button></div>
+    <div class="tabs"><button class="tab ${CTAB==="produtos"?"on":""}" onclick="CTAB='produtos';telaConfig()">Categorias</button><button class="tab ${CTAB==="fornecedores"?"on":""}" onclick="CTAB='fornecedores';telaConfig()">Fornecedores</button><button class="tab ${CTAB==="cnpjs"?"on":""}" onclick="CTAB='cnpjs';telaConfig()">CNPJs</button><button class="tab ${CTAB==="masters"?"on":""}" onclick="CTAB='masters';telaConfig()">Master franqueados</button><button class="tab ${CTAB==="arte"?"on":""}" onclick="CTAB='arte';telaConfig()">Arte</button><button class="tab ${CTAB==="acessos"?"on":""}" onclick="CTAB='acessos';telaConfig()">Acessos</button></div>
     ${corpo}`);
 }
 function salvarFranqueadora(e) {

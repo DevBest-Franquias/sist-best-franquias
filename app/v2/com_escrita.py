@@ -33,10 +33,12 @@ from .com_tabelas import SENHAS, SESSOES, TABELAS
 CHAVE = "v2.comissoes"
 CONSULTA, TESTE, LIGADO = "", "teste", "ligado"
 MAX_ARQUIVO = 10 * 1024 * 1024
+MAX_ARTE = 50 * 1024 * 1024  # a arte de produtos e fornecedores costuma ser pesada; sobe direto no R2
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 TIPOS_ARQUIVO = {"application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp",
                  "application/xml": "xml", "text/xml": "xml", XLSX: "xlsx", "text/csv": "csv"}
 TIPOS_FOTO = ("image/png", "image/jpeg", "image/webp")
+TIPOS_ARTE = ("application/pdf", *TIPOS_FOTO)
 MAX_LINHAS_SPLITC = 6000
 JANELAS_SPLITC, MAX_POR_JANELA = (1, 2, 3, 4), 4  # janelas de pagamento do mês: dias 15, 20, 25 e 29
 ETAPAS_NOTA = {"faturamento": ("", "solicitado_cliente", "enviado_cliente", "pag_solicitado", "pag_realizado"),
@@ -277,6 +279,28 @@ def config(u, b):
         if not _mudar("config", {"chave": "franqueadora"}, valor=valor):
             _inserir("config", {"chave": "franqueadora", "valor": valor})
     return OK
+
+
+@rota("PUT", "/arte", admin=True)
+def arte(u, b):
+    """Arte de produtos e fornecedores (o botão de baixar na Regra de comissões): um arquivo só, trocado em
+    Configurações → Arte. Sem arquivoId: tira. O arquivo anterior sai do bucket."""
+    id_, antes = _texto(b.get("arquivoId"), 40) or None, com_api.arte_id()
+    if id_ == antes:
+        return OK
+    if id_:
+        a = _um("arquivos", id=id_)
+        if a is None or a["criado_por"] != u["id"] or a["tipo"] not in TIPOS_ARTE:
+            raise Erro(400, "Envie PDF ou imagem (PNG, JPG ou WEBP).")
+    _apagar("config", chave="arte")
+    if id_:
+        _inserir("config", {"chave": "arte", "valor": _json({"arquivoId": id_, "em": _agora()})})
+    return OK, _soltar_planilhas([antes]) if antes else []
+
+
+@rota("POST", "/arte/envio", admin=True)
+def arte_iniciar(u, b):
+    return arquivo_iniciar(u, b, TIPOS_ARTE, MAX_ARTE)
 
 
 @rota("PUT", "/produtos", admin=True)
@@ -841,7 +865,7 @@ def _soltar_planilhas(ids: list[str]) -> list[str]:
         a = _um("arquivos", id=id_)
         usos = [(t, "arquivo_id") for t in ("splitc_meses", "splitc_planilhas", "comparativos")]
         usos += [("vendas", "apolice_id"), ("vendas", "regra_id"), ("notas", "anexo_id")]
-        if a is None or any(_um(t, **{coluna: id_}) for t, coluna in usos):
+        if a is None or id_ == com_api.arte_id() or any(_um(t, **{coluna: id_}) for t, coluna in usos):
             continue
         _apagar("arquivos", id=id_)
         if situacao() == LIGADO or a["chave"].startswith("teste/"):
@@ -1116,11 +1140,11 @@ def _tipo_arquivo(nome: str, tipo: str) -> str:
     return {"xlsx": XLSX, "csv": "text/csv"}.get(ext) or (tipo or "").split(";")[0].strip().lower()
 
 
-def _novo_arquivo(u: dict, nome: str, tipo: str, tamanho: int) -> dict:
+def _novo_arquivo(u: dict, nome: str, tipo: str, tamanho: int, maximo: int = MAX_ARQUIVO) -> dict:
     if tamanho <= 0:
         raise Erro(400, "O arquivo está vazio.")
-    if tamanho > MAX_ARQUIVO:
-        raise Erro(413, "O arquivo passa de 10 MB.")
+    if tamanho > maximo:
+        raise Erro(413, f"O arquivo passa de {maximo // 1024 // 1024} MB.")
     tipo = _tipo_arquivo(nome, tipo)
     ext = TIPOS_ARQUIVO.get(tipo)
     if not ext:
@@ -1166,12 +1190,12 @@ def _assinador() -> URLSafeTimedSerializer:
 
 
 @rota("POST", "/arquivos/envio")
-def arquivo_iniciar(u, b, aceitos: tuple = ()):
+def arquivo_iniciar(u, b, aceitos: tuple = (), maximo: int = MAX_ARQUIVO):
     """Arquivo grande demais para passar pela Vercel: link para o navegador subir direto no R2. O bucket precisa
     liberar (CORS) o PUT vindo do endereço da tela."""
     _conferir_tipo(_texto(b.get("nome"), 500), _texto(b.get("tipo")), aceitos)
     a = _novo_arquivo(u, _texto(b.get("nome"), 500), _texto(b.get("tipo")),
-                      int(_numero(b.get("tamanho", AUSENTE), 0, 1e12)))
+                      int(_numero(b.get("tamanho", AUSENTE), 0, 1e12)), maximo)
     if not cof_arquivos.configured("com"):
         raise Erro(502, "O acesso aos arquivos de comissões (R2) não está configurado.")
     return {"url": cof_arquivos.url(a["chave"], 600, method="PUT", origem="com"), "tipo": a["tipo"],

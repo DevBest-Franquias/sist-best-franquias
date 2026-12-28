@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.117] — 28/12/2026 · Arte de produtos e fornecedores
+
+- Comissões → **Regra de comissões**: botão **Arte de produtos e fornecedores**, que baixa o arquivo.
+- Comissões → **Configurações → Arte**: o administrador envia, troca ou exclui esse arquivo (PDF ou imagem, até 50 MB).
+
 ## [2.0.0-alfa.116] — 28/12/2026 · Valores para conferir na nota de royalties
 
 - Ao registrar a **nota de royalties**, embaixo do valor aparecem a comissão total recebida, a comissão total líquida, a

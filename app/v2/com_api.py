@@ -72,6 +72,12 @@ def _inicio_operacao(contrato: str | None) -> str:
         return ""
 
 
+def arte_id() -> str | None:
+    """O arquivo da arte de produtos e fornecedores (Configurações → Arte)."""
+    linha = next(iter(_linhas("config", chave="arte")), None)
+    return json.loads(linha["valor"]).get("arquivoId") if linha else None
+
+
 def dados(u: dict) -> dict:
     """GET /dados: tudo o que as telas usam, de uma vez. O franqueado recebe só o que é da unidade dele."""
     admin = u["perfil"] == "admin"
@@ -107,11 +113,14 @@ def dados(u: dict) -> dict:
 
     usuarios = [x for x in _linhas("usuarios") if (x["perfil"] != "master" if admin else x["id"] == u["id"])]
     cnpjs = sorted(_linhas("cnpjs"), key=lambda x: (x["empresa"], x["nome"]))
+    config = {c["chave"]: json.loads(c["valor"]) for c in _linhas("config")}
+    arte = config.pop("arte", None)
+    if arte and admin and arte["arquivoId"] in arq:  # só quem vê a Regra de comissões
+        config["arte"] = {**arq[arte["arquivoId"]], "em": arte["em"]}
     return {
         "me": {"id": u["id"], "nome": u["nome"], "email": u["email"], "perfil": u["perfil"],
                "franquiaId": u["franquia_id"], "fotoId": u["foto_id"]},
-        "config": {**{c["chave"]: json.loads(c["valor"]) for c in _linhas("config")},
-                   "cnpjs": [{k: c[k] for k in ("id", "empresa", "nome", "fantasia", "cnpj")} for c in cnpjs]},
+        "config": {**config, "cnpjs": [{k: c[k] for k in ("id", "empresa", "nome", "fantasia", "cnpj")} for c in cnpjs]},
         "produtos": [{"id": p["id"], "nome": p["nome"], "cor": p["cor"], "imposto": p["imposto"],
                       "cnpjId": None if p["sem_nota"] else p["cnpj_id"] or None, "semNota": bool(p["sem_nota"])}
                      for p in produtos],
