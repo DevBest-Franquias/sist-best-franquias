@@ -1,5 +1,5 @@
 """2.0.0-alfa.84: na atividade do Foco, editar fica fora do grupo de ações (canto do card); reunião no Escritório Best
-avisa para agendar a sala no sistema corporativo."""
+avisa para agendar a sala."""
 
 from .conftest import login
 from .test_v2_atividades import _business, _fmt, _new_lead, _open
@@ -16,4 +16,4 @@ def test_editar_no_canto_e_aviso_da_sala(app):
     assert 'class="icon-btn bp-fedit"' in item
     note = page.split('id="agendar"')[1].split("bp-room-note")[1].split("</div>")[0]
     assert 'data-place-for="best"' in note
-    assert "Você precisa agendar a sala de reuniões no sistema corporativo" in note
+    assert 'agendar a sala de reunião <a href="https://smartroom.best3.com.br/" target="_blank"' in note  # alfa.131

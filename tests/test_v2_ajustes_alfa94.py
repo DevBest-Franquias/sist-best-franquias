@@ -46,9 +46,12 @@ def _call(app, lead_id, **values):
 def test_sem_ligacao_nem_link_nao_agenda(app):
     admin, lead_id, url, form = _ready(app)
     page = admin.get(url).get_data(as_text=True)
-    assert "falta preencher <b>o link da gravação (ou ligar pelo botão Ligar)</b>" in page
     section = page.split("<span>Qualificação SDR</span>")[1].split("</details>")[0]
     assert "Aguardando a gravação da ligação" in section and "Ligou por fora" not in page  # 2.0.0-alfa.129
+    # 2.0.0-alfa.131: o link se cola pelo lápis; o Agendar reunião não avisa antes, só recusa dizendo o que falta
+    assert 'data-dialog-open="gravacao-sdr"' in section and "Continuar qualificação" not in page
+    window = page.split('id="agendar"')[1].split("</dialog>")[0]
+    assert "falta preencher" not in window and "ganho do SDR" not in window
     answer = admin.post(f"{url}/reuniao", data=form, follow_redirects=True).get_data(as_text=True)
     assert "falta preencher o link da gravação (ou ligar pelo botão Ligar)." in answer and _stage(app, lead_id) == "tentativa"
     _call(app, lead_id, answered=False, duration=0, cause="NO_ANSWER")  # não atendida não vale

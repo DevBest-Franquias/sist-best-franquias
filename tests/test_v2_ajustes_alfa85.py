@@ -80,3 +80,12 @@ def test_sdr_no_fim_dos_dados(app):
     assert [part.split("</dt>")[0] for part in data.split("<dt>")[1:]][:5] == names
     form = page.split("data-sec-form")[1].split("</form>")[0]
     assert form.index('name="origem"') < form.index('name="sdr"')
+
+
+def test_janela_da_qualificacao_so_com_o_nome(app):
+    """2.0.0-alfa.131: abaixo de "Qualificação SDR", só o nome do cliente; e sem o campo da gravação."""
+    admin, lead, _ = _setup(app)
+    window = _focus(admin, lead.id, "sdr")[0].split('id="qualificacao"')[1].split("</dialog>")[0]
+    assert window.count('id="qual-titulo"') == 1 and "respostas. Para agendar" not in window
+    assert 'name="s2_grav"' not in window
+    assert window.split('id="qual-titulo">Qualificação SDR</h2>')[1].startswith(f'<p class="muted">{lead.name}</p>')

@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.131] — 28/12/2026 · Janelas da ficha do lead mais simples
+
+- **Ficha do lead → Qualificação SDR**: abaixo do título da janela fica só o nome do cliente, e saiu o campo "Gravação da
+  ligação". A gravação da ligação pelo botão Ligar entra sozinha.
+- **Agendar reunião**: saíram o aviso do que falta e o "ganho do SDR". A regra continua: sem a qualificação e a ligação, a reunião
+  não é agendada e a mensagem diz o que falta. No Escritório Best, o aviso da sala de reunião abre o Smart Room em uma nova aba.
+- **Ficha do lead**: com a qualificação feita e sem gravação, o lápis em Qualificação SDR cola o link de uma ligação feita por fora.
+- **Janelas**: a barra de rolagem aparece ao lado quando o conteúdo não cabe na tela, em todas as janelas do sistema.
+- **Formulários**: o título fica perto do campo, em todas as telas e janelas.
+
 ## [2.0.0-alfa.130] — 28/12/2026 · Ajustes na ficha do lead
 
 - **Ficha do lead → Registros**: "Tempo em cada etapa" fica ao lado de "Movimentações no card", no mesmo formato. Continua só para
