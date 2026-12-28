@@ -121,7 +121,7 @@
           <div><button type="button" class="btn btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('list', 14) }}Ver qualificação</button></div>
           {% elif not show.sdr %}<p class="muted small">O SDR ainda não preencheu a qualificação.</p>
           {% endif %}
-          {{ rec_view(data, qual_call, show.sdr) }}
+          {{ rec_view(data, qual_call, show.sdr, talked, live_call) }}
         </div>
       </details>
 
@@ -422,7 +422,7 @@
   </div>
   <form method="post" action="{{ url_for('v2.crm_qualificacao', lead_id=lead.id) }}" data-qual-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="atividade" value="">
-    <header class="dialog-head"><div><h2 id="qual-titulo">Qualificação SDR</h2><p class="muted">{{ lead.name }} · {{ qual_count }} de {{ qual_total }} respostas. Para agendar a reunião, preencha todas.</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <header class="dialog-head"><div><h2 id="qual-titulo">Qualificação SDR</h2><p class="muted">{{ lead.name }} · {{ qual_count }} de {{ qual_total }} respostas. Para agendar a reunião, preencha todas{{ '' if talked else ' e o link da gravação (ou ligue pelo botão Ligar)' }}.</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <div class="bp-qform">
       {% for key, label, kind in qual_fields %}
       {% if kind == 'yesno' %}
@@ -433,8 +433,8 @@
       <label class="field">{{ label }} <span class="req">*</span><input name="{{ key }}" value="{{ data.get(key, '') }}" maxlength="300"></label>
       {% endif %}
       {% endfor %}
-      {#- 2.0.0-alfa.94: a ligação feita pelo BestPipe já traz a gravação; o link é só para ligação feita por fora (2.0.0-alfa.118: opcional) -#}
-      {{ rec_field(data, qual_call) }}
+      {#- 2.0.0-alfa.94: a ligação feita pelo BestPipe já traz a gravação; o link é só para ligação feita por fora (exigido só sem ligação pela API4COM) -#}
+      {{ rec_field(data, qual_call, talked) }}
     </div>
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar qualificação</button></div>
   </form>
@@ -516,7 +516,7 @@
   <form method="post" action="{{ url_for('v2.crm_qualificacao', lead_id=lead.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <header class="dialog-head"><div><h2 id="gravacao-sdr-titulo">Gravação da ligação do SDR</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
-    {{ rec_field(data, qual_call) }}
+    {{ rec_field(data, qual_call, talked) }}
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button></div>
   </form>
 </dialog>

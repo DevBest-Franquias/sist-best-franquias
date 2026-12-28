@@ -226,6 +226,7 @@ def test_done_activity_shows_the_call(app, api, cena):
     _finish_act(app, cena)
     card, line = _card(cena)
     assert "Atendida · <b>4min29</b>" in card and "Ouvir gravação" not in card + line
+    assert "Gravação carregando" in card and "Gravação carregando" in line
     with app.app_context():
         call_ref = db.session.get(V2Call, answer["id"]).ref
     api.rows = [_row("uuid-1", minutes=1, metadata={"callRef": call_ref})]  # a busca seguinte traz

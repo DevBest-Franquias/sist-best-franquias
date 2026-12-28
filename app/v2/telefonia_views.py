@@ -132,7 +132,9 @@ def _state(call: V2Call) -> dict:
     talking = int((crm.now_br() - call.answered_at).total_seconds()) if call.status == "falando" else None
     return {"id": call.id, "status": call.status, "label": tel.result_label(call), "ended": ended,
             "lead": lead.name if lead else "", "clock": tel.clock(call.duration) if call.duration else "",
-            "talking": talking, "finish": finish, "hangup": bool(call.api_id) and not ended,
+            "talking": talking,
+            "record": url_for("v2.crm_ligar_gravacao", call_id=call.id) if call.record_url else None,
+            "record_state": tel.record_state(call), "finish": finish, "hangup": bool(call.api_id) and not ended,
             "url": url_for("v2.crm_ligar_estado", call_id=call.id),
             "hangup_url": url_for("v2.crm_ligar_desligar", call_id=call.id)}
 

@@ -1626,6 +1626,29 @@
   });
   var auto = document.querySelector("[data-calls-sync]");
   if (auto) setTimeout(function () { post(auto.dataset.callsSync).catch(function () {}); }, 1500);
+  // Gravação a caminho (2.0.0-alfa.121): confere a cada 30 s, por uns 7 minutos, e troca o aviso pelo link sem recarregar
+  function waitRecord(n) {
+    var waits = [].slice.call(document.querySelectorAll("[data-rec-wait]"));
+    if (!waits.length || n > 14) return;
+    setTimeout(function () {
+      if (n === 11 && auto) post(auto.dataset.callsSync).catch(function () {});  // o servidor busca a cada 5 minutos
+      waits.map(function (w) { return w.dataset.recWait; }).filter(function (u, i, all) { return all.indexOf(u) === i; }).forEach(function (url) {
+        fetch(url, { headers: { Accept: "application/json" } }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (call) {
+          waits.forEach(function (w) {
+            if (w.dataset.recWait !== url || !w.isConnected) return;
+            if (call.record) {
+              var a = document.createElement("a");
+              a.className = "v2-call-link"; a.href = call.record; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Ouvir gravação";
+              w.replaceWith(a);
+            } else if (call.record_state === "espera") w.lastElementChild.textContent = "Gravação carregando: fica disponível em alguns minutos";
+            else if (call.ended) w.remove();  // não atendida: não há gravação
+          });
+        }).catch(function () {});
+      });
+      waitRecord(n + 1);
+    }, 30000);
+  }
+  waitRecord(1);
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-calls-now]");
     if (!b) return;

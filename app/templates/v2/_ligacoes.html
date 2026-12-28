@@ -1,6 +1,9 @@
 {#- Gravação em outra aba (2.0.0-alfa.118). O endereço é daqui: só abre para quem pode ver a ligação -#}
 {% macro call_rec(c) -%}
-{% if c.record_url %}<a class="v2-call-link" href="{{ url_for('v2.crm_ligar_gravacao', call_id=c.id) }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 12) }}Ouvir gravação</a>{% endif %}
+{% set st = call_record(c) %}
+{%- if c.record_url %}<a class="v2-call-link" href="{{ url_for('v2.crm_ligar_gravacao', call_id=c.id) }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 12) }}Ouvir gravação</a>{% if st == 'recente' %}<small class="muted">O áudio pode levar alguns minutos para abrir.</small>{% endif %}
+{%- elif st in ('espera', 'andamento') %}<span class="v2-call-wait" role="status" data-rec-wait="{{ url_for('v2.crm_ligar_estado', call_id=c.id) }}"><i class="v2-spin" aria-hidden="true"></i><span>{{ 'Gravação carregando: fica disponível em alguns minutos' if st == 'espera' else 'Ligação em andamento: a gravação entra ao desligar' }}</span></span>
+{%- elif st == 'sem' %}<small class="muted">A API4COM não enviou a gravação.</small>{% endif %}
 {%- endmacro %}
 
 {#- Uma ligação: resultado, duração e gravação. lead: mostra de quem é (tela Ligações) -#}
@@ -10,7 +13,7 @@
   <div class="bp-at">
     <b>{% if lead %}{% if open_lead %}<a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ lead.name }}</a>{% else %}{{ lead.name }}{% endif %}{% else %}{{ 'Recebida' if c.direction == 'entrada' else 'Ligação' }} · {{ c.phone|phone }}{% endif %}</b>
     <span>{{ c.started_at.strftime('%d/%m/%Y %H:%M') }}{% if lead and c.direction == 'entrada' %} · recebida{% endif %}{% if show_who %} · {{ people[c.user_id].display_name if c.user_id in people else 'usuário removido' }}{% endif %}{% if c.source == 'webphone' %} · pelo Webphone{% endif %}</span>
-    {% if c.record_url %}<details class="v2-call-rec"><summary>{{ icon('play', 12) }}Ouvir gravação</summary><audio controls preload="none" src="{{ url_for('v2.crm_ligar_gravacao', call_id=c.id) }}"></audio><small class="muted">O áudio pode levar alguns minutos para ficar pronto.</small></details>{% endif %}
+    {% if c.record_url %}<details class="v2-call-rec"><summary>{{ icon('play', 12) }}Ouvir gravação</summary><audio controls preload="none" src="{{ url_for('v2.crm_ligar_gravacao', call_id=c.id) }}"></audio><small class="muted">O áudio pode levar alguns minutos para ficar pronto.</small></details>{% endif %}{% if not c.record_url and call_record(c) in ('espera', 'sem') %}{{ call_rec(c) }}{% endif %}
   </div>
   <span class="bp-bd {{ 'green' if c.answered }}">{{ call_label(c) }}{% if c.duration %} · {{ call_clock(c.duration) }}{% endif %}</span>
 </div>

@@ -1,10 +1,12 @@
-"""2.0.0-alfa.94: o que falta para agendar (a gravação deixou de ser exigida na 2.0.0-alfa.118), caixa da reunião e selo de respostas fora do resumo."""
+"""2.0.0-alfa.94: o que falta para agendar (a gravação só é exigida sem ligação pela API4COM), caixa da reunião e selo de respostas fora do resumo."""
 
 from datetime import timedelta
 
+import pytest
+
 from app.goals import now_br
 from app.models import db
-from app.v2 import crm
+from app.v2 import crm, telefonia
 from app.v2.models import V2Call, V2Lead, V2Meeting
 
 from .conftest import login
@@ -31,15 +33,59 @@ def _stage(app, lead_id):
         return db.session.get(V2Lead, lead_id).sdr_stage
 
 
-def test_sem_gravacao_agenda(app):
+def _call(app, lead_id, **values):
+    at = now_br() - timedelta(minutes=1)
+    with app.app_context():
+        call = V2Call(**{**dict(ref="g0", user_id=1, lead_id=lead_id, phone="21999990000", source="bestpipe", started_at=at,
+                                created_at=at, ended_at=at, answered=True, duration=60, status="encerrada"), **values})
+        db.session.add(call)
+        db.session.commit()
+        return call.id
+
+
+def test_sem_ligacao_nem_link_nao_agenda(app):
     admin, lead_id, url, form = _ready(app)
     page = admin.get(url).get_data(as_text=True)
-    assert "falta preencher" not in page and "Continuar qualificação" not in page
-    admin.post(f"{url}/qualificacao", data={"s2_grav": "gravacao"})  # não é link: não grava
-    with app.app_context():
-        assert not db.session.get(V2Lead, lead_id).fields().get("s2_grav")
+    assert "falta preencher <b>o link da gravação (ou ligar pelo botão Ligar)</b>" in page and "Colar o link</button>" in page
+    answer = admin.post(f"{url}/reuniao", data=form, follow_redirects=True).get_data(as_text=True)
+    assert "falta preencher o link da gravação (ou ligar pelo botão Ligar)." in answer and _stage(app, lead_id) == "tentativa"
+    _call(app, lead_id, answered=False, duration=0, cause="NO_ANSWER")  # não atendida não vale
+    admin.post(f"{url}/reuniao", data=form)
+    assert _stage(app, lead_id) == "tentativa"
+    admin.post(f"{url}/qualificacao", data={"s2_grav": "gravacao"})  # não é link
+    admin.post(f"{url}/reuniao", data=form)
+    assert _stage(app, lead_id) == "tentativa"
+    admin.post(f"{url}/qualificacao", data={"s2_grav": "https://gravacao.example.com/1"})
     admin.post(f"{url}/reuniao", data=form)
     assert _stage(app, lead_id) == "reuniao"
+
+
+@pytest.mark.parametrize("values,text", [
+    (dict(status="falando", answered=False, duration=0, ended_at=None), "Ligação em andamento: a gravação entra ao desligar"),
+    (dict(), "Gravação carregando: fica disponível em alguns minutos")])
+def test_ligacao_da_api4com_sem_gravacao_ainda_agenda(app, values, text):
+    admin, lead_id, url, form = _ready(app)
+    call_id = _call(app, lead_id, **values)
+    page = admin.get(url).get_data(as_text=True)
+    assert "falta preencher" not in page and "Colar o link</button>" not in page
+    assert text in page and f'data-rec-wait="/v2/crm/ligacoes/{call_id}/estado"' in page
+    admin.post(f"{url}/reuniao", data=form)
+    assert _stage(app, lead_id) == "reuniao"
+
+
+def test_gravacao_que_nao_veio(app):
+    admin, lead_id, url, _form = _ready(app)
+    call_id = _call(app, lead_id)
+    with app.app_context():
+        call = db.session.get(V2Call, call_id)
+        assert telefonia.record_state(call) == "espera"
+        call.ended_at = now_br() - timedelta(hours=5)
+        assert telefonia.record_state(call) == "sem"
+        call.record_url = "https://audio.exemplo/1"
+        assert telefonia.record_state(call) == "pronta"
+        call.ended_at = now_br()
+        assert telefonia.record_state(call) == "recente"
+    assert admin.get(f"/v2/crm/ligacoes/{call_id}/estado").get_json()["record"] is None
 
 
 def test_gravacao_sem_as_respostas_tambem_nao(app):

@@ -2132,6 +2132,9 @@ label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
 /* Ligação dentro da atividade concluída e nos registros (2.0.0-alfa.118) */
 .v2-call-of { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0 0; font-size: 13.5px; color: var(--text-body); }
 .v2-call-of > .icon { flex: none; color: var(--text-brand); }
+.v2-call-wait { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); }
+.v2-call-wait .v2-spin { width: 12px; height: 12px; box-sizing: border-box; }
+.v2-qual-call .v2-call-wait { color: inherit; }
 .v2-call-link { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--text-brand); }
 .bp-recview { margin-top: var(--space-3); }
 .bp-recline { display: flex; align-items: center; gap: 6px; }

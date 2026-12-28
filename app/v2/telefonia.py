@@ -38,6 +38,7 @@ SYNC_EVERY = timedelta(minutes=5)
 SYNC_FIRST = timedelta(days=1)  # ao conectar, traz as ligações do último dia
 SYNC_OVERLAP = timedelta(hours=4)  # lê de novo o fim da busca anterior: chamada longa só entra na lista ao terminar
 SYNC_PAGES = 10
+RECORD_FRESH = timedelta(minutes=10)  # link recebido, mas o áudio ainda pode estar sendo gerado
 STUCK_AFTER = timedelta(hours=3)  # sem aviso de fim: a ligação deixa de aparecer como em andamento
 
 CAUSES = {"NORMAL_CLEARING": "Atendida", "NO_ANSWER": "Não atendida", "USER_BUSY": "Ocupado",
@@ -508,6 +509,24 @@ def clock(seconds: int | None) -> str:
 
 def is_stuck(call: V2Call) -> bool:
     return call.status in OPEN and call.started_at < now_br() - STUCK_AFTER
+
+
+def talked(calls: list[V2Call]) -> bool:
+    """Alguma ligação atendida ou em andamento."""
+    return any(c.answered or c.status in OPEN and not is_stuck(c) for c in calls)
+
+
+def record_state(call: V2Call) -> str:
+    """Gravação da ligação (2.0.0-alfa.121): andamento (só entra ao desligar), espera (a API4COM ainda não mandou), recente
+    (já tem link, o áudio pode demorar), pronta, sem (não veio no prazo da busca) ou vazio (não houve conversa)."""
+    if call.status in OPEN:
+        return "" if is_stuck(call) else "andamento"
+    if not call.duration:
+        return ""
+    ended = call.ended_at or call.started_at
+    if call.record_url:
+        return "recente" if ended > now_br() - RECORD_FRESH else "pronta"
+    return "espera" if ended > now_br() - SYNC_OVERLAP else "sem"
 
 
 def result_label(call: V2Call) -> str:
