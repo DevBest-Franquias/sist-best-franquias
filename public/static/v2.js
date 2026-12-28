@@ -239,10 +239,11 @@
 // Só a parte de resultados ([data-live-area]) é trocada, com um "carregando"; o formulário fica
 // (o cursor não sai do campo) e a animação de entrada não roda de novo.
 (function () {
-  var forms = document.querySelectorAll("form[data-live]");
-  if (!forms.length || !window.fetch || !window.DOMParser) return;
+  if (!window.fetch || !window.DOMParser) return;
   var root = document.documentElement;
-  forms.forEach(function (form) {
+  document.addEventListener("v2:page", setup);
+  setup();
+  function setup() { document.querySelectorAll("form[data-live]").forEach(function (form) {
     var area = document.querySelector("[data-live-area]");
     if (!area) return;
     form.classList.add("is-live");
@@ -278,7 +279,7 @@
           if (!fresh) { location.href = url; return; }
           root.classList.remove("motion");  // atualização não é visita: nada de animar de novo
           area.innerHTML = fresh.innerHTML;
-          var count = form.querySelector("[data-live-count]"), freshCount = doc.querySelector("[data-live-count]");
+          var count = document.querySelector("[data-live-count]"), freshCount = doc.querySelector("[data-live-count]");
           if (count && freshCount) count.innerHTML = freshCount.innerHTML;  // contagem que fica fora da área
           history.replaceState(null, "", url);
           document.dispatchEvent(new CustomEvent("v2:live", { detail: { area: area } }));
@@ -296,7 +297,7 @@
     });
     form.addEventListener("change", function (e) { if (e.target.matches("select")) run(); });
     form.addEventListener("submit", function (e) { e.preventDefault(); run(); });
-  });
+  }); }
 })();
 
 // Seções que carregam o conteúdo ao abrir (tabela de leads por base) e a paginação dentro delas.
@@ -367,7 +368,7 @@
     modal.setAttribute("aria-label", "Janela");
     document.body.appendChild(modal);
     // depois de algo gravado numa janela que não troca de tela (COF gerada), fechar atualiza a tela de trás
-    modal.addEventListener("close", function () { if (modal.querySelector("[data-reload-on-close]")) location.reload(); });
+    modal.addEventListener("close", function () { if (modal.querySelector("[data-reload-on-close]")) refresh(location.href); });
     return modal;
   }
   var opened = 0;
@@ -375,11 +376,14 @@
     if (!d || !d.showModal) return;
     if (!d.open) d.showModal();
     d.dataset.openOrder = ++opened;
-    var f = d.querySelector("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])");
-    if (f) f.focus();
+    var f = Array.prototype.filter.call(d.querySelectorAll("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])"),
+      function (x) { return x.offsetParent !== null; })[0];
+    if (f && !(whenNative && f.tagName === "TEXTAREA")) f.focus();  // no celular, o teclado não cobre a janela ao abrir
   }
+  var modalUrl = "";
   function load(url) {
-    var d = shared();
+    var d = shared(), again = d.open && url === modalUrl;  // a mesma janela com o conteúdo novo: não anima nem rola
+    modalUrl = url;
     var frag = url.indexOf("#") > -1 ? url.slice(url.indexOf("#")) : "";
     fetch(url, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
       .then(function (r) { if (!r.ok) throw new Error(r.status); url = r.url || url; return r.text(); })
@@ -387,6 +391,7 @@
         var doc = new DOMParser().parseFromString(html, "text/html");
         var body = doc.querySelector("[data-modal-body]");
         if (!body) throw new Error("sem conteúdo");
+        var at = again ? d.scrollTop : 0;
         d.className = "dialog bp-dlg" + (body.classList.contains("bp-modal-wide") ? " wide" : "");
         d.innerHTML = "";
         d.appendChild(document.importNode(body, true));
@@ -394,6 +399,7 @@
         if (h) { h.id = "bp-modal-title"; d.setAttribute("aria-labelledby", "bp-modal-title"); }
         init(d);
         d.dispatchEvent(new CustomEvent("v2:modal", { bubbles: true }));
+        if (again && d.open) { d.scrollTop = at; d.tabIndex = -1; d.focus({ preventScroll: true }); return; }
         openDialog(d);
         if (frag.length > 1) {  // ex.: #sessoes, a parte da janela que o link abre
           var spot = d.querySelector(frag);
@@ -495,13 +501,170 @@
     if (last) last.parentNode.insertBefore(box, last); else form.appendChild(box);
     box.scrollIntoView({ block: "nearest" });
   }
-  function goTo(url) {
-    var to = new URL(url, location.href), same = to.pathname === location.pathname && to.search === location.search;
-    if (same && to.hash) { location.hash = to.hash; location.reload(); } else location.assign(to.href);
+  // Aviso que aparece por cima de tudo e some sozinho (no lugar da faixa no alto, que empurrava a tela)
+  var toastTimer = null;
+  function toast(items) {
+    var old = document.querySelector(".v2-toast");
+    if (old) old.remove();
+    if (!items.length) return;
+    var box = document.createElement("div"), bad = items.some(function (i) { return i.kind === "error"; });
+    box.className = "v2-toast";
+    box.setAttribute("role", bad ? "alert" : "status");
+    items.forEach(function (i) {
+      var line = document.createElement("div");
+      line.className = "flash flash-" + i.kind;
+      line.textContent = i.text;
+      box.appendChild(line);
+    });
+    document.body.appendChild(box);
+    if (box.showPopover) { box.setAttribute("popover", "manual"); box.showPopover(); }  // por cima da janela aberta
+    box.addEventListener("click", function () { box.remove(); });
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { box.remove(); }, bad ? 9000 : 4500);
+  }
+  function flashes(from) {
+    return Array.prototype.map.call(from.querySelectorAll("[data-flash]"), function (f) {
+      var kind = /flash-(\w+)/.exec(f.className);
+      return { text: f.textContent.trim(), kind: kind ? kind[1] : "info" };
+    });
+  }
+
+  // Tela sem recarregar (2.0.0-alfa.144): depois de um envio, só o miolo da tela é trocado. Ficam como estavam a
+  // rolagem, as seções abertas, as abas, os filtros e o que estava sendo digitado em outros formulários, e a animação
+  // de entrada não roda de novo. Tela com script próprio (depois de #v2-fim) recarrega do jeito normal.
+  var NOTICE = "v2-aviso";
+  function swappable(doc) {
+    var end = doc.getElementById("v2-fim"), next = end && end.nextElementSibling;
+    for (; next; next = next.nextElementSibling) if (next.tagName === "SCRIPT") return false;
+    return !!end && !doc.querySelector("main.v2-page script");
+  }
+  function menuSign(doc) {  // o menu ou a pessoa mudou: a moldura também precisa ser desenhada de novo
+    var side = doc.querySelector(".v2-side");
+    if (!side) return "";
+    return Array.prototype.map.call(side.querySelectorAll(".v2-side-scroll a, .v2-hello-text, .v2-me img"), function (x) {
+      return x.getAttribute("href") || x.getAttribute("src") || x.textContent.trim();
+    }).join("|");
+  }
+  function pathOf(el, top) {
+    var path = [];
+    for (; el !== top; el = el.parentElement) path.unshift(Array.prototype.indexOf.call(el.parentElement.children, el));
+    return path;
+  }
+  function follow(path, top) {
+    return path.reduce(function (el, i) { return el && el.children[i]; }, top);
+  }
+  function detailsKey(d) { var s = d.querySelector("summary"); return d.id || (s ? s.textContent.replace(/\s+/g, " ").replace(/\d+/g, "").trim() : ""); }
+  function snapshot(main, sent) {
+    var s = { y: window.scrollY, boxes: [], open: {}, typed: [], tabs: [], chips: [] };
+    main.querySelectorAll("*").forEach(function (el) {
+      if (el.scrollTop || el.scrollLeft) s.boxes.push({ path: pathOf(el, main), tag: el.className, top: el.scrollTop, left: el.scrollLeft });
+    });
+    main.querySelectorAll("details").forEach(function (d) { (s.open[detailsKey(d)] = s.open[detailsKey(d)] || []).push(d.open); });
+    main.querySelectorAll("form[method=post] textarea, form[method=post] input[type=text], form[method=post] input:not([type])").forEach(function (f) {
+      if (f.form !== sent && f.name && f.value !== f.defaultValue && f.offsetParent) s.typed.push({ form: f.form.getAttribute("action"), name: f.name, value: f.value });
+    });
+    main.querySelectorAll("[data-tab].on").forEach(function (b) { s.tabs.push(b.dataset.tab); });
+    main.querySelectorAll("[data-hfilter] .on[data-k]").forEach(function (b) { s.chips.push(b.dataset.k); });
+    return s;
+  }
+  function restore(main, s) {
+    var seen = {};
+    main.querySelectorAll("details").forEach(function (d) {
+      var key = detailsKey(d), i = seen[key] = (seen[key] || 0) + 1, was = s.open[key] && s.open[key][i - 1];
+      if (was !== undefined && was !== d.open) d.open = was;
+    });
+    s.tabs.forEach(function (k) { var b = main.querySelector('[data-tab="' + k + '"]:not(.on)'); if (b) b.click(); });
+    s.chips.forEach(function (k) { var b = main.querySelector('[data-hfilter] [data-k="' + k + '"]:not(.on)'); if (b) b.click(); });
+    s.typed.forEach(function (t) {
+      Array.prototype.some.call(main.querySelectorAll("form[method=post]"), function (form) {
+        var f = form.getAttribute("action") === t.form && form.elements[t.name];
+        if (!f || !f.offsetParent) return false;
+        f.value = t.value;
+        f.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      });
+    });
+    s.boxes.forEach(function (b) {
+      var el = follow(b.path, main);
+      if (el && el.className === b.tag) { el.scrollTop = b.top; el.scrollLeft = b.left; }
+    });
+    window.scrollTo(0, s.y);
+  }
+  var refreshing = 0;
+  function refresh(url, sent) {
+    var to = new URL(url, location.href), main = document.querySelector("main.v2-page"), mine = ++refreshing;
+    if (!main || to.pathname !== location.pathname || !swappable(document)) {
+      if (to.pathname === location.pathname && to.search === location.search) { if (to.hash) location.hash = to.hash; location.reload(); }
+      else location.assign(to.href);
+      return Promise.resolve();
+    }
+    main.setAttribute("aria-busy", "true");
+    return fetch(to.pathname + to.search, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        if (new URL(r.url).pathname !== to.pathname) { location.assign(r.url); return null; }
+        return r.text();
+      })
+      .then(function (html) {
+        if (html === null) return;
+        var doc = new DOMParser().parseFromString(html, "text/html"), fresh = doc.querySelector("main.v2-page");
+        if (!fresh || !swappable(doc)) throw new Error("tela");
+        var notes = flashes(fresh);
+        if (mine !== refreshing) { if (notes.length) toast(notes); return; }  // já há outra troca a caminho, mais nova
+        if (menuSign(doc) !== menuSign(document)) {
+          try { sessionStorage.setItem(NOTICE, JSON.stringify(notes)); } catch (err) {}
+          location.assign(to.pathname + to.search);
+          return;
+        }
+        fresh.querySelectorAll("[data-flash]").forEach(function (f) { f.remove(); });
+        var state = snapshot(main, sent);
+        document.documentElement.classList.remove("motion");
+        document.title = doc.title;
+        main.className = fresh.className;
+        main.replaceChildren.apply(main, Array.prototype.map.call(fresh.childNodes, function (n) { return document.importNode(n, true); }));
+        main.removeAttribute("aria-busy");
+        try { sessionStorage.removeItem(SECS); } catch (err) {}
+        history.replaceState(history.state, "", to.pathname + to.search);
+        if (window.stackTables) window.stackTables(main);
+        init(main);
+        document.dispatchEvent(new CustomEvent("v2:page", { detail: { main: main } }));
+        restore(main, state);
+        toast(notes);
+      })
+      .catch(function () { location.assign(to.href); });
+  }
+  window.bpRefresh = refresh;
+  try {
+    var kept = JSON.parse(sessionStorage.getItem(NOTICE) || "null");
+    sessionStorage.removeItem(NOTICE);
+    if (kept) toast(kept);
+  } catch (err) { /* sem armazenamento */ }
+
+  function goTo(url, form) {
+    var to = new URL(url, location.href);
+    if (to.pathname !== location.pathname || !swappable(document)) { refresh(url); return; }
+    // a etapa do cronograma volta para a própria janela, com o conteúdo novo; as outras janelas fecham
+    if (/^#etapa-\d+$/.test(to.hash) && modal && modal.open && modal.contains(form)) load(modalUrl);
+    else document.querySelectorAll("dialog[open]").forEach(function (d) { d.close(); });
+    refresh(to.pathname + to.search, form);
+  }
+  function download(r) {
+    var name = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(r.headers.get("Content-Disposition"));
+    return r.blob().then(function (file) {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(file);
+      a.download = name ? decodeURIComponent(name[1]) : "";
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+    });
   }
   document.addEventListener("submit", function (e) {
     var form = e.target, by = e.submitter;
-    if (e.defaultPrevented || !form.closest("dialog") || form.hasAttribute("data-full-page")) return;
+    var inside = !!form.closest("dialog");
+    if (e.defaultPrevented || form.hasAttribute("data-full-page")) return;
+    // fora de uma janela, vale para as telas que trocam sem recarregar; envio pesado segue com o aviso de "aguarde"
+    if (!inside && (!form.closest("main.v2-page") || !swappable(document) || form.dataset.wait || form.target)) return;
+    if (by && by.getAttribute("formtarget")) return;
     if (((by && by.getAttribute("formmethod")) || form.getAttribute("method") || "get").toLowerCase() !== "post") return;
     e.preventDefault();
     if (form.dataset.sending) return;
@@ -515,12 +678,12 @@
     form.querySelectorAll("button").forEach(function (b) {
       if (!b.disabled && b.type === "submit") { b.disabled = true; locked.push(b); }
     });
-    formNote(form, form.dataset.wait || "");
+    if (inside) formNote(form, form.dataset.wait || "");
     var fail = function (text) {
       delete form.dataset.sending;
       form.removeAttribute("aria-busy");
       locked.forEach(function (b) { b.disabled = false; });
-      formNote(form, text, "error");
+      if (inside) formNote(form, text, "error"); else if (text) toast([{ text: text, kind: "error" }]);
     };
     fetch(url, { method: "POST", credentials: "same-origin", headers: { "X-Modal-Form": "1" },
                  body: files ? data : new URLSearchParams(data) })
@@ -530,12 +693,13 @@
             if (answer.errors) fail(answer.errors.join(" "));
             else if (answer.modal) load(answer.modal);  // o próximo passo abre na mesma janela
             else if (answer.dialog) { fail(""); over(answer.dialog); }  // aviso por cima; o formulário fica como está
-            else if (answer.location) goTo(answer.location);
+            else if (answer.location) goTo(answer.location, form);
             else fail("Não deu para concluir. Tente de novo.");
           });
         }
         if (r.status === 413) { fail("Arquivo grande demais. Envie um arquivo menor ou divida a planilha."); return null; }
-        if (!r.ok) { fail("Não deu para concluir. Copie o que preencheu, recarregue a página e tente de novo."); return null; }
+        if (!r.ok && (inside || r.status >= 500 || (r.headers.get("Content-Type") || "").indexOf("text/html") !== 0)) { fail("Não deu para concluir. Copie o que preencheu, recarregue a página e tente de novo."); return null; }
+        if (/^attachment/i.test(r.headers.get("Content-Disposition") || "")) { fail(""); return download(r); }
         // resposta com a tela pronta (ex.: resultado da importação)
         return r.text().then(function (html) { document.open(); document.write(html); document.close(); });
       })
@@ -1316,11 +1480,11 @@
 
 /* Implantação: arrastar o franqueado entre as semanas (ou escolher a semana no card, que também serve no celular). */
 (function () {
-  var board = document.querySelector("[data-onb-board]");
-  if (!board) return;
+  // por delegação: vale também depois do filtro e quando a tela é trocada
+  function board() { return document.querySelector("[data-onb-board]"); }
   var dragged = null;
   function recount() {
-    board.querySelectorAll("[data-week]").forEach(function (col) {
+    board().querySelectorAll("[data-week]").forEach(function (col) {
       var n = col.querySelectorAll(".onb-card").length;
       col.querySelector("[data-count]").textContent = n;
       col.querySelector("[data-empty]").hidden = n > 0;
@@ -1328,7 +1492,7 @@
   }
   function move(card, week) {
     var form = card.querySelector("[data-onb-move]"), from = card.parentElement, next = card.nextElementSibling;
-    var target = board.querySelector('[data-week="' + week + '"] [data-drop]');
+    var target = board().querySelector('[data-week="' + week + '"] [data-drop]');
     if (!target || target === from) return;
     var old = from.closest("[data-week]").dataset.week;
     target.insertBefore(card, target.querySelector("[data-empty]"));
@@ -1346,29 +1510,29 @@
         window.alert("Não foi possível mover o card. Ele voltou para a semana " + old + ".");
       });
   }
-  board.addEventListener("dragstart", function (e) {
-    dragged = e.target.closest(".onb-card");
+  document.addEventListener("dragstart", function (e) {
+    dragged = e.target.closest && e.target.closest("[data-onb-board] .onb-card");
     if (!dragged) return;
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", dragged.dataset.lead);
     dragged.classList.add("is-dragging");
   });
-  function clear() { board.querySelectorAll(".is-over").forEach(function (c) { c.classList.remove("is-over"); }); }
-  board.addEventListener("dragend", function () { if (dragged) dragged.classList.remove("is-dragging"); dragged = null; clear(); });
-  board.addEventListener("dragover", function (e) {
-    var col = e.target.closest("[data-week]");
-    if (!dragged || !col) return;
+  function clear() { document.querySelectorAll("[data-onb-board] .is-over").forEach(function (c) { c.classList.remove("is-over"); }); }
+  document.addEventListener("dragend", function () { if (dragged) dragged.classList.remove("is-dragging"); dragged = null; clear(); });
+  document.addEventListener("dragover", function (e) {
+    var col = dragged && e.target.closest("[data-onb-board] [data-week]");
+    if (!col) return;
     e.preventDefault();
     if (!col.classList.contains("is-over")) { clear(); col.classList.add("is-over"); }
   });
-  board.addEventListener("drop", function (e) {
-    var col = e.target.closest("[data-week]");
-    if (!dragged || !col) return;
+  document.addEventListener("drop", function (e) {
+    var col = dragged && e.target.closest("[data-onb-board] [data-week]");
+    if (!col) return;
     e.preventDefault();
     clear();
     move(dragged, col.dataset.week);
   });
-  board.addEventListener("change", function (e) {
+  document.addEventListener("change", function (e) {
     var form = e.target.closest("[data-onb-move]");
     if (form) move(form.closest(".onb-card"), e.target.value);
   });
@@ -1376,8 +1540,32 @@
 
 /* Cronograma (Gantt): zoom, recolher semanas e as setas das dependências. */
 (function () {
+  var folds = {};  // semanas recolhidas continuam assim quando a tela é trocada
+  document.addEventListener("v2:page", setup);
+  setup();
+  // a linha de agora anda com o relógio de Brasília: a hora vem do servidor e o navegador só conta o tempo que passou
+  function tick() {
+    document.querySelectorAll("[data-gantt-today]").forEach(function (line) {
+      if (!line.start) line.start = { at: performance.now(), min: +line.dataset.now, left: parseFloat(line.style.left) };
+      var total = +line.closest("[data-gantt]").dataset.total, gone = (performance.now() - line.start.at) / 60000;
+      var min = Math.floor(line.start.min + gone), left = line.start.left + gone / 1440 * 100 / total;
+      if (min >= 1440 && !document.querySelector("dialog[open]")) { window.bpRefresh(location.href); return; }  // virou o dia
+      line.style.left = Math.min(left, 100) + "%";
+      line.classList.toggle("is-end", left > 92);
+      line.firstElementChild.textContent = "Agora " + ("0" + Math.floor(min / 60) % 24).slice(-2) + ":" + ("0" + min % 60).slice(-2);
+    });
+  }
+  setInterval(tick, 20000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
+  function setup() {
   var root = document.querySelector("[data-gantt]");
   if (!root) return;
+  tick();
+  root.querySelectorAll("[data-gantt-group]").forEach(function (g) {
+    if (!folds[location.pathname + g.dataset.ganttGroup]) return;
+    g.classList.add("is-folded");
+    g.querySelector("[data-gantt-fold]").setAttribute("aria-expanded", "false");
+  });
   var chart = root.querySelector("[data-gantt-chart]"), scroll = root.querySelector("[data-gantt-scroll]");
   var svg = root.querySelector("[data-gantt-lines]"), zoom = root.querySelector("[data-gantt-zoom]");
   var total = Number(root.dataset.total), NS = "http://www.w3.org/2000/svg";
@@ -1447,7 +1635,8 @@
   root.addEventListener("click", function (e) {
     var b = e.target.closest("[data-gantt-fold]");
     if (!b) return;
-    var folded = b.closest("[data-gantt-group]").classList.toggle("is-folded");
+    var group = b.closest("[data-gantt-group]"), folded = group.classList.toggle("is-folded");
+    folds[location.pathname + group.dataset.ganttGroup] = folded;
     b.setAttribute("aria-expanded", String(!folded));
     lines();
   });
@@ -1457,6 +1646,7 @@
   var hash = /^#etapa-(\d+)$/.exec(location.hash);
   var link = hash && root.querySelector('[data-gantt-open="' + hash[1] + '"]');
   if (link) { history.replaceState(null, "", location.pathname + location.search); link.click(); }
+  }
 })();
 
 // Bases de leads → Pipeline SDR (2.0.0-alfa.75): o formulário de Criar cards no Pipeline e a seleção de cards de
@@ -1543,9 +1733,11 @@
       if (box && !box.disabled) { box.checked = !box.checked; count(); }
     }
   }, true);
-  document.querySelectorAll("[data-pipeline-form]").forEach(function (form) {
-    if (form.querySelector("[data-pipe-qty]")) refresh(form);
-  });
+  function all() {
+    document.querySelectorAll("[data-pipeline-form]").forEach(function (form) { if (form.querySelector("[data-pipe-qty]")) refresh(form); });
+  }
+  document.addEventListener("v2:page", all);
+  all();
 })();
 
 /* Ligações pela API4COM: botão Ligar, painel da chamada e busca das ligações do Webphone (2.0.0-alfa.82) */
@@ -1680,9 +1872,11 @@
   var auto = document.querySelector("[data-calls-sync]");
   if (auto) setTimeout(function () { post(auto.dataset.callsSync).catch(function () {}); }, 1500);
   // Gravação a caminho (2.0.0-alfa.121): confere a cada 30 s, por uns 7 minutos, e troca o aviso pelo link sem recarregar
+  var waiting = false;
   function waitRecord(n) {
     var waits = [].slice.call(document.querySelectorAll("[data-rec-wait]"));
-    if (!waits.length || n > 14) return;
+    waiting = !!waits.length && n <= 14;
+    if (!waiting) return;
     setTimeout(function () {
       if (n === 11 && auto) post(auto.dataset.callsSync).catch(function () {});  // o servidor busca a cada 5 minutos
       waits.map(function (w) { return w.dataset.recWait; }).filter(function (u, i, all) { return all.indexOf(u) === i; }).forEach(function (url) {
@@ -1702,11 +1896,12 @@
     }, 30000);
   }
   waitRecord(1);
+  document.addEventListener("v2:page", function () { if (!waiting) waitRecord(1); });
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-calls-now]");
     if (!b) return;
     b.disabled = true;
-    post(b.dataset.callsNow, { agora: "1" }).then(function () { location.reload(); })
+    post(b.dataset.callsNow, { agora: "1" }).then(function () { window.bpRefresh(location.href); })
       .catch(function (err) { b.disabled = false; show("Ligações", err.message || "Não deu para buscar agora.", true); });
   });
 })();

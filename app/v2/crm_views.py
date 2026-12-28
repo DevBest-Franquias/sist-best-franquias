@@ -11,7 +11,7 @@ from flask_login import current_user
 
 from ..goals import today_br
 from ..models import db
-from . import atividades, bp, crm, duracao_reuniao, espelho, resumo_reuniao, telefonia
+from . import atividades, bp, crm, duracao_reuniao, espelho, onboarding, resumo_reuniao, telefonia
 from .models import V2Lead, V2LeadEvent, V2LeadFile, V2Meeting
 
 
@@ -730,7 +730,8 @@ def _board(funnel: str, template: str):
     choices = {"sdr": crm.sdr_choices, "vendas": crm.closer_choices, "onboarding": crm.implantador_choices}[funnel]()
     atividades.safe_expire()
     waiting = [lead for col in columns for lead in col.leads if crm.waiting(lead)]
-    return render_template(template, columns=columns, base_of=crm.base_names(waiting),
+    cards = onboarding.cards([l for col in columns for l in col.leads]) if funnel == "onboarding" else {}
+    return render_template(template, columns=columns, onb_cards=cards, base_of=crm.base_names(waiting),
                            play_blockers={lead.id: crm.play_blocker(lead, current_user) for lead in waiting}, owner=owner, search=search, choices=choices,
                            open_meetings=crm.meetings_by_lead(ids), meeting_modes=crm.modes_by_lead(ids),
                            nexts=atividades.next_by_lead(ids), max_cards=crm.MAX_CARDS, funnel=funnel,

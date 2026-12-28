@@ -124,6 +124,11 @@ def crm_onb_unit(lead_id):
 
 # ------------------------------------------------------------------ etapas (do franqueado ou do modelo)
 
+def _step_text(step: V2OnbStep, lead: V2Lead) -> str:
+    who = crm.people().get(step.owner_id or lead.impl_id)
+    return onb.step_text(step, lead, who.display_name if who else "")
+
+
 def _step_page(plan: V2OnbPlan, step: V2OnbStep | None, week: int = 1):
     items = onb.steps(plan)
     lead = db.session.get(V2Lead, plan.lead_id) if plan.lead_id else None
@@ -135,6 +140,7 @@ def _step_page(plan: V2OnbPlan, step: V2OnbStep | None, week: int = 1):
                            start=start, end=end, start_date=onb.day_date(plan, start),
                            end_date=onb.day_date(plan, end), others=[s for s in items if not step or s.id != step.id],
                            state=onb.state(step, today) if step else "next", states=onb.STATES,
+                           text=_step_text(step, lead) if step and lead else "",
                            can_edit=onb.can_edit(plan), notes=onb.notes(step) if step and lead else [],
                            back=_plan_url(plan), users=crm.team_choices(), min_date=plan.starts_on, **_common())
 

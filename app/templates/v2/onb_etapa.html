@@ -6,24 +6,35 @@
 {% set dep_ids = step.dep_ids if step else [] %}
 <div class="bp-modal {{ 'bp-modal-wide' if step and lead }}" data-modal-body>
   <header class="dialog-head">
-    <div><h2>{{ step.title if step else 'Nova etapa' }}</h2>
-      <p class="muted">{{ lead.name if lead else 'Modelo ' ~ plan.name }} · semana {{ week }}{% if step and lead %} · <span class="onb-state is-{{ state }}">{{ states[state] }}</span>{% endif %}</p></div>
+    <div>{% if step and lead %}<p class="overline">Semana {{ week }} · {{ project_name(lead) }}</p>{% endif %}
+      <h2>{{ step.title if step else 'Nova etapa' }}</h2>
+      {% if not (step and lead) %}<p class="muted">{{ project_name(lead) if lead else 'Modelo ' ~ plan.name }} · semana {{ week }}</p>{% endif %}</div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
+  {% if step and lead %}
+  {#- 2.0.0-alfa.144: situação, prazo e responsável separados do texto; a ação principal fica ao lado deles -#}
+  {% set owner_id = step.owner_id or lead.impl_id %}
+  <div class="bp-facts">
+    <dl>
+      <div><dt>Situação</dt><dd><span class="onb-state is-{{ state }}">{{ states[state] }}</span>{% if step.done_at %}<small>{{ step.done_at|dia_sem }} às {{ step.done_at.strftime('%H:%M') }}<br>por {{ person(people, step.done_by) }}</small>{% endif %}</dd></div>
+      <div><dt>Prazo</dt><dd>{{ end_date|dia_sem }}{% if start != end %}<small>começa {{ start_date|dia_sem }}</small>{% endif %}</dd></div>
+      <div><dt>{{ 'Implantador' if owner_id == lead.impl_id else 'Responsável pela etapa' }}</dt><dd class="bp-facts-who">{% if owner_id in people %}{{ avatar(people[owner_id], 'v2-avatar') }}{% endif %}<span>{{ person(people, owner_id, 'sem implantador') }}{% if owner_id != lead.impl_id and lead.impl_id %}<small>implantador: {{ person(people, lead.impl_id) }}</small>{% endif %}</span></dd></div>
+    </dl>
+    {% if can_edit %}
+    <form method="post" action="{{ url_for('v2.crm_onb_step_done', step_id=step.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="feita" value="{{ '0' if step.done_at else '1' }}">
+      <button class="btn {{ 'btn-sm' if step.done_at else 'btn-primary' }}" type="submit">{{ icon('undo' if step.done_at else 'check', 15) }}{{ 'Reabrir etapa' if step.done_at else 'Concluir etapa' }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
   <div class="{{ 'onb-split' if step and lead }}">
     <div>
-      {% if step and lead and can_edit %}
-      <form method="post" action="{{ url_for('v2.crm_onb_step_done', step_id=step.id) }}" class="onb-doneform">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="feita" value="{{ '0' if step.done_at else '1' }}">
-        <button class="btn btn-sm {{ '' if step.done_at else 'btn-primary' }}" type="submit">{{ icon('undo' if step.done_at else 'check', 14) }}{{ 'Reabrir etapa' if step.done_at else 'Marcar como concluída' }}</button>
-      </form>
-      {% endif %}
-      {% if step and step.done_at %}<p class="muted small">Concluída em {{ step.done_at.strftime('%d/%m/%Y às %H:%M') }} por {{ person(people, step.done_by) }}.</p>{% endif %}
       {% set waiting = others|selectattr('id', 'in', dep_ids)|rejectattr('done_at')|map(attribute='title')|list %}
-      {% if lead and step and not step.done_at and waiting %}<div class="bp-hint warn">{{ icon('lock', 16) }}<span>Depende de etapa em aberto: {{ waiting|join(', ') }}.</span></div>{% endif %}
+      {% if lead and step and not step.done_at and waiting %}<div class="bp-hint warn">{{ icon('lock', 16) }}<span>Depende de etapa em aberto: <b>{{ waiting|join(', ') }}</b>.</span></div>{% endif %}
       {% if step and lead %}
-      <p class="small"><b>{% if start != end %}{{ start_date.strftime('%d/%m') }} a {% else %}Prazo: {% endif %}{{ end_date.strftime('%d/%m/%Y') }}</b> · {{ person(people, step.owner_id or lead.impl_id) }}</p>
-      {% if step.description %}<div class="onb-desc">{{ step.description|urlize(target='_blank', rel='noopener noreferrer') }}</div>{% endif %}
+      {% if text %}<section class="onb-what"><h3>O que fazer</h3><div class="onb-desc">{{ text|urlize(target='_blank', rel='noopener noreferrer') }}</div></section>
+      {% elif not step.subtasks %}<p class="muted small">Etapa sem descrição.</p>{% endif %}
       {% if step.subtasks %}
       <section class="onb-subs" aria-label="Subtarefas"><h3>Subtarefas <span class="bp-bd">{{ step.subtasks|selectattr('at', 'defined')|list|length }}/{{ step.subtasks|length }}</span></h3>
         {% for i in step.subtasks %}<div class="onb-sub {{ 'is-done' if i.at }}">
@@ -84,7 +95,7 @@
       </form>
       {% endif %}
       {% for n in notes %}
-      <article class="bp-note"><div class="nh"><b>{{ person(people, n.user_id, 'BestPipe') }}</b><small>{{ n.at.strftime('%d/%m/%Y %H:%M') }}</small></div><div class="nt">{{ n.text }}</div></article>
+      <article class="onb-note"><p>{{ n.text }}</p><small>{{ person(people, n.user_id, 'BestPipe') }} · {{ n.at|dia_sem }} às {{ n.at.strftime('%H:%M') }}</small></article>
       {% else %}<p class="muted small">Nenhuma anotação ainda. Elas também aparecem no perfil do franqueado, para as outras áreas.</p>{% endfor %}
     </section>
     {% endif %}

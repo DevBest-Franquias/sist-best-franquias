@@ -4,11 +4,18 @@
 {% block content %}
 <div class="bp-modal" data-modal-body>
   <header class="dialog-head">
-    <div><h2>{{ 'Resultado da ligação' if dialing else 'Concluir atividade' }}</h2>
-      <p class="muted">{{ icon(type_icons[activity.type], 14) }} {{ activity.title }} · <a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ lead.name }}</a> · {{ when_label(activity.due_at, now) }}</p></div>
+    <div><h2>{{ 'Resultado da ligação' if dialing else 'Concluir atividade' }}</h2></div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
 
+  {#- 2.0.0-alfa.144: o que é, de quem e quando, cada um no seu lugar -#}
+  {% set owner_id = lead.impl_id or activity.owner_id if lead.onb_stage else activity.owner_id %}
+  <div class="bp-facts"><dl>
+    <div class="is-main"><dt>Atividade</dt><dd class="bp-facts-ic">{{ icon(type_icons[activity.type], 16) }}<span>{{ activity.title }}</span></dd></div>
+    <div><dt>{{ 'Franqueado' if lead.onb_stage else 'Lead' }}</dt><dd><a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ project_name(lead) }}</a></dd></div>
+    <div><dt>Quando</dt><dd>{{ when_label(activity.due_at, now) }}</dd></div>
+    <div><dt>{{ 'Implantador' if lead.onb_stage and owner_id == lead.impl_id else 'Responsável' }}</dt><dd class="bp-facts-who">{% if owner_id in people %}{{ avatar(people[owner_id], 'v2-avatar') }}{% endif %}<span>{{ person(people, owner_id) }}</span></dd></div>
+  </dl></div>
   {% if dialing %}<div class="v2-call-live" data-call-live></div>{% endif %}
   {% if activity.kind == 'meeting' %}
     {#- 2.0.0-alfa.81: o closer registra também antes do horário -#}

@@ -189,7 +189,7 @@ def test_unit_data_is_shared_with_the_closer(app, cena):
     cena["impl"].post(url, data=form)
     page = cena["closer"].get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     assert "11.222.333/0001-81" in page and "R$ 1.500,50" in page and "R$ 1.200,00" in page
-    assert "Unidade 0002" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+    assert "Paula Lima • Unidade\xa00002" in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
     cena["closer"].post(url, data={"onb_unidade": "9999"})
     refused = cena["impl"].post(url, data={"onb_cnpj": "123"}, follow_redirects=True).get_data(as_text=True)
     assert "CNPJ inválido" in refused
@@ -396,3 +396,60 @@ def test_company_model_replaces_only_what_nobody_touched(app):
         assert (clean.name, clean.week, clean.workdays, len(onb.steps(clean))) == (onb_modelo.NAME, 3, True, 29)
         assert all(onb.day_date(clean, s.end_day).weekday() < 5 for s in onb.steps(clean))
         assert (used.name, len(onb.steps(used))) == (onb.MODEL_NAME, 18)
+
+
+def test_project_title_gets_the_unit(app, cena):
+    lead_id = cena["lead"]
+    with app.app_context():
+        assert onb.project_name(db.session.get(V2Lead, lead_id)) == "Paula Lima"
+    for typed in ("0042", "Unidade 0042", "unidade nº 0042"):
+        cena["impl"].post(f"/v2/crm/leads/{lead_id}/unidade", data={"onb_unidade": typed})
+        with app.app_context():
+            assert onb.project_name(db.session.get(V2Lead, lead_id)) == "Paula Lima • Unidade\xa00042"
+    for page in (f"/v2/crm/leads/{lead_id}", f"/v2/crm/leads/{lead_id}/cronograma", "/v2/onboarding/funil"):
+        assert "Paula Lima • Unidade\xa00042" in cena["impl"].get(page).get_data(as_text=True)
+
+
+def test_funnel_card_shows_week_and_step_without_the_closer(app, cena):
+    cena["impl"].post(f"/v2/onboarding/implantacao/{cena['lead']}/semana", data={"semana": "2"})
+    page = cena["impl"].get("/v2/onboarding/funil").get_data(as_text=True)
+    assert "Semana 2" in page and "Enviar mensagem de boas vindas" in page and "Closer:" not in page
+    assert "Closer:" not in cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+    with app.app_context():
+        step_id = _step(cena["lead"], "Enviar mensagem de boas vindas").id
+    cena["impl"].post(f"/v2/onboarding/etapas/{step_id}/concluir", data={"feita": "1"})
+    cena["impl"].get("/v2/onboarding/funil")  # a primeira visita ainda mostra o aviso "Etapa ... concluída"
+    assert "Enviar mensagem de boas vindas" not in cena["impl"].get("/v2/onboarding/funil").get_data(as_text=True)
+
+
+def test_step_window_speaks_for_the_implantador(app, cena):
+    with app.app_context():
+        step = _step(cena["lead"], "Enviar mensagem de boas vindas")
+        step.description = step.description.replace("[Implantador]", "Matheus Sant'Ana")  # cronogramas já criados
+        db.session.commit()
+        step_id, name = step.id, db.session.get(User, cena["impl1"]).display_name
+    page = cena["impl"].get(f"/v2/onboarding/etapas/{step_id}").get_data(as_text=True)
+    assert "Olá, Paula!" in page and f"Meu nome é {name} e" in page
+    assert "Matheus Sant" not in page.split('class="onb-edit"')[0]  # só no texto cru, dentro de Editar etapa
+
+
+def test_now_line_follows_the_hour(app, cena, monkeypatch):
+    with app.app_context():
+        plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
+        items, start = onb.steps(plan), datetime.combine(plan.starts_on, datetime.min.time())
+        places = []
+        for hours in (6, 18, 30):  # 6h e 18h do primeiro dia, 6h do segundo
+            monkeypatch.setattr(onb, "now_br", lambda h=hours: start + timedelta(hours=h))
+            chart = onb.gantt(plan, items)
+            places.append(round(chart["today_left"] * chart["total"] / 100, 2))
+        assert places == [0.25, 0.75, 1.25]
+
+
+def test_note_marks_the_step(app, cena):
+    with app.app_context():
+        step_id = _step(cena["lead"], "Preenchimento do formulário inicial").id
+    url = f"/v2/crm/leads/{cena['lead']}/cronograma"
+    assert "has-notes" not in cena["impl"].get(url).get_data(as_text=True)
+    cena["impl"].post(f"/v2/onboarding/etapas/{step_id}/nota", data={"texto": "Pediu mais prazo"})
+    page = cena["impl"].get(url).get_data(as_text=True)
+    assert "has-notes" in page and "1 anotação" in page

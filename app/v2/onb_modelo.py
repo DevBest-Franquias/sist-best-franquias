@@ -15,7 +15,7 @@ EVENT = ["Reunião de alinhamento realizada", "Franqueado ciente do passo a pass
 
 STEPS = [
     ("boas_vindas", 1, "Enviar mensagem de boas vindas", 0, (), """Olá, [Nome]! Tudo bem?
-Meu nome é Matheus Sant'Ana e estou passando para te desejar boas vindas à família Best Franquias! Estamos muito felizes com a sua chegada e com a sua decisão de investir conosco! 🎉
+Meu nome é [Implantador] e estou passando para te desejar boas vindas à família Best Franquias! Estamos muito felizes com a sua chegada e com a sua decisão de investir conosco! 🎉
 Você teria uns minutinhos pra gente conversar sobre o início da sua implantação?"""),
     ("reuniao", 1, "Reunião online para alinhamento de implementação", 2, (), """Uma conversa conduzida, com um único material visual leve de apoio — não um PPT com várias telas, mas uma espécie de "mapa do caminho": uma linha do tempo simples (pode ser 1 slide ou uma imagem no Canva) mostrando as próximas 4 semanas e os grandes marcos (CNPJ, treinamento presencial, kit de marca, lançamento). Você compartilha a tela só nesse momento da reunião, o resto é conversa natural.
 

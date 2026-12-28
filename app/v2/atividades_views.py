@@ -210,7 +210,7 @@ def crm_atividade_nova():
     if day:
         default_when = f"{day}T10:00"
     return render_template("v2/atividade_form.html", lead=lead, leads=leads, activity=None, back=back,
-                           default_when=default_when, templates=at.templates(), users=crm.team_choices(),
+                           default_when=default_when, templates=at.templates(), users=crm.team_choices(), owner_of=crm.owner_of,
                            why=request.args.get("motivo", ""), **_common())
 
 
@@ -233,7 +233,7 @@ def crm_atividade_editar(activity_id):
         return redirect(back)
     return render_template("v2/atividade_form.html", lead=lead, leads=[], activity=activity, back=back,
                            default_when=activity.due_at.strftime("%Y-%m-%dT%H:%M"), templates=at.templates(),
-                           users=crm.team_choices(), why="", **_common())
+                           users=crm.team_choices(), owner_of=crm.owner_of, why="", **_common())
 
 
 # ------------------------------------------------------------------ WhatsApp

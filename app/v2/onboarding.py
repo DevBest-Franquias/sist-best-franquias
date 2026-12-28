@@ -605,6 +605,30 @@ def show_unit(kind: str, value) -> str:
     return format_phone(value) if kind == "phone" else str(value)
 
 
+def unit_name(lead: V2Lead) -> str:
+    """"Unidade 0002", com ou sem a palavra Unidade no que foi digitado; vazio enquanto não foi definida."""
+    text = re.sub(r"^unidade\b[\s:nº°.-]*", "", str(lead.field("onb_unidade") or "").strip(), flags=re.I)
+    return f"Unidade {text}" if text else ""
+
+
+def project_name(lead: V2Lead) -> str:
+    """Título do projeto de onboarding: o nome do cliente e, depois de escolhida, a unidade (2.0.0-alfa.144)."""
+    unit = unit_name(lead) if lead.onb_stage else ""
+    return f"{lead.name} • " + unit.replace(" ", "\N{NO-BREAK SPACE}", 1) if unit else lead.name
+
+
+SENDER = re.compile(r"(Meu nome é )(?:Matheus Sant['’]Ana|\[Implantador\])")
+
+
+def step_text(step: V2OnbStep, lead: V2Lead, responsible: str) -> str:
+    """Texto da etapa pronto para usar: o nome do cliente e o de quem responde pela etapa no lugar dos marcadores (o
+    modelo trazia um nome fixo em "Meu nome é…"). O que está gravado na etapa não muda."""
+    text = step.description or ""
+    if (lead.name or "").strip():
+        text = text.replace("[Nome]", lead.name.split()[0])
+    return SENDER.sub(lambda m: m[1] + responsible, text) if responsible else text
+
+
 def unit_rows(lead: V2Lead) -> list[dict]:
     data = lead.fields()
     return [{"key": k, "label": label, "kind": kind, "text": show_unit(kind, data.get(k))}
@@ -682,6 +706,34 @@ class Card:
     plan: V2OnbPlan
     sum: Summary
     unit: str
+    step: V2OnbStep | None  # a etapa em que o projeto está: a primeira em aberto, pelo prazo
+
+
+def current_step(items: list[V2OnbStep], day: int) -> V2OnbStep | None:
+    """A etapa em aberto que já começou e vence primeiro; se nenhuma começou, a próxima."""
+    still = [s for s in items if not s.done_at]
+    return min(still, key=lambda s: (s.start_day > day, s.end_day, s.start_day, s.id), default=None)
+
+
+def cards(leads: list[V2Lead]) -> dict[int, Card]:
+    """Andamento da implantação de cada lead que tem cronograma (painel e funil de onboarding)."""
+    plans = {p.lead_id: p for p in V2OnbPlan.query.filter(V2OnbPlan.lead_id.in_([l.id for l in leads]))}
+    for lead in leads:  # quem já estava no onboarding antes do cronograma existir
+        if lead.id not in plans and (plan := ensure_plan(lead)) is not None:
+            plans[lead.id] = plan
+    days_off()
+    db.session.commit()
+    by_plan: dict[int, list[V2OnbStep]] = {}
+    for step in V2OnbStep.query.filter(V2OnbStep.plan_id.in_([p.id for p in plans.values()])):
+        by_plan.setdefault(step.plan_id, []).append(step)
+    today, out = now_br().date(), {}
+    for lead in leads:
+        plan = plans.get(lead.id)
+        if plan is not None:
+            items = by_plan.get(plan.id, [])
+            out[lead.id] = Card(lead, plan, summary(plan, items, today), unit_name(lead),
+                                current_step(items, date_day(plan, today)))
+    return out
 
 
 def board(owner_id: int | None, search: str) -> dict[int, list[Card]]:
@@ -690,28 +742,19 @@ def board(owner_id: int | None, search: str) -> dict[int, list[Card]]:
     if owner_id:
         query = query.filter(V2Lead.impl_id == owner_id)
     leads = crm.search_filter(query, search).all()
-    plans = {p.lead_id: p for p in V2OnbPlan.query.filter(V2OnbPlan.lead_id.in_([l.id for l in leads]))}
-    missing = [l for l in leads if l.id not in plans]
-    for lead in missing:  # quem já estava no onboarding antes do cronograma existir
-        plans[lead.id] = ensure_plan(lead)
-    days_off()
-    db.session.commit()
-    by_plan: dict[int, list[V2OnbStep]] = {}
-    for step in V2OnbStep.query.filter(V2OnbStep.plan_id.in_([p.id for p in plans.values()])):
-        by_plan.setdefault(step.plan_id, []).append(step)
-    today, out = now_br().date(), {w: [] for w in WEEKS}
-    for lead in leads:
-        plan = plans[lead.id]
-        out[plan.week if plan.week in out else 1].append(
-            Card(lead, plan, summary(plan, by_plan.get(plan.id, []), today), lead.field("onb_unidade") or ""))
-    for cards in out.values():
-        cards.sort(key=lambda c: (c.sum.ends_on, c.lead.name.lower()))
+    out = {w: [] for w in WEEKS}
+    for card in cards(leads).values():
+        out[card.plan.week if card.plan.week in out else 1].append(card)
+    for column in out.values():
+        column.sort(key=lambda c: (c.sum.ends_on, c.lead.name.lower()))
     return out
 
 
 def gantt(plan: V2OnbPlan, items: list[V2OnbStep]) -> dict:
     """Tudo o que o desenho precisa: cada coluna é um dia, e o normal é caber o prazo inteiro (30 dias) na tela."""
-    today = date_day(plan, now_br().date()) if plan.starts_on else None
+    now = now_br()  # horário de Brasília
+    today = date_day(plan, now.date()) if plan.starts_on else None
+    clock_now = today - 1 + (now.hour * 60 + now.minute) / 1440 if today else 0  # dias desde o início, com a hora
     off = days_off() if plan.workdays else WEEKENDS
     week_len = 5 if plan.starts_on is None and plan.workdays else 7  # no modelo em dias úteis, cada coluna é um dia útil
     # o prazo total é em dias corridos; no modelo em dias úteis, o equivalente (30 corridos = uns 21 úteis)
@@ -721,13 +764,14 @@ def gantt(plan: V2OnbPlan, items: list[V2OnbStep]) -> dict:
     counts = note_counts(plan)
     rows = {w: [] for w in WEEKS}
     for s in items:
-        now = state(s, today)
+        status = state(s, today)
         length = s.end_day - s.start_day + 1
         rows[s.week if s.week in rows else 1].append({
-            "step": s, "state": now,
+            "step": s, "state": status,
             # quanto da barra já passou, e a sobra entre o prazo e hoje quando atrasou
-            "gone": (today - s.start_day + 1) * 100 / length if now == "doing" else 100,
-            "tail": (min(today, total) - s.end_day) * 100 / total if now == "late" else 0, "left": (s.start_day - 1) * 100 / total,
+            "gone": (clock_now - s.start_day + 1) * 100 / length if status == "doing" else 100,
+            "tail": (min(today, total) - s.end_day) * 100 / total if status == "late" else 0,
+            "left": (s.start_day - 1) * 100 / total,
             "width": length * 100 / total, "start": day_date(plan, s.start_day),
             "end": day_date(plan, s.end_day), "notes": counts.get(s.id, 0),
             "sub": (sum(1 for i in s.subtasks if i.get("at")), len(s.subtasks)),
@@ -748,7 +792,7 @@ def gantt(plan: V2OnbPlan, items: list[V2OnbStep]) -> dict:
         days.append({"n": n, "date": when, "off": bool(when) and when in off, "today": n == today,
                      "name": off.names(when.year).get(when, "") if when else ""})
     return {"holidays": [d for d in days if d["name"]], "total": total, "today": today, "rows": rows, "bands": bands, "days": days,
-            "today_left": (today - 0.5) * 100 / total if today and 1 <= today <= total else None,
+            "today_left": clock_now * 100 / total if today and 1 <= today <= total else None, "now": now,
             "week_done": {w: sum(1 for r in rows[w] if r["state"] == "done") for w in WEEKS}}
 
 

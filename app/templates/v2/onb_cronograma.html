@@ -1,7 +1,7 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person with context %}
-{% from "v2/_onb.html" import gantt_chart with context %}
-{% block title %}Cronograma · {{ lead.name }}{% endblock %}
+{% from "v2/_onb.html" import gantt_chart, ring with context %}
+{% block title %}Cronograma · {{ project_name(lead) }}{% endblock %}
 {% block content %}
 {% set u = {} %}{% for r in unit %}{% set _ = u.update({r.key: r.text}) %}{% endfor %}
 <div class="bp-lead">
@@ -9,8 +9,8 @@
     <div class="bp-dtop">
       <a class="icon-btn" href="{{ url_for('v2.crm_onb_board') if crm_can('onboarding') else url_for('v2.crm_lead', lead_id=lead.id) }}" aria-label="Fechar">{{ icon('x', 18) }}</a>
       <div class="grow">
-        <h1>{{ lead.name }}</h1>
-        <p class="muted small">{{ 'Unidade ' ~ u.onb_unidade|replace('Unidade ', '') if u.onb_unidade else 'Unidade a definir' }} · {{ onb_label[lead.onb_stage] }} · semana {{ plan.week }} no painel</p>
+        <h1>{{ project_name(lead) }}</h1>
+        <p class="muted small">{{ 'Unidade a definir · ' if not u.onb_unidade }}{{ onb_label[lead.onb_stage] }} · semana {{ plan.week }} no painel</p>
       </div>
       {% if can_edit %}<button type="button" class="btn btn-sm" data-dialog-open="ajustar">{{ icon('settings', 14) }}Ajustar</button>
       <a class="btn btn-primary btn-sm" href="{{ url_for('v2.crm_onb_step_new', plan_id=plan.id, semana=plan.week) }}" data-modal>{{ icon('plus', 14) }}Nova etapa</a>{% endif %}
@@ -18,20 +18,17 @@
     {% include "v2/_onb_abas.html" %}
   </header>
   <div class="onb-page">
-    <div class="onb-progress">
-      <div class="onb-meter"><span><b>{% if sum.today < 1 %}Começa em {{ plan.starts_on.strftime('%d/%m/%Y') }}{% elif sum.over %}<span class="text-danger">{{ sum.over }} {{ 'dia' if sum.over == 1 else 'dias' }} depois do prazo</span>{% elif sum.today > sum.days %}Prazo de {{ sum.days }} dias encerrado{% else %}Dia {{ sum.today }} de {{ sum.days }}{% endif %}</b><small class="muted">{{ plan.starts_on.strftime('%d/%m/%Y') }} a {{ sum.ends_on.strftime('%d/%m/%Y') }}</small></span>
-        <div class="onb-line {{ 'is-over' if sum.over }}" role="progressbar" aria-label="Prazo decorrido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sum.elapsed_pct }}"><i style="width: {{ sum.elapsed_pct }}%"></i></div></div>
-      <div class="onb-meter"><span><b>{{ sum.done }} de {{ sum.total }} etapas</b><small class="{{ 'text-danger' if sum.late else 'muted' }}">{{ (sum.late ~ (' atrasada' if sum.late == 1 else ' atrasadas')) if sum.late else 'nenhuma atrasada' }}</small></span>
-        <div class="onb-line is-done" role="progressbar" aria-label="Etapas concluídas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sum.pct }}"><i style="width: {{ sum.pct }}%"></i></div></div>
+    {#- 2.0.0-alfa.144: progresso em círculo e só os dados preenchidos -#}
+    <div class="onb-sum">
+      <div class="onb-sum-item">{{ ring(sum.elapsed_pct, sum.today if 1 <= sum.today <= sum.days else sum.elapsed_pct ~ '%', 'Prazo decorrido: ' ~ sum.elapsed_pct ~ '%', 'late' if sum.over else 'time', True) }}
+        <span><b>{% if sum.today < 1 %}Começa {{ plan.starts_on|dia_sem }}{% elif sum.over %}<span class="text-danger">{{ sum.over }} {{ 'dia' if sum.over == 1 else 'dias' }} depois do prazo</span>{% elif sum.today > sum.days %}Prazo de {{ sum.days }} dias encerrado{% else %}Dia {{ sum.today }} de {{ sum.days }}{% endif %}</b><small>{{ plan.starts_on|dia_sem }} a {{ sum.ends_on|dia_sem }}/{{ sum.ends_on.year }}</small></span></div>
+      <div class="onb-sum-item">{{ ring(sum.pct, sum.pct ~ '%', 'Etapas concluídas: ' ~ sum.pct ~ '%', '', True) }}
+        <span><b>{{ sum.done }} de {{ sum.total }} etapas</b><small class="{{ 'text-danger' if sum.late }}">{{ (sum.late ~ (' atrasada' if sum.late == 1 else ' atrasadas')) if sum.late else 'nenhuma atrasada' }}</small></span></div>
+      <dl class="onb-facts">
+        <div><dt>Implantador</dt><dd>{{ person(people, lead.impl_id, 'sem implantador') }}</dd></div>
+        {% for name, value in [('Telefone', lead.phone|phone), ('E-mail', lead.email), ('CNPJ', u.onb_cnpj), ('Cidade', u.onb_cidade)] if value %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+      </dl>
     </div>
-    <dl class="onb-facts">
-      <div><dt>Implantador</dt><dd>{{ person(people, lead.impl_id) }}</dd></div>
-      <div><dt>Closer</dt><dd>{{ person(people, lead.closer_id) }}</dd></div>
-      <div><dt>Telefone</dt><dd>{{ lead.phone|phone or '—' }}</dd></div>
-      <div><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd></div>
-      <div><dt>CNPJ</dt><dd>{{ u.onb_cnpj or '—' }}</dd></div>
-      <div><dt>Cidade</dt><dd>{{ u.onb_cidade or '—' }}</dd></div>
-    </dl>
     {% if not can_edit %}<div class="bp-hint">{{ icon('eye', 16) }}<span>Você está vendo o cronograma em modo leitura.</span></div>{% endif %}
     {{ gantt_chart(plan, g_, can_edit, people, states) }}
   </div>

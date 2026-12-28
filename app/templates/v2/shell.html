@@ -231,6 +231,7 @@
 <script src="{{ url_for('static', filename='v2.js') }}"></script>
 <script src="{{ url_for('static', filename='senha.js') }}"></script>
 <script src="{{ url_for('static', filename='vinheta.js') }}" data-intro-desktop="{{ url_for('static', filename='intro/vinheta-bestpipe-desktop.mp4') }}" data-intro-mobile="{{ url_for('static', filename='intro/vinheta-bestpipe-mobile.mp4') }}" data-poster-desktop="{{ url_for('static', filename='intro/vinheta-bestpipe-desktop-poster.png') }}" data-poster-mobile="{{ url_for('static', filename='intro/vinheta-bestpipe-mobile-poster.png') }}"></script>
+<i id="v2-fim" hidden></i>{#- depois daqui, só os scripts próprios da tela (v2.js: tela sem recarregar) -#}
 {% block scripts %}{% endblock %}
 </body>
 </html>

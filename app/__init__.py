@@ -38,6 +38,7 @@ def load_user(session_id: str):
 
 
 # Repositório: public/static é servido pela CDN na Vercel e pelo Flask no resto.
+WEEKDAYS_BR = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
 PUBLIC_STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "static")
 
 
@@ -174,6 +175,8 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.filters["br_datetime"] = format_datetime_br
     app.jinja_env.filters["duration"] = format_duration
     app.jinja_env.filters["br_datetime_local"] = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else "—"
+    app.jinja_env.filters["dia_sem"] = lambda d: f"{WEEKDAYS_BR[d.weekday()]} {d:%d/%m}" if d else "—"  # ter 29/12
+    app.jinja_env.filters["sem"] = lambda d: WEEKDAYS_BR[d.weekday()] if d else ""
     app.jinja_env.filters["pct"] = format_percent
     app.jinja_env.filters["num"] = lambda v: f"{v:,}".replace(",", ".")
     app.jinja_env.filters["money"] = format_money
