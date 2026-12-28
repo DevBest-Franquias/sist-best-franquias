@@ -37,7 +37,7 @@
           {% elif c.sum.finished %}<span class="badge badge-success">Etapas concluídas</span>
           {% elif c.sum.today < 1 %}<span class="badge badge-neutral">Começa em {{ c.plan.starts_on.strftime('%d/%m') }}</span>
           {% else %}<span class="badge badge-success">Em dia · dia {{ c.sum.today }} de {{ c.sum.days }}</span>{% endif %}
-          {#- 2.0.0-alfa.144: no computador se arrasta; a lista fica para o toque (não arrasta) e para o teclado -#}
+          {#- 2.0.0-alfa.145: no computador se arrasta; a lista fica para o toque (não arrasta) e para o teclado -#}
           <form method="post" action="{{ url_for('v2.crm_onb_move', lead_id=c.lead.id) }}" data-onb-move class="onb-move">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <select name="semana" aria-label="Mover {{ c.lead.name }} para">{% for w in columns %}<option value="{{ w }}" {{ 'selected' if w == week }}>Semana {{ w }}</option>{% endfor %}</select>

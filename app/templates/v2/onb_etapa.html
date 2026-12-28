@@ -12,7 +12,7 @@
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
   {% if step and lead %}
-  {#- 2.0.0-alfa.144: situação, prazo e responsável separados do texto; a ação principal fica ao lado deles -#}
+  {#- 2.0.0-alfa.145: situação, prazo e responsável separados do texto; a ação principal fica ao lado deles -#}
   {% set owner_id = step.owner_id or lead.impl_id %}
   <div class="bp-facts">
     <dl>

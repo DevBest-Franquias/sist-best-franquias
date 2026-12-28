@@ -104,7 +104,7 @@
       {#- Unidade: dados que o implantador completa e todas as áreas veem -#}
       <details class="bp-sec" {{ 'open' if onb_ctx }} id="unidade">
         <summary><span class="num">{{ icon('rocket', 13) }}</span><span>Unidade do franqueado</span>{% if show.onb %}<button type="button" class="bp-sec-edit" data-sec-edit title="Editar a unidade" aria-label="Editar os dados da unidade">{{ icon('pencil', 14) }}</button>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
-        {#- 2.0.0-alfa.144: os dados ficam só para leitura, como os do franqueado; o lápis abre o formulário -#}
+        {#- 2.0.0-alfa.145: os dados ficam só para leitura, como os do franqueado; o lápis abre o formulário -#}
         <dl class="bp-sb v2-dl" data-sec-view>{% for u in unit %}<dt>{{ u.label }}</dt><dd{{ ' class=is-none' if not u.text }}>{{ u.text or 'não informado' }}</dd>{% endfor %}</dl>
         {% if show.onb %}
         <form class="bp-sb" data-sec-form hidden method="post" action="{{ url_for('v2.crm_onb_unit', lead_id=lead.id) }}">
@@ -302,14 +302,14 @@
             {%- if data.get('qual_at') -%}
             <button type="button" class="btn btn-primary btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('clipboard-check', 13) }}Qualificação SDR</button>
             {%- endif -%}
-            {{- confirm_chip(mt) -}}{#- 2.0.0-alfa.135: depois da qualificação -#}
             {%- if mt and mt.mode == 'online' and mt.link -%}
-            <a class="btn btn-primary btn-sm bp-meet-room" href="{{ mt.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Abrir link da reunião</a>
+            <a class="btn btn-primary btn-sm bp-meet-room" href="{{ mt.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Link da reunião</a>
             {%- elif mt and mt.place and mt.place.startswith('Escritório Best') -%}
             <span class="bp-fplace">{{ icon('building', 14) }}<span>Escritório da Best{{ mt.place[15:] }}</span></span>
             {%- elif mt and mt.place -%}
             <span class="bp-fplace">{{ icon('map-pin', 14) }}<span>{{ mt.place.split(' · ')[0] }}</span></span>
             {%- endif -%}
+            {{- confirm_chip(mt) -}}{#- 2.0.0-alfa.145: qualificação, link (ou local) e, por último, a presença -#}
           </div>
           {% endif %}
           {% if not mine and reply_status(a) %}<div class="bp-fa">{{ reply_chip(a, lead, back_url, False) }}</div>{% endif %}

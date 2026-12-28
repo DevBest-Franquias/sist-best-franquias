@@ -529,7 +529,7 @@
     });
   }
 
-  // Tela sem recarregar (2.0.0-alfa.144): depois de um envio, só o miolo da tela é trocado. Ficam como estavam a
+  // Tela sem recarregar (2.0.0-alfa.145): depois de um envio, só o miolo da tela é trocado. Ficam como estavam a
   // rolagem, as seções abertas, as abas, os filtros e o que estava sendo digitado em outros formulários, e a animação
   // de entrada não roda de novo. Tela com script próprio (depois de #v2-fim) recarrega do jeito normal.
   var NOTICE = "v2-aviso";

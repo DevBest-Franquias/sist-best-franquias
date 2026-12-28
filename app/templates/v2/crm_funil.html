@@ -49,7 +49,7 @@
             {% if l.closer_id %}<span class="v2-deal-who">{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}Closer: {{ person(people, l.closer_id) }}</span>{% endif %}
             {% if parado %}<span class="v2-deal-base" title="Base do lead">{{ icon('layers', 12) }}{{ base_of[l.id] }}</span>{% endif %}
           {% elif onb %}
-            {#- 2.0.0-alfa.144: a semana e a etapa do cronograma no lugar do closer -#}
+            {#- 2.0.0-alfa.145: a semana e a etapa do cronograma no lugar do closer -#}
             {% if l.id in onb_cards and col.key not in ('ganho', 'perda') %}{{ now_at(onb_cards[l.id], week=True) }}{% endif %}
             {% if team %}<span class="v2-deal-who">{% if l.impl_id %}{{ avatar(people.get(l.impl_id), 'v2-avatar v2-deal-av') }}{% else %}{{ icon('rocket', 12) }}{% endif %}{{ person(people, l.impl_id, 'sem implantador') }}</span>{% endif %}
             {% if col.key == 'ganho' and l.consultor_id %}<span>{{ icon('repeat', 12) }}Ongoing: {{ person(people, l.consultor_id) }}</span>{% endif %}

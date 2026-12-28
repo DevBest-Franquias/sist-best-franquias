@@ -8,7 +8,7 @@
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
 
-  {#- 2.0.0-alfa.144: o que é, de quem e quando, cada um no seu lugar -#}
+  {#- 2.0.0-alfa.145: o que é, de quem e quando, cada um no seu lugar -#}
   {% set owner_id = lead.impl_id or activity.owner_id if lead.onb_stage else activity.owner_id %}
   <div class="bp-facts"><dl>
     <div class="is-main"><dt>Atividade</dt><dd class="bp-facts-ic">{{ icon(type_icons[activity.type], 16) }}<span>{{ activity.title }}</span></dd></div>

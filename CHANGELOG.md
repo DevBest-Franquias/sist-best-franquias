@@ -9,7 +9,7 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.144] — 28/12/2026 · Onboarding redesenhado e telas que não recarregam
+## [2.0.0-alfa.145] — 28/12/2026 · Onboarding redesenhado e telas que não recarregam
 
 - **Todas as telas**: salvar, concluir, mover ou anotar não recarrega mais a página. Só o miolo da tela é atualizado: a rolagem, as
   seções abertas e o que estava sendo digitado ficam no lugar, e o aviso aparece no canto. A animação de entrada roda só ao abrir a
@@ -26,6 +26,11 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 - **Janelas de atividade**: atividade, pessoa, data e responsável cada um no seu lugar. Em Responsável aparece o nome de quem vai fazer.
 - **Ficha no onboarding**: coluna de dados mais larga e só com o que interessa; os dados da unidade abrem para leitura, com o lápis para editar.
 - **Celular**: o funil não empurra mais a página para o lado e o botão Salvar anotação não sai mais cortado.
+
+## [2.0.0-alfa.144] — 28/12/2026 · Ordem dos botões da reunião
+
+- **Ficha do lead → Foco → reunião**: a ordem passa a ser Qualificação SDR, Link da reunião (antes "Abrir link da reunião") e Aguardando
+  confirmação. Na presencial, o local fica no lugar do link.
 
 ## [2.0.0-alfa.143] — 28/12/2026 · Qualificação sem o aviso da gravação
 

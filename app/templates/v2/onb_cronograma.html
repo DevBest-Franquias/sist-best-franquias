@@ -18,7 +18,7 @@
     {% include "v2/_onb_abas.html" %}
   </header>
   <div class="onb-page">
-    {#- 2.0.0-alfa.144: progresso em círculo e só os dados preenchidos -#}
+    {#- 2.0.0-alfa.145: progresso em círculo e só os dados preenchidos -#}
     <div class="onb-sum">
       <div class="onb-sum-item">{{ ring(sum.elapsed_pct, sum.today if 1 <= sum.today <= sum.days else sum.elapsed_pct ~ '%', 'Prazo decorrido: ' ~ sum.elapsed_pct ~ '%', 'late' if sum.over else 'time', True) }}
         <span><b>{% if sum.today < 1 %}Começa {{ plan.starts_on|dia_sem }}{% elif sum.over %}<span class="text-danger">{{ sum.over }} {{ 'dia' if sum.over == 1 else 'dias' }} depois do prazo</span>{% elif sum.today > sum.days %}Prazo de {{ sum.days }} dias encerrado{% else %}Dia {{ sum.today }} de {{ sum.days }}{% endif %}</b><small>{{ plan.starts_on|dia_sem }} a {{ sum.ends_on|dia_sem }}/{{ sum.ends_on.year }}</small></span></div>

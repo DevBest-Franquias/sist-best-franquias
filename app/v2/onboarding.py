@@ -612,7 +612,7 @@ def unit_name(lead: V2Lead) -> str:
 
 
 def project_name(lead: V2Lead) -> str:
-    """Título do projeto de onboarding: o nome do cliente e, depois de escolhida, a unidade (2.0.0-alfa.144)."""
+    """Título do projeto de onboarding: o nome do cliente e, depois de escolhida, a unidade (2.0.0-alfa.145)."""
     unit = unit_name(lead) if lead.onb_stage else ""
     return f"{lead.name} • " + unit.replace(" ", "\N{NO-BREAK SPACE}", 1) if unit else lead.name
 

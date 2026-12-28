@@ -1165,7 +1165,7 @@ button.bp-bd { cursor: pointer; }
 .bp-lose { color: var(--danger); }
 .bp-db { display: grid; grid-template-columns: 390px minmax(0, 1fr); align-items: start; }
 .bp-dleft { padding: 16px 14px 48px 20px; border-right: 1px solid var(--tint-1); background: var(--surface-subtle); display: flex; flex-direction: column; gap: 10px; align-self: stretch; }
-/* onboarding: lateral mais larga e com menos coisa (2.0.0-alfa.144) */
+/* onboarding: lateral mais larga e com menos coisa (2.0.0-alfa.145) */
 .bp-db.is-onb { grid-template-columns: clamp(390px, 32vw, 480px) minmax(0, 1fr); }
 .bp-sb[data-sec-view] .is-none { color: var(--text-muted); font-weight: 400; }
 .bp-dcenter { padding: 22px 28px 64px; min-width: 0; }
@@ -2333,7 +2333,7 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
   .v2-side > .v2-brand .v2-me-menu, :root[data-side="mini"] .v2-side > .v2-brand .v2-me-menu { left: 0; right: 0; bottom: calc(100% + 6px); width: auto; max-width: none; }
 }
 
-/* Aviso por cima da tela, depois de um envio que não recarrega (2.0.0-alfa.144) */
+/* Aviso por cima da tela, depois de um envio que não recarrega (2.0.0-alfa.145) */
 .v2-toast { position: fixed; inset: auto 24px 24px auto; z-index: 90; margin: 0; padding: 0; border: 0; background: none; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - 32px)); overflow: visible; cursor: pointer; }
 .v2-toast .flash { margin: 0; box-shadow: var(--shadow-l); background: linear-gradient(var(--info-soft), var(--info-soft)), var(--surface-card); }
 .v2-toast .flash-success { background: linear-gradient(var(--success-soft), var(--success-soft)), var(--surface-card); }
