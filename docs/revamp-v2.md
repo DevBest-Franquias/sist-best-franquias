@@ -166,7 +166,7 @@ Pipedrive segue intacto.
   `v1.0.1` (deploy pelo GitHub Actions). Para ver ou voltar a uma versão: `git checkout v1.0.0`.
 - **Sufixos:** `-alfa.N` em construção, `-beta.N` em teste com o time, sem sufixo = liberada.
 - **A cada entrega:** subir o número em `app/version.py`, escrever a entrada no topo do `CHANGELOG.md` e
-  commitar. A marca é criada sozinha pelo job `marcar-versao` do workflow, no primeiro deploy que traz o
+  commitar. A marca é criada sozinha no fim do job `deploy` do workflow, no primeiro deploy que traz o
   número novo (`.github/scripts/marcar_versoes.py`); ninguém precisa rodar `git tag`.
 - **Banco da 2.x:** migrações numeradas em `app/v2/migrations.py`, aplicadas uma vez no `init_db` e
   registradas em `v2_schema_migration` (lista em */v2/versoes*). Só se acrescenta; nunca se edita uma

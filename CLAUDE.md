@@ -16,8 +16,10 @@
 
 ## Deploy
 
-- `.github/workflows/deploy-vercel.yml`: a cada push na `main`, roda os testes (SQLite e Postgres, ao mesmo tempo) e publica
+- `.github/workflows/deploy-vercel.yml`: a cada push na `main`, roda os testes (uma vez, no Postgres) e publica
   na Vercel com a CLI e o segredo `VERCEL_TOKEN`. Pull request roda só os testes.
+- O Actions tem cota grátis de uns 2.000 minutos por mês (uns 8 por entrega); em 12/2026 ela acabou e os deploys pararam.
+  Junte mudanças pequenas no mesmo push e não volte a dividir os testes ou as marcas em mais jobs.
 - A integração Git da Vercel fica **desligada**; não religue (no plano Hobby ela barra commits de quem não é
   dono da conta). Configuração e problemas comuns: README → *Deploy pelo GitHub Actions*.
 - Push feito por sessão do Claude na nuvem dispara o workflow (visto em 22/12/2026; antes não disparava). Depois do push:
@@ -42,7 +44,7 @@
     da COF): `pytest tests/test_v2_ligacoes.py`. A suíte inteira fica com o Actions, a cada deploy.
   - Postgres só quando a mudança mexe em consultas ou modelos: `TEST_DATABASE_URL=postgresql://... pytest -n auto`
     (cada processo cria o próprio banco, `<nome>_gw0`…). Mudança só de tela ou texto fica no SQLite; o Actions
-    confere os dois bancos antes de cada deploy.
+    roda a suíte no Postgres antes de cada deploy (o SQLite só é testado aqui).
   - Não apague nem desligue testes para ganhar tempo.
   - O Postgres do Actions ordena texto com locale en_US (símbolos em ordem diferente do Python e do locale C): nos
     testes de ordenação, use nomes só com letras.
@@ -67,6 +69,6 @@
   como variável nos dois temas; os PDFs usam sempre o claro (`.pdf-rel`). As telas do franqueado ficam no repositório
   `comissoes-best-franquias`. A tabela de regras (`app/v2/com_regras.json`) é confidencial: nunca em `public/`.
 - Versionamento: a cada entrega, suba o número em `app/version.py`, escreva a entrada no topo do `CHANGELOG.md` e
-  commite. A marca no Git (tag `vX.Y.Z`) é criada pelo job `marcar-versao` do workflow no primeiro deploy que traz
+  commite. A marca no Git (tag `vX.Y.Z`) é criada no fim do job `deploy` do workflow, no primeiro deploy que traz
   o número novo; não crie marca à mão (sessão do Claude na nuvem não consegue enviar marcas). A linha `Commit:` do
   CHANGELOG é só das versões de antes dessa automação. 1.x = sistema atual, 2.x = nova versão.

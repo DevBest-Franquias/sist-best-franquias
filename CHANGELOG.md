@@ -13,6 +13,7 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 
 - Na ficha do lead, o SDR vê **Ligar** em toda atividade de ligação dos leads dele, mesmo quando o responsável pela
   atividade é outra pessoa (antes só o responsável e o time de gestão viam). Concluir e editar seguem só com o responsável.
+- Deploy mais leve no GitHub: os testes rodam uma vez, no Postgres, e a marca de versão sai no mesmo job da publicação.
 
 ## [2.0.0-alfa.111] — 23/12/2026 · COF maior na página do candidato
 

@@ -127,7 +127,7 @@ flask --app wsgi set-password matheus
 
 ### Deploy pelo GitHub Actions (desde 18/12/2026)
 
-O workflow `.github/workflows/deploy-vercel.yml` roda os testes (SQLite e Postgres 18, ao mesmo tempo) em todo push e pull
+O workflow `.github/workflows/deploy-vercel.yml` roda os testes (Postgres 18, como a produção) em todo push e pull
 request e, num push na `main`, publica na Vercel com a CLI. O repositório **não** fica ligado ao Git da Vercel:
 no plano Hobby ela barra o deploy de commits de quem não é dono da conta, e assim cada pessoa commita no
 próprio nome. A publicação sai de uma cópia fora do repositório, sem a pasta `.git`, para a Vercel não receber
@@ -150,17 +150,23 @@ As variáveis do app (`DATABASE_URL`, `SECRET_KEY`, `CRON_SECRET`, Pipedrive…)
 workflow baixa a configuração de produção com `vercel pull`. As tabelas são criadas e atualizadas quando o app
 sobe, então não há passo de migração no workflow.
 
+**Custo:** o repositório é privado, e o plano grátis do GitHub dá uns 2.000 minutos de Actions por mês (cada job conta pelo
+menos 1 minuto). Uma entrega gasta uns 8. Em dezembro de 2026 a cota acabou (testes nos dois bancos e entregas publicadas
+duas vezes) e os deploys pararam até renovar. Para economizar, junte mudanças pequenas no mesmo push.
+
 **Pegadinhas:**
 
-- Push feito por sessão do Claude na nuvem não dispara o workflow: rode à mão (*Run workflow*).
+- "The job was not started because recent account payments have failed or your spending limit needs to be increased" =
+  cota do mês esgotada ou pagamento recusado: veja *Settings → Billing & plans* da conta dona do repositório.
+- Se um push não disparar o workflow em 1 minuto, rode à mão (*Run workflow*).
 - Depois de mudar uma variável na Vercel, rode o workflow (o "Redeploy" do painel não serve sem o Git ligado).
 - "Falta configurar…" no primeiro passo = segredo ou variável do item 2 ausente (ou criado como Environment secret).
 - "Projeto não encontrado ou token sem acesso" = nome em `VERCEL_PROJECT` errado, `VERCEL_SCOPE` faltando ou
   token de outro time. O workflow nunca cria projeto novo.
 - Token com validade: quando vencer, o deploy falha no passo *Ligar a pasta…*; gere outro e troque o segredo.
 - Com o deploy fora do Git, a Vercel não mostra status no commit: confira pelo Actions e abrindo o sistema.
-- Depois do deploy, o job *marcar-versao* cria as marcas de versão (tags) que faltam; é o único job com permissão
-  de escrita no repositório. Se ele falhar com 403, confira em *Settings → Actions → General → Workflow permissions*
+- Depois de publicar, o último passo do job *deploy* cria as marcas de versão (tags) que faltam. Se ele falhar, o deploy
+  já valeu e a execução continua verde: o erro fica no log. Com 403, confira em *Settings → Actions → General → Workflow permissions*
   e nas regras de tags do repositório se o GitHub Actions pode criar tags.
 
 ### Migrar para outra conta (como foi feito em 30/11/2026)

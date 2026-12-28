@@ -5,10 +5,13 @@
 # fora do repositório (sem a pasta .git, a Vercel não vê o autor). Assim cada pessoa commita no
 # próprio nome. Configuração (uma vez): README → Deploy pelo GitHub Actions.
 #
-# Depois de publicar, o job marcar-versao cria as marcas de versão (tags vX.Y.Z) que faltam: .github/scripts/marcar_versoes.py.
+# Depois de publicar, o último passo cria as marcas de versão (tags vX.Y.Z) que faltam: .github/scripts/marcar_versoes.py.
 #
-# Push feito por sessão do Claude na nuvem não dispara este workflow: a sessão manda o sinal repository_dispatch
-# "deploy" (ver abaixo) e confere em /versao.json se o commit foi publicado. Pessoas podem rodar à mão (Run workflow).
+# Repositório privado: o plano grátis dá uns 2.000 minutos por mês, e cada job conta pelo menos 1 minuto. Por isso os
+# testes rodam uma vez só, no Postgres (o banco da produção), e a marca vai no mesmo job do deploy.
+#
+# Se o push não disparar o workflow (já aconteceu com sessão do Claude na nuvem), o sinal repository_dispatch "deploy"
+# dispara (ver abaixo). Só um dos dois: juntos, gastam os minutos em dobro. Pessoas podem rodar à mão (Run workflow).
 
 name: Testes e deploy na Vercel
 
@@ -18,8 +21,7 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-  # Sinal da sessão do Claude depois de cada push (o push dela não dispara o workflow e ela não acessa as rotas de
-  # Actions): gh api -X POST repos/DevBest-Franquias/sist-best-franquias/dispatches -f event_type=deploy
+  # Reserva, só se o push não disparar em 1 minuto: gh api -X POST repos/DevBest-Franquias/sist-best-franquias/dispatches -f event_type=deploy
   repository_dispatch:
     types: [deploy]
 
@@ -27,14 +29,10 @@ permissions:
   contents: read
 
 jobs:
-  # Os mesmos testes nos dois bancos, em duas máquinas ao mesmo tempo (o deploy espera as duas passarem).
+  # A suíte inteira no Postgres, como o Neon da produção (o deploy espera passar).
   testes:
-    name: testes (${{ matrix.banco }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      matrix:
-        banco: [SQLite, Postgres]
     services:
       postgres:
         image: postgres:18
@@ -55,13 +53,9 @@ jobs:
           cache-dependency-path: requirements*.txt
       - name: Instalar dependências
         run: pip install -r requirements-dev.txt
-      # -n auto: um processo de testes por núcleo da máquina (pytest-xdist); no Postgres, cada processo usa um
-      # banco próprio (tests/conftest.py)
-      - name: Testes (SQLite)
-        if: matrix.banco == 'SQLite'
-        run: pytest -q -n auto
+      # -n auto: um processo de testes por núcleo da máquina (pytest-xdist), cada um com um banco próprio
+      # (tests/conftest.py)
       - name: Testes (Postgres, como o Neon)
-        if: matrix.banco == 'Postgres'
         run: pytest -q -n auto
         env:
           TEST_DATABASE_URL: postgresql://app:app@localhost:5432/prospeccao_test
@@ -71,6 +65,8 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write # só para o último passo, que cria as marcas de versão (tags)
     concurrency:
       group: deploy-vercel
       cancel-in-progress: false
@@ -90,6 +86,8 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # o build não fica com o acesso de escrita ao repositório
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -144,18 +142,17 @@ jobs:
           url=$(vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN")
           echo "Deploy: $url"
           vercel inspect "$url" --token "$VERCEL_TOKEN" 2>&1 | sed -n '/Aliases/,/^$/p'
-
-  marcar-versao:
-    needs: deploy
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write # só este job escreve no repositório: cria as marcas de versão (tags)
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Numa cópia limpa e com o histórico inteiro (versões antigas apontam para commits anteriores). Se falhar, o deploy
+      # já valeu: o erro aparece no log e a execução continua verde.
+      - name: Baixar o histórico para as marcas de versão
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # histórico inteiro: versões antigas apontam para commits anteriores
+          fetch-depth: 0
+          path: marcas
       - name: Criar as marcas de versão que faltam
+        continue-on-error: true
+        working-directory: marcas
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

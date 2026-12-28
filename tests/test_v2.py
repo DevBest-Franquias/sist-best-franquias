@@ -580,7 +580,7 @@ def test_versioning(app):
 
 
 def test_tagging_script_creates_missing_version_tags(tmp_path):
-    """O job marcar-versao do deploy: marca cada versão do CHANGELOG no commit da linha "Commit:" ou, se for a versão
+    """O último passo do deploy: marca cada versão do CHANGELOG no commit da linha "Commit:" ou, se for a versão
     atual, no commit publicado; não mexe em marca que já existe e não refaz nada na segunda vez."""
     import os
     import re
