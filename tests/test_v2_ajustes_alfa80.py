@@ -18,10 +18,10 @@ def _meeting_item(admin, lead_id):
 
 @pytest.mark.parametrize("mode,place,link,want,not_want", [
     ("online", None, "https://meet.example.com/x", ['href="https://meet.example.com/x"', 'target="_blank"',
-                                                     "Abrir link da reunião"], ["bp-fplace"]),
+                                                     "Link da reunião"], ["bp-fplace"]),
     ("presencial", "Escritório Best · 29º andar · sala 12", None, ["Escritório da Best · 29º andar · sala 12"],
-     ["Abrir link da reunião", "<a class=\"bp-fplace"]),
-    ("presencial", "Café Central · Rua A, 10", None, ["Café Central"], ["Rua A, 10", "Abrir link da reunião"]),
+     ["Link da reunião", "<a class=\"bp-fplace"]),
+    ("presencial", "Café Central · Rua A, 10", None, ["Café Central"], ["Rua A, 10", "Link da reunião"]),
 ])
 def test_reuniao_no_foco_com_qualificacao_e_local(app, mode, place, link, want, not_want):
     admin = login(app, "admin")

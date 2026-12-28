@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.144] — 28/12/2026 · Ordem dos botões da reunião
+
+- **Ficha do lead → Foco → reunião**: a ordem passa a ser Qualificação SDR, Link da reunião (antes "Abrir link da reunião") e Aguardando
+  confirmação. Na presencial, o local fica no lugar do link.
+
 ## [2.0.0-alfa.143] — 28/12/2026 · Qualificação sem o aviso da gravação
 
 - **Ficha do lead → Qualificação SDR**: com a qualificação feita e sem gravação, o aviso "Aguardando a gravação da ligação" e o lápis
