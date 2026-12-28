@@ -1815,7 +1815,7 @@ dialog { overscroll-behavior: contain; }
 .bp-next.bp-next-empty { display: none !important; }
 
 /* 2.0.0-alfa.72: foto do closer no card do pipeline */
-.v2-deal-meta .v2-deal-av { width: 20px; height: 20px; font-size: 10px; flex: none; }
+.v2-deal-meta .v2-deal-av { width: 18px; height: 18px; font-size: 9px; flex: none; }
 
 /* 2.0.0-alfa.72: Usuários. Dados da pessoa (foto, nome, e-mail, telefone) e Sessões liberadas em faixas por área */
 .v2-user-data { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3) var(--space-5); align-items: start;
@@ -2173,8 +2173,11 @@ form:has([name=sem_gravacao]:checked) [data-save=none] { display: inline; }
 
 /* Card em Lead novo: não abre; o play inicia o contato (2.0.0-alfa.125) */
 .v2-deal.is-waiting:hover { border-color: var(--border-subtle); transform: none; }
-.v2-deal-meta .v2-deal-base { align-items: flex-start; flex-basis: 100%; line-height: 1.35; }
-.v2-deal-base svg { flex: none; margin-top: 2px; }
+.v2-deal-meta .v2-deal-who, .v2-deal-meta .v2-deal-base { flex-basis: 100%; line-height: 1.35; }
+/* linhas do card: foto e ícone do mesmo tamanho e os textos começando na mesma coluna (2.0.0-alfa.128) */
+.v2-col[id^="etapa-"] .v2-deal-meta > span:not(.v2-deal-mode) { position: relative; align-items: flex-start; gap: 6px; line-height: 18px; }
+.v2-col[id^="etapa-"] .v2-deal-meta > span:not(.v2-deal-mode) > svg { flex: none; width: 18px; height: 18px; padding: 1px; }
+.v2-col[id^="etapa-"] .v2-deal-meta > .v2-next .v2-next-dot { position: absolute; left: 12px; top: -1px; margin: 0; }
 .v2-play { flex: none; margin: -2px -2px -2px 0; }
 .v2-play button::after { content: ""; position: absolute; inset: -9px; } /* área de toque maior que o botão */
 .v2-play button { position: relative; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--btn-primary-bg); color: #fff; cursor: pointer; transition: transform .15s ease, filter .15s ease; }
