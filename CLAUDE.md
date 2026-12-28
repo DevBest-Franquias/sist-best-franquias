@@ -18,7 +18,8 @@
 
 - `.github/workflows/deploy-vercel.yml`: a cada push na `main`, roda os testes (uma vez, no Postgres) e publica
   na Vercel com a CLI e o segredo `VERCEL_TOKEN`. Pull request roda só os testes.
-- O Actions tem cota grátis de uns 2.000 minutos por mês (uns 8 por entrega); em 12/2026 ela acabou e os deploys pararam.
+- O Actions tem cota grátis de uns 2.000 minutos por mês (uns 4 por entrega); em 12/2026 ela acabou e os deploys pararam.
+  Com dois pushes seguidos, os testes do mais antigo são cancelados e ele vai ao ar junto com o seguinte (não é falha).
   Junte mudanças pequenas no mesmo push e não volte a dividir os testes ou as marcas em mais jobs.
 - A integração Git da Vercel fica **desligada**; não religue (no plano Hobby ela barra commits de quem não é
   dono da conta). Configuração e problemas comuns: README → *Deploy pelo GitHub Actions*.
@@ -43,8 +44,9 @@
   - Rode só os testes das funções mexidas, durante o trabalho e antes de enviar (ex.: mudança nas ligações não roda os
     da COF): `pytest tests/test_v2_ligacoes.py`. A suíte inteira fica com o Actions, a cada deploy.
   - Postgres só quando a mudança mexe em consultas ou modelos: `TEST_DATABASE_URL=postgresql://... pytest -n auto`
-    (cada processo cria o próprio banco, `<nome>_gw0`…). Mudança só de tela ou texto fica no SQLite; o Actions
-    roda a suíte no Postgres antes de cada deploy (o SQLite só é testado aqui).
+    (cada
+    teste usa uma cópia do banco modelo do processo, `<nome>_gw0_modelo`). Mudança só de tela ou texto fica no SQLite;
+    o Actions roda a suíte no Postgres antes de cada deploy (o SQLite só é testado aqui).
   - Não apague nem desligue testes para ganhar tempo.
   - O Postgres do Actions ordena texto com locale en_US (símbolos em ordem diferente do Python e do locale C): nos
     testes de ordenação, use nomes só com letras.

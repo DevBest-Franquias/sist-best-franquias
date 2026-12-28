@@ -151,7 +151,8 @@ workflow baixa a configuração de produção com `vercel pull`. As tabelas são
 sobe, então não há passo de migração no workflow.
 
 **Custo:** o repositório é privado, e o plano grátis do GitHub dá uns 2.000 minutos de Actions por mês (cada job conta pelo
-menos 1 minuto). Uma entrega gasta uns 8. Em dezembro de 2026 a cota acabou (testes nos dois bancos e entregas publicadas
+menos 1 minuto). Uma entrega gasta uns 4; com dois pushes seguidos, os testes do mais
+antigo são cancelados e ele vai ao ar junto com o seguinte. Em dezembro de 2026 a cota acabou (testes nos dois bancos e entregas publicadas
 duas vezes) e os deploys pararam até renovar. Para economizar, junte mudanças pequenas no mesmo push.
 
 **Pegadinhas:**
@@ -205,7 +206,7 @@ gunicorn -w 2 -b 0.0.0.0:8000 wsgi:app
 | `COM_D1_DATABASE_ID` | banco `comissoes-best` | Id do banco de comissões, se um dia mudar. |
 | `COM_R2_ACCOUNT_ID`, `COM_R2_ACCESS_KEY_ID`, `COM_R2_SECRET_ACCESS_KEY`, `COM_R2_BUCKET` | as da COF; bucket `comissoes-best-arquivos` | Só se o bucket de comissões precisar de outra conta ou chave. Para gravar arquivos, a chave precisa de *Object Read & Write*. |
 
-Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pytest -n auto` (cada processo cria o próprio banco, `<nome>_gw0`, `_gw1`…).
+Para rodar os testes contra um Postgres: `TEST_DATABASE_URL=postgresql://... pytest -n auto` (cada processo cria as tabelas uma vez, num banco modelo, `<nome>_gw0_modelo`, e cada teste usa uma cópia nova dele; o usuário precisa poder criar bancos).
 
 ### E-mail da COF
 

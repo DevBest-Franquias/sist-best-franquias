@@ -33,6 +33,11 @@ jobs:
   testes:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Dois pushes seguidos: os testes do mais antigo param, porque o mais novo já inclui o que ele trazia. O deploy
+    # em andamento não é interrompido (grupo próprio, abaixo).
+    concurrency:
+      group: testes-${{ github.ref }}
+      cancel-in-progress: true
     services:
       postgres:
         image: postgres:18
@@ -53,7 +58,19 @@ jobs:
           cache-dependency-path: requirements*.txt
       - name: Instalar dependências
         run: pip install -r requirements-dev.txt
-      # -n auto: um processo de testes por núcleo da máquina (pytest-xdist), cada um com um banco próprio
+      - name: Postgres sem gravação segura em disco (banco descartável, só para os testes)
+        run: |
+          python - <<'PY'
+          import os, psycopg
+          with psycopg.connect(os.environ["TEST_DATABASE_URL"], autocommit=True) as conn:
+              for item in ("fsync", "synchronous_commit", "full_page_writes"):
+                  conn.execute(f"ALTER SYSTEM SET {item} = off")
+              conn.execute("SELECT pg_reload_conf()")
+          PY
+        env:
+          TEST_DATABASE_URL: postgresql://app:app@localhost:5432/prospeccao_test
+      # -n auto: um processo de testes por núcleo da máquina (pytest-xdist), cada um com um banco próprio,
+      # copiado de um modelo a cada teste
       # (tests/conftest.py)
       - name: Testes (Postgres, como o Neon)
         run: pytest -q -n auto

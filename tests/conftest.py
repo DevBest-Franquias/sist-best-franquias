@@ -14,34 +14,39 @@ from werkzeug.security import generate_password_hash
 models.generate_password_hash = lambda password: generate_password_hash(password, method="pbkdf2:sha256:1")
 
 
-def _postgres_for_worker(url: str) -> str:
-    """Com pytest -n (xdist), cada processo usa um banco próprio no mesmo Postgres (prospeccao_test_gw0, _gw1…):
-    os testes criam e apagam todas as tabelas, e dois processos no mesmo banco se atropelariam."""
-    worker = os.environ.get("PYTEST_XDIST_WORKER")
-    if not worker:
-        return url
+_model: dict = {}  # endereço do banco modelo deste processo, já com as tabelas
+
+
+def _fresh_postgres(url: str) -> str:
+    """Um banco novo para cada teste, copiado de um modelo. As tabelas são criadas uma vez por processo (é o que mais
+    demora); a cópia traz tudo como o create_app deixa, e um teste não enxerga nada do outro. Com pytest -n (xdist),
+    cada processo tem o próprio modelo (prospeccao_test_gw0_modelo…)."""
+    import psycopg
+
     base, _, name = url.rpartition("/")
     name, query = (name.split("?", 1) + [""])[:2]
-    database = f"{name}_{worker}"
-    if database not in _created:
-        import psycopg
-
-        admin_url = url.replace("postgresql+psycopg://", "postgresql://", 1)
-        with psycopg.connect(admin_url, autocommit=True) as conn:
-            if not conn.execute("SELECT 1 FROM pg_database WHERE datname = %s", (database,)).fetchone():
-                conn.execute(f'CREATE DATABASE "{database}"')
-        _created.add(database)
-    return f"{base}/{database}" + (f"?{query}" if query else "")
-
-
-_created: set = set()
+    name += "_" + os.environ.get("PYTEST_XDIST_WORKER", "gw")
+    tail = f"?{query}" if query else ""
+    with psycopg.connect(url.replace("postgresql+psycopg://", "postgresql://", 1), autocommit=True) as conn:
+        if url not in _model:
+            for database in (name, f"{name}_modelo"):
+                conn.execute(f'DROP DATABASE IF EXISTS "{database}" WITH (FORCE)')
+            conn.execute(f'CREATE DATABASE "{name}_modelo"')
+            model = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": f"{base}/{name}_modelo{tail}"})
+            with model.app_context():
+                db.session.remove()
+                db.engine.dispose()
+            _model[url] = True
+        conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        conn.execute(f'CREATE DATABASE "{name}" TEMPLATE "{name}_modelo" STRATEGY WAL_LOG')
+    return f"{base}/{name}{tail}"
 
 
 @pytest.fixture
 def app(tmp_path):
     # TEST_DATABASE_URL=postgresql://... roda a suíte contra um Postgres (ex.: igual ao Neon)
     database_url = os.environ.get("TEST_DATABASE_URL")
-    database_url = _postgres_for_worker(database_url) if database_url else f"sqlite:///{tmp_path / 'test.db'}"
+    database_url = _fresh_postgres(database_url) if database_url else f"sqlite:///{tmp_path / 'test.db'}"
     app = create_app({
         "TESTING": True,
         "WTF_CSRF_ENABLED": False,
@@ -60,8 +65,7 @@ def app(tmp_path):
     yield app
     with app.app_context():
         db.session.remove()
-        db.drop_all()
-        db.engine.dispose()
+        db.engine.dispose()  # o banco do teste é trocado por uma cópia nova no próximo
 
 
 def login(app, username, password="senha123"):

@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.132] — 28/12/2026 · Testes do deploy mais rápidos
+
+- Os testes criam as tabelas uma vez e cada um usa uma cópia pronta do banco: a mesma suíte em cerca de metade do tempo.
+- Com dois envios seguidos, os testes do mais antigo são cancelados e ele vai ao ar junto com o mais novo.
+- Nada muda nas telas.
+
 ## [2.0.0-alfa.131] — 28/12/2026 · Janelas da ficha do lead mais simples
 
 - **Ficha do lead → Qualificação SDR**: abaixo do título da janela fica só o nome do cliente, e saiu o campo "Gravação da
