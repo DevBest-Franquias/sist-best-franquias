@@ -1101,14 +1101,42 @@ def nota_excluir(u, b, id_):
     return OK
 
 
+def _pagar_parcelas(nota: dict, lista: list) -> int:
+    """Marca como Pago as parcelas da nota que ainda não estão: [{vendaId, idx, mes}], com idx = a posição na venda. A
+    tela sabe quais são (as linhas Confere do Comparativo SplitC, do CNPJ da nota); aqui se confere que são da unidade
+    e que nada mudou desde que ela abriu. Devolve quantas mudaram."""
+    if len(lista) > MAX_LINHAS_SPLITC:
+        raise Erro(400, "Parcelas demais.")
+    t, das_vendas, mudou = TABELAS["parcelas"], {}, 0
+    vendas = {v["id"] for v in _linhas("vendas", franquia_id=nota["franquia_id"])}
+    for p in map(_dict, lista):
+        venda_id, idx = _texto(p.get("vendaId"), 40, True), int(_numero(p.get("idx", AUSENTE), 0, 1000))
+        if venda_id not in vendas:
+            raise Erro(400, "Há parcela que não é da unidade da nota.")
+        if venda_id not in das_vendas:
+            das_vendas[venda_id] = db.session.execute(
+                select(t).where(t.c.venda_id == venda_id).order_by(t.c.ordem)).mappings().all()
+        parcelas = das_vendas[venda_id]
+        if idx >= len(parcelas) or parcelas[idx]["mes"] != p.get("mes"):
+            raise Erro(409, "As parcelas mudaram. Atualize a página e tente de novo.")
+        if parcelas[idx]["status"] != "pago":
+            mudou += _mudar("parcelas", {"venda_id": venda_id, "ordem": parcelas[idx]["ordem"]},
+                            **_status_parcela({"status": "pago"}))
+    return mudou
+
+
 @rota("PATCH", "/notas/<id_>/solicitacao")
 def nota_solicitacao(u, b, id_):
+    """Etapa da nota. Em "Pagamento realizado", as parcelas da nota (depois do aviso na tela) passam para Pago junto."""
     n = _achar("notas", id_, 404, "Nota não encontrada.")
     etapa = b.get("solicitacao") if isinstance(b.get("solicitacao"), str) else ""
     if etapa not in ETAPAS_NOTA.get(n["tipo"], ("", "solicitado", "enviado")):
         raise Erro(400, "Opção inválida.")
+    parcelas = _lista(b.get("parcelas"))
+    if parcelas and etapa != "pag_realizado":
+        raise Erro(400, "Só o pagamento realizado muda as parcelas.")
     _mudar("notas", {"id": id_}, etapa=etapa)
-    return OK
+    return {**OK, "pagas": _pagar_parcelas(n, parcelas)}
 
 
 @rota("POST", "/notas/<id_>/link-anexo")

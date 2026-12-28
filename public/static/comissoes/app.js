@@ -3029,7 +3029,7 @@ function dadosNotaSplitc(fid, reg) {
   // categoria que não emite nota fiscal (Internacional) fica de fora
   const ls = todas.filter(r => !cnpjDaVenda(r.venda).semNota).map(r => {
     const v = r.venda, s = r.s, l = r.l;
-    if (s) return {cliente: v.cliente, venda: v, mes: s.mes, parc: s.pc?.tipo === "recorrencia" ? "vitalício" : `parcela ${s.n || "—"}/${s.de}`, bruto: s.bruto, liquido: s.liquido, rep: s.rep, roy: r2(s.liquido - s.rep)};
+    if (s) return {cliente: v.cliente, venda: v, mes: s.mes, parc: s.pc?.tipo === "recorrencia" ? "vitalício" : `parcela ${s.n || "—"}/${s.de}`, bruto: s.bruto, liquido: s.liquido, rep: s.rep, roy: r2(s.liquido - s.rep), s};
     const bruto = l?.bruto || 0, liquido = r2(bruto * SPC_LIQ), rep = r.com || 0;
     return {cliente: v?.cliente || l?.cliente, venda: v, forn: l?.fornecedor, mes: r.mes, parc: l && /\d/.test(l.parcela || "") ? `parcela ${l.parcela}` : "", bruto, liquido, rep, roy: r2(liquido - rep)};
   }).sort((a, b) => cmpNorm(a.cliente).localeCompare(cmpNorm(b.cliente)));
@@ -3306,9 +3306,39 @@ const solOpc = n => SOLIC[n.tipo] || SOLIC.outra;
 const solCls = (n, v) => `select st-sel sol-sel sol-${(solOpc(n)[v] || solOpc(n)[""])[1]}`;
 const selSolicitacao = n => `<select class="${solCls(n, n.solicitacao || "")}" aria-label="Solicitação por e-mail" onchange="mudaSolicitacao('${n.id}',this)">${Object.entries(solOpc(n)).map(([k, [t]]) => `<option value="${k}" ${(n.solicitacao || "") === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
 function mudaSolicitacao(id, sel) {
-  const n = DB.notas.find(x => x.id === id), v = sel.value;
+  const n = DB.notas.find(x => x.id === id), v = sel.value, antes = n.solicitacao || "";
+  if (v === "pag_realizado") { sel.value = antes; return dlgPagamentoNota(n, sel); } // só muda depois do aviso das parcelas
   sel.className = solCls(n, v);
-  acao(() => api("PATCH", `/notas/${id}/solicitacao`, {solicitacao: v}), "Solicitação: " + solOpc(n)[v][0], sel).then(ok => { if (ok) n.solicitacao = v; else render(); });
+  acao(() => api("PATCH", `/notas/${id}/solicitacao`, {solicitacao: v}), "Solicitação: " + solOpc(n)[v][0] + (antes === "pag_realizado" ? ". O status das parcelas não mudou" : ""), sel).then(ok => { if (ok) n.solicitacao = v; else render(); });
+}
+// "Pagamento realizado" na nota de faturamento: avisa quais parcelas passam para Pago. São as linhas Confere do Comparativo SplitC
+// do mês, do CNPJ da nota (as mesmas que formam o valor dela). As planilhas são lidas de novo: a classificação pode ter mudado.
+async function dlgPagamentoNota(n, sel) {
+  let d = null; sel.disabled = true;
+  try {
+    SPC.lista = await api("GET", "/splitc");
+    const x = SPC.lista.find(y => y.mes === n.mes);
+    if (x) d = dadosNotaSplitc(n.franquiaId, SPC.cache[x.id] = await api("GET", "/splitc/" + x.id));
+  } catch (e) { if (e.message !== "Sessão expirada") toast(e.message, true); return; } finally { sel.disabled = false; }
+  const f = franqById(n.franquiaId), g = d && (d.notas.find(y => digitos(y.cnpj) === digitos(n.cnpjTom)) || (d.notas.length === 1 ? d.notas[0] : null));
+  const ls = g ? g.ls : [], com = ls.filter(l => l.s), sem = ls.filter(l => !l.s), mudam = com.filter(l => stOf(l.s.pc) !== "pago"), k = mudam.length;
+  const pl = (q, um, varios) => q === 1 ? um : `${q} ${varios}`, st = pc => `<span class="badge ${{pago: "b-ok", nao_pago: "b-off"}[stOf(pc)] || "b-pend"}">${ST_NOME[stOf(pc)]}</span>`;
+  const nota = (t, cls = "") => `<div class="note ${cls}" style="margin:12px 0 0">${icon("info")}<div>${t}</div></div>`;
+  const dif = g ? r2(g.liq - n.valor) : 0;
+  openDialog(`${dlgHead("Pagamento realizado", `Nota de faturamento de ${esc(mesLongo(n.mes))} · ${esc(uniLabel(f))} · ${esc(nomeUni(f))}`)}
+    <p style="margin:0 0 12px">${k ? `Ao confirmar, ${k === 1 ? "a parcela desta nota passa" : `as <b>${k} parcelas</b> desta nota passam`} para <b>Pago</b> em Vendas.`
+      : com.length ? "As parcelas desta nota já estão como <b>Pago</b> em Vendas. Só a etapa da nota vai mudar."
+      : "Não encontrei parcelas desta nota: nenhuma linha <b>Confere</b> dela no Comparativo SplitC está ligada a uma parcela. Só a etapa da nota vai mudar."}</p>
+    ${com.length ? `<div class="tbl-wrap spc-pl-tab"><table class="compact pag-nf"><thead><tr><th>Cliente</th><th>Parcela</th><th class="r">Valor líquido</th><th>Status</th></tr></thead><tbody>
+      ${com.map(l => `<tr><td><b>${esc(l.cliente || "—")}</b><span class="muted">${esc(l.venda.numeroApolice || "sem apólice")}</span></td><td>${esc(mesMedio(l.mes))}<span class="muted">${esc(l.parc)}</span></td><td class="r num">${brl(l.liquido)}</td>
+        <td class="pag-nf-st">${st(l.s.pc)}${stOf(l.s.pc) === "pago" ? "" : `${icon("chevron-right")}<span class="badge b-ok">Pago</span>`}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${sem.length ? nota(`${pl(sem.length, "Uma linha", "linhas")} da nota (${brl(sum(sem, l => l.liquido))}) não ${sem.length === 1 ? "tem" : "têm"} parcela cadastrada em Vendas, então não há o que marcar.`) : ""}
+    ${g && Math.abs(dif) > CMP_TOL ? nota(`O valor da nota é ${brl(n.valor)}, mas as linhas Confere somam hoje ${brl(g.liq)}. Confira a lista antes de confirmar.`) : ""}
+    <div class="dialog-foot" style="margin-top:20px"><button class="btn btn-ghost" onclick="closeDialog()">Cancelar</button><button class="btn btn-primary" id="pg-ok">${icon("check")}${k ? "Confirmar pagamento" : "Mudar a etapa"}</button></div>`, "pag-nf-dlg");
+  $("#pg-ok").onclick = e => acao(async () => {
+    const r = await api("PATCH", `/notas/${n.id}/solicitacao`, {solicitacao: "pag_realizado", parcelas: mudam.map(l => ({vendaId: l.venda.id, idx: l.s.idx, mes: l.s.mes}))});
+    closeDialog(); return r;
+  }, r => "Pagamento realizado" + (r.pagas ? ` · ${r.pagas} parcela${r.pagas === 1 ? " marcada" : "s marcadas"} como Pago` : ""), e.currentTarget);
 }
 function menuNota(btn, id) {
   const n = DB.notas.find(x => x.id === id);
