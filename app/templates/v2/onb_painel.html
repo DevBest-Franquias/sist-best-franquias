@@ -25,13 +25,13 @@
     <div><span><b>{{ view.ending }}</b><small>{{ 'termina' if view.ending == 1 else 'terminam' }} o prazo em 7 dias</small></span></div>
   </div>
 </section>{% endif %}
-<div class="v2-board onb-board" role="list" aria-label="Semanas da implantação" data-onb-board>
+<div class="v2-board onb-board" role="list" aria-label="Semanas da implantação" data-drag-board>
   {% for week, cards in columns.items() %}
-  <section class="v2-col" role="listitem" aria-label="Semana {{ week }}" data-week="{{ week }}">
-    <header class="v2-col-head"><strong>Semana {{ week }}</strong><span class="v2-col-count" data-count>{{ cards|length }}</span></header>
+  <section class="v2-col" role="listitem" aria-label="Semana {{ week }}" data-col="{{ week }}">
+    <header class="v2-col-head"><strong>Semana {{ week }}</strong><span class="v2-col-count">{{ cards|length }}</span></header>
     <div class="v2-col-body" data-drop>
       {% for c in cards %}
-      <article class="v2-deal onb-card {{ 'is-stale' if c.sum.over or c.sum.late }}" data-lead="{{ c.lead.id }}" data-order="{{ c.sum.ends_on }} {{ c.lead.name|lower }}">
+      <article data-drag class="v2-deal onb-card {{ 'is-stale' if c.sum.over or c.sum.late }}" data-lead="{{ c.lead.id }}" data-order="{{ c.sum.ends_on }} {{ c.lead.name|lower }}">
         <div class="onb-card-top">
           <strong><a href="{{ url_for('v2.crm_lead', lead_id=c.lead.id) }}" draggable="false">{{ project_name(c.lead) }}</a></strong>
           {{ ring(c.sum.pct, c.sum.pct ~ '%', c.sum.pct ~ '% das etapas concluídas') }}

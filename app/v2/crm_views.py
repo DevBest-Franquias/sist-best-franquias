@@ -340,7 +340,7 @@ def crm_lead(lead_id):
             "full": atividades.duration(totals[k]) if k in totals else "", "current": k == current,
             "done": i < index and k in totals,
             "can": can_move and (k in targets or (funnel == "sdr" and k == "reuniao" and current in
-                                                  ("tentativa", "retorno", "reagendar")
+                                                  crm.CAN_SCHEDULE
                                                   and crm.open_meeting(lead) is None))}
            for i, k in enumerate(bar_keys)]
     data = lead.fields()
@@ -735,6 +735,7 @@ def _board(funnel: str, template: str):
     return render_template(template, columns=columns, onb_cards=cards, base_of=crm.base_names(waiting),
                            play_blockers={lead.id: crm.play_blocker(lead, current_user) for lead in waiting}, owner=owner, search=search, choices=choices,
                            open_meetings=crm.meetings_by_lead(ids), meeting_modes=crm.modes_by_lead(ids),
+                           moves=crm.board_moves(funnel, [l for col in columns for l in col.leads], current_user), waiting=crm.waiting,
                            nexts=atividades.next_by_lead(ids), busy=atividades.with_activity(ids), max_cards=crm.MAX_CARDS, funnel=funnel,
                            me=current_user, **_common())
 

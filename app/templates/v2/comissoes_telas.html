@@ -13,6 +13,7 @@
     function tema() { raiz.dataset.theme = fora.dataset.theme || "light"; }
     if (fora === raiz) { try { raiz.dataset.theme = localStorage.getItem("theme") || "light"; } catch (e) {} }
     else { tema(); new MutationObserver(tema).observe(fora, {attributes: true, attributeFilter: ["data-theme"]}); }
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) raiz.classList.add("motion-ok");
     var antes;
     window.addEventListener("beforeprint", function () { antes = raiz.dataset.theme; raiz.dataset.theme = "light"; });
     window.addEventListener("afterprint", function () { raiz.dataset.theme = antes; });
@@ -26,5 +27,6 @@
 <div id="layer"></div>
 <script>window.BESTPIPE = {{ config|tojson }};</script>
 <script src="{{ url_for('static', filename='comissoes/app.js') }}?v={{ versao }}"></script>
+<script src="{{ url_for('static', filename='v2-movimento.js') }}?v={{ versao }}"></script>
 </body>
 </html>

@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.152] — 28/12/2026 · Movimento igual no sistema inteiro e funis de arrastar
+
+- **Pipeline SDR, Pipeline Closer e Funil de onboarding**: dá para arrastar o card de uma etapa para outra, com o mesmo movimento do
+  painel de implantação. As regras são as da ficha: as etapas que não valem ficam apagadas e, se soltar nelas, o card volta e o
+  aviso diz por quê.
+- **Etapa que pede dados** (motivo da perda, agendamento da reunião e ganho): ao soltar o card, a ficha abre já na janela certa.
+- **Todas as telas**: ao filtrar, salvar ou mover, os cards e as linhas deslizam até o lugar novo, e barras e círculos vão do valor
+  antigo para o novo.
+- **Seletores e abas**: a marca da opção escolhida desliza de uma para a outra, também quando a opção abre outra página e nas
+  comissões.
+- **Quadros**: ao arrastar perto da borda, o quadro rola sozinho até as últimas etapas.
+
 ## [2.0.0-alfa.150] — 28/12/2026 · Contorno vermelho no Cancelar
 
 - **Ficha do lead**: o botão Cancelar da reunião e o Perdido, no alto, têm a linha em volta vermelha, como o texto.

@@ -7,6 +7,11 @@
 {% block title %}{{ board_title }}{% endblock %}
 {% block version_footer %}{% endblock %}{# os quadros dos funis ficam sem o rodapé da versão #}
 {% block content %}
+{#- 2.0.0-alfa.152: arrastar entre as etapas (v2-movimento.js), com as mesmas regras e envios da ficha -#}
+{% macro drag_attrs(l) -%}
+{% set mv = moves[l.id] -%}
+data-drag data-lead="{{ l.id }}" data-go="{{ mv.go }}" data-move="{{ url_for('v2.crm_play' if waiting(l) and sdr else ('v2.crm_move_sdr' if sdr else ('v2.crm_move_onb' if onb else 'v2.crm_move_sales')), lead_id=l.id) }}" data-ficha="{{ url_for('v2.crm_lead', lead_id=l.id, funil=funnel) }}"{% if mv.hold %} data-hold="{{ mv.hold }}"{% endif %}
+{%- endmacro %}
 <div class="v2-head">
   <h1>{{ board_title }}{% if not team %} – {{ me.display_name }}{% endif %}</h1>
 </div>
@@ -20,9 +25,9 @@
 </form>
 
 <div data-live-area>
-<div class="v2-board" role="list" aria-label="Etapas">
+<div class="v2-board" role="list" aria-label="Etapas" data-drag-board data-csrf="{{ csrf_token() }}">
   {% for col in columns %}
-  <section id="etapa-{{ col.key }}" class="v2-col {{ 'is-win' if col.key in ('realizada' if sdr else 'ganho',) }} {{ 'is-lost' if col.key in ('perdido', 'perda') }}" role="listitem" aria-label="{{ col.label }}: {{ col.count }} leads">
+  <section id="etapa-{{ col.key }}" data-col="{{ col.key }}" class="v2-col {{ 'is-win' if col.key in ('realizada' if sdr else 'ganho',) }} {{ 'is-lost' if col.key in ('perdido', 'perda') }}" role="listitem" aria-label="{{ col.label }}: {{ col.count }} leads">
     {% set picking = sdr and team and col.key == 'novo' and col.leads %}
     <header class="v2-col-head"><strong>{{ col.label }}{% if sdr and col.key == 'realizada' %} <small>ganho</small>{% endif %}</strong>{% if picking %}<button type="button" class="v2-col-pick" data-pick-start title="Selecionar cards para voltar para a base">{{ icon('list-checks', 14) }}<span class="visually-hidden">Selecionar</span></button>{% endif %}<span class="v2-col-count">{{ col.count|num }}</span></header>
     {#- 2.0.0-alfa.75: cards de Lead novo que vieram de uma base podem voltar para ela (o card é desfeito) -#}
@@ -31,7 +36,7 @@
       <button type="submit" form="devolver-base" class="btn btn-sm btn-danger" data-pick-go disabled data-confirm="Desfazer os cards selecionados? Os contatos voltam a ficar só na base.">{{ icon('undo', 13) }}Devolver para a base</button>
       <small class="muted">Só os cards que vieram de uma base e ainda não foram trabalhados.</small>
     </div>{% endif %}
-    <div class="v2-col-body">
+    <div class="v2-col-body" data-drop>
       {% for l in col.leads %}
       {% set m = open_meetings.get(l.id) %}
       {#- 2.0.0-alfa.97: card aberto sem atividade agendada ganha o ícone de alerta no canto (no lugar do "Sem próximo passo") -#}
@@ -39,7 +44,7 @@
       {% if picking %}<label class="v2-deal-check" hidden><input type="checkbox" name="lead" value="{{ l.id }}" form="devolver-base" data-pick-box {{ 'disabled' if not l.base_id }}><span class="visually-hidden">Selecionar {{ l.name }}</span></label>{% endif %}
       {#- 2.0.0-alfa.125: em Lead novo o card não abre; mostra a base e o play, que leva para Tentativa de contato -#}
       {% set parado = sdr and col.key == 'novo' %}
-      <{{ 'div' if parado else 'a' }} class="v2-deal{{ ' is-waiting' if parado }}"{% if not parado %} href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=funnel) }}"{% endif %}{% if picking %} data-pick-card{% if not l.base_id %} data-pick-off title="Cadastrado à mão: não veio de uma base"{% endif %}{% endif %}>
+      <{{ 'div' if parado else 'a' }} class="v2-deal{{ ' is-waiting' if parado }}"{% if not parado %} href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=funnel) }}"{% endif %}{% if l.id in moves %} {{ drag_attrs(l) }}{% else %} data-lead="{{ l.id }}"{% endif %}{% if picking %} data-pick-card{% if not l.base_id %} data-pick-off title="Cadastrado à mão: não veio de uma base"{% endif %}{% endif %}>
         <span class="v2-deal-head"><strong>{{ project_name(l) if onb else l.name }}</strong>{% if sem_passo %}<span class="v2-deal-alert" title="Sem atividade agendada">{{ icon('alert-triangle', 16) }}<span class="visually-hidden">Sem atividade agendada</span></span>{% endif %}
           {%- if parado %}{% set why = play_blockers[l.id] %}<form class="v2-play" method="post" action="{{ url_for('v2.crm_play', lead_id=l.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ request.full_path.rstrip('?') }}"><button type="submit" title="{{ why or 'Iniciar contato: vai para Tentativa de contato' }}" aria-label="Iniciar contato com {{ l.name }}" {{ 'disabled' if why }}>{{ icon('play', 11) }}</button></form>{% endif %}</span>
         <span class="v2-deal-meta">
@@ -68,7 +73,7 @@
         </span>
       </{{ 'div' if parado else 'a' }}>
       {% else %}
-      <p class="v2-col-empty">Nenhum lead</p>
+      <p class="v2-col-empty" data-empty>Nenhum lead</p>
       {% endfor %}
       {% if col.count > col.leads|length %}<p class="v2-col-more">+{{ (col.count - col.leads|length)|num }} lead(s) nesta etapa · <a href="{{ url_for(request.endpoint, etapa=col.key, busca=search or None, pessoa=owner or None) }}#etapa-{{ col.key }}">ver todos</a></p>{% endif %}
     </div>

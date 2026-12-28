@@ -1181,10 +1181,11 @@ def held(lead: V2Lead) -> bool:
     return meeting is not None and meeting.status == "compareceu"
 
 
-def sales_targets(lead: V2Lead) -> list[tuple[str, str]]:
+def sales_targets(lead: V2Lead, ready: bool | None = None) -> list[tuple[str, str]]:
+    """ready: se a reunião já aconteceu, quando quem chama já sabe (o quadro consulta todos de uma vez)."""
     if not lead.sales_stage or lead.onb_stage:
         return []  # depois do ganho com o implantador, o funil de vendas fica só para leitura
-    if not held(lead):
+    if not (held(lead) if ready is None else ready):
         return []  # primeiro o resultado da reunião
     # o Ganho só sai de Assinatura e pagamento (2.0.0-alfa.87)
     return [(k, v) for k, v in SALES_STAGES if k != lead.sales_stage and (k != "ganho" or lead.sales_stage == "assinatura")]
@@ -1463,6 +1464,47 @@ def search_filter(query, search: str):
     if len(digits) >= 4:
         terms.append(V2Lead.phone.like(f"%{digits.lstrip('0')}%"))
     return query.filter(or_(*terms))
+
+
+CAN_SCHEDULE = ("tentativa", "retorno", "reagendar")  # etapas de onde a barra da ficha agenda a reunião
+
+
+def board_moves(funnel: str, leads: list[V2Lead], user) -> dict[int, dict]:
+    """Para onde cada card pode ser arrastado no quadro (2.0.0-alfa.152), com as mesmas regras da ficha. go: etapas, com a
+    janela da ficha que a etapa pede ("perdido:perdido"); hold: por que o card não anda agora. Fora do dicionário, a pessoa
+    só vê o card. Quem decide de verdade continua sendo o envio (play, move_sdr, move_sales e move_onb)."""
+    ids = [lead.id for lead in leads]
+    if not ids:
+        return {}
+    windows = {"perdido": "perdido", "perda": "perdido", "ganho": "ganho"}
+    can = {"sdr": can_work_sdr, "vendas": can_work_sales, "onboarding": can_work_onb}[funnel]
+    last = {}
+    if funnel != "onboarding":
+        for meeting in V2Meeting.query.filter(V2Meeting.lead_id.in_(ids)).order_by(V2Meeting.id):
+            last[meeting.lead_id] = meeting
+    moves = {}
+    for lead in leads:
+        hold, keys = "", []
+        if funnel == "sdr" and waiting(lead):
+            hold = play_blocker(lead, user) or ""
+            keys = [] if hold else ["tentativa"]
+        elif not can(lead):
+            continue
+        elif funnel == "sdr":
+            keys = [k for k, _label in sdr_targets(lead)]
+            open_now = lead.id in last and last[lead.id].status == "agendada"
+            if lead.sdr_stage in CAN_SCHEDULE and not open_now:
+                keys.append("reuniao:agendar")
+            hold = {"reuniao": MEETING_HOLDS, SDR_WIN: "A reunião já foi realizada: o lead segue com o closer."}.get(lead.sdr_stage, "")
+        elif funnel == "vendas":
+            ready = lead.entrada == ENTRY_COF or (lead.id in last and last[lead.id].status == "compareceu")
+            keys = [k for k, _label in sales_targets(lead, ready)]
+            hold = ("O contrato já foi ganho: o lead segue no onboarding." if lead.onb_stage else
+                    "" if ready else "Registre antes o resultado da reunião, na ficha do lead.")
+        else:
+            keys = [k for k, _label in onb_targets(lead)]
+        moves[lead.id] = {"go": " ".join(f"{k}:{windows[k]}" if k in windows else k for k in keys), "hold": hold}
+    return moves
 
 
 def funnel_choices() -> list[tuple[str, list[tuple[str, str]]]]:

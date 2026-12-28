@@ -278,6 +278,7 @@
           var fresh = doc.querySelector("[data-live-area]");
           if (!fresh) { location.href = url; return; }
           root.classList.remove("motion");  // atualização não é visita: nada de animar de novo
+          document.dispatchEvent(new CustomEvent("v2:swap", { detail: { area: area } }));
           area.innerHTML = fresh.innerHTML;
           var count = document.querySelector("[data-live-count]"), freshCount = doc.querySelector("[data-live-count]");
           if (count && freshCount) count.innerHTML = freshCount.innerHTML;  // contagem que fica fora da área
@@ -637,6 +638,7 @@
         }
         fresh.querySelectorAll("[data-flash]").forEach(function (f) { f.remove(); });
         var state = snapshot(main, sent);
+        document.dispatchEvent(new CustomEvent("v2:swap", { detail: { area: main } }));  // v2-movimento.js guarda onde estava cada item
         document.documentElement.classList.remove("motion");
         document.title = doc.title;
         main.className = fresh.className;
@@ -648,11 +650,13 @@
         init(main);
         document.dispatchEvent(new CustomEvent("v2:page", { detail: { main: main } }));
         restore(main, state);
+        document.dispatchEvent(new CustomEvent("v2:shown", { detail: { area: main } }));
         toast(notes);
       })
       .catch(function () { location.assign(to.href); });
   }
   window.bpRefresh = refresh;
+  window.bpToast = toast;
   try {
     var kept = JSON.parse(sessionStorage.getItem(NOTICE) || "null");
     sessionStorage.removeItem(NOTICE);
@@ -1496,159 +1500,6 @@
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
 })();
-
-/* Implantação: arrastar o franqueado entre as semanas (ou escolher a semana no card, que também serve no celular).
-   2.0.0-alfa.148: o card acompanha o mouse, os outros deslizam para abrir espaço e ele pousa no lugar. */
-(function () {
-  // por delegação: vale também depois do filtro e quando a tela é trocada
-  var CARD = "[data-onb-board] .onb-card", EASE = "cubic-bezier(.2, .7, .2, 1)";
-  var drag = null;
-  function board() { return document.querySelector("[data-onb-board]"); }
-  function moving() { return document.documentElement.classList.contains("motion-ok"); }
-  function weekOf(card) { return card.closest("[data-week]").dataset.week; }
-  function recount() {
-    board().querySelectorAll("[data-week]").forEach(function (col) {
-      var n = col.querySelectorAll(".onb-card").length;
-      col.querySelector("[data-count]").textContent = n;
-      col.querySelector("[data-empty]").hidden = n > 0;
-    });
-  }
-  // põe o card na semana, na mesma ordem do servidor (prazo mais próximo primeiro); os vizinhos deslizam
-  function place(card, week) {
-    var target = board().querySelector('[data-week="' + week + '"] [data-drop]');
-    if (!target || target === card.parentElement) return;
-    var others = Array.prototype.filter.call(board().querySelectorAll(".onb-card"), function (c) { return c !== card; });
-    var before = moving() ? others.map(function (c) { return c.getBoundingClientRect().top; }) : null;
-    var next = Array.prototype.filter.call(target.querySelectorAll(".onb-card"), function (c) { return c.dataset.order > card.dataset.order; })[0];
-    target.insertBefore(card, next || target.querySelector("[data-empty]"));
-    recount();
-    if (before) others.forEach(function (c, i) {
-      var dy = before[i] - c.getBoundingClientRect().top;
-      if (dy) c.animate([{ transform: "translateY(" + dy + "px)" }, { transform: "none" }], { duration: 260, easing: EASE });
-    });
-  }
-  function save(card, old) {
-    var form = card.querySelector("[data-onb-move]"), week = weekOf(card);
-    if (week === old) return;
-    form.elements.semana.value = week;
-    fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin",
-                         headers: { "X-Requested-With": "fetch" } })
-      .then(function (r) {
-        if (!r.ok || r.redirected) throw new Error(r.status); // redirecionou: sem permissão ou sessão encerrada
-      })
-      .catch(function () {
-        if (card.isConnected) place(card, old);
-        form.elements.semana.value = old;
-        window.alert("Não foi possível mover o card. Ele voltou para a semana " + old + ".");
-      });
-  }
-  function mark(col) {
-    document.querySelectorAll("[data-onb-board] .is-over").forEach(function (c) { if (c !== col) c.classList.remove("is-over"); });
-    if (col) col.classList.add("is-over");
-  }
-  function start(e) {
-    var r = drag.card.getBoundingClientRect(), ghost = drag.card.cloneNode(true);
-    drag.on = true;
-    drag.dx = drag.x - r.left;
-    drag.dy = drag.y - r.top;
-    ghost.classList.add("onb-ghost");
-    ghost.setAttribute("aria-hidden", "true");
-    ghost.inert = true;
-    ghost.style.width = r.width + "px";
-    ghost.style.height = r.height + "px";
-    document.body.appendChild(ghost);
-    drag.ghost = ghost;
-    drag.card.classList.add("is-dragging");
-    document.documentElement.classList.add("is-card-drag");
-    drag.px = e.clientX; drag.py = e.clientY; drag.last = drag.px; drag.tilt = 0;
-    drag.frame = requestAnimationFrame(paint);
-  }
-  function paint() {
-    if (!drag || !drag.on) return;
-    var g = drag, box = board() && board().getBoundingClientRect();
-    if (!box || !g.card.isConnected) { finish(true); return; }  // a tela foi trocada no meio do caminho
-    // inclina para o lado do movimento e volta a ficar reto quando o mouse para
-    g.tilt += (Math.max(-3, Math.min(3, (g.px - g.last) * .35)) - g.tilt) * .18;
-    g.last = g.px;
-    g.at = "translate(" + (g.px - g.dx) + "px," + (g.py - g.dy) + "px)";
-    g.ghost.style.transform = g.at + (moving() ? " scale(1.03) rotate(" + g.tilt.toFixed(2) + "deg)" : "");
-    // perto da borda, o quadro rola sozinho
-    if (g.px < box.left + 40) board().scrollLeft -= 12; else if (g.px > box.right - 40) board().scrollLeft += 12;
-    var under = document.elementFromPoint(g.px, g.py), col = under && under.closest("[data-onb-board] [data-week]");
-    mark(col);
-    var week = col ? col.dataset.week : g.from;  // fora das colunas, volta para a semana de onde saiu
-    if (week !== weekOf(g.card)) place(g.card, week);
-    g.frame = requestAnimationFrame(paint);
-  }
-  function finish(cancel) {
-    var g = drag;
-    drag = null;
-    if (!g || !g.on) return;
-    cancelAnimationFrame(g.frame);
-    document.documentElement.classList.remove("is-card-drag");
-    mark(null);
-    function done() { g.ghost.remove(); g.card.classList.remove("is-dragging"); }
-    if (!g.card.isConnected) { done(); return; }
-    if (cancel) place(g.card, g.from); else save(g.card, g.from);
-    if (!moving()) { done(); return; }
-    g.card.scrollIntoView({ block: "nearest", inline: "nearest" });
-    var r = g.card.getBoundingClientRect();
-    var land = g.ghost.animate([{ transform: g.ghost.style.transform || "none" },
-                                { transform: "translate(" + r.left + "px," + r.top + "px) scale(1) rotate(0deg)" }],
-                               { duration: 260, easing: EASE, fill: "forwards" });
-    land.onfinish = land.oncancel = done;
-  }
-  document.addEventListener("pointerdown", function (e) {
-    var card = e.target.closest && e.target.closest(CARD);
-    if (!card || e.button !== 0 || e.pointerType === "touch" || e.target.closest("select, button, [data-onb-move]")) return;
-    drag = { card: card, x: e.clientX, y: e.clientY, from: weekOf(card), on: false };
-  });
-  document.addEventListener("pointermove", function (e) {
-    if (!drag) return;
-    if (!drag.on) {
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-      start(e);
-    }
-    drag.px = e.clientX; drag.py = e.clientY;
-  });
-  document.addEventListener("pointerup", function () {
-    if (!drag) return;
-    if (drag.on) {  // soltar não é clicar: o card não abre
-      var stop = function (e) { e.preventDefault(); e.stopPropagation(); };
-      document.addEventListener("click", stop, { capture: true, once: true });
-      setTimeout(function () { document.removeEventListener("click", stop, true); }, 0);
-      cancelAnimationFrame(drag.frame);
-      paint();  // vale a coluna de onde o mouse foi solto
-    }
-    finish(false);
-  });
-  document.addEventListener("pointercancel", function () { finish(true); });
-  window.addEventListener("blur", function () { finish(true); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && drag && drag.on) { e.preventDefault(); finish(true); } });
-  document.addEventListener("change", function (e) {
-    var form = e.target.closest("[data-onb-move]");
-    if (!form) return;
-    var card = form.closest(".onb-card"), old = weekOf(card);
-    place(card, e.target.value);
-    save(card, old);
-  });
-})();
-
-/* Seletor de opções (bp-seg): a pílula desliza da opção anterior para a nova */
-document.addEventListener("click", function (e) {
-  var seg = e.target.closest && e.target.closest(".bp-seg"), was = seg && seg.querySelector(".on");
-  if (!was || !document.documentElement.classList.contains("motion-ok")) return;
-  requestAnimationFrame(function () {
-    var now = seg.querySelector(".on");
-    if (!now || now === was || !seg.isConnected) return;
-    var a = was.getBoundingClientRect(), b = now.getBoundingClientRect();
-    try {
-      now.animate([{ transform: "translate(" + (a.left - b.left) + "px," + (a.top - b.top) + "px)", width: a.width + "px" },
-                   { transform: "none", width: b.width + "px" }],
-                  { duration: 320, easing: "cubic-bezier(.2, .7, .2, 1)", pseudoElement: "::before" });
-    } catch (err) { /* navegador sem animação de pseudo-elemento: a pílula só troca de lugar */ }
-  });
-}, true);
 
 /* Cronograma (Gantt): zoom, recolher semanas e as setas das dependências. */
 (function () {
