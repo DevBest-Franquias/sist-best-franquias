@@ -351,7 +351,6 @@ def crm_lead(lead_id):
     open_lead = atividades.is_open_lead(lead)
     if funnel != "onboarding" and lead.onb_stage:
         open_lead = False  # a visão de um funil anterior fica só para leitura
-    cadence = atividades.cadence_position(lead, pending) if funnel == "sdr" else None
     from . import cof_telas
 
     cof_pode = crm.secoes.can("cof")
@@ -382,7 +381,7 @@ def crm_lead(lead_id):
                            qual_left=crm.qual_missing(lead), qual_acts=qual_acts, qual_call=telefonia.of_qualification(lead, qual_acts),
                            act_calls=telefonia.of_activities(calls, done), talked=telefonia.talked(calls),
                            live_call=next((c for c in calls if telefonia.record_state(c) == "andamento"), None), call_at={(c.user_id, c.started_at): c for c in calls}, cliente_count=sum(1 for v in cliente_req if v),
-                           origins=origins, open_lead=open_lead, cadence=cadence,
+                           origins=origins, open_lead=open_lead,
                            templates=atividades.templates(),
                            can_act=(show["sdr"] or show["sales"] or show["onb"]) and (team or show["onb"]
                                                                                        or not lead.onb_stage),

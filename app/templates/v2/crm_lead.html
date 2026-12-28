@@ -254,13 +254,11 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lead" value="{{ lead.id }}"><input type="hidden" name="voltar" value="{{ back_url }}">
           {{ act_type_choice(types, type_icons, has_wa) }}
           <div class="bp-g2">
-            <label class="field">O que fazer <span class="req">*</span><input name="titulo" required maxlength="200" placeholder="Ex.: Ligar para apresentar a franquia"></label>
+            {% if team %}<label class="field">Responsável<select data-people-pick name="responsavel">{% for u in users %}{{ person_option(u, u.id == (lead.impl_id if lead.onb_stage else (lead.closer_id if lead.sales_stage else lead.sdr_id))) }}{% endfor %}</select></label>{% endif %}
             <label class="field">Quando <span class="req">*</span><input type="datetime-local" name="quando" required></label>
           </div>
-          <div class="bp-g2">
-            <label class="field" data-wa-only hidden>Mensagem de WhatsApp sugerida<select name="mensagem"><option value="">Nenhuma</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}</select></label>
-            {% if team %}<label class="field">Responsável<select data-people-pick name="responsavel">{% for u in users %}{{ person_option(u, u.id == (lead.impl_id if lead.onb_stage else (lead.closer_id if lead.sales_stage else lead.sdr_id))) }}{% endfor %}</select></label>{% endif %}
-          </div>
+          <label class="field">O que fazer <span class="req">*</span><input name="titulo" required maxlength="200" placeholder="Ex.: Ligar para apresentar a franquia"></label>
+          <label class="field" data-wa-only hidden>Mensagem de WhatsApp sugerida<select name="mensagem"><option value="">Nenhuma</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}</select></label>
           <div class="bp-row"><span class="grow"></span><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar atividade</button></div>
         </form>
         {% endif %}
@@ -271,7 +269,6 @@
       {% if open_lead %}
       <section class="bp-tlsec" id="foco">
         <div class="bp-tlh"><h2>Foco</h2>
-          {% if cadence %}<span class="bp-bd brand" title="{{ cadence[0].name }}">{{ icon('repeat', 12) }}Cadência {{ cadence[1] }}/{{ cadence[0].steps|length }}</span>{% endif %}
           <span class="grow"></span>
         </div>
         {% for a in pending %}

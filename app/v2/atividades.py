@@ -315,20 +315,6 @@ def cadence_of(lead: V2Lead) -> V2Cadence | None:
     return chosen if chosen is not None and chosen.steps else default_cadence()
 
 
-def cadence_position(lead: V2Lead, pending) -> tuple[V2Cadence, int] | None:
-    """Em que passo da cadência o lead está, na Tentativa de contato (None: fora dela)."""
-    cadence = cadence_of(lead)
-    if cadence is None or lead.sales_stage or lead.sdr_stage != "tentativa":
-        return None
-    if cadence.is_default:
-        kinds = {a.kind for a in pending}
-        step = None if kinds & {"wa_send", "wa_wait"} else 2 if "t2" in kinds else 1 if "t1" in kinds else None
-    else:
-        steps = [a.cadence_step for a in pending if a.cadence_id == cadence.id and a.cadence_step is not None]
-        step = min(steps) + 1 if steps else None
-    return (cadence, step) if step else None
-
-
 def next_cadence_step(activity: V2Activity) -> V2Activity | None:
     """Passo seguinte, já agendado, da cadência escolhida para o lead (na padrão, a T2 só nasce quando a T1 não conecta)."""
     if not activity.cadence_id or activity.cadence_step is None or activity.kind in T_KINDS:
