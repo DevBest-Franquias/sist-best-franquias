@@ -1304,7 +1304,6 @@ table.compact.spc-tab th,table.compact.spc-tab td{padding-left:7px;padding-right
 .spc-pl{display:flex;flex-direction:column;gap:1px}
 .spc-pl-info{font-size:12px;color:var(--text-muted)}
 .spc-pl-n{color:var(--success);font-weight:700}
-.spc-pl-s{color:var(--warning);font-weight:700}
 .spc-nova{color:var(--success)!important}
 .spc-filtro{display:flex;gap:8px;flex-wrap:wrap}
 .spc-filtro .spc-mes-sel{min-width:190px}
@@ -1313,7 +1312,6 @@ table.compact.spc-tab th,table.compact.spc-tab td{padding-left:7px;padding-right
 .spc-diff-b{display:flex;gap:8px;font-size:13px;margin-top:6px;color:var(--text-body)}
 .spc-diff-b>svg{width:16px;height:16px;flex-shrink:0;margin-top:2px}
 .spc-diff-n>svg,.spc-diff-n b{color:var(--success)}
-.spc-diff-s>svg,.spc-diff-s b{color:var(--warning)}
 .spc-diff-l{margin:4px 0 0;padding-left:16px;font-size:12px;color:var(--text-muted)}
 .spc-diff-l b{color:var(--text-strong)!important;font-weight:600}
 .btn.spc-subst-btn{color:var(--danger)}

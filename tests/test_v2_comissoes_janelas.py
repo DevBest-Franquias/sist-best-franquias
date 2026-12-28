@@ -43,16 +43,17 @@ def _marca(tela, mes_id, chave):
                     headers=FRONT).status_code == 200
 
 
-def test_linha_so_falta_na_propria_janela(tela):
+def test_arquivos_se_completam(tela):
+    """Cada arquivo traz uma parte das linhas: o que não vem nele não vira aviso (2.0.0-alfa.114)."""
     _envia(tela, 1, "um.xlsx", "1", "2")
-    r = _envia(tela, 2, "dois.xlsx", "2", "3").json
-    assert (r["novas"], r["saiu"]) == (1, 0)  # a 1 é do dia 15: não tinha que vir no dia 20
+    assert _envia(tela, 2, "dois.xlsx", "2", "3").json["novas"] == 1
     resumo, mes = _mes(tela)
     assert [(p["arquivoNome"], p["janela"]) for p in resumo["planilhas"]] == [("um.xlsx", 1), ("dois.xlsx", 2)]
     assert len(mes["linhas"]) == 3 and not any("ausente" in x for x in mes["linhas"])
-    r = _envia(tela, 1, "tres.xlsx", "1").json
-    assert (r["novas"], r["saiu"]) == (0, 1)
-    assert {c for c, falta in _contratos(_mes(tela)[1], ausente=1).items() if falta} == {"2"}
+    assert _envia(tela, 1, "tres.xlsx", "4").json["novas"] == 1
+    resumo, mes = _mes(tela)
+    assert _contratos(mes, entrou=1) == {"1": None, "2": None, "3": "dois.xlsx", "4": "tres.xlsx"}
+    assert not any("ausente" in x for x in mes["linhas"]) and {p["saiu"] for p in resumo["planilhas"]} == {0}
 
 
 def test_quatro_arquivos_por_janela(tela):
@@ -88,15 +89,6 @@ def test_excluir_um_arquivo_mantem_o_resto(tela):
     assert _mes(tela) == (None, None)
 
 
-def test_excluir_tira_o_aviso_de_que_nao_veio(tela):
-    _envia(tela, 1, "um.xlsx", "1", "2")
-    _envia(tela, 1, "parcial.xlsx", "1")
-    resumo, mes = _mes(tela)
-    assert _contratos(mes, ausente=1)["2"] == "parcial.xlsx"
-    tela.delete(f"{API}/splitc/{mes['id']}/planilhas/{resumo['planilhas'][1]['id']}", headers=FRONT)
-    assert _contratos(_mes(tela)[1], ausente=1) == {"1": None, "2": None}
-
-
 def test_substituir_troca_so_a_janela(tela):
     _envia(tela, 1, "um.xlsx", "1")
     _envia(tela, 2, "dois.xlsx", "2")
@@ -115,6 +107,8 @@ def test_planilhas_de_antes_das_janelas(app, tela):
         linhas = json.loads(db.session.execute(t.select()).mappings().one()["linhas"])
         for linha in linhas:
             linha.pop("pls")
+            if linha["contrato"] == "1":  # como era gravado: a que não veio na última planilha ficava marcada
+                linha["ausente"] = "dois.xlsx"
         db.session.execute(t.update().values(linhas=json.dumps(linhas)))
         db.session.commit()
     resumo, mes = _mes(tela)
@@ -122,7 +116,7 @@ def test_planilhas_de_antes_das_janelas(app, tela):
     assert [p["janela"] for p in resumo["planilhas"]] == [None, None]
     assert _contratos(mes, pls=1) == {"1": [um], "2": [um, dois], "3": [dois]}
     tela.put(f"{API}/splitc/{mes['id']}/planilhas/{um}", json={"janela": 1}, headers=FRONT)
-    assert _envia(tela, 2, "tres.xlsx", "4").json["saiu"] == 0
+    assert _envia(tela, 2, "tres.xlsx", "4").json["novas"] == 1
     tela.delete(f"{API}/splitc/{mes['id']}/planilhas/{dois}", headers=FRONT)
     assert set(_contratos(_mes(tela)[1])) == {"1", "2", "4"}
 

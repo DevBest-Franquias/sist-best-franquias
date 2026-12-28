@@ -869,7 +869,6 @@ def _tirar_planilhas(mes: dict, saem: set[str]) -> list[str]:
     linhas = com_api.com_origem(json.loads(mes["linhas"] or "[]"), todas)
     ficam = [p for p in todas if p["id"] not in saem]
     nomes = {p["id"]: p["arquivo_nome"] or "planilha nova" for p in ficam}
-    nomes_que_saem = {p["arquivo_nome"] or "planilha nova" for p in todas if p["id"] in saem}
     resto, posicao = [], {}
     for i, linha in enumerate(linhas):
         antes, linha["pls"] = linha["pls"], [p for p in linha["pls"] if p not in saem]
@@ -879,8 +878,6 @@ def _tirar_planilhas(mes: dict, saem: set[str]) -> list[str]:
             linha["entrou"] = nomes[linha["pls"][0]]
             if linha["pls"][0] == ficam[0]["id"]:
                 linha.pop("entrou")
-        if linha.get("ausente") in nomes_que_saem:
-            linha.pop("ausente")
         posicao[f"p{i}"] = f"p{len(resto)}"
         resto.append(linha)
     marcas = _linhas("splitc_marcas", mes_id=mes["id"])
@@ -898,9 +895,10 @@ def _tirar_planilhas(mes: dict, saem: set[str]) -> list[str]:
 
 @rota("POST", "/splitc")
 def splitc_enviar(u, b):
-    """Mês novo: cria. Mês que já tem planilha: "adicionar" junta (linha nova marcada com "entrou", a que não veio com
-    "ausente", classificações mantidas) e "substituir" apaga o que havia e grava a nova. Com a janela de pagamento, só
-    as linhas da mesma janela podem faltar na planilha nova, e "substituir" troca só as planilhas da janela."""
+    """Mês novo: cria. Mês que já tem planilha: "adicionar" soma (só entra a linha que o mês ainda não tem, marcada com
+    "entrou"; classificações mantidas) e "substituir" apaga o que havia e grava a nova. Os arquivos se completam, por
+    isso linha que não vem na planilha nova não é aviso (2.0.0-alfa.114). Com a janela de pagamento, "substituir" troca
+    só as planilhas dela."""
     mes, agora, nome = _mes(b.get("mes")), _agora(), _texto(b.get("arquivoNome"))
     lista = _lista(b.get("linhas"))
     if not lista:
@@ -927,7 +925,6 @@ def splitc_enviar(u, b):
     if antiga and modo == "adicionar":
         planilhas = com_api.planilhas_do_mes(antiga["id"])
         atuais = com_api.com_origem(json.loads(antiga["linhas"] or "[]"), planilhas)
-        da_janela = {p["id"] for p in planilhas if janela is None or p["janela"] == janela}
         livres: dict[tuple, list[int]] = {}
         for i, linha in enumerate(atuais):
             livres.setdefault(_chave_linha(linha), []).append(i)
@@ -938,19 +935,13 @@ def splitc_enviar(u, b):
                 usadas.add(fila.pop(0))
             else:
                 novas.append({**linha, "entrou": nome or "planilha nova", "pls": [envio["id"]]})
-        saiu = 0
-        for i, linha in enumerate(atuais):
-            if i in usadas:
-                linha.pop("ausente", None)
-                linha["pls"].append(envio["id"])
-            elif da_janela.intersection(linha["pls"]):
-                linha["ausente"] = nome or "planilha nova"
-                saiu += 1
+        for i in usadas:
+            atuais[i]["pls"].append(envio["id"])
         if len(atuais) + len(novas) > MAX_LINHAS_SPLITC:
             raise Erro(400, f"O mês passaria de {MAX_LINHAS_SPLITC} linhas.")
         _mudar("splitc_meses", {"id": antiga["id"]}, linhas=_json(atuais + novas))
-        _inserir("splitc_planilhas", {**envio, "mes_id": antiga["id"], "novas": len(novas), "saiu": saiu})
-        return {"id": antiga["id"], "adicionou": True, "novas": len(novas), "saiu": saiu}, _soltar_planilhas(velhos)
+        _inserir("splitc_planilhas", {**envio, "mes_id": antiga["id"], "novas": len(novas), "saiu": 0})
+        return {"id": antiga["id"], "adicionou": True, "novas": len(novas)}, _soltar_planilhas(velhos)
     velhos = _apagar_mes(antiga["id"]) if antiga else []
     id_ = _id()
     linhas = [{**linha, "pls": [envio["id"]]} for linha in linhas]

@@ -2386,7 +2386,7 @@ function spcMesJanelas(mes) {
 function spcArquivo(x, p, semJanela) {
   const nome = p.arquivoNome || "planilha", primeira = spcPls(x)[0] === p;
   return `<div class="spj-arq"><div class="spc-pl">${p.arquivoId ? `<button type="button" class="spc-arq" data-id="${esc(p.arquivoId)}" data-nome="${esc(nome)}" onclick="spcVerPlanilha(this.dataset.id, this.dataset.nome, '${x.mes}', '${esc(String(p.criadoEm).slice(0, 10))}', this.dataset.por)" data-por="${esc(p.criadoPor || "")}" title="Ver os dados de ${esc(nome)}">${icon("file-spreadsheet")}<span>${esc(nome)}</span></button>` : `<span class="muted">${esc(nome)}</span>`}
-      <span class="spc-pl-info">${esc(dataBR(String(p.criadoEm).slice(0, 10)))}${p.criadoPor ? " · " + esc(p.criadoPor) : ""} · ${p.n} linha${p.n === 1 ? "" : "s"}${primeira ? "" : ` · <b class="spc-pl-n">${p.novas} nova${p.novas === 1 ? "" : "s"}</b>${p.saiu ? ` · <b class="spc-pl-s">${p.saiu} não ${p.saiu === 1 ? "veio" : "vieram"}</b>` : ""}`}</span></div>
+      <span class="spc-pl-info">${esc(dataBR(String(p.criadoEm).slice(0, 10)))}${p.criadoPor ? " · " + esc(p.criadoPor) : ""} · ${p.n} linha${p.n === 1 ? "" : "s"}${primeira ? "" : ` · <b class="spc-pl-n">${p.novas} nova${p.novas === 1 ? "" : "s"}</b>`}</span></div>
     ${semJanela && p.id ? `<select class="select spj-mover" aria-label="Janela de ${esc(nome)}" onchange="spcMover('${x.id}', '${p.id}', +this.value, this)"><option value="">Escolher janela</option>${SPC_JANELAS.map(([j, n]) => `<option value="${j}" ${spcNaJanela(x, j).length >= SPC_MAX ? "disabled" : ""}>${n}</option>`).join("")}</select>` : ""}
     ${isAdmin() && p.id ? `<button class="icon-btn" title="Excluir este arquivo" aria-label="Excluir ${esc(nome)}" onclick="spcExcluirArquivo('${x.id}', '${p.id}')">${icon("trash-2")}</button>` : ""}</div>`;
 }
@@ -2640,7 +2640,7 @@ function spcAnalise(reg) {
         ${r.outraUni ? `<div class="spc-sub spc-alerta">sigla na planilha: ${esc(l.sigla)}</div>` : ""}</td>
       <td class="spc-forn">${fNome ? `<span class="forn-cel">${fCad ? logoForn(fCad, "logo-forn logo-forn-s") : ""}<span>${esc(fNome)}</span></span>` : '<span class="muted">—</span>'}</td>
       ${v ? celProdParc(v).replace('<td class="prod-parc">', '<td class="prod-parc spc-prod">') : `<td class="spc-prod">${l?.produto ? `<span class="muted">${esc(l.produto)}</span>` : '<span class="muted">—</span>'}</td>`}
-      <td class="spc-ct"><span class="num">${ct ? esc(ct) : '<span class="muted">—</span>'}</span>${parc ? `<div class="spc-sub">${parc}</div>` : ""}${l && l.competencia && l.competencia !== reg.mes ? `<div class="spc-sub spc-alerta">competência ${mesMedio(l.competencia)}</div>` : ""}${l?.entrou ? `<div class="spc-sub spc-nova" title="Linha que entrou com a planilha ${esc(l.entrou)}">entrou em ${esc(l.entrou)}</div>` : ""}${l?.ausente ? `<div class="spc-sub spc-alerta" title="Esta linha não veio na planilha ${esc(l.ausente)}">não veio em ${esc(l.ausente)}</div>` : ""}</td>
+      <td class="spc-ct"><span class="num">${ct ? esc(ct) : '<span class="muted">—</span>'}</span>${parc ? `<div class="spc-sub">${parc}</div>` : ""}${l && l.competencia && l.competencia !== reg.mes ? `<div class="spc-sub spc-alerta">competência ${mesMedio(l.competencia)}</div>` : ""}${l?.entrou ? `<div class="spc-sub spc-nova" title="Linha que entrou com a planilha ${esc(l.entrou)}">entrou em ${esc(l.entrou)}</div>` : ""}</td>
       <td class="num spc-dt">${v && v.data ? dataBR(v.data) : '<span class="muted">—</span>'}</td>
       <td>${r.cruz === "ok" ? `<span class="spc-ok" title="A apólice tem parcela de ${mesLongo(r.mes)} no sistema e está na planilha">${icon("circle-check")}<span class="sr-only">Nos dois lugares</span></span>`
         : r.cruz === "sis" ? `<span class="badge b-brand">Apenas no sistema</span>`
@@ -2738,7 +2738,7 @@ function dlgComoFunciona() {
         <tr><td><b>Conferência do valor</b></td><td><b>Igualado</b> quando bruto e comissão batem (diferença de até ${brl(CMP_TOL)}); senão, <b>Divergente</b></td></tr>
         <tr><td><b>Classificação</b></td><td>Feita por você: Confere ou Divergente (com o motivo)</td></tr>
       </tbody></table></div>
-      <div class="note" style="margin:16px 0 0">${icon("info")}<div>As planilhas das 4 janelas somam na mesma análise do mês. Linha que o mês já tem não entra de novo, mesmo em outra janela; as novas entram (com "entrou em") e as classificações continuam. Se a janela já tem planilha, as linhas dela que não vieram na nova ficam marcadas ("não veio em"). "Substituir a janela" troca só as planilhas daquela janela. Contrato sem zeros à esquerda ou pontuação conta como o mesmo. Planilha em XLSX ou CSV.</div></div>
+      <div class="note" style="margin:16px 0 0">${icon("info")}<div>As planilhas das 4 janelas somam na mesma análise do mês. Linha que o mês já tem não entra de novo, mesmo em outra janela; as novas entram (com "entrou em") e as classificações continuam. Os arquivos se completam: cada um pode trazer uma parte das linhas. "Substituir a janela" troca só as planilhas daquela janela. Contrato sem zeros à esquerda ou pontuação conta como o mesmo. Planilha em XLSX ou CSV.</div></div>
       <div class="dialog-foot" style="margin-top:20px"><button class="btn btn-primary" onclick="closeDialog()">Entendi</button></div>`, "wide2");
 }
 function spcExcluir(id) {
@@ -2779,14 +2779,14 @@ async function spcPreparar(file, mesFixo, janFixa) {
 }
 // Identidade da linha (a API usa a mesma conta): contrato, parcela, competência, bruto em centavos, sigla e cliente
 const spcChaveLinha = l => [cmpContrato(l.contrato), String(l.parcela ?? "").trim(), l.competencia || "", l.bruto == null ? "" : String(Math.round(l.bruto * 100)), String(l.sigla ?? "").toUpperCase(), cmpNorm(l.cliente)].join("|");
-// Compara a planilha nova com as linhas que o mês já tem: novas (entram) e as da mesma janela que não vieram (ficam marcadas)
-function spcDiff(atuais, novas, daJanela) {
-  const livres = new Map(), usadas = new Set(), entram = [];
-  atuais.forEach((l, i) => { const k = spcChaveLinha(l); if (!livres.has(k)) livres.set(k, []); livres.get(k).push(i); });
-  novas.forEach(l => { const f = livres.get(spcChaveLinha(l)); if (f && f.length) usadas.add(f.shift()); else entram.push(l); });
-  return {entram, saem: atuais.filter((l, i) => !usadas.has(i) && (l.pls || []).some(p => daJanela.has(p)))};
+// Compara a planilha nova com as linhas que o mês já tem e devolve só as que entram
+function spcDiff(atuais, novas) {
+  const livres = new Map(), entram = [];
+  atuais.forEach(l => { const k = spcChaveLinha(l); livres.set(k, (livres.get(k) || 0) + 1); });
+  novas.forEach(l => { const k = spcChaveLinha(l), n = livres.get(k) || 0; if (n) livres.set(k, n - 1); else entram.push(l); });
+  return entram;
 }
-// Mês que já tem planilha: mostra o que muda ao juntar esta planilha (linhas novas e linhas que não vieram)
+// Mês que já tem planilha: mostra as linhas novas ao somar esta planilha
 async function spcAvisoSubst() {
   const mes = $("#spc-mes")?.value, x = (SPC.lista || []).find(y => y.mes === mes), box = $("#spc-subst"), ok = $("#spc-ok"), sb = $("#spc-subst-btn");
   if (!box || !ok) return;
@@ -2798,13 +2798,12 @@ async function spcAvisoSubst() {
   box.innerHTML = `<div class="note" style="margin:0">${icon("info")}<div>Comparando com as planilhas de ${esc(mesLongo(mes))}…</div></div>`;
   let reg; try { reg = SPC.cache[x.id] || (SPC.cache[x.id] = await api("GET", "/splitc/" + x.id)); } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
   if ($("#spc-mes")?.value !== mes || (+$("#spc-jan")?.value || 0) !== jan) return;
-  const ids = new Set(pls.map(p => p.id)), d = spcDiff(reg.linhas, SPC.envio.linhas, ids), np = pls.length, nl = reg.linhas.filter(l => (l.pls || []).some(p => ids.has(p))).length;
+  const ids = new Set(pls.map(p => p.id)), entram = spcDiff(reg.linhas, SPC.envio.linhas), np = pls.length, nl = reg.linhas.filter(l => (l.pls || []).some(p => ids.has(p))).length;
   const lista = ls => `<ul class="spc-diff-l">${ls.slice(0, 6).map(l => `<li><b>${esc(l.cliente || "Sem cliente")}</b> · <span class="num">${esc(l.contrato || "sem contrato")}</span>${l.parcela ? ` · parcela ${esc(l.parcela)}` : ""}${l.bruto != null ? ` · ${brl(l.bruto)}` : ""}</li>`).join("")}${ls.length > 6 ? `<li class="muted">e mais ${ls.length - 6}</li>` : ""}</ul>`;
   box.innerHTML = `<div class="spc-diff">
     <div class="spc-diff-t">${esc(spcJanNome(jan))} ${np ? `já tem ${np} arquivo${np > 1 ? "s" : ""} e ${nl} linha${nl === 1 ? "" : "s"}` : "ainda está vazia"}. ${cheia ? `O limite é de ${SPC_MAX} arquivos: exclua um deles ou substitua a janela.` : "Ao adicionar esta planilha:"}</div>
-    ${!d.entram.length && !d.saem.length ? `<div class="spc-diff-b">${icon("circle-check")}<div>As linhas já estão no mês: nada muda na análise. A planilha fica registrada.</div></div>` : ""}
-    ${d.entram.length ? `<div class="spc-diff-b spc-diff-n">${icon("plus")}<div><b>${d.entram.length} linha${d.entram.length > 1 ? "s novas entram" : " nova entra"}</b> na análise.${lista(d.entram)}</div></div>` : ""}
-    ${d.saem.length ? `<div class="spc-diff-b spc-diff-s">${icon("info")}<div><b>${d.saem.length} linha${d.saem.length > 1 ? "s" : ""} da janela não ${d.saem.length > 1 ? "vieram" : "veio"}</b> nesta planilha. Continua${d.saem.length > 1 ? "m" : ""} na análise, com o aviso "não veio em ${esc(SPC.envio.file.name)}".${lista(d.saem)}</div></div>` : ""}
+    ${!entram.length ? `<div class="spc-diff-b">${icon("circle-check")}<div>As linhas já estão no mês: nada muda na análise. A planilha fica registrada.</div></div>` : ""}
+    ${entram.length ? `<div class="spc-diff-b spc-diff-n">${icon("plus")}<div><b>${entram.length} linha${entram.length > 1 ? "s novas entram" : " nova entra"}</b> na análise.${lista(entram)}</div></div>` : ""}
     <div class="muted" style="font-size:12px;margin-top:8px">As classificações feitas continuam.${np ? ` "Substituir a janela" tira ${np > 1 ? `os ${np} arquivos` : "o arquivo"} desta janela, com as linhas e as classificações que só ${np > 1 ? "eles trouxeram" : "ele trouxe"}, e coloca esta planilha. As outras janelas não mudam.` : ""}</div></div>`;
 }
 // "Substituir a janela": pede um segundo clique antes de tirar as planilhas da janela
@@ -2826,7 +2825,7 @@ async function spcConfirmar(btn, modo) {
   closeDialog(); SPC.envio = null; SPC.lista = null; if (existente) delete SPC.cache[existente.id];
   SPC.mesId = r.id; SPC.ab?.add(mes); SPC.filtro = ""; if (!existente) SPC.unidade = "";
   await telaComparativo();
-  toast(modo === "adicionar" ? `Planilha adicionada em ${mesLongo(mes)}: ${r.novas} linha${r.novas === 1 ? " nova" : "s novas"}${r.saiu ? `, ${r.saiu} não ${r.saiu === 1 ? "veio" : "vieram"}` : ""}` : modo === "substituir" ? `${spcJanNome(janela)} substituída em ${mesLongo(mes)}` : `Planilha registrada em ${mesLongo(mes)}, ${spcJanNome(janela)}`);
+  toast(modo === "adicionar" ? `Planilha adicionada em ${mesLongo(mes)}: ${r.novas} linha${r.novas === 1 ? " nova" : "s novas"}` : modo === "substituir" ? `${spcJanNome(janela)} substituída em ${mesLongo(mes)}` : `Planilha registrada em ${mesLongo(mes)}, ${spcJanNome(janela)}`);
 }
 
 /* ---- Franquias ---- */
