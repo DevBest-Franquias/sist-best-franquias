@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.135] — 28/12/2026 · A atividade só é encerrada pelo check
+
+- **Agendar reunião** (ou mover para Retorno de contato) não encerra mais a atividade em que a pessoa está: ela continua no Foco, com
+  o botão Ligar e o check, até alguém marcar. Só são encerrados os próximos passos da cadência e o envio de WhatsApp da prospecção
+  que ainda não saiu. Em Perdido, todas continuam sendo encerradas.
+- Ao marcar o check com a reunião já agendada, a janela oferece "Reunião agendada com o closer" e "Não conectada", sem pedir o
+  agendamento de novo.
+- **Reunião agendada**: o lead não muda mais de etapa pela barra de cima nem por Perdido. Só sai pelo resultado da reunião, por
+  Remarcar ou Cancelar em Agendamento de reunião ou pela resposta da confirmação de presença.
+- **Foco → reunião**: primeiro Qualificação SDR, depois a confirmação de presença e, por último, o local ou o link da reunião.
+- **Foco → editar**: o lápis fica ao lado dos botões da atividade, alinhado com eles.
+
 ## [2.0.0-alfa.134] — 28/12/2026 · Agendar reunião sem exigir a gravação
 
 - **Agendar reunião**: a ligação pelo botão Ligar e o link da gravação deixaram de ser obrigatórios. As respostas da qualificação

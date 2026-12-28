@@ -21,7 +21,8 @@ def _setup(app):
     sdr_id = add_user(app, "sergio", pd_role="sdr")
     with app.app_context():
         db.session.get(V2Lead, lead.id).sdr_id = sdr_id
-        V2Activity.query.filter_by(lead_id=lead.id, kind="confirm").update({"owner_id": sdr_id})
+        V2Activity.query.filter(V2Activity.lead_id == lead.id, V2Activity.kind.in_(("t1", "confirm"))).update(
+            {"owner_id": sdr_id})  # a T1 segue aberta depois da reunião (2.0.0-alfa.135)
         db.session.commit()
         meeting_id = V2Meeting.query.filter_by(lead_id=lead.id).one().id
     return admin, lead, meeting_id

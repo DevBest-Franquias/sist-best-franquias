@@ -53,7 +53,7 @@
             <button type="submit" class="{{ 'done' if b.done }}{{ ' is-long' if b.label|length > 26 }}" title="Mover para {{ b.label }}{% if b.full %} · {{ b.full }} nesta etapa{% endif %}">{{ b.label }}</button>
           </form>
           {% else %}
-          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}{{ ' is-long' if b.label|length > 26 }}" disabled title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}" {{ 'aria-current=step' if b.current }}>{{ b.label }}</button>
+          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}{{ ' is-long' if b.label|length > 26 }}" disabled title="{% if held_by_meeting %}{{ held_by_meeting }}{% else %}{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}{% endif %}" {{ 'aria-current=step' if b.current }}>{{ b.label }}</button>
           {% endif %}
         {% endfor %}
       </div>
@@ -292,10 +292,10 @@
           {#- 2.0.0-alfa.80: na reunião de apresentação, sempre a qualificação do SDR e onde a reunião acontece -#}
           {% set mt = meetings|selectattr('id', 'equalto', a.meeting_id)|first %}
           <div class="bp-fa bp-fmeet">
-            {{- confirm_chip(mt) -}}
             {%- if data.get('qual_at') -%}
             <button type="button" class="btn btn-primary btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('clipboard-check', 13) }}Qualificação SDR</button>
             {%- endif -%}
+            {{- confirm_chip(mt) -}}{#- 2.0.0-alfa.135: depois da qualificação -#}
             {%- if mt and mt.mode == 'online' and mt.link -%}
             <a class="btn btn-primary btn-sm bp-meet-room" href="{{ mt.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Abrir link da reunião</a>
             {%- elif mt and mt.place and mt.place.startswith('Escritório Best') -%}
@@ -323,9 +323,9 @@
             <button type="button" class="btn btn-sm {{ 'btn-primary' if not qual_left }}" data-dialog-open="agendar" data-atividade="{{ a.id }}">{{ icon('calendar-plus', 13) }}{{ 'Reagendar reunião' if meetings else 'Agendar reunião' }}</button>
             {%- endif -%}
             {%- endif -%}
-            {{ act_buttons(a, lead, back_url) }}</div>
-          {#- 2.0.0-alfa.84: editar no canto superior direito do card, separado das ações -#}
-          {% if a.kind != 'wa_wait' and not waits %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}{% endif %}
+            {{ act_buttons(a, lead, back_url) }}
+            {#- 2.0.0-alfa.135: editar ao lado dos botões, na mesma linha -#}
+            {% if a.kind != 'wa_wait' and not waits %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
         </div>
         {% else %}
           <div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span class="grow">Nenhuma atividade agendada. Etapa sem atividade é negócio parado.</span>{% if can_act %}<button type="button" class="btn btn-primary btn-sm" data-tab-go="atividade">{{ icon('plus', 14) }}Agendar próximo passo</button>{% endif %}</div>

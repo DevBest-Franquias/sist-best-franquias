@@ -192,7 +192,8 @@ def test_retorno_encerra_os_passos_que_sobram(app):
     base_id, other = _seed(app), _reactivation(app)
     sdr, lead_id = _start(app, login(app, "admin"), base_id, other)
     sdr.post(f"/v2/crm/leads/{lead_id}/etapa", data={"etapa": "retorno"})
-    assert _leads(app, base_id)[0].sdr_stage == "retorno" and not any(a[3] for a in _acts(app, lead_id))
+    # 2.0.0-alfa.135: o passo em que o SDR está segue aberto até o check; os próximos são encerrados
+    assert _leads(app, base_id)[0].sdr_stage == "retorno" and [a[3] for a in _acts(app, lead_id)] == [True, False, False]
 
 
 def test_ultimo_passo_e_cadencia_padrao(app):

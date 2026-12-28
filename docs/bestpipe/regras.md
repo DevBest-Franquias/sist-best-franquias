@@ -60,7 +60,7 @@ Para não poluir o Kanban, a T1, a T2 e o WhatsApp **não são etapas**: são **
 - **Ligação conectada** em T1 ou T2 segue os resultados normais (reunião agendada, retorno de contato, sem interesse, número errado).
 - O card do Kanban mostra em que ponto o lead está com um selo: **T1**, **T2** ou **W** (WhatsApp, em verde). Na cadência (Foco) aparece "Cadência 1/2" ou "2/2" enquanto o lead está na T1 ou na T2.
 - Só entram em Tentativa de contato leads que saem de Lead novo; nenhum lead volta para ela.
-- Se o SDR tirar o lead de Tentativa de contato (por exemplo, para Retorno de contato ou Reunião agendada), as atividades de T1, T2 e WhatsApp pendentes são encerradas.
+- Se o SDR tirar o lead de Tentativa de contato (por exemplo, para Retorno de contato ou Reunião agendada), a atividade em que ele está continua aberta, com o botão Ligar, até ele marcar o check (2.0.0-alfa.135; antes era encerrada sozinha). Só o envio de WhatsApp que não saiu e os próximos passos da cadência são encerrados. Em Perdido, todas são encerradas.
 
 ### WhatsApp dentro da Tentativa de contato
 - A atividade **"Enviar WhatsApp"** só existe quando uma T2 não conectada libera o envio pela intensidade de mensagens. O lead mostra o aviso "A T2 não conectou: envie o WhatsApp".

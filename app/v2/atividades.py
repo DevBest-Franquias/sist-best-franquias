@@ -440,19 +440,46 @@ def closed_of(lead: V2Lead) -> list[V2Activity]:
             .order_by(V2Activity.done_at.desc()).all())
 
 
-def cancel_open(lead: V2Lead, why: str, *, kinds=None, owner_id: int | None = None, keep: int | None = None,
-                exclude_kinds=(), cadence: bool = False) -> int:
-    """cadence: com kinds, leva junto os passos de cadência em aberto."""
+def cancel_open(lead: V2Lead, why: str, *, kinds=None, owner_id: int | None = None, exclude_kinds=()) -> int:
     now, count = now_br(), 0
     for activity in open_of(lead):
-        wanted = kinds is None or activity.kind in kinds or (cadence and activity.cadence_id)
-        if activity.id == keep or not wanted or activity.kind in exclude_kinds:
+        if (kinds is not None and activity.kind not in kinds) or activity.kind in exclude_kinds:
             continue
         if owner_id is not None and activity.owner_id != owner_id:
             continue
         activity.cancelled, activity.done_at, activity.result_label = True, now, why
         count += 1
     return count
+
+
+def close_rest(lead: V2Lead, why: str, current: int | None = None) -> None:
+    """O lead avançou (2.0.0-alfa.135): a atividade em que a pessoa trabalha continua aberta até ela marcar o check. Só
+    encerra o que perdeu o sentido: o envio de WhatsApp da prospecção que não saiu, a confirmação de uma reunião anterior e
+    os próximos passos da cadência. current: o passo em que a ação foi feita (sem ele, o primeiro em aberto)."""
+    now, opened = now_br(), open_of(lead)
+    steps = [a.id for a in opened if a.cadence_id and a.kind not in T_KINDS]
+    here = current if current in steps else (steps[0] if steps else None)
+    for activity in opened:
+        if activity.id == current:
+            continue
+        if activity.kind in ("wa_send", "confirm") or (activity.id in steps and activity.id != here
+                                                       and activity.due_at > now):
+            activity.cancelled, activity.done_at, activity.result_label = True, now, why
+
+
+def before_meeting(activity: V2Activity, lead: V2Lead) -> bool:
+    """Atividade que já existia (ou mensagem que já tinha saído) quando uma reunião do lead foi agendada."""
+    if activity.kind in ("meeting", "confirm"):
+        return False
+    since = activity.wait_from or activity.created_at
+    return since is not None and db.session.query(
+        V2Meeting.query.filter(V2Meeting.lead_id == lead.id, V2Meeting.created_at > since).exists()).scalar()
+
+
+def from_prospecting(activity: V2Activity, lead: V2Lead) -> bool:
+    """Atividade da prospecção (de antes da primeira reunião do lead), mesmo quando o SDR também é o closer dele."""
+    return before_meeting(activity, lead) and not db.session.query(
+        V2Meeting.query.filter(V2Meeting.lead_id == lead.id, V2Meeting.created_at <= activity.created_at).exists()).scalar()
 
 
 def start_contact(lead: V2Lead, user_id: int | None) -> V2Activity | None:
@@ -495,8 +522,8 @@ def on_stage(lead: V2Lead, funnel: str, from_stage: str | None, to_stage: str | 
         if from_stage == "novo" and to_stage == "tentativa":
             db.session.flush()
             start_contact(lead, user_id)
-        if from_stage == "tentativa" and to_stage != "tentativa":
-            cancel_open(lead, "Encerrada: lead saiu de Tentativa de contato", kinds=T_KINDS, cadence=True)
+        if from_stage == "tentativa" and to_stage not in ("tentativa", "reuniao", "perdido"):
+            close_rest(lead, "Encerrada: lead saiu de Tentativa de contato")  # em reuniao, on_meeting cuida
         if from_stage == "reuniao" and to_stage not in ("reuniao", "realizada"):
             cancel_open(lead, "Encerrada: reunião desmarcada", kinds=("meeting", "confirm"))
         if to_stage == "perdido":
@@ -527,9 +554,10 @@ def confirm_due(starts_at: datetime, now: datetime | None = None) -> datetime | 
 
 
 def on_meeting(lead: V2Lead, meeting: V2Meeting, user_id: int | None, keep: int | None = None) -> None:
-    """Reunião agendada: fecha as atividades abertas do SDR, cria a reunião do closer e a confirmação do SDR."""
+    """Reunião agendada: cria a reunião do closer e a confirmação do SDR. As atividades abertas seguem até alguém
+    marcar o check (2.0.0-alfa.135). keep: a atividade em que a reunião foi agendada."""
     db.session.flush()
-    cancel_open(lead, "Encerrada: reunião agendada", keep=keep, exclude_kinds=("meeting",))
+    close_rest(lead, "Encerrada: reunião agendada", keep)
     first = lead.name.split()[0] if lead.name else "o potencial franqueado"
     # 2.0.0-alfa.91: da segunda reunião em diante, a atividade diz que é remarcação e qual
     before = V2Meeting.query.filter(V2Meeting.lead_id == lead.id, V2Meeting.id != meeting.id).count()
@@ -620,6 +648,13 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
     stage, kind = lead.sdr_stage, activity.kind
     is_call = activity.type in HAS_CALL and kind != "wa_wait"
     out = []
+    if stage in ("reuniao", "realizada") and before_meeting(activity, lead):
+        # 2.0.0-alfa.135: a reunião já foi agendada por fora desta atividade; aqui só se registra o que aconteceu nela
+        label = "Conectada · reunião agendada com o closer" if is_call else "Reunião agendada com o closer"
+        out.append(Result("agendou", label, no_next=True, note="A reunião já está marcada: a atividade é concluída"))
+        if is_call:
+            out.append(Result("nao_atendeu", "Não conectada", no_next=True, hint="Não conseguimos falar com ninguém"))
+        return out
     if kind == "wa_wait":
         out.append(Result("agendou", "Respondeu · reunião agendada com o closer", to="reuniao", meet=True,
                           no_next=True))
@@ -730,6 +765,8 @@ def funnel_of(activity: V2Activity, lead: V2Lead) -> str:
         return "sdr"
     if lead.onb_stage in crm.ONB_OPEN:
         return "onboarding"
+    if lead.sales_stage and from_prospecting(activity, lead):
+        return "sdr"
     if lead.sales_stage and lead.sales_stage not in ("ganho", "perda") and activity.owner_id == lead.closer_id:
         return "vendas"
     if lead.sales_stage and lead.sdr_stage in ("reuniao", "realizada") and activity.owner_id != lead.sdr_id:
@@ -881,10 +918,11 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     stage_before = _stage_of(lead, result.funnel)
     # 1) mover de etapa (pode recusar: nada muda)
     if result.meet:
-        crm.schedule(lead, form, user_id, keep_activity=activity.id, commit=False, activity=activity)
+        crm.schedule(lead, form, user_id, commit=False, activity=activity)
     elif result.to and result.to != stage_before:
         if result.funnel == "sdr":
-            crm.move_sdr(lead, result.to, user_id, result.loss or "", note, commit=False, auto=result.id == "nao_con")
+            crm.move_sdr(lead, result.to, user_id, result.loss or "", note, commit=False, auto=result.id == "nao_con",
+                         by_result=True)
         elif result.funnel == "onboarding":
             crm.move_onb(lead, result.to, user_id, result.loss or "", note, commit=False,
                          consultor=form.get("consultor"))
@@ -1027,7 +1065,11 @@ def loses_without_reply(activity: V2Activity, lead: V2Lead) -> bool:
     closer ou no onboarding, o lead já avançou e a falta de uma resposta não pode tirá-lo do funil."""
     if lead.sales_stage or lead.onb_stage or activity.kind in ("confirm", "meeting"):
         return False
-    return lead.sdr_stage == "tentativa" or (activity.kind != "wa_wait" and lead.sdr_stage in ("retorno", "reagendar"))
+    if lead.sdr_stage == "tentativa":
+        return True
+    # mensagem de antes de uma reunião agendada: a pessoa respondeu, o prazo dela não derruba mais o lead (alfa.135)
+    return (activity.kind != "wa_wait" and lead.sdr_stage in ("retorno", "reagendar")
+            and not before_meeting(activity, lead))
 
 
 def reply_tip(activity: V2Activity, lead: V2Lead) -> str:

@@ -561,11 +561,12 @@ OWNER_ROLES = {"sdr": ("sdr_id", "SDR"), "closer": ("closer_id", "Closer"), "imp
 
 def _activity_role(activity, lead: V2Lead) -> str:
     """De qual papel é a atividade, quando a mesma pessoa tem mais de um no lead: pelo tipo ou pela fase do lead."""
-    from .atividades import T_KINDS
+    from .atividades import T_KINDS, from_prospecting
 
     if activity.kind == "meeting":
         return "closer"
-    if activity.kind == "confirm" or activity.kind in T_KINDS:
+    if activity.kind == "confirm" or activity.kind in T_KINDS or (
+            lead.sales_stage and not lead.onb_stage and from_prospecting(activity, lead)):
         return "sdr"
     return "implantador" if lead.onb_stage else ("closer" if lead.sales_stage else "sdr")
 
@@ -811,14 +812,14 @@ def sdr_targets(lead: V2Lead) -> list[tuple[str, str]]:
     stage = lead.sdr_stage
     if stage == "novo":
         return [("tentativa", SDR_LABEL["tentativa"])]
-    if stage == SDR_WIN:
-        return []  # reunião realizada: ganho do SDR, o lead segue com o closer
-    if stage == "reuniao":
-        meeting = open_meeting(lead)
-        if meeting is None or meeting.starts_at <= now_br():
-            return []  # reunião já começou (só o closer registra) ou já teve resultado (ganho do SDR)
-        return [("reagendar", SDR_LABEL["reagendar"]), ("perdido", SDR_LABEL["perdido"])]
+    if stage in ("reuniao", SDR_WIN):
+        # 2.0.0-alfa.135: de Reunião agendada só se sai pela reunião (MEETING_HOLDS); reunião realizada é o ganho do SDR
+        return []
     return [(k, v) for k, v in SDR_STAGES if k not in ("novo", "reuniao", SDR_WIN, stage)]
+
+
+MEETING_HOLDS = ("Em Reunião agendada, a etapa só muda pela reunião: registre o resultado dela ou use Remarcar ou Cancelar em "
+                 "Agendamento de reunião.")
 
 
 def waiting(lead: V2Lead) -> bool:
@@ -863,7 +864,9 @@ def play(lead_id: int, user) -> V2Lead:
 
 
 def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True,
-             auto: bool = False) -> None:
+             auto: bool = False, by_result: bool = False) -> None:
+    """by_result: a mudança vem do resultado de uma atividade (a confirmação de presença, por exemplo), que é o único
+    jeito de sair de Reunião agendada por aqui."""
     if to not in SDR_LABEL:
         raise Refused("Etapa desconhecida.")
     if to == "reuniao":
@@ -872,11 +875,15 @@ def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = 
         raise Refused("Reunião realizada vem do closer: ele registra que a reunião aconteceu.")
     if lead.sdr_stage == SDR_WIN:
         raise Refused("A reunião já foi realizada: o lead segue com o closer.")
-    if to not in dict(sdr_targets(lead)):
+    if lead.sdr_stage == "reuniao":
+        if not by_result or to != "reagendar":
+            raise Refused(MEETING_HOLDS)
+        current = open_meeting(lead)
+        if current is None or meeting_passed(current):
+            raise Refused("A reunião já começou ou já teve resultado: só o closer registra o que aconteceu.")
+    elif to not in dict(sdr_targets(lead)):
         if lead.sdr_stage == "novo":
             raise Refused("De Lead novo o lead só vai para Tentativa de contato.")
-        if lead.sdr_stage == "reuniao":
-            raise Refused("A reunião já começou ou já teve resultado: só o closer registra o que aconteceu.")
         raise Refused("O lead não pode ir para essa etapa agora.")
     if to == "perdido":
         if reason not in SDR_LOST:
@@ -924,8 +931,8 @@ def meeting_place(form) -> str:
 NO_CLOSER = "Nenhum closer cadastrado: um administrador precisa marcar a função Closer da pessoa em Usuários."
 
 
-def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None, commit: bool = True,
-             activity=None, replacing: V2Meeting | None = None) -> V2Meeting:
+def schedule(lead: V2Lead, form, user_id: int, commit: bool = True, activity=None,
+             replacing: V2Meeting | None = None) -> V2Meeting:
     """Agenda a reunião. O lead vai para Reunião agendada nos dois funis. A qualificação do SDR
     precisa estar completa (regra do protótipo). Com `replacing` (Remarcar reunião, 2.0.0-alfa.91), a reunião que estava
     marcada vira no-show do potencial franqueado e o lead continua em Reunião agendada, agora com a nova."""
@@ -987,7 +994,7 @@ def schedule(lead: V2Lead, form, user_id: int, keep_activity: int | None = None,
         _set_sdr(lead, "reuniao", user_id, "Reunião agendada", now)
     if lead.sales_stage != "reuniao":
         _set_sales(lead, "reuniao", user_id, f"Entrou no funil de vendas de {closer.display_name}", now)
-    atividades.on_meeting(lead, meeting, user_id, keep=keep_activity)
+    atividades.on_meeting(lead, meeting, user_id, keep=activity.id if activity is not None else None)
     if commit:
         db.session.commit()
     return meeting

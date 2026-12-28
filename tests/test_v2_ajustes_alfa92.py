@@ -40,13 +40,22 @@ def test_cancelar_reuniao(app):
     assert not _on_board(admin, lead) and _on_board(admin, lead, "funil-prospeccao")
 
 
-def test_perdido_cancela_a_reuniao(app):
+def test_reuniao_agendada_nao_muda_de_etapa_pela_barra(app):
+    """2.0.0-alfa.135: nem a barra de cima, nem Perdido, nem o quadro; só o resultado, Remarcar ou Cancelar da reunião."""
     admin, lead, meeting_id = _setup(app)
-    admin.post(f"/v2/crm/leads/{lead.id}/etapa", data={"etapa": "perdido", "motivo": crm.SDR_LOST[0]})
+    page = admin.get(f"/v2/crm/leads/{lead.id}?funil=sdr").get_data(as_text=True)
+    bar = page.split('class="bp-steps"')[1].split("</header>")[0]
+    assert "<form" not in bar and "bp-lose" not in bar and crm.MEETING_HOLDS in bar
+    for stage in ("reagendar", "retorno", "tentativa", "perdido"):
+        answer = admin.post(f"/v2/crm/leads/{lead.id}/etapa", data={"etapa": stage, "motivo": crm.SDR_LOST[0]},
+                            follow_redirects=True).get_data(as_text=True)
+        assert crm.MEETING_HOLDS in answer
+    admin.post(f"/v2/crm/leads/{lead.id}/vendas", data={"etapa": "perda", "motivo": "Desistiu do negócio"})
     with app.app_context():
-        assert db.session.get(V2Meeting, meeting_id).status == "cancelada"
-        assert db.session.get(V2Lead, lead.id).sales_stage is None and not _open_kinds(lead.id)
-    assert not _on_board(admin, lead)
+        assert db.session.get(V2Meeting, meeting_id).status == "agendada"
+        saved = db.session.get(V2Lead, lead.id)
+        assert saved.sdr_stage == saved.sales_stage == "reuniao"
+    assert _on_board(admin, lead)
 
 
 def test_pipeline_closer_exige_a_atividade_da_reuniao(app):

@@ -1,0 +1,112 @@
+"""2.0.0-alfa.135: agendar a reunião não encerra a atividade em que o SDR está; ela só sai com o check."""
+
+from datetime import timedelta
+
+from app.goals import now_br
+from app.models import db
+from app.v2 import atividades as at
+from app.v2.models import V2Activity, V2Lead, V2Meeting
+
+from .test_v2_ajustes_alfa85 import _focus
+from .test_v2_ajustes_alfa94 import _ready
+from .test_v2_atividades import _open
+
+
+def _t1(app, lead_id):
+    with app.app_context():
+        return V2Activity.query.filter_by(lead_id=lead_id, kind="t1").one().id
+
+
+def test_ligacao_continua_aberta_ate_o_check(app):
+    admin, lead_id, url, form = _ready(app)
+    t1 = _t1(app, lead_id)
+    admin.post(f"{url}/reuniao", data={**form, "atividade": t1})
+    assert {a.kind for a in _open(app, lead_id)} == {"t1", "meeting", "confirm"}
+    done = f"/v2/crm/atividades/{t1}/concluir"
+    _page, focus = _focus(admin, lead_id, "sdr")
+    assert f'class="bp-chk" href="{done}' in focus and "Ligar</a>" in focus  # o check e o botão Ligar seguem ali
+    window = admin.get(done).get_data(as_text=True)
+    assert "Reunião agendada com o closer" in window and "Não conectada" in window
+    assert "pediu para reagendar" not in window and 'name="closer"' not in window  # não pede a reunião de novo
+    admin.post(done, data={"resultado": "agendou", "obs": "Falei com ela"})
+    with app.app_context():
+        act, lead = db.session.get(V2Activity, t1), db.session.get(V2Lead, lead_id)
+        assert act.done and not act.cancelled and act.result == "agendou"
+        assert lead.sdr_stage == "reuniao" and V2Meeting.query.filter_by(lead_id=lead_id).count() == 1
+    assert {a.kind for a in _open(app, lead_id)} == {"meeting", "confirm"}
+
+
+def test_nao_conectada_depois_da_reuniao_nao_cria_outra(app):
+    admin, lead_id, url, form = _ready(app)
+    t1 = _t1(app, lead_id)
+    admin.post(f"{url}/reuniao", data=form)
+    admin.post(f"/v2/crm/atividades/{t1}/concluir", data={"resultado": "nao_atendeu:ocupado"})
+    with app.app_context():
+        assert db.session.get(V2Activity, t1).done and db.session.get(V2Lead, lead_id).sdr_stage == "reuniao"
+    assert {a.kind for a in _open(app, lead_id)} == {"meeting", "confirm"}
+
+
+def test_agendar_pelo_check_conclui_a_atividade(app):
+    admin, lead_id, _url, form = _ready(app)
+    t1 = _t1(app, lead_id)
+    admin.post(f"/v2/crm/atividades/{t1}/concluir", data={**form, "resultado": "agendou"})
+    with app.app_context():
+        assert db.session.get(V2Activity, t1).done and db.session.get(V2Lead, lead_id).sdr_stage == "reuniao"
+    assert {a.kind for a in _open(app, lead_id)} == {"meeting", "confirm"}
+
+
+def test_mensagem_antiga_nao_perde_o_lead_que_volta_para_reagendar(app):
+    admin, lead_id, url, form = _ready(app)
+    admin.post(f"{url}/etapa", data={"etapa": "retorno"})
+    now = now_br()
+    with app.app_context():
+        act = V2Activity.query.filter_by(lead_id=lead_id, kind="t1").one()
+        act.wait_from, act.created_at, act.due_at = now, now, now + timedelta(days=1)
+        db.session.commit()
+        assert at.loses_without_reply(act, db.session.get(V2Lead, lead_id))
+    admin.post(f"{url}/reuniao", data=form)
+    with app.app_context():
+        V2Activity.query.filter_by(lead_id=lead_id, kind="t1").update({"due_at": now - timedelta(minutes=5)})
+        db.session.commit()
+    with app.app_context():
+        meeting_id = V2Meeting.query.filter_by(lead_id=lead_id).one().id
+    admin.post(f"/v2/crm/reunioes/{meeting_id}/cancelar", data={"obs": "Viagem"})
+    with app.app_context():
+        lead = db.session.get(V2Lead, lead_id)
+        assert lead.sdr_stage == "reagendar" and at.expire_whatsapp() == 0
+        assert db.session.get(V2Lead, lead_id).sdr_stage == "reagendar"
+
+
+def test_perdido_continua_encerrando_tudo(app):
+    admin, lead_id, url, _form = _ready(app)
+    admin.post(f"{url}/etapa", data={"etapa": "perdido", "motivo": "Sem interesse no momento"})
+    assert _open(app, lead_id) == []
+
+
+def test_ordem_dos_botoes_da_reuniao(app):
+    admin, lead_id, url, form = _ready(app)
+    admin.post(f"{url}/reuniao", data=form)
+    _page, focus = _focus(admin, lead_id, "sdr")
+    places = [focus.index(text) for text in ("Qualificação SDR", "Aguardando confirmação", "Abrir link da reunião")]
+    assert places == sorted(places)
+
+
+def test_mesma_pessoa_sdr_e_closer(app):
+    """A ligação da cadência (sem tipo t1) é da prospecção, mesmo com o SDR também sendo o closer do lead."""
+    admin, lead_id, url, form = _ready(app)
+    t1 = _t1(app, lead_id)
+    with app.app_context():
+        act, lead = db.session.get(V2Activity, t1), db.session.get(V2Lead, lead_id)
+        act.kind, act.owner_id, lead.sdr_id = None, form["closer"], form["closer"]
+        db.session.commit()
+    admin.post(f"{url}/reuniao", data=form)
+    with app.app_context():
+        found = at.results_for(db.session.get(V2Activity, t1), db.session.get(V2Lead, lead_id))
+        assert [r.id for r in found] == ["agendou", "nao_atendeu"]
+
+
+def test_editar_ao_lado_do_botao(app):
+    admin, lead_id, _url, _form = _ready(app)
+    _page, focus = _focus(admin, lead_id, "sdr")
+    actions = focus.split('<div class="bp-fa">')[1].split("</div>")[0]
+    assert "Ligar</a>" in actions and "bp-fedit" in actions.split("Ligar</a>")[1]
