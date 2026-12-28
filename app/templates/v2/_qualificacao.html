@@ -56,6 +56,7 @@
 {%- set own = url_for('v2.crm_ligar_gravacao', call_id=call.id) if call and call.record_url else '' -%}
 {%- set link = data.get('s2_grav') or own -%}
 {%- set secs = data.get('s2_grav_seg') if data.get('s2_grav') else (call.duration if own) -%}
+{% if link or live or (call and call.duration) or not (open_lead and data.get('qual_at')) %}
 <div class="bp-recview">
   {% if link %}
   <div class="bp-recline"><a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Gravação da ligação do SDR</a>
@@ -63,10 +64,9 @@
   <p class="bp-rec-time">{{ icon('clock', 14) }}<span>Duração da ligação: <b{% if not secs %} data-audio-clock="{{ link }}"{% endif %}>{{ call_clock(secs) if secs else '—' }}</b></span></p>
   {% elif live %}<p class="v2-call-of">{{ call_rec(live) }}</p>
   {% elif call and call.duration %}<p class="v2-call-of">{{ icon('phone', 13) }}<span>Ligação do SDR · <b>{{ call_clock(call.duration) }}</b></span>{{ call_rec(call) }}</p>
-  {#- 2.0.0-alfa.129: nada ainda = só Aguardando; 131: com a qualificação feita, o lápis cola o link da ligação de fora -#}
-  {% elif open_lead and data.get('qual_at') %}<div class="bp-recline">{{ waiting('Aguardando a gravação da ligação') }}
-    {%- if can_edit %}<button type="button" class="icon-btn" data-dialog-open="gravacao-sdr" aria-label="Colar o link da gravação" title="Colar o link da gravação">{{ icon('pencil', 14) }}</button>{% endif %}</div>
+  {#- 2.0.0-alfa.129: nada ainda = só Aguardando; 143: com a qualificação feita e sem gravação, não aparece nada -#}
   {% elif open_lead %}{{ waiting() }}
   {% else %}<p class="muted small">{{ 'Sem gravação da ligação do SDR.' if data.get('qual_at') else 'Qualificação não preenchida.' }}</p>{% endif %}
 </div>
+{% endif %}
 {%- endmacro %}

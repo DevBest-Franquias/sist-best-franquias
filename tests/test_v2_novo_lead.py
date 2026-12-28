@@ -99,9 +99,13 @@ def test_telefone_que_ja_e_de_um_lead(app):
     dialog = _post(client, nome="Outra", sdr=str(sdr))["dialog"]
     # o lead também é contato da base dele: aparece uma vez só
     assert dialog.count("v2-dup-base") == 1 and "Feira" in dialog and "Lead novo" in dialog and "Ver no pipeline" in dialog
+    # 2.0.0-alfa.140: um botão só, no centro, fora do quadro dos dados; a janela fecha no X
+    foot = dialog.split("</section>")[1]
+    assert "v2-dup-act" in foot and foot.count("<a ") == 1 and "Ver no pipeline" in foot and "Entendi" not in dialog
     # outro SDR não pode abrir a ficha, mas vê de quem é e em qual base está
     dialog = _post(login(app, "sonia"), nome="Outra")["dialog"]
     assert "Ana Prado" in dialog and "Feira" in dialog and "Abrir lead" not in dialog
+    assert "v2-dup-act" not in dialog and "data-dialog-close" in dialog  # sem nada para abrir, fica só o X
     assert _leads(app) == 1
 
 

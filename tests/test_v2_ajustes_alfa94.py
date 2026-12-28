@@ -47,9 +47,9 @@ def test_sem_ligacao_nem_link_tambem_agenda(app):
     admin, lead_id, url, form = _ready(app)
     page = admin.get(url).get_data(as_text=True)
     section = page.split("<span>Qualificação SDR</span>")[1].split("</details>")[0]
-    assert "Aguardando a gravação da ligação" in section and "Ligou por fora" not in page  # 2.0.0-alfa.129
-    # 2.0.0-alfa.131: o link se cola pelo lápis; o Agendar reunião não avisa antes, só recusa dizendo o que falta
-    assert 'data-dialog-open="gravacao-sdr"' in section and "Continuar qualificação" not in page
+    # 2.0.0-alfa.143: qualificação feita e sem gravação: nem aviso nem lápis
+    assert "Ver qualificação" in section and "Aguardando" not in section and "Ligou por fora" not in page
+    assert 'data-dialog-open="gravacao-sdr"' not in section and "Continuar qualificação" not in page
     window = page.split('id="agendar"')[1].split("</dialog>")[0]
     assert "falta preencher" not in window and "ganho do SDR" not in window
     admin.post(f"{url}/qualificacao", data={"s2_grav": "gravacao"})  # não é link: não grava

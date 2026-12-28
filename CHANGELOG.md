@@ -9,6 +9,44 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.144] — 28/12/2026 · Onboarding redesenhado e telas que não recarregam
+
+- **Todas as telas**: salvar, concluir, mover ou anotar não recarrega mais a página. Só o miolo da tela é atualizado: a rolagem, as
+  seções abertas e o que estava sendo digitado ficam no lugar, e o aviso aparece no canto. A animação de entrada roda só ao abrir a
+  tela. As telas com funcionamento próprio (metas, simulador, bases, comissões, formulário da COF) seguem recarregando.
+- **Título do projeto**: com o número da unidade preenchido, o franqueado aparece como "Nome • Unidade 0000" no painel, no funil, na
+  ficha e no cronograma.
+- **Painel de implantação**: o card mostra a etapa atual e o andamento em círculo. Saíram a lista de semanas (é só arrastar; ela continua
+  no celular, onde não dá para arrastar) e o closer.
+- **Funil de onboarding**: cada card mostra em que semana e etapa o projeto está. Saiu o closer.
+- **Cronograma**: a linha de agora acompanha a hora de Brasília (antes ficava parada no meio do dia). Dia da semana ao lado das datas,
+  coluna das etapas mais larga, dias mais estreitos, prazo e etapas em círculo no alto e etapas com anotação em roxo.
+- **Janela da etapa**: situação, prazo e implantador em destaque no alto, o que fazer e as anotações separados. A mensagem de boas-vindas
+  sai com o nome do implantador e do franqueado (antes trazia sempre o mesmo nome escrito no modelo).
+- **Janelas de atividade**: atividade, pessoa, data e responsável cada um no seu lugar. Em Responsável aparece o nome de quem vai fazer.
+- **Ficha no onboarding**: coluna de dados mais larga e só com o que interessa; os dados da unidade abrem para leitura, com o lápis para editar.
+- **Celular**: o funil não empurra mais a página para o lado e o botão Salvar anotação não sai mais cortado.
+
+## [2.0.0-alfa.143] — 28/12/2026 · Qualificação sem o aviso da gravação
+
+- **Ficha do lead → Qualificação SDR**: com a qualificação feita e sem gravação, o aviso "Aguardando a gravação da ligação" e o lápis
+  dele não aparecem mais. Quando a gravação existe, continuam o link, a duração e o lápis para trocar.
+
+## [2.0.0-alfa.142] — 28/12/2026 · Ícone no canal de origem
+
+- **Ficha do lead → Canal de origem (administrador)**: o texto fica igual aos outros dados, sem o sublinhado roxo, com o ícone de abrir
+  link ao lado. O clique continua levando ao contato.
+
+## [2.0.0-alfa.141] — 28/12/2026 · Foto alinhada na ficha do lead
+
+- **Ficha do lead → Dados do potencial franqueado**: a foto do SDR, do closer e dos outros responsáveis começa na mesma linha dos
+  demais dados, com o nome ao lado.
+
+## [2.0.0-alfa.140] — 28/12/2026 · Lead já cadastrado
+
+- **Novo lead → Lead já cadastrado**: "Abrir lead" (ou "Ver no pipeline" e "Abrir base") fica no centro, embaixo dos dados, e o botão
+  "Entendi" saiu. A janela fecha no X.
+
 ## [2.0.0-alfa.139] — 28/12/2026 · Configurações no rodapé do menu
 
 - **Menu lateral**: o botão de Configurações desceu para o rodapé, entre o logo e o botão de recolher. A lista abre para cima. Em cima
