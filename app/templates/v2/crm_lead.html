@@ -124,6 +124,9 @@
               aqui fica só o resumo, depois de preenchida -#}
           {% if data.get('qual_at') %}
           <div><button type="button" class="btn btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('list', 14) }}Ver qualificação</button></div>
+          {% elif show.sdr and lead.sales_stage and not lead.onb_stage %}
+          {#- 2.0.0-alfa.152: reunião agendada sem a qualificação; na atividade o botão some depois de agendar -#}
+          <div><button type="button" class="btn btn-sm" data-dialog-open="qualificacao">{{ icon('clipboard-check', 14) }}Preencher qualificação</button></div>
           {% endif %}
           {{ rec_view(data, qual_call, show.sdr, live_call, open_lead) }}
         </div>

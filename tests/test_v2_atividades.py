@@ -137,15 +137,15 @@ def test_schedule_meeting_from_activity(app):
     when = _fmt(_business(3))
     meeting = {"resultado": "agendou", "quando": when, "closer": closer_id, "tipo": "online",
                "link": "https://meet.example.com/a", "email": "carla@exemplo.com"}
-    # sem a qualificação completa, não agenda
-    sdr.post(f"/v2/crm/atividades/{t1.id}/concluir", data=meeting)
-    assert _lead(app, "Carla Souza").sdr_stage == "tentativa" and len(_open(app, lead.id)) == 1
-    sdr.post(f"{url}/qualificacao", data=QUAL)
+    # agenda sem a qualificação (2.0.0-alfa.152), que ainda dá para preencher depois
     with app.app_context():
-        assert crm.qual_missing(db.session.get(V2Lead, lead.id)) == 0
+        assert crm.qual_missing(db.session.get(V2Lead, lead.id)) == 5
     sdr.post(f"/v2/crm/atividades/{t1.id}/concluir", data=meeting)
     lead = _lead(app, "Carla Souza")
     assert lead.sdr_stage == "reuniao" and lead.sales_stage == "reuniao" and lead.closer_id == closer_id
+    sdr.post(f"{url}/qualificacao", data=QUAL)
+    with app.app_context():
+        assert crm.qual_missing(db.session.get(V2Lead, lead.id)) == 0
     kinds = {a.kind: a for a in _open(app, lead.id)}
     assert kinds["meeting"].owner_id == closer_id and kinds["meeting"].type == "video"
     assert "confirm" in kinds  # o SDR confirma a presença
