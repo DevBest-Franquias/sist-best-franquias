@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.140] — 28/12/2026 · Lead já cadastrado
+
+- **Novo lead → Lead já cadastrado**: "Abrir lead" (ou "Ver no pipeline" e "Abrir base") fica no centro, embaixo dos dados, e o botão
+  "Entendi" saiu. A janela fecha no X.
+
 ## [2.0.0-alfa.139] — 28/12/2026 · Configurações no rodapé do menu
 
 - **Menu lateral**: o botão de Configurações desceu para o rodapé, entre o logo e o botão de recolher. A lista abre para cima. Em cima

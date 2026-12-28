@@ -2158,8 +2158,9 @@ form:has([name=sem_gravacao]:checked) [data-save=none] { display: inline; }
 .v2-dup { padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: 16px; }
 .v2-dup + .v2-dup { margin-top: var(--space-3); }
 .v2-dup-base { display: flex; align-items: center; gap: 8px; margin: 0; }
-.v2-dup > .btn { margin-top: var(--space-4); }
-.bp-modal > .v2-dup ~ .form-actions { margin-top: var(--space-5); }
+.v2-dup-act { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-5); }
+.v2-dup-act:empty { display: none; }
+.v2-dup .v2-dup-act { margin-top: var(--space-4); }
 
 /* Card em Lead novo: não abre; o play inicia o contato (2.0.0-alfa.125) */
 .v2-deal.is-waiting:hover { border-color: var(--border-subtle); transform: none; }
