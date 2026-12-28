@@ -38,9 +38,8 @@
   com Postgres no Neon (projeto Prospect DB, conta da empresa). Detalhes e variáveis no README.
 - Segredos nunca vão para o código nem para o chat.
 - Testes:
-  - Durante o trabalho, rode só os arquivos da parte mexida (ex.: `pytest tests/test_v2_cof_telas.py`).
-  - A suíte inteira roda uma vez, antes de enviar: `pytest -n auto` (em paralelo). Leia só o resumo; o detalhe só
-    importa quando algo falha.
+  - Rode só os testes das funções mexidas, durante o trabalho e antes de enviar (ex.: mudança nas ligações não roda os
+    da COF): `pytest tests/test_v2_ligacoes.py`. A suíte inteira fica com o Actions, a cada deploy.
   - Postgres só quando a mudança mexe em consultas ou modelos: `TEST_DATABASE_URL=postgresql://... pytest -n auto`
     (cada processo cria o próprio banco, `<nome>_gw0`…). Mudança só de tela ou texto fica no SQLite; o Actions
     confere os dois bancos antes de cada deploy.

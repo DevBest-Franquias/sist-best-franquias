@@ -127,7 +127,8 @@ def _state(call: V2Call) -> dict:
     lead = db.session.get(V2Lead, call.lead_id) if call.lead_id else None
     activity = db.session.get(at.V2Activity, call.activity_id) if call.activity_id else None
     finish = (url_for("v2.crm_atividade_concluir", activity_id=activity.id)
-              if ended and activity is not None and activity.is_open and activity.kind != "meeting" else None)
+              if ended and activity is not None and activity.is_open and activity.kind != "meeting"
+              and lead is not None and at.can_complete(activity, lead) else None)
     talking = int((crm.now_br() - call.answered_at).total_seconds()) if call.status == "falando" else None
     return {"id": call.id, "status": call.status, "label": tel.result_label(call), "ended": ended,
             "lead": lead.name if lead else "", "clock": tel.clock(call.duration) if call.duration else "",

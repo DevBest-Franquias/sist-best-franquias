@@ -189,6 +189,22 @@ def test_who_can_call(app, api, cena):
     assert "data-dial=" in cena["sdr"].get(f"/v2/crm/leads/{cena['lead']}").get_data(as_text=True)
 
 
+def test_sdr_calls_own_lead_even_if_the_activity_is_from_someone_else(app, api, cena):
+    lead, act = _lead(app, "Rita Souza", "21933334444", cena["sdr1"])
+    with app.app_context():
+        db.session.get(V2Activity, act).owner_id = cena["sdr2"]
+        db.session.commit()
+    page = cena["sdr"].get(f"/v2/crm/leads/{lead}").get_data(as_text=True)
+    assert page.count(f'data-dial-act="{act}"') == 1
+    assert f"/v2/crm/atividades/{act}/concluir" not in page
+    call = cena["sdr"].post(f"/v2/crm/leads/{lead}/ligar", data={"atividade": act})
+    assert call.status_code == 200
+    cena["sdr"].post(cena["hook"], json=_notice(_ref(api)))
+    state = cena["sdr"].get(call.get_json()["url"]).get_json()
+    assert state["ended"] and state["finish"] is None  # concluir segue só com o responsável
+    assert cena["outro"].get(f"/v2/crm/leads/{lead}").status_code == 404
+
+
 def test_webphone_calls_come_from_the_list(app, api, cena):
     answer = _dial(cena).get_json()
     api.rows = [_row("w1"), _row("w2", to="+552133334444", duration=0, hangup_cause="USER_BUSY"),

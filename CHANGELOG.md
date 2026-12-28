@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.112] — 28/12/2026 · Botão Ligar para o SDR em todos os leads dele
+
+- Na ficha do lead, o SDR vê **Ligar** em toda atividade de ligação dos leads dele, mesmo quando o responsável pela
+  atividade é outra pessoa (antes só o responsável e o time de gestão viam). Concluir e editar seguem só com o responsável.
+
 ## [2.0.0-alfa.111] — 23/12/2026 · COF maior na página do candidato
 
 - **Computador**: depois de confirmar, a COF ocupa quase a tela toda (até 1560 px de largura; eram 960), com as miniaturas
