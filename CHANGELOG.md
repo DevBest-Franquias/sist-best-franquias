@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.130] — 28/12/2026 · Ajustes na ficha do lead
+
+- **Ficha do lead → Registros**: "Tempo em cada etapa" fica ao lado de "Movimentações no card", no mesmo formato. Continua só para
+  administradores.
+- **Dados do potencial franqueado**: o SDR vem por último, depois do canal de origem (com os outros responsáveis logo abaixo, quando
+  o lead já tem).
+
 ## [2.0.0-alfa.129] — 28/12/2026 · Cadência escolhida na base de leads
 
 - **Bases de leads → Criar cards no Pipeline**: a cadência dos leads se escolhe aqui, com a padrão já marcada. Ela começa quando o

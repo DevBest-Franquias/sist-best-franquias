@@ -1230,6 +1230,7 @@ button.bp-bd { cursor: pointer; }
 .bp-fown { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 .bp-fa { display: flex; gap: 4px; align-items: center; }
 .bp-hchips { display: flex; gap: 6px; flex-wrap: wrap; }
+.bp-hchips > [role="tablist"] { display: contents; }
 .bp-hchips button { height: 32px; padding: 0 12px; border-radius: var(--radius-pill); border: 1px solid var(--border-subtle); background: var(--surface-card); font: inherit; font-size: 13px; font-weight: 600; color: var(--text-body); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 .bp-hchips button span { font-size: 11.5px; color: var(--text-muted); }
 .bp-hchips button.on { background: var(--btn-primary-bg); border-color: transparent; color: #fff; }

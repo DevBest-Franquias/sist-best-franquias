@@ -61,9 +61,22 @@ def test_tempo_em_cada_etapa_so_para_o_admin_nos_registros(app):
     admin, lead, _ = _setup(app)
     page, focus = _focus(admin, lead.id, "sdr")
     assert "Tempo em cada etapa" not in focus and "Tempo em cada etapa" in page.split('id="registros"')[1]
+    chips = page.split('class="bp-hchips"')[1].split('class="v2-journey')[0]  # 2.0.0-alfa.130: ao lado dos filtros
+    assert chips.index("Movimentações no card") < chips.index("Tempo em cada etapa")
     for who, funnel in (("sergio", "sdr"), ("carla", "vendas")):
         assert "Tempo em cada etapa" not in _focus(login(app, who), lead.id, funnel)[0]
     leader_id = add_user(app, "lider", pd_role="sdr")
     with app.app_context():
         secoes.save_access(db.session.get(User, leader_id), "gestor", [], None)
     assert "Tempo em cada etapa" not in _focus(login(app, "lider"), lead.id, "sdr")[0]
+
+
+def test_sdr_no_fim_dos_dados(app):
+    """2.0.0-alfa.130: nos Dados do potencial franqueado, o SDR vem depois do canal de origem."""
+    admin, lead, _ = _setup(app)
+    page = _focus(admin, lead.id, "sdr")[0]
+    data = page.split("data-sec-view>")[1].split("</dl>")[0]
+    names = ["Nome", "Telefone", "E-mail", "Canal de origem", "SDR"]
+    assert [part.split("</dt>")[0] for part in data.split("<dt>")[1:]][:5] == names
+    form = page.split("data-sec-form")[1].split("</form>")[0]
+    assert form.index('name="origem"') < form.index('name="sdr"')
