@@ -9,6 +9,10 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.127] — 28/12/2026 · Card de Lead novo mais enxuto
+
+- **Pipeline SDR**: o card de Lead novo mostra o nome do contato, o SDR e, por último, a base. O botão de play ficou menor.
+
 ## [2.0.0-alfa.126] — 28/12/2026 · Ver o sistema como outra pessoa
 
 - **Usuários**: o ícone de olho abre o sistema como aquela pessoa vê, com o menu, as telas e os leads dela. Uma faixa fixa mostra

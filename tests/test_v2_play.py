@@ -42,6 +42,7 @@ def test_card_nao_abre_e_mostra_a_base_e_o_play(app):
     page = _board(client)
     assert f'action="/v2/crm/leads/{lead}/play"' in page and f'href="/v2/crm/leads/{lead}' not in page
     first, second = [c.split("</div>")[0] for c in page.split('class="v2-deal is-waiting"')[1:]]
+    assert first.index("Ana Prado") < first.index("SDR: ") < first.index("Feira")  # a base por último (alfa.127)
     assert "Feira" in first and "Inseridos individualmente no sistema" in second
     # pelo endereço a ficha também não abre, nem para o admin
     for who in (client, login(app, "admin")):
