@@ -535,8 +535,8 @@
   var NOTICE = "v2-aviso";
   function swappable(doc) {
     var end = doc.getElementById("v2-fim"), next = end && end.nextElementSibling;
-    for (; next; next = next.nextElementSibling) if (next.tagName === "SCRIPT") return false;
-    return !!end && !doc.querySelector("main.v2-page script");
+    for (; next; next = next.nextElementSibling) if (next.tagName === "SCRIPT" && !next.hasAttribute("data-swap")) return false;  // data-swap: funciona depois da troca
+    return !!end && !doc.querySelector("main.v2-page script:not([data-swap])");
   }
   function menuSign(doc) {  // o menu ou a pessoa mudou: a moldura também precisa ser desenhada de novo
     var side = doc.querySelector(".v2-side");
@@ -554,14 +554,25 @@
     return path.reduce(function (el, i) { return el && el.children[i]; }, top);
   }
   function detailsKey(d) { var s = d.querySelector("summary"); return d.id || (s ? s.textContent.replace(/\s+/g, " ").replace(/\d+/g, "").trim() : ""); }
+  // o mesmo endereço pode ter mais de um formulário na tela (metas de cada time): a seção com id diferencia
+  function formKey(form) {
+    var box = form.id ? form : form.closest("[id]");
+    return form.getAttribute("action") + "#" + (box ? box.id : "");
+  }
   function snapshot(main, sent) {
-    var s = { y: window.scrollY, boxes: [], open: {}, typed: [], tabs: [], chips: [] };
+    var s = { y: window.scrollY, boxes: [], open: {}, typed: [], picked: [], tabs: [], chips: [] };
     main.querySelectorAll("*").forEach(function (el) {
       if (el.scrollTop || el.scrollLeft) s.boxes.push({ path: pathOf(el, main), tag: el.className, top: el.scrollTop, left: el.scrollLeft });
     });
     main.querySelectorAll("details").forEach(function (d) { (s.open[detailsKey(d)] = s.open[detailsKey(d)] || []).push(d.open); });
     main.querySelectorAll("form[method=post] textarea, form[method=post] input[type=text], form[method=post] input:not([type])").forEach(function (f) {
-      if (f.form !== sent && f.name && f.value !== f.defaultValue && f.offsetParent) s.typed.push({ form: f.form.getAttribute("action"), name: f.name, value: f.value });
+      if (f.form !== sent && f.name && f.value !== f.defaultValue && f.offsetParent) s.typed.push({ form: formKey(f.form), name: f.name, value: f.value });
+    });
+    // formulários grandes (metas): também as listas e os quadradinhos ainda não salvos
+    main.querySelectorAll("form[data-keep] select, form[data-keep] input[type=checkbox]").forEach(function (f) {
+      if (f.form === sent || !f.name) return;
+      if (f.type === "checkbox" ? f.checked !== f.defaultChecked : f.selectedIndex > -1 && !f.options[f.selectedIndex].defaultSelected)
+        s.picked.push({ form: formKey(f.form), name: f.name, value: f.type === "checkbox" ? f.checked : f.value });
     });
     main.querySelectorAll("[data-tab].on").forEach(function (b) { s.tabs.push(b.dataset.tab); });
     main.querySelectorAll("[data-hfilter] .on[data-k]").forEach(function (b) { s.chips.push(b.dataset.k); });
@@ -577,11 +588,19 @@
     s.chips.forEach(function (k) { var b = main.querySelector('[data-hfilter] [data-k="' + k + '"]:not(.on)'); if (b) b.click(); });
     s.typed.forEach(function (t) {
       Array.prototype.some.call(main.querySelectorAll("form[method=post]"), function (form) {
-        var f = form.getAttribute("action") === t.form && form.elements[t.name];
+        var f = formKey(form) === t.form && form.elements[t.name];
         if (!f || !f.offsetParent) return false;
         f.value = t.value;
         f.dispatchEvent(new Event("input", { bubbles: true }));
         return true;
+      });
+    });
+    s.picked.forEach(function (t) {
+      main.querySelectorAll("form[data-keep]").forEach(function (form) {
+        var f = formKey(form) === t.form && form.elements[t.name];
+        if (!f) return;
+        if (f.type === "checkbox") f.checked = t.value; else f.value = t.value;
+        f.dispatchEvent(new Event("input", { bubbles: true }));
       });
     });
     s.boxes.forEach(function (b) {
@@ -1478,11 +1497,15 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
 })();
 
-/* Implantação: arrastar o franqueado entre as semanas (ou escolher a semana no card, que também serve no celular). */
+/* Implantação: arrastar o franqueado entre as semanas (ou escolher a semana no card, que também serve no celular).
+   2.0.0-alfa.147: o card acompanha o mouse, os outros deslizam para abrir espaço e ele pousa no lugar. */
 (function () {
   // por delegação: vale também depois do filtro e quando a tela é trocada
+  var CARD = "[data-onb-board] .onb-card", EASE = "cubic-bezier(.2, .7, .2, 1)";
+  var drag = null;
   function board() { return document.querySelector("[data-onb-board]"); }
-  var dragged = null;
+  function moving() { return document.documentElement.classList.contains("motion-ok"); }
+  function weekOf(card) { return card.closest("[data-week]").dataset.week; }
   function recount() {
     board().querySelectorAll("[data-week]").forEach(function (col) {
       var n = col.querySelectorAll(".onb-card").length;
@@ -1490,53 +1513,142 @@
       col.querySelector("[data-empty]").hidden = n > 0;
     });
   }
-  function move(card, week) {
-    var form = card.querySelector("[data-onb-move]"), from = card.parentElement, next = card.nextElementSibling;
+  // põe o card na semana, na mesma ordem do servidor (prazo mais próximo primeiro); os vizinhos deslizam
+  function place(card, week) {
     var target = board().querySelector('[data-week="' + week + '"] [data-drop]');
-    if (!target || target === from) return;
-    var old = from.closest("[data-week]").dataset.week;
-    target.insertBefore(card, target.querySelector("[data-empty]"));
-    form.elements.semana.value = week;
+    if (!target || target === card.parentElement) return;
+    var others = Array.prototype.filter.call(board().querySelectorAll(".onb-card"), function (c) { return c !== card; });
+    var before = moving() ? others.map(function (c) { return c.getBoundingClientRect().top; }) : null;
+    var next = Array.prototype.filter.call(target.querySelectorAll(".onb-card"), function (c) { return c.dataset.order > card.dataset.order; })[0];
+    target.insertBefore(card, next || target.querySelector("[data-empty]"));
     recount();
+    if (before) others.forEach(function (c, i) {
+      var dy = before[i] - c.getBoundingClientRect().top;
+      if (dy) c.animate([{ transform: "translateY(" + dy + "px)" }, { transform: "none" }], { duration: 260, easing: EASE });
+    });
+  }
+  function save(card, old) {
+    var form = card.querySelector("[data-onb-move]"), week = weekOf(card);
+    if (week === old) return;
+    form.elements.semana.value = week;
     fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin",
                          headers: { "X-Requested-With": "fetch" } })
       .then(function (r) {
         if (!r.ok || r.redirected) throw new Error(r.status); // redirecionou: sem permissão ou sessão encerrada
       })
       .catch(function () {
-        from.insertBefore(card, next);
+        if (card.isConnected) place(card, old);
         form.elements.semana.value = old;
-        recount();
         window.alert("Não foi possível mover o card. Ele voltou para a semana " + old + ".");
       });
   }
-  document.addEventListener("dragstart", function (e) {
-    dragged = e.target.closest && e.target.closest("[data-onb-board] .onb-card");
-    if (!dragged) return;
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", dragged.dataset.lead);
-    dragged.classList.add("is-dragging");
+  function mark(col) {
+    document.querySelectorAll("[data-onb-board] .is-over").forEach(function (c) { if (c !== col) c.classList.remove("is-over"); });
+    if (col) col.classList.add("is-over");
+  }
+  function start(e) {
+    var r = drag.card.getBoundingClientRect(), ghost = drag.card.cloneNode(true);
+    drag.on = true;
+    drag.dx = drag.x - r.left;
+    drag.dy = drag.y - r.top;
+    ghost.classList.add("onb-ghost");
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.inert = true;
+    ghost.style.width = r.width + "px";
+    ghost.style.height = r.height + "px";
+    document.body.appendChild(ghost);
+    drag.ghost = ghost;
+    drag.card.classList.add("is-dragging");
+    document.documentElement.classList.add("is-card-drag");
+    drag.px = e.clientX; drag.py = e.clientY; drag.last = drag.px; drag.tilt = 0;
+    drag.frame = requestAnimationFrame(paint);
+  }
+  function paint() {
+    if (!drag || !drag.on) return;
+    var g = drag, box = board() && board().getBoundingClientRect();
+    if (!box || !g.card.isConnected) { finish(true); return; }  // a tela foi trocada no meio do caminho
+    // inclina para o lado do movimento e volta a ficar reto quando o mouse para
+    g.tilt += (Math.max(-3, Math.min(3, (g.px - g.last) * .35)) - g.tilt) * .18;
+    g.last = g.px;
+    g.at = "translate(" + (g.px - g.dx) + "px," + (g.py - g.dy) + "px)";
+    g.ghost.style.transform = g.at + (moving() ? " scale(1.03) rotate(" + g.tilt.toFixed(2) + "deg)" : "");
+    // perto da borda, o quadro rola sozinho
+    if (g.px < box.left + 40) board().scrollLeft -= 12; else if (g.px > box.right - 40) board().scrollLeft += 12;
+    var under = document.elementFromPoint(g.px, g.py), col = under && under.closest("[data-onb-board] [data-week]");
+    mark(col);
+    var week = col ? col.dataset.week : g.from;  // fora das colunas, volta para a semana de onde saiu
+    if (week !== weekOf(g.card)) place(g.card, week);
+    g.frame = requestAnimationFrame(paint);
+  }
+  function finish(cancel) {
+    var g = drag;
+    drag = null;
+    if (!g || !g.on) return;
+    cancelAnimationFrame(g.frame);
+    document.documentElement.classList.remove("is-card-drag");
+    mark(null);
+    function done() { g.ghost.remove(); g.card.classList.remove("is-dragging"); }
+    if (!g.card.isConnected) { done(); return; }
+    if (cancel) place(g.card, g.from); else save(g.card, g.from);
+    if (!moving()) { done(); return; }
+    g.card.scrollIntoView({ block: "nearest", inline: "nearest" });
+    var r = g.card.getBoundingClientRect();
+    var land = g.ghost.animate([{ transform: g.ghost.style.transform || "none" },
+                                { transform: "translate(" + r.left + "px," + r.top + "px) scale(1) rotate(0deg)" }],
+                               { duration: 260, easing: EASE, fill: "forwards" });
+    land.onfinish = land.oncancel = done;
+  }
+  document.addEventListener("pointerdown", function (e) {
+    var card = e.target.closest && e.target.closest(CARD);
+    if (!card || e.button !== 0 || e.pointerType === "touch" || e.target.closest("select, button, [data-onb-move]")) return;
+    drag = { card: card, x: e.clientX, y: e.clientY, from: weekOf(card), on: false };
   });
-  function clear() { document.querySelectorAll("[data-onb-board] .is-over").forEach(function (c) { c.classList.remove("is-over"); }); }
-  document.addEventListener("dragend", function () { if (dragged) dragged.classList.remove("is-dragging"); dragged = null; clear(); });
-  document.addEventListener("dragover", function (e) {
-    var col = dragged && e.target.closest("[data-onb-board] [data-week]");
-    if (!col) return;
-    e.preventDefault();
-    if (!col.classList.contains("is-over")) { clear(); col.classList.add("is-over"); }
+  document.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      start(e);
+    }
+    drag.px = e.clientX; drag.py = e.clientY;
   });
-  document.addEventListener("drop", function (e) {
-    var col = dragged && e.target.closest("[data-onb-board] [data-week]");
-    if (!col) return;
-    e.preventDefault();
-    clear();
-    move(dragged, col.dataset.week);
+  document.addEventListener("pointerup", function () {
+    if (!drag) return;
+    if (drag.on) {  // soltar não é clicar: o card não abre
+      var stop = function (e) { e.preventDefault(); e.stopPropagation(); };
+      document.addEventListener("click", stop, { capture: true, once: true });
+      setTimeout(function () { document.removeEventListener("click", stop, true); }, 0);
+      cancelAnimationFrame(drag.frame);
+      paint();  // vale a coluna de onde o mouse foi solto
+    }
+    finish(false);
   });
+  document.addEventListener("pointercancel", function () { finish(true); });
+  window.addEventListener("blur", function () { finish(true); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && drag && drag.on) { e.preventDefault(); finish(true); } });
   document.addEventListener("change", function (e) {
     var form = e.target.closest("[data-onb-move]");
-    if (form) move(form.closest(".onb-card"), e.target.value);
+    if (!form) return;
+    var card = form.closest(".onb-card"), old = weekOf(card);
+    place(card, e.target.value);
+    save(card, old);
   });
 })();
+
+/* Seletor de opções (bp-seg): a pílula desliza da opção anterior para a nova */
+document.addEventListener("click", function (e) {
+  var seg = e.target.closest && e.target.closest(".bp-seg"), was = seg && seg.querySelector(".on");
+  if (!was || !document.documentElement.classList.contains("motion-ok")) return;
+  requestAnimationFrame(function () {
+    var now = seg.querySelector(".on");
+    if (!now || now === was || !seg.isConnected) return;
+    var a = was.getBoundingClientRect(), b = now.getBoundingClientRect();
+    try {
+      now.animate([{ transform: "translate(" + (a.left - b.left) + "px," + (a.top - b.top) + "px)", width: a.width + "px" },
+                   { transform: "none", width: b.width + "px" }],
+                  { duration: 320, easing: "cubic-bezier(.2, .7, .2, 1)", pseudoElement: "::before" });
+    } catch (err) { /* navegador sem animação de pseudo-elemento: a pílula só troca de lugar */ }
+  });
+}, true);
 
 /* Cronograma (Gantt): zoom, recolher semanas e as setas das dependências. */
 (function () {
@@ -1610,17 +1722,31 @@
   chart.addEventListener("mouseover", focusStep);
   chart.addEventListener("focusin", focusStep);
   chart.addEventListener("mouseleave", focusStep);
-  function setZoom(days) {
+  var zoomNow = 1, zoomFrame = 0;
+  function setZoom(days, slide) {
     zoom.querySelectorAll("button").forEach(function (b) {
       var on = b.dataset.days === String(days);
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", String(on));
     });
-    chart.style.setProperty("--zoom", Number(days) ? Math.max(total / Number(days), 1) : 1);
+    var from = zoomNow, to = Number(days) ? Math.max(total / Number(days), 1) : 1, y = scroll.scrollLeft;
     var today = chart.querySelector("[data-gantt-today]");
-    var left = today ? today.offsetLeft : 0;
-    scroll.scrollLeft = Number(days) ? Math.max(left - 80, 0) : 0;
-    lines();
+    function put(z) { zoomNow = z; chart.style.setProperty("--zoom", z); }
+    cancelAnimationFrame(zoomFrame);
+    put(to);
+    var end = Number(days) ? Math.max((today ? today.offsetLeft : 0) - 80, 0) : 0;
+    if (!slide || from === to || !document.documentElement.classList.contains("motion-ok")) { scroll.scrollLeft = end; lines(); return; }
+    // as barras deslizam e esticam até o novo zoom, com as setas junto
+    var began = performance.now();
+    put(from);
+    scroll.scrollLeft = y;
+    (function step(now) {
+      var k = Math.min(Math.max((now - began) / 420, 0), 1), eased = 1 - Math.pow(1 - k, 3);
+      put(k === 1 ? to : from + (to - from) * eased);
+      scroll.scrollLeft = y + (end - y) * eased;
+      lines();
+      if (k < 1 && chart.isConnected) zoomFrame = requestAnimationFrame(step);
+    })(began);
   }
   var saved = "0";
   try { saved = localStorage.getItem("onb-zoom") || "0"; } catch (e) {}
@@ -1630,7 +1756,7 @@
     var b = e.target.closest("button");
     if (!b) return;
     try { localStorage.setItem("onb-zoom", b.dataset.days); } catch (err) {}
-    setZoom(b.dataset.days);
+    setZoom(b.dataset.days, true);
   });
   root.addEventListener("click", function (e) {
     var b = e.target.closest("[data-gantt-fold]");

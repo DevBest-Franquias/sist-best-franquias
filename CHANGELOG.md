@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.147] — 28/12/2026 · Metas e bases sem recarregar e movimento novo no onboarding
+
+- **Metas do time**: salvar, adicionar ou remover colaborador e escolher o que cada um vê não recarrega mais a página. O que ainda
+  não foi salvo no outro time continua na tela.
+- **Bases de leads**: prioridade, foco, edição, importação e direcionamento atualizam no lugar, com a rolagem e as seções abertas
+  mantidas. As telas de bases e de metas do sistema legado também deixaram de recarregar.
+- **Painel de implantação**: ao arrastar, o card acompanha o mouse, os outros deslizam para abrir espaço e ele pousa na semana
+  escolhida, na mesma ordem de sempre. Esc cancela.
+- **Cronograma**: trocar entre prazo todo, 14 e 7 dias desliza e estica as barras, com as setas junto. A marca do seletor também desliza.
+- **Base de leads**: os botões Arquivos e Editar não ficam mais encostados.
+- **Atividades no celular**: os botões de mensagem e de ligar não passam mais da borda da tela.
+
 ## [2.0.0-alfa.146] — 28/12/2026 · Funis, painel de implantação e integrações com visual novo
 
 - **Todos os funis**: cada etapa tem a sua cor, no ponto e no topo da coluna, e o próximo passo fica separado no pé do card.

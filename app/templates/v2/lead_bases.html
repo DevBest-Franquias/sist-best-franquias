@@ -115,6 +115,6 @@
 {% include "_files_dialog.html" %}
 
 {% endblock %}
-{% block scripts %}{{ super() }}<script src="{{ url_for('static', filename='files.js') }}"></script>
+{% block scripts %}{{ super() }}<script src="{{ url_for('static', filename='files.js') }}" data-swap></script>
 {{ dialog_script() }}
-<script>if (location.hash === "#nova") { var d = document.getElementById("nova"); if (d && d.showModal) d.showModal(); }</script>{% endblock %}
+<script data-swap>if (location.hash === "#nova") { var d = document.getElementById("nova"); if (d && d.showModal) d.showModal(); }</script>{% endblock %}

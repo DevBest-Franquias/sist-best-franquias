@@ -70,9 +70,11 @@
     });
   }
 
-  const tip = document.querySelector(".chart-tooltip");
-  if (!tip) return;
+  if (!document.querySelector(".chart-tooltip")) return;
+  const tipBox = () => document.querySelector(".chart-tooltip");  // a tela pode ter sido trocada sem recarregar (v2.js)
   function show(target) {
+    const tip = tipBox();
+    if (!tip) return;
     tip.textContent = target.dataset.tip;
     tip.hidden = false;
     const box = target.getBoundingClientRect();
@@ -84,11 +86,11 @@
   }
   document.addEventListener("mouseover", (event) => {
     const target = event.target.closest("[data-tip]");
-    if (target) show(target); else tip.hidden = true;
+    if (target) show(target); else if (tipBox()) tipBox().hidden = true;
   });
   document.addEventListener("focusin", (event) => {
     const target = event.target.closest("[data-tip]");
     if (target) show(target);
   });
-  window.addEventListener("scroll", () => { tip.hidden = true; }, { passive: true });
+  window.addEventListener("scroll", () => { if (tipBox()) tipBox().hidden = true; }, { passive: true });
 })();

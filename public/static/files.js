@@ -1,10 +1,7 @@
 // Modal "Arquivos": lista as planilhas originais de uma base, com botão de baixar.
 (function () {
-  const dialog = document.getElementById("files-dialog");
-  if (!dialog) return;
-  const title = document.getElementById("files-title");
-  const list = document.getElementById("files-list");
-  const icons = document.getElementById("file-icons").content;
+  if (!document.getElementById("files-dialog")) return;
+  let title, list, icons;  // procurados a cada abertura: a tela pode ter sido trocada sem recarregar (v2.js)
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -48,6 +45,10 @@
     const button = event.target.closest("[data-files-url]");
     if (!button) return;
     event.preventDefault();
+    const dialog = document.getElementById("files-dialog");
+    title = document.getElementById("files-title");
+    list = document.getElementById("files-list");
+    icons = document.getElementById("file-icons").content;
     title.textContent = "Carregando…";
     list.replaceChildren();
     dialog.showModal();

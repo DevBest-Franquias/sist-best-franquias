@@ -14,7 +14,7 @@
 
 {% for team in teams %}
 <section class="card v2-goals" id="time-{{ team.key }}">
-  <form method="post" action="{{ url_for('v2.save_goals') }}" class="v2-goals-form" data-goals>
+  <form method="post" action="{{ url_for('v2.save_goals') }}" class="v2-goals-form" data-goals data-keep>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="ano" value="{{ year }}">
     <input type="hidden" name="equipe" value="{{ team.key }}">
@@ -86,7 +86,7 @@
 <section class="card" id="o-que-cada-um-ve">
   <div class="card-head"><h3>{{ icon('eye', 18) }} O que cada um vê em Metas e KPI’s</h3></div>
   <p class="muted">O SDR e o closer veem só os próprios números, sem configurar nada. Marque os indicadores que aparecem para cada um.</p>
-  <form method="post" action="{{ url_for('v2.save_goal_vis') }}">
+  <form method="post" action="{{ url_for('v2.save_goal_vis') }}" data-keep>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="ano" value="{{ year }}">
     {% for role, who_label in [('sdr', 'SDR'), ('closer', 'Closer')] %}
@@ -111,4 +111,4 @@
 </div>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='v2-metas.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='v2-metas.js') }}" data-swap></script>{% endblock %}

@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 {% block title %}Metas dos closers{% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='charts.js') }}" data-swap></script>{% endblock %}
 {% macro rate(part, whole) %}{% if whole %}{{ (100.0 * part / whole)|pct }}{% else %}—{% endif %}{% endmacro %}
 {% block content %}
 <div class="page-head">

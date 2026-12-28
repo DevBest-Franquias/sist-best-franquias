@@ -1,12 +1,7 @@
 // Modal de histórico do contato (aberto ao clicar no telefone).
 (function () {
-  const dialog = document.getElementById("history-dialog");
-  if (!dialog) return;
-  const nameEl = document.getElementById("history-name");
-  const subEl = document.getElementById("history-sub");
-  const bodyEl = document.getElementById("history-body");
-  const basesEl = document.getElementById("history-bases");
-  const iconTemplate = document.getElementById("channel-icons");
+  if (!document.getElementById("history-dialog")) return;
+  let nameEl, subEl, bodyEl, basesEl, iconTemplate;  // procurados a cada abertura: a tela pode ter sido trocada (v2.js)
 
   function channelIcon(key) {
     const source = iconTemplate && iconTemplate.content.querySelector('[data-channel="' + key + '"] svg');
@@ -55,6 +50,12 @@
   document.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-history-url]");
     if (!button) return;
+    const dialog = document.getElementById("history-dialog");
+    nameEl = document.getElementById("history-name");
+    subEl = document.getElementById("history-sub");
+    bodyEl = document.getElementById("history-body");
+    basesEl = document.getElementById("history-bases");
+    iconTemplate = document.getElementById("channel-icons");
     nameEl.textContent = "Carregando…";
     subEl.textContent = "";
     basesEl.replaceChildren();
@@ -73,6 +74,15 @@
 
 // Filtros da tabela de contatos: aplicam sozinhos, sem botão "Filtrar".
 (function () {
+  document.addEventListener("v2:page", setup);
+  setup();
+  // Fecha a lista ao clicar fora
+  document.addEventListener("click", (event) => {
+    document.querySelectorAll("form[data-auto-filter] details.multiselect[open]").forEach((details) => {
+      if (!details.contains(event.target)) details.open = false;
+    });
+  });
+  function setup() {
   const form = document.querySelector("form[data-auto-filter]");
   if (!form) return;
   const search = form.querySelector("input[name=q]");
@@ -85,7 +95,10 @@
     if (search && !search.value.trim()) search.disabled = true;
     const open = menus.findIndex((d) => d.open);
     try { sessionStorage.setItem("filters-open", open >= 0 ? String(open) : ""); } catch (e) {}
-    form.submit();
+    if (window.bpRefresh) {  // na nova versão, filtra sem recarregar a página
+      const query = new URLSearchParams(new FormData(form)).toString();
+      window.bpRefresh(location.pathname + (query ? "?" + query : ""));
+    } else form.submit();
   }
 
   checkboxes.forEach((box) => box.addEventListener("change", () => {
@@ -124,11 +137,7 @@
     if (open && menus[parseInt(open, 10)]) menus[parseInt(open, 10)].open = true;
     sessionStorage.removeItem("filters-open");
   } catch (e) {}
-
-  // Fecha a lista ao clicar fora
-  document.addEventListener("click", (event) => {
-    menus.forEach((details) => { if (details.open && !details.contains(event.target)) details.open = false; });
-  });
+  }
 })();
 
 // Volta para a mesma posição da página depois de filtrar, paginar, editar ou excluir
@@ -142,6 +151,7 @@
       window.scrollTo(0, parseInt(saved, 10) || 0);
     }
   } catch (e) {}
+  document.addEventListener("v2:page", () => { try { sessionStorage.removeItem(KEY); } catch (e) {} });
   function remember() { try { sessionStorage.setItem(KEY, String(window.scrollY)); } catch (e) {} }
   document.addEventListener("submit", remember, true);
   document.addEventListener("click", (event) => {
@@ -154,11 +164,10 @@
 
 // Modal de edição do contato
 (function () {
-  const dialog = document.getElementById("edit-contact-dialog");
-  if (!dialog) return;
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-edit-contact]");
-    if (!button) return;
+    const dialog = document.getElementById("edit-contact-dialog");
+    if (!button || !dialog) return;
     const form = dialog.querySelector("form");
     form.action = button.dataset.action;
     document.getElementById("edit-contact-title").textContent = button.dataset.name;
@@ -172,6 +181,9 @@
 
 // Enviar leads ao Pipedrive: total por SDR e "mesmo número para todos"
 (function () {
+  document.addEventListener("v2:page", setup);
+  setup();
+  function setup() {
   const form = document.querySelector("[data-push-form]");
   if (!form) return;
   const inputs = [...form.querySelectorAll("[data-push-qty]")];
@@ -188,4 +200,5 @@
     update();
   });
   update();
+  }
 })();

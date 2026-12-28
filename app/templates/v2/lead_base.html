@@ -132,4 +132,4 @@
 {% endif %}
 {% include "_files_dialog.html" %}
 {% endblock %}
-{% block scripts %}{{ super() }}<script src="{{ url_for('static', filename='files.js') }}"></script>{{ dialog_script() }}{% endblock %}
+{% block scripts %}{{ super() }}<script src="{{ url_for('static', filename='files.js') }}" data-swap></script>{{ dialog_script() }}{% endblock %}

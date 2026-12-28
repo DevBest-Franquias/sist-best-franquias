@@ -44,29 +44,31 @@
     return bad;
   }
 
-  document.querySelectorAll("form[data-goals]").forEach(function (form) {
+  // Por delegação: continua valendo depois que a tela é trocada sem recarregar (v2.js). No envio, na captura, para
+  // conferir antes de o v2.js mandar.
+  document.addEventListener("input", function (event) {
+    var form = event.target.closest("form[data-goals]");
+    if (!form) return;
+    recalc(form);
+    dirtyForms.add(form);
     var flag = form.querySelector("[data-dirty]");
-    form.addEventListener("input", function () {
-      recalc(form);
-      dirtyForms.add(form);
-      if (flag) flag.hidden = false;
-    });
-    form.addEventListener("submit", function (event) {
-      if (recalc(form)) {
-        event.preventDefault();
-        var first = form.querySelector(".is-invalid");
-        if (first) first.focus();
-        if (flag) { flag.hidden = false; flag.textContent = "Corrija os valores em vermelho (use números, como 12 ou 12,5)."; }
-        return;
-      }
-      dirtyForms.delete(form);
-    });
+    if (flag) flag.hidden = false;
   });
-
-  document.querySelectorAll("form[data-confirm]").forEach(function (form) {
-    form.addEventListener("submit", function (event) {
-      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
-    });
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) { event.preventDefault(); return; }
+    if (!form.matches("form[data-goals]")) return;
+    if (recalc(form)) {
+      event.preventDefault();
+      var first = form.querySelector(".is-invalid"), flag = form.querySelector("[data-dirty]");
+      if (first) first.focus();
+      if (flag) { flag.hidden = false; flag.textContent = "Corrija os valores em vermelho (use números, como 12 ou 12,5)."; }
+      return;
+    }
+    dirtyForms.delete(form);
+  }, true);
+  document.addEventListener("v2:page", function () {  // o que não foi salvo nos outros times volta marcado (evento input)
+    dirtyForms.forEach(function (form) { if (!form.isConnected) dirtyForms.delete(form); });
   });
 
   window.addEventListener("beforeunload", function (event) {
