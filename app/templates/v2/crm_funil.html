@@ -35,7 +35,7 @@
       {% for l in col.leads %}
       {% set m = open_meetings.get(l.id) %}
       {#- 2.0.0-alfa.97: card aberto sem atividade agendada ganha o ícone de alerta no canto (no lugar do "Sem próximo passo") -#}
-      {% set sem_passo = not m and col.key not in ('novo', 'perdido', 'perda', 'ganho') and not nexts.get(l.id) and not (sdr and col.key in ('reuniao', 'realizada')) %}
+      {% set sem_passo = not m and col.key not in ('novo', 'perdido', 'perda', 'ganho') and l.id not in busy and not (sdr and col.key in ('reuniao', 'realizada')) %}
       {% if picking %}<label class="v2-deal-check" hidden><input type="checkbox" name="lead" value="{{ l.id }}" form="devolver-base" data-pick-box {{ 'disabled' if not l.base_id }}><span class="visually-hidden">Selecionar {{ l.name }}</span></label>{% endif %}
       {#- 2.0.0-alfa.125: em Lead novo o card não abre; mostra a base e o play, que leva para Tentativa de contato -#}
       {% set parado = sdr and col.key == 'novo' %}

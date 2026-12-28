@@ -1498,7 +1498,7 @@
 })();
 
 /* Implantação: arrastar o franqueado entre as semanas (ou escolher a semana no card, que também serve no celular).
-   2.0.0-alfa.147: o card acompanha o mouse, os outros deslizam para abrir espaço e ele pousa no lugar. */
+   2.0.0-alfa.148: o card acompanha o mouse, os outros deslizam para abrir espaço e ele pousa no lugar. */
 (function () {
   // por delegação: vale também depois do filtro e quando a tela é trocada
   var CARD = "[data-onb-board] .onb-card", EASE = "cubic-bezier(.2, .7, .2, 1)";

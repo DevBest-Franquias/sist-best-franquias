@@ -195,7 +195,8 @@ def test_sdr_calls_own_lead_even_if_the_activity_is_from_someone_else(app, api, 
         db.session.get(V2Activity, act).owner_id = cena["sdr2"]
         db.session.commit()
     page = cena["sdr"].get(f"/v2/crm/leads/{lead}").get_data(as_text=True)
-    assert page.count(f'data-dial-act="{act}"') == 1
+    # 2.0.0-alfa.147: a atividade de outra pessoa não aparece na ficha; se ele já ligou por ela, volta até o resultado
+    assert f'data-dial-act="{act}"' not in page and "Você não tem atividade aberta neste lead" in page
     assert "Registrar resultado" not in page
     done = {"resultado": "nao_con:caixa"}
     cena["sdr"].post(f"/v2/crm/atividades/{act}/concluir", data=done)  # ainda não ligou: recusado

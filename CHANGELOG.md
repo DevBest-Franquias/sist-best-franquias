@@ -9,7 +9,7 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.147] — 28/12/2026 · Metas e bases sem recarregar e movimento novo no onboarding
+## [2.0.0-alfa.148] — 28/12/2026 · Metas e bases sem recarregar e movimento novo no onboarding
 
 - **Metas do time**: salvar, adicionar ou remover colaborador e escolher o que cada um vê não recarrega mais a página. O que ainda
   não foi salvo no outro time continua na tela.
@@ -20,6 +20,16 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 - **Cronograma**: trocar entre prazo todo, 14 e 7 dias desliza e estica as barras, com as setas junto. A marca do seletor também desliza.
 - **Base de leads**: os botões Arquivos e Editar não ficam mais encostados.
 - **Atividades no celular**: os botões de mensagem e de ligar não passam mais da borda da tela.
+
+## [2.0.0-alfa.147] — 28/12/2026 · Cada um vê as próprias atividades
+
+- **Ficha do lead → Foco e cards dos pipelines**: a pessoa vê só as atividades em que ela é a responsável. Antes via também as dos outros
+  no lead dela, sem poder concluir. Administrador e líder (gestor) seguem vendo as de todos. O histórico, em Registros, não muda.
+- **Toda atividade tem responsável**: se o SDR ou o closer sai do lead sem ninguém no lugar, as atividades em aberto ficam com quem fez a
+  troca até alguém assumir. As que estavam sem responsável passaram para quem cuida do lead.
+- **Atividade agendada pelo SDR ou closer**: fica sempre com quem agendou. Antes, com a reunião marcada, a do SDR ia para o closer.
+- **Ver como**: o aviso "Vendo como" saiu de cima da tela e fica reduzido no rodapé do menu, com o botão Voltar. No celular, fica na faixa
+  do botão do menu.
 
 ## [2.0.0-alfa.146] — 28/12/2026 · Funis, painel de implantação e integrações com visual novo
 

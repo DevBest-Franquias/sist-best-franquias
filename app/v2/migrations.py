@@ -386,6 +386,17 @@ def _ligacoes(conn) -> None:
                          {"p": json.dumps(pages), "u": user_id})
 
 
+def _atividades_com_responsavel(conn) -> None:
+    """2.0.0-alfa.147: atividade aberta sem responsável passa para quem cuida do lead (a da prospecção, para o SDR)."""
+    conn.execute(text(
+        "UPDATE v2_activity SET owner_id = (SELECT CASE"
+        " WHEN v2_activity.kind IN ('t1', 't2', 'confirm', 'wa_send', 'wa_wait') THEN COALESCE(l.sdr_id, l.closer_id, l.impl_id)"
+        " WHEN l.onb_stage IS NOT NULL THEN COALESCE(l.impl_id, l.closer_id, l.sdr_id)"
+        " WHEN l.sales_stage IS NOT NULL THEN COALESCE(l.closer_id, l.sdr_id)"
+        " ELSE COALESCE(l.sdr_id, l.closer_id) END FROM v2_lead l WHERE l.id = v2_activity.lead_id)"
+        " WHERE owner_id IS NULL AND done = :no AND cancelled = :no"), {"no": False})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -414,6 +425,7 @@ MIGRATIONS = [
     (23, "2.0.0-alfa.74 · funil de prospecção: etapa Reunião realizada (ganho do SDR)", _reuniao_realizada),
     (24, "2.0.0-alfa.82 · ligações pela API4COM", _ligacoes),
     (25, "2.0.0-alfa.93 · mensagem Confirmação de reunião com o link de confirmação", _link_confirmacao),
+    (26, "2.0.0-alfa.147 · toda atividade em aberto com responsável", _atividades_com_responsavel),
 ]
 
 

@@ -45,14 +45,18 @@ def test_sdr_so_conclui_as_atividades_dele(app):
     confirm = [a for a in _open(app, lead.id) if a.kind == "confirm"][0]
     done = f"/v2/crm/atividades/{confirm.id}/concluir"
     page, focus = _focus(sdr, lead.id, "sdr")
-    assert done in focus and focus.count("bp-chk-none") == 1  # a dele, sim; a reunião, não
+    # 2.0.0-alfa.147: vê e conclui as dele; a reunião, do closer, nem aparece (o líder e o admin veem todas)
+    assert done in focus and "bp-chk-none" not in focus and "Reunião com" not in focus
+    assert "Reunião com" in _focus(admin, lead.id, "sdr")[1]
+    page, focus = _focus(login(app, "carla"), lead.id, "vendas")
+    assert "Reunião com" in focus and done not in page and "Confirmar presença na reunião" not in focus
     assert sdr.post(f"/v2/crm/reunioes/{meeting_id}/resultado", data={"resultado": "compareceu"}).status_code in (302, 403)
     with app.app_context():
         assert db.session.get(V2Meeting, meeting_id).status == "agendada"
         db.session.get(V2Activity, confirm.id).owner_id = db.session.get(V2Lead, lead.id).closer_id
         db.session.commit()
     page, focus = _focus(sdr, lead.id, "sdr")
-    assert done not in page and focus.count("bp-chk-none") == 2
+    assert done not in page and "Confirmar presença na reunião" not in focus
     assert sdr.post(done, data={"resultado": "confirmada"}).status_code in (302, 403)
     with app.app_context():
         assert not db.session.get(V2Activity, confirm.id).done
@@ -100,3 +104,54 @@ def test_ordem_dos_campos_da_atividade(app):
     for form in (record, window):
         places = [form.index(f'name="{name}"') for name in ("tipo", "responsavel", "quando", "titulo", "mensagem")]
         assert places == sorted(places)
+
+
+def test_sem_atividade_propria_no_lead(app):
+    """2.0.0-alfa.147: sem atividade dela no lead, a pessoa não vê as dos outros nem o alerta de negócio parado."""
+    admin, lead, _meeting = _setup(app)
+    with app.app_context():
+        V2Activity.query.filter_by(lead_id=lead.id).update({"owner_id": db.session.get(V2Lead, lead.id).closer_id})
+        db.session.commit()
+    sdr = login(app, "sergio")
+    _page, focus = _focus(sdr, lead.id, "sdr")
+    assert "Você não tem atividade aberta neste lead" in focus and "bp-fitem" not in focus
+    assert "Nenhuma atividade agendada" not in focus
+    assert "Sem atividade agendada" not in sdr.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    assert "bp-fitem" in _focus(admin, lead.id, "sdr")[1]
+
+
+def test_toda_atividade_tem_responsavel(app):
+    """2.0.0-alfa.147: quem agenda fica com a atividade; tirado o SDR, fica com quem tirou, até outro assumir."""
+    from sqlalchemy import text
+
+    from app.v2 import atividades as at
+    from app.v2 import crm, migrations
+    from .test_v2_atividades import _business, _fmt
+
+    admin, lead, _meeting = _setup(app)
+    sdr = login(app, "sergio")
+    sdr.post("/v2/crm/atividades/nova", data={"lead": lead.id, "tipo": "ligacao", "titulo": "Mandar o material",
+                                              "quando": _fmt(_business(2))})
+    _page, focus = _focus(sdr, lead.id, "sdr")
+    assert "Mandar o material" in focus and "(você)" in focus
+    with app.app_context():
+        got = db.session.get(V2Lead, lead.id)
+        sergio, boss = got.sdr_id, 1
+        crm.set_owner(got, "sdr", None, boss)
+        mine = {a.kind for a in at.open_of(got) if a.owner_id == boss}
+        assert mine >= {"t1", "confirm"} and all(a.owner_id for a in at.open_of(got))
+        crm.set_owner(got, "sdr", str(sergio), boss)
+        # as da prospecção voltam para o SDR; a avulsa, criada depois da reunião, segue com quem a recebeu
+        owners = {a.title if a.kind is None else a.kind: a.owner_id for a in at.open_of(got)}
+        assert owners["t1"] == owners["confirm"] == sergio and owners["meeting"] == got.closer_id
+        assert owners["Mandar o material"] == boss
+        # as antigas, sem ninguém: a migração acerta
+        V2Activity.query.filter_by(lead_id=lead.id).update({"owner_id": None})
+        db.session.commit()
+        with db.engine.begin() as conn:
+            migrations._atividades_com_responsavel(conn)
+            assert conn.execute(text("SELECT COUNT(*) FROM v2_activity WHERE owner_id IS NULL AND lead_id = :l"),
+                                {"l": lead.id}).scalar() == 0
+        db.session.expire_all()
+        by_kind = {a.kind: a.owner_id for a in at.open_of(got)}
+        assert by_kind["confirm"] == sergio and by_kind["meeting"] == got.closer_id

@@ -43,7 +43,7 @@ def test_mesma_pessoa_nos_dois_papeis_e_sem_ninguem(app):
     _swap(admin, lead.id, "sdr", new_sdr)  # sai de SDR, mas segue closer: a reunião fica
     assert _owners(app, lead.id) == {"t1": new_sdr, "confirm": new_sdr, "meeting": closer_id}
     _swap(admin, lead.id, "sdr", None)
-    assert _owners(app, lead.id) == {"t1": None, "confirm": None, "meeting": closer_id}
+    assert _owners(app, lead.id) == {"t1": 1, "confirm": 1, "meeting": closer_id}  # com o admin que tirou (alfa.147)
     assert admin.get(f"/v2/crm/leads/{lead.id}?funil=sdr").status_code == 200
     _swap(admin, lead.id, "sdr", new_sdr)
     assert _owners(app, lead.id) == {"t1": new_sdr, "confirm": new_sdr, "meeting": closer_id}

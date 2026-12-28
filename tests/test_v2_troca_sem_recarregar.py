@@ -1,4 +1,4 @@
-"""2.0.0-alfa.147: metas e bases são trocadas no lugar depois de um envio (v2.js). Um script solto no fim da página só não
+"""2.0.0-alfa.148: metas e bases são trocadas no lugar depois de um envio (v2.js). Um script solto no fim da página só não
 obriga a recarregar quando está marcado com data-swap; tela nova com script sem a marca volta a recarregar."""
 
 import re

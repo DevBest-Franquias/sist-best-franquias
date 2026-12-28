@@ -22,6 +22,9 @@ def test_ve_exatamente_o_que_a_pessoa_ve(app):
     assert _enter(admin, sergio).status_code == 302
     page, own = _board(admin), _board(login(app, "sergio"))
     assert "Vendo como <b>Sergio</b>" in page and "Vendo como" not in own
+    # 2.0.0-alfa.147: reduzido no rodapé do menu, logo acima do logo, e não mais solto sobre a tela
+    side = page.split('id="v2-menu"')[1].split("</aside>")[0]
+    assert "/v2/ver-como/sair" in side.split('class="v2-side-scroll"')[1].split('class="v2-brand"')[0]
     assert "Ana Prado" in page and "Bia Reis" not in page and "data-pick-start" not in page
     # o menu e o quadro são iguais aos da pessoa
     for start, end in (('id="v2-menu"', "</aside>"), ('class="v2-board"', "</main>")):

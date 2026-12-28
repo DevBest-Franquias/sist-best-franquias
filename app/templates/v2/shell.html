@@ -41,14 +41,15 @@
     })();
   </script>
 </head>
-<body class="v2{{ ' is-ver-como' if ver_como_ativo() }}">
-{#- Admin vendo o sistema como outra pessoa (app/ver_como.py) -#}
-{% if ver_como_ativo() %}
-<div class="v2-ver-como" role="status">
-  <span class="v2-ver-como-who">{{ icon('eye', 16) }}<span>Vendo como <b>{{ current_user.display_name }}</b> <small>{{ current_user.v2_level }} · só visualização, nada é gravado</small></span></span>
-  <form method="post" action="{{ url_for('v2.ver_como_sair') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm" type="submit">{{ icon('log-out', 14) }}Voltar para minha conta</button></form>
+<body class="v2">
+{#- Admin vendo o sistema como outra pessoa (app/ver_como.py). Desde a 2.0.0-alfa.147, reduzido no rodapé do menu; no celular,
+    em que o menu fica fechado, na faixa do botão que abre ele -#}
+{% macro ver_como_bar() %}{% if ver_como_ativo() %}
+<div class="v2-ver-como" role="status" title="Vendo como {{ current_user.display_name }} ({{ current_user.v2_level }}): só visualização, nada é gravado">
+  {{ icon('eye', 16) }}<span class="v2-ver-como-who"><small>Vendo como <b>{{ current_user.display_name }}</b></small><small>Só visualização</small></span>
+  <form method="post" action="{{ url_for('v2.ver_como_sair') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm" type="submit" title="Voltar para minha conta" aria-label="Voltar para minha conta">{{ icon('log-out', 14) }}<span>Voltar</span></button></form>
 </div>
-{% endif %}
+{% endif %}{% endmacro %}
 {% block body %}
 <div class="v2-shell">
   <aside class="v2-side" id="v2-menu" aria-label="Menu do sistema">
@@ -171,6 +172,7 @@
     </div>
     {% endif %}
     </div>
+    {{ ver_como_bar() }}
     <div class="v2-brand">
       <a href="{{ url_for('v2.home') }}" title="Início">
         <img class="only-light" src="{{ url_for('static', filename='brand/logo-roxoescuro.png') }}" alt="Best Franquias">
@@ -204,6 +206,7 @@
     {#- só no celular e no tablet: o botão que abre o menu (no computador não há barra no topo) -#}
     <header class="v2-top">
       <button type="button" class="icon-btn v2-menu-open" data-menu-open aria-controls="v2-menu" aria-expanded="false" aria-label="Abrir o menu">{{ icon('menu', 18) }}</button>
+      {{ ver_como_bar() }}
     </header>
 
     <main class="container v2-page {% block main_class %}{% endblock %}">
