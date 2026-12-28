@@ -9,7 +9,7 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.152] — 28/12/2026 · Movimento igual no sistema inteiro e funis de arrastar
+## [2.0.0-alfa.153] — 28/12/2026 · Movimento igual no sistema inteiro e funis de arrastar
 
 - **Pipeline SDR, Pipeline Closer e Funil de onboarding**: dá para arrastar o card de uma etapa para outra, com o mesmo movimento do
   painel de implantação. As regras são as da ficha: as etapas que não valem ficam apagadas e, se soltar nelas, o card volta e o
@@ -20,6 +20,11 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 - **Seletores e abas**: a marca da opção escolhida desliza de uma para a outra, também quando a opção abre outra página e nas
   comissões.
 - **Quadros**: ao arrastar perto da borda, o quadro rola sozinho até as últimas etapas.
+
+## [2.0.0-alfa.152] — 28/12/2026 · Agendar reunião sem a qualificação
+
+- **Agendar reunião**: não exige mais as respostas da qualificação do SDR.
+- **Qualificação SDR**: com a reunião já agendada e a qualificação em branco, a ficha mostra Preencher qualificação para o SDR.
 
 ## [2.0.0-alfa.151] — 28/12/2026 · Etapas do lead numa cor só
 

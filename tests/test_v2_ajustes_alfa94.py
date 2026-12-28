@@ -87,13 +87,23 @@ def test_gravacao_que_nao_veio(app):
     assert admin.get(f"/v2/crm/ligacoes/{call_id}/estado").get_json()["record"] is None
 
 
-def test_gravacao_sem_as_respostas_tambem_nao(app):
+def test_agendar_nao_exige_a_qualificacao(app):
+    """2.0.0-alfa.152: agenda sem nenhuma resposta; depois, o SDR ainda consegue preencher pela ficha."""
     admin, lead_id, url, form = _ready(app)
-    admin.post(f"{url}/qualificacao", data={"s2_grav": "https://gravacao.example.com/1", "q_atual": ""})
     with app.app_context():
-        assert crm.schedule_missing(db.session.get(V2Lead, lead_id)) == "1 de 5 respostas da qualificação"
+        saved = db.session.get(V2Lead, lead_id)
+        saved.set_fields({})
+        db.session.commit()
+        assert crm.qual_missing(saved) == 5
+    assert "Preencher qualificação" not in admin.get(url).get_data(as_text=True)
     admin.post(f"{url}/reuniao", data=form)
-    assert _stage(app, lead_id) == "tentativa"
+    assert _stage(app, lead_id) == "reuniao"
+    assert "Preencher qualificação" in admin.get(f"{url}?funil=sdr").get_data(as_text=True)
+    closer = login(app, "carla").get(f"{url}?funil=vendas").get_data(as_text=True)
+    assert "<span>Aguardando</span>" in closer and "Preencher qualificação" not in closer
+    admin.post(f"{url}/qualificacao", data={k: v for k, v in QUAL.items() if k != "s2_grav"})
+    page = admin.get(f"{url}?funil=sdr").get_data(as_text=True)
+    assert "Preencher qualificação" not in page and "Ver qualificação" in page
 
 
 def test_ligacao_gravada_pelo_bestpipe_vale(app):

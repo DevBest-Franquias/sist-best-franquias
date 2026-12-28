@@ -1,4 +1,4 @@
-/* Movimento da nova versão (2.0.0-alfa.152), igual em todas as telas:
+/* Movimento da nova versão (2.0.0-alfa.153), igual em todas as telas:
    - quadros: o card acompanha o mouse, os outros abrem espaço e ele pousa no lugar;
    - listas e cards deslizam até a posição nova quando a tela é atualizada ou filtrada, e barras e círculos vão do valor
      antigo para o novo;

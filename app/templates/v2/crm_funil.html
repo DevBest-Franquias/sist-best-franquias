@@ -7,7 +7,7 @@
 {% block title %}{{ board_title }}{% endblock %}
 {% block version_footer %}{% endblock %}{# os quadros dos funis ficam sem o rodapé da versão #}
 {% block content %}
-{#- 2.0.0-alfa.152: arrastar entre as etapas (v2-movimento.js), com as mesmas regras e envios da ficha -#}
+{#- 2.0.0-alfa.153: arrastar entre as etapas (v2-movimento.js), com as mesmas regras e envios da ficha -#}
 {% macro drag_attrs(l) -%}
 {% set mv = moves[l.id] -%}
 data-drag data-lead="{{ l.id }}" data-go="{{ mv.go }}" data-move="{{ url_for('v2.crm_play' if waiting(l) and sdr else ('v2.crm_move_sdr' if sdr else ('v2.crm_move_onb' if onb else 'v2.crm_move_sales')), lead_id=l.id) }}" data-ficha="{{ url_for('v2.crm_lead', lead_id=l.id, funil=funnel) }}"{% if mv.hold %} data-hold="{{ mv.hold }}"{% endif %}

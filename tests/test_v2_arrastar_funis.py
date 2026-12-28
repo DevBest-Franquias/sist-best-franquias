@@ -1,4 +1,4 @@
-"""2.0.0-alfa.152: arrastar o card nos funis. O quadro diz para onde cada card pode ir e usa os mesmos envios da ficha."""
+"""2.0.0-alfa.153: arrastar o card nos funis. O quadro diz para onde cada card pode ir e usa os mesmos envios da ficha."""
 
 import re
 

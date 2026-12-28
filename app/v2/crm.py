@@ -681,13 +681,6 @@ def qual_missing(lead: V2Lead) -> int:
     return len(QUAL_REQUIRED) - qual_count(lead)
 
 
-def schedule_missing(lead: V2Lead) -> str:
-    """O que falta preencher para agendar a reunião (vazio: nada). Só as respostas da qualificação: a gravação da ligação
-    deixou de ser exigida (2.0.0-alfa.134)."""
-    missing = qual_missing(lead)
-    return f"{missing} de {len(QUAL_REQUIRED)} respostas da qualificação" if missing else ""
-
-
 def _recording_seconds(lead: V2Lead, link: str, measured) -> int | None:
     """Duração da gravação colada (2.0.0-alfa.96): a da ligação do BestPipe com esse link ou a lida pelo navegador."""
     if not link:
@@ -981,7 +974,7 @@ NO_CLOSER = "Nenhum closer cadastrado: um administrador precisa marcar a funçã
 def schedule(lead: V2Lead, form, user_id: int, commit: bool = True, activity=None,
              replacing: V2Meeting | None = None) -> V2Meeting:
     """Agenda a reunião. O lead vai para Reunião agendada nos dois funis. A qualificação do SDR
-    precisa estar completa (regra do protótipo). Com `replacing` (Remarcar reunião, 2.0.0-alfa.91), a reunião que estava
+    não é exigida (2.0.0-alfa.152): dá para preencher antes ou depois. Com `replacing` (Remarcar reunião, 2.0.0-alfa.91), a reunião que estava
     marcada vira no-show do potencial franqueado e o lead continua em Reunião agendada, agora com a nova."""
     from . import atividades
 
@@ -993,9 +986,6 @@ def schedule(lead: V2Lead, form, user_id: int, commit: bool = True, activity=Non
         raise Refused("Só dá para agendar a partir de Tentativa de contato, Retorno de contato ou Reagendar.")
     if lead.sales_stage and lead.sales_stage != "reuniao":
         raise Refused("O lead já está no funil de vendas.")
-    missing = schedule_missing(lead) if replacing is None else ""
-    if missing:
-        raise Refused(f"Para agendar a reunião, falta preencher {missing}.")
     when = parse_when(form.get("quando"))
     if when is None:
         raise Refused("Informe a data e a hora da reunião.")
@@ -1470,7 +1460,7 @@ CAN_SCHEDULE = ("tentativa", "retorno", "reagendar")  # etapas de onde a barra d
 
 
 def board_moves(funnel: str, leads: list[V2Lead], user) -> dict[int, dict]:
-    """Para onde cada card pode ser arrastado no quadro (2.0.0-alfa.152), com as mesmas regras da ficha. go: etapas, com a
+    """Para onde cada card pode ser arrastado no quadro (2.0.0-alfa.153), com as mesmas regras da ficha. go: etapas, com a
     janela da ficha que a etapa pede ("perdido:perdido"); hold: por que o card não anda agora. Fora do dicionário, a pessoa
     só vê o card. Quem decide de verdade continua sendo o envio (play, move_sdr, move_sales e move_onb)."""
     ids = [lead.id for lead in leads]

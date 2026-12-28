@@ -2415,7 +2415,7 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 /* 2.0.0-alfa.150: Cancelar (reunião) e Perdido com a linha em volta também vermelha */
 .btn.bp-lose, .btn.bp-lose:hover { border-color: var(--danger); }
 
-/* 2.0.0-alfa.152: a marca da opção escolhida é uma camada atrás do texto, para deslizar de uma opção para a outra
+/* 2.0.0-alfa.153: a marca da opção escolhida é uma camada atrás do texto, para deslizar de uma opção para a outra
    (v2-movimento.js). A cor de cada seletor vem de --marca. */
 :is(.bp-seg .on, .bp-hchips button.on, .bp-ctabs button.on, .v2-fe-abas [aria-selected="true"], .v2-me-seg [aria-pressed="true"], .segmented-links a.is-active, .tabs .tab.is-active):is(*, :hover) { position: relative; isolation: isolate; background: transparent; transition: color .2s ease; }
 :is(.bp-seg .on, .bp-hchips button.on, .bp-ctabs button.on, .v2-fe-abas [aria-selected="true"], .v2-me-seg [aria-pressed="true"], .segmented-links a.is-active, .tabs .tab.is-active)::before { content: ""; position: absolute; left: 0; top: 0; z-index: -1; width: 100%; height: 100%; border-radius: inherit; background: var(--marca, var(--btn-primary-bg)); }
