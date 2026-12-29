@@ -2608,8 +2608,8 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
 .v2-cof-steps small { color: var(--text-muted); white-space: nowrap; }
 .v2-cof-form .v2-cof-docs li { flex-wrap: nowrap; font-size: 13px; }
 .v2-cof-form .v2-cof-docs li small { display: block; }
-:is(#cof, #formulario, #contratos) > summary > .bp-bd { margin-left: auto; }
-:is(#cof, #formulario, #contratos) > summary > .bp-bd + .chev { margin-left: 0; }
+:is(#cof, #formulario, #contratos, #pagamento) > summary > .bp-bd { margin-left: auto; }
+:is(#cof, #formulario, #contratos, #pagamento) > summary > .bp-bd + .chev { margin-left: 0; }
 #formulario > summary > span:nth-of-type(2) { font-size: 13px; letter-spacing: -.01em; }
 
 /* Janelas destacadas do fundo (2.0.0-alfa.174): superfície mais clara, contorno e fundo mais escuro atrás */
@@ -2798,3 +2798,16 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .v2-avisos .v2-aviso-ex { color: var(--text-muted); font-size: 13.5px; }
 .v2-aviso-who { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--text-strong); }
 @media (max-width: 760px) { .v2-avisos > li { grid-template-columns: 36px minmax(0, 1fr); } .v2-aviso-who { grid-column: 2; margin-top: 6px; } }
+
+/* Pagamento, na ficha do lead (2.0.0-alfa.205) */
+.v2-pay dl + dl, .v2-pay-obs { padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+.v2-pay dd { text-align: right; }
+.v2-pay-obs { font-size: 13px; }
+.v2-pay-obs span { color: var(--text-muted); }
+.v2-pay-obs p { margin: 4px 0 0; color: var(--text-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
+.v2-pay-form[hidden], .v2-pay-in[hidden] { display: none; }
+.v2-pay-form .bp-yesno label { flex: 1; }
+.v2-pay-form .bp-yesno span { width: 100%; }
+#pagamento > summary > .bp-bd + .bp-sec-edit { margin-left: 0; }
+#pagamento > summary > .bp-sec-edit[hidden] + .chev { margin-left: 0; }
+.v2-pay-form fieldset.field { border: 0; padding: 0; margin: var(--space-1) 0 0; min-width: 0; }

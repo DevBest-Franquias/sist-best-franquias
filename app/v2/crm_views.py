@@ -571,7 +571,7 @@ def crm_lead(lead_id):
 
     cof_pode = crm.secoes.can("cof")
     cofs = cof_telas.do_lead(lead) if cof_pode else []
-    from . import cof_publico, cof_views, dados_lead
+    from . import cof_publico, cof_views, dados_lead, pagamento
 
     from .cof_envio import no_pipeline
 
@@ -584,6 +584,7 @@ def crm_lead(lead_id):
                            unit=onboarding.unit_rows(lead), step_titles=onboarding.step_titles(lead), cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
                            cof_ficha=cof_views.da_ficha(lead, cofs) if cof_pode else {},
                            cof_no_pipeline=no_pipeline(lead),
+                           pagamento=pagamento.da_ficha(lead) if funnel != "sdr" and lead.sales_stage and show["sales"] else None,
                            # a próxima etapa pede a COF (2.0.0-alfa.99): a seção já vem aberta
                            cof_falta=lead.sales_stage in crm.BEFORE_COF and crm.held(lead) and crm.cof_missing(lead),
                            cof_ligado=cof_pode and cof_publico.ligado(), items=items, journey=crm.journey(items),
@@ -942,6 +943,23 @@ def crm_edit(lead_id):
         flash(str(refused), "error")
     else:
         flash("Dados salvos." if changes else "Nada mudou nos dados.", "success")
+    return _back(lead)
+
+
+@bp.route("/crm/leads/<int:lead_id>/pagamento", methods=["POST"])
+def crm_pagamento(lead_id):
+    from . import pagamento
+
+    lead = _act(lead_id, "sales")
+    if not lead.sales_stage:
+        abort(404)
+    try:
+        changed = pagamento.save(lead, request.form, current_user.id)
+    except crm.Refused as refused:
+        db.session.rollback()
+        flash(str(refused), "error")
+    else:
+        flash("Pagamento salvo." if changed else "Nada mudou no pagamento.", "success")
     return _back(lead)
 
 

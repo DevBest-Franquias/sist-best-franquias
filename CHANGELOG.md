@@ -17,6 +17,13 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 - **Bases de leads**: clicar no telefone abre Contatos feitos, com Atualizar do Pipedrive (procura aquele número lá e traz o que falta,
   inclusive o antigo) e Registrar à mão (canal, data e quantas vezes). O registro à mão guarda quem fez e pode ser apagado.
 
+## [2.0.0-alfa.205] — 29/12/2026 · Seção Pagamento na ficha do lead
+
+- **Pipeline Closer**: a ficha tem a seção 6, Pagamento: se terá entrada (com o valor e a forma de pagamento), o valor restante da taxa
+  de franquia, a forma de pagamento e observações extras. Dá para salvar aos poucos e editar depois pelo lápis. Aparece para o closer do
+  lead, líderes e administradores.
+- Os campos de valor aceitam só números e já escrevem o ponto dos milhares e a vírgula dos centavos.
+
 ## [2.0.0-alfa.204] — 29/12/2026 · Buscar uma pessoa no Pipedrive e levar direto ao onboarding
 
 - **Bases de leads**: Importar contatos → Buscar no Pipedrive acha uma pessoa de lá por nome, telefone, e-mail ou título do negócio, mesmo
