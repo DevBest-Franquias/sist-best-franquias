@@ -80,6 +80,8 @@ def test_contrato_na_ficha(app, r2):  # noqa: F811
     assert new in contrato and "disabled" not in contrato
     page = client.get(new.replace("&amp;", "&")).get_data(as_text=True)
     assert f'href="{url}#contratos"' in page and "Trocar candidato" not in page
+    assert page.count("data-opcional>") == 1  # só o complemento é opcional (2.0.0-alfa.172)
+    assert "data-opcional" in page.split('data-campo="complemento"')[1].split(">")[0]
     resp = client.post("/v2/cof/contratos/novo", data={"envio": ENVIO_ID, "lead": lead_id, "tipo": "home_office",
                                                        "modelo_id": MODELO_ID, "v__taxa_franquia": "R$ 50.000,00"})
     assert resp.status_code == 302 and resp.headers["Location"].endswith(url + "#contratos")
