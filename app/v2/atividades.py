@@ -724,6 +724,7 @@ def on_meeting_result(lead: V2Lead, meeting: V2Meeting, status: str, user_id: in
 
 
 COF_KIND, COF_TITLE, COF_MINUTES = "cof", "Enviar COF", 10
+COF_NEXT = {"type": "ligacao_whatsapp", "days": 10, "title": "Prazo da COF: verificar liberação para CFE"}
 
 
 def after_held(lead: V2Lead, meeting: V2Meeting, user_id: int | None) -> None:
@@ -858,7 +859,7 @@ def _sales_results(lead: V2Lead) -> list[Result]:
     if held:
         items += [
             Result("realizada", "COF enviada" if stage == "aguarda_cof" else "Reunião realizada · COF enviada", to="cof", funnel="vendas",
-                   next={"type": "ligacao_whatsapp", "days": 10, "title": "Prazo da COF: verificar liberação para CFE"}),
+                   next=COF_NEXT),
             Result("cfe", "Prazo da COF cumprido · apto para CFE", to="apto_cfe", funnel="vendas",
                    next={"type": "video", "days": 2, "title": "Reunião de alinhamentos finais"}),
             Result("alinhado", "Alinhamentos finais feitos", to="alinhamentos", funnel="vendas",
@@ -878,6 +879,27 @@ def _sales_results(lead: V2Lead) -> list[Result]:
     if held:
         items.append(Result("desistiu", "Desistiu / sem fit", to="perda", loss="Desistiu do negócio", funnel="vendas"))
     return items
+
+
+def _cof_results(lead: V2Lead) -> list[Result]:
+    """Atividade Enviar COF (2.0.0-alfa.195): a COF foi enviada ou não precisa mais. O clique em Enviar pelo WhatsApp já
+    conclui com a primeira (cof_enviada)."""
+    from . import crm
+
+    sent = Result("realizada", "COF enviada", funnel="vendas", no_next=True)  # reenvio: o lead já passou para COF
+    if lead.sales_stage in crm.BEFORE_COF:
+        sent = Result("realizada", "COF enviada", to="cof", funnel="vendas", next=COF_NEXT,
+                      blocked=crm.COF_FIRST if crm.cof_missing(lead) else "")
+    return [sent, Result("desistiu", "Envio não necessário: cliente não seguiu", to="perda", loss="Desistiu do negócio",
+                         funnel="vendas")]
+
+
+def cof_enviada(lead: V2Lead, user_id: int) -> str | None:
+    """COF enviada pelo WhatsApp: a atividade Enviar COF em aberto é concluída como COF enviada (2.0.0-alfa.195)."""
+    for activity in open_of(lead):
+        if activity.kind == COF_KIND and can_complete(activity, lead):
+            return complete(activity, lead, {"resultado": "realizada"}, user_id)
+    return None
 
 
 def _onb_results(lead: V2Lead) -> list[Result]:
@@ -913,6 +935,8 @@ def funnel_of(activity: V2Activity, lead: V2Lead) -> str:
 def results_for(activity: V2Activity, lead: V2Lead) -> list[Result]:
     if activity.kind == "meeting":
         return []
+    if activity.kind == COF_KIND and lead.sales_stage and lead.sales_stage not in ("ganho", "perda"):
+        return _cof_results(lead)
     funnel = funnel_of(activity, lead)
     if funnel in ("onboarding", "vendas"):
         found = _onb_results(lead) if funnel == "onboarding" else _sales_results(lead)

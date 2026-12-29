@@ -321,7 +321,7 @@ def cof_whatsapp(envio_id):
     """Enviar pelo WhatsApp (2.0.0-alfa.183): marca a COF como enviada ao candidato e abre a conversa."""
     from flask import jsonify
 
-    from . import cof_envio
+    from . import atividades, cof_envio, crm
 
     item = _envio(envio_id)
     if not _ligado() or item.cancelada_em:
@@ -330,6 +330,15 @@ def cof_whatsapp(envio_id):
     url = _links(item, modelo, cof_envio.formulario_liberado(item))["whatsapp"]
     cof_envio.registrar_whatsapp(item, cof_envio.pessoa_de(current_user))
     lead = _lead(request.form.get("lead"))
+    dono = _lead(item.lead_id)
+    try:  # 2.0.0-alfa.195: o envio já conclui a atividade Enviar COF
+        feito = atividades.cof_enviada(dono, current_user.id) if dono else None
+    except (atividades.Refused, crm.Refused) as refused:
+        db.session.rollback()
+        flash(f"A COF foi enviada, mas a atividade Enviar COF continua aberta: {refused}", "error")
+    else:
+        if feito:
+            flash(feito, "success")
     back = url_for("v2.crm_lead", lead_id=lead.id, _anchor="cof") if lead else url_for("v2.cof_envio", envio_id=item.id)
     if request.headers.get("X-Modal-Form") == "1":
         return jsonify(whatsapp=url, location=back)
