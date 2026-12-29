@@ -1282,7 +1282,7 @@ def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str 
 
 # ------------------------------------------------------------------ onboarding (implantador)
 
-def start_onboarding(lead: V2Lead, impl: User, user_id: int | None) -> None:
+def start_onboarding(lead: V2Lead, impl: User, user_id: int | None, starts_on: date | None = None) -> None:
     """Contrato ganho: o lead vai para Início do onboarding com o implantador escolhido, com todos os dados, notas e
     registros. O closer continua vendo o lead (leitura) na coluna Ganho do funil de vendas."""
     lead.impl_id = impl.id
@@ -1291,7 +1291,7 @@ def start_onboarding(lead: V2Lead, impl: User, user_id: int | None) -> None:
     from . import onboarding
 
     db.session.flush()
-    onboarding.ensure_plan(lead, user_id)
+    onboarding.ensure_plan(lead, user_id, starts_on)
 
 
 def onb_targets(lead: V2Lead) -> list[tuple[str, str]]:

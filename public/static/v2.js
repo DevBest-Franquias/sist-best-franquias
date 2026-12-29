@@ -1664,7 +1664,7 @@ document.addEventListener("change", function (e) {
   sel.form.querySelectorAll("[data-entry-for]").forEach(function (box) {
     var on = box.dataset.entryFor === funnel;
     box.hidden = !on;
-    box.querySelector("select").disabled = !on;
+    box.querySelectorAll("select, input").forEach(function (f) { f.disabled = !on; });
   });
 });
 

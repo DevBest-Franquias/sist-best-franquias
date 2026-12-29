@@ -1,0 +1,34 @@
+{% extends "v2/layout.html" %}
+{#- Buscar no Pipedrive (2.0.0-alfa.204): traz uma pessoa de lá para o pipeline ou o onboarding, com o histórico -#}
+{% block title %}Buscar no Pipedrive{% endblock %}
+{% block content %}
+<div class="v2-head v2-head-row">
+  <div><h1>Buscar no Pipedrive</h1><p class="muted">Traga uma pessoa específica, com o histórico dela, para o pipeline ou o onboarding.</p></div>
+  <a class="btn btn-sm" href="{{ url_for('v2_main.dashboard') }}">{{ icon('chevron-left', 14) }}Bases de leads</a>
+</div>
+<form class="v2-find-form" method="get" role="search" data-live>
+  <label class="v2-searchbar">{{ icon('search', 16) }}<input type="search" name="busca" value="{{ found.text }}" autocomplete="off" autofocus placeholder="Nome, telefone, e-mail ou título do negócio" aria-label="Buscar pessoa do Pipedrive"></label>
+</form>
+<div data-live-area class="v2-find-area">
+  {% if found.error %}<p class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>{{ found.error }}</span></p>{% endif %}
+  {% if found.short %}<p class="bp-hint">{{ icon('info', 16) }}<span>Digite pelo menos 3 letras ou números.</span></p>
+  {% elif found.rows %}
+  <section class="card"><div class="bp-list">
+    {% for r in found.rows %}
+    <div class="bp-arow" id="pessoa-{{ r.id }}"><span class="bp-ai">{{ icon('user', 16) }}</span>
+      <div class="bp-at"><b>{{ r.name }}</b>
+        <span>{% for p in r.phones %}{{ p|phone }}{{ ' · ' if not loop.last }}{% else %}sem telefone{% endfor %}{% if r.emails %} · {{ r.emails|join(', ') }}{% endif %}</span>
+        {% for state, text in r.deals %}<span><b class="bp-bd {{ {'Ganho': 'green', 'Perdido': 'red'}.get(state, '') }}">{{ state }}</b> {{ text }}</span>{% else %}<span>Sem negócio copiado</span>{% endfor %}
+        {% if r.last %}<span>Última atividade em {{ r.last.strftime('%d/%m/%Y') }}</span>{% endif %}
+        {% if r.card %}<span>No BestPipe: {{ stage_label(r.card) }}</span>{% endif %}</div>
+      <span class="bp-ab">
+        {% if r.card %}<a class="btn btn-sm" href="{{ url_for('v2.crm_lead', lead_id=r.card.id) }}">{{ icon('kanban', 14) }}Abrir card</a>{% endif %}
+        {% if not r.card or r.onboarding %}<a class="btn btn-sm btn-primary" data-modal href="{{ url_for('v2.crm_pipe_person', person_id=r.id) }}">{{ icon('rocket' if r.card else 'download', 14) }}{{ 'Levar para o onboarding' if r.card else 'Trazer' }}</a>{% endif %}
+      </span></div>
+    {% endfor %}
+  </div>
+  {% if found.more %}<p class="muted small">Mostrando os primeiros {{ found.rows|length }}. Digite mais para encontrar os outros.</p>{% endif %}</section>
+  {% elif found.text %}<p class="bp-hint">{{ icon('info', 16) }}<span>Ninguém encontrado com "{{ found.text }}".</span></p>{% endif %}
+  {% if found.text and not found.short and found.can_ask and not found.there %}<p class="muted small">Não achou? <a href="{{ url_for('v2.crm_pipe_search', busca=found.text, la=1) }}">Procurar direto no Pipedrive</a></p>{% endif %}
+</div>
+{% endblock %}

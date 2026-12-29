@@ -15,7 +15,8 @@ trabalhado" quando o telefone dele (ou o próprio contato) já tem card no CRM (
   desfeitos (o contato continua na base, sem card, e volta a ficar disponível).
 """
 
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import case, func, or_, select
 
@@ -218,6 +219,17 @@ def card_of(contact_id: int, sdr_id: int, user_id: int) -> V2Lead:
 SDR_ENTRIES = ("novo", "tentativa", "retorno", "reagendar")
 SALES_ENTRY = "aguarda_cof"
 RESUME = "Retomar contato"
+ONB_ENTRY = "inicio"  # contrato já ganho no Pipedrive: direto ao onboarding, só líderes e administradores (2.0.0-alfa.204)
+
+
+@dataclass
+class Source:
+    """Quem vai para o pipeline sem estar numa base (vem do Pipedrive). Tem os mesmos campos que se usam do Contact."""
+    full_name: str
+    phone: str | None
+    email: str | None = None
+    base_id: int | None = None
+    id: int | None = None
 
 
 def entries(user) -> list[tuple[str, str, str]]:
@@ -226,18 +238,55 @@ def entries(user) -> list[tuple[str, str, str]]:
     out = [("sdr", k, crm.SDR_LABEL[k]) for k in SDR_ENTRIES] if team or "sdr" in functions else []
     if team or "closer" in functions:
         out.append(("vendas", SALES_ENTRY, crm.SALES_LABEL[SALES_ENTRY]))
+    if team:
+        out.append(("onboarding", ONB_ENTRY, crm.ONB_LABEL[ONB_ENTRY]))
     return out
 
 
 def card_for(contact) -> V2Lead | None:
     """Card que já existe para o contato (pelo contato ou pelo telefone, com ou sem o 9)."""
-    return (V2Lead.query.filter(or_(V2Lead.contact_id == contact.id, V2Lead.phone.in_(crm._same_phones(contact.phone))))
-            .order_by(V2Lead.id.desc()).first())
+    same = [V2Lead.phone.in_(crm._same_phones(contact.phone))] if contact.phone else []
+    same += [V2Lead.contact_id == contact.id] if contact.id else []
+    return V2Lead.query.filter(or_(*same)).order_by(V2Lead.id.desc()).first() if same else None
 
 
-def add_contact(contact, stage: str, sdr_id, closer_id, user, history=None) -> tuple[V2Lead, int]:
-    """Leva um contato da base para o pipeline comercial, na etapa em que a negociação está, com o histórico do Pipedrive
-    (pipe_historico.Found). Devolve (lead, registros trazidos)."""
+def _day(value, missing: str, future: bool) -> date:
+    try:
+        day = date.fromisoformat(value or "")
+    except ValueError:
+        raise crm.Refused(missing) from None
+    today = now_br().date()
+    if day < today - timedelta(days=3650) or day > today + timedelta(days=365 if future else 0):
+        raise crm.Refused(missing)
+    return day
+
+
+def to_onboarding(lead: V2Lead, form, user) -> None:
+    """Contrato ganho fora daqui: o card vai para Início do onboarding. O ganho fica com a data informada, que é a que conta nas
+    metas do closer. Vale para card novo ou para o que já estava em outro pipeline. Não faz commit."""
+    if not crm.is_team(user):
+        raise crm.Refused("Só líderes e administradores levam direto para o onboarding.")
+    if lead.onb_stage:
+        raise crm.Refused(f"{lead.name} já está no onboarding.")
+    if crm.open_meeting(lead) is not None:
+        raise crm.Refused("Há uma reunião em aberto: registre o resultado dela ou cancele antes, na ficha.")
+    impl = crm._pick(form.get("implantador"), crm.implantador_choices(), "Escolha o implantador que vai cuidar do onboarding.")
+    won = _day(form.get("ganho_em"), "Informe a data do contrato ganho (até hoje).", False)
+    starts = _day(form.get("inicio_em"), "Informe o início do cronograma.", True)
+    if form.get("closer"):
+        lead.closer_id = crm._pick(form.get("closer"), crm.closer_choices(), "Escolha um closer da lista.").id
+    lead.entrada = lead.entrada or crm.ENTRY_PIPE
+    lead.lost_reason = lead.sales_lost_reason = None
+    if lead.sdr_stage != crm.SDR_WIN:
+        crm._set_sdr(lead, crm.SDR_WIN, user.id, "Contrato já ganho no Pipedrive")
+    if lead.sales_stage != "ganho":
+        crm._set_sales(lead, "ganho", user.id, "Contrato ganho no Pipedrive", min(datetime.combine(won, time(12)), now_br()))
+    crm.start_onboarding(lead, impl, user.id, starts)
+
+
+def add_contact(contact, stage: str, sdr_id, closer_id, user, history=None, form=None) -> tuple[V2Lead, int]:
+    """Leva um contato da base, ou uma pessoa do Pipedrive (Source), para o pipeline, na etapa em que a negociação está, com o
+    histórico do Pipedrive (pipe_historico.Found). form: os campos do onboarding. Devolve (lead, registros trazidos)."""
     from sqlalchemy.exc import IntegrityError
 
     from .. import ver_como
@@ -258,11 +307,11 @@ def add_contact(contact, stage: str, sdr_id, closer_id, user, history=None) -> t
     if funnel == "vendas":
         closer = crm._pick(closer_id, crm.closer_choices(), "Escolha o closer que cuida do contato.").id
     now, names = now_br(), crm.people()
-    origin = " ".join(db.session.get(Base, contact.base_id).name.split())[:120]
+    origin = " ".join(db.session.get(Base, contact.base_id).name.split())[:120] if contact.base_id else "Pipedrive"
     lead = V2Lead(name=contact.full_name[:255], phone=contact.phone, email=contact.email, category="outbound",
                   origin=origin, base_id=contact.base_id, contact_id=contact.id, sdr_id=sdr, closer_id=closer,
                   sdr_stage="novo" if funnel == "sdr" else crm.SDR_WIN, sdr_stage_at=now,
-                  entrada=crm.ENTRY_PIPE if funnel == "vendas" else None, created_at=now, created_by=user.id, updated_at=now)
+                  entrada=None if funnel == "sdr" else crm.ENTRY_PIPE, created_at=now, created_by=user.id, updated_at=now)
     db.session.add(lead)
     try:
         db.session.flush()
@@ -270,14 +319,16 @@ def add_contact(contact, stage: str, sdr_id, closer_id, user, history=None) -> t
         db.session.rollback()
         raise crm.Refused("Esse contato já tem card no Pipeline.") from None
     who = names.get(sdr if funnel == "sdr" else closer)
-    text = f"origem {origin} · contato levado da base para o pipeline"
+    text = f"origem {origin} · " + ("contato levado da base para o pipeline" if contact.base_id else "trazido do Pipedrive")
     text += f" · {'SDR' if funnel == 'sdr' else 'closer'} {who.display_name}" if who else ""
-    db.session.add(V2LeadEvent(lead_id=lead.id, kind="criado", funnel=funnel, to_stage="novo" if funnel == "sdr" else None,
+    db.session.add(V2LeadEvent(lead_id=lead.id, kind="criado", funnel="sdr" if funnel == "sdr" else "vendas", to_stage="novo" if funnel == "sdr" else None,
                                text=text, user_id=user.id, at=now))
     brought = pipe_historico.save(lead, history) if history is not None else 0
     if funnel == "vendas":
         crm._set_sales(lead, stage, user.id, "Reunião realizada antes de entrar no BestPipe", now)
         atividades.after_held(lead, None, user.id)
+    elif funnel == "onboarding":
+        to_onboarding(lead, form or {}, user)
     elif stage != "novo":
         crm._set_sdr(lead, stage, user.id, "Etapa em que a negociação estava", now)
     db.session.flush()

@@ -93,7 +93,7 @@ ENVIOS_ENDPOINTS = {"activity_uploads", "upload_activity", "activity_upload_dele
 # Telas do CRM próprio -> seção
 CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_manual_leads": "bases", "crm_base_search": "bases", "crm_lead_delete": "bases", "crm_cadastrar_lead": "bases",
                  "crm_importar_base": "bases", "crm_direct_leads": "crm_bases", "crm_sdr": "funil_sdr", "crm_play": "funil_sdr",
-                 "crm_base_pipeline": "bases", "crm_contact_pipeline": "bases", "crm_conferencia_pipedrive": "bases", "crm_devolver_base": "funil_sdr",
+                 "crm_base_pipeline": "bases", "crm_contact_pipeline": "bases", "crm_pipe_search": "bases", "crm_pipe_person": "bases", "crm_conferencia_pipedrive": "bases", "crm_devolver_base": "funil_sdr",
                  "crm_vendas": "funil_vendas", "crm_reunioes": "reunioes", "crm_atividades": "atividades",
                  "crm_ligacoes": "atividades", "crm_ligacoes_conectar": "atividades",
                  "crm_ligacoes_desconectar": "atividades",

@@ -13,6 +13,7 @@ from flask_login import current_user
 from .. import ver_como
 from ..goals import today_br
 from ..models import db
+from ..pipedrive import to_brasilia
 from . import atividades, bp, crm, duracao_reuniao, espelho, fotos, no_pipe, onboarding, resumo_reuniao, telefonia
 from .models import V2Lead, V2LeadEvent, V2LeadFile, V2Meeting
 
@@ -300,31 +301,95 @@ def crm_base_pipeline(base_id):
     return redirect(back)
 
 
+def _came_from(path: str) -> str:
+    """O endereço, com o filtro em que a pessoa estava quando abriu a janela."""
+    came = urlsplit(request.referrer or "")
+    return f"{path}?{came.query}" if came.path == path and came.query else path
+
+
 @bp.route("/crm/contatos/<int:contact_id>/pipeline", methods=["GET", "POST"])
 def crm_contact_pipeline(contact_id):
-    """Um contato da base vai para o pipeline comercial, com o histórico dele no Pipedrive (2.0.0-alfa.202)."""
+    """Um contato da base vai para o pipeline, com o histórico dele no Pipedrive (2.0.0-alfa.202)."""
     from ..models import Contact
-    from . import base_pipeline, pipe_historico
 
     contact = db.session.get(Contact, contact_id) or abort(404)
+    return _to_pipeline(contact, _came_from(url_for("v2_main.base_detail", base_id=contact.base_id)))
+
+
+@bp.route("/crm/pipedrive")
+def crm_pipe_search():
+    """Buscar no Pipedrive (2.0.0-alfa.204): uma pessoa de lá, esteja ou não numa base, para trazer com o histórico."""
+    from . import base_pipeline, pipe_busca
+
+    if not crm.can_open() or not base_pipeline.entries(current_user):
+        abort(403)
+    return render_template("v2/crm_pipe_busca.html",
+                           found=pipe_busca.search(request.args.get("busca"), request.args.get("la") == "1"),
+                           stage_label=crm.stage_label, **_common())
+
+
+@bp.route("/crm/pipedrive/<int:person_id>/pipeline", methods=["GET", "POST"])
+def crm_pipe_person(person_id):
+    from ..models import Contact, PipedrivePerson
+    from . import base_pipeline
+
+    person = db.session.get(PipedrivePerson, person_id) or abort(404)
+    phones = person.phone_list
+    phone = crm.typed_phone(request.form.get("telefone")) if request.method == "POST" else (phones[0] if phones else None)
+    back = _came_from(url_for("v2.crm_pipe_search"))
+    if request.method == "POST" and not phone:
+        flash("Telefone inválido: use DDD + número (10 ou 11 dígitos).", "error")
+        return redirect(back)
+    # se algum telefone da pessoa já tem card ou está numa base, é esse cadastro que vale
+    numbers = [n for p in [phone, *phones] if p for n in crm._same_phones(p)]
+    card = V2Lead.query.filter(V2Lead.phone.in_(numbers)).order_by(V2Lead.id.desc()).first() if numbers else None
+    source = Contact.query.filter(Contact.phone.in_(numbers)).order_by(Contact.id).first() if numbers else None
+    if source is None:
+        source = base_pipeline.Source(person.name or f"Pessoa {person.id}", phone, next(iter(person.email_list), None))
+    return _to_pipeline(source, back, person, card)
+
+
+def _to_pipeline(source, back, person=None, card=None):
+    """Janela Levar para o pipeline e o envio dela. source: Contact ou base_pipeline.Source."""
+    from . import base_pipeline, pipe_historico
+
     options = base_pipeline.entries(current_user)
     if not crm.can_open() or not options:
         abort(403)
-    back = url_for("v2_main.base_detail", base_id=contact.base_id)
-    came = urlsplit(request.referrer or "")  # volta para a mesma página e o mesmo filtro da base
-    if came.path == back and came.query:
-        back += f"?{came.query}"
+    pid = person.id if person is not None else None
+    card = card or base_pipeline.card_for(source)
+    if card is not None:  # quem já tem card só pode ir para o onboarding (contrato ganho fora daqui)
+        options = [o for o in options if o[0] == "onboarding" and not card.onb_stage]
     if request.method == "GET":
-        found = pipe_historico.collect(contact.phone, contact.email, remote=False)
-        return render_template("v2/contato_pipeline.html", contact=contact, options=options, back=back,
-                               card=base_pipeline.card_for(contact), found=found, pipe=pipe_historico,
-                               mark=no_pipe.index().find(contact.phone, contact.email),
-                               owner=pipe_historico.owner_of(contact.phone, contact.email),
-                               sdrs=crm.sdr_choices(), closers=crm.closer_choices(), **_common())
-    history = pipe_historico.collect(contact.phone, contact.email) if request.form.get("historico") == "1" else None
+        people = pipe_historico._with(pipe_historico.person_ids(source.phone, source.email), pid)
+        won = pipe_historico.won_deal(people)
+        won_on = to_brasilia(won.won_time).date() if won is not None and won.won_time else None
+        mark = no_pipe.index().find(source.phone, source.email)
+        first = "onboarding" if won is not None and not (mark and mark.open_deal) else ""
+        return render_template("v2/contato_pipeline.html", contact=source, options=options, back=back, card=card,
+                               action=url_for("v2.crm_pipe_person", person_id=pid) if pid else
+                               url_for("v2.crm_contact_pipeline", contact_id=source.id),
+                               phones=person.phone_list if pid else None, won=won, won_on=won_on, today=today_br(),
+                               start=next((f for f, _k, _l in options if f == first), options[0][0] if options else ""),
+                               found=pipe_historico.collect(source.phone, source.email, remote=False, person_id=pid),
+                               pipe=pipe_historico, mark=mark, stage_label=crm.stage_label,
+                               owner=pipe_historico.owner_of(source.phone, source.email, pid), sdrs=crm.sdr_choices(),
+                               closers=crm.closer_choices(), impls=crm.implantador_choices(), **_common())
+    form = request.form
+    if card is not None and (form.get("etapa") != base_pipeline.ONB_ENTRY or not options):
+        flash(f"{card.name} já tem card no Pipeline.", "error")
+        return redirect(back)
+    history = pipe_historico.collect(source.phone, source.email, person_id=pid) if form.get("historico") == "1" else None
     try:
-        lead, brought = base_pipeline.add_contact(contact, request.form.get("etapa", ""), request.form.get("sdr"),
-                                                  request.form.get("closer"), current_user, history)
+        if card is not None:
+            # travado até gravar: com dois cliques juntos, o segundo já vê o card no onboarding
+            lead = V2Lead.query.filter_by(id=card.id).with_for_update().populate_existing().one()
+            base_pipeline.to_onboarding(lead, form, current_user)
+            brought = pipe_historico.save(lead, history) if history is not None else 0
+            db.session.commit()
+        else:
+            lead, brought = base_pipeline.add_contact(source, form.get("etapa", ""), form.get("sdr"), form.get("closer"),
+                                                      current_user, history, form)
     except crm.Refused as refused:
         db.session.rollback()
         flash(str(refused), "error")
