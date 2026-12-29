@@ -120,7 +120,7 @@ def test_criar_mandar_e_acompanhar(app, r2):
     assert "1. Escolha o lead" in escolha and f'href="/v2/cof/nova?lead={lead_id}"' in escolha
     assert closer.post("/v2/cof/nova", data=DADOS).status_code == 400  # sem lead, nada é gerado
     resp = closer.post("/v2/cof/nova", data=dict(DADOS, lead=lead_id))
-    assert resp.status_code == 302 and "novo=1" in resp.headers["Location"]
+    assert resp.status_code == 302 and resp.headers["Location"] == f"/v2/crm/leads/{lead_id}?funil=vendas#cof"
 
     with app.app_context():
         envio = V2CofEnvio.query.one()
@@ -140,11 +140,10 @@ def test_criar_mandar_e_acompanhar(app, r2):
         envio_id, token, token_form = envio.id, envio.token, envio.token_qualificacao
 
     page = closer.get(resp.headers["Location"]).get_data(as_text=True)
-    assert "Mandar ao candidato" in page and f"/cof/{token}" in page and f"/qualificacao/{token_form}" in page
+    assert "Copiar link da COF" in page and f"/cof/{token}" in page and f"/qualificacao/{token_form}" in page
     assert f'action="/v2/cof/envios/{envio_id}/whatsapp"' in page
     wa = unquote(closer.post(f"/v2/cof/envios/{envio_id}/whatsapp").headers["Location"])
     assert wa.startswith("https://wa.me/5521987654321?text=") and f"/cof/{token}" in wa and "Olá, Paula!" in wa
-    assert "Excluir solicitação" not in page  # só o master
     assert f"/v2/cof/envios/{envio_id}" in closer.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     assert app.test_client().get(f"/cof/{token}").status_code == 200  # o link já funciona para o candidato
 
@@ -170,7 +169,6 @@ def test_criar_mandar_e_acompanhar(app, r2):
         assert db.session.get(V2CofEnvio, envio_id).excluido_em is None
     make_master(app)
     admin = login(app, "admin")
-    assert "Excluir solicitação" in admin.get(f"/v2/cof/envios/{envio_id}").get_data(as_text=True)
     admin.post(f"/v2/cof/envios/{envio_id}/excluir")
     with app.app_context():
         e = db.session.get(V2CofEnvio, envio_id)
@@ -283,8 +281,7 @@ def test_cof_e_formulario_so_para_lead_no_pipeline(app, r2):
         lead.sales_stage = "perda"
         db.session.commit()
     page = closer.get(envio_page).get_data(as_text=True)
-    assert f"/qualificacao/{token_form}" not in page and "Reenviar só o formulário" not in page
-    assert "só é enviado para leads que estão no pipeline" in page
+    assert f"/qualificacao/{token_form}" not in page
     assert "Preencha pelo link" not in unquote(page)  # o parágrafo do formulário sai da mensagem
     # e nem COF nova: a ficha não mostra o botão, e o endereço direto volta para a escolha do lead
     ficha = closer.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)

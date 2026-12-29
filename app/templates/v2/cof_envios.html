@@ -66,7 +66,7 @@
     <tbody>
     {% for e, m in rows %}
     <tr>
-      <td><a class="strong" href="{{ url_for('v2.cof_envio', envio_id=e.id) }}">{{ e.nome_completo }}</a><br><small class="muted">{{ e.email }} · {{ t.telefone(e.telefone) }}</small></td>
+      <td><a class="strong" {% if e.lead_id in leads %}href="{{ url_for('v2.cof_envio', envio_id=e.id) }}"{% else %}href="{{ url_for('v2.cof_pdf', envio_id=e.id) }}" target="_blank" rel="noopener" title="Ver a COF"{% endif %}>{{ e.nome_completo }}</a><br><small class="muted">{{ e.email }} · {{ t.telefone(e.telefone) }}</small></td>
       <td class="nowrap">{{ t.MODELO.get(m.tipo, m.tipo) }} <small class="muted">v{{ m.versao }}</small></td>
       <td class="nowrap">{{ t.br(e.enviado_em, '%d/%m/%Y') }}<br><small class="muted">{{ t.br(e.enviado_em, '%H:%M') }}</small></td>
       <td class="nowrap">{% if e.cancelada_em %}<span class="badge badge-neutral">Cancelada</span><br><small class="muted">nova COF gerada</small>{% elif e.confirmado_em %}<span class="badge badge-success">Confirmado</span><br><small class="muted">{{ t.br(e.confirmado_em, '%d/%m/%Y') }}</small>{% else %}<span class="badge badge-warning">Pendente</span>{% if e.aberto_em %}<br><small class="muted">abriu {{ t.br(e.aberto_em, '%d/%m') }}</small>{% endif %}{% endif %}</td>

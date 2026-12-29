@@ -433,6 +433,7 @@ def crm_lead(lead_id):
                            delete_summary=crm.delete_summary(lead) if can_delete else [], no_pipe=no_pipe.of_lead(lead) if atividades.is_open_lead(lead) else None, has_plan=onboarding.has_plan(lead),
                            unit=onboarding.unit_rows(lead), step_titles=onboarding.step_titles(lead), cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
                            cof_ficha=cof_views.da_ficha(lead, cofs) if cof_pode else {},
+                           cof_enviar=cof_views.para_enviar(cofs) if cof_pode else {},
                            cof_no_pipeline=no_pipeline(lead),
                            # a próxima etapa pede a COF (2.0.0-alfa.99): a seção já vem aberta
                            cof_falta=lead.sales_stage in crm.BEFORE_COF and crm.held(lead) and crm.cof_missing(lead),

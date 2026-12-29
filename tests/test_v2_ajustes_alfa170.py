@@ -33,7 +33,7 @@ def _secoes(client, url):
     page = client.get(url).get_data(as_text=True)
     assert page.index('id="cof"') < page.index('id="formulario"') < page.index('id="contratos"')
     form = page.split('id="formulario"')[1].split("</details>")[0]
-    return page.split('id="cof"')[1].split("</details>")[0], form, page.split('id="contratos"')[1].split("</details>")[0]
+    return page.split('id="cof"')[1].split('id="formulario"')[0], form, page.split('id="contratos"')[1].split("</details>")[0]
 
 
 def test_formulario_pendente(app, r2):  # noqa: F811
@@ -41,7 +41,7 @@ def test_formulario_pendente(app, r2):  # noqa: F811
     client = login(app, "closer")
     cof, form, contrato = _secoes(client, url)
     assert '<span class="num">3</span><span>COF</span>' in cof and ">Enviada</span>" in cof
-    assert "Abrir COF - " in cof and "Enviada em" in cof and ">Pendente</span>" in cof  # 2.0.0-alfa.179
+    assert ">Ver</a>" in cof and "Abrir COF" not in cof and "Enviada em" in cof and ">Pendente</span>" in cof  # 2.0.0-alfa.179
     assert '<span class="num">4</span><span>Formulário de qualificação</span>' in form and ">Pendente</span>" in form
     assert "/qualificacao/" + "q" * 43 in form and "Enviar por WhatsApp" in form and "Ver respostas" not in form
     assert '<span class="num">5</span><span>Contrato e aditivos</span>' in contrato

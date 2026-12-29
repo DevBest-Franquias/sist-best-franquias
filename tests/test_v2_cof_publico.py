@@ -76,10 +76,9 @@ def test_pages_are_off_until_the_switch(app):
     assert e.confirmado_em is None and e.aberto_em is None and _eventos(app, "confirmado") == 0
     assert _eventos(app, "aberto") == 0
 
-    detail = closer.get(f"/v2/cof/envios/{e.id}").get_data(as_text=True)  # a tela do time leva às páginas
-    assert f'href="/cof/{TOKEN}"' in detail
-    # 2.0.0-alfa.53: o formulário só vai para lead no pipeline; esta COF não está ligada a um lead
-    assert f'href="/qualificacao/{TOKEN_FORM}"' not in detail and "só é enviado para leads que estão no pipeline" in detail
+    closer.get(f"/v2/cof/envios/{e.id}/pdf")  # 2.0.0-alfa.198: o Ver da ficha também não conta como abertura
+    e = _envio(app)
+    assert e.aberto_em is None and _eventos(app, "aberto") == 0
 
     add_user(app, "sdr", pd_role="sdr")  # sem a seção COF: nem a prévia
     assert login(app, "sdr").get(f"/cof/{TOKEN}").status_code == 404

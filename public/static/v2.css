@@ -1318,13 +1318,7 @@ button.bp-bd { cursor: pointer; }
 @media (max-width: 1100px) { .v2-cof-fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .v2-cof-fgrid { grid-template-columns: minmax(0, 1fr); } .v2-cof-period { grid-column: auto; } }
 .v2-cof-table td { vertical-align: top; }
-.v2-cof-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--space-4); }
-.v2-cof-top .v2-head { flex: 1 1 320px; min-width: 0; }
-.v2-cof-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); font-size: var(--fs-caption); color: var(--text-muted); margin: var(--space-2) 0 0; }
 .v2-cof-tags > span, .v2-cof-tags > a { display: inline-flex; align-items: center; gap: 6px; }
-.v2-cof-release { display: flex; flex-direction: column; gap: 2px; background: var(--surface-brand-soft, var(--surface-subtle)); }
-.v2-cof-release strong { font-family: var(--font-display); font-size: 20px; color: var(--text-brand); }
-.v2-cof-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 var(--space-4); }
 .v2-cof-docs { list-style: none; margin: 0; padding: 0; }
 .v2-cof-docs li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
 .v2-cof-docs li:first-child { border-top: 0; }
@@ -1355,19 +1349,8 @@ label.field.invalid input, fieldset.field.invalid .v2-cof-model { border-color: 
 .v2-cof-model:has(input:checked) { border-color: var(--text-brand); background: var(--surface-brand-soft, var(--surface-subtle)); color: var(--text-brand); }
 .v2-cof-model.off { opacity: .55; cursor: not-allowed; }
 @media (max-width: 520px) { .v2-cof-models > div { grid-template-columns: minmax(0, 1fr); } }
-.v2-cof-share.is-new { border-color: var(--text-brand); box-shadow: 0 0 0 3px var(--surface-brand-soft, transparent); }
-.v2-cof-share .v2-cof-actions { margin-bottom: 0; }
-.v2-cof-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.v2-cof-links .field { margin-top: 0; min-width: 0; }
-@media (max-width: 860px) { .v2-cof-links { grid-template-columns: minmax(0, 1fr); } }
 .v2-copy { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin-top: 6px; }
 .v2-copy input { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-caption); }
-.v2-cof-msg { margin-top: var(--space-3); }
-.v2-cof-msg summary { cursor: pointer; font-weight: 600; font-size: var(--fs-caption); }
-.v2-cof-msg pre { white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: var(--fs-caption); background: var(--surface-subtle); border-radius: var(--radius-md, 10px); padding: var(--space-3); margin: var(--space-2) 0 0; }
-.btn.v2-wa { background: #1A7F4B; border-color: #1A7F4B; color: #fff; }
-.btn.v2-wa:hover { background: #156B3F; border-color: #156B3F; }
-.v2-cof-delete { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
 .v2-cof-head-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .v2-cof-models-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 860px) { .v2-cof-models-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -1457,8 +1440,6 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 /* a prévia do e-mail é o próprio HTML que vai para a área de transferência, em papel branco nos dois temas */
 .v2-msg-preview.is-email { border: 1px solid var(--border-subtle); background: #fff; color: #34303D; }
 .v2-msg-preview.is-email .v2-msg-subject { margin: 0 0 var(--space-3); }
-.v2-cof-assunto { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
-.v2-cof-actions .v2-cof-email { display: contents; }
 .v2-msg-subject { padding-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-caption); }
 .v2-msg-foot { grid-column: 1 / -1; }
 .v2-msg-foot .form-actions { justify-content: flex-end; }
@@ -2678,7 +2659,6 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
 .v2-cof-card dd { margin: 0; font-weight: 600; color: var(--text-strong); }
 .v2-cof-card .is-ok { color: var(--success); }
 .v2-cof-card .is-wait { color: var(--warning-text); }
-.v2-cof-links { margin-top: var(--space-4); }
 label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
 
 /* 2.0.0-alfa.180: a confirmação de presença embaixo da data, na seção Agendamento de reunião */
@@ -2691,15 +2671,6 @@ label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
 .bp-cmt-by .bp-fav { flex: none; width: 24px; height: 24px; font-size: 11px; font-weight: 700; }
 .bp-cmt { margin: 0; padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: 16px; color: var(--text-strong); font-size: 14.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* 2.0.0-alfa.182: COF gerada, com um botão de copiar para cada link */
-.v2-cof-copies { list-style: none; margin: var(--space-4) 0 0; padding: 0; border: 1px solid var(--border-subtle); border-radius: 16px; }
-.v2-cof-copies li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 10px 8px 16px; }
-.v2-cof-copies li + li { border-top: 1px solid var(--border-subtle); }
-.v2-cof-copies b { min-width: 0; color: var(--text-strong); font-size: 14.5px; }
-.v2-cof-copies .btn { flex: none; margin: 0; min-height: 0; height: 30px; padding: 0 12px; border-color: transparent; background: var(--tint-2); font-size: 13px; }
-.v2-cof-copies .btn:hover { background: var(--tint-3); color: var(--text-brand); }
-.bp-modal .v2-cof-copies + .v2-cof-actions { margin: var(--space-4) 0 0; }
-.bp-modal .v2-cof-copies + .v2-cof-actions .btn { flex: 1 1 auto; justify-content: center; margin: 0; }
 
 /* 2.0.0-alfa.183: COF cancelada, numa linha, e Gerar nova COF em texto discreto */
 .v2-cof-old { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 0 14px; color: var(--text-muted); font-size: 12.5px; text-decoration: none; }
@@ -2757,3 +2728,22 @@ label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
 dialog .bp-rec label.field > span:first-child { display: block; margin-bottom: 6px; }
 dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .form-actions.bp-rec-foot { margin-top: var(--space-6); }
+
+/* 2.0.0-alfa.198: COF na ficha do lead, com Enviar (lista) e Ver lado a lado */
+.v2-cof-do { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.v2-cof-do .btn { width: 100%; margin: 0; justify-content: center; }
+.v2-cof-send > summary { list-style: none; cursor: pointer; }
+.v2-cof-send > summary::-webkit-details-marker { display: none; }
+.v2-cof-menu { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; padding: 6px;
+  border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface-card); box-shadow: var(--shadow-l); }
+.v2-cof-menu form { margin: 0; }
+.v2-cof-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 8px 12px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text-strong); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.v2-cof-menu button:hover, .v2-cof-menu button:focus-visible { background: var(--surface-brand-soft); }
+.v2-cof-menu button > svg { flex: none; color: var(--text-brand); }
+.v2-cof-menu button.is-wa > svg { color: var(--success); }
+/* COF gerada: os quatro botões, dois por linha e do mesmo tamanho */
+.v2-cof-four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: var(--space-5); }
+.v2-cof-four form { margin: 0; }
+.v2-cof-four .btn { width: 100%; min-height: 44px; margin: 0; justify-content: center; }
+@media (max-width: 520px) { .v2-cof-four { grid-template-columns: minmax(0, 1fr); } }

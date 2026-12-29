@@ -219,9 +219,14 @@ def _envio(envio_id: str):
 
 @bp.route("/cof/")
 def cof_envios():
+    from . import crm
+    from .models import V2Lead
+
     f = cof_telas.filtros(request.args)
     rows, total = cof_telas.listar(f)
-    return render_template("v2/cof_envios.html", rows=rows, total=total, f=f, resumo=cof_telas.resumo(f),
+    ids = {e.lead_id for e, _m in rows if e.lead_id}
+    leads = {x.id for x in V2Lead.query.filter(V2Lead.id.in_(ids)) if crm.can_see(x)} if ids else set()
+    return render_template("v2/cof_envios.html", rows=rows, total=total, f=f, resumo=cof_telas.resumo(f), leads=leads,
                            people=cof_telas.pessoas(), remetentes=cof_telas.remetentes(), t=cof_telas,
                            per_page=cof_telas.POR_PAGINA, report=cof_copia.last_report(), status=status(),
                            filtered=any(v for k, v in f.items() if k != "pagina"), ligado=_ligado())
@@ -243,12 +248,19 @@ def _links(item, modelo, form_ok: bool) -> dict:
 
     form_ok = form_ok and not item.qualificacao_preenchida_em
     msg = cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None)
-    msg_form = cof_envio.mensagem_formulario(item) if form_ok else None
-    return {"cof": cof_envio.link(item), "formulario": cof_envio.link_formulario(item) if form_ok else None,
-            "mensagem": msg, "whatsapp": cof_mensagens.link_whatsapp(item.telefone, msg),
-            "whatsapp_formulario": cof_mensagens.link_whatsapp(item.telefone, msg_form) if form_ok else None,
-            "email": _email(item, modelo, form_ok), "email_ativo": email_envio.ativo(), "caixa": email_envio.caixa(),
+    return {"cof": cof_envio.link(item), "mensagem": msg, "whatsapp": cof_mensagens.link_whatsapp(item.telefone, msg),
+            "email_ativo": email_envio.ativo(),
             "email_enviado_em": cof_envio.email_enviado_em(item)}
+
+
+def para_enviar(cofs: list) -> dict[str, dict]:
+    """Link e mensagem de cada COF que vale, para o botão Enviar da ficha do lead (2.0.0-alfa.198)."""
+    from . import cof_envio
+
+    if not _ligado():
+        return {}
+    return {c.id: _links(c, db.session.get(cof_telas.V2CofModelo, c.modelo_cof_id), cof_envio.formulario_liberado(c))
+            for c in cofs if not c.cancelada_em}
 
 
 def da_ficha(lead, cofs: list) -> dict:
@@ -339,31 +351,32 @@ def cof_whatsapp(envio_id):
     else:
         if feito:
             flash(feito, "success")
-    back = url_for("v2.crm_lead", lead_id=lead.id, _anchor="cof") if lead else url_for("v2.cof_envio", envio_id=item.id)
+    back = url_for("v2.crm_lead", lead_id=lead.id, _anchor="cof") if lead else _na_ficha(item)
     if request.headers.get("X-Modal-Form") == "1":
         return jsonify(whatsapp=url, location=back)
     return redirect(url)
 
 
+def _na_ficha(item) -> str:
+    """Onde a COF fica (2.0.0-alfa.198): a seção COF da ficha do lead. Sem lead, ou se ele é de outra pessoa, a lista."""
+    from . import crm
+
+    lead = _lead(item.lead_id)
+    if lead is not None and crm.can_see(lead):
+        return url_for("v2.crm_lead", lead_id=lead.id, funil="vendas" if lead.sales_stage else None, _anchor="cof")
+    return url_for("v2.cof_envios", q=item.email or item.nome_completo)
+
+
 @bp.route("/cof/envios/<envio_id>")
 def cof_envio(envio_id):
-    from . import cof_envio
-
-    item = _envio(envio_id)
-    lead = _lead(item.lead_id)
-    modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
-    form_ok = cof_envio.formulario_liberado(item)  # formulário só para lead no pipeline (2.0.0-alfa.53)
-    # depois da virada: o que o time manda ao candidato (a cancelada não se manda mais)
-    envio_link = _links(item, modelo, form_ok) if _ligado() and not item.cancelada_em else None
-    nova = cof_telas.envio(item.substituida_por) if item.substituida_por else None
-    return render_template("v2/cof_envio.html", e=item, t=cof_telas, lead=lead, envio_link=envio_link, nova=nova,
-                           novo=request.args.get("novo") == "1", form_ok=form_ok)
+    """A tela da COF saiu na 2.0.0-alfa.198: enviar e ver ficam na ficha do lead. O endereço segue valendo e leva para lá."""
+    return redirect(_na_ficha(_envio(envio_id)))
 
 
 @bp.route("/cof/envios/<envio_id>/respostas")
 def cof_respostas(envio_id):
     item = _envio(envio_id)
-    return render_template("v2/cof_respostas.html", e=item, dados=cof_telas.respostas(item), t=cof_telas)
+    return render_template("v2/cof_respostas.html", e=item, dados=cof_telas.respostas(item), t=cof_telas, volta=_na_ficha(item))
 
 
 @bp.route("/cof/envios/<envio_id>/respostas/pdf")
@@ -504,8 +517,8 @@ def cof_nova():
                 if not criado and cof_envio.cancelar_anteriores(novo, envio, cof_envio.pessoa_de(current_user)):
                     db.session.commit()
                     card += " A COF anterior dele foi cancelada."
-            flash("COF gerada. Agora mande o link ao candidato pelo WhatsApp ou copie." + card, "success")
-            return redirect(url_for("v2.cof_envio", envio_id=envio.id, novo=1))
+            flash("COF gerada. Agora clique em Enviar, na seção COF." + card, "success")
+            return redirect(_na_ficha(envio))
     if janela:  # a janela continua aberta, com o que foi preenchido e a lista do que corrigir (app/__init__.py)
         for texto in erros.values():
             flash(texto, "error")
@@ -527,7 +540,7 @@ def cof_situacao(envio_id):
         flash("Negociação atualizada." if campo == "negociacao" else "Status da qualificação atualizado.", "success")
     else:
         flash("Opção inválida.", "error")
-    return redirect(url_for("v2.cof_envio", envio_id=item.id))
+    return redirect(_na_ficha(item))
 
 
 @bp.route("/cof/envios/<envio_id>/excluir", methods=["POST"])
@@ -560,7 +573,7 @@ def cof_enviar_email(envio_id):
         flash(f"E-mail enviado para {item.email}.", "success")
     except cof_envio.ErroEnvio as exc:
         flash(str(exc), "error")
-    return redirect(url_for("v2.cof_envio", envio_id=item.id) + "#enviar")
+    return redirect(_na_ficha(item))
 
 
 @bp.route("/configuracoes/dados/cof/email", methods=["POST"])

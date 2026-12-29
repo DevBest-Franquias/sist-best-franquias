@@ -65,7 +65,7 @@ def test_gerar_cof_com_ou_sem_lead(app, r2):  # noqa: F811
     form = closer.get("/v2/cof/nova?sem_lead=1").get_data(as_text=True)
     assert 'name="nome_completo"' in form and 'name="sem_lead" value="1"' in form and 'name="lead"' not in form
     resp = closer.post("/v2/cof/nova", data=dict(DADOS, sem_lead="1"))
-    assert resp.status_code == 302 and "novo=1" in resp.headers["Location"]
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("#cof")
     # sem nenhuma das duas escolhas, continua começando pelo lead
     assert closer.post("/v2/cof/nova", data=DADOS).status_code == 400
     assert lead_id

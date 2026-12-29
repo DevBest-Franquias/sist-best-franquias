@@ -12,7 +12,7 @@ from app.v2.migrations import _cof_mandada
 from app.v2.models import V2Lead
 
 from .conftest import login
-from .test_v2 import make_master
+from .test_v2 import add_user, make_master
 from .test_v2_cof_envio import DADOS, _seed, r2  # noqa: F401 (fixture)
 
 FORM_ID = "00000000-0000-0000-0000-0000000000f1"
@@ -33,18 +33,21 @@ def _gerar(app, client, lead_id, **dados):
 
 def _secao(client, lead_id):
     page = client.get(f"/v2/crm/leads/{lead_id}?funil=vendas").get_data(as_text=True)
-    return page.split('id="cof"')[1].split("</details>")[0]
+    return page.split('id="cof"')[1].split('id="formulario"')[0]
 
 
 def test_enviar_cof_ate_o_clique_no_whatsapp(app, r2):  # noqa: F811
     closer, lead_id, envio_id = _scene(app)
     sec = _secao(closer, lead_id)
-    assert "Enviar COF</a>" in sec and f'/v2/cof/envios/{envio_id}/gerada" data-modal' in sec
-    assert "Abrir COF" not in sec and ">Não enviada<" in sec and "Gerada em" in sec
+    # 2.0.0-alfa.198: Enviar abre as opções ali mesmo; Ver abre o PDF em outra guia
+    assert 'btn-primary">' in sec and "Copiar link da COF" in sec and "Copiar mensagem" in sec and "Enviar por WhatsApp" in sec
+    assert f'action="/v2/cof/envios/{envio_id}/whatsapp"' in sec and "/gerada" not in sec
+    assert f'href="/v2/cof/envios/{envio_id}/pdf" target="_blank"' in sec and "Abrir COF" not in sec
+    assert ">Não enviada<" in sec and "Gerada em" in sec
     window = closer.get(f"/v2/cof/envios/{envio_id}/gerada").get_data(as_text=True)
     assert f'action="/v2/cof/envios/{envio_id}/whatsapp"' in window and "data-wa-go data-wa-app" in window
     assert "<h2>COF gerada - Paula Lima Souza</h2>" in window
-    assert "Abrir COF" not in _secao(closer, lead_id)  # só abrir a janela não conta
+    assert ">Não enviada<" in _secao(closer, lead_id)  # só abrir a janela não conta
     answer = closer.post(f"/v2/cof/envios/{envio_id}/whatsapp", data={"lead": lead_id},
                          headers={"X-Modal-Form": "1"}).get_json()
     with app.app_context():
@@ -54,7 +57,7 @@ def test_enviar_cof_ate_o_clique_no_whatsapp(app, r2):  # noqa: F811
         assert envio.mandado_em and V2CofEvento.query.filter_by(envio_id=envio_id, tipo="whatsapp").count() == 1
     assert answer["location"] == f"/v2/crm/leads/{lead_id}#cof"
     sec = _secao(closer, lead_id)
-    assert "Abrir COF - " in sec and "Enviar COF" not in sec and ">Enviada<" in sec
+    assert "btn-primary" not in sec and "Copiar mensagem" in sec and ">Enviada<" in sec  # dá para enviar de novo
 
 
 def test_link_copiado_e_aberto_conta_como_enviada(app, r2):  # noqa: F811
@@ -62,7 +65,7 @@ def test_link_copiado_e_aberto_conta_como_enviada(app, r2):  # noqa: F811
     with app.app_context():
         token = db.session.get(V2CofEnvio, envio_id).token
     app.test_client().post(f"/cof/{token}/aberto")
-    assert "Abrir COF - " in _secao(closer, lead_id)
+    assert ">Enviada<" in _secao(closer, lead_id)
 
 
 def test_nova_cof_cancela_a_anterior_e_mantem_o_formulario(app, r2):  # noqa: F811
@@ -107,9 +110,8 @@ def test_nova_cof_cancela_a_anterior_e_mantem_o_formulario(app, r2):  # noqa: F8
     assert guest.get(f"/cof/{nova_token}").status_code == 200 and guest.get(f"/qualificacao/{token_form}").status_code == 200
 
     sec = _secao(closer, lead_id)
-    assert sec.count("v2-cof-card") == 1 and "Enviar COF</a>" in sec and f"COF {numero}" in sec and "Cancelada em" in sec
-    page = closer.get(f"/v2/cof/envios/{antiga_id}").get_data(as_text=True)
-    assert "COF cancelada em" in page and f'href="/v2/cof/envios/{nova_id}"' in page and "Enviar pelo WhatsApp" not in page
+    assert sec.count("v2-cof-card") == 1 and sec.count("Copiar mensagem") == 1 and f"COF {numero}" in sec and "Cancelada em" in sec
+    assert closer.get(f"/v2/cof/envios/{antiga_id}").headers["Location"] == f"/v2/crm/leads/{lead_id}?funil=vendas#cof"
     assert closer.post(f"/v2/cof/envios/{antiga_id}/whatsapp").status_code == 404
     assert closer.get(f"/v2/cof/envios/{antiga_id}/gerada").status_code == 404
     listed = closer.get("/v2/cof/").get_data(as_text=True)
@@ -167,3 +169,17 @@ def test_as_que_ja_existiam_contam_como_enviadas(app, r2):  # noqa: F811
         db.session.commit()
         envio = db.session.get(V2CofEnvio, envio_id)
         assert envio.mandado_em == envio.enviado_em
+
+
+def test_endereco_antigo_da_cof_leva_a_ficha(app, r2):  # noqa: F811  2.0.0-alfa.198
+    closer, lead_id, envio_id = _scene(app)
+    old, pdf = f"/v2/cof/envios/{envio_id}", f'href="/v2/cof/envios/{envio_id}/pdf"'
+    assert closer.get(old).headers["Location"] == f"/v2/crm/leads/{lead_id}?funil=vendas#cof"
+    listed = closer.get("/v2/cof/").get_data(as_text=True)
+    assert f'href="{old}"' in listed and pdf not in listed
+    # lead de outro closer: a lista abre a COF, e o endereço antigo volta para a lista
+    add_user(app, "outro", pd_role="closer")
+    other = login(app, "outro")
+    listed = other.get("/v2/cof/").get_data(as_text=True)
+    assert pdf in listed and f'href="{old}"' not in listed
+    assert other.get(old).headers["Location"].startswith("/v2/cof/?q=")

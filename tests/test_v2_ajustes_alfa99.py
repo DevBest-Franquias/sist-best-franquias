@@ -127,7 +127,7 @@ def test_compareceu_cria_enviar_cof(app, r2):  # noqa: F811
     _gerar(closer, lead_id)
     with app.app_context():
         envio_id = V2CofEnvio.query.one().id
-    assert f'btn-primary" href="/v2/cof/envios/{envio_id}/gerada" data-modal' in closer.get(ficha).get_data(as_text=True)
+    assert f'href="/v2/cof/envios/{envio_id}/gerada" data-modal' in closer.get(ficha).get_data(as_text=True)
     closer.post(f"/v2/crm/atividades/{act_id}/concluir", data={"resultado": "realizada"})
     assert _stage(app, lead_id) == "cof"
 

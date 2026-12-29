@@ -76,8 +76,7 @@ def test_sem_chaves_fica_desligado(app, monkeypatch):
     tela = admin.get("/v2/configuracoes/dados").get_data(as_text=True)
     assert "Falta AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET" in tela
     admin.post(QUADRO, data={"acao": "ligar"})
-    pagina = admin.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(as_text=True)
-    assert "Enviar por e-mail" not in pagina and "Copiar e-mail" in pagina
+    assert "Enviar por e-mail" not in admin.get(f"/v2/cof/envios/{ENVIO_ID}/gerada").get_data(as_text=True)
     assert admin.post(ROTA).status_code == 404
 
 
@@ -96,12 +95,12 @@ def test_testar_ligar_e_enviar(app, microsoft):
     assert closer.post(ROTA).status_code == 404  # testado, mas ainda não ligado
     admin.post(QUADRO, data={"acao": "ligar"})
 
-    assert "Enviar por e-mail" in closer.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(as_text=True)
+    assert "Enviar por e-mail" in closer.get(f"/v2/cof/envios/{ENVIO_ID}/gerada").get_data(as_text=True)
     window = closer.get(f"/v2/cof/envios/{ENVIO_ID}/gerada").get_data(as_text=True).split("data-modal-body")[1]
     assert "Enviar por e-mail" in window
     # 2.0.0-alfa.182: sem os endereços na tela nem a escolha do WhatsApp; Ver a COF abre em outra guia
     assert "<input readonly" not in window and "data-wa-where" not in window and "Agora mande o link" not in window
-    assert "Copiar o link da COF" in window and "data-wa-app" in window
+    assert "Copiar link da COF" in window and "Link do formulário" not in window and "data-wa-app" in window
     assert f'href="/v2/cof/envios/{ENVIO_ID}/pdf" target="_blank"' in window and "Ver a COF" in window
     assert "E-mail enviado para paula@exemplo.com.br" in closer.post(ROTA, follow_redirects=True).get_data(as_text=True)
     (msg,) = microsoft["enviados"]
@@ -116,7 +115,7 @@ def test_testar_ligar_e_enviar(app, microsoft):
         from datetime import timedelta
         V2CofEvento.query.one().criado_em -= timedelta(minutes=5)
         db.session.commit()
-    assert "Reenviar por e-mail" in closer.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(as_text=True)
+    assert "Reenviar por e-mail" in closer.get(f"/v2/cof/envios/{ENVIO_ID}/gerada").get_data(as_text=True)
     closer.post(ROTA)
     assert [t for t, _ in _eventos(app)] == ["email_enviado", "reenviado"]
 

@@ -117,7 +117,7 @@
 
   // Sanfonas no sistema todo (2.0.0-alfa.36): abrir uma fecha as outras do mesmo conjunto (as irmãs dela; no menu
   // lateral, os grupos e os Dados do Pipedrive). Listas que abrem por cima (menus do topo, filtros) não são sanfonas.
-  var POPUP = "[data-area-menu], [data-me-menu], [data-bell], [data-top-menu], .multiselect, .help-pop, .v2-edit-date";
+  var POPUP = "[data-area-menu], [data-me-menu], [data-bell], [data-top-menu], .multiselect, .help-pop, .v2-edit-date, [data-pop]";
   var SIDE = ".v2-nav details[data-group], details[data-legacy]";
   document.addEventListener("toggle", function (e) {
     var d = e.target;
@@ -138,6 +138,17 @@
       if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); }
     });
   });
+
+  // 2.0.0-alfa.198: listas de um botão dentro da página ([data-pop]), também nas partes trocadas sem recarregar
+  function closePops(except, focus) {
+    document.querySelectorAll("details[data-pop][open]").forEach(function (d) {
+      if (except && d.contains(except)) return;
+      d.open = false;
+      if (focus) d.querySelector("summary").focus();
+    });
+  }
+  document.addEventListener("click", function (e) { closePops(e.target); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePops(null, true); });
 
   // conta da pessoa (foto no topo): fecha ao clicar fora e com Esc; Tema marca o modo em uso
   var meMenu = document.querySelector("[data-me-menu]");

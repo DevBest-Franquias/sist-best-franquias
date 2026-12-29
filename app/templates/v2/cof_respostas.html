@@ -1,7 +1,7 @@
 {% extends "v2/layout.html" %}
 {% block title %}Respostas · {{ e.nome_completo }}{% endblock %}
 {% block content %}
-<a class="v2-back-link muted" href="{{ url_for('v2.cof_envio', envio_id=e.id) }}">{{ icon('arrow-left', 14) }} {{ e.nome_completo }}</a>
+<a class="v2-back-link muted" href="{{ volta }}">{{ icon('arrow-left', 14) }} {{ e.nome_completo }}</a>
 <div class="v2-head">
   <span class="overline">{{ icon('clipboard-check', 14) }} Formulário de qualificação</span>
   <h1>{{ e.nome_completo }}</h1>

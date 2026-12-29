@@ -3,10 +3,10 @@ Todos do time veem a tela; só o admin master edita, e só depois da virada."""
 
 import re
 
-from app.models import AppSetting
+from app.models import AppSetting, db
 from app.v2 import cof_mensagens as m
-from app.v2 import cof_publico
-from app.v2.cof_models import V2CofMensagem, V2CofVariavel
+from app.v2 import cof_publico, cof_views
+from app.v2.cof_models import V2CofEnvio, V2CofMensagem, V2CofModelo, V2CofVariavel
 
 from .conftest import login
 from .test_v2 import add_user, make_master
@@ -139,15 +139,15 @@ def test_editar_depois_da_virada(app):
         assert m.variaveis() == []
 
 
-def test_copiar_email_no_envio(app):
+def test_email_do_envio(app):
     _seed(app)  # formulário de qualificação já preenchido
     with app.app_context():
         cof_publico.ligar(True)
-    pagina = login(app, "closer").get(f"/v2/cof/envios/{ENVIO_ID}").get_data(as_text=True)
-    assert "Copiar e-mail" in pagina and "Olá, Paula! Tudo bem?" in pagina
-    assert "modelo Home Office" in pagina
-    trecho = pagina.split("var email = ", 1)[1].split(";\n", 1)[0]
-    assert "Formulário de Qualificação" not in trecho  # já preenchido: o e-mail não pede de novo
+    with app.test_request_context():
+        envio = db.session.get(V2CofEnvio, ENVIO_ID)
+        html = cof_views._email(envio, db.session.get(V2CofModelo, envio.modelo_cof_id), True)["html"]
+    assert "Olá, Paula! Tudo bem?" in html and "modelo Home Office" in html
+    assert "Formulário de Qualificação" not in html  # já preenchido: o e-mail não pede de novo
 
 
 def test_email_so_com_links_atras_de_texto(app):

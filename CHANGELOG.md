@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.198] — 29/12/2026 · COF enviada e vista na própria ficha
+
+- **COF na ficha do lead**: no lugar de Abrir COF, os botões Enviar e Ver. Enviar abre as opções Copiar link da COF, Copiar mensagem e
+  Enviar por WhatsApp. Ver abre a COF em outra guia, sem contar como abertura do potencial franqueado.
+- **COF gerada**: a janela tem só os botões Enviar pelo WhatsApp, Copiar mensagem, Copiar link da COF e Ver a COF.
+- A tela separada da COF saiu. Os endereços antigos dela levam para a seção COF da ficha do lead. Na lista COFs enviadas, o nome abre a
+  ficha; sem lead vinculado, abre a COF.
+
 ## [2.0.0-alfa.197] — 29/12/2026 · Prazo da COF criado sozinho
 
 - **COF enviada**: escolher essa opção não abre mais os campos de uma nova atividade. O sistema cria sozinho, para 10 dias depois, a
