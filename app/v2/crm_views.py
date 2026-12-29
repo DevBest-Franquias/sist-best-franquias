@@ -387,7 +387,7 @@ def crm_lead(lead_id):
 
     cof_pode = crm.secoes.can("cof")
     cofs = cof_telas.do_lead(lead) if cof_pode else []
-    from . import cof_publico, cof_views
+    from . import cof_publico, cof_views, dados_lead
 
     from . import onboarding
     from .cof_envio import no_pipeline
@@ -406,6 +406,7 @@ def crm_lead(lead_id):
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,
                            sdr_targets=crm.sdr_targets(lead),
                            origin_place=crm.origin_place(lead) if current_user.is_admin else None,
+                           home_base=dados_lead.home_base(lead), bases=crm.origin_bases(), individual=crm.INDIVIDUAL,
                            held_by_meeting=crm.MEETING_HOLDS if crm.open_meeting(lead) is not None and current == "reuniao"
                            else "",
                            sales_targets=[] if lead.onb_stage else crm.sales_targets(lead),
@@ -701,12 +702,27 @@ def crm_edit(lead_id):
     lead = _lead(lead_id)
     if not (crm.can_work_sdr(lead) or crm.can_work_onb(lead)):  # no onboarding, o implantador também corrige os dados
         abort(403)
+    from . import dados_lead
+
+    modal = request.headers.get("X-Modal-Form") == "1"
     try:
-        changes = crm.update_data(lead, request.form, current_user.id)
+        changes = dados_lead.save(lead, request.form, current_user.id, confirmed=request.form.get("confirmado") == "1")
         if crm.is_team():
             for role in crm.OWNER_ROLES:
                 if role in request.form and crm.set_owner(lead, role, request.form.get(role), current_user.id):
                     changes.append(role)
+    except crm.Duplicate as same:  # o formulário fica como está; o aviso mostra onde o telefone já está (2.0.0-alfa.176)
+        db.session.rollback()
+        view = {"same": same, "can_see": crm.can_see, "stage_label": crm.stage_label, "editando": _lead(lead_id), **_common()}
+        if modal:
+            return jsonify({"dialog": render_template("v2/_lead_duplicado.html", janela=True, **view)})
+        return render_template("v2/lead_duplicado.html", **view)
+    except dados_lead.NeedsConfirm as ask:
+        view = {"plan": ask.plan, "lead": lead, "labels": dados_lead.LABELS, "individual": crm.INDIVIDUAL,
+                "sent": [(k, v) for k, v in request.form.items(multi=True) if k not in ("csrf_token", "confirmado")]}
+        if modal:
+            return jsonify({"dialog": render_template("v2/_lead_dados_confirma.html", janela=True, **view)})
+        return render_template("v2/lead_dados_confirma.html", **view)
     except crm.Refused as refused:
         flash(str(refused), "error")
     else:

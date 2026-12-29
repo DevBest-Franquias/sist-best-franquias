@@ -1,0 +1,22 @@
+{#- Ficha do lead: a mudança dos dados também mexe em Bases de leads (2.0.0-alfa.176). Leva os campos já preenchidos. -#}
+<div class="bp-modal" data-modal-body>
+  <header class="dialog-head"><div><h2>{{ 'Migrar para outra base?' if plan.new_base and not plan.shared else 'Alterar também na base de leads?' }}</h2><p class="muted">{{ lead.name }}</p></div>
+    {% if janela %}<button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button>{% endif %}</header>
+  {% if plan.shared %}
+  <section class="v2-dup">
+    <p>Esses dados também serão alterados em Bases de leads, em <b>{{ plan.base_names|join(', ') }}</b>.</p>
+    <dl class="v2-dl v2-change">{% for key, (old, new) in plan.shared.items() %}<dt>{{ labels[key] }}</dt><dd><s>{{ (old|phone if key == 'phone' else old) or '—' }}</s> {{ icon('chevron-right', 13) }} <b>{{ (new|phone if key == 'phone' else new) or '—' }}</b></dd>{% endfor %}</dl>
+  </section>
+  {% endif %}
+  {% if plan.new_base %}
+  <section class="v2-dup">
+    <p>{% if plan.old_base %}O lead será migrado também em Bases de leads: sai da base antiga e entra na nova.{% else %}O lead entra na base também em Bases de leads.{% endif %}</p>
+    <dl class="v2-dl v2-change"><dt>Base de leads</dt><dd><s>{{ plan.old_base.name if plan.old_base else individual }}</s> {{ icon('chevron-right', 13) }} <b>{{ plan.new_base.name }}</b></dd></dl>
+  </section>
+  {% endif %}
+  <form method="post" action="{{ url_for('v2.crm_edit', lead_id=lead.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="confirmado" value="1">
+    {% for key, value in sent %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <div class="form-actions">{% if janela %}<button class="btn" type="button" data-dialog-close>Cancelar</button>{% else %}<a class="btn" href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">Cancelar</a>{% endif %}<button class="btn btn-primary" type="submit">{{ icon('check', 16) }}Salvar</button></div>
+  </form>
+</div>

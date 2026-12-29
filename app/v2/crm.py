@@ -317,7 +317,7 @@ def registered(phone: str) -> list[dict]:
         if base.id not in bases:
             bases.add(base.id)
             found.append({"lead": None, "name": contact.full_name, "phone": contact.phone, "email": contact.email,
-                          "base": base.name, "base_id": base.id})
+                          "base": base.name, "base_id": base.id, "contact_id": contact.id})
     return found
 
 
@@ -564,39 +564,6 @@ def leads_by_base() -> dict[int | None, BaseLeads]:
         else:
             item.by_sdr[sdr_id] = item.by_sdr.get(sdr_id, 0) + n
     return result
-
-
-def update_data(lead: V2Lead, form, user_id: int) -> list[str]:
-    """Dados do potencial franqueado. Cada campo alterado fica no registro (de → para)."""
-    changes, labels = [], {"name": "Nome", "phone": "Telefone", "email": "E-mail", "category": "Categoria",
-                           "origin": "Origem"}
-    name = normalize_name(form.get("nome"))[:255]
-    if not name:
-        raise Refused("Informe o nome do potencial franqueado.")
-    phone = typed_phone(form.get("telefone"))
-    if not phone:
-        raise Refused("Telefone inválido: use DDD + número (10 ou 11 dígitos).")
-    raw_email = (form.get("email") or "").strip()
-    email = normalize_email(raw_email)
-    if raw_email and not email:
-        raise Refused("E-mail inválido.")
-    category = form.get("categoria", lead.category)
-    if category not in CATEGORIES:
-        raise Refused("Escolha a categoria do lead (inbound ou outbound).")
-    origin = " ".join((form.get("origem") or lead.origin or "").split())[:120] or lead.origin
-    if phone != lead.phone and V2Lead.query.filter(V2Lead.phone == phone, V2Lead.id != lead.id).first():
-        raise Refused("Esse telefone já é de outro lead.")
-    for attr, value in (("name", name), ("phone", phone), ("email", email), ("category", category),
-                        ("origin", origin)):
-        old = getattr(lead, attr)
-        if old != value:
-            changes.append(f"{labels[attr]}: {old or '—'} → {value or '—'}")
-            setattr(lead, attr, value)
-    if changes:
-        lead.updated_at = now_br()
-        _log(lead, "dados", text="; ".join(changes), user_id=user_id)
-        db.session.commit()
-    return changes
 
 
 OWNER_ROLES = {"sdr": ("sdr_id", "SDR"), "closer": ("closer_id", "Closer"), "implantador": ("impl_id", "Implantador"),

@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.176] — 29/12/2026 · Dados do lead ligados à base de leads
+
+- **Ficha do lead → Dados do potencial franqueado**: mostra a base de leads, logo abaixo do canal de origem, e deixa trocar.
+- **Telefone**: se o número novo já está em outro lead ou em uma base de leads, a troca é barrada e o aviso mostra onde ele
+  está. O que foi digitado continua no formulário, para corrigir ou cancelar.
+- **Nome, telefone e e-mail** de quem está em uma base: antes de salvar, avisa que o cadastro em Bases de leads também muda.
+- **Trocar a base**: avisa que o lead será migrado também em Bases de leads. O contato sai da base antiga e entra na nova.
+
 ## [2.0.0-alfa.175] — 29/12/2026 · O trabalho feito no Pipedrive protege o BestPipe de abordar de novo
 
 - **Criar cards no Pipeline** passa a olhar tudo o que o time faz no Pipedrive: qualquer telefone ou e-mail da pessoa, atividade concluída, negócio

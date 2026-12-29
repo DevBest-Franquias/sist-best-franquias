@@ -2641,3 +2641,10 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 30px 80px rgba(0, 0, 0, .7);
 }
 :root[data-theme="dark"] .dialog::backdrop { background: rgba(5, 2, 10, .72); }
+
+/* Ficha do lead: confirmação do que muda também em Bases de leads (2.0.0-alfa.176) */
+.v2-dup > p { margin: 0; }
+.v2-change { margin-top: var(--space-3); }
+.v2-change dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; overflow-wrap: anywhere; }
+.v2-change s { color: var(--text-muted); }
+.bp-modal .v2-dup + form > .form-actions { margin-top: var(--space-5); }
