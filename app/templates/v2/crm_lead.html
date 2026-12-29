@@ -88,7 +88,7 @@
             <button type="submit" class="{{ 'done' if b.done }}{{ ' is-long' if b.label|length > 26 }}" title="Mover para {{ b.label }}{% if b.full %} · {{ b.full }} nesta etapa{% endif %}">{{ b.label }}</button>
           </form>
           {% else %}
-          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}{{ ' is-long' if b.label|length > 26 }}" disabled title="{% if held_by_meeting %}{{ held_by_meeting }}{% else %}{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}{% endif %}" {{ 'aria-current=step' if b.current }}>{{ b.label }}</button>
+          <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}{{ ' is-long' if b.label|length > 26 }}" disabled title="{% if held_by_meeting %}{{ held_by_meeting }}{% elif b.why %}{{ b.why }}{% else %}{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}{% endif %}" {{ 'aria-current=step' if b.current }}>{{ b.label }}</button>
           {% endif %}
         {% endfor %}
       </div>

@@ -146,7 +146,7 @@ def test_gerar_cof_na_janela(app, r2):  # noqa: F811
     done = closer.get(answer["modal"]).get_data(as_text=True)
     with app.app_context():
         envio = V2CofEnvio.query.one()
-        assert envio.lead_id == lead_id and f"/cof/{envio.token}" in done
+        assert envio.lead_id == lead_id and "data-copy" not in done  # 2.0.0-alfa.201: só pelo WhatsApp
     assert "data-reload-on-close" in done and f'action="/v2/cof/envios/{answer["modal"].split("/")[-2]}/whatsapp"' in done
 
 

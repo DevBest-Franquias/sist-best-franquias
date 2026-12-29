@@ -28,7 +28,6 @@ from flask_login import current_user
 from .. import ver_como
 from ..goals import now_br
 from ..models import User, db
-from ..pipedrive import to_brasilia
 from . import variacoes
 from .models import V2Activity, V2Cadence, V2Document, V2Lead, V2LeadEvent, V2Meeting, V2Template
 
@@ -956,6 +955,10 @@ def _sales_results(lead: V2Lead) -> list[Result]:
     items = [r for r in items if stage in allowed_from[r.id]]
     if items and stage in crm.BEFORE_COF and crm.cof_missing(lead):
         items[0].blocked = crm.COF_FIRST
+    after = [r for r in items if r.to in crm.AFTER_COF]
+    if after and (wait := crm.cof_wait(lead)):  # os 10 dias da COF ainda não passaram (2.0.0-alfa.201)
+        for r in after:
+            r.blocked = wait
     items.append(Result("seguir", "Conversa feita, segue na mesma etapa", funnel="vendas",
                         next={"type": "ligacao_whatsapp", "days": 2, "title": "Follow-up"}))
     if held:
@@ -1505,8 +1508,8 @@ def expire_whatsapp() -> int:
 
 
 def release_cofs() -> int:
-    """Prazo da COF cumprido (2.0.0-alfa.200): 10 dias depois de o potencial franqueado confirmar o recebimento, o card vai
-    sozinho de COF para Apto para CFE, e o closer é avisado no sino. Sem a confirmação, o prazo não conta e nada muda."""
+    """Prazo da COF cumprido (2.0.0-alfa.200): 10 dias depois do envio da COF (desde a 201), na mesma hora, o card vai
+    sozinho de COF para Apto para CFE, e o closer é avisado no sino. COF gerada e não enviada não conta."""
     from flask import url_for
 
     from ..models import utcnow
@@ -1515,7 +1518,7 @@ def release_cofs() -> int:
 
     limit = utcnow() - timedelta(days=cof_telas.DIAS_PARA_ASSINAR)
     ready = {lead_id for (lead_id,) in db.session.query(V2CofEnvio.lead_id).filter(
-        V2CofEnvio.confirmado_em <= limit, V2CofEnvio.cancelada_em.is_(None), V2CofEnvio.excluido_em.is_(None)).distinct()}
+        V2CofEnvio.mandado_em <= limit, V2CofEnvio.cancelada_em.is_(None), V2CofEnvio.excluido_em.is_(None)).distinct()}
     if not ready:
         return 0
     waiting = V2Lead.query.filter(V2Lead.sales_stage == "cof", V2Lead.onb_stage.is_(None))
@@ -1524,18 +1527,17 @@ def release_cofs() -> int:
     now, due = utcnow(), []
     for lead in waiting:
         cof = cof_telas.atual(cof_telas.do_lead(lead))
-        released = cof_telas.liberado(cof.confirmado_em) if cof is not None else None
-        # voltou à mão para COF depois do prazo: fica onde a pessoa deixou
-        if released and released <= now and not (lead.sales_stage_at and lead.sales_stage_at >= to_brasilia(released)):
-            due.append((lead.id, cof_telas.br(cof.confirmado_em, "%d/%m/%Y")))
+        released = cof_telas.liberado(cof.mandado_em) if cof is not None else None
+        if released and released <= now:
+            due.append((lead.id, cof_telas.br(cof.mandado_em)))
     count = 0
-    for lead_id, received in due:
+    for lead_id, sent in due:
         # duas telas abertas ao mesmo tempo: só a primeira move e avisa
         lead = (V2Lead.query.filter_by(id=lead_id, sales_stage="cof").populate_existing()
                 .with_for_update(skip_locked=True).first())
         if lead is None:
             continue
-        crm._set_sales(lead, "apto_cfe", None, f"Automático: 10 dias desde a confirmação de recebimento da COF, em {received}")
+        crm._set_sales(lead, "apto_cfe", None, f"Automático: 10 dias desde o envio da COF, em {sent}")
         avisos.send("apto_cfe", [lead.closer_id], f"{lead.name} já está apto para CFE: o prazo de 10 dias da COF terminou",
                     url_for("v2.crm_lead", lead_id=lead.id, funil="vendas"))
         db.session.commit()

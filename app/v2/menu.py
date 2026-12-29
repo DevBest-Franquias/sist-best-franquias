@@ -96,7 +96,7 @@ _PAGES = [
          "Planilhas de atividades (fica dentro de Bases)"),
     # COF fica no time comercial e as comissões no Ongoing (2.0.0-alfa.17)
     Page("cof", "COF", "clipboard-check", "v2.cof_envios", {}, "cof", "crm",
-         "COFs enviadas, recebimento, formulário de qualificação, contratos e aditivos (consulta)"),
+         "COFs enviadas, abertura, formulário de qualificação, contratos e aditivos (consulta)"),
     # Contratos e aditivos (uma tela com as duas abas) e o formulário de qualificação: fora da tela do COF, direto no
     # menu do Comercial (2.0.0-alfa.41); as mensagens padrão da COF viraram uma aba de Mensagens
     Page("cof.contratos", "Contratos e aditivos", "file-text", "v2.cof_contratos", {}, "cof", "crm",

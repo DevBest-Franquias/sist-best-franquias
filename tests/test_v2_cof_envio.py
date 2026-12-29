@@ -140,10 +140,10 @@ def test_criar_mandar_e_acompanhar(app, r2):
         envio_id, token, token_form = envio.id, envio.token, envio.token_qualificacao
 
     page = closer.get(resp.headers["Location"]).get_data(as_text=True)
-    assert "Copiar link da COF" in page and f"/cof/{token}" in page and f"/qualificacao/{token_form}" in page
+    assert "Copiar link da COF" not in page and f"/cof/{token}" not in page  # 2.0.0-alfa.201: só pelo WhatsApp
     assert f'action="/v2/cof/envios/{envio_id}/whatsapp"' in page
     wa = unquote(closer.post(f"/v2/cof/envios/{envio_id}/whatsapp").headers["Location"])
-    assert wa.startswith("https://wa.me/5521987654321?text=") and f"/cof/{token}" in wa and "Olá, Paula!" in wa
+    assert wa.startswith("https://wa.me/5521987654321?text=") and f"/cof/{token}" in wa and f"/qualificacao/{token_form}" in wa and "Olá, Paula!" in wa
     assert f"/v2/cof/envios/{envio_id}" in closer.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     assert app.test_client().get(f"/cof/{token}").status_code == 200  # o link já funciona para o candidato
 

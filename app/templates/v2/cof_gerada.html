@@ -7,13 +7,10 @@
     <div><h2>COF gerada - {{ e.nome_completo }}</h2>{% if e.id_cof %}<p class="muted">{{ e.id_cof }}</p>{% endif %}</div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
-  {#- 2.0.0-alfa.198: só os quatro botões; o WhatsApp abre sempre no app do computador -#}
-  <div class="v2-cof-four">
+  {#- 2.0.0-alfa.201: só se envia por WhatsApp, porque o clique é a data de envio; abre sempre no app do computador -#}
+  <div class="v2-cof-two">
     <form method="post" action="{{ url_for('v2.cof_whatsapp', envio_id=e.id) }}" data-wa-go data-wa-app><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if e.lead_id %}<input type="hidden" name="lead" value="{{ e.lead_id }}">{% endif %}<button class="btn btn-sm bp-wa" type="submit">{{ icon('message-circle', 14) }}Enviar pelo WhatsApp</button></form>
-    <button class="btn btn-sm" type="button" data-copy="{{ envio_link.mensagem }}">{{ icon('copy', 14) }}Copiar mensagem</button>
-    <button class="btn btn-sm" type="button" data-copy="{{ envio_link.cof }}">{{ icon('copy', 14) }}Copiar link da COF</button>
     <a class="btn btn-sm" href="{{ url_for('v2.cof_pdf', envio_id=e.id) }}" target="_blank" rel="noopener">{{ icon('file-text', 14) }}Ver a COF</a>
-    {% if envio_link.email_ativo %}<form method="post" action="{{ url_for('v2.cof_enviar_email', envio_id=e.id) }}" data-full-page><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm" type="submit" data-confirm="{{ 'Reenviar' if envio_link.email_enviado_em else 'Enviar' }} o e-mail da COF para {{ e.email }}?">{{ icon('mail', 14) }}{{ 'Reenviar por e-mail' if envio_link.email_enviado_em else 'Enviar por e-mail' }}</button></form>{% endif %}
   </div>
 </div>
 {% endblock %}

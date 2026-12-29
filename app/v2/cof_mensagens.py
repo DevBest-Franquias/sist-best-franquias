@@ -35,7 +35,7 @@ ORIGINAIS = {
         "",
         "Acesse pelo link: {link}",
         "",
-        "Ao abrir, confirme o recebimento para visualizar o documento. Leia com calma e fique à vontade para tirar "
+        "Leia com calma e fique à vontade para tirar "
         "dúvidas com a gente.",
         "",
         "Para seguirmos com o seu processo, pedimos também que você preencha o nosso Formulário de Qualificação do "
@@ -55,7 +55,7 @@ ORIGINAIS = {
         "",
         "{link}",
         "",
-        "Ao abrir, confirme o recebimento para liberar o documento. Leia com calma e conte com a gente para tirar "
+        "Leia com calma e conte com a gente para tirar "
         "qualquer dúvida.",
         "",
         "Para seguirmos com o seu processo, pedimos também que você preencha o nosso Formulário de Qualificação do "

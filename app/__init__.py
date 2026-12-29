@@ -164,7 +164,7 @@ def create_app(config: dict | None = None) -> Flask:
     # As mesmas telas do sistema atual também em /v2/... (moldura da nova versão), sem mudar nada nelas
     v2_shell.register(app, [main_bp, fila_bp, calls_bp, goals_bp, pipeline_bp, users_bp, integration_admin_bp,
                             alerts_bp])
-    # sem login: a chave do link é a autorização. Com a proteção, o candidato não conseguia confirmar a COF: a página não
+    # sem login: a chave do link é a autorização. Com a proteção, o candidato não conseguia usar a página: ela não
     # manda o endereço de origem (Referrer-Policy, para o link pessoal não vazar) e, em HTTPS, a proteção o exige
     csrf.exempt(cof_publico_bp)
     csrf.exempt(reuniao_publica_bp)  # sem sessão: a chave do link é a autorização (confirmacao.py)

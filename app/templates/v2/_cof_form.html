@@ -3,7 +3,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if lead %}<input type="hidden" name="lead" value="{{ lead.id }}">{% elif sem_lead %}<input type="hidden" name="sem_lead" value="1">{% endif %}
     {% if erros.geral %}<div class="bp-hint err" role="alert">{{ icon('alert-triangle', 16) }}<span>{{ erros.geral }}</span></div>{% endif %}
-    {% if troca %}<div class="bp-hint warn" role="note">{{ icon('alert-triangle', 16) }}<span><b>A COF atual{{ ' (' ~ troca.id_cof ~ ')' if troca.id_cof }} será cancelada.</b> O link dela para de funcionar e só a nova fica válida.{% if troca.confirmado_em %} O candidato já confirmou o recebimento dela: o prazo para assinar começa de novo quando ele confirmar a nova.{% endif %} O formulário de qualificação continua o mesmo.</span></div>{% endif %}
+    {% if troca %}<div class="bp-hint warn" role="note">{{ icon('alert-triangle', 16) }}<span><b>A COF atual{{ ' (' ~ troca.id_cof ~ ')' if troca.id_cof }} será cancelada.</b> O link dela para de funcionar e só a nova fica válida.{% if troca.mandado_em %} Ela já foi enviada: os 10 dias para assinar começam de novo quando você enviar a nova.{% endif %} O formulário de qualificação continua o mesmo.</span></div>{% endif %}
     {% if not disponiveis.values()|select|list %}
     <div class="bp-hint err">{{ icon('alert-triangle', 16) }}<span>Nenhum modelo de COF foi cadastrado ainda. O admin master precisa subir os PDFs em Modelos de COF.</span></div>
     {% endif %}

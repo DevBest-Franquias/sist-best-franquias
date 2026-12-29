@@ -21,7 +21,7 @@ PREFIX = "aviso:"
 KINDS = {
     "reuniao_confirmada": ("Reunião confirmada", "O potencial franqueado confirma a presença pelo link.",
                            "SDR e closer do lead", "Reunião confirmada com Maria Souza - 08/01/2027, sexta às 10:00"),
-    "apto_cfe": ("Franqueado apto para CFE", "Completam 10 dias desde que o potencial franqueado confirmou o recebimento da COF. "
+    "apto_cfe": ("Franqueado apto para CFE", "Completam 10 dias desde o envio da COF por WhatsApp. "
                  "O card vai sozinho para Apto para CFE.", "Closer do lead",
                  "Maria Souza já está apto para CFE: o prazo de 10 dias da COF terminou"),
 }

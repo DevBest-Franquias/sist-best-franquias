@@ -72,7 +72,7 @@ class V2CofModelo(db.Model):
 
 
 class V2CofEnvio(db.Model):
-    """COF enviada a um candidato: o link (token), o PDF gerado e a prova de abertura e confirmação.
+    """COF enviada a um candidato: o link (token), o PDF gerado, quando foi enviada e quando foi aberta.
     Nunca é apagada: excluir só preenche excluido_em."""
 
     __tablename__ = "v2_cof_envio"
@@ -109,7 +109,9 @@ class V2CofEnvio(db.Model):
     excluido_em = db.Column(db.DateTime)
     excluido_por = db.Column(db.String(36))
     lead_id = db.Column(db.Integer, index=True)  # V2Lead.id: novo no BestPipe (a COF enviada pela ficha do lead)
-    # 2.0.0-alfa.183: quando o time mandou o link (WhatsApp ou e-mail; enviado_em é quando a COF foi gerada) e, se uma
+    # confirmado_*: até a 2.0.0-alfa.200 o candidato clicava em Confirmo que recebi. Fica como prova das COFs daquela época
+    # 2.0.0-alfa.183: mandado_em é a data de envio (o clique em Enviar, por WhatsApp; enviado_em é quando a COF foi gerada).
+    # Desde a 2.0.0-alfa.201 os 10 dias para assinar contam dela. Se uma
     # nova COF foi gerada para o lead, quando esta foi cancelada e por qual
     mandado_em = db.Column(db.DateTime)
     cancelada_em = db.Column(db.DateTime)
@@ -117,8 +119,8 @@ class V2CofEnvio(db.Model):
 
     @property
     def foi_mandada(self) -> bool:
-        """O link já chegou ao candidato: o time mandou, ou ele abriu (link copiado)."""
-        return bool(self.mandado_em or self.aberto_em or self.confirmado_em)
+        """O time clicou em Enviar."""
+        return self.mandado_em is not None
 
 
 class V2CofEvento(db.Model):

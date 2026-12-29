@@ -1,14 +1,15 @@
-"""Páginas do candidato da COF (fase 3): a COF com a confirmação de recebimento e o formulário de qualificação.
+"""Páginas do candidato da COF (fase 3): a COF e o formulário de qualificação.
 
 Os endereços são os mesmos do envio-cof (/cof/{token} e /qualificacao/{token}), para que na virada o endereço antigo
-só precise redirecionar com o mesmo token. Até a virada o envio-cof continua no ar e é ele que grava as confirmações e
+só precise redirecionar com o mesmo token. Até a virada o envio-cof continua no ar e é ele que grava as aberturas e
 as respostas: aqui as páginas ficam desligadas (chave `cof.paginas_candidato`). Desligadas, quem está logado com a
 seção COF vê uma prévia, que não grava nada; para os outros o link não existe (404).
 
 Regras que vêm do envio-cof:
-- o PDF só é entregue depois da confirmação de recebimento (data, hora, IP e navegador ficam registrados, Lei
-  13.966/2019);
-- a abertura do link é registrada pelo navegador (não conta a pré-visualização automática de filtros de e-mail);
+- o link abre direto o documento, com a data de envio no topo (2.0.0-alfa.201: não há mais o botão de confirmar o
+  recebimento; os 10 dias da Lei 13.966/2019 contam do envio);
+- a abertura do link é registrada pelo navegador (não conta a pré-visualização automática do WhatsApp e de filtros de
+  e-mail) e fica com data, hora, IP e navegador. Pessoa do time logada não conta;
 - envio excluído (`excluido_em`) não abre;
 - cada link de formulário aceita um único envio de respostas;
 - link de cadastro (/c/{codigo}): o próprio candidato preenche os dados e recebe a COF na hora, em nome do dono do
@@ -151,28 +152,11 @@ def registrar_abertura(envio: V2CofEnvio) -> None:
     db.session.commit()
 
 
-def confirmar(envio: V2CofEnvio):
-    """Confirma o recebimento (uma vez só, mesmo com dois cliques ao mesmo tempo). Devolve a data da confirmação."""
-    if envio.confirmado_em:
-        return envio.confirmado_em
-    ip, ua = origem()
-    agora = utcnow()
-    feito = (V2CofEnvio.query.filter(V2CofEnvio.id == envio.id, V2CofEnvio.confirmado_em.is_(None),
-                                     V2CofEnvio.cancelada_em.is_(None))
-             .update({"confirmado_em": agora, "confirmado_ip": ip, "confirmado_user_agent": ua, "status": "confirmado",
-                      "aberto_em": db.func.coalesce(V2CofEnvio.aberto_em, agora),
-                      "aberto_ip": db.func.coalesce(V2CofEnvio.aberto_ip, ip),
-                      "aberto_user_agent": db.func.coalesce(V2CofEnvio.aberto_user_agent, ua)},
-                     synchronize_session=False))
-    if feito:
-        _evento(envio, "confirmado", ip, ua)
-    db.session.commit()
-    db.session.refresh(envio)
-    return envio.confirmado_em
-
-
 def registrar_visualizacao(envio: V2CofEnvio) -> None:
-    """O leitor de PDF pode pedir o arquivo várias vezes: no máximo um registro a cada 5 minutos."""
+    """O leitor de PDF pode pedir o arquivo várias vezes: no máximo um registro a cada 5 minutos. Quem chegou ao PDF abriu a
+    COF, mesmo que o aviso do navegador não tenha chegado."""
+    if envio.aberto_em is None:
+        registrar_abertura(envio)
     if _recente(envio, "visualizado"):
         return
     ip, ua = origem()
@@ -253,8 +237,7 @@ def cof(token):
     if envio is None:
         return _sem_cof(token)
     return render_template("v2/cof_publico_cof.html", envio=envio, previa=m == "previa", token=token,
-                           nome=primeiro_nome(envio.nome_completo),
-                           confirmado=extenso(envio.confirmado_em) if envio.confirmado_em else None)
+                           enviada=extenso(envio.mandado_em) if envio.mandado_em else None)
 
 
 @bp.route("/cof/<token>/aberto", methods=["POST"])
@@ -265,43 +248,37 @@ def cof_aberto(token):
     envio = envio_por_token(token)
     if envio is None:
         return jsonify(erro="Link inválido."), 404
-    if m == "real":
+    if m == "real" and not current_user.is_authenticated:
         registrar_abertura(envio)
     return jsonify(ok=True)
 
 
 @bp.route("/cof/<token>/confirmar", methods=["POST"])
 def cof_confirmar(token):
-    m = modo()
-    if not permitir("cof-confirmar", 10):
-        return _muitas()
-    envio = envio_por_token(token)
-    if envio is None:
+    """O botão saiu na 2.0.0-alfa.201. Quem estava com a página antiga aberta vai para o documento."""
+    modo()
+    if envio_por_token(token) is None:
         return _sem_cof(token)
-    if m == "previa":
-        flash("Prévia: a confirmação não foi gravada. Com as páginas ligadas, o candidato passa a ver a COF.", "info")
-        return redirect(url_for("cof_publico.cof", token=token))
-    confirmar(envio)
     return redirect(url_for("cof_publico.cof", token=token))
 
 
 @bp.route("/cof/<token>/pdf")
 def cof_pdf(token):
+    from . import cof_envio
+
     m = modo()
     if not permitir("cof-pdf", 30):
         return _muitas()
     envio = envio_por_token(token)
     if envio is None:
         return _sem_cof(token)
-    if not envio.confirmado_em:  # o PDF só sai depois da confirmação de recebimento
-        return redirect(url_for("cof_publico.cof", token=token))
     if not cof_arquivos.configured():
         return render_template("v2/cof_publico_aviso.html", titulo="Documento indisponível",
                                texto="Não foi possível abrir o documento agora. Tente de novo em instantes."), 503
-    if m == "real":
+    if m == "real" and not current_user.is_authenticated:
         registrar_visualizacao(envio)
     baixar = request.args.get("download") == "1"
-    return redirect(cof_arquivos.url(envio.pdf_r2_key, 120, filename="COF-Best-Franquias.pdf",
+    return redirect(cof_arquivos.url(cof_envio.documento(envio), 120, filename="COF-Best-Franquias.pdf",
                                      disposition="attachment" if baixar else "inline"))
 
 

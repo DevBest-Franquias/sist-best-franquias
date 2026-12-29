@@ -1,25 +1,13 @@
 {% extends "v2/cof_publico_base.html" %}
 {% block title %}Sua COF{% endblock %}
-{% block top_class %}{{ "cp-wide" if envio.confirmado_em }}{% endblock %}
-{% block main_class %}{{ "cp-wide" if envio.confirmado_em }}{% endblock %}
+{% block top_class %}cp-wide{% endblock %}
+{% block main_class %}cp-wide{% endblock %}
 {% block content %}
-{% if not envio.confirmado_em %}
-<section class="cp-card cp-center cp-narrow" aria-labelledby="cp-title">
-  <span class="cp-icon">{{ icon('file-text', 28) }}</span>
-  <h1 id="cp-title" class="cp-h2">Olá, {{ nome }}!</h1>
-  <p class="cp-lead">Esta é a Circular de Oferta de Franquia (COF) da Best Franquias, enviada para <b>{{ envio.nome_completo }}</b>. Para abrir o documento, confirme que você recebeu a COF.</p>
-  <p class="cp-note">Ao confirmar, registramos a data, a hora, o IP e o navegador como comprovante de entrega, conforme a Lei 13.966/2019.</p>
-  <form method="post" action="{{ url_for('cof_publico.cof_confirmar', token=token) }}" data-cp-once>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="btn btn-primary btn-l btn-block" type="submit">{{ icon('check-circle', 18) }}Confirmo que recebi a COF</button>
-  </form>
-</section>
-{% else %}
 <section class="cp-doc">
   <div class="cp-doc-head">
     <div>
       <h1 class="cp-h1">Sua Circular de Oferta de Franquia</h1>
-      <p class="cp-ok">{{ icon('check-circle', 16) }}Recebimento confirmado em {{ confirmado }}</p>
+      {% if enviada %}<p class="cp-sent">{{ icon('send', 16) }}Enviada em {{ enviada }}</p>{% endif %}
     </div>
     <div class="cp-actions" data-cp-actions hidden>
       <a class="btn" href="{{ url_for('cof_publico.cof_pdf', token=token) }}" target="_blank" rel="noopener">{{ icon('external-link', 16) }}Abrir em tela cheia</a>
@@ -37,7 +25,6 @@
     <a class="btn btn-l btn-block" href="{{ url_for('cof_publico.cof_pdf', token=token, download=1) }}">{{ icon('download', 18) }}Baixar PDF</a>
   </div>
 </section>
-{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>
@@ -55,9 +42,6 @@
       document.querySelector("[data-cp-actions]").hidden = false;
       document.querySelector("[data-cp-read]").hidden = true;
     }
-    document.querySelectorAll("[data-cp-once]").forEach(function (form) {
-      form.addEventListener("submit", function () { var b = form.querySelector("button"); setTimeout(function () { b.disabled = true; }, 0); });
-    });
   })();
 </script>
 {% endblock %}

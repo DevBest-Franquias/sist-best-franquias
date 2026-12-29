@@ -242,25 +242,11 @@ def _email(item, modelo, form_ok: bool, assinatura: str | None = None) -> dict:
         assinatura=assinatura)
 
 
-def _links(item, modelo, form_ok: bool) -> dict:
-    """Links e mensagens que o time manda ao candidato."""
-    from . import cof_envio, cof_mensagens, email_envio
+def _whatsapp(item, modelo) -> str:
+    """Conversa do WhatsApp com a mensagem da COF. É a única forma de enviar (2.0.0-alfa.201): o clique é a data de envio."""
+    from . import cof_envio, cof_mensagens
 
-    form_ok = form_ok and not item.qualificacao_preenchida_em
-    msg = cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None)
-    return {"cof": cof_envio.link(item), "mensagem": msg, "whatsapp": cof_mensagens.link_whatsapp(item.telefone, msg),
-            "email_ativo": email_envio.ativo(),
-            "email_enviado_em": cof_envio.email_enviado_em(item)}
-
-
-def para_enviar(cofs: list) -> dict[str, dict]:
-    """Link e mensagem de cada COF que vale, para o botão Enviar da ficha do lead (2.0.0-alfa.198)."""
-    from . import cof_envio
-
-    if not _ligado():
-        return {}
-    return {c.id: _links(c, db.session.get(cof_telas.V2CofModelo, c.modelo_cof_id), cof_envio.formulario_liberado(c))
-            for c in cofs if not c.cancelada_em}
+    return cof_mensagens.link_whatsapp(item.telefone, cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None))
 
 
 def da_ficha(lead, cofs: list) -> dict:
@@ -315,16 +301,12 @@ def cof_formulario_whatsapp(envio_id):
 
 @bp.route("/cof/envios/<envio_id>/gerada")
 def cof_gerada(envio_id):
-    """Janela que abre depois de Gerar COF na ficha do lead: links e WhatsApp, sem sair da ficha (2.0.0-alfa.95)."""
-    from . import cof_envio
-
+    """Janela que abre depois de Gerar COF na ficha do lead: enviar e ver, sem sair da ficha (2.0.0-alfa.95)."""
     item = _envio(envio_id)
     if not _ligado() or item.cancelada_em:
         abort(404)
-    modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
     lead = _lead(item.lead_id)
     return render_template("v2/cof_gerada.html", e=item,
-                           envio_link=_links(item, modelo, cof_envio.formulario_liberado(item)),
                            back=url_for("v2.crm_lead", lead_id=lead.id) if lead else url_for("v2.cof_envios"))
 
 
@@ -339,7 +321,7 @@ def cof_whatsapp(envio_id):
     if not _ligado() or item.cancelada_em:
         abort(404)
     modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
-    url = _links(item, modelo, cof_envio.formulario_liberado(item))["whatsapp"]
+    url = _whatsapp(item, modelo)
     cof_envio.registrar_whatsapp(item, cof_envio.pessoa_de(current_user))
     lead = _lead(request.form.get("lead"))
     dono = _lead(item.lead_id)
@@ -415,10 +397,11 @@ def _pdf(key: str, filename: str):
 
 @bp.route("/cof/envios/<envio_id>/pdf")
 def cof_pdf(envio_id):
-    """A COF enviada ao candidato (link do R2 que vence em 2 minutos). Só o time: a página do candidato só serve o
-    PDF depois da confirmação."""
+    """A COF enviada ao candidato (link do R2 que vence em 2 minutos). Só o time: não conta como abertura."""
+    from . import cof_envio
+
     item = _envio(envio_id)
-    return _pdf(item.pdf_r2_key, f"COF-{cof_telas.arquivo(item.nome_completo)}.pdf")
+    return _pdf(cof_envio.documento(item) if _ligado() else item.pdf_r2_key, f"COF-{cof_telas.arquivo(item.nome_completo)}.pdf")
 
 
 @bp.route("/cof/<tipo>/<doc_id>/pdf")

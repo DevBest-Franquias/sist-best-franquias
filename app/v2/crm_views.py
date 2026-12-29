@@ -395,6 +395,7 @@ def crm_lead(lead_id):
     can_move = show[{"sdr": "sdr", "vendas": "sales", "onboarding": "onb"}[funnel]]
     if funnel == "vendas" and lead.onb_stage:
         can_move = False  # depois do ganho o funil de vendas fica só para leitura
+    cof_wait = crm.cof_wait(lead) if funnel == "vendas" else ""
     labels = crm.FUNNEL_LABELS[funnel]
     index = bar_keys.index(current) if current in bar_keys else len(bar_keys)
     bar = [{"key": k, "label": labels[k], "time": atividades.duration(totals[k]).split(" ")[0] if k in totals else "",
@@ -402,7 +403,9 @@ def crm_lead(lead_id):
             "done": i < index and k in totals,
             "can": can_move and (k in targets or (funnel == "sdr" and k == "reuniao" and current in
                                                   crm.CAN_SCHEDULE
-                                                  and crm.open_meeting(lead) is None))}
+                                                  and crm.open_meeting(lead) is None)),
+            "why": (cof_wait if k in crm.AFTER_COF else crm.ONLY_FORWARD if i < index and current != "perda" else "")
+            if funnel == "vendas" and can_move and k not in targets and k != current else ""}
            for i, k in enumerate(bar_keys)]
     # no onboarding, as etapas são as semanas do painel de implantação (2.0.0-alfa.192)
     if funnel == "onboarding" and (plan := onboarding.ensure_plan(lead)) is not None and lead.onb_stage in crm.ONB_OPEN:
@@ -433,7 +436,6 @@ def crm_lead(lead_id):
                            delete_summary=crm.delete_summary(lead) if can_delete else [], no_pipe=no_pipe.of_lead(lead) if atividades.is_open_lead(lead) else None, has_plan=onboarding.has_plan(lead),
                            unit=onboarding.unit_rows(lead), step_titles=onboarding.step_titles(lead), cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
                            cof_ficha=cof_views.da_ficha(lead, cofs) if cof_pode else {},
-                           cof_enviar=cof_views.para_enviar(cofs) if cof_pode else {},
                            cof_no_pipeline=no_pipeline(lead),
                            # a próxima etapa pede a COF (2.0.0-alfa.99): a seção já vem aberta
                            cof_falta=lead.sales_stage in crm.BEFORE_COF and crm.held(lead) and crm.cof_missing(lead),

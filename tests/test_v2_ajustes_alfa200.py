@@ -1,4 +1,4 @@
-"""2.0.0-alfa.200: 10 dias depois do recebimento da COF o card vai sozinho para Apto para CFE, com aviso no sino, e a tela
+"""2.0.0-alfa.200: 10 dias depois do envio da COF (alfa.201; antes, do recebimento) o card vai sozinho para Apto para CFE, com aviso no sino, e a tela
 Avisos do sino, só para administradores."""
 
 from datetime import timedelta
@@ -19,20 +19,20 @@ from .test_v2_atividades import add_user
 from .test_v2_cof_envio import r2  # noqa: F401 (fixture)
 
 
-def _na_cof(app, received_days=None, stage_days=12):
-    """Lead em COF; received_days: há quantos dias a pessoa confirmou o recebimento (None: não confirmou)."""
+def _na_cof(app, sent_days=None, stage_days=12):
+    """Lead em COF; sent_days: há quantos dias a COF foi enviada (None: gerada e não enviada)."""
     closer, lead_id, _act, envio_id = _aberta(app)
     _enviar(closer, envio_id, lead_id)
     with app.app_context():
         lead, cof = db.session.get(V2Lead, lead_id), db.session.get(V2CofEnvio, envio_id)
         lead.sales_stage_at = now_br() - timedelta(days=stage_days)
-        cof.confirmado_em = utcnow() - timedelta(days=received_days) if received_days is not None else None
+        cof.mandado_em = utcnow() - timedelta(days=sent_days) if sent_days is not None else None
         db.session.commit()
     return closer, lead_id, envio_id
 
 
 def test_prazo_cumprido_move_e_avisa_o_closer_uma_vez(app, r2):  # noqa: F811
-    closer, lead_id, _envio = _na_cof(app, received_days=10)
+    closer, lead_id, _envio = _na_cof(app, sent_days=10)
     bell = closer.get("/v2/notificacoes/novas.json").get_json()  # basta uma tela aberta: o sino consulta sozinho
     assert _stage(app, lead_id) == "apto_cfe"
     assert bell["count"] >= 1 and "já está apto para CFE" in bell["items"][0]["title"]
@@ -50,21 +50,19 @@ def test_prazo_cumprido_move_e_avisa_o_closer_uma_vez(app, r2):  # noqa: F811
         assert results["cfe"].to is None and results["cfe"].next["title"] == "Reunião de alinhamentos finais"
 
 
-@pytest.mark.parametrize("received", [9, None])
-def test_antes_do_prazo_ou_sem_recebimento_nao_move(app, r2, received):  # noqa: F811
-    closer, lead_id, _envio = _na_cof(app, received_days=received)
+@pytest.mark.parametrize("sent", [9, None])
+def test_antes_do_prazo_ou_sem_envio_nao_move(app, r2, sent):  # noqa: F811
+    closer, lead_id, _envio = _na_cof(app, sent_days=sent)
     page = closer.get(f"/v2/crm/leads/{lead_id}?funil=vendas").get_data(as_text=True)
     assert _stage(app, lead_id) == "cof"
-    assert ("10 dias após o recebimento" in page) == (received is None)
+    assert ("10 dias após o envio" in page) == (sent is None)
     with app.app_context():
         assert V2Notice.query.count() == 0
 
 
-def test_cof_cancelada_ou_volta_a_mao_nao_move(app, r2):  # noqa: F811
-    _closer, lead_id, envio_id = _na_cof(app, received_days=15, stage_days=1)  # voltou para COF depois do prazo
+def test_cof_cancelada_nao_move(app, r2):  # noqa: F811
+    _closer, lead_id, envio_id = _na_cof(app, sent_days=15)
     with app.test_request_context():
-        assert at.release_cofs() == 0
-        db.session.get(V2Lead, lead_id).sales_stage_at = now_br() - timedelta(days=20)
         db.session.get(V2CofEnvio, envio_id).cancelada_em = utcnow()
         db.session.commit()
         assert at.release_cofs() == 0
@@ -74,13 +72,13 @@ def test_cof_cancelada_ou_volta_a_mao_nao_move(app, r2):  # noqa: F811
 
 
 def test_quadro_ja_abre_com_o_card_na_etapa_nova(app, r2):  # noqa: F811
-    closer, lead_id, _envio = _na_cof(app, received_days=11)
+    closer, lead_id, _envio = _na_cof(app, sent_days=11)
     page = closer.get("/v2/crm/funil-vendas").get_data(as_text=True)
     assert _stage(app, lead_id) == "apto_cfe" and "apto para CFE: o prazo" in page
 
 
 def test_agendador_diario_tambem_move(app, r2, monkeypatch):  # noqa: F811
-    _closer, lead_id, _envio = _na_cof(app, received_days=11)
+    _closer, lead_id, _envio = _na_cof(app, sent_days=11)
     monkeypatch.setenv("CRON_SECRET", "segredo")
     done = app.test_client().get("/tarefas/ligacoes", headers={"Authorization": "Bearer segredo"})
     assert done.status_code == 200 and _stage(app, lead_id) == "apto_cfe"

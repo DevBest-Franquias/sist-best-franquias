@@ -66,14 +66,12 @@ def test_pages_are_off_until_the_switch(app):
     add_user(app, "closer", pd_role="closer")
     closer = login(app, "closer")
     preview = closer.get(f"/cof/{TOKEN}").get_data(as_text=True)
-    assert "Prévia para o time" in preview and "Olá, Paula!" in preview and "Confirmo que recebi a COF" in preview
+    assert "Prévia para o time" in preview and "Sua Circular de Oferta" in preview and "Confirmo que recebi" not in preview
     closer.post(f"/cof/{TOKEN}/aberto", headers=IP)
-    after = closer.post(f"/cof/{TOKEN}/confirmar", headers=IP, follow_redirects=True).get_data(as_text=True)
-    assert "a confirmação não foi gravada" in after
     form = closer.get(f"/qualificacao/{TOKEN_FORM}").get_data(as_text=True)
     assert "Prévia para o time" in form and "Já empreendeu?" in form
     e = _envio(app)
-    assert e.confirmado_em is None and e.aberto_em is None and _eventos(app, "confirmado") == 0
+    assert e.aberto_em is None
     assert _eventos(app, "aberto") == 0
 
     closer.get(f"/v2/cof/envios/{e.id}/pdf")  # 2.0.0-alfa.198: o Ver da ficha também não conta como abertura
@@ -84,30 +82,29 @@ def test_pages_are_off_until_the_switch(app):
     assert login(app, "sdr").get(f"/cof/{TOKEN}").status_code == 404
 
 
-def test_candidate_confirms_and_opens_the_pdf(app, monkeypatch):
+def test_candidate_opens_the_document_directly(app, monkeypatch):
     _seed(app)
     with app.app_context():
         cof_publico.ligar(True)
+        V2CofEnvio.query.filter_by(token=TOKEN).one().mandado_em = datetime(2026, 12, 29, 15, 18)
+        db.session.commit()
     c = app.test_client()
     page = c.get(f"/cof/{TOKEN}").get_data(as_text=True)
-    assert "Olá, Paula!" in page and "Paula Lima Souza" in page and "Lei 13.966/2019" in page
-    assert "Prévia" not in page and "Baixar PDF" not in page
+    # 2.0.0-alfa.201: sem o botão de confirmar; a data do envio no topo e o documento logo abaixo
+    assert "Enviada em 29 de dezembro de 2026 às 12:18" in page and "Baixar PDF" in page
+    assert "Prévia" not in page and "Confirmo que recebi" not in page and "ecebimento" not in page
     assert c.get(f"/cof/{TOKEN}").headers["X-Robots-Tag"] == "noindex, nofollow"
-
-    # antes da confirmação o PDF não sai
-    assert c.get(f"/cof/{TOKEN}/pdf").headers["Location"].endswith(f"/cof/{TOKEN}")
 
     assert c.post(f"/cof/{TOKEN}/aberto", headers=IP).get_json() == {"ok": True}
     e = _envio(app)
     assert e.aberto_em and e.aberto_ip == "200.10.20.30" and e.status == "aberto"
 
-    c.post(f"/cof/{TOKEN}/confirmar", headers=IP)
-    c.post(f"/cof/{TOKEN}/confirmar", headers=IP)  # dois cliques: uma confirmação só
-    e = _envio(app)
-    assert e.status == "confirmado" and e.confirmado_ip == "200.10.20.30"
-    assert e.confirmado_user_agent == "Navegador de teste" and _eventos(app, "confirmado") == 1
-    done = c.get(f"/cof/{TOKEN}").get_data(as_text=True)
-    assert "Recebimento confirmado em" in done and "Baixar PDF" in done and "às" in done
+    # página antiga ainda aberta: o botão leva ao documento e não registra nada
+    assert c.post(f"/cof/{TOKEN}/confirmar", headers=IP).headers["Location"].endswith(f"/cof/{TOKEN}")
+    assert _envio(app).confirmado_em is None and _eventos(app, "confirmado") == 0
+    first = _envio(app).aberto_em
+    c.post(f"/cof/{TOKEN}/aberto", headers=IP)
+    assert _envio(app).aberto_em == first and _eventos(app, "aberto") == 2  # vale a primeira abertura
 
     for name in ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"):
         monkeypatch.setenv(name, "x")
@@ -199,9 +196,9 @@ def test_rate_limit(app):
     with app.app_context():
         cof_publico.ligar(True)
     c = app.test_client()
-    codes = [c.post(f"/cof/{TOKEN}/confirmar", headers=IP).status_code for _ in range(11)]
-    assert codes[:10] == [302] * 10 and codes[10] == 429
-    assert c.post(f"/cof/{TOKEN}/confirmar", headers={"X-Forwarded-For": "1.2.3.4"}).status_code == 302  # outro IP
+    codes = [c.post(f"/cof/{TOKEN}/aberto", headers=IP).status_code for _ in range(21)]
+    assert codes[:20] == [200] * 20 and codes[20] == 429
+    assert c.post(f"/cof/{TOKEN}/aberto", headers={"X-Forwarded-For": "1.2.3.4"}).status_code == 200  # outro IP
 
 
 def test_candidate_pages_work_with_csrf_on_in_https(app):
@@ -216,8 +213,7 @@ def test_candidate_pages_work_with_csrf_on_in_https(app):
     pagina = candidato.get(f"/cof/{TOKEN}", **https)
     assert pagina.headers["Referrer-Policy"] == "no-referrer"
     assert candidato.post(f"/cof/{TOKEN}/aberto", **https).status_code == 200
-    confirmar = candidato.post(f"/cof/{TOKEN}/confirmar", **https)
-    assert confirmar.status_code == 302 and _envio(app).confirmado_em and _envio(app).aberto_em
+    assert _envio(app).aberto_em
     assert candidato.post(f"/qualificacao/{TOKEN_FORM}/aberto", **https).status_code == 200
     # chegam na regra da página (dados faltando, link inexistente), não na recusa da proteção
     for rota in (f"/qualificacao/{TOKEN_FORM}", "/c/AAAAAAAAAAAA"):

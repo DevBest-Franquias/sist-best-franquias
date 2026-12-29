@@ -26,7 +26,7 @@ from sqlalchemy import and_, case, func, or_
 
 from .. import ver_como
 from ..goals import month_end, now_br
-from ..models import User, db
+from ..models import User, db, utcnow
 from ..normalize import normalize_email, normalize_name, normalize_phone
 from . import secoes
 from .models import V2Call, V2Lead, V2LeadEvent, V2Meeting
@@ -45,6 +45,7 @@ SALES_STAGES = [("reuniao", "Reunião agendada"), ("aguarda_cof", "Aguardando CO
                 ("ganho", "Ganho"), ("perda", "Perda")]
 SALES_LABEL = dict(SALES_STAGES)
 BEFORE_COF = ("reuniao", "aguarda_cof")  # daqui para a frente o lead precisa da COF gerada
+AFTER_COF = ("apto_cfe", "alinhamentos", "assinatura", "ganho")  # só com os 10 dias da COF cumpridos (2.0.0-alfa.201)
 # Onboarding (2.0.0-alfa.22): o lead entra em Início do onboarding quando o closer marca Ganho e escolhe o
 # implantador; o ganho do onboarding (o implantador escolhe o consultor estratégico) leva o franqueado ao Ongoing
 ONB_STAGES = [("inicio", "Início do onboarding"), ("implantacao", "Em implantação"), ("ganho", "Ganho"),
@@ -1188,14 +1189,45 @@ def held(lead: V2Lead) -> bool:
     return meeting is not None and meeting.status == "compareceu"
 
 
-def sales_targets(lead: V2Lead, ready: bool | None = None) -> list[tuple[str, str]]:
-    """ready: se a reunião já aconteceu, quando quem chama já sabe (o quadro consulta todos de uma vez)."""
+def sales_targets(lead: V2Lead, ready: bool | None = None, wait: str | None = None) -> list[tuple[str, str]]:
+    """ready: se a reunião já aconteceu, e wait: cof_wait(), quando quem chama já sabe (o quadro consulta todos de uma vez)."""
     if not lead.sales_stage or lead.onb_stage:
         return []  # depois do ganho com o implantador, o funil de vendas fica só para leitura
     if not (held(lead) if ready is None else ready):
         return []  # primeiro o resultado da reunião
     # o Ganho só sai de Assinatura e pagamento (2.0.0-alfa.87)
-    return [(k, v) for k, v in SALES_STAGES if k != lead.sales_stage and (k != "ganho" or lead.sales_stage == "assinatura")]
+    wait = cof_wait(lead) if wait is None else wait
+    return [(k, v) for k, v in SALES_STAGES if k != lead.sales_stage and (k != "ganho" or lead.sales_stage == "assinatura")
+            and not (wait and k in AFTER_COF) and not _goes_back(lead, k)]
+
+
+ONLY_FORWARD = "Depois que a COF é enviada, o lead não volta para etapas anteriores: só avança ou vai para Perdido."
+
+
+def _goes_back(lead: V2Lead, to: str) -> bool:
+    """Da etapa COF em diante o lead não volta para ela nem para as de antes (2.0.0-alfa.201). Entre as etapas depois do prazo
+    dá para corrigir um avanço errado."""
+    return lead.sales_stage in ("cof", *AFTER_COF) and to in (*BEFORE_COF, "cof")
+
+
+def cof_wait(lead: V2Lead, cof=False) -> str:
+    """Por que o lead ainda não pode ir para depois da COF; vazio, já pode (2.0.0-alfa.201): a COF precisa ter sido enviada e os
+    10 dias, cumpridos. Vale para todos, inclusive administradores. cof: a que vale, quando quem chama já sabe. Quem já passou
+    da etapa sem COF no sistema (antes desta regra) segue adiante."""
+    from . import cof_publico, cof_telas
+
+    if not lead.sales_stage or lead.onb_stage or not cof_publico.ligado():
+        return ""
+    cof = cof_telas.atual(cof_telas.do_lead(lead)) if cof is False else cof
+    if cof is None:
+        return "" if lead.sales_stage in AFTER_COF else COF_FIRST
+    released = cof_telas.liberado(cof.mandado_em)
+    if released is None:
+        return "A COF ainda não foi enviada. Use o botão Enviar, em COF, na ficha do lead: o prazo de 10 dias conta do envio."
+    if released > utcnow():
+        return (f"O prazo de 10 dias da COF termina em {cof_telas.br(released, '%d/%m/%Y, às %H:%M')}. Até lá, o lead não avança: "
+                "só pode ir para Perdido.")
+    return ""
 
 
 COF_FIRST = "Gere a COF deste lead antes: o botão Gerar COF fica na ficha do lead, em COF."
@@ -1210,13 +1242,6 @@ def cof_missing(lead: V2Lead) -> bool:
     return cof_publico.ligado() and cof_telas.atual(cof_telas.do_lead(lead)) is None
 
 
-def _needs_cof(lead: V2Lead, to: str) -> bool:
-    if to in (*BEFORE_COF, "perda"):
-        return False
-    # quem já passou de COF enviada antes desta regra segue adiante; voltar para COF enviada pede a COF
-    return (to == "cof" or lead.sales_stage in (*BEFORE_COF, "perda")) and cof_missing(lead)
-
-
 def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True,
                implantador=None) -> None:
     """Move no funil de vendas. No Ganho o closer escolhe o implantador e o lead entra no onboarding."""
@@ -1228,10 +1253,16 @@ def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str 
         raise Refused("O contrato já foi ganho e o lead está no onboarding.")
     if to == "ganho" and held(lead) and lead.sales_stage != "assinatura":
         raise Refused(f"O Ganho só sai da etapa {SALES_LABEL['assinatura']}.")
-    if to not in dict(sales_targets(lead)):
+    if not held(lead):
         raise Refused("Registre que o potencial franqueado compareceu à reunião antes de mover no funil de vendas.")
-    if _needs_cof(lead, to):
+    if to == lead.sales_stage:
+        raise Refused(f"O lead já está em {SALES_LABEL[to]}.")
+    if _goes_back(lead, to):
+        raise Refused(ONLY_FORWARD)
+    if to == "cof" and cof_missing(lead):
         raise Refused(COF_FIRST)
+    if to in AFTER_COF and (wait := cof_wait(lead)):
+        raise Refused(wait)
     if to == "perda":
         if reason not in SALES_LOST:
             raise Refused("Escolha o motivo da perda.")
@@ -1486,6 +1517,11 @@ def board_moves(funnel: str, leads: list[V2Lead], user) -> dict[int, dict]:
     if funnel != "onboarding":
         for meeting in V2Meeting.query.filter(V2Meeting.lead_id.in_(ids)).order_by(V2Meeting.id):
             last[meeting.lead_id] = meeting
+    cofs = {}
+    if funnel == "vendas":
+        from . import cof_telas
+
+        cofs = cof_telas.atuais(leads)
     moves = {}
     for lead in leads:
         hold, keys = "", []
@@ -1502,9 +1538,11 @@ def board_moves(funnel: str, leads: list[V2Lead], user) -> dict[int, dict]:
             hold = {"reuniao": MEETING_HOLDS, SDR_WIN: "A reunião já foi realizada: o lead segue com o closer."}.get(lead.sdr_stage, "")
         elif funnel == "vendas":
             ready = lead.entrada == ENTRY_COF or (lead.id in last and last[lead.id].status == "compareceu")
-            keys = [k for k, _label in sales_targets(lead, ready)]
+            wait = cof_wait(lead, cofs.get(lead.id))
+            keys = [k for k, _label in sales_targets(lead, ready, wait)]
             hold = ("O contrato já foi ganho: o lead segue no onboarding." if lead.onb_stage else
-                    "" if ready else "Registre antes o resultado da reunião, na ficha do lead.")
+                    "Registre antes o resultado da reunião, na ficha do lead." if not ready else
+                    wait or (ONLY_FORWARD if _goes_back(lead, "cof") else ""))
         else:
             keys = [k for k, _label in onb_targets(lead)]
         moves[lead.id] = {"go": " ".join(f"{k}:{windows[k]}" if k in windows else k for k in keys), "hold": hold}

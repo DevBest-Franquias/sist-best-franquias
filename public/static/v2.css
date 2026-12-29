@@ -2650,10 +2650,10 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
 .v2-cof-lead { gap: var(--space-3); }
 .v2-cof-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--border-subtle); border-radius: 16px; }
 .v2-cof-card > .btn { align-self: stretch; justify-content: center; }
-.v2-cof-card dl { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 13.5px; }
-.v2-cof-card dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.v2-cof-card dl { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 13px; }
+.v2-cof-card dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; }
 .v2-cof-card dt { color: var(--text-muted); }
-.v2-cof-card dd { margin: 0; font-weight: 600; color: var(--text-strong); }
+.v2-cof-card dd { margin: 0 0 0 auto; font-weight: 600; letter-spacing: -.01em; color: var(--text-strong); }
 .v2-cof-card .is-ok { color: var(--success); }
 .v2-cof-card .is-wait { color: var(--warning-text); }
 label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
@@ -2726,24 +2726,15 @@ dialog .bp-rec label.field > span:first-child { display: block; margin-bottom: 6
 dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .form-actions.bp-rec-foot { margin-top: var(--space-6); }
 
-/* 2.0.0-alfa.198: COF na ficha do lead, com Enviar (lista) e Ver lado a lado */
+/* 2.0.0-alfa.198: COF na ficha do lead, com Enviar (WhatsApp) e Ver lado a lado */
 .v2-cof-do { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .v2-cof-do .btn { width: 100%; margin: 0; justify-content: center; }
-.v2-cof-send > summary { list-style: none; cursor: pointer; }
-.v2-cof-send > summary::-webkit-details-marker { display: none; }
-.v2-cof-menu { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; padding: 6px;
-  border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface-card); box-shadow: var(--shadow-l); }
-.v2-cof-menu form { margin: 0; }
-.v2-cof-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 8px 12px; border: 0; border-radius: 10px;
-  background: transparent; color: var(--text-strong); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
-.v2-cof-menu button:hover, .v2-cof-menu button:focus-visible { background: var(--surface-brand-soft); }
-.v2-cof-menu button > svg { flex: none; color: var(--text-brand); }
-.v2-cof-menu button.is-wa > svg { color: var(--success); }
-/* COF gerada: os quatro botões, dois por linha e do mesmo tamanho */
-.v2-cof-four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: var(--space-5); }
-.v2-cof-four form { margin: 0; }
-.v2-cof-four .btn { width: 100%; min-height: 44px; margin: 0; justify-content: center; }
-@media (max-width: 520px) { .v2-cof-four { grid-template-columns: minmax(0, 1fr); } }
+.v2-cof-do form { margin: 0; }
+/* COF gerada: Enviar e Ver, do mesmo tamanho */
+.v2-cof-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: var(--space-5); }
+.v2-cof-two form { margin: 0; }
+.v2-cof-two .btn { width: 100%; min-height: 44px; margin: 0; justify-content: center; }
+@media (max-width: 520px) { .v2-cof-two { grid-template-columns: minmax(0, 1fr); } }
 
 /* 2.0.0-alfa.199: a lista do sistema (sem fotos) também no status da mensagem, que fica na linha do Ligar */
 .bp-reply .bp-people-field.is-inline { width: auto !important; }

@@ -45,7 +45,7 @@ def _seed(app):
             db.session.add(V2CofEnvio(id=f"00000000-0000-0000-0000-0000000001{i:02d}", token=f"t{i}", nome_completo=nome,
                                       cpf="12345678909", id_cof=f"COF-{i}", email=email, telefone=fone,
                                       modelo_cof_id=modelo.id, pdf_r2_key=f"envios/{i}.pdf", pdf_sha256="ab" * 32,
-                                      enviado_por=ana.id, enviado_em=sent, confirmado_em=conf,
+                                      enviado_por=ana.id, enviado_em=sent, mandado_em=sent, aberto_em=conf, confirmado_em=conf,
                                       status="confirmado" if conf else "enviado", origem="painel",
                                       token_qualificacao=f"q{i}", negociacao=neg,
                                       qualificacao_preenchida_em=sent + timedelta(hours=1) if i == 0 else None))
@@ -101,7 +101,7 @@ def test_cof_list_detail_and_answers(app, monkeypatch):
     assert "Paula Lima" in page and "Bruno Souza" in page and "Excluído Zé" not in page
     with app.app_context():
         r = cof_telas.resumo(cof_telas.filtros(MultiDict()))
-    assert (r.enviadas, r.confirmadas, r.prazo_cumprido, r.convertidas, r.canceladas) == (3, 1, 1, 1, 1)
+    assert (r.enviadas, r.abertas, r.prazo_cumprido, r.convertidas, r.canceladas) == (3, 1, 1, 1, 1)
     # filtros
     only = master.get("/v2/cof/?rec=pendente&neg=cancelada").get_data(as_text=True)
     assert "Carla Dias" in only and "Bruno Souza" not in only and "Paula Lima" not in only
@@ -153,7 +153,7 @@ def test_cof_access_and_lead_page(app):
         db.session.commit()
         lead_id = lead.id
     page = closer.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
-    assert 'id="cof"' in page and "<dd>COF-0</dd>" in page and "Pode assinar a partir de" in page
+    assert 'id="cof"' in page and "<dd>COF-0</dd>" in page and "Pode assinar em" in page
     assert 'id="cof"' not in sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
 
 

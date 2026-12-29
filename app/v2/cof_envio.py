@@ -20,7 +20,7 @@ import secrets
 import unicodedata
 from datetime import datetime
 
-from flask import url_for
+from flask import current_app, url_for
 
 from ..models import db, utcnow
 from ..pipedrive import to_brasilia
@@ -227,7 +227,9 @@ def criar(dados: dict, pessoa: V2CofPessoa, origem: str = "painel", quem: tuple 
     envio = V2CofEnvio(id=envio_id, token=gerar_token(), nome_completo=dados["nome_completo"], cpf=dados["cpf"],
                        id_cof=id_cof, email=dados["email"], telefone=dados["telefone"], modelo_cof_id=modelo.id,
                        pdf_r2_key=chave, pdf_sha256=cof_pdf.sha256(pdf), enviado_por=pessoa.id, enviado_em=agora,
-                       status="enviado", origem=origem, lead_id=lead.id if lead is not None else None)
+                       status="enviado", origem=origem, lead_id=lead.id if lead is not None else None,
+                       # pelo link de cadastro, o candidato recebe a COF na hora
+                       mandado_em=agora if origem == "link_cadastro" else None)
     db.session.add(envio)
     db.session.flush()
     cadastro = origem == "link_cadastro"
@@ -277,11 +279,44 @@ def _passar_formulario(antiga: V2CofEnvio, nova: V2CofEnvio) -> None:
 
 
 def registrar_whatsapp(envio: V2CofEnvio, pessoa: V2CofPessoa) -> None:
-    """Clique em Enviar pelo WhatsApp: a COF conta como enviada ao candidato."""
+    """Clique em Enviar: o primeiro vale como data de envio (2.0.0-alfa.201); enviar de novo não muda o prazo."""
     agora = utcnow()
     envio.mandado_em = envio.mandado_em or agora
     db.session.add(V2CofEvento(envio_id=envio.id, tipo="whatsapp", admin_id=pessoa.id, criado_em=agora))
     db.session.commit()
+
+
+CARIMBADA = "-enviada.pdf"
+
+
+def documento(envio: V2CofEnvio) -> str:
+    """Caminho do PDF que se abre: depois do envio, com a data e a hora dele no topo da primeira página (2.0.0-alfa.201).
+    A cópia é feita na primeira abertura, para o clique em Enviar não esperar; o original continua guardado. Se não der para
+    carimbar, abre o original. Só para envio registrado pelo sistema: nas COFs antigas a data é aproximada."""
+    def falta(e):
+        return (e.mandado_em is not None and not e.pdf_r2_key.endswith(CARIMBADA) and V2CofEvento.query.filter_by(
+            envio_id=e.id, tipo="whatsapp", criado_em=e.mandado_em).first() is not None)
+
+    if not falta(envio):
+        return envio.pdf_r2_key
+    original = envio.pdf_r2_key
+    try:
+        # prende a linha: duas aberturas ao mesmo tempo fazem uma cópia só
+        V2CofEnvio.query.filter_by(id=envio.id).with_for_update().populate_existing().one()
+        if falta(envio):
+            pdf = cof_pdf.carimbar_envio(cof_arquivos.read(original), "Enviada em "
+                                         f"{to_brasilia(envio.mandado_em):%d/%m/%Y, às %H:%M} (horário de Brasília)")
+            chave = f"envios/{envio.id}{CARIMBADA}"
+            cof_arquivos.save(chave, pdf)
+            db.session.add(V2CofEvento(envio_id=envio.id, tipo="carimbada", criado_em=utcnow(),
+                                       detalhe=f"Data de envio no topo do PDF. Original: {original}, sha256 {envio.pdf_sha256}."))
+            envio.pdf_r2_key, envio.pdf_sha256 = chave, cof_pdf.sha256(pdf)
+        db.session.commit()
+        return envio.pdf_r2_key
+    except Exception:  # noqa: BLE001 - o documento abre mesmo sem o carimbo
+        db.session.rollback()
+        current_app.logger.exception("COF sem a data de envio no PDF")
+        return original
 
 
 # --- links e mensagem ------------------------------------------------------------------------------------------

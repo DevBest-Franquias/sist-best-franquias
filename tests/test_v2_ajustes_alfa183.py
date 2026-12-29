@@ -39,11 +39,11 @@ def _secao(client, lead_id):
 def test_enviar_cof_ate_o_clique_no_whatsapp(app, r2):  # noqa: F811
     closer, lead_id, envio_id = _scene(app)
     sec = _secao(closer, lead_id)
-    # 2.0.0-alfa.198: Enviar abre as opções ali mesmo; Ver abre o PDF em outra guia
-    assert 'btn-primary">' in sec and "Copiar link da COF" in sec and "Copiar mensagem" in sec and "Enviar por WhatsApp" in sec
+    # 2.0.0-alfa.201: Enviar é só por WhatsApp, num botão verde; Ver abre o PDF em outra guia
+    assert 'bp-wa" type="submit"' in sec and "Enviar</button>" in sec and "Copiar" not in sec and "data-copy" not in sec
     assert f'action="/v2/cof/envios/{envio_id}/whatsapp"' in sec and "/gerada" not in sec
     assert f'href="/v2/cof/envios/{envio_id}/pdf" target="_blank"' in sec and "Abrir COF" not in sec
-    assert ">Não enviada<" in sec and "Gerada em" in sec
+    assert ">Não enviada<" in sec and "10 dias após o envio" in sec
     window = closer.get(f"/v2/cof/envios/{envio_id}/gerada").get_data(as_text=True)
     assert f'action="/v2/cof/envios/{envio_id}/whatsapp"' in window and "data-wa-go data-wa-app" in window
     assert "<h2>COF gerada - Paula Lima Souza</h2>" in window
@@ -57,15 +57,16 @@ def test_enviar_cof_ate_o_clique_no_whatsapp(app, r2):  # noqa: F811
         assert envio.mandado_em and V2CofEvento.query.filter_by(envio_id=envio_id, tipo="whatsapp").count() == 1
     assert answer["location"] == f"/v2/crm/leads/{lead_id}#cof"
     sec = _secao(closer, lead_id)
-    assert "btn-primary" not in sec and "Copiar mensagem" in sec and ">Enviada<" in sec  # dá para enviar de novo
+    assert "Enviar</button>" in sec and ">Enviada<" in sec  # dá para enviar de novo
 
 
-def test_link_copiado_e_aberto_conta_como_enviada(app, r2):  # noqa: F811
+def test_abertura_sem_o_clique_em_enviar_nao_conta_como_envio(app, r2):  # noqa: F811
     closer, lead_id, envio_id = _scene(app)
     with app.app_context():
         token = db.session.get(V2CofEnvio, envio_id).token
     app.test_client().post(f"/cof/{token}/aberto")
-    assert ">Enviada<" in _secao(closer, lead_id)
+    sec = _secao(closer, lead_id)
+    assert ">Aberta<" in sec and "10 dias após o envio" in sec
 
 
 def test_nova_cof_cancela_a_anterior_e_mantem_o_formulario(app, r2):  # noqa: F811
@@ -81,17 +82,18 @@ def test_nova_cof_cancela_a_anterior_e_mantem_o_formulario(app, r2):  # noqa: F8
             assert cof_publico.salvar_respostas(antiga, db.session.get(V2CofFormulario, FORM_ID), {"p1": "Sim"})
     window = closer.get(f"/v2/cof/nova?lead={lead_id}&modal=1").get_data(as_text=True)
     assert f"A COF atual ({numero}) será cancelada." in window and "continua o mesmo" in window
-    assert "começa de novo" not in window  # ela ainda não foi confirmada
+    assert "começam de novo" not in window  # ela ainda não foi enviada
     guest = app.test_client()
     assert guest.get(f"/cof/{token}").status_code == 200
-    guest.post(f"/cof/{token}/confirmar")
-    assert "começa de novo" in closer.get(f"/v2/cof/nova?lead={lead_id}&modal=1").get_data(as_text=True)
+    guest.post(f"/cof/{token}/aberto")
+    closer.post(f"/v2/cof/envios/{antiga_id}/whatsapp", data={"lead": lead_id})
+    assert "começam de novo" in closer.get(f"/v2/cof/nova?lead={lead_id}&modal=1").get_data(as_text=True)
 
     nova_id = _gerar(app, closer, lead_id)
     with app.app_context():
         antiga, nova = db.session.get(V2CofEnvio, antiga_id), db.session.get(V2CofEnvio, nova_id)
-        assert antiga.cancelada_em and antiga.substituida_por == nova_id and antiga.confirmado_em  # a prova fica
-        assert nova.cancelada_em is None and nova.confirmado_em is None and nova.mandado_em is None
+        assert antiga.cancelada_em and antiga.substituida_por == nova_id and antiga.mandado_em and antiga.aberto_em  # a prova fica
+        assert nova.cancelada_em is None and nova.aberto_em is None and nova.mandado_em is None
         # o mesmo link e as mesmas respostas do formulário, agora na nova
         assert nova.token_qualificacao == token_form != antiga.token_qualificacao
         assert nova.qualificacao_preenchida_em and antiga.qualificacao_preenchida_em is None
@@ -110,7 +112,7 @@ def test_nova_cof_cancela_a_anterior_e_mantem_o_formulario(app, r2):  # noqa: F8
     assert guest.get(f"/cof/{nova_token}").status_code == 200 and guest.get(f"/qualificacao/{token_form}").status_code == 200
 
     sec = _secao(closer, lead_id)
-    assert sec.count("v2-cof-card") == 1 and sec.count("Copiar mensagem") == 1 and f"COF {numero}" in sec and "Cancelada em" in sec
+    assert sec.count("v2-cof-card") == 1 and sec.count("Enviar</button>") == 1 and f"COF {numero}" in sec and "Cancelada em" in sec
     assert closer.get(f"/v2/cof/envios/{antiga_id}").headers["Location"] == f"/v2/crm/leads/{lead_id}?funil=vendas#cof"
     assert closer.post(f"/v2/cof/envios/{antiga_id}/whatsapp").status_code == 404
     assert closer.get(f"/v2/cof/envios/{antiga_id}/gerada").status_code == 404

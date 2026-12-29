@@ -35,6 +35,7 @@
 .cp-doc { display: flex; flex-direction: column; gap: 16px; }
 .cp-doc-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
 .cp-ok { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: var(--fs-body-s); color: var(--success); }
+.cp-sent { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: var(--fs-body-s); color: var(--text-body); }
 .cp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .cp-frame { padding: 0; overflow: hidden; }
 .cp-wide .cp-wrap { max-width: 1560px; }

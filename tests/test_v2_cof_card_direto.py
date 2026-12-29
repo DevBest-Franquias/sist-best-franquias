@@ -1,7 +1,9 @@
 """2.0.0-alfa.77: Gerar COF "Sem vincular a um lead" cria o card direto em COF enviada no Pipeline do Closer (em
 Inseridos individualmente no sistema, sem SDR), e o closer já trabalha o card sem precisar de reunião."""
 
-from app.models import User, db
+from datetime import timedelta
+
+from app.models import User, db, utcnow
 from app.v2 import cof_publico, crm
 from app.v2.cof_models import V2CofEnvio
 from app.v2.models import V2Activity, V2Lead, V2LeadEvent
@@ -51,7 +53,12 @@ def test_cof_sem_lead_cria_card_em_cof_enviada(app, r2):  # noqa: F811
     assert "Marcos Vieira" not in admin.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
     # em Inseridos individualmente no sistema
     assert "Marcos Vieira" in admin.get("/v2/crm/bases/inseridos").get_data(as_text=True)
-    # o closer já move o card, sem registrar reunião
+    # o closer já move o card, sem registrar reunião, depois dos 10 dias do envio da COF (2.0.0-alfa.201)
+    closer.post(f"/v2/crm/leads/{lead.id}/vendas", data={"etapa": "apto_cfe"})
+    with app.app_context():
+        assert db.session.get(V2Lead, lead.id).sales_stage == "cof"
+        V2CofEnvio.query.filter_by(lead_id=lead.id).one().mandado_em = utcnow() - timedelta(days=10)
+        db.session.commit()
     closer.post(f"/v2/crm/leads/{lead.id}/vendas", data={"etapa": "apto_cfe"})
     with app.app_context():
         assert db.session.get(V2Lead, lead.id).sales_stage == "apto_cfe"

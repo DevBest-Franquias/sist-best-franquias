@@ -21,7 +21,7 @@ from ..pipedrive import BRASILIA_OFFSET, to_brasilia
 from .cof_models import (V2CofAditivo, V2CofAditivoGerado, V2CofContrato, V2CofEnvio, V2CofFormulario,
                          V2CofModelo, V2CofModeloAditivo, V2CofModeloContrato, V2CofPessoa, V2CofResposta)
 
-DIAS_PARA_ASSINAR = 10  # depois da confirmação de recebimento (Lei 13.966/2019)
+DIAS_PARA_ASSINAR = 10  # depois do envio da COF (Lei 13.966/2019); até a 2.0.0-alfa.200, da confirmação de recebimento
 POR_PAGINA = 20
 
 MODELO = {"home_office": "Home Office", "sala_comercial": "Sala comercial/Loja física"}
@@ -39,9 +39,9 @@ def br(value: datetime | None, fmt: str = "%d/%m/%Y às %H:%M") -> str:
     return to_brasilia(value).strftime(fmt) if value else "—"
 
 
-def liberado(confirmado_em: datetime | None) -> datetime | None:
-    """Liberado para assinar: 10 dias depois da confirmação de recebimento."""
-    return confirmado_em + timedelta(days=DIAS_PARA_ASSINAR) if confirmado_em else None
+def liberado(mandado_em: datetime | None) -> datetime | None:
+    """Liberado para assinar: 10 dias depois do envio, na mesma hora."""
+    return mandado_em + timedelta(days=DIAS_PARA_ASSINAR) if mandado_em else None
 
 
 def digits(value) -> str:
@@ -79,7 +79,7 @@ def filtros(args) -> dict:
         return value if value and (valid is None or value in valid) else ""
 
     page = args.get("pagina", type=int) or 1
-    return {"q": one("q"), "rec": one("rec", ("pendente", "confirmado")), "modelo": one("modelo", MODELO),
+    return {"q": one("q"), "rec": one("rec", ("pendente", "aberta")), "modelo": one("modelo", MODELO),
             "de": one("de"), "ate": one("ate"), "por": one("por"), "qual": one("qual", ("preenchido", "pendente")),
             "sq": one("sq", STATUS_QUALIFICACAO), "neg": one("neg", NEGOCIACAO), "pagina": max(page, 1)}
 
@@ -101,17 +101,17 @@ def _query(f: dict):
         if len(d) >= 3:
             terms += [V2CofEnvio.telefone.like(f"%{d}%"), V2CofEnvio.cpf.like(f"%{d}%")]
         query = query.filter(or_(*terms))
-    if f.get("rec") == "confirmado":
-        query = query.filter(V2CofEnvio.confirmado_em.isnot(None))
+    if f.get("rec") == "aberta":
+        query = query.filter(V2CofEnvio.aberto_em.isnot(None))
     elif f.get("rec") == "pendente":
-        query = query.filter(V2CofEnvio.confirmado_em.is_(None), V2CofEnvio.cancelada_em.is_(None))
+        query = query.filter(V2CofEnvio.aberto_em.is_(None), V2CofEnvio.cancelada_em.is_(None))
     if f.get("modelo"):
         query = query.filter(V2CofModelo.tipo == f["modelo"])
     start, end = _day(f.get("de", "")), _day(f.get("ate", ""))
     if start:  # dias em Brasília → instantes em UTC
-        query = query.filter(V2CofEnvio.enviado_em >= start - BRASILIA_OFFSET)
+        query = query.filter(V2CofEnvio.mandado_em >= start - BRASILIA_OFFSET)
     if end:
-        query = query.filter(V2CofEnvio.enviado_em < end + timedelta(days=1) - BRASILIA_OFFSET)
+        query = query.filter(V2CofEnvio.mandado_em < end + timedelta(days=1) - BRASILIA_OFFSET)
     if f.get("por") and UUID.match(f["por"]):
         query = query.filter(V2CofEnvio.enviado_por == f["por"])
     if f.get("qual") == "preenchido":
@@ -137,7 +137,7 @@ def listar(f: dict) -> tuple[list, int]:
 @dataclass
 class Resumo:
     enviadas: int = 0
-    confirmadas: int = 0
+    abertas: int = 0
     prazo_cumprido: int = 0
     convertidas: int = 0
     canceladas: int = 0
@@ -149,9 +149,9 @@ def resumo(f: dict, now: datetime | None = None) -> Resumo:
     query = _query(f)
     limit = now - timedelta(days=DIAS_PARA_ASSINAR)
     counts = query.with_entities(
-        func.count(V2CofEnvio.id),
-        func.count(V2CofEnvio.confirmado_em),
-        func.sum(_case(V2CofEnvio.confirmado_em <= limit)),
+        func.count(V2CofEnvio.mandado_em),
+        func.count(V2CofEnvio.aberto_em),
+        func.sum(_case(V2CofEnvio.mandado_em <= limit)),
         func.sum(_case(V2CofEnvio.negociacao == "convertida")),
         func.sum(_case(V2CofEnvio.negociacao == "cancelada")),
     ).one()
@@ -313,6 +313,27 @@ def do_lead(lead) -> list[V2CofEnvio]:
         rows = [r for r in rows if r.lead_id == lead.id or (lead.email and r.email.lower() == lead.email.lower())
                 or digits(r.telefone)[-len(phone):] == phone or digits(r.telefone)[-10:] == phone[-10:]]
     return rows
+
+
+def atuais(leads) -> dict[int, V2CofEnvio]:
+    """atual(do_lead(lead)) de vários leads com uma consulta só, para o quadro."""
+    if not leads:
+        return {}
+    by_lead, by_email, by_phone = {}, {}, {}
+    for c in (V2CofEnvio.query.filter(V2CofEnvio.excluido_em.is_(None), V2CofEnvio.cancelada_em.is_(None))
+              .order_by(V2CofEnvio.enviado_em.desc())):  # a primeira de cada chave é a mais nova
+        by_lead.setdefault(c.lead_id, c)
+        by_email.setdefault((c.email or "").lower(), c)
+        by_phone.setdefault(digits(c.telefone)[-10:], c)
+    out = {}
+    for lead in leads:
+        phone = digits(lead.phone)
+        found = [by_lead.get(lead.id), by_email.get(lead.email.lower()) if lead.email else None,
+                 by_phone.get(phone[-10:]) if len(phone) >= 10 else None]
+        found = [c for c in found if c is not None]
+        if found:
+            out[lead.id] = max(found, key=lambda c: c.enviado_em)
+    return out
 
 
 def atual(cofs: list[V2CofEnvio]) -> V2CofEnvio | None:

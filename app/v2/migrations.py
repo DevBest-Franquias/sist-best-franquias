@@ -515,6 +515,19 @@ def _cof_mandada(conn) -> None:
     conn.execute(text("UPDATE v2_cof_envio SET mandado_em = enviado_em WHERE mandado_em IS NULL"))
 
 
+def _cof_conta_do_envio(conn) -> None:
+    """2.0.0-alfa.201: os 10 dias contam do envio, não mais da confirmação de recebimento. Quem confirmou, abriu. COF cujo
+    link foi copiado (sem o clique em Enviar) e aberta conta da abertura; a do link de cadastro, de quando foi gerada, que é
+    quando o candidato a recebeu. As mensagens gravadas perdem o pedido de confirmar."""
+    conn.execute(text("UPDATE v2_cof_envio SET aberto_em = confirmado_em WHERE aberto_em IS NULL AND confirmado_em IS NOT NULL"))
+    conn.execute(text("UPDATE v2_cof_envio SET mandado_em = CASE WHEN origem = 'link_cadastro' THEN enviado_em ELSE aberto_em END "
+                      "WHERE mandado_em IS NULL AND (origem = 'link_cadastro' OR aberto_em IS NOT NULL)"))
+    for what in ("visualizar", "liberar"):
+        conn.execute(text("UPDATE v2_cof_mensagem SET texto = REPLACE(texto, :old, '') WHERE texto LIKE :like"),
+                     {"old": f"Ao abrir, confirme o recebimento para {what} o documento. ",
+                      "like": f"%confirme o recebimento para {what} o documento. %"})
+
+
 def _aguardando_cof(conn) -> None:
     """2.0.0-alfa.185: etapa Aguardando COF no Pipeline Closer. Quem estava em Reunião agendada com a última reunião já
     realizada vai para ela, com o registro na ficha, contando o tempo desde o resultado da reunião."""
@@ -567,6 +580,7 @@ MIGRATIONS = [
     (30, "2.0.0-alfa.169 · metas e KPI’s por área e por colaborador", _metas_por_area),
     (31, "2.0.0-alfa.183 · COF: quando o link foi mandado ao candidato", _cof_mandada),
     (32, "2.0.0-alfa.185 · Pipeline Closer: etapa Aguardando COF", _aguardando_cof),
+    (33, "2.0.0-alfa.201 · COF: os 10 dias contam do envio", _cof_conta_do_envio),
 ]
 
 

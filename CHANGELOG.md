@@ -9,6 +9,19 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.201] — 29/12/2026 · COF: prazo contado do envio e etapas travadas até ele terminar
+
+- **Página da COF**: o candidato abre o link e vê o documento direto, sem o botão de confirmar o recebimento. A data e a hora do envio
+  aparecem no topo da página e na primeira folha do PDF.
+- **Data de envio**: é o primeiro clique em Enviar, por WhatsApp. Enviar de novo não muda a data; uma COF nova começa outro prazo.
+- **Seção COF da ficha**: Enviada em, Abertura da COF (Pendente ou Sim, com data e hora) e Pode assinar em (10 dias depois do envio, na
+  mesma hora). A abertura feita por alguém do time logado não conta.
+- **Enviar** abre direto o WhatsApp. Saíram copiar link, copiar mensagem e enviar por e-mail, na ficha e na janela COF gerada.
+- **Lista de COFs**: a coluna, o filtro e o card de Recebimento viraram Abertura, e Enviada mostra a data do envio.
+- O card vai para Apto para CFE 10 dias depois do envio. As confirmações antigas continuam guardadas.
+- **Pipeline Closer**: enquanto a COF não for enviada e os 10 dias não passarem, o lead não avança para as etapas seguintes, só para
+  Perdido. Da etapa COF em diante, também não volta para ela nem para as anteriores. Vale na ficha, no quadro e ao concluir atividade.
+
 ## [2.0.0-alfa.200] — 29/12/2026 · Apto para CFE automático e tela dos avisos do sino
 
 - **Prazo da COF**: 10 dias depois de o potencial franqueado confirmar o recebimento, o card vai sozinho de COF para Apto para CFE, e o

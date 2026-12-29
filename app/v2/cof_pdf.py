@@ -328,6 +328,38 @@ def _carimbar_id(c, page, id_cof: str) -> None:
     c.restoreState()
 
 
+def carimbar_envio(pdf: bytes, texto: str) -> bytes:
+    """Escreve `texto` no topo da primeira página, numa etiqueta clara (lê-se também sobre capa escura)."""
+    writer = PdfWriter(clone_from=_abrir(pdf))
+    page = writer.pages[0]
+    box = page.cropbox
+    x, y, w, h = float(box.left), float(box.bottom), float(box.width), float(box.height)
+    rot = (int(page.get("/Rotate", 0) or 0) % 360 + 360) % 360
+    # canto de baixo, à esquerda, de como a página aparece na tela
+    origem, largura, altura = {90: ((x + w, y), h, w), 180: ((x + w, y + h), w, h),
+                               270: ((x, y + h), h, w)}.get(rot, ((x, y), w, h))
+    tamanho = min(9.0, 9.0 * (largura - 48) / stringWidth(texto, NEGRITO, 9))
+    etiqueta = stringWidth(texto, NEGRITO, tamanho) + 20
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=(float(page.mediabox.right), float(page.mediabox.top)))
+    c.translate(*origem)
+    c.rotate(rot)
+    c.setFillColorRGB(1, 1, 1)
+    c.setStrokeColorRGB(0.8, 0.76, 0.88)
+    c.setLineWidth(0.6)
+    c.roundRect((largura - etiqueta) / 2, altura - 32, etiqueta, 20, 10, stroke=1, fill=1)
+    c.setFillColorRGB(0.306, 0, 0.557)  # #4E008E
+    c.setFont(NEGRITO, tamanho)
+    c.drawCentredString(largura / 2, altura - 25.2, texto)
+    c.showPage()
+    c.save()
+    buf.seek(0)
+    page.merge_page(PdfReader(buf).pages[0])
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
 def _achatar_aparencia(writer: PdfWriter, page, w: Widget, n: int) -> None:
     """Campo que o sistema não preenche: a aparência que ele já tem vai para o conteúdo da página."""
     ap = w.annot.get("/AP")
