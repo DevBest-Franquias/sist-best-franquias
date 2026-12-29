@@ -15,7 +15,12 @@ from .test_v2 import add_user
 
 
 def _when(hours: float) -> str:
-    return (now_br() + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M")
+    """Horário futuro dentro do expediente do closer (dia útil, às 14h), a qualquer hora que o teste rode: desde a
+    2.0.0-alfa.189 a reunião fora do horário de operação é recusada."""
+    day = now_br() + timedelta(hours=hours)
+    while day.weekday() > 4:
+        day += timedelta(days=1)
+    return day.strftime("%Y-%m-%dT14:00")
 
 
 def _lead(app, name) -> V2Lead:
