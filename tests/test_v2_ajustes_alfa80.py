@@ -37,3 +37,12 @@ def test_reuniao_no_foco_com_qualificacao_e_local(app, mode, place, link, want, 
         assert text in item
     for text in not_want:
         assert text not in item
+
+
+def test_confirmacao_ao_lado_do_formato_no_agendamento(app):
+    admin = login(app, "admin")
+    lead, _ = _scheduled(app, admin)
+    box = admin.get(f"/v2/crm/leads/{lead.id}").get_data(as_text=True).split('id="agendamento"')[1].split("</details>")[0]
+    top, rest = box.split('class="bp-meet-top"')[1].split('class="bp-mline"', 1)  # 2.0.0-alfa.191
+    assert "bp-meet-mode" in top and "Aguardando confirmação" in top
+    assert "bp-confirm" not in rest

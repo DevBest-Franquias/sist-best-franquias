@@ -16,6 +16,10 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 - **Ficha do franqueado em implantação**: as etapas do alto são as do painel (Semana 1, 2, 3 e 4); clicar em uma move o card no painel.
 - **Cronograma padrão**: agora é um só, editado em Ajustar, dentro do cronograma. De lá também dá para refazer o cronograma pelo padrão.
 
+## [2.0.0-alfa.191] — 29/12/2026 · Confirmação ao lado do formato da reunião
+
+- **Ficha do lead → Agendamento de reunião**: a confirmação da presença fica ao lado de Online/Presencial, e a data desce um pouco.
+
 ## [2.0.0-alfa.190] — 29/12/2026 · Formato e local na atividade da reunião
 
 - **Ficha do lead → Foco**: a atividade da reunião mostra **Online** ou **Presencial** ao lado da data. Na presencial, o local completo
