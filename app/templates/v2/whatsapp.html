@@ -1,40 +1,16 @@
 {% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import wa_button with context %}
 {% block title %}WhatsApp para {{ lead.name }}{% endblock %}
 {% block content %}
-{% set send = activity and activity.kind == 'wa_send' %}
-<div class="bp-modal bp-modal-wide" data-modal-body>
+<div class="bp-modal" data-modal-body>
   <header class="dialog-head">
     <div><h2>WhatsApp para {{ lead.name.split()[0] }}</h2><p class="muted">{{ lead.phone|phone }} · <a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ lead.name }}</a></p></div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
-  <form method="post" action="{{ url_for('v2.crm_whatsapp', lead_id=lead.id) }}" data-wa-form data-wa-base="{{ wa_base }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back }}">
-    {% if activity %}<input type="hidden" name="atividade" value="{{ activity.id }}">{% endif %}
-    <input type="hidden" name="como" value="enviado" data-wa-how>
-    {% if send %}<div class="bp-hint">{{ icon('hourglass', 16) }}<span>Ao clicar em <b>Enviar</b>, o envio é registrado e começam a contar <b>2 dias úteis</b> de {{ people.get(lead.sdr_id).display_name.split()[0] if people.get(lead.sdr_id) else 'o SDR' }} para a resposta. Sem resposta até lá, o lead vai automaticamente para <b>Perdido</b>.</span></div>{% endif %}
-    {% if activity and not send %}<div class="bp-hint">{{ icon('hourglass', 16) }}<span>Ao enviar, a atividade fica <b>Aguardando resposta</b> por até 2 dias úteis.{% if loses %} Sem resposta, o lead vai automaticamente para <b>Perdido</b>.{% endif %}</span></div>{% endif %}
-    <div class="bp-wagrid">
-      <fieldset class="field">
-        <legend>Mensagem padrão</legend>
-        {% if templates %}
-        <div class="bp-opts">
-          {% for t in templates %}
-          <label class="bp-opt"><input type="radio" name="modelo" value="{{ t.id }}" {{ 'checked' if t.id == chosen }} data-wa-text="{{ filled[t.id] }}"><span class="grow">{{ t.title }}</span></label>
-          {% endfor %}
-        </div>
-        {% else %}<p class="muted small">Nenhuma mensagem cadastrada. Escreva o texto ao lado.</p>{% endif %}
-      </fieldset>
-      <div class="field">
-        <span class="bp-row"><span class="grow">Texto que será enviado</span><button type="button" class="btn btn-ghost btn-sm" data-wa-vary>{{ icon('sparkles', 14) }}Outra variação</button></span>
-        <textarea rows="11" name="texto" data-wa-textarea aria-label="Texto que será enviado">{{ filled[chosen] if chosen in filled else '' }}</textarea>
-        <span class="muted small" data-wa-changes></span>
-      </div>
-    </div>
-    <div class="form-actions">
-      <label class="bp-wa-where small" data-wa-where-box><span>Abrir no</span><select data-wa-where aria-label="Onde abrir o WhatsApp"><option value="app">app do computador</option><option value="web">WhatsApp Web</option></select></label>
-      <button type="submit" class="btn btn-sm" data-wa-copy>{{ icon('copy', 14) }}Copiar texto</button>
-      <button type="submit" class="btn btn-sm bp-wa" data-wa-send>{{ icon('send', 14) }}Enviar</button>
-    </div>
-  </form>
+  <div class="bp-hint">{{ icon('hourglass', 16) }}<span>Ao enviar{% if template %} <b>{{ template.title }}</b>{% endif %}, começam a contar <b>2 dias úteis</b> para a resposta.{% if loses or activity.kind == 'wa_send' %} Sem resposta até lá, o lead vai automaticamente para <b>Perdido</b>.{% endif %}</span></div>
+  <div class="form-actions">
+    <label class="bp-wa-where small" data-wa-where-box><span>Abrir no</span><select data-wa-where aria-label="Onde abrir o WhatsApp"><option value="app">app do computador</option><option value="web">WhatsApp Web</option></select></label>
+    {{ wa_button(activity, lead, back, 14) }}
+  </div>
 </div>
 {% endblock %}

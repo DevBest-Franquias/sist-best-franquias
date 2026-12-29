@@ -25,7 +25,7 @@
           <td><input type="number" name="passo_dia" min="0" max="60" value="{{ s.get('day', loop.index0) }}" aria-label="Dia" class="bp-num"></td>
           <td><select name="passo_tipo" aria-label="Tipo">{% for k, v in types.items() %}<option value="{{ k }}" {{ 'selected' if s.get('type', 'ligacao') == k }}>{{ v }}</option>{% endfor %}</select></td>
           <td><input name="passo_titulo" maxlength="200" value="{{ s.get('title', '') }}" aria-label="O que fazer" placeholder="Ex.: Ligar de novo"></td>
-          <td><select name="passo_msg" aria-label="Mensagem"><option value="">Nenhuma</option>{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if s.get('template') == t.id }}>{{ t.title }}</option>{% endfor %}</select></td>
+          <td><select name="passo_msg" aria-label="Mensagem"><option value="">Padrão da atividade</option>{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if s.get('template') == t.id }}>{{ t.title }}</option>{% endfor %}</select></td>
           <td><button type="button" class="icon-btn" data-step-remove aria-label="Remover passo">{{ icon('x', 14) }}</button></td>
         </tr>
         {% endfor %}

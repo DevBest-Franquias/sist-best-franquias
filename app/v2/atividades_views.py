@@ -5,7 +5,7 @@ time (líder, admin e admin master)."""
 
 from datetime import date, datetime, time, timedelta
 
-from flask import abort, flash, redirect, render_template, request, url_for
+from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from ..models import db
@@ -232,6 +232,7 @@ def crm_atividade_editar(activity_id):
             flash(str(refused), "error")
         return redirect(back)
     return render_template("v2/atividade_form.html", lead=lead, leads=[], activity=activity, back=back,
+                           standard=at.slot_templates()[at.message_slot(activity, lead)],
                            default_when=activity.due_at.strftime("%Y-%m-%dT%H:%M"), templates=at.templates(),
                            users=crm.team_choices(), owner_of=crm.owner_of, why="", **_common())
 
@@ -240,46 +241,44 @@ def crm_atividade_editar(activity_id):
 
 @bp.route("/crm/leads/<int:lead_id>/whatsapp", methods=["GET", "POST"])
 def crm_whatsapp(lead_id):
+    """Enviar mensagem (2.0.0-alfa.164): sorteia uma das variações da mensagem da atividade, registra e abre o WhatsApp com
+    o texto pronto. O botão manda direto; o GET (a bolinha de Enviar WhatsApp) só explica o prazo e tem o mesmo botão."""
     lead = _lead(lead_id)
     back = _safe_back(url_for("v2.crm_lead", lead_id=lead.id))
-    activity = None
-    if request.values.get("atividade", type=int):
-        activity = db.session.get(V2Activity, request.values.get("atividade", type=int))
-        if activity is None or activity.lead_id != lead.id:
-            abort(404)
+    act_id = request.values.get("atividade", type=int)
+    activity = db.session.get(V2Activity, act_id) if act_id else \
+        next((a for a in at.open_of(lead) if a.kind == "wa_send"), None)
+    if (act_id and activity is None) or (activity and activity.lead_id != lead.id):
+        abort(404)
     if not (crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead)):
         abort(403)
-    if activity is not None and activity.is_open and not at.can_complete(activity, lead):
+    if activity and activity.is_open and not at.can_complete(activity, lead):
         abort(403)  # a mensagem muda o status da atividade: só o responsável por ela, líder ou admin
-    if activity is None or activity.kind != "wa_send":
-        send = next((a for a in at.open_of(lead) if a.kind == "wa_send"), None)
-        if send is not None and activity is None:
-            activity = send
     if at.wa_locked(lead, activity):
         if request.method == "POST":
             abort(403)
         flash(at.lock_tip(lead) + ".", "error")
         return redirect(back)
-    if request.method == "GET" and activity is not None and at.reply_status(activity) == "aguardando":
-        flash("A mensagem desta atividade já foi enviada e está aguardando resposta.", "error")
+    if activity is None:
+        abort(404)  # a mensagem é sempre a de uma atividade
+    template = at.template_for(activity, lead)
+    if request.method == "GET":
+        return render_template("v2/whatsapp.html", lead=lead, activity=activity, template=template, back=back,
+                               loses=at.loses_without_reply(activity, lead), **_common())
+    try:
+        if template is None:
+            raise at.Refused("Nenhuma mensagem de WhatsApp cadastrada. Cadastre em Mensagens.")
+        if not lead.phone:
+            raise at.Refused("Este lead não tem telefone.")
+        url = at.wa_link(lead.phone, at.draw(template, activity, lead, current_user))
+        message = at.register_whatsapp(lead, activity, template, current_user.id)
+    except at.Refused as refused:
+        flash(str(refused), "error")
         return redirect(back)
-    templates = at.templates()
-    if request.method == "POST":
-        template = db.session.get(V2Template, request.form.get("modelo", type=int) or 0)
-        try:
-            message = at.register_whatsapp(lead, activity, template, current_user.id,
-                                           "copiado para envio" if request.form.get("como") == "copiado" else "enviado")
-        except at.Refused as refused:
-            flash(str(refused), "error")
-        else:
-            flash(message, "success")
-        return redirect(back)
-    chosen = activity.template_id if activity and activity.template_id else (templates[0].id if templates else None)
-    values = at.variables(lead)
-    return render_template("v2/whatsapp.html", lead=lead, activity=activity, templates=templates, chosen=chosen,
-                           filled={t.id: at.fill(at.message_text(t, activity), values) for t in templates}, back=back,
-                           wa_base=at.wa_link(lead.phone, ""),
-                           loses=bool(activity) and at.loses_without_reply(activity, lead), **_common())
+    flash(message, "success")
+    if request.headers.get("X-Modal-Form") == "1":
+        return jsonify(whatsapp=url, location=back)
+    return redirect(url)
 
 
 @bp.route("/crm/atividades/<int:activity_id>/resposta", methods=["POST"])
@@ -358,7 +357,28 @@ def crm_mensagens():
     return render_template("v2/crm_mensagens.html", templates=at.templates(), editing=editing,
                            new=request.args.get("nova") == "1", wa_every=at.wa_every(), choices=at.WA_CHOICES,
                            progress=at.wa_progress(sdrs) if crm.is_team() else [], template_vars=at.template_vars,
-                           variables=at.VARS, **_common())
+                           variables=at.VARS, slots=at.MESSAGE_SLOTS, slot_templates=at.slot_templates(),
+                           variations=at.variations, **_common())
+
+
+@bp.route("/crm/mensagens/atividades", methods=["POST"])
+def crm_mensagens_atividades():
+    """Qual mensagem sai em cada atividade."""
+    _team_only()
+    at.save_slots(request.form, current_user.id)
+    flash("Mensagem de cada atividade atualizada.", "success")
+    return redirect(url_for("v2.crm_mensagens"))
+
+
+@bp.route("/crm/mensagens/<int:template_id>/variacoes", methods=["GET", "POST"])
+def crm_mensagem_variacoes(template_id):
+    template = db.session.get(V2Template, template_id) or abort(404)
+    if request.method == "POST":
+        _team_only()
+        total = at.renew_variations(template, current_user.id)
+        flash(f"{total} variações novas em {template.title}.", "success")
+        return redirect(url_for("v2.crm_mensagens"))
+    return render_template("v2/mensagem_variacoes.html", template=template, items=at.variations(template), **_common())
 
 
 @bp.route("/crm/mensagens/salvar", methods=["POST"])
@@ -370,7 +390,7 @@ def crm_mensagem_salvar():
     except at.Refused as refused:
         flash(str(refused), "error")
         return redirect(url_for("v2.crm_mensagens", **({"editar": template.id} if template else {"nova": 1})))
-    flash(f"Mensagem {template.title} salva.", "success")
+    flash(f"Mensagem {template.title} salva com {len(at.variations(template))} variações.", "success")
     return redirect(url_for("v2.crm_mensagens"))
 
 

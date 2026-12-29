@@ -31,7 +31,23 @@
 </section>
 {% endif %}
 
-<div class="bp-hint">{{ icon('sparkles', 16) }}<span>Cada envio parte do modelo padrão e o sistema faz pequenas alterações automáticas (sinônimos, saudação e pontuação) para as mensagens não saírem idênticas. Use <b>{{ '{{primeiro_nome}}' }}</b> e outras variáveis, e <b>{opção 1|opção 2}</b> para alternativas sorteadas.</span></div>
+<div class="bp-hint">{{ icon('sparkles', 16) }}<span>Ao salvar uma mensagem, o sistema cria 50 variações dela, com o mesmo sentido. O botão <b>Enviar mensagem</b> sorteia uma, preenche as variáveis e abre o WhatsApp com o texto pronto. No texto, <b>{opção 1|opção 2}</b> também entra no sorteio.</span></div>
+
+<section class="bp-panel">
+  <div class="bp-ph"><h3>Mensagem de cada atividade</h3>
+    <label class="bp-wa-where is-right small" data-wa-where-box><span>Abrir o WhatsApp no</span><select data-wa-where aria-label="Onde abrir o WhatsApp"><option value="app">app do computador</option><option value="web">WhatsApp Web</option></select></label></div>
+  <form method="post" action="{{ url_for('v2.crm_mensagens_atividades') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="bp-slots">
+      {% for slot, label, _key in slots %}
+      {% set now_t = slot_templates[slot] %}
+      <label class="field">{{ label }}{% if team %}<select name="msg_{{ slot }}">{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if now_t and now_t.id == t.id }}>{{ t.title }}</option>{% endfor %}</select>{% else %}<b>{{ now_t.title if now_t else 'Nenhuma' }}</b>{% endif %}</label>
+      {% endfor %}
+    </div>
+    <p class="muted small">Vale quando a atividade não tem uma mensagem própria, escolhida ao agendar, ao editar ou na cadência.</p>
+    {% if team %}<div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button></div>{% endif %}
+  </form>
+</section>
 
 {% if team and (editing or new) %}
 <section class="bp-panel" id="editar">
@@ -58,6 +74,7 @@
     </div>
     <p>{{ t.text }}</p>
     <div class="bp-vars">{% for v in template_vars(t.text) %}<span class="bp-bd brand">{{ v }}</span>{% endfor %}</div>
+    <a class="btn btn-sm bp-tplv" href="{{ url_for('v2.crm_mensagem_variacoes', template_id=t.id) }}" data-modal>{{ icon('sparkles', 14) }}Ver as {{ variations(t)|length }} variações</a>
   </article>
   {% else %}
   <p class="muted">Nenhuma mensagem cadastrada.</p>

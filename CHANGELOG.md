@@ -9,6 +9,20 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.164] — 29/12/2026 · WhatsApp direto, com 50 variações por mensagem
+
+- **Enviar mensagem**: vai direto para o WhatsApp, sem janela, com a mensagem da atividade já escrita e as variáveis preenchidas. O envio fica
+  registrado na hora.
+- **50 variações**: ao salvar uma mensagem, o sistema cria 50 textos com o mesmo sentido (expressões, saudação, pontuação, quebra de linha e
+  fecho). Cada envio sorteia um. Em Mensagens dá para ver as variações e gerar outras.
+- **Mensagem de cada atividade** (Mensagens): escolhe a mensagem padrão de cada tipo de atividade. A escolhida na própria atividade ou na
+  cadência vale mais. Chegaram seis mensagens prontas: Reagendar reunião, Acompanhamento da COF, Envio do contrato, Acompanhamento da
+  assinatura, Boas-vindas ao franqueado e Acompanhamento da implantação.
+- Variáveis novas: link da reunião online e nome de quem envia. Mensagem que usa um dado que o lead não tem não é enviada, e o sistema avisa.
+- **Atividades concluídas**: o ícone e o resultado ficam no meio da altura do quadro.
+- **Agendamento de reunião**: o dia da semana entre parênteses depois da data.
+- **Foco**: "Próximo passo" fica acima do nome da atividade.
+
 ## [2.0.0-alfa.163] — 29/12/2026 · Admin master age no Vendo como, no próprio nome
 
 - **Vendo como**: o admin master pode fazer tudo na visão de outra pessoa, e cada ação fica registrada no nome dele. As telas continuam as da

@@ -186,6 +186,11 @@
 {% if a.type in has_call and lead.phone and a.kind != 'confirm' %}<a class="btn btn-sm" href="tel:{{ lead.phone }}"{% if dial_on() %} data-dial="{{ url_for('v2.crm_ligar', lead_id=lead.id) }}" data-dial-act="{{ a.id }}" data-dial-result="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, ligacao=1) }}"{% endif %}>{{ icon('phone', 13) }}Ligar</a>{% endif %}
 {%- endmacro %}
 
+{#- Enviar mensagem (2.0.0-alfa.164): direto para o WhatsApp, com uma das variações da mensagem da atividade já preenchida -#}
+{% macro wa_button(a, lead, back_url, size=13) -%}
+<form class="bp-waf" method="post" action="{{ url_for('v2.crm_whatsapp', lead_id=lead.id) }}" data-wa-go><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="atividade" value="{{ a.id }}"><input type="hidden" name="voltar" value="{{ back_url }}"><button class="btn btn-sm bp-wa" type="submit">{{ icon('message-circle', size) }}Enviar mensagem</button></form>
+{%- endmacro %}
+
 {#- Botões de contato de uma atividade aberta: enviar mensagem (ou travado, ou o status da enviada) e ligar -#}
 {% macro act_buttons(a, lead, back_url) -%}
 {{ reply_chip(a, lead, back_url) }}
@@ -193,7 +198,7 @@
 {% if step %}<a class="btn btn-sm btn-primary" href="{{ step.url }}" data-modal>{{ icon('file-text', 13) }}{{ step.label }}</a>
 {% elif a.type in has_wa and reply_status(a) != 'aguardando' %}
   {% if wa_locked(lead, a) %}<button type="button" class="btn btn-sm bp-wa" disabled title="{{ lock_tip(lead) }}">{{ icon('lock', 13) }}Enviar mensagem</button>
-  {% else %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=a.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 13) }}Enviar mensagem</a>{% endif %}
+  {% else %}{{ wa_button(a, lead, back_url) }}{% endif %}
 {% endif %}
 {{ call_button(a, lead, back_url) }}
 {%- endmacro %}

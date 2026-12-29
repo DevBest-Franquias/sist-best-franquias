@@ -17,6 +17,7 @@ Tudo fica em tabelas v2_ (v2_activity, v2_cadence, v2_template) e num documento 
 """
 
 import json
+import random
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
@@ -26,6 +27,7 @@ from flask_login import current_user
 from .. import ver_como
 from ..goals import now_br
 from ..models import User, db
+from . import variacoes
 from .models import V2Activity, V2Cadence, V2Document, V2Lead, V2LeadEvent, V2Meeting, V2Template
 
 TYPES = {"ligacao": "Ligação", "whatsapp": "WhatsApp", "ligacao_whatsapp": "Ligação + WhatsApp",
@@ -282,14 +284,47 @@ TEMPLATES_SEED = [
     ("t6", "Informações da reunião",
      "{{saudacao}}, {{primeiro_nome}}! Hoje é o dia da nossa reunião: às {{hora_reuniao}}, com {{closer}}, "
      "especialista em expansão da Best Franquias. Ela será por videoconferência e o link de acesso segue abaixo. "
-     "Qualquer dúvida, é só me chamar por aqui."),
+     "Qualquer dúvida, é só me chamar por aqui.\n\n{{link_reuniao}}"),
     ("t5", "Reativação de lead antigo",
      "{{saudacao}}, {{primeiro_nome}}! Tudo bem? Aqui é {{sdr}}, da Best Franquias. {Há um tempo|Algum tempo atrás} "
      "você {conversou com a gente|demonstrou interesse} sobre ter uma franquia. Ainda faz sentido para você?"),
+    # 2.0.0-alfa.164: uma mensagem para cada atividade que o sistema cria com WhatsApp
+    ("t7", "Reagendar reunião",
+     "{{saudacao}}, {{primeiro_nome}}! Aqui é {{remetente}}, da Best Franquias. Não conseguimos fazer nossa reunião no "
+     "horário combinado. Vamos marcar um novo horário? Qual é o melhor dia para você?"),
+    ("t8", "Acompanhamento da COF",
+     "{{saudacao}}, {{primeiro_nome}}! Aqui é {{remetente}}, da Best Franquias. Passando para saber se você conseguiu "
+     "ver a COF e se ficou alguma dúvida. Posso te ligar para conversarmos sobre os próximos passos?"),
+    ("t9", "Envio do contrato",
+     "{{saudacao}}, {{primeiro_nome}}! Aqui é {{remetente}}, da Best Franquias. Vou te enviar o contrato da sua "
+     "franquia para assinatura. Qualquer dúvida, é só me chamar por aqui."),
+    ("t10", "Acompanhamento da assinatura",
+     "{{saudacao}}, {{primeiro_nome}}! Aqui é {{remetente}}, da Best Franquias. Passando para saber se você conseguiu "
+     "ver o contrato e se ficou alguma dúvida para a assinatura. Fico à disposição para ajudar."),
+    ("t11", "Boas-vindas ao franqueado",
+     "{{saudacao}}, {{primeiro_nome}}! Seja bem-vindo(a) à Best Franquias! Aqui é {{remetente}} e vou acompanhar você "
+     "na implantação da sua franquia. Posso te ligar para começarmos?"),
+    ("t12", "Acompanhamento da implantação",
+     "{{saudacao}}, {{primeiro_nome}}! Aqui é {{remetente}}, da Best Franquias. Passando para saber como está a "
+     "implantação da sua franquia. Precisa de ajuda com alguma etapa?"),
 ]
+# Mensagem padrão de cada atividade (2.0.0-alfa.164): (chave, atividade, mensagem que vem escolhida). A escolha da equipe
+# fica em config()["wa_msgs"]; a mensagem escolhida na própria atividade vale mais que a padrão.
+MESSAGE_SLOTS = [("wa_send", "Enviar WhatsApp (quando a T2 não conecta)", "t1"),
+                 ("confirm", "Confirmar presença na reunião", "t3"),
+                 ("no_show", "Reagendar reunião (não aconteceu)", "t7"),
+                 ("cof", "Prazo da COF", "t8"),
+                 ("contrato_envio", "Enviar contrato para assinatura", "t9"),
+                 ("contrato", "Acompanhar assinatura do contrato", "t10"),
+                 ("onb_inicio", "Boas-vindas ao franqueado", "t11"),
+                 ("onb", "Atividades do onboarding", "t12"),
+                 ("outras", "Follow-up e outras atividades", "t2")]
 VARS = [("primeiro_nome", "Primeiro nome"), ("nome_completo", "Nome completo"), ("saudacao", "Bom dia/Boa tarde"),
         ("sdr", "Nome do SDR"), ("closer", "Nome do closer"), ("data_reuniao", "Data da reunião"),
-        ("hora_reuniao", "Hora da reunião"), ("link_confirmacao", "Link para confirmar a reunião")]
+        ("hora_reuniao", "Hora da reunião"), ("link_reuniao", "Link da reunião online"),
+        ("link_confirmacao", "Link para confirmar a reunião"), ("remetente", "Nome de quem envia")]
+MISSING = {"data_reuniao": "a data da reunião", "hora_reuniao": "a hora da reunião", "link_reuniao": "o link da reunião online",
+           "link_confirmacao": "o link de confirmação"}
 
 
 def seed(conn=None) -> None:
@@ -301,7 +336,7 @@ def seed(conn=None) -> None:
                                      steps_json=json.dumps(steps, ensure_ascii=False), updated_at=now))
     for key, title, text in TEMPLATES_SEED:
         if V2Template.query.filter_by(key=key).first() is None:
-            db.session.add(V2Template(key=key, title=title, text=text, updated_at=now))
+            db.session.add(V2Template(key=key, title=title, text=text, updated_at=now, variations_json=_variations(text)))
     db.session.commit()
 
 
@@ -338,6 +373,71 @@ def template_by_key(key: str) -> V2Template | None:
     return V2Template.query.filter_by(key=key).first()
 
 
+def _variations(text: str) -> str:
+    return json.dumps(variacoes.generate(text), ensure_ascii=False)
+
+
+def variations(template: V2Template) -> list[str]:
+    """As variações guardadas da mensagem (feitas ao salvar)."""
+    try:
+        found = json.loads(template.variations_json or "[]")
+    except ValueError:
+        found = []
+    return found or [template.text]
+
+
+def renew_variations(template: V2Template, user_id: int) -> int:
+    template.variations_json, template.updated_at, template.updated_by = _variations(template.text), now_br(), user_id
+    db.session.commit()
+    return len(variations(template))
+
+
+def message_slot(activity: V2Activity, lead: V2Lead) -> str:
+    """Qual linha de "Mensagem de cada atividade" vale para esta atividade."""
+    from . import crm
+
+    title = (activity.title or "").lower()
+    if activity.kind in ("wa_send", "confirm"):
+        return activity.kind
+    if activity.title == crm.ONB_WELCOME:
+        return "onb_inicio"
+    if title.startswith("reagendar reunião"):
+        return "no_show"
+    if title.startswith("prazo da cof"):
+        return "cof"
+    if title.startswith("enviar contrato"):
+        return "contrato_envio"
+    if title.startswith("acompanhar assinatura"):
+        return "contrato"
+    return "onb" if lead.onb_stage else "outras"
+
+
+def slot_templates() -> dict[str, V2Template | None]:
+    """A mensagem padrão de cada atividade: a escolhida pela equipe ou, sem escolha (ou se foi excluída), a que vem
+    pronta."""
+    chosen, rows = config().get("wa_msgs") or {}, templates()
+    by_id, by_key = {t.id: t for t in rows}, {t.key: t for t in rows if t.key}
+    spare = by_key.get("t2") or (rows[0] if rows else None)
+    return {slot: by_id.get(chosen.get(slot)) or by_key.get(key) or spare for slot, _label, key in MESSAGE_SLOTS}
+
+
+def template_for(activity: V2Activity, lead: V2Lead) -> V2Template | None:
+    own = db.session.get(V2Template, activity.template_id) if activity.template_id else None
+    return own or slot_templates()[message_slot(activity, lead)]
+
+
+def save_slots(form, user_id: int) -> None:
+    ids = {t.id for t in templates()}
+    data = config()
+    chosen = dict(data.get("wa_msgs") or {})
+    for slot, _label, _key in MESSAGE_SLOTS:
+        value = form.get(f"msg_{slot}", type=int)
+        if value in ids:
+            chosen[slot] = value
+    data["wa_msgs"] = chosen
+    save_config(data, user_id)
+
+
 def template_vars(text: str) -> list[str]:
     seen = []
     for name in re.findall(r"\{\{\s*(\w+)\s*\}\}", text or ""):
@@ -351,9 +451,14 @@ def save_template(template: V2Template | None, form, user_id: int) -> V2Template
     text = (form.get("texto") or "").strip()[:2000]
     if not title or not text:
         raise Refused("Informe o título e o texto da mensagem.")
+    unknown = [v for v in template_vars(text) if v not in dict(VARS)]
+    if unknown:
+        raise Refused(f"Variável que não existe: {', '.join(unknown)}. Use as da lista abaixo do texto.")
     if template is None:
         template = V2Template()
         db.session.add(template)
+    if template.text != text or not template.variations_json:
+        template.variations_json = _variations(text)
     template.title, template.text, template.updated_at, template.updated_by = title, text, now_br(), user_id
     db.session.commit()
     return template
@@ -584,10 +689,9 @@ def on_meeting(lead: V2Lead, meeting: V2Meeting, user_id: int | None, keep: int 
            meeting_id=meeting.id, auto=True, fit=False)
     due = confirm_due(meeting.starts_at)
     if due is not None:
-        tpl = template_by_key("t3")
         # confirmação de presença só por WhatsApp (2.0.0-alfa.72)
         create(lead, "whatsapp", "Confirmar presença na reunião", due, meeting.sdr_id, user_id,
-               kind="confirm", meeting_id=meeting.id, template_id=tpl.id if tpl else None, auto=True, fit=False)
+               kind="confirm", meeting_id=meeting.id, auto=True, fit=False)
 
 
 def on_meeting_replaced(meeting: V2Meeting, why: str = "Encerrada: reunião remarcada") -> None:
@@ -867,9 +971,7 @@ def suggestion(result: Result, activity: V2Activity, lead: V2Lead) -> dict | Non
             return {"type": step.get("type", "ligacao"), "title": step["title"], "due": due, "auto": True,
                     "kind": "t2", "info": "Criada automaticamente · regra manhã/tarde no horário de operação"}
         if lead.sdr_stage == "tentativa" and activity.kind == "t2" and result.id == "nao_con":
-            tpl = template_by_key("t1")
             return {"type": "whatsapp", "title": "Enviar WhatsApp", "due": due, "auto": True, "kind": "wa_send",
-                    "template": tpl.id if tpl else None,
                     "info": "Criada automaticamente · WhatsApp liberado pela intensidade de mensagens"}
         title = "Nova tentativa: reagendar reunião" if lead.sdr_stage == "reagendar" else \
             "Nova tentativa de retorno de contato" if lead.sdr_stage == "retorno" else "Nova tentativa de contato"
@@ -1141,7 +1243,8 @@ def lock_tip(lead: V2Lead) -> str:
             f"pela intensidade de mensagens (1 envio a cada {wa_every()} tentativas de ligação da T2)")
 
 
-def variables(lead: V2Lead, now: datetime | None = None) -> dict:
+def variables(lead: V2Lead, now: datetime | None = None, sender=None) -> dict:
+    """Valor de cada variável neste lead. Sem reunião marcada (ou sem link), as dela ficam de fora."""
     from . import confirmacao, crm
 
     now = now or now_br()
@@ -1154,22 +1257,37 @@ def variables(lead: V2Lead, now: datetime | None = None) -> dict:
         data = "hoje" if day == now.date() else "amanhã" if day == now.date() + timedelta(days=1) else \
             f"{WEEKDAYS_LONG[day.weekday()].lower()}, {day:%d/%m}"
         hora = meeting.starts_at.strftime("%Hh%M").replace("h00", "h")
-        link = confirmacao.link(meeting)
+        about = {"data_reuniao": data, "hora_reuniao": hora, "link_confirmacao": confirmacao.link(meeting)}
+        if meeting.link:
+            about["link_reuniao"] = meeting.link
     else:
-        data, hora, link = "[data da reunião]", "[hora]", "[link de confirmação]"
+        about = {}
+    me = sender.display_name.split()[0] if sender else ""
     return {"primeiro_nome": (lead.name or "").split()[0] if lead.name else "",
             "nome_completo": lead.name or "",
             "saudacao": "Bom dia" if now.hour < 12 else "Boa tarde" if now.hour < 18 else "Boa noite",
-            "sdr": sdr.display_name.split()[0] if sdr else "",
+            "sdr": sdr.display_name.split()[0] if sdr else me, "remetente": me,
             "closer": closer.display_name if closer else "nosso especialista",
-            "data_reuniao": data, "hora_reuniao": hora, "link_confirmacao": link}
+            **about}
 
 
-def message_text(template: V2Template, activity: V2Activity | None) -> str:
-    """Texto do modelo; em Confirmar presença, o link de confirmação vai sempre, mesmo que o modelo não o tenha."""
-    if activity is not None and activity.kind == "confirm" and CONFIRM_VAR not in re.sub(r"\s", "", template.text or ""):
-        return (template.text or "").rstrip() + CONFIRM_TEXT
-    return template.text
+def message_text(text: str, activity: V2Activity | None) -> str:
+    """Em Confirmar presença, o link de confirmação vai sempre, mesmo que a mensagem não o tenha."""
+    if activity is not None and activity.kind == "confirm" and CONFIRM_VAR not in re.sub(r"\s", "", text or ""):
+        return (text or "").rstrip() + CONFIRM_TEXT
+    return text
+
+
+def draw(template: V2Template, activity: V2Activity, lead: V2Lead, sender) -> str:
+    """Sorteia uma das variações da mensagem e preenche as variáveis. Não deixa sair mensagem com variável vazia."""
+    text = message_text(random.choice(variations(template)), activity)
+    values = variables(lead, sender=sender)
+    missing = [v for v in template_vars(text) if v not in values]
+    if missing:
+        what = " e ".join(MISSING.get(v, v) for v in missing)
+        raise Refused(f"A mensagem {template.title} usa {what}, e este lead ainda não tem. Edite a atividade e escolha "
+                      "outra mensagem.")
+    return fill(text, values)
 
 
 def fill(text: str, values: dict) -> str:
@@ -1185,20 +1303,16 @@ def wa_link(phone: str, text: str) -> str:
     return f"https://wa.me/{digits}?text={quote(text)}"
 
 
-def register_whatsapp(lead: V2Lead, activity: V2Activity | None, template: V2Template | None, user_id: int,
-                      how: str = "enviado") -> str:
+def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, user_id: int) -> str:
     """Registra o envio. Na atividade de envio liberada pela intensidade: conclui e abre o prazo de 2 dias úteis."""
     now = now_br()
-    title = template.title if template else "mensagem livre"
-    if activity is None and wa_locked(lead):
-        raise Refused(lock_tip(lead) + ".")
-    if activity is not None and reply_status(activity) == "aguardando":
+    if reply_status(activity) == "aguardando":
         raise Refused("A mensagem desta atividade já foi enviada e está aguardando resposta.")
-    _log(lead, f"WhatsApp {how}: {title}", user_id, kind="whatsapp")
-    if activity is not None and activity.kind == "wa_send" and activity.is_open:
+    _log(lead, f"WhatsApp enviado: {template.title}", user_id, kind="whatsapp")
+    if activity.kind == "wa_send" and activity.is_open:
         due = wa_deadline(lead.sdr_id, now)
         activity.done, activity.done_at, activity.done_by = True, now, user_id
-        activity.result, activity.result_label = "wa_env", f"WhatsApp {how}"
+        activity.result, activity.result_label = "wa_env", "WhatsApp enviado"
         create(lead, "whatsapp", "Mensagem enviada", due, lead.sdr_id, user_id, kind="wa_wait",
                auto=True, fit=False).wait_from = now
         _log(lead, f"Prazo de resposta do WhatsApp: {due:%d/%m} às {due:%H:%M} (2 dias úteis). Sem resposta até lá, "
@@ -1206,7 +1320,7 @@ def register_whatsapp(lead: V2Lead, activity: V2Activity | None, template: V2Tem
         lead.updated_at = now
         db.session.commit()
         return f"WhatsApp registrado · prazo de resposta até {due:%d/%m} às {due:%H:%M}."
-    if activity is not None and activity.is_open:
+    if activity.is_open:
         # 2.0.0-alfa.87: a própria atividade fica Aguardando resposta, com o prazo de 2 dias úteis no lugar do dela
         due = wa_deadline(activity.owner_id or lead.sdr_id, now)
         if activity.kind == "confirm" and activity.meeting_id:

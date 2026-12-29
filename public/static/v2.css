@@ -1129,8 +1129,6 @@ button.bp-bd { cursor: pointer; }
 .bp-opts { display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-2); }
 .bp-meetbox, .bp-next { margin-top: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); border-radius: 16px; background: var(--surface-subtle); }
 .bp-next .bp-hint { margin: var(--space-2) 0 0; background: var(--surface-card); }
-.bp-wagrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); align-items: start; }
-.bp-wagrid .field { margin-top: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .bp-types { border: 0; padding: 0; margin: var(--space-4) 0 0; }
 .bp-typegrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-top: var(--space-2); }
 .bp-type input { position: absolute; opacity: 0; }
@@ -2470,3 +2468,27 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 /* 2.0.0-alfa.163: caixa de anotação da ficha mais justa embaixo do texto */
 .bp-cbody.note-c { gap: 8px; padding-bottom: 10px; }
 .bp-cbody.note-c .bp-row > label { margin: 0; }
+
+/* 2.0.0-alfa.164: mensagem direta no WhatsApp e variações; atividade concluída com ícone e resultado no meio da altura */
+.bp-waf { display: contents; }
+.bp-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 16px; }
+.bp-slots .field { margin: 0; }
+.bp-wa-where.is-right { margin: 0 0 0 auto; }
+.bp-tplv { align-self: flex-start; margin-top: auto; }
+.bp-varlist { margin: var(--space-3) 0; padding: 0; list-style: none; counter-reset: v; display: flex; flex-direction: column; gap: 8px; }
+.bp-varlist li { counter-increment: v; position: relative; padding: 12px 14px 12px 46px; border: 1px solid var(--border-subtle); border-radius: 14px; font-size: 14px; white-space: pre-wrap; color: var(--text-body); overflow-wrap: anywhere; }
+.bp-varlist li::before { content: counter(v); position: absolute; left: 14px; top: 12px; color: var(--text-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.bp-tline > li[data-k="act"] { align-items: center; }
+.bp-tcard.is-act { flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.bp-tcard.is-act > .tx { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.bp-tcard.is-act > .tx b { color: var(--text-strong); }
+.bp-fx > .nxt { align-self: flex-start; margin-bottom: 2px; }
+.bp-slots + p { margin: var(--space-3) 0 0; }
+.bp-tplc .bp-ph { flex-wrap: nowrap; align-items: flex-start; }
+.bp-tplc .bp-ph h3 { min-width: 0; flex: 1; padding-top: 5px; }
+.bp-tplc .bp-ph .bp-row { flex: none; }
+.v2-head + .form-actions + .bp-panel { margin-top: var(--space-3); }
+@media (max-width: 480px) { .bp-fitem > .bp-fx.grow { flex-basis: 180px; } }
+/* a linha do tempo não aparece através do ícone */
+.bp-tline > li[data-k="act"] > .bp-tdot.ok { background: linear-gradient(var(--success-soft), var(--success-soft)), var(--surface-card); }
+.bp-tline > li[data-k="act"] > .bp-tdot.bad { background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--surface-card); }

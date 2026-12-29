@@ -332,9 +332,10 @@ class V2Template(db.Model):
     __tablename__ = "v2_template"
 
     id = db.Column(db.Integer, primary_key=True)
-    key = db.Column(db.String(20), unique=True)  # modelos que vieram prontos (t1 a t6)
+    key = db.Column(db.String(20), unique=True)  # modelos que vieram prontos (t1 a t12)
     title = db.Column(db.String(120), nullable=False)
     text = db.Column(db.Text, nullable=False)
+    variations_json = db.Column(db.Text)  # as 50 variações do texto; cada envio sorteia uma (2.0.0-alfa.164)
     updated_at = db.Column(db.DateTime)
     updated_by = db.Column(db.Integer)
 
