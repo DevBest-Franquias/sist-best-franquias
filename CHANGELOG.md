@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.181] — 29/12/2026 · Comentários da reunião numa janela
+
+- **Ficha do lead → Agendamento de reunião**: o botão "Comentários do Closer" abre o texto numa janela, com quem escreveu e quando. Antes o
+  texto inteiro ficava no quadro da reunião.
+- **Reunião não gravada**: ao clicar no lápis para informar o link, agora há o botão Cancelar para desistir.
+
 ## [2.0.0-alfa.180] — 29/12/2026 · Confirmação no Agendamento de reunião e responsável com foto
 
 - **Ficha do lead → Agendamento de reunião**: embaixo da data aparece se a presença está aguardando confirmação, confirmada ou não confirmada,

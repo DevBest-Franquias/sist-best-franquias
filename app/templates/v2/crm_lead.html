@@ -38,6 +38,9 @@
 {% endif %}
 {%- endmacro %}
 {#- Atividade encerrada e anotação: nas seções próprias e nos Registros (2.0.0-alfa.158) -#}
+{#- 2.0.0-alfa.181: o lápis abriu o campo do link e a pessoa desistiu -#}
+{% macro give_up(m) %}{% if m.no_record %}<button type="button" class="btn btn-sm" data-hide-link>Cancelar</button>{% endif %}{% endmacro %}
+{% macro note_title(m) %}Comentários {{ 'do Closer' if m.status == 'compareceu' or m.result_by == m.closer_id else 'da reunião' }}{% endmacro %}
 {% macro act_entry(e) -%}
 {% set a = e.act %}{% set neg = not a.cancelled and a.result in neg_results %}
 <li data-k="act"><span class="bp-tdot {{ '' if a.cancelled else ('bad' if neg else 'ok') }}">{{ icon(type_icons[a.type], 15) }}</span>
@@ -176,7 +179,8 @@
             <div class="bp-mline"><i class="bp-mico">{{ icon('calendar', 18) }}</i><span><small>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</small><b>{{ m.starts_at.strftime('%d/%m/%Y') }} ({{ (m.starts_at|semana)|lower }}) às {{ m.starts_at.strftime('%H:%M') }}</b>{{ confirm_chip(m, True) }}</span></div>
             <div class="bp-mline">{{ avatar(people.get(m.closer_id), 'v2-avatar bp-meet-av') }}<span><small>Closer</small><b>{{ person(people, m.closer_id) }}</b></span></div>
             {% if m.place %}<p class="bp-meet-place">{{ icon('map-pin', 14) }}<span>{{ m.place }}</span></p>{% endif %}
-            {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}
+            {#- 2.0.0-alfa.181: os comentários abrem numa janela, porque podem ser longos -#}
+            {% if m.note %}<div class="bp-meet-acts"><button type="button" class="btn btn-sm is-wide" data-dialog-open="comentarios-{{ m.id }}">{{ icon('message-circle', 14) }}{{ note_title(m) }}</button></div>{% endif %}
             {#- 2.0.0-alfa.95: gravação da reunião online; resumo da presencial, lido do Granola -#}
             {% if m.status == 'compareceu' %}
               {% if m.record_seconds and not records(m) %}<p class="bp-rec-time">{{ icon('clock', 14) }}<span>Duração da reunião: <b>{{ call_clock(m.record_seconds) }}</b></span></p>{% endif %}
@@ -189,14 +193,14 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div data-held-url>{{ meet_rec(m) }}</div>
                 {% if not (m.record_link or m.no_record) %}{{ no_link() }}{% endif %}
-                <button class="btn btn-sm" type="submit">{{ icon('check', 14) }}<span data-save="link">Salvar link</span><span data-save="none">Salvar</span></button>
+                <div class="bp-meet-acts">{{ give_up(m) }}<button class="btn btn-sm{{ ' is-wide' if not m.no_record }}" type="submit">{{ icon('check', 14) }}<span data-save="link">Salvar link</span><span data-save="none">Salvar</span></button></div>
               </form>
               {% elif m.mode == 'presencial' and records(m) %}
               <form class="bp-meet-link"{{ ' hidden' if m.no_record }} method="post" action="{{ url_for('v2.crm_meeting_granola', meeting_id=m.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div data-held-url><label class="field"><span>Link do granola <span class="req">*</span></span><input type="url" name="granola" required maxlength="500" placeholder="https://notes.granola.ai/" value="{{ m.granola_link or '' }}"></label></div>
                 {% if not (m.granola_link or m.no_record) %}{{ no_link() }}{% endif %}
-                <button class="btn btn-sm" type="submit">{{ icon('file-text', 14) }}<span data-save="link">{{ 'Atualizar resumo' if m.summary_at else 'Criar resumo' }}</span><span data-save="none">Salvar</span></button>
+                <div class="bp-meet-acts">{{ give_up(m) }}<button class="btn btn-sm{{ ' is-wide' if not m.no_record }}" type="submit">{{ icon('file-text', 14) }}<span data-save="link">{{ 'Atualizar resumo' if m.summary_at else 'Criar resumo' }}</span><span data-save="none">Salvar</span></button></div>
               </form>
               {% endif %}
             {% endif %}
@@ -541,6 +545,14 @@
   </form>
 </dialog>
 {% endif %}
+
+{% for m in meetings if m.note %}
+<dialog class="dialog dialog-md" id="comentarios-{{ m.id }}" aria-labelledby="comentarios-titulo-{{ m.id }}">
+  <header class="dialog-head"><div><h2 id="comentarios-titulo-{{ m.id }}">{{ note_title(m) }}</h2><p class="muted">{{ lead.name }} · reunião de {{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+  {% set who = people.get(m.result_by) %}{% if who %}<p class="bp-cmt-by">{{ avatar(who, 'v2-avatar bp-fav') }}<span>{{ who.display_name }}{% if m.result_at %} · {{ m.result_at.strftime('%d/%m/%Y %H:%M') }}{% endif %}</span></p>{% endif %}
+  <p class="bp-cmt">{{ m.note }}</p>
+</dialog>
+{% endfor %}
 
 {% for m in meetings if m.status == 'agendada' and records(m) %}
 <dialog class="dialog dialog-md" id="resultado-{{ m.id }}" aria-labelledby="resultado-titulo-{{ m.id }}">

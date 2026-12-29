@@ -27,5 +27,10 @@ def test_closer_registra_antes_do_horario(app):
         assert db.session.get(V2Meeting, meeting_id).status == "noshow_lead"
         fresh = db.session.get(V2Lead, lead.id)
         assert fresh.sdr_stage == "reagendar" and fresh.sales_stage is None
+    # 2.0.0-alfa.181: o comentário não aparece no quadro da reunião; abre numa janela pelo botão
+    page = closer.get(f"/v2/crm/leads/{lead.id}?funil=vendas").get_data(as_text=True)
+    box = page.split('id="agendamento"')[1].split("</details>")[0]
+    assert f'data-dialog-open="comentarios-{meeting_id}"' in box and "Comentários do Closer" in box and "Remarcou" not in box
+    assert "Remarcou" in page.split(f'id="comentarios-{meeting_id}"')[1].split("</dialog>")[0]
     # a confirmação de presença do SDR é encerrada junto
     assert not [a for a in _open(app, lead.id) if a.kind in ("meeting", "confirm")]

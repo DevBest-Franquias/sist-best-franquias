@@ -1340,11 +1340,14 @@
   });
   // Reunião não gravada: o lápis mostra o campo, para quando o link aparecer
   document.addEventListener("click", function (e) {
-    var pen = e.target.closest("[data-show-link]");
-    if (!pen) return;
-    var form = pen.closest(".bp-meet").querySelector(".bp-meet-link");
-    form.hidden = !form.hidden;
-    if (!form.hidden) form.querySelector("input[type=url]").focus();
+    var btn = e.target.closest("[data-show-link], [data-hide-link]");
+    if (!btn) return;
+    var meet = btn.closest(".bp-meet"), form = meet.querySelector(".bp-meet-link"), url = form.querySelector("input[type=url]");
+    form.hidden = btn.hasAttribute("data-hide-link") || !form.hidden;
+    if (!form.hidden) { url.focus(); return; }
+    form.reset();  // desistiu: o que foi digitado não fica guardado
+    url.dispatchEvent(new Event("input", {bubbles: true}));  // apaga a duração lida e o aviso de erro
+    meet.querySelector("[data-show-link]").focus();
   });
   function init(root) {
     root.querySelectorAll("[data-audio-clock]").forEach(function (b) {
