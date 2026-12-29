@@ -319,7 +319,7 @@ def crm_contact_pipeline(contact_id):
 
 @bp.route("/crm/contatos/<int:contact_id>/feitos", methods=["GET", "POST"])
 def crm_contact_done(contact_id):
-    """Contatos feitos com um lead da base: ver, trazer do Pipedrive o que falta e registrar à mão (2.0.0-alfa.205)."""
+    """Contatos feitos com um lead da base: ver, trazer do Pipedrive o que falta e registrar à mão (2.0.0-alfa.206)."""
     from ..metrics import contact_history
     from ..models import Base, Contact
     from . import contato_historico as done

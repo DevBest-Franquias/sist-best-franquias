@@ -1158,7 +1158,7 @@ def _pipedrive_upload(channel: str) -> ActivityUpload:
 
 
 def _base_phone(phones: list[str]) -> str | None:
-    """Telefone em que a atividade conta nas bases: com mais de um no cadastro, o que está numa base (2.0.0-alfa.205)."""
+    """Telefone em que a atividade conta nas bases: com mais de um no cadastro, o que está numa base (2.0.0-alfa.206)."""
     if len(phones) > 1:
         there = {p for (p,) in db.session.query(Contact.phone).filter(Contact.phone.in_(phones))}
         return next((p for p in phones if p in there), phones[0])
@@ -1167,7 +1167,7 @@ def _base_phone(phones: list[str]) -> str | None:
 
 def fix_base_phones() -> int:
     """Pessoa com mais de um telefone: passa as atividades já copiadas para o número que está numa base. Sem isso o contato
-    aparecia sem nenhuma abordagem (2.0.0-alfa.205). Devolve quantas mudaram; não faz commit."""
+    aparecia sem nenhuma abordagem (2.0.0-alfa.206). Devolve quantas mudaram; não faz commit."""
     people = {p.id: p.phone_list for p in PipedrivePerson.query.filter(PipedrivePerson.phones.contains(","))}
     numbers, there, ids = sorted({n for phones in people.values() for n in phones}), set(), sorted(people)
     for i in range(0, len(numbers), 500):

@@ -9,7 +9,7 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.205] — 29/12/2026 · Contato já abordado no Pipedrive não aparece mais zerado na base
+## [2.0.0-alfa.206] — 29/12/2026 · Contato já abordado no Pipedrive não aparece mais zerado na base
 
 - **Correção**: quem tem mais de um telefone no Pipedrive só contava no primeiro, e o contato da base com o outro número aparecia sem
   atividade nem ligação. Agora conta no telefone que está na base. O que já estava copiado é corrigido na conferência diária ou em

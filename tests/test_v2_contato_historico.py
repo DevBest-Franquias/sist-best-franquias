@@ -1,4 +1,4 @@
-"""2.0.0-alfa.205: contatos feitos com um lead da base, corrigidos pelo Pipedrive ou à mão."""
+"""2.0.0-alfa.206: contatos feitos com um lead da base, corrigidos pelo Pipedrive ou à mão."""
 
 from datetime import date, datetime
 

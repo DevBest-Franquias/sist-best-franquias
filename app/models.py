@@ -237,7 +237,7 @@ PIPEDRIVE_UPLOAD_PREFIX = "pipedrive:"  # file_hash dos "envios" automáticos do
 
 
 def manual_hash(channel: str = "", user_id: int | None = None) -> str:
-    """file_hash dos contatos registrados à mão numa base (2.0.0-alfa.205): um "envio" por canal e pessoa."""
+    """file_hash dos contatos registrados à mão numa base (2.0.0-alfa.206): um "envio" por canal e pessoa."""
     return f"manual:{channel}:{user_id}" if channel else "manual:"
 
 

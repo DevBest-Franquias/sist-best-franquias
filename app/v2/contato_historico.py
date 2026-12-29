@@ -1,4 +1,4 @@
-"""Contatos feitos com um lead da base (2.0.0-alfa.205): ver, trazer do Pipedrive o que falta e registrar à mão.
+"""Contatos feitos com um lead da base (2.0.0-alfa.206): ver, trazer do Pipedrive o que falta e registrar à mão.
 
 É a tabela activity que diz se o contato já foi abordado. Aqui ela só ganha linhas desse telefone: o que é trazido do Pipedrive não
 entra no espelho das ligações do time (os números do 1.x não mudam) e o registro à mão guarda quem fez, para poder apagar."""
