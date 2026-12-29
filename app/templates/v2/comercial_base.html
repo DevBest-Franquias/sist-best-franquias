@@ -2,7 +2,7 @@
 {% block title %}Gestão de base{% endblock %}
 {% block content %}
 {% include "v2/_block_head.html" %}
-<p class="v2-mirror">{{ icon('refresh', 14) }}<span>Espelho do sistema atual ({{ legacy_version }}), ao vivo e só leitura. Importar, priorizar, pôr em foco e enviar ao Pipedrive continuam no sistema atual.</span></p>
+<p class="v2-mirror">{{ icon('refresh', 14) }}<span>Espelho do sistema atual ({{ legacy_version }}), ao vivo e só leitura. Importar, priorizar e pôr em foco continuam no sistema atual.</span></p>
 {% if data %}
 <div class="stats">
   <div class="stat stat-brand"><span>{{ data.percent|pct }}</span>dos contatos já trabalhados ({{ data.worked|num }} de {{ data.contacts|num }})</div>

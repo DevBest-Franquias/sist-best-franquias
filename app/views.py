@@ -21,9 +21,6 @@ from .metrics import base_summaries, base_summary, contact_history, contacts_que
 from .models import (
     CHANNELS,
     DEFAULT_BASE_CHANNELS,
-    PipedriveStage,
-    PipedriveUser,
-    sdr_users,
     PIPEDRIVE_UPLOAD_PREFIX,
     UNDO_WINDOW,
     Activity,
@@ -168,8 +165,6 @@ def base_detail(base_id):
         pyramid=pyramid(tiers_by_contact, signals),
         base_priorities=BASE_PRIORITIES,
         max_attempts=max_attempts(),
-        **(_push_context(summary.base, signals, tiers_by_contact)
-           if current_user.is_admin and PUSH_TO_PIPEDRIVE else {}),
         page=page,
         pages=pages,
         filtered_total=filtered_total,
@@ -211,118 +206,6 @@ def base_rename(base_id):
         db.session.commit()
         flash("Dados da base salvos.", "success")
     return redirect(url_for("main.base_detail", base_id=base.id))
-
-
-# Distribuição de leads: o sistema escolhe e manda para o Pipedrive com a etiqueta da base; os SDRs
-# trabalham no Pipedrive e o sistema só espelha (sem digitar a mesma coisa duas vezes)
-PUSH_TO_PIPEDRIVE = True
-
-
-def _push_context(base, signals, tiers_by_contact) -> dict:
-    from .pipedrive import api_token, milestone_stage
-    from .push import plan
-
-    meeting = milestone_stage("reuniao")
-    stages = (PipedriveStage.query.filter_by(pipeline_id=meeting.pipeline_id).order_by(PipedriveStage.order_nr).all()
-              if meeting else PipedriveStage.query.order_by(PipedriveStage.pipeline_id, PipedriveStage.order_nr).all())
-    return {
-        "push_plan": plan(base, {"A", "B", "C"}, signals, tiers_by_contact),
-        "push_owners": sdr_users(),
-        "push_stages": stages,
-        "has_token": bool(api_token()),
-    }
-
-
-@bp.route("/bases/<int:base_id>/pipedrive", methods=["POST"])
-@admin_required
-def base_push(base_id):
-    """Envia leads da base para o Pipedrive (pessoa + negócio). Ação do admin, com confirmação."""
-    from .pipedrive import PipedriveAPIError
-    from .push import MAX_PER_SEND, distribute, plan, send
-
-    if not PUSH_TO_PIPEDRIVE:
-        abort(404)
-    base = db.session.get(Base, base_id) or abort(404)
-    back = redirect(url_for("main.base_detail", base_id=base.id) + "#enviar")
-    tiers = {t for t in request.form.getlist("prioridade") if t in ("A", "B", "C")}
-    quotas, names = _push_quotas(request.form)
-    stage = db.session.get(PipedriveStage, request.form.get("etapa", type=int) or 0)
-    if request.form.get("confirmar", "").strip().upper() != "ENVIAR":
-        flash("Para confirmar, digite ENVIAR.", "error")
-        return back
-    if not tiers or not quotas or stage is None:
-        flash("Escolha as prioridades, quantos leads cada SDR recebe e a etapa do funil.", "error")
-        return back
-    if sum(quotas.values()) > MAX_PER_SEND:
-        flash(f"No máximo {MAX_PER_SEND} leads por envio (somando todos os SDRs).", "error")
-        return back
-    assignments = distribute(plan(base, tiers).eligible, quotas)
-    if not assignments:
-        flash("Nenhum contato dessas prioridades para enviar (os que já estão no Pipedrive ficam de fora).", "error")
-        return back
-    try:
-        result = send(base, assignments, stage.id, current_user.id)
-    except PipedriveAPIError as exc:
-        flash(str(exc), "error")
-        return back
-    split = ", ".join(f"{names[o]}: {n}" for o, n in result["by_owner"].items())
-    message = f"{result['created']} lead(s) enviado(s) ao Pipedrive na etapa {stage.name}"
-    message += f" ({split})" if split else ""
-    message += f", com a etiqueta \"{result['label']}\"." if result.get("label") else "."
-    if len(assignments) < sum(quotas.values()):
-        message += f" Só havia {len(assignments)} contato(s) disponível(is) nessas prioridades."
-    if result.get("warning"):
-        message += f" Atenção: {result['warning']}."
-    if result["error"]:
-        flash(message + f" Parou com erro: {result['error']}", "error")
-    else:
-        flash(message, "success")
-    return back
-
-
-def _push_quotas(form) -> tuple[dict[int, int], dict[int, str]]:
-    """Quantos leads cada SDR recebe (campos qtd_<id do Pipedrive>)."""
-    quotas, names = {}, {}
-    for key, raw in form.items():
-        if not key.startswith("qtd_") or not key[4:].isdigit():
-            continue
-        try:
-            amount = int(raw or 0)
-        except ValueError:
-            continue
-        owner = db.session.get(PipedriveUser, int(key[4:])) if amount > 0 else None
-        if owner:
-            quotas[owner.id] = amount
-            names[owner.id] = owner.name or f"Usuário {owner.id}"
-    return quotas, names
-
-
-@bp.route("/bases/<int:base_id>/pipedrive.xlsx")
-@admin_required
-def base_push_sheet(base_id):
-    """Planilha para importar no Pipedrive (Importar dados), com a etiqueta da base. Alternativa ao envio
-    pela API: não marca os contatos como enviados."""
-    from .push import distribute, label_name, plan
-
-    base = db.session.get(Base, base_id) or abort(404)
-    tiers = {t for t in request.args.getlist("prioridade") if t in ("A", "B", "C")} or {"A"}
-    quotas, names = _push_quotas(request.args)
-    stage = db.session.get(PipedriveStage, request.args.get("etapa", type=int) or 0)
-    wb = Workbook(write_only=True)
-    ws = wb.create_sheet("Pipedrive")
-    ws.append(["Pessoa - Nome", "Pessoa - Telefone", "Pessoa - E-mail", "Negócio - Título", "Negócio - Etiqueta",
-               "Negócio - Proprietário", "Negócio - Etapa"])
-    eligible = plan(base, tiers).eligible
-    rows = distribute(eligible, quotas) if quotas else [(c, None) for c in eligible[:20]]
-    for contact, owner_id in rows:
-        ws.append([contact.full_name, f"+55{contact.phone}", contact.email or "",
-                   f"{contact.full_name} — {base.name}"[:255], label_name(base),
-                   names.get(owner_id, ""), stage.name if stage else ""])
-    buffer = io.BytesIO()
-    wb.save(buffer)
-    buffer.seek(0)
-    return send_file(buffer, as_attachment=True, download_name=f"{base.name} - para o Pipedrive.xlsx",
-                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @bp.route("/bases/<int:base_id>/prioridade", methods=["POST"])

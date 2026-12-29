@@ -1353,35 +1353,6 @@ def _api_get(path: str, params: dict | None = None, timeout: int = 15):
     return body
 
 
-def _api_send(method: str, path: str, payload: dict, timeout: int = 15) -> dict:
-    """POST/PUT na API do Pipedrive (usado só para enviar leads das bases, por ação do admin)."""
-    token = api_token()
-    if not token:
-        raise PipedriveAPIError("Chave da API do Pipedrive não configurada (PIPEDRIVE_API_TOKEN).")
-    base = os.environ.get("PIPEDRIVE_API_URL", "https://api.pipedrive.com/v1").rstrip("/")
-    query = urllib.parse.urlencode({"api_token": token})
-    request = urllib.request.Request(f"{base}{path}?{query}", data=json.dumps(payload).encode("utf-8"), method=method,
-                                     headers={"Accept": "application/json", "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            body = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        raise PipedriveAPIError(f"Pipedrive respondeu {exc.code} em {path}") from None
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise PipedriveAPIError(f"Falha ao falar com o Pipedrive ({path}): {exc}") from None
-    if not body.get("success", True):
-        raise PipedriveAPIError(f"Pipedrive recusou {path}: {body.get('error') or body}")
-    return body
-
-
-def _api_post(path: str, payload: dict, timeout: int = 15) -> dict:
-    return _api_send("POST", path, payload, timeout)
-
-
-def _api_put(path: str, payload: dict, timeout: int = 15) -> dict:
-    return _api_send("PUT", path, payload, timeout)
-
-
 def fetch_activity(activity_id: int) -> PipedriveActivity | None:
     """Relê a atividade completa pela API (com a nota). Falha em silêncio: o webhook não pode parar."""
     if not api_token():

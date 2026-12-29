@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.203] — 29/12/2026 · Sai o envio de leads para o Pipedrive
+
+- **Bases de leads**: o BestPipe não envia mais leads para o Pipedrive, nem gera a planilha de importação de lá. Os contatos vão direto
+  para o pipeline daqui. A leitura do Pipedrive continua, para trazer o histórico e não abordar a mesma pessoa duas vezes.
+
 ## [2.0.0-alfa.202] — 29/12/2026 · Levar um contato da base para o pipeline, com o histórico do Pipedrive
 
 - **Bases de leads**: cada contato sem card tem o botão Levar para o pipeline. A pessoa escolhe a etapa em que a negociação está (Lead

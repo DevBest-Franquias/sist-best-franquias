@@ -179,26 +179,3 @@
   });
 })();
 
-// Enviar leads ao Pipedrive: total por SDR e "mesmo número para todos"
-(function () {
-  document.addEventListener("v2:page", setup);
-  setup();
-  function setup() {
-  const form = document.querySelector("[data-push-form]");
-  if (!form) return;
-  const inputs = [...form.querySelectorAll("[data-push-qty]")];
-  const total = form.querySelector("[data-push-total]");
-  const update = () => {
-    const sum = inputs.reduce((n, i) => n + (parseInt(i.value, 10) || 0), 0);
-    total.textContent = sum;
-    total.classList.toggle("text-danger", sum > 100);
-  };
-  inputs.forEach((i) => i.addEventListener("input", update));
-  form.querySelector("[data-push-fill]").addEventListener("click", () => {
-    const each = parseInt(form.querySelector("[data-push-each]").value, 10) || 0;
-    inputs.forEach((i) => { i.value = each; });
-    update();
-  });
-  update();
-  }
-})();

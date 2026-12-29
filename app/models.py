@@ -641,7 +641,7 @@ class ContactOutcome(db.Model):
 
 
 class PipedrivePush(db.Model):
-    """Contato enviado das bases para o Pipedrive (pessoa + negócio criados pela API)."""
+    """Contatos que foram enviados das bases para o Pipedrive. O envio saiu na 2.0.0-alfa.203; a tabela fica como histórico."""
 
     id = db.Column(db.Integer, primary_key=True)
     phone = db.Column(db.String(11), nullable=False, index=True)
