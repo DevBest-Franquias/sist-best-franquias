@@ -407,22 +407,6 @@ def default_model() -> V2OnbPlan | None:
     return next(iter(models()), None)
 
 
-def _find_model(value) -> V2OnbPlan:
-    model = next((m for m in models() if str(m.id) == str(value or "").strip()), None)
-    if model is None:
-        raise Refused("Escolha um modelo da lista.")
-    return model
-
-
-def _model_name(value, except_id: int | None = None) -> str:
-    name = " ".join(str(value or "").split())[:120]
-    if not name:
-        raise Refused("Informe o nome do modelo.")
-    if any(m.name.lower() == name.lower() and m.id != except_id for m in models()):
-        raise Refused(f"Já existe um modelo chamado {name}.")
-    return name
-
-
 def _copy_steps(source: V2OnbPlan, target: V2OnbPlan) -> None:
     """Modelo em dias úteis vira datas do franqueado, pulando fins de semana e feriados a partir do início dele."""
     now, ids = now_br(), {}
@@ -441,29 +425,11 @@ def _copy_steps(source: V2OnbPlan, target: V2OnbPlan) -> None:
         ids[s.id].set_deps([ids[d].id for d in s.dep_ids if d in ids])
 
 
-def create_model(form, user_id: int) -> V2OnbPlan:
-    """Modelo novo, vazio ou começando pela cópia de outro."""
-    name = _model_name(form.get("nome"))
-    source = None
-    if form.get("copiar"):
-        source = _find_model(form.get("copiar"))
-    now = now_br()
-    model = V2OnbPlan(name=name, workdays=True, is_default=not models(), days=source.days if source else DAYS, week=1,
-                      created_at=now, created_by=user_id, updated_at=now)
-    db.session.add(model)
-    db.session.flush()
-    if source:
-        _copy_steps(source, model)
-    db.session.commit()
-    return model
-
-
 def save_model(model: V2OnbPlan, form) -> None:
-    name = _model_name(form.get("nome"), model.id)
+    name = " ".join(str(form.get("nome") or "").split())[:120]
+    if not name:
+        raise Refused("Informe o nome do cronograma padrão.")
     days = _int(form.get("dias"), "Prazo total em dias", MIN_DAYS, MAX_DAYS)
-    if form.get("padrao") and not model.is_default:
-        for other in models():
-            other.is_default = other.id == model.id
     model.name, model.days, model.updated_at = name, days, now_br()
     model.workdays = _counting(form, model.workdays)
     db.session.commit()
@@ -471,15 +437,6 @@ def save_model(model: V2OnbPlan, form) -> None:
 
 def _counting(form, current: bool) -> bool:
     return {"uteis": True, "corridos": False}.get(form.get("contagem"), current)
-
-
-def delete_model(model: V2OnbPlan) -> None:
-    """Os cronogramas já criados são cópias: não mudam quando o modelo sai."""
-    if model.is_default:
-        raise Refused("O modelo padrão não pode ser excluído: marque outro como padrão antes.")
-    V2OnbStep.query.filter_by(plan_id=model.id).delete()
-    db.session.delete(model)
-    db.session.commit()
 
 
 # ------------------------------------------------------------------ cronograma do franqueado
@@ -534,15 +491,17 @@ def save_plan(plan: V2OnbPlan, form, user_id: int) -> None:
     db.session.commit()
 
 
-def apply_model(plan: V2OnbPlan, model_id, user_id: int) -> V2OnbPlan:
-    """Troca as etapas do cronograma pelas de outro modelo (só enquanto nada foi concluído nem anotado)."""
-    model = _find_model(model_id)
+def apply_model(plan: V2OnbPlan, user_id: int) -> V2OnbPlan:
+    """Refaz as etapas do cronograma pelas do padrão (só enquanto nada foi concluído nem anotado)."""
+    model = default_model()
+    if model is None:
+        raise Refused("Não há cronograma padrão.")
     if any(s.done_at or any(i.get("at") for i in s.subtasks) for s in steps(plan)) or note_counts(plan):
-        raise Refused("O cronograma já tem etapa concluída ou anotação: ajuste as etapas em vez de trocar o modelo.")
+        raise Refused("O cronograma já tem etapa concluída ou anotação: ajuste as etapas em vez de refazer pelo padrão.")
     V2OnbStep.query.filter_by(plan_id=plan.id).delete()
     _copy_steps(model, plan)
     plan.name, plan.days, plan.updated_at = model.name, model.days, now_br()
-    _log(plan, f"Modelo do cronograma: {model.name}", user_id)
+    _log(plan, f"Cronograma refeito pelo padrão: {model.name}", user_id)
     db.session.commit()
     return model
 

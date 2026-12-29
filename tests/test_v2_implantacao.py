@@ -138,48 +138,68 @@ def test_plan_start_and_model_swap(app, cena):
         plan = V2OnbPlan.query.filter_by(lead_id=lead_id).one()
         assert (plan.starts_on.isoformat(), plan.days) == ("2027-01-04", 45)
         assert onb.day_date(plan, _step(lead_id, "Acesso ao Bittrix").end_day) == date(2027, 1, 12)  # 6 dias úteis
-        copy_of = onb.default_model().id
-        step_id = onb.steps(plan)[0].id
-    impl.post("/v2/onboarding/modelos", data={"nome": "Expresso"})
+        db.session.delete(onb.steps(plan)[0])
+        db.session.commit()
+        assert len(onb.steps(plan)) == len(onb_modelo.STEPS) - 1
+    impl.post(url, data={"acao": "modelo"})
     with app.app_context():
-        empty = V2OnbPlan.query.filter_by(name="Expresso", lead_id=None).one().id
-        assert not db.session.get(V2OnbPlan, empty).is_default
-    impl.post(url, data={"acao": "modelo", "modelo": empty})
-    with app.app_context():
-        assert onb.steps(V2OnbPlan.query.filter_by(lead_id=lead_id).one()) == []
-    impl.post(url, data={"acao": "modelo", "modelo": copy_of})
+        assert len(onb.steps(V2OnbPlan.query.filter_by(lead_id=lead_id).one())) == len(onb_modelo.STEPS)
     with app.app_context():
         step_id = onb.steps(V2OnbPlan.query.filter_by(lead_id=lead_id).one())[0].id
     impl.post(f"/v2/onboarding/etapas/{step_id}/concluir", data={"feita": "1"})
-    page = impl.post(url, data={"acao": "modelo", "modelo": empty}, follow_redirects=True).get_data(as_text=True)
+    page = impl.post(url, data={"acao": "modelo"}, follow_redirects=True).get_data(as_text=True)
     assert "já tem etapa concluída" in page
 
 
-def test_models_are_edited_without_touching_running_plans(app, cena):
-    impl = cena["impl"]
-    assert "Modelo de onboarding para franqueados" in impl.get("/v2/onboarding/modelos").get_data(as_text=True)
+def test_standard_plan_is_edited_without_touching_running_plans(app, cena):
+    """2.0.0-alfa.192: um cronograma padrão só, aberto pelo Ajustar do cronograma."""
+    impl, plan_url = cena["impl"], f"/v2/crm/leads/{cena['lead']}/cronograma"
+    page = impl.get(plan_url).get_data(as_text=True)
+    assert 'href="/v2/onboarding/modelos"' in page and "Editar o padrão" in page and "Trocar pelo modelo" not in page
+    page = impl.get("/v2/onboarding/modelos", follow_redirects=True).get_data(as_text=True)
+    assert "<h1>Cronograma padrão</h1>" in page and "Modelo de onboarding para franqueados" in page
     with app.app_context():
-        base = onb.default_model().id
-    impl.post("/v2/onboarding/modelos", data={"nome": "Unidade grande", "copiar": base})
-    with app.app_context():
-        model = V2OnbPlan.query.filter_by(name="Unidade grande").one()
-        model_id, total = model.id, len(onb.steps(model))
-        assert total == len(onb_modelo.STEPS)
+        model_id, total = onb.default_model().id, len(onb_modelo.STEPS)
     impl.post(f"/v2/onboarding/planos/{model_id}/etapas/nova",
               data={"titulo": "Inauguração", "semana": "4", "inicio": "29", "prazo": "30", "responsavel": cena["impl2"]})
-    impl.post(f"/v2/onboarding/modelos/{model_id}", data={"nome": "Unidade grande", "dias": "40", "padrao": "1", "uteis": "1"})
+    impl.post(f"/v2/onboarding/modelos/{model_id}", data={"nome": "", "dias": "50"})  # sem nome não salva
+    impl.post(f"/v2/onboarding/modelos/{model_id}", data={"nome": "Padrão da Best", "dias": "40"})
     page = impl.get(f"/v2/onboarding/modelos/{model_id}").get_data(as_text=True)
-    assert "Inauguração" in page and "+29 a +30" in page
-    impl.post(f"/v2/onboarding/modelos/{model_id}", data={"excluir": "1"})  # o padrão não sai
+    assert "Inauguração" in page and "+29 a +30" in page and "Padrão da Best" in page
+    impl.post(f"/v2/onboarding/modelos/{model_id}", data={"nome": "Padrão da Best", "dias": "40", "excluir": "1"})
+    cena["closer"].post(f"/v2/onboarding/modelos/{model_id}", data={"nome": "Do closer", "dias": "40"})
+    assert impl.post("/v2/onboarding/modelos", data={"nome": "Outro"}).status_code == 405
     with app.app_context():
-        assert onb.default_model().id == model_id and len(onb.steps(onb.default_model())) == total + 1
+        [model] = onb.models()  # não se cria nem se exclui
+        assert (model.id, model.name, model.days, len(onb.steps(model))) == (model_id, "Padrão da Best", 40, total + 1)
         plan = V2OnbPlan.query.filter_by(lead_id=cena["lead"]).one()
-        assert plan.days == 30 and len(onb.steps(plan)) == len(onb_modelo.STEPS)
-        assert V2OnbPlan.query.filter_by(lead_id=None, is_default=True).count() == 1
-    impl.post(f"/v2/onboarding/modelos/{base}", data={"excluir": "1"})
-    cena["closer"].post("/v2/onboarding/modelos", data={"nome": "Do closer"})
+        assert plan.days == 30 and len(onb.steps(plan)) == total
+
+
+def test_ficha_tem_as_semanas_do_painel(app, cena):
+    lead_id, impl = cena["lead"], cena["impl"]
+    url = f"/v2/crm/leads/{lead_id}"
+    bar = impl.get(url).get_data(as_text=True).split('class="bp-steps"')[1].split("bp-win")[0]
+    assert [f"Semana {w}" in bar for w in (1, 2, 3, 4)] == [True] * 4 and "Em implantação" not in bar
+    answer = impl.post(f"/v2/onboarding/implantacao/{lead_id}/semana", data={"semana": "3", "ficha": "1"})
+    assert answer.headers["Location"].endswith(url)
     with app.app_context():
-        assert [m.id for m in onb.models()] == [model_id]
+        assert V2OnbPlan.query.filter_by(lead_id=lead_id).one().week == 3
+        assert db.session.get(V2Lead, lead_id).onb_stage == "implantacao"
+    bar = impl.get(url).get_data(as_text=True).split('class="bp-steps"')[1].split("bp-win")[0]
+    assert bar.split("aria-current=step>")[1].startswith("Semana 3")
+    # o closer vê as etapas do funil dele, sem mover a semana
+    cena["closer"].post(f"/v2/onboarding/implantacao/{lead_id}/semana", data={"semana": "4", "ficha": "1"})
+    with app.app_context():
+        assert V2OnbPlan.query.filter_by(lead_id=lead_id).one().week == 3
+
+
+def test_menu_do_onboarding_enxuto(app, cena):
+    page = cena["impl"].get("/v2/onboarding/implantacao").get_data(as_text=True)
+    nav = page.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert "Painel de implantação" in nav and "Atividades" in nav
+    assert not any(name in nav for name in ("Funil de onboarding", "Modelos de cronograma", "Cronograma padrão", "Painel do Pipedrive"))
+    assert "Concluídos e perdidos" in page and cena["impl"].get("/v2/onboarding/funil").status_code == 200
 
 
 def test_unit_data_is_shared_with_the_closer(app, cena):
@@ -229,11 +249,14 @@ def test_viewer_only_reads_models(app, cena):
                            pages={"onboarding.implantacao": "editar", "onboarding.modelos": "ver"})
         step_id = onb.steps(onb.default_model())[0].id
     viewer = login(app, "olheiro")
-    assert "Novo modelo" not in viewer.get("/v2/onboarding/modelos").get_data(as_text=True)
-    viewer.post("/v2/onboarding/modelos", data={"nome": "Não pode"})
+    with app.app_context():
+        model_id, name = onb.default_model().id, onb.default_model().name
+    page = viewer.get("/v2/onboarding/modelos", follow_redirects=True).get_data(as_text=True)
+    assert "<h1>Cronograma padrão</h1>" in page and 'data-dialog-open="ajustar"' not in page
+    viewer.post(f"/v2/onboarding/modelos/{model_id}", data={"nome": "Não pode", "dias": "40"})
     viewer.post(f"/v2/onboarding/etapas/{step_id}", data={"excluir": "1"})
     with app.app_context():
-        assert len(onb.models()) == 1 and db.session.get(V2OnbStep, step_id) is not None
+        assert [m.name for m in onb.models()] == [name] and db.session.get(V2OnbStep, step_id) is not None
 
 
 def test_migration_gives_the_new_pages_to_who_had_the_funnel(app):

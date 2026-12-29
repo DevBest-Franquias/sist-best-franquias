@@ -83,8 +83,8 @@
           {% if b.can and b.key == 'reuniao' and sdr_ctx %}
           <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}{{ ' is-long' if b.label|length > 26 }}" data-dialog-open="agendar" title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}">{{ b.label }}</button>
           {% elif b.can %}
-          <form method="post" action="{{ move_url }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="{{ b.key }}">
+          <form method="post" action="{{ url_for('v2.crm_onb_move', lead_id=lead.id) if onb_ctx else move_url }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if onb_ctx %}<input type="hidden" name="ficha" value="1">{% endif %}<input type="hidden" name="{{ 'semana' if onb_ctx else 'etapa' }}" value="{{ b.key }}">
             <button type="submit" class="{{ 'done' if b.done }}{{ ' is-long' if b.label|length > 26 }}" title="Mover para {{ b.label }}{% if b.full %} · {{ b.full }} nesta etapa{% endif %}">{{ b.label }}</button>
           </form>
           {% else %}
@@ -327,7 +327,7 @@
             {#- 2.0.0-alfa.190: na atividade da reunião, o formato e, na presencial, o local completo embaixo -#}
             {%- set mt = meetings|selectattr('id', 'equalto', a.meeting_id)|first if a.kind in ('confirm', 'meeting') else none %}
             {%- if mt and a.kind == 'confirm' %}{{ confirm_chip(mt, True) }}{% endif %}</span>
-            {#- 2.0.0-alfa.192: na reunião, o formato e a presença juntos, na linha de baixo da data -#}
+            {#- 2.0.0-alfa.193: na reunião, o formato e a presença juntos, na linha de baixo da data -#}
             {% if mt and a.kind == 'meeting' %}<span class="bp-fwhen bp-fchips"><span class="badge bp-meet-mode is-{{ mt.mode }}">{{ icon('video' if mt.mode == 'online' else 'map-pin', 12) }}{{ modes[mt.mode] }}</span>{{ confirm_chip(mt, True) }}</span>{% endif %}
             {% if a.kind == 'meeting' and mt and mt.place %}<span class="bp-fwhere">{{ icon('building' if mt.place.startswith('Escritório Best') else 'map-pin', 14) }}<span>{{ mt.place }}</span></span>{% endif %}
             <span class="bp-fown">{{ avatar(people.get(a.owner_id), 'v2-avatar bp-fav') }}{{ person(people, a.owner_id) }}{% if a.owner_id == current_user.id %} (você){% endif %}</span>

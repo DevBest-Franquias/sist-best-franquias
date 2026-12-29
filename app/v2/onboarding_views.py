@@ -75,6 +75,8 @@ def crm_onb_move(lead_id):
         if fetch:
             return jsonify({"week": plan.week})
         flash(f"{lead.name} agora está na semana {plan.week}.", "success")
+    if request.form.get("ficha"):  # etapas no alto da ficha (2.0.0-alfa.192)
+        return redirect(url_for("v2.crm_lead", lead_id=lead_id))
     return redirect(url_for("v2.crm_onb_board"))
 
 
@@ -90,7 +92,7 @@ def crm_onb_plan(lead_id):
     items = onb.steps(plan)
     return render_template("v2/onb_cronograma.html", lead=lead, plan=plan, g_=onb.gantt(plan, items), items=items,
                            sum=onb.summary(plan, items, crm.now_br().date()), can_edit=onb.can_edit(plan),
-                           states=onb.STATES, unit=onb.unit_rows(lead), models=onb.models(), min_days=onb.MIN_DAYS,
+                           states=onb.STATES, unit=onb.unit_rows(lead), edit_model=onb.can_models(), min_days=onb.MIN_DAYS,
                            max_days=onb.MAX_DAYS, tab="cronograma", **_common())
 
 
@@ -100,8 +102,8 @@ def crm_onb_plan_save(lead_id):
     plan = onb.ensure_plan(lead) or abort(404)
     try:
         if request.form.get("acao") == "modelo":
-            model = onb.apply_model(plan, request.form.get("modelo"), current_user.id)
-            flash(f"Cronograma refeito pelo modelo {model.name}.", "success")
+            onb.apply_model(plan, current_user.id)
+            flash("Cronograma refeito pelo padrão.", "success")
         else:
             onb.save_plan(plan, request.form, current_user.id)
             flash("Cronograma ajustado.", "success")
@@ -222,21 +224,11 @@ def crm_onb_step_note(step_id):
 
 @bp.route("/onboarding/modelos")
 def crm_onb_models():
-    models = onb.models()
-    return render_template("v2/onb_modelos.html", models=models, counts={m.id: len(onb.steps(m)) for m in models},
-                           can_edit=onb.can_models(), **_common())
-
-
-@bp.route("/onboarding/modelos", methods=["POST"])
-def crm_onb_model_new():
-    if not onb.can_models():
-        abort(403)
-    try:
-        model = onb.create_model(request.form, current_user.id)
-    except crm.Refused as refused:
-        _refuse(refused)
-        return redirect(url_for("v2.crm_onb_models"))
-    flash(f"Modelo {model.name} criado.", "success")
+    """Só existe o cronograma padrão (2.0.0-alfa.192): abre direto nele, pelo Ajustar do cronograma."""
+    model = onb.default_model()
+    if model is None:
+        flash("Não há cronograma padrão.", "info")
+        return redirect(url_for("v2.crm_onb_board"))
     return redirect(_plan_url(model))
 
 
@@ -253,12 +245,8 @@ def crm_onb_model(model_id):
 def crm_onb_model_save(model_id):
     model = _model(model_id, write=True)
     try:
-        if request.form.get("excluir"):
-            onb.delete_model(model)
-            flash("Modelo excluído. Os cronogramas que já existem não mudam.", "success")
-            return redirect(url_for("v2.crm_onb_models"))
         onb.save_model(model, request.form)
-        flash("Modelo salvo. Vale para os próximos franqueados.", "success")
+        flash("Cronograma padrão salvo. Vale para os próximos franqueados.", "success")
     except crm.Refused as refused:
         _refuse(refused)
     return redirect(url_for("v2.crm_onb_model", model_id=model_id))

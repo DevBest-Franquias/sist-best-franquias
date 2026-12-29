@@ -88,6 +88,9 @@ def crm_leads():
     endpoint = {"vendas": "v2.crm_vendas", "onboarding": "v2.crm_onboarding"}.get(kind, "v2.crm_sdr")
     args = {k: v for k, v in (("busca", search), ("etapa", stage), ("pessoa", request.args.get("pessoa", "")))
             if v and v != "-1"}
+    if endpoint == "v2.crm_onboarding" and stage not in ("ganho", "perda"):
+        endpoint = "v2.crm_onb_board"  # quem está em implantação fica no painel (2.0.0-alfa.192)
+        args.pop("etapa", None)
     return redirect(url_for(endpoint, **args))
 
 
@@ -241,7 +244,7 @@ def crm_lead_delete_any(lead_id):
         flash("Marque a confirmação para excluir o lead.", "error")
         return _back(lead)
     name = lead.name
-    board = "v2.crm_onboarding" if lead.onb_stage else "v2.crm_vendas" if lead.sales_stage else "v2.crm_sdr"
+    board = "v2.crm_onb_board" if lead.onb_stage else "v2.crm_vendas" if lead.sales_stage else "v2.crm_sdr"
     crm.delete_any(lead)
     current_app.logger.info("Lead %s excluído por %s", lead_id, current_user.id)
     flash(f"Lead {name} excluído.", "success")
@@ -401,6 +404,11 @@ def crm_lead(lead_id):
                                                   crm.CAN_SCHEDULE
                                                   and crm.open_meeting(lead) is None))}
            for i, k in enumerate(bar_keys)]
+    # no onboarding, as etapas são as semanas do painel de implantação (2.0.0-alfa.192)
+    if funnel == "onboarding" and (plan := onboarding.ensure_plan(lead)) is not None and lead.onb_stage in crm.ONB_OPEN:
+        db.session.commit()
+        bar = [{"key": w, "label": f"Semana {w}", "full": "", "current": w == plan.week, "done": w < plan.week,
+                "can": can_move and w != plan.week} for w in onboarding.WEEKS]
     data = lead.fields()
     cliente_req = [lead.name, lead.phone, lead.email, lead.origin]
     origins = list(dict.fromkeys(crm.ORIGINS + ([lead.origin] if lead.origin else [])))
@@ -415,7 +423,6 @@ def crm_lead(lead_id):
     cofs = cof_telas.do_lead(lead) if cof_pode else []
     from . import cof_publico, cof_views, dados_lead
 
-    from . import onboarding
     from .cof_envio import no_pipeline
 
     # o menu fica no pipeline mostrado (2.0.0-alfa.68); no Onboarding, também ao abrir o perfil pelo painel

@@ -84,7 +84,7 @@ dela (desde a 2.0.0-alfa.5); cada seção recolhe e abre. O admin master muda se
 | Comissões (em andamento) | Painel de comissões |
 | Gestão à Vista | Painel · Simulador de funil · Metas do time |
 | Marketing | Painel · Guia de copy e contratos |
-| Onboarding | Painel de implantação, Atividades, Funil de onboarding (CRM próprio, 2.0.0-alfa.22), Modelos de cronograma, Painel do Pipedrive |
+| Onboarding | Painel de implantação, Atividades (desde a 2.0.0-alfa.192 o cronograma padrão abre pelo Ajustar do cronograma e os concluídos e perdidos, pelo painel) |
 | Ongoing | Painel |
 
 - **CRM** (o nome do sistema é BestPipe): o CRM próprio, onde o time atua (`app/v2/crm.py`, tabelas `v2_lead`,

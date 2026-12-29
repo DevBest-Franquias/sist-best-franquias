@@ -1,11 +1,11 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_onb.html" import gantt_chart with context %}
-{% block title %}{{ plan.name }}{% endblock %}
+{% block title %}Cronograma padrão{% endblock %}
 {% block content %}
 <div class="v2-head v2-head-row onb-top">
-  <div><span class="overline">{{ icon('layers', 14) }} <a href="{{ url_for('v2.crm_onb_models') }}">Modelos de cronograma</a></span>
-    <h1>{{ plan.name }}{% if plan.is_default %} <span class="badge badge-success">Padrão</span>{% endif %}</h1></div>
-  {% if can_edit %}<div class="v2-head-actions"><button type="button" class="btn btn-sm" data-dialog-open="ajustar">{{ icon('settings', 14) }}Ajustar modelo</button>
+  <div><span class="overline">{{ icon('layers', 14) }} <a href="{{ url_for('v2.crm_onb_board') }}">Painel de implantação</a></span>
+    <h1>Cronograma padrão</h1><p class="muted">{{ plan.name }}. Vale para os próximos franqueados; os cronogramas em andamento não mudam.</p></div>
+  {% if can_edit %}<div class="v2-head-actions"><button type="button" class="btn btn-sm" data-dialog-open="ajustar">{{ icon('settings', 14) }}Ajustar</button>
   <a class="btn btn-primary btn-sm" href="{{ url_for('v2.crm_onb_step_new', plan_id=plan.id) }}" data-modal>{{ icon('plus', 14) }}Nova etapa</a></div>{% endif %}
 </div>
 <div class="onb-page is-flat">{{ gantt_chart(plan, g_, can_edit, people, states) }}</div>
@@ -13,16 +13,14 @@
 <dialog class="dialog dialog-md" id="ajustar" aria-labelledby="ajustar-titulo">
   <form method="post" action="{{ url_for('v2.crm_onb_model_save', model_id=plan.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <header class="dialog-head"><div><h2 id="ajustar-titulo">Ajustar modelo</h2></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <header class="dialog-head"><div><h2 id="ajustar-titulo">Ajustar cronograma padrão</h2></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <div class="v2-form-grid">
       <label class="field">Nome <span class="req">*</span><input name="nome" required maxlength="120" value="{{ plan.name }}"></label>
       <label class="field">Prazo total em dias corridos <span class="req">*</span><input type="number" name="dias" required min="{{ min_days }}" max="{{ max_days }}" value="{{ plan.days }}"></label>
     </div>
-    <label class="bp-ckl"><input type="checkbox" name="padrao" value="1" {{ 'checked disabled' if plan.is_default }}>Usar como padrão para os novos franqueados</label>
     <label class="field">Prazos das etapas<select name="contagem"><option value="uteis" {{ 'selected' if plan.workdays }}>Dias úteis, sem fins de semana e feriados</option><option value="corridos" {{ 'selected' if not plan.workdays }}>Dias corridos</option></select></label>
     <p class="muted small">Os feriados nacionais já contam. Feriado da cidade, emenda ou recesso entra em Metas, no quadro Dias úteis e feriados.</p>
     <div class="form-actions">
-      {% if not plan.is_default %}<button class="btn btn-danger btn-sm" type="submit" name="excluir" value="1" formnovalidate data-confirm="Excluir este modelo?">{{ icon('trash', 14) }}Excluir</button>{% endif %}
       <button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button></div>
   </form>
 </dialog>{% endif %}

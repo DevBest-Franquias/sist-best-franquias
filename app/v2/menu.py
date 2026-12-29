@@ -117,12 +117,13 @@ _PAGES = [
          "marketing", "marketing", "Sistema próprio, em integração"),
     Page("onboarding.implantacao", "Painel de implantação", "layout-dashboard", "v2.crm_onb_board", {}, "onboarding",
          "onboarding", "Franqueados em implantação por semana, com o cronograma de cada um"),
-    Page("onboarding.modelos", "Modelos de cronograma", "layers", "v2.crm_onb_models", {}, "onboarding", "onboarding",
+    # fora do menu desde a 2.0.0-alfa.192: abrem pelo Ajustar do cronograma e pelo painel (acessos.INSIDE)
+    Page("onboarding.modelos", "Cronograma padrão", "layers", "v2.crm_onb_models", {}, "onboarding", "",
          "Etapas, prazos, responsáveis e dependências que cada franqueado novo recebe"),
-    Page("onboarding.funil", "Funil de onboarding", "kanban", "v2.crm_onboarding", {}, "onboarding", "onboarding",
-         "Do contrato assinado ao franqueado implantado, com o implantador"),
+    Page("onboarding.funil", "Funil de onboarding", "kanban", "v2.crm_onboarding", {}, "onboarding", "",
+         "Do contrato assinado ao franqueado implantado, com os concluídos e perdidos"),
     Page("onboarding.painel", "Painel do Pipedrive", "rocket", "v2.block_tab", _block("onboarding"), "onboarding",
-         "onboarding", "Funil de onboarding do Pipedrive (espelho)"),
+         "", "Funil de onboarding do Pipedrive (espelho)"),
     Page("ongoing.painel", "Painel", "repeat", "v2.block_tab", _block("ongoing"), "ongoing", "ongoing"),
 ]
 PAGES = {p.key: p for p in _PAGES}
@@ -142,8 +143,7 @@ MENU = [
                "crm.metas_closer", "crm.ligacoes", "bases", "crm.cadencias", "crm.mensagens",
                "cof", "cof.contratos", "cof.formulario"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "",
-     "pages": ["onboarding.implantacao", "onboarding.atividades", "onboarding.funil", "onboarding.modelos",
-               "onboarding.painel"]},
+     "pages": ["onboarding.implantacao", "onboarding.atividades"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
     {"id": "gestao", "label": "Liderança", "icon": "gauge", "status": "",
      "pages": ["gestao.painel", "gestao.metas"]},
@@ -179,11 +179,11 @@ def current_key(fallback: bool = True) -> str | None:
         if name in ("onb_board", "onb_move"):
             return "onboarding.implantacao"
         if name.startswith("onb_model"):
-            return "onboarding.modelos"
+            return "onboarding.implantacao" if fallback else "onboarding.modelos"  # no menu, o painel
         if name.startswith("onb_") and fallback and secoes.can("onboarding"):
             return "onboarding.implantacao"  # cronograma e etapas de um franqueado
         if name in ("onboarding", "move_onb"):
-            return "onboarding.funil"
+            return "onboarding.implantacao" if fallback else "onboarding.funil"
         if name.startswith(("cadencia", "horario")):
             return "crm.cadencias"
         if name.startswith(("mensage", "intensidade")):
@@ -199,7 +199,7 @@ def current_key(fallback: bool = True) -> str | None:
         if key and secoes.can({"crm.sdr": "funil_sdr", "crm.vendas": "funil_vendas"}.get(key, "onboarding")):
             return key
         for key, access in (("crm.sdr", "funil_sdr"), ("crm.vendas", "funil_vendas"),
-                            ("onboarding.funil", "onboarding")):
+                            ("onboarding.implantacao", "onboarding")):
             if secoes.can(access):
                 return key
         return None
