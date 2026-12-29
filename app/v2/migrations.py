@@ -12,6 +12,7 @@ As tabelas novas nascem pelo create_all (models.py); aqui ficam os passos que o 
 import json
 import re
 import unicodedata
+import uuid
 
 from sqlalchemy import text
 
@@ -528,6 +529,68 @@ def _cof_conta_do_envio(conn) -> None:
                       "like": f"%confirme o recebimento para {what} o documento. %"})
 
 
+# Como o contrato os reconhece (cof_contratos_core.OPCOES_ESTADO_CIVIL): (trecho que identifica a opção, texto)
+ESTADOS_CIVIS = [("solteir", "Solteiro(a)"), ("casad", "Casado(a)"), ("uniao estavel", "Em união estável"),
+                 ("separad", "Separado(a) judicialmente"), ("divorciad", "Divorciado(a)"), ("viuv", "Viúvo(a)")]
+
+
+NATIONALITIES = ["Brasileiro", "Brasileira", "Outros"]
+
+
+def _listas_do_formulario(conn) -> None:
+    """2.0.0-alfa.213: no formulário de qualificação, Estado civil vira lista suspensa e ganha união estável e separação, e
+    Nacionalidade vira lista com Outros, que abre a pergunta para escrever (nacionalidade_outra, lida pelo contrato). Número
+    de dependentes e Tempo que reside na cidade viram lista, com as mesmas opções. O curso de graduação só aparece para quem
+    tem formação superior, obrigatório e sem o ano. Publica uma versão nova: as respostas já enviadas seguem ligadas à versão em que foram dadas. As opções que já existiam
+    ficam com o mesmo texto, porque outras perguntas podem depender delas."""
+    def plain(value) -> str:
+        return "".join(c for c in unicodedata.normalize("NFD", str(value or "").lower()) if not unicodedata.combining(c)).strip()
+
+    row = conn.execute(text("SELECT id, estrutura FROM v2_cof_formulario WHERE atual = :on ORDER BY versao DESC LIMIT 1"),
+                       {"on": True}).first()
+    if row is None:
+        return
+    form, changed = json.loads(row[1]), False
+    ids = {q.get("id") for s in form.get("secoes") or [] for q in s.get("perguntas") or []}
+    for section in form.get("secoes") or []:
+        for question in list(section.get("perguntas") or []):
+            is_it = lambda key, title: question.get("id") == key or plain(question.get("titulo")) == title  # noqa: B023, E731
+            if question.get("tipo") == "texto_curto" and is_it("nacionalidade", "nacionalidade") and "nacionalidade_outra" not in ids:
+                question["tipo"], question["opcoes"] = "lista_suspensa", NATIONALITIES
+                section["perguntas"].insert(section["perguntas"].index(question) + 1, {
+                    "id": "nacionalidade_outra", "titulo": "Qual é a sua nacionalidade?", "tipo": "texto_curto",
+                    "obrigatoria": bool(question.get("obrigatoria")),
+                    "condicao": {"perguntaId": question["id"], "opcao": NATIONALITIES[-1]}})
+                changed = True
+            if question.get("tipo") == "escolha_unica" and is_it("numero_dependentes", "numero de dependentes"):
+                question["tipo"], question["titulo"] = "lista_suspensa", "Número de dependentes/filhos"
+                changed = True
+            if question.get("tipo") == "escolha_unica" and is_it("tempo_residencia", "tempo que reside na cidade"):
+                question["tipo"] = "lista_suspensa"
+                changed = True
+            if plain(question.get("titulo")).startswith("se sim, qual curso e ano"):
+                # a pergunta logo acima é "Tem formação superior?": com Sim, o curso aparece e é obrigatório
+                above = section["perguntas"][section["perguntas"].index(question) - 1]
+                yes = next((o for o in above.get("opcoes") or [] if plain(o) == "sim"), None)
+                if yes and "formacao superior" in plain(above.get("titulo")):
+                    question.update(titulo="Se sim, qual curso de graduação?", obrigatoria=True,
+                                    condicao={"perguntaId": above["id"], "opcao": yes})
+                    changed = True
+            if question.get("tipo") not in ("escolha_unica", "lista_suspensa") or not is_it("estado_civil", "estado civil"):
+                continue
+            old = question.get("opcoes") or []
+            new = [next((o for o in old if part in plain(o)), label) for part, label in ESTADOS_CIVIS]
+            question["tipo"], question["opcoes"] = "lista_suspensa", new + [o for o in old if o not in new]
+            changed = True
+    if not changed:
+        return
+    top = conn.execute(text("SELECT MAX(versao) FROM v2_cof_formulario")).scalar() or 0
+    conn.execute(text("UPDATE v2_cof_formulario SET atual = :off WHERE atual = :on"), {"off": False, "on": True})
+    conn.execute(text("INSERT INTO v2_cof_formulario (id, versao, estrutura, atual, criado_em) "
+                      "VALUES (:i, :v, :e, :on, CURRENT_TIMESTAMP)"),
+                 {"i": str(uuid.uuid4()), "v": top + 1, "e": json.dumps(form, ensure_ascii=False), "on": True})
+
+
 def _aguardando_cof(conn) -> None:
     """2.0.0-alfa.185: etapa Aguardando COF no Pipeline Closer. Quem estava em Reunião agendada com a última reunião já
     realizada vai para ela, com o registro na ficha, contando o tempo desde o resultado da reunião."""
@@ -581,6 +644,7 @@ MIGRATIONS = [
     (31, "2.0.0-alfa.183 · COF: quando o link foi mandado ao candidato", _cof_mandada),
     (32, "2.0.0-alfa.185 · Pipeline Closer: etapa Aguardando COF", _aguardando_cof),
     (33, "2.0.0-alfa.201 · COF: os 10 dias contam do envio", _cof_conta_do_envio),
+    (34, "2.0.0-alfa.213 · formulário de qualificação: listas e curso de graduação obrigatório", _listas_do_formulario),
 ]
 
 

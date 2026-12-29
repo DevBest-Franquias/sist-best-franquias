@@ -20,7 +20,7 @@
 </section>
 {% else %}
 {% set secoes = e.secoes or [] %}
-<form class="cp-form" method="post" novalidate data-cp-form data-draft="{{ '' if editor else 'cof-qualificacao-' ~ token[:16] }}"{% if editor %} data-editor="1"{% endif %} data-start="{{ inicio }}" data-total="{{ secoes|length }}" data-posted="{{ 1 if request.method == 'POST' else 0 }}">
+<form class="cp-form" method="post" novalidate data-cp-form data-draft="{{ '' if editor else 'cof-qualificacao-' ~ token[:16] }}"{% if editor %} data-editor="1"{% endif %} data-cep-url="{{ url_for('cof_publico.qualificacao_cep', cep='00000000') }}" data-start="{{ inicio }}" data-total="{{ secoes|length }}" data-posted="{{ 1 if request.method == 'POST' else 0 }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="formulario_id" value="{{ formulario.id }}">
   <input type="hidden" name="tempos" value="">
@@ -75,10 +75,11 @@
             {% if x.chave == 'cep' and xv|length > 5 %}{% set xv = xv[:5] ~ '-' ~ xv[5:] %}{% endif %}
             <label class="cp-addr-{{ x.chave }}">{{ x.rotulo }}{% if not x.obrigatoria %}<span class="cp-opt"> (opcional)</span>{% endif %}
             {% if x.chave == 'uf' %}
-              <select name="{{ F.campo(p.id, 'uf') }}" autocomplete="{{ x.auto }}"><option value="">UF</option>{% for uf in F.UFS %}<option{{ ' selected' if xv == uf }}>{{ uf }}</option>{% endfor %}</select>
+              <select name="{{ F.campo(p.id, 'uf') }}" data-part="uf" autocomplete="{{ x.auto }}"><option value="">UF</option>{% for uf in F.UFS %}<option{{ ' selected' if xv == uf }}>{{ uf }}</option>{% endfor %}</select>
             {% else %}
-              <input name="{{ F.campo(p.id, x.chave) }}" value="{{ xv }}" maxlength="200" autocomplete="{{ x.auto }}" placeholder="{{ x.dica or ' ' }}"{% if x.chave == 'cep' %} inputmode="numeric" data-mask="cep"{% endif %}{% if x.obrigatoria %} data-part-required{% endif %}>
+              <input name="{{ F.campo(p.id, x.chave) }}" value="{{ xv }}" maxlength="200" autocomplete="{{ x.auto }}" placeholder="{{ x.dica or ' ' }}"{% if x.chave == 'cep' %} inputmode="numeric" data-mask="cep"{% endif %}{% if x.obrigatoria %} data-part-required{% endif %} data-part="{{ x.chave }}">
             {% endif %}</label>
+            {% if x.chave == 'cep' %}<p class="cp-addr-hint" data-cep-hint role="status">Digite o CEP e preenchemos o endereço para você.</p>{% endif %}
           {% endfor %}
           </div>
         </fieldset>

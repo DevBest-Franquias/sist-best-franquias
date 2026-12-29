@@ -358,6 +358,23 @@ def qualificacao(token):
                            titulo=cof_formulario.titulo_curto(e.get("titulo") or "Formulário de qualificação"))
 
 
+@bp.route("/qualificacao/cep/<cep>")
+def qualificacao_cep(cep):
+    """Endereço do CEP, para preencher os outros campos (2.0.0-alfa.213). Não achou ou serviço fora do ar: digita à mão."""
+    from .cep import Indisponivel, buscar
+
+    modo()
+    if not re.fullmatch(r"[0-9]{8}", cep):
+        abort(404)
+    if not permitir("qualificacao-cep", 20):
+        return jsonify(erro="Muitas requisições."), 429
+    try:
+        found = buscar(cep)
+    except Indisponivel:
+        return jsonify(erro="indisponivel"), 503
+    return jsonify(endereco=found) if found else (jsonify(erro="nao_existe"), 404)
+
+
 @bp.route("/qualificacao/<token>/aberto", methods=["POST"])
 def qualificacao_aberta(token):
     m = modo()

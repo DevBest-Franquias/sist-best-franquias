@@ -14,7 +14,9 @@ from .cof_telas import _visivel, digits
 LIMITE_CURTO = 500
 LIMITE_LONGO = 5000
 
+# o CEP vem primeiro: ele preenche o resto (2.0.0-alfa.213)
 PARTES_ENDERECO = [
+    {"chave": "cep", "rotulo": "CEP", "dica": "00000-000", "obrigatoria": True, "auto": "postal-code"},
     {"chave": "logradouro", "rotulo": "Logradouro", "dica": "Rua, avenida...", "obrigatoria": True,
      "auto": "address-line1"},
     {"chave": "numero", "rotulo": "Número", "dica": "", "obrigatoria": True, "auto": "off"},
@@ -23,7 +25,6 @@ PARTES_ENDERECO = [
     {"chave": "bairro", "rotulo": "Bairro", "dica": "", "obrigatoria": True, "auto": "off"},
     {"chave": "cidade", "rotulo": "Cidade", "dica": "", "obrigatoria": True, "auto": "address-level2"},
     {"chave": "uf", "rotulo": "UF", "dica": "", "obrigatoria": True, "auto": "address-level1"},
-    {"chave": "cep", "rotulo": "CEP", "dica": "00000-000", "obrigatoria": True, "auto": "postal-code"},
 ]
 UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
        "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]

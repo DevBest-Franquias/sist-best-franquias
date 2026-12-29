@@ -135,7 +135,9 @@ def valor_inicial(chave: str, d: dict) -> tuple[str, str | None]:
         case "rg_contrato":
             return _primeiro(f(_resposta(r, "rg")))
         case "nacionalidade_contrato":
-            return _primeiro(f(_resposta(r, "nacionalidade")))
+            # 2.0.0-alfa.213: em Outros, vale a que a pessoa escreveu
+            return _primeiro(f(_resposta(r, "nacionalidade_outra")),
+                             f("" if (v := _resposta(r, "nacionalidade")) == "Outros" else v))
         case "estado_civil_contrato":
             return _primeiro(f(_resposta(r, "estado_civil")))
         case "profissao_contrato":  # sem a pergunta Profissão (respostas antigas), o cargo atual é o mais próximo

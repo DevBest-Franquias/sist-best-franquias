@@ -207,6 +207,43 @@
 
   var posted = form.dataset.posted === "1";
   var start = posted ? Number(form.dataset.start) || total : loadDraft();
+
+  // --- endereço pelo CEP (2.0.0-alfa.213): preenche rua, bairro, cidade e UF, que continuam editáveis ---
+  form.querySelectorAll('.cp-address [data-part="cep"]').forEach(function (cep) {
+    var box = cep.closest(".cp-address"), hint = box.querySelector("[data-cep-hint]"), first = hint.textContent;
+    var last = cep.value.replace(/\D/g, ""), turn = 0;  // o que já estava preenchido não é buscado de novo
+    function say(text, kind) { hint.textContent = text; hint.className = "cp-addr-hint" + (kind ? " " + kind : ""); }
+    cep.addEventListener("input", function () {
+      var digits = cep.value.replace(/\D/g, "");
+      if (digits === last) return;
+      last = digits;
+      var mine = ++turn;
+      if (digits.length !== 8) { say(first); return; }
+      var parts = ["logradouro", "bairro", "cidade", "uf"].map(function (name) {
+        var field = box.querySelector('[data-part="' + name + '"]');
+        return {name: name, field: field, before: field.value};
+      });
+      say("Buscando o endereço...");
+      fetch(form.dataset.cepUrl.replace("00000000", digits), {headers: {Accept: "application/json"}}).then(function (r) {
+        if (mine !== turn) return null;
+        if (r.status === 404) { say("CEP não encontrado. Confira o número ou preencha o endereço.", "is-warn"); return null; }
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      }).then(function (data) {
+        if (!data || mine !== turn) return;
+        parts.forEach(function (p) {
+          // o que a pessoa mudou enquanto a busca corria fica como ela deixou
+          if (p.field.value === p.before) p.field.value = data.endereco[p.name] || "";
+        });
+        var whole = !!data.endereco.logradouro;
+        say(whole ? "Endereço preenchido. Confira e complete com o número." : "Cidade preenchida. Complete com a rua, o bairro e o número.", "is-ok");
+        cep.dispatchEvent(new Event("change", {bubbles: true}));  // guarda o rascunho e tira o erro
+        if (document.activeElement === cep) box.querySelector('[data-part="' + (whole ? "numero" : "logradouro") + '"]').focus();
+      }).catch(function () {
+        if (mine === turn) say("Não deu para buscar o CEP agora. Preencha o endereço.", "is-warn");
+      });
+    });
+  });
   applyConditions();
   show(start, false);
 })();

@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.213] — 29/12/2026 · Formulário de qualificação: estado civil, listas e endereço pelo CEP
+
+- **Estado civil** vira lista suspensa e ganha Em união estável e Separado(a) judicialmente, as mesmas opções do contrato.
+- **Nacionalidade** vira lista com Brasileiro, Brasileira e Outros. Em Outros, abre um campo para escrever, e é esse texto que vai para o
+  contrato.
+- **Número de dependentes** passa a se chamar Número de dependentes/filhos e também vira lista, com as mesmas opções.
+- **Tempo que reside na cidade** também vira lista, com as mesmas opções.
+- **Curso de graduação**: aparece só para quem responde Sim em Tem formação superior?, passa a ser obrigatório e não pede mais o ano.
+- **Endereço completo**: o CEP vem primeiro e preenche rua, bairro, cidade e UF, que continuam editáveis. CEP não encontrado ou serviço fora
+  do ar: a pessoa preenche à mão.
+- As mudanças nas perguntas saem como uma versão nova do formulário: as respostas já enviadas continuam como estavam.
+
 ## [2.0.0-alfa.212] — 29/12/2026 · Formulário de qualificação: destaque para o nome do franqueado
 
 - No topo do formulário, o cumprimento com o nome (Olá, Paula!) passa a ser o destaque, e o título do formulário vem menor, embaixo. Sai a
