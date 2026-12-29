@@ -1,6 +1,11 @@
 """2.0.0-alfa.195: Enviar pelo WhatsApp conclui a atividade Enviar COF, e a janela dela só tem as duas opções da COF."""
 
-from app.models import db
+from datetime import datetime
+
+import pytest
+
+from app.models import AppSetting, db
+from app.v2 import atividades as at
 from app.v2 import crm
 from app.v2.cof_models import V2CofEnvio
 from app.v2.models import V2Activity, V2Lead
@@ -35,6 +40,8 @@ def test_whatsapp_conclui_a_atividade(app, r2):  # noqa: F811
         act = db.session.get(V2Activity, act_id)
         assert (act.done, act.cancelled, act.result, act.result_label) == (True, False, "realizada", "COF enviada")
         assert _prazos(lead_id) == 1
+        prazo = V2Activity.query.filter(V2Activity.title == at.COF_NEXT["title"]).one()
+        assert prazo.owner_id == db.session.get(V2Lead, lead_id).closer_id and prazo.due_at == at.cof_due(prazo.owner_id)
     page = closer.get(f"/v2/crm/leads/{lead_id}?funil=vendas").get_data(as_text=True)
     assert "Atividade concluída · lead movido para COF" in page
     _enviar(closer, envio_id, lead_id)  # de novo: nada muda
@@ -73,3 +80,26 @@ def test_sem_a_cof_gerada_so_a_segunda_opcao(app, r2):  # noqa: F811
     closer, lead_id, _act = _scene(app)
     [(act_id, *_rest)] = _registrar(app, closer, lead_id)
     assert crm.COF_FIRST in closer.get(f"/v2/crm/atividades/{act_id}/concluir").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("sent,due", [
+    ("2026-12-29", "2027-01-08"),  # sexta comum
+    ("2026-12-30", "2027-01-11"),  # sábado: segunda
+    ("2026-12-15", "2026-12-28"),  # Natal, numa sexta: segunda
+    ("2027-04-11", "2027-04-22"),  # Tiradentes, numa quarta: quinta
+    ("2027-01-04", "2027-01-15"),  # recesso da lista de feriados das Metas
+])
+def test_vencimento_no_proximo_dia_util(app, sent, due):  # 2.0.0-alfa.197
+    with app.app_context():
+        AppSetting.put("metas.feriados", "2027-01-14")
+        assert at.cof_due(None, datetime.fromisoformat(sent + "T16:30")) == datetime.fromisoformat(due + "T10:00")
+
+
+def test_cof_enviada_nao_pergunta_a_proxima_atividade(app, r2):  # noqa: F811
+    closer, lead_id, act_id, _envio = _aberta(app)
+    url = f"/v2/crm/atividades/{act_id}/concluir"
+    page = closer.get(url).get_data(as_text=True)
+    assert 'data-next-for="realizada"' not in page and "prox_quando" not in page
+    closer.post(url, data={"resultado": "realizada", "prox_quando": "2030-01-01T03:00"})  # tela antiga aberta: ignora
+    with app.app_context():
+        assert _prazos(lead_id) == 1

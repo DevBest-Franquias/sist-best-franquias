@@ -62,6 +62,7 @@
     {% endif %}
 
     {% for r in results %}{% set s = suggestions[r.id] %}
+    {% if not (s and s.quiet) %}{# COF enviada: o prazo é criado sozinho, sem nada a escolher (2.0.0-alfa.197) #}
     {#- reunião agendada sem próximo passo nem escolha: nada a mostrar (2.0.0-alfa.68, sem a caixa vazia) -#}
     {#- 2.0.0-alfa.78: sem o aviso "Sem próximo passo: a reunião cria as atividades do closer…" (só os de saída do funil
         e de passagem para o onboarding/Ongoing ficam) -#}
@@ -87,6 +88,7 @@
       {% endif %}
       {% endif %}
     </div>
+    {% endif %}
     {% endfor %}
 
     <div class="form-actions">

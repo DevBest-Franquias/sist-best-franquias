@@ -724,7 +724,27 @@ def on_meeting_result(lead: V2Lead, meeting: V2Meeting, status: str, user_id: in
 
 
 COF_KIND, COF_TITLE, COF_MINUTES = "cof", "Enviar COF", 10
-COF_NEXT = {"type": "ligacao_whatsapp", "days": 10, "title": "Prazo da COF: verificar liberação para CFE"}
+COF_DAYS = 10
+# 2.0.0-alfa.197: criada sozinha com a COF enviada, sem perguntar nada (cof_due)
+COF_NEXT = {"type": "ligacao_whatsapp", "cof": True, "title": "Prazo da COF: falar sobre o vencimento dos 10 dias"}
+
+
+def cof_due(owner_id: int | None, now: datetime | None = None) -> datetime:
+    """Dez dias depois do envio da COF, às 10h. Se cair em fim de semana, feriado ou dia em que a pessoa não trabalha, vai
+    para o próximo dia útil."""
+    from ..goals import HOLIDAYS_KEY
+    from ..models import AppSetting
+    from .onboarding import DaysOff
+
+    # só lê a lista: onboarding.days_off também recalcularia os cronogramas
+    off, op = DaysOff(AppSetting.get(HOLIDAYS_KEY)), op_of(owner_id)
+    day = (now or now_br()).date() + timedelta(days=COF_DAYS)
+    for _ in range(60):
+        if day not in off and (day.weekday() in op["days"] or not set(op["days"]) & set(range(5))):
+            break
+        day += timedelta(days=1)
+    start, end = _hm(op["start"]), _hm(op["end"])
+    return _at(day, 10 * 60 if start <= 10 * 60 < end else start)
 
 
 def after_held(lead: V2Lead, meeting: V2Meeting, user_id: int | None) -> None:
@@ -1008,6 +1028,9 @@ def suggestion(result: Result, activity: V2Activity, lead: V2Lead) -> dict | Non
     if result.ret:
         return {"type": "ligacao", "title": return_title(lead), "due": None, "need": True,
                 "info": "Quando o potencial franqueado pediu para falar de novo?"}
+    if result.next and result.next.get("cof"):
+        return {"type": result.next["type"], "title": result.next["title"], "due": cof_due(owner), "auto": True,
+                "owner": owner, "quiet": True}
     if result.next:
         return {"type": result.next["type"], "title": result.next["title"], "due": next_due(result.next, owner),
                 "info": "Sugerido pela regra deste resultado"}
@@ -1117,7 +1140,7 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     else:
         lead_open = lead.sdr_stage != "perdido" and lead.sales_stage not in ("ganho", "perda")
     if sug is not None and sug.get("auto") and lead_open:
-        owner = lead.sdr_id or activity.owner_id
+        owner = sug.get("owner") or lead.sdr_id or activity.owner_id
         created = create(lead, sug["type"], sug["title"], sug["due"], owner, user_id, kind=sug.get("kind"),
                          template_id=sug.get("template"), auto=True, fit=False)
     elif next_spec is not None and lead_open:

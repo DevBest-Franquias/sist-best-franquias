@@ -40,7 +40,7 @@ def test_cof_sem_lead_cria_card_em_cof_enviada(app, r2):  # noqa: F811
         envio = V2CofEnvio.query.filter_by(nome_completo="Marcos Vieira").one()
         assert envio.lead_id == lead.id
         acts = V2Activity.query.filter_by(lead_id=lead.id).all()
-        assert [(a.owner_id, a.title) for a in acts] == [(closer_id, "Prazo da COF: verificar liberação para CFE")]
+        assert [(a.owner_id, a.title) for a in acts] == [(closer_id, "Prazo da COF: falar sobre o vencimento dos 10 dias")]
         kinds = [(e.kind, e.funnel, e.to_stage) for e in V2LeadEvent.query.filter_by(lead_id=lead.id)]
         assert ("etapa", "sdr", "realizada") not in kinds  # não conta como ganho de SDR
         assert ("etapa", "vendas", "cof") in kinds

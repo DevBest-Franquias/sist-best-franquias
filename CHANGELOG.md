@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.197] — 29/12/2026 · Prazo da COF criado sozinho
+
+- **COF enviada**: escolher essa opção não abre mais os campos de uma nova atividade. O sistema cria sozinho, para 10 dias depois, a
+  atividade "Prazo da COF: falar sobre o vencimento dos 10 dias", com o closer.
+- Se o décimo dia cair em fim de semana ou feriado, a atividade vai para o próximo dia útil. Valem os feriados nacionais e a lista
+  Dias úteis e feriados, em Metas. O mesmo prazo vale para o card criado direto pela COF.
+
 ## [2.0.0-alfa.196] — 29/12/2026 · Atividades sem piscar ao trocar o dia do calendário
 
 - **Atividades**: trocar o dia no calendário anima só a lista daquele dia. Atrasadas, Hoje e Próximos 7 dias ficam paradas.

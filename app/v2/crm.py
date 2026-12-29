@@ -391,8 +391,8 @@ def create_from_cof(envio, user_id: int) -> tuple[V2Lead, bool]:
                                                "sem vincular a um lead", user_id=user_id, at=now)
     _set_sales(lead, "cof", user_id, f"Direto em {SALES_LABEL['cof']}: qualificado e apresentado ao vivo, sem o fluxo do SDR",
                now)
-    atividades.create(lead, "ligacao_whatsapp", "Prazo da COF: verificar liberação para CFE", now + timedelta(days=10),
-                      lead.closer_id, user_id, auto=True)
+    atividades.create(lead, atividades.COF_NEXT["type"], atividades.COF_NEXT["title"], atividades.cof_due(lead.closer_id, now),
+                      lead.closer_id, user_id, auto=True, fit=False)
     db.session.commit()
     return lead, True
 

@@ -169,11 +169,10 @@ def test_schedule_meeting_from_activity(app):
     page = closer.get(f"/v2/crm/atividades/{follow.id}/concluir").get_data(as_text=True)
     assert "COF enviada" in page  # 2.0.0-alfa.185: em Aguardando COF, sem repetir a reunião realizada
     closer.post(f"/v2/crm/atividades/{follow.id}/concluir", data={
-        "resultado": "realizada", "prox_tipo": "ligacao_whatsapp", "prox_titulo": "Prazo da COF",
-        "prox_quando": _fmt(_business(5))})
+        "resultado": "realizada"})
     assert _lead(app, "Carla Souza").sales_stage == "cof"
     [nxt] = _open(app, lead.id)
-    assert nxt.title == "Prazo da COF" and nxt.owner_id == closer_id
+    assert nxt.title == at.COF_NEXT["title"] and nxt.owner_id == closer_id
 
 
 def test_activity_form_and_operating_hours(app):
