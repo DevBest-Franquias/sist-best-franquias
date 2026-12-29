@@ -1203,10 +1203,11 @@ button.bp-bd { cursor: pointer; }
 .bp-fitem.first { background: var(--surface-brand-soft); border-color: var(--tint-2); padding: 16px; }
 .bp-fitem.first .bp-ai { width: 36px; height: 36px; border-radius: 11px; background: var(--tint-2); }
 .bp-fitem.late { border-color: var(--danger-soft); }
-.bp-fx { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; color: var(--text-muted); }
+.bp-fx { display: flex; flex-direction: column; gap: 7px; min-width: 0; font-size: 13px; color: var(--text-muted); }
 .bp-fx b { color: var(--text-strong); font-size: 14.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bp-fx em.late { font-style: normal; color: var(--danger); font-weight: 700; }
-.bp-fown { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.bp-fwhen { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; }
+.bp-fown { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .bp-fa { display: flex; gap: 4px; align-items: center; }
 .bp-hchips { display: flex; gap: 6px; flex-wrap: wrap; }
 .bp-hchips > [role="tablist"] { display: contents; }
@@ -2462,7 +2463,7 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 .bp-tcard.is-act { flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .bp-tcard.is-act > .tx { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .bp-tcard.is-act > .tx b { color: var(--text-strong); }
-.bp-fx > .nxt { align-self: flex-start; margin-bottom: 2px; }
+.bp-fx > .nxt { align-self: flex-start; margin-bottom: 3px; }
 .bp-slots + p { margin: var(--space-3) 0 0; }
 .bp-tplc .bp-ph { flex-wrap: nowrap; align-items: flex-start; }
 .bp-tplc .bp-ph h3 { min-width: 0; flex: 1; padding-top: 5px; }
@@ -2627,3 +2628,6 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
 .v2-cof-steps small { color: var(--text-muted); white-space: nowrap; }
 .v2-cof-form .v2-cof-docs li { flex-wrap: nowrap; font-size: 13px; }
 .v2-cof-form .v2-cof-docs li small { display: block; }
+:is(#cof, #formulario, #contratos) > summary > .bp-bd { margin-left: auto; }
+:is(#cof, #formulario, #contratos) > summary > .bp-bd + .chev { margin-left: 0; }
+#formulario > summary > span:nth-of-type(2) { font-size: 13px; letter-spacing: -.01em; }

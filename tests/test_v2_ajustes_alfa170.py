@@ -40,7 +40,7 @@ def test_formulario_pendente(app, r2):  # noqa: F811
     url, lead_id = _ficha(app, respostas=False)
     client = login(app, "closer")
     cof, form, contrato = _secoes(client, url)
-    assert '<span class="num">3</span><span>COF</span>' in cof
+    assert '<span class="num">3</span><span>COF</span>' in cof and ">Enviada</span>" in cof
     assert '<span class="num">4</span><span>Formulário de qualificação</span>' in form and ">Pendente</span>" in form
     assert "/qualificacao/" + "q" * 43 in form and "Enviar por WhatsApp" in form and "Ver respostas" not in form
     assert '<span class="num">5</span><span>Contrato e aditivos</span>' in contrato
@@ -64,7 +64,8 @@ def test_formulario_pendente(app, r2):  # noqa: F811
         other_id = other.id
     assert 'amber">Aberto</span>' in _secoes(client, url)[1]
     assert client.post(send, data={"lead": other_id}).status_code == 404  # a COF é de outro lead
-    form = _secoes(client, f"/v2/crm/leads/{other_id}")[1]
+    cof, form, _ = _secoes(client, f"/v2/crm/leads/{other_id}")
+    assert ">Pendente</span>" in cof  # sem COF gerada (2.0.0-alfa.174)
     assert ">Pendente</span>" in form and "Gere a COF na seção 3" in form
 
     add_user(app, "bia", pd_role="closer")
