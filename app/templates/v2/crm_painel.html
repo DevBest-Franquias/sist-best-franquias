@@ -1,123 +1,138 @@
+{#- Painel do Comercial (2.0.0-alfa.223): produção dos SDRs. Regras de cada número em app/v2/painel.py -#}
 {% extends "v2/layout.html" %}
-{% from "v2/_crm.html" import person, month_nav, rate, meeting_badge, result_form with context %}
+{% from "v2/_crm.html" import person with context %}
 {% block title %}Painel{% endblock %}
+
+{% macro val(num, name, pct) %}{% set v = num[name] if num is mapping else num|attr(name) %}{{ '—' if v is none else (v ~ '%' if pct else v|num) }}{% endmacro %}
+{% macro legend(series) %}<ul class="pn-legend">{% for _name, title, c in series %}<li><i class="is-{{ c }}"></i>{{ title }}</li>{% endfor %}</ul>{% endmacro %}
+{#- numbers: escreve o valor em cima das barras (só com poucas colunas) -#}
+{% macro plot(b, label, numbers=False, mini=False) %}
+<div class="pn-plot{{ ' is-mini' if mini }}{{ ' has-n' if numbers }}" role="group" aria-label="{{ label }}">
+  <div class="pn-axis" aria-hidden="true"><span>{{ b.top|num }}</span><span>{{ (b.top // 2)|num }}</span><span>0</span></div>
+  <div class="pn-scroll"><div class="pn-cols" style="--cols: {{ b.rows|length }}">
+    {% for short, long, n in b.rows %}
+    <div class="pn-col" tabindex="0" data-pn-tip="{{ b.tip(long, n) }}" aria-label="{{ b.tip(long, n)|replace('|', ', ') }}">
+      <div class="pn-bars">{% for name, _t, c in b.series %}{% set v = n|attr(name) %}<i class="is-{{ c }}" style="height: {{ b.height(n, name) }}%">{% if numbers and v %}<b>{{ v }}</b>{% endif %}</i>{% endfor %}</div>
+      <span class="pn-x{{ ' is-skip' if mini and loop.index0 % 3 }}">{{ short }}</span>
+    </div>
+    {% endfor %}
+  </div></div>
+</div>
+{% endmacro %}
+{% macro views(options) %}<div class="bp-seg pn-views" role="group" aria-label="Como ver">{% for key, title in options %}<button type="button" class="{{ 'on' if loop.first }}" data-pn-view="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ title }}</button>{% endfor %}</div>{% endmacro %}
+{% macro tip(text) %}<button type="button" class="bp-tip" aria-label="O que conta">{{ icon('info', 15) }}<span class="bp-tip-box" role="tooltip">{{ text }}</span></button>{% endmacro %}
+
 {% block content %}
-<div class="v2-head">
-  <span class="overline">{{ icon('kanban', 14) }} CRM próprio</span>
-  <h1>Painel</h1>
-  <p class="muted">Onde o time atua: os leads vêm das Bases de leads (ou são criados à mão), passam pelo Pipeline SDR, cujo ganho é a reunião agendada, e seguem no Pipeline Closer. Toda mudança de etapa fica registrada no lead. Embaixo, as reuniões: cada agendamento fica registrado separado, e depois do horário o closer registra se o potencial franqueado compareceu.</p>
+<div class="v2-head bp-head">
+  <div class="grow"><h1>Painel</h1><p class="muted">{{ 'Produção do time de SDR' if team else 'A sua produção' }}, dia a dia.</p></div>
 </div>
 
-<div class="v2-toolbar">
-  {{ month_nav('v2.crm_painel', month, prev_month, next_month) }}
-  <div class="actions">
-    <a class="btn btn-sm" href="#reunioes">{{ icon('calendar', 14) }}Reuniões</a>
-  </div>
+{% if not choices and not rows %}
+<section class="bp-panel"><p class="muted">{{ 'Ninguém tem a função SDR em Usuários.' if team else 'Por enquanto, o Painel mostra só os números dos SDRs.' }}</p></section>
+{% else %}
+<div class="pn-filters">
+  <div class="bp-seg" role="group" aria-label="Período">{% for k, v in periods.items() %}<a class="{{ 'on' if k == period }}" {% if k == period %}aria-current="true"{% endif %} href="{{ link(periodo=k, de=None, ate=None) }}">{{ v }}</a>{% endfor %}</div>
+  <form method="get" action="{{ url_for('v2.crm_painel') }}" class="pn-form">
+    <input type="hidden" name="parte" value="{{ section }}"><input type="hidden" name="periodo" value="{{ period }}">
+    <div class="pn-dates {{ 'is-on' if period == 'datas' }}"><input type="date" name="de" value="{{ d.start.isoformat() }}" max="{{ today.isoformat() }}" aria-label="De" data-pn-date><span class="muted">a</span><input type="date" name="ate" value="{{ d.end.isoformat() }}" max="{{ today.isoformat() }}" aria-label="Até" data-pn-date></div>
+    {% if team %}<select data-people-pick name="sdr" aria-label="SDR" onchange="this.form.submit()"><option value="">Todos os SDRs</option>{% for u in choices %}{{ person_option(u, chosen and chosen.id == u.id) }}{% endfor %}</select>{% endif %}
+    <noscript><button class="btn btn-sm" type="submit">Ver</button></noscript>
+  </form>
 </div>
 
-<div class="stats">
-  <div class="stat stat-brand"><span>{{ rates.scheduled|num }}</span>reuniões agendadas · ganhos do SDR{% if rates.rescheduled %} (+{{ rates.rescheduled|num }} reagendadas){% endif %}</div>
-  <div class="stat"><span>{{ rates.held|num }}<small> de {{ rates.booked|num }}</small></span>reuniões realizadas, das marcadas para o mês</div>
-  <div class="stat {{ 'stat-warn' if rates.noshow }}"><span>{{ rates.noshow|num }}<small> · {{ rate(rates.noshow_rate) }}</small></span>no-show ({{ rates.noshow_lead|num }} do potencial franqueado, {{ rates.noshow_closer|num }} do closer)</div>
-  <div class="stat"><span>{{ rate(rates.show_rate) }}</span>comparecimento</div>
-  <div class="stat"><span>{{ won|num }}</span>contratos (ganho no Pipeline Closer)</div>
-  <div class="stat"><span>{{ created|num }}</span>leads novos no mês</div>
-</div>
-{% if rates.to_record %}
-<p class="v2-alert">{{ icon('alert-triangle', 16) }}<span><b>{{ rates.to_record|num }}</b> reunião(ões) do mês já passaram do horário sem resultado. O closer registra em <a href="#reunioes">Para registrar</a>, aqui embaixo.</span></p>
+{#- os quatro números do período: cada um abre a sua análise embaixo -#}
+<nav class="pn-tiles" aria-label="Análises">
+  <a href="{{ link(parte='ligacoes') }}" class="pn-tile {{ 'on' if section == 'ligacoes' }}" {% if section == 'ligacoes' %}aria-current="true"{% endif %}>
+    <span class="pn-name">{{ icon('phone', 16) }}Ligações</span>
+    <span class="pn-big"><b>{{ n.tries|num }}</b> {{ 'tentativa' if n.tries == 1 else 'tentativas' }}</span>
+    <span class="pn-line">Contatos diferentes<b>{{ n.people|num }}</b></span>
+    <span class="pn-line">Atendidas<b>{{ n.answered|num }}{% if n.answer_rate is not none %} ({{ n.answer_rate }}%){% endif %}</b></span>
+  </a>
+  <a href="{{ link(parte='agendadas') }}" class="pn-tile {{ 'on' if section == 'agendadas' }}" {% if section == 'agendadas' %}aria-current="true"{% endif %}>
+    <span class="pn-name">{{ icon('calendar-plus', 16) }}Reuniões agendadas</span>
+    <span class="pn-big"><b>{{ n.booked|num }}</b> no total</span>
+    <span class="pn-line">Agendadas<b>{{ n.first|num }}</b></span>
+    <span class="pn-line">Reagendadas<b>{{ n.again|num }}</b></span>
+  </a>
+  <a href="{{ link(parte='realizadas') }}" class="pn-tile {{ 'on' if section == 'realizadas' }}" {% if section == 'realizadas' %}aria-current="true"{% endif %}>
+    <span class="pn-name">{{ icon('check-circle', 16) }}Reuniões realizadas</span>
+    <span class="pn-big"><b>{{ n.held|num }}</b> {{ 'compareceu' if n.held == 1 else 'compareceram' }}</span>
+    <span class="pn-line">Reuniões que passaram<b>{{ n.past|num }}</b></span>
+    <span class="pn-line">Comparecimento<b>{{ val(n, 'show', True) }}</b></span>
+  </a>
+  <a href="{{ link(parte='noshow') }}" class="pn-tile {{ 'on' if section == 'noshow' }}" {% if section == 'noshow' %}aria-current="true"{% endif %}>
+    <span class="pn-name">{{ icon('user-x', 16) }}No show</span>
+    <span class="pn-big"><b>{{ val(n, 'noshow', True) }}</b> por reunião</span>
+    <span class="pn-line">Não aconteceram<b>{{ n.missed|num }} de {{ n.past|num }}</b></span>
+    <span class="pn-line">Por lead<b>{{ val(n, 'lead_noshow', True) }}{% if n.leads %} ({{ n.lead_lost|num }} de {{ n.leads|num }}){% endif %}</b></span>
+  </a>
+</nav>
+
+{% if waiting %}
+<details class="bp-hint warn pn-wait"><summary>{{ icon('alert-triangle', 16) }}<span><b>{{ waiting|length }}</b> {{ 'reunião já passou da data e está sem resultado. Ela fica' if waiting|length == 1 else 'reuniões já passaram da data e estão sem resultado. Elas ficam' }} fora destes números até o closer registrar.</span>{{ icon('chevron-down', 16) }}</summary>
+  <ul>{% for m in waiting[:50] %}{% set l = leads.get(m.lead_id) %}<li><a href="{{ url_for('v2.crm_lead', lead_id=m.lead_id) }}">{{ l.name if l else 'Lead #' ~ m.lead_id }}</a><span class="muted">{{ m.starts_at.strftime('%d/%m às %H:%M') }} · closer {{ person(people, m.closer_id) }} · SDR {{ person(people, m.sdr_id) }}</span></li>{% endfor %}</ul>
+</details>
 {% endif %}
 
-<div class="v2-grid-2">
-  {% for title, endpoint, counts, access in [('Pipeline SDR', 'v2.crm_sdr', sdr_counts, 'funil_sdr'), ('Pipeline Closer', 'v2.crm_vendas', sales_counts, 'funil_vendas')] %}
-  {% set top = counts|map(attribute=2)|max if counts else 0 %}{% set win = 'realizada' if loop.first else 'ganho' %}
-  <section class="card">
-    <div class="card-head">
-      <h3>{{ icon('funnel' if loop.first else 'kanban', 18) }} {{ title }}</h3>
-      {% if crm_can(access) %}<a class="link-more" href="{{ url_for(endpoint) }}">abrir {{ icon('chevron-right', 14) }}</a>{% endif %}
-    </div>
-    <ul class="v2-bars">
-      {% for key, label, n in counts %}
-      <li class="{{ 'is-win' if key == win else ('is-lost' if key in ('perdido', 'perda') else '') }}">
-        <span>{{ label }}</span>
-        <span class="v2-bar"><span style="width: {{ (n / top * 100) if top else 0 }}%"></span></span>
-        <b>{{ n|num }}</b>
-      </li>
-      {% endfor %}
-    </ul>
-    <p class="hint">Leads em cada etapa agora{{ ' (os seus)' if not team }}.</p>
-  </section>
-  {% endfor %}
-</div>
-
-<section class="card">
-  <h3>{{ icon('users', 18) }} Por SDR · {{ month_label(month) }}</h3>
-  {% if by_sdr %}
-  <div class="table-wrap"><table class="table compact">
-    <thead><tr><th>SDR</th><th class="num">Agendadas</th><th class="num">Reagendadas</th><th class="num">Marcadas</th><th class="num">Realizadas</th><th class="num">No-show do lead</th><th class="num">No-show do closer</th><th class="num">Taxa de no-show</th><th class="num">Comparecimento</th></tr></thead>
+{% set rules = {
+  'ligacoes': 'Tentativa é cada clique em Ligar numa atividade de Ligação ou Ligação + WhatsApp, mesmo que seja o mesmo contato. Atendida é a ligação concluída com um resultado de Conectada. Quem liga sem a API4COM passou a ter as tentativas contadas em 29/12/2026.',
+  'agendadas': 'Conta no dia em que a reunião foi criada. Reagendada é a segunda reunião em diante do mesmo lead.',
+  'realizadas': 'Reuniões que o closer marcou como Compareceu, no dia da reunião.',
+  'noshow': 'Por reunião: das que já passaram da data, quantas não aconteceram. Por lead: quem teve reunião, nunca compareceu e foi para Perdido, no dia em que foi, sobre os leads com desfecho (esses mais os que compareceram).'} %}
+<section class="bp-panel">
+  <div class="bp-ph"><h3>Por SDR {{ tip(rules[section]) }}</h3></div>
+  <div class="table-wrap"><table data-no-stack class="table pn-table">
+    <thead><tr><th scope="col">SDR</th>{% for _k, title, _p in columns %}<th scope="col" class="num">{{ title }}</th>{% endfor %}</tr></thead>
     <tbody>
-    {% for uid, r in by_sdr %}
-    <tr><td class="strong">{{ person(people, uid, 'Sem SDR') }}</td><td class="num">{{ r.scheduled|num }}</td><td class="num">{{ r.rescheduled|num }}</td><td class="num">{{ r.booked|num }}</td><td class="num">{{ r.held|num }}</td><td class="num">{{ r.noshow_lead|num }}</td><td class="num">{{ r.noshow_closer|num }}</td><td class="num">{{ rate(r.noshow_rate) }}</td><td class="num">{{ rate(r.show_rate) }}</td></tr>
-    {% endfor %}
-    </tbody>
+    {% for u in rows %}{% set r = d.by_sdr.get(u.id, empty) %}
+      <tr><th scope="row"><span class="pn-who">{{ avatar(u) }}{% if team and not chosen %}<a href="{{ link(sdr=u.id) }}">{{ u.display_name }}</a>{% else %}{{ u.display_name }}{% endif %}</span></th>
+      {% for k, _t, pct in columns %}<td class="num">{% if loop.first %}<span class="pn-lead"><b>{{ val(r, k, pct) }}</b><i aria-hidden="true"><i style="width: {{ ((r|attr(k) or 0) * 100 / high)|round(1) if high else 0 }}%"></i></i></span>{% else %}{{ val(r, k, pct) }}{% endif %}</td>{% endfor %}</tr>
+    {% endfor %}</tbody>
+    {% if rows|length > 1 %}<tfoot><tr><th scope="row">Time</th>{% for k, _t, pct in columns %}<td class="num">{{ val(n, k, pct) }}</td>{% endfor %}</tr></tfoot>{% endif %}
   </table></div>
-  {% else %}<p class="muted">Nenhuma reunião neste mês ainda.</p>{% endif %}
-</section>
-<section class="card">
-  <h3>{{ icon('briefcase', 18) }} Por closer · {{ month_label(month) }}</h3>
-  {% if by_closer %}
-  <div class="table-wrap"><table class="table compact">
-    <thead><tr><th>Closer</th><th class="num">Marcadas</th><th class="num">Realizadas</th><th class="num">No-show do lead</th><th class="num">No-show do closer</th><th class="num">Taxa de no-show</th><th class="num">A registrar</th></tr></thead>
-    <tbody>
-    {% for uid, r in by_closer %}
-    <tr><td class="strong">{{ person(people, uid, 'Sem closer') }}</td><td class="num">{{ r.booked|num }}</td><td class="num">{{ r.held|num }}</td><td class="num">{{ r.noshow_lead|num }}</td><td class="num">{{ r.noshow_closer|num }}</td><td class="num">{{ rate(r.noshow_rate) }}</td><td class="num {{ 'text-danger' if r.to_record }}">{{ r.to_record|num }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-  {% else %}<p class="muted">Nenhuma reunião marcada para este mês.</p>{% endif %}
-</section>
-<p class="hint">Agendadas e reagendadas contam pelo dia em que a reunião foi criada; marcadas, realizadas, no-show e comparecimento, pelo dia da reunião (canceladas não contam). Comparecimento = realizadas ÷ (realizadas + no-show).</p>
-
-{#- Reuniões (tinham tela própria até a 2.0.0-alfa.27): as que esperam resultado, as próximas e as últimas com resultado -#}
-<h2 class="section-title" id="reunioes">Reuniões</h2>
-<section class="card">
-  <div class="card-head"><h3>{{ icon('alert-triangle', 18) }} Para registrar</h3><span class="badge {{ 'badge-danger' if lists.to_record else 'badge-success' }}">{{ lists.to_record|length }}</span></div>
-  {% if lists.to_record %}
-  <ul class="v2-meeting-list">
-    {% for m in lists.to_record %}{% set l = leads.get(m.lead_id) %}
-    <li>
-      <div class="v2-meeting-info">
-        <a class="strong" href="{{ url_for('v2.crm_lead', lead_id=m.lead_id) }}">{{ l.name if l else 'Lead #' ~ m.lead_id }}</a>
-        <small class="muted">{{ m.starts_at.strftime('%d/%m %H:%M') }} · closer {{ person(people, m.closer_id) }} · SDR {{ person(people, m.sdr_id) }} · {{ modes[m.mode] }}</small>
-      </div>
-      {% if can_record(m) %}{{ result_form(m, 'reunioes') }}{% else %}<span class="muted">Aguardando o closer</span>{% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="muted">Nenhuma reunião esperando resultado.</p>{% endif %}
 </section>
 
-<div class="v2-grid-2">
-  <section class="card">
-    <div class="card-head"><h3>{{ icon('calendar', 18) }} Próximas</h3><span class="muted">{{ lists.upcoming|length }}</span></div>
-    {% if lists.upcoming %}
-    <div class="table-wrap"><table class="table compact">
-      <thead><tr><th>Quando</th><th>Potencial franqueado</th><th>Closer</th><th>SDR</th></tr></thead>
-      <tbody>{% for m in lists.upcoming %}{% set l = leads.get(m.lead_id) %}
-        <tr><td class="nowrap">{{ m.starts_at.strftime('%d/%m %H:%M') }}</td><td class="strong"><a href="{{ url_for('v2.crm_lead', lead_id=m.lead_id) }}">{{ l.name if l else '#' ~ m.lead_id }}</a>{% if m.rescheduled %} <small class="muted">reagendada</small>{% endif %}</td><td>{{ person(people, m.closer_id) }}</td><td>{{ person(people, m.sdr_id) }}</td></tr>
-      {% endfor %}</tbody>
+{% if section == 'ligacoes' %}
+<section class="bp-panel" data-pn-views>
+  <div class="bp-ph"><h3>Hora a hora</h3>{{ views([('grafico', 'Gráfico'), ('tabela', 'Tabela')]) }}</div>
+  <div data-pn-pane="grafico">
+    {{ legend(team_hours.series) }}
+    {{ plot(team_hours, 'Tentativas e atendidas por hora', numbers=True) }}
+    {% if rows|length > 1 %}
+    <div class="pn-minis">{% for u, b in sdr_hours %}{% set r = d.by_sdr.get(u.id, empty) %}
+      <figure><figcaption><span class="pn-who">{{ avatar(u) }}{{ u.display_name }}</span><small class="muted">{{ r.tries|num }} tent. · {{ r.answered|num }} atend.</small></figcaption>{{ plot(b, 'Hora a hora de ' ~ u.display_name, mini=True) }}</figure>
+    {% endfor %}</div>
+    {% endif %}
+  </div>
+  <div data-pn-pane="tabela" hidden>
+    <p class="muted small">Em cada hora: tentativas e, embaixo, atendidas.</p>
+    <div class="table-wrap"><table data-no-stack class="table pn-table pn-grid">
+      <thead><tr><th scope="col">SDR</th>{% for h in d.hours %}<th scope="col" class="num">{{ '%02d'|format(h) }}h</th>{% endfor %}<th scope="col" class="num">Total</th></tr></thead>
+      <tbody>{% for u in rows %}{% set r = d.by_sdr.get(u.id, empty) %}<tr><th scope="row"><span class="pn-who">{{ avatar(u) }}{{ u.display_name }}</span></th>{% for h in d.hours %}{% set c = d.by_hour_sdr.get((h, u.id)) %}<td class="num">{% if c %}<b>{{ c.tries|num }}</b><small>{{ c.answered|num }}</small>{% else %}<span class="muted">–</span>{% endif %}</td>{% endfor %}<td class="num"><b>{{ r.tries|num }}</b><small>{{ r.answered|num }}</small></td></tr>{% endfor %}</tbody>
+      {% if rows|length > 1 %}<tfoot><tr><th scope="row">Time</th>{% for h in d.hours %}{% set c = d.by_hour.get(h, empty) %}<td class="num"><b>{{ c.tries|num }}</b><small>{{ c.answered|num }}</small></td>{% endfor %}<td class="num"><b>{{ n.tries|num }}</b><small>{{ n.answered|num }}</small></td></tr></tfoot>{% endif %}
     </table></div>
-    {% else %}<p class="muted">Nenhuma reunião marcada.</p>{% endif %}
-  </section>
-  <section class="card">
-    <div class="card-head"><h3>{{ icon('history', 18) }} Com resultado</h3><span class="muted">últimas {{ lists.done|length }}</span></div>
-    {% if lists.done %}
-    <div class="table-wrap"><table class="table compact">
-      <thead><tr><th>Quando</th><th>Potencial franqueado</th><th>Closer</th><th>Resultado</th></tr></thead>
-      <tbody>{% for m in lists.done %}{% set l = leads.get(m.lead_id) %}
-        <tr><td class="nowrap">{{ m.starts_at.strftime('%d/%m %H:%M') }}</td><td class="strong"><a href="{{ url_for('v2.crm_lead', lead_id=m.lead_id) }}">{{ l.name if l else '#' ~ m.lead_id }}</a></td><td>{{ person(people, m.closer_id) }}</td><td>{{ meeting_badge(m) }}</td></tr>
-      {% endfor %}</tbody>
-    </table></div>
-    {% else %}<p class="muted">Nenhum resultado registrado ainda.</p>{% endif %}
-  </section>
-</div>
+  </div>
+</section>
+{% endif %}
+
+{% if not d.one_day %}
+{% set options = [('grafico', 'Gráfico'), ('tabela', 'Tabela')] + ([('sdr', 'Por SDR')] if rows|length > 1 else []) %}
+<section class="bp-panel" data-pn-views>
+  <div class="bp-ph"><h3>{{ 'Mês a mês' if d.monthly else 'Dia a dia' }}</h3>{{ views(options) }}</div>
+  <div data-pn-pane="grafico" class="pn-charts">{% for title, b in charts %}<div>
+    <div class="pn-top">{% if title %}<h4>{{ title }}</h4>{% endif %}{% if b.series|length > 1 %}{{ legend(b.series) }}{% endif %}</div>
+    {{ plot(b, title or 'Evolução', numbers=b.rows|length <= 24) }}</div>{% endfor %}
+  </div>
+  <div data-pn-pane="tabela" hidden><div class="table-wrap"><table data-no-stack class="table pn-table">
+    <thead><tr><th scope="col">{{ 'Mês' if d.monthly else 'Dia' }}</th>{% for _k, title, _p in columns %}<th scope="col" class="num">{{ title }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for s in slots|reverse %}{% set r = d.by_slot.get(s, empty) %}<tr><th scope="row">{{ d.long_label(s) }}</th>{% for k, _t, pct in columns %}<td class="num">{{ val(r, k, pct) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    <tfoot><tr><th scope="row">Período</th>{% for k, _t, pct in columns %}<td class="num">{{ val(n, k, pct) }}</td>{% endfor %}</tr></tfoot>
+  </table></div></div>
+  {% if rows|length > 1 %}<div data-pn-pane="sdr" hidden><div class="table-wrap"><table data-no-stack class="table pn-table pn-grid">
+    <thead><tr><th scope="col">{{ 'Mês' if d.monthly else 'Dia' }}</th>{% for u in rows %}<th scope="col" class="num">{{ u.display_name }}</th>{% endfor %}<th scope="col" class="num">Time</th></tr></thead>
+    <tbody>{% for s in slots|reverse %}<tr><th scope="row">{{ d.long_label(s) }}</th>{% for u in rows %}{% set c = cell(section, d.by_slot_sdr.get((s, u.id))) %}<td class="num">{% if c %}<b>{{ c[0] }}</b><small>{{ c[1] }}</small>{% else %}<span class="muted">–</span>{% endif %}</td>{% endfor %}{% set c = cell(section, d.by_slot.get(s)) %}<td class="num">{% if c %}<b>{{ c[0] }}</b><small>{{ c[1] }}</small>{% else %}<span class="muted">–</span>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div></div>{% endif %}
+</section>
+{% endif %}
+{% endif %}
 {% endblock %}

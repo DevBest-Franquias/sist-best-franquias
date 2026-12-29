@@ -14,7 +14,7 @@ from . import base_pipeline, bp, crm, power_hour
 from . import telefonia as tel
 from .atividades_views import _activity, _lead, _safe_back
 from .crm_views import _can_create_lead
-from .models import V2Call, V2CallUser, V2Lead
+from .models import V2Call, V2CallUser, V2Dial, V2Lead
 
 PERIODS = {"hoje": "Hoje", "7dias": "7 dias", "mes": "Este mês", "30dias": "30 dias"}
 
@@ -205,6 +205,26 @@ def crm_ligar(lead_id):
         return jsonify(error=str(refused)), 409
 
 
+def _click(lead: V2Lead, activity) -> None:
+    """Clique em Ligar pelo aparelho da pessoa. Dois seguidos na mesma atividade são o mesmo clique."""
+    now = crm.now_br()
+    if V2Dial.query.filter(V2Dial.user_id == current_user.id, V2Dial.activity_id == activity.id,
+                           V2Dial.at > now - timedelta(seconds=5)).first() is None:
+        db.session.add(V2Dial(user_id=current_user.id, lead_id=lead.id, activity_id=activity.id, at=now))
+
+
+@bp.route("/crm/leads/<int:lead_id>/ligar/clique", methods=["POST"])
+def crm_ligar_clique(lead_id):
+    """Botão Ligar de uma atividade, de quem não usa a API4COM: registra a tentativa (2.0.0-alfa.223)."""
+    lead = _lead(lead_id)
+    activity, owner = _activity(request.form.get("atividade", type=int) or 0)
+    if owner.id != lead.id or activity.type not in at.HAS_CALL or at.cof_hold(activity, lead):
+        abort(404)
+    _click(lead, activity)
+    db.session.commit()
+    return jsonify(ok=True)
+
+
 @bp.route("/crm/leads/<int:lead_id>/ligar/contato", methods=["POST"])
 def crm_contato_ligar(lead_id):
     """Ícone de ligar ao lado do telefone (2.0.0-alfa.208): liga pela API4COM (ou só registra, quando quem liga é o
@@ -224,7 +244,7 @@ def crm_contato_ligar(lead_id):
         db.session.commit()
         state = _state(call)
     else:
-        at.log_contact(lead, "ligacao", current_user.id)
+        _click(lead, at.log_contact(lead, "ligacao", current_user.id))
         db.session.commit()
     return jsonify(state)
 

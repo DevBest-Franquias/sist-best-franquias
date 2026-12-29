@@ -1339,6 +1339,35 @@
   }
   var whenNative = window.matchMedia && matchMedia("(hover: none) and (pointer: coarse)").matches;
 
+  // Painel do Comercial (2.0.0-alfa.223): gráfico ou tabela em cada análise, datas e o valor ao passar o mouse na barra
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-pn-view]"), box = b && b.closest("[data-pn-views]");
+    if (!box) return;
+    box.querySelectorAll("[data-pn-view]").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+    box.querySelectorAll("[data-pn-pane]").forEach(function (x) { x.hidden = x.dataset.pnPane !== b.dataset.pnView; });
+  });
+  document.addEventListener("change", function (e) {
+    if (!e.target.matches || !e.target.matches("[data-pn-date]")) return;
+    var form = e.target.form;
+    if (!form.elements.de.value || !form.elements.ate.value) return;
+    form.elements.periodo.value = "datas";
+    form.submit();
+  });
+  var pnTip = null;
+  function pnShow(e) {
+    var col = e.target.closest && e.target.closest("[data-pn-tip]");
+    if (!col) { if (pnTip) pnTip.hidden = true; return; }
+    if (!pnTip) { pnTip = document.createElement("div"); pnTip.className = "pn-tipbox"; pnTip.setAttribute("aria-hidden", "true"); document.body.appendChild(pnTip); }
+    pnTip.textContent = "";
+    col.dataset.pnTip.split("|").forEach(function (t, i) { var n = document.createElement(i ? "div" : "b"); n.textContent = t; pnTip.appendChild(n); });
+    pnTip.hidden = false;
+    var r = col.getBoundingClientRect(), w = pnTip.offsetWidth, h = pnTip.offsetHeight;
+    pnTip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+    pnTip.style.top = (r.top - h - 6 < 8 ? r.top + 24 : r.top - h - 6) + "px";
+  }
+  ["pointerover", "focusin"].forEach(function (k) { document.addEventListener(k, pnShow); });
+  window.addEventListener("scroll", function () { if (pnTip) pnTip.hidden = true; }, true);
+
   // copiar um texto ([data-copy]) e máscaras de CPF e telefone ([data-mask]), também dentro das janelas
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-copy]");
@@ -2082,6 +2111,11 @@ document.addEventListener("change", function (e) {
     post(link.dataset.dialLog).then(function () { window.bpRefresh(location.href); })
       .catch(function (err) { show("Ligação", err.message || "Não deu para registrar a ligação. Agende uma atividade para registrar.", true); })
       .then(function () { setTimeout(function () { logging = false; }, 3000); });
+  });
+  // 2.0.0-alfa.223: Ligar de uma atividade pelo aparelho: o clique conta como tentativa no Painel
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest("[data-dial-click]");
+    if (link) post(link.dataset.dialClick, { atividade: link.dataset.dialAct }).catch(function () {});
   });
   var auto = document.querySelector("[data-calls-sync]");
   if (auto) setTimeout(function () { post(auto.dataset.callsSync).catch(function () {}); }, 1500);

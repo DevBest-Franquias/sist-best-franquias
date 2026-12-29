@@ -22,10 +22,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from flask_login import current_user
-from sqlalchemy import and_, case, func, or_
+from sqlalchemy import and_, func, or_
 
 from .. import ver_como
-from ..goals import month_end, now_br
+from ..goals import now_br
 from ..models import User, db, utcnow
 from ..normalize import normalize_email, normalize_name, normalize_phone
 from . import secoes
@@ -1703,123 +1703,6 @@ def modes_by_lead(lead_ids) -> dict[int, str]:
     rows = (db.session.query(V2Meeting.lead_id, V2Meeting.mode).filter(V2Meeting.lead_id.in_(list(lead_ids)))
             .order_by(V2Meeting.id))
     return {lead_id: mode for lead_id, mode in rows}
-
-
-# ------------------------------------------------------------------ métricas (reuniões e no-show)
-
-@dataclass
-class Rates:
-    scheduled: int = 0  # 1ª reunião criada no período (ganho do SDR)
-    rescheduled: int = 0  # reuniões criadas para quem já tinha tido reunião
-    booked: int = 0  # reuniões marcadas para o período (sem as canceladas)
-    held: int = 0  # compareceu
-    noshow_lead: int = 0
-    noshow_closer: int = 0
-    canceled: int = 0
-    to_record: int = 0  # já passou do horário e ninguém registrou
-
-    @property
-    def noshow(self) -> int:
-        return self.noshow_lead + self.noshow_closer
-
-    @property
-    def show_rate(self) -> float | None:
-        done = self.held + self.noshow
-        return self.held / done if done else None
-
-    @property
-    def noshow_rate(self) -> float | None:
-        done = self.held + self.noshow
-        return self.noshow / done if done else None
-
-
-def month_bounds(month: date) -> tuple[datetime, datetime]:
-    start = datetime(month.year, month.month, 1)
-    return start, datetime.combine(month_end(month), datetime.min.time()) + timedelta(days=1)
-
-
-def _meetings_query():
-    query = V2Meeting.query
-    if is_team():
-        return query
-    return query.filter(or_(V2Meeting.sdr_id == current_user.id, V2Meeting.closer_id == current_user.id))
-
-
-def rates(month: date, attr: str | None = None) -> tuple[Rates, dict[int, Rates]]:
-    """(total, por pessoa) do mês. attr = "sdr_id" ou "closer_id" para a quebra por pessoa."""
-    start, end = month_bounds(month)
-    now = now_br()
-    total, per = Rates(), {}
-
-    def bucket(meeting):
-        key = getattr(meeting, attr) if attr else None
-        return per.setdefault(key, Rates()) if attr else None
-
-    for m in _meetings_query().filter(V2Meeting.created_at >= start, V2Meeting.created_at < end):
-        for target in (total, bucket(m)):
-            if target is None:
-                continue
-            if m.rescheduled:
-                target.rescheduled += 1
-            else:
-                target.scheduled += 1
-    for m in _meetings_query().filter(V2Meeting.starts_at >= start, V2Meeting.starts_at < end):
-        for target in (total, bucket(m)):
-            if target is None:
-                continue
-            if m.status == "cancelada":
-                target.canceled += 1
-                continue
-            target.booked += 1
-            if m.status == "compareceu":
-                target.held += 1
-            elif m.status == "noshow_lead":
-                target.noshow_lead += 1
-            elif m.status == "noshow_closer":
-                target.noshow_closer += 1
-            elif m.starts_at <= now:
-                target.to_record += 1
-    return total, per
-
-
-def stage_counts(funnel: str) -> list[tuple[str, str, int]]:
-    stages, attr_name, _o, _s = BOARDS[funnel]
-    attr = getattr(V2Lead, attr_name)
-    query = visible().filter(attr.isnot(None))
-    if funnel == "sdr":
-        query = query.filter(V2Lead.sdr_id.isnot(None))
-    if funnel == "vendas":
-        query = query.filter(closer_ready())
-    counts = dict(query.with_entities(attr, func.count(V2Lead.id)).group_by(attr).all())
-    return [(k, label, counts.get(k, 0)) for k, label in stages]
-
-
-def won_in(month: date) -> int:
-    """Contratos (Ganho no funil de vendas) no mês, pelo registro."""
-    start, end = month_bounds(month)
-    query = (V2LeadEvent.query.filter(V2LeadEvent.kind == "etapa", V2LeadEvent.funnel == "vendas",
-                                      V2LeadEvent.to_stage == "ganho", V2LeadEvent.at >= start, V2LeadEvent.at < end))
-    if not is_team():
-        query = query.join(V2Lead, V2Lead.id == V2LeadEvent.lead_id).filter(V2Lead.closer_id == current_user.id)
-    return query.count()
-
-
-def created_in(month: date) -> int:
-    start, end = month_bounds(month)
-    return visible().filter(V2Lead.created_at >= start, V2Lead.created_at < end).count()
-
-
-def meeting_lists() -> dict:
-    """Reuniões para registrar (já começaram), as próximas e as últimas com resultado."""
-    now = now_br()
-    base = _meetings_query()
-    return {
-        "to_record": base.filter(V2Meeting.status == "agendada", V2Meeting.starts_at <= now)
-        .order_by(V2Meeting.starts_at).limit(100).all(),
-        "upcoming": base.filter(V2Meeting.status == "agendada", V2Meeting.starts_at > now)
-        .order_by(V2Meeting.starts_at).limit(100).all(),
-        "done": base.filter(V2Meeting.status != "agendada").order_by(V2Meeting.id.desc()).limit(50).all(),
-    }
 
 
 def leads_by_id(ids) -> dict[int, V2Lead]:

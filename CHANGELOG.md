@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.223] — 29/12/2026 · Painel do Comercial refeito do zero: a produção do SDR
+
+- O **Painel** antigo saiu. O novo mostra a produção do time de SDR (sem metas) em quatro análises, cada uma aberta pelo seu número:
+  - **Ligações**: tentativas, contatos diferentes, atendidas e taxa de atendimento; por SDR, hora a hora (o time e cada SDR) e dia a dia.
+  - **Reuniões agendadas**: agendadas e reagendadas, separadas e somadas, no dia em que foram criadas.
+  - **Reuniões realizadas**: as que o closer marcou como Compareceu, com o comparecimento.
+  - **No show**: por reunião (das que já passaram da data, as que não aconteceram) e por lead (quem nunca compareceu e foi para Perdido).
+- Filtros de período (hoje, ontem, semana, mês, mês passado, ano ou datas) e de SDR. A evolução tem gráfico, tabela e tabela por SDR; em
+  períodos longos, é mês a mês. O SDR vê só os próprios números.
+- **Ligar** de quem não usa a API4COM passa a ficar registrado como tentativa a cada clique (tabela `v2_dial`).
+- Reuniões que já passaram da data sem resultado aparecem num aviso, com o link de cada lead, e ficam fora do no show.
+
 ## [2.0.0-alfa.222] — 29/12/2026 · Nome do franqueado no assunto do e-mail da COF
 
 - O assunto do e-mail da COF leva o nome do potencial franqueado: "Sua Circular de Oferta de Franquia (COF) | Nome | Best Franquias".

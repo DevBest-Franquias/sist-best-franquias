@@ -429,6 +429,19 @@ class V2Call(db.Model):
     created_at = db.Column(db.DateTime, nullable=False)
 
 
+class V2Dial(db.Model):
+    """Clique em Ligar de quem liga pelo próprio aparelho, sem a API4COM (2.0.0-alfa.223): conta como tentativa no Painel.
+    Pela API4COM, a tentativa é a própria ligação (v2_call)."""
+
+    __tablename__ = "v2_dial"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False, index=True)  # User.id
+    lead_id = db.Column(db.Integer, nullable=False, index=True)  # V2Lead.id
+    activity_id = db.Column(db.Integer, nullable=False, index=True)  # V2Activity.id
+    at = db.Column(db.DateTime, nullable=False, index=True)  # horário de Brasília
+
+
 class V2Notice(db.Model):
     """Notificação de uma pessoa (avisos.py, 2.0.0-alfa.167): aparece no sino e num aviso na tela."""
 

@@ -1,7 +1,7 @@
 // Tabelas no celular: cada célula recebe o nome da coluna (data-label) e a linha vira um cartão,
 // sem rolagem lateral (ver .table.is-stacked no style.css).
 window.stackTables = function (root) {
-  (root || document).querySelectorAll("table.table").forEach((table) => {
+  (root || document).querySelectorAll("table.table:not([data-no-stack])").forEach((table) => {
     const heads = [...table.querySelectorAll("thead th")];
     if (!heads.length) return;
     const labels = [];

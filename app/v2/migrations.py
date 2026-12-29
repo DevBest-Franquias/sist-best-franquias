@@ -629,6 +629,10 @@ def _assunto_com_nome(conn) -> None:
                   "antigo": "Sua Circular de Oferta de Franquia (COF) | Best Franquias"})
 
 
+def _cliques_em_ligar(conn) -> None:
+    """2.0.0-alfa.223: tabela v2_dial (criada pelo create_all)."""
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -668,6 +672,7 @@ MIGRATIONS = [
     (34, "2.0.0-alfa.213 · formulário de qualificação: listas e curso de graduação obrigatório", _listas_do_formulario),
     (35, "2.0.0-alfa.219 · Metas e KPI’s no menu do Onboarding", _metas_do_onboarding),
     (36, "2.0.0-alfa.222 · assunto do e-mail da COF com o nome do candidato", _assunto_com_nome),
+    (37, "2.0.0-alfa.223 · cliques em Ligar de quem liga pelo aparelho", _cliques_em_ligar),
 ]
 
 

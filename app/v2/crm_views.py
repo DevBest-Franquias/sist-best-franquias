@@ -14,7 +14,7 @@ from .. import ver_como
 from ..goals import today_br
 from ..models import db
 from ..pipedrive import to_brasilia
-from . import atividades, bp, crm, duracao_reuniao, espelho, fotos, no_pipe, onboarding, resumo_reuniao, telefonia
+from . import atividades, bp, crm, duracao_reuniao, fotos, no_pipe, onboarding, resumo_reuniao, telefonia
 from .models import V2Lead, V2LeadEvent, V2LeadFile, V2Meeting
 
 
@@ -33,10 +33,6 @@ def _back(lead: V2Lead, anchor: str = ""):
     return redirect(url_for("v2.crm_lead", lead_id=lead.id) + anchor)
 
 
-def _month():
-    return espelho.month_arg(request.args.get("mes"))
-
-
 def _owner_arg() -> int | None:
     return request.args.get("pessoa", type=int) if crm.is_team() else None
 
@@ -50,31 +46,37 @@ def _common() -> dict:
             "has_wa": atividades.HAS_WA, "has_call": atividades.HAS_CALL, "when_label": atividades.when_label}
 
 
-def _by_person(per: dict) -> list:
-    """Linhas por pessoa, em ordem de nome (sem responsável por último)."""
-    names = crm.people()
-    return sorted(per.items(), key=lambda item: (item[0] is None, (names[item[0]].display_name.lower()
-                                                                   if item[0] in names else "")))
-
-
 @bp.route("/crm/")
 def crm_painel():
-    """Painel do Comercial: os dois funis, os números do mês e, desde a 2.0.0-alfa.28, as reuniões (para registrar,
-    próximas, com resultado e no-show por pessoa), que tinham tela própria. Abre para quem tem o painel ou as
-    reuniões no perfil; quem não é líder vê só os próprios números e reuniões."""
-    month = _month()
-    total, by_sdr = crm.rates(month, "sdr_id")
-    _total, by_closer = crm.rates(month, "closer_id")
-    this_month = today_br().replace(day=1)
-    lists = crm.meeting_lists()
-    ids = [m.lead_id for group in lists.values() for m in group]
-    return render_template("v2/crm_painel.html", month=month, prev_month=espelho.shift_month(month, -1),
-                           next_month=espelho.shift_month(month, 1) if month < this_month else None,
-                           rates=total, by_sdr=_by_person(by_sdr), by_closer=_by_person(by_closer), sdr_counts=crm.stage_counts("sdr"),
-                           sales_counts=crm.stage_counts("vendas"), won=crm.won_in(month),
-                           created=crm.created_in(month), lists=lists, leads=crm.leads_by_id(ids),
-                           can_record=crm.can_record, results=crm.RESULTS,
-                           **_common())
+    """Painel do Comercial (2.0.0-alfa.223): a produção dos SDRs (ligações, reuniões e no show), por dia, hora e pessoa. O líder
+    vê o time; o SDR, só os próprios números. As contas ficam em painel.py."""
+    from . import painel
+
+    key, start, end = painel.period(request.args.get("periodo"), request.args.get("de"), request.args.get("ate"))
+    section = request.args.get("parte") if request.args.get("parte") in painel.SECTIONS else painel.SECTIONS[0]
+    people = painel.sdrs()
+    if not crm.is_team():
+        people = [u for u in people if u.id == current_user.id]
+    chosen = next((u for u in people if u.id == request.args.get("sdr", type=int)), None)
+    shown = [chosen] if chosen else people
+    data = painel.compute({u.id for u in shown}, start, end)
+    main = painel.MAIN[section]
+    rows = [u for u in shown if u.active or u.id in data.by_sdr]
+    rows.sort(key=lambda u: -(getattr(data.by_sdr[u.id], main) or 0) if u.id in data.by_sdr else 0)
+    here = {"periodo": key, "sdr": chosen.id if chosen else None, "parte": section,
+            "de": start.isoformat() if key == "datas" else None, "ate": end.isoformat() if key == "datas" else None}
+
+    def link(**change):
+        return url_for("v2.crm_painel", **{**here, **change})
+
+    team_hours, sdr_hours = painel.hour_charts(data, rows) if section == "ligacoes" else (None, [])
+    waiting = data.waiting if section in ("realizadas", "noshow") else []
+    return render_template("v2/crm_painel.html", d=data, n=data.total, section=section, period=key, periods=painel.PERIODS,
+                           columns=painel.COLUMNS[section], charts=painel.slot_charts(data, section), slots=data.slots(section), cell=painel.cell,
+                           team_hours=team_hours, sdr_hours=sdr_hours, rows=rows, choices=[u for u in people if u.active],
+                           chosen=chosen, link=link, today=today_br(), empty=painel.Num(), waiting=waiting,
+                           high=max([getattr(x, main) or 0 for x in data.by_sdr.values()], default=0),
+                           leads=crm.leads_by_id([m.lead_id for m in waiting]), **_common())
 
 
 @bp.route("/crm/leads")
@@ -784,8 +786,6 @@ def crm_meeting_result(meeting_id):
         flash(f"Resultado registrado: {crm.MEETING_STATUS[meeting.status]}.", "success")
         if meeting.status == "compareceu" and meeting.granola_link:
             _summarize(meeting)
-    if request.form.get("voltar") == "reunioes":
-        return redirect(url_for("v2.crm_painel") + "#reunioes")
     return _back(lead)
 
 
@@ -1040,5 +1040,5 @@ def crm_onboarding():
 
 @bp.route("/crm/reunioes")
 def crm_reunioes():
-    """Reuniões moram no Painel desde a 2.0.0-alfa.28: o endereço antigo leva à parte de reuniões dele."""
-    return redirect(url_for("v2.crm_painel", mes=request.args.get("mes") or None) + "#reunioes")
+    """A tela Reuniões saiu na 2.0.0-alfa.28: o endereço antigo leva às reuniões realizadas do Painel."""
+    return redirect(url_for("v2.crm_painel", parte="realizadas", periodo="mes"))

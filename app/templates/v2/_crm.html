@@ -3,16 +3,6 @@
 {%- set u = people.get(user_id) -%}{{ u.display_name if u else empty }}
 {%- endmacro %}
 
-{% macro month_nav(endpoint, month, prev_month, next_month) -%}
-<nav class="month-nav v2-month" aria-label="Mês">
-  <a class="icon-btn" href="{{ url_for(endpoint, mes=prev_month.strftime('%Y-%m')) }}" aria-label="Mês anterior">{{ icon('chevron-left', 16) }}</a>
-  <strong class="month-label">{{ month_label(month)|capitalize }}</strong>
-  {% if next_month %}<a class="icon-btn" href="{{ url_for(endpoint, mes=next_month.strftime('%Y-%m')) }}" aria-label="Próximo mês">{{ icon('chevron-right', 16) }}</a>{% else %}<span class="icon-btn" aria-hidden="true" style="visibility:hidden"></span>{% endif %}
-</nav>
-{%- endmacro %}
-
-{% macro rate(value) -%}{{ (value * 100)|pct if value is not none else '—' }}{%- endmacro %}
-
 {% macro meeting_badge(m) -%}
 <span class="badge nowrap {{ 'badge-success' if m.status == 'compareceu' else ('badge-danger' if m.status in ('noshow_lead', 'noshow_closer') else ('badge-neutral' if m.status == 'cancelada' else 'badge-warning')) }}">{{ meeting_status[m.status] }}</span>
 {%- endmacro %}
@@ -192,7 +182,7 @@
 {% macro call_button(a, lead, back_url='') -%}
 {#- 2.0.0-alfa.123: clicou em Ligar, a atividade já conta como realizada; falta só o resultado -#}
 {% if a.id in dialed() and a.kind != 'meeting' %}<span class="bp-bd green">{{ icon('check', 12) }}Ligação feita</span><a class="btn btn-sm btn-primary" href="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, ligacao=1, voltar=back_url or none) }}" data-modal>{{ icon('clipboard-check', 13) }}Registrar resultado</a>{% endif %}
-{% if a.type in has_call and lead.phone and a.kind != 'confirm' and not cof_hold(a, lead) %}<a class="btn btn-sm" href="tel:{{ lead.phone }}"{% if dial_on() %} data-dial="{{ url_for('v2.crm_ligar', lead_id=lead.id) }}" data-dial-act="{{ a.id }}" data-dial-result="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, ligacao=1) }}"{% endif %}>{{ icon('phone', 13) }}Ligar</a>{% endif %}
+{% if a.type in has_call and lead.phone and a.kind != 'confirm' and not cof_hold(a, lead) %}<a class="btn btn-sm" href="tel:{{ lead.phone }}"{% if dial_on() %} data-dial="{{ url_for('v2.crm_ligar', lead_id=lead.id) }}" data-dial-act="{{ a.id }}" data-dial-result="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, ligacao=1) }}"{% else %} data-dial-click="{{ url_for('v2.crm_ligar_clique', lead_id=lead.id) }}" data-dial-act="{{ a.id }}"{% endif %}>{{ icon('phone', 13) }}Ligar</a>{% endif %}
 {%- endmacro %}
 
 {#- Ligar e mandar mensagem ao lado do telefone (2.0.0-alfa.208): cada contato vira uma atividade concluída -#}
