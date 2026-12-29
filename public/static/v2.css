@@ -2804,3 +2804,21 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 #pagamento > summary > .bp-bd + .bp-sec-edit { margin-left: 0; }
 #pagamento > summary > .bp-sec-edit[hidden] + .chev { margin-left: 0; }
 .v2-pay-form fieldset.field { border: 0; padding: 0; margin: var(--space-1) 0 0; min-width: 0; }
+
+/* Tempo de preenchimento do formulário de qualificação (2.0.0-alfa.206) */
+.v2-form-time { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; margin: -5px -4px -5px 0; padding: 0; border: 0; border-radius: 8px; background: var(--surface-brand-soft); color: var(--text-brand); cursor: pointer; }
+.v2-form-time:hover { background: var(--tint-2); }
+.v2-cof-steps li.ok .v2-form-time .icon { color: inherit; }
+.v2-time-sum { display: flex; flex-direction: column; gap: 6px; margin: var(--space-4) 0 0; font-size: 14px; }
+.v2-time-sum > div { display: flex; justify-content: space-between; gap: 12px; }
+.v2-time-sum dt { color: var(--text-muted); }
+.v2-time-sum dd { margin: 0; font-weight: 600; color: var(--text-strong); text-align: right; }
+.v2-time-title { margin: var(--space-5) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); font-size: 15px; }
+.v2-time { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; font-size: 14px; }
+.v2-time li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+.v2-time li > span { overflow-wrap: anywhere; }
+.v2-time li > b { white-space: nowrap; color: var(--text-strong); }
+.v2-time li > i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--surface-subtle); overflow: hidden; }
+.v2-time li > i > i { display: block; height: 100%; border-radius: 3px; background: var(--brand-500, #9966FF); }
+.v2-time .is-out { padding-top: 14px; border-top: 1px solid var(--border-subtle); color: var(--text-muted); }
+.v2-time .is-out small { display: block; font-size: 12px; }

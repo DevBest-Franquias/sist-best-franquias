@@ -168,6 +168,8 @@ class V2CofResposta(db.Model):
     preenchido_em = db.Column(db.DateTime, nullable=False, default=utcnow)
     ip = db.Column(db.String(64))
     user_agent = db.Column(db.Text)
+    # 2.0.0-alfa.206: segundos com cada etapa aberta na tela, em JSON (a primeira é a apresentação). Vazio: anterior à medição
+    tempos = db.Column(db.Text)
 
     @property
     def respostas_dict(self) -> dict:

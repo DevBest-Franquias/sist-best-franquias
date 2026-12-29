@@ -69,7 +69,7 @@
     if (!draftKey) return;
     var data = {step: current, fields: {}};
     form.querySelectorAll("input, select, textarea").forEach(function (f) {
-      if (!f.name || f.name === "csrf_token" || f.name === "formulario_id" || f.name === "aceite") return;
+      if (!f.name || f.name === "csrf_token" || f.name === "formulario_id" || f.name === "tempos" || f.name === "aceite") return;
       if (f.type === "radio" || f.type === "checkbox") {
         if (f.checked) (data.fields[f.name] = data.fields[f.name] || []).push(f.value);
       } else if (f.value) data.fields[f.name] = f.value;
@@ -89,9 +89,33 @@
     return typeof saved.step === "number" && saved.step >= 0 && saved.step <= total ? saved.step : 0;
   }
 
+  // --- tempo em cada etapa (2.0.0-alfa.206) ---
+  // Só conta com a página na tela, e continua de onde parou se a pessoa sair e voltar neste aparelho.
+  var timesKey = draftKey ? draftKey + "-tempos" : "", version = form.querySelector('[name="formulario_id"]').value;
+  var times = [], last = Date.now(), beats = 0;
+  try {
+    var kept = JSON.parse(localStorage.getItem(timesKey) || "null");
+    if (kept && kept.f === version && kept.t && kept.t.length === total + 1) times = kept.t;
+  } catch (e) {}
+  while (times.length < total + 1) times.push(0);
+  function saveTimes() {
+    if (timesKey) try { localStorage.setItem(timesKey, JSON.stringify({f: version, t: times})); } catch (e) {}
+  }
+  function beat(leaving) {
+    var now = Date.now(), delta = now - last;
+    last = now;
+    // um salto grande é o aparelho em repouso, não leitura
+    if ((!document.hidden || leaving === true) && delta > 0 && delta < 5000) times[current] += delta / 1000;
+  }
+  setInterval(function () { beat(); if (++beats % 5 === 0 && !document.hidden) saveTimes(); }, 1000);
+  document.addEventListener("visibilitychange", function () { beat(document.hidden); saveTimes(); });
+  window.addEventListener("pagehide", function () { beat(); saveTimes(); });
+
   // --- etapas ---
   function show(n, scroll) {
+    beat();
     current = n;
+    saveTimes();
     steps.forEach(function (s) { s.classList.toggle("is-on", Number(s.dataset.step) === n); });
     if (progress) {
       progress.hidden = n === 0;
@@ -174,6 +198,9 @@
     }
     // Perguntas ocultas não vão para o servidor (ele as descartaria de qualquer jeito).
     form.querySelectorAll(".cp-q[hidden] input, .cp-q[hidden] select, .cp-q[hidden] textarea").forEach(function (f) { f.disabled = true; });
+    beat();
+    saveTimes();
+    form.querySelector('[name="tempos"]').value = JSON.stringify(times.map(Math.round));
     var submit = form.querySelector("[data-cp-submit]");
     setTimeout(function () { submit.disabled = true; submit.lastChild.textContent = "Enviando..."; }, 0);
   });

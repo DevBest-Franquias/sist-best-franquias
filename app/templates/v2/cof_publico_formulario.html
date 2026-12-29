@@ -22,6 +22,7 @@
 <form class="cp-form" method="post" novalidate data-cp-form data-draft="{{ '' if editor else 'cof-qualificacao-' ~ token[:16] }}"{% if editor %} data-editor="1"{% endif %} data-start="{{ inicio }}" data-total="{{ secoes|length }}" data-posted="{{ 1 if request.method == 'POST' else 0 }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="formulario_id" value="{{ formulario.id }}">
+  <input type="hidden" name="tempos" value="">
 
   <div class="cp-progress cp-card" data-cp-progress hidden>
     <div class="cp-progress-head"><b data-cp-progress-title></b><span class="muted" data-cp-progress-count></span></div>
@@ -127,10 +128,10 @@
 </form>
 {% endif %}
 {% endblock %}
-{% block privacy %}<b>Privacidade (LGPD):</b> as informações deste formulário são confidenciais e usadas pela Best Franquias apenas para analisar o seu perfil no processo de franquia. Ao enviar, registramos a data, a hora, o IP e o navegador.{% endblock %}
+{% block privacy %}<b>Privacidade (LGPD):</b> as informações deste formulário são confidenciais e usadas pela Best Franquias apenas para analisar o seu perfil no processo de franquia. Ao enviar, registramos a data, a hora, o tempo em cada etapa, o IP e o navegador.{% endblock %}
 {% block scripts %}
 {% if concluido %}
-<script>try { localStorage.removeItem({{ ('cof-qualificacao-' ~ token[:16])|tojson }}); } catch (e) {}</script>
+<script>try { localStorage.removeItem({{ ('cof-qualificacao-' ~ token[:16])|tojson }}); localStorage.removeItem({{ ('cof-qualificacao-' ~ token[:16] ~ '-tempos')|tojson }}); } catch (e) {}</script>
 {% else %}
 {% if not editor %}<script>window.COF_ABERTO = {{ url_for('cof_publico.qualificacao_aberta', token=token)|tojson }};</script>{% endif %}
 <script src="{{ url_for('static', filename='cof-publico.js') }}"></script>

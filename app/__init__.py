@@ -409,6 +409,7 @@ NEW_COLUMNS = [
     ("v2_cof_envio", "mandado_em", "TIMESTAMP"),
     ("v2_cof_envio", "cancelada_em", "TIMESTAMP"),
     ("v2_cof_envio", "substituida_por", "VARCHAR(36)"),
+    ("v2_cof_resposta", "tempos", "TEXT"),
     ("v2_kpi", "note", "VARCHAR(300) NOT NULL DEFAULT ''"),
     ("v2_kpi", "tracked", "BOOLEAN NOT NULL DEFAULT FALSE"),
     ("v2_lead", "pd_status", "VARCHAR(20)"),

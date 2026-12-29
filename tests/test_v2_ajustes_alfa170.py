@@ -43,7 +43,7 @@ def test_formulario_pendente(app, r2):  # noqa: F811
     assert '<span class="num">3</span><span>COF</span>' in cof and ">Enviada</span>" in cof
     assert ">Ver</a>" in cof and "Abrir COF" not in cof and "Enviada em" in cof and ">Pendente</span>" in cof  # 2.0.0-alfa.179
     assert '<span class="num">4</span><span>Formulário de qualificação</span>' in form and ">Pendente</span>" in form
-    assert "/qualificacao/" + "q" * 43 in form and "Enviar por WhatsApp" in form and "Ver respostas" not in form
+    assert "/qualificacao/" + "q" * 43 in form and "Enviar</button>" in form and "Ver respostas" not in form
     assert '<span class="num">5</span><span>Contrato e aditivos</span>' in contrato
     assert "contratos/novo" not in contrato and "aditivos/novo" not in contrato and "disabled" in contrato
 
@@ -52,7 +52,7 @@ def test_formulario_pendente(app, r2):  # noqa: F811
     assert answer["whatsapp"].startswith("https://wa.me/5521987654321") and "q" * 43 in unquote(answer["whatsapp"])
     assert answer["location"] == url + "#formulario"
     form = _secoes(client, url)[1]
-    assert 'amber">Enviado</span>' in form and "Reenviar por WhatsApp" in form
+    assert 'amber">Enviado</span>' in form and "Enviar</button>" in form
     with app.app_context():
         envio = db.session.get(V2CofEnvio, ENVIO_ID)
         assert envio.status_qualificacao == "enviada" and envio.qualificacao_enviada_em
@@ -77,7 +77,7 @@ def test_contrato_na_ficha(app, r2):  # noqa: F811
     url, lead_id = _ficha(app, respostas=True)
     client = login(app, "closer")
     _, form, contrato = _secoes(client, url)
-    assert "Preenchido" in form and "Ver respostas" in form and "Enviar por WhatsApp" not in form
+    assert "Preenchido" in form and "Ver respostas" in form and "Enviar</button>" not in form
     new = f"/v2/cof/contratos/novo?envio={ENVIO_ID}&amp;lead={lead_id}"
     assert new in contrato and "disabled" not in contrato
     page = client.get(new.replace("&amp;", "&")).get_data(as_text=True)

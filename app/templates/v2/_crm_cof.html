@@ -39,24 +39,45 @@
     <p class="muted small">O link do formulário é criado junto com a COF. Gere a COF na seção 3.</p>
     {% else %}
     <ul class="v2-cof-steps">
-      {{ linha('Enviado', f.qualificacao_enviada_em) }}
       {{ linha('Aberto pelo potencial franqueado', f.qualificacao_aberta_em or f.qualificacao_preenchida_em) }}
       {{ linha('Preenchido', f.qualificacao_preenchida_em) }}
+      {#- 2.0.0-alfa.206: de abrir o link a enviar; o ícone abre o tempo em cada etapa -#}
+      {% set tp = cof_ficha.tempo %}
+      <li class="{{ 'ok' if tp }}">{{ icon('timer', 14) }}<span>Tempo de preenchimento</span><small>{{ tp.total if tp else ('Não registrado' if f.qualificacao_preenchida_em else 'Aguardando') }}</small>{% if tp %}<button type="button" class="v2-form-time" data-dialog-open="formulario-tempo" title="Ver o tempo em cada etapa" aria-label="Ver o tempo em cada etapa">{{ icon('list', 14) }}</button>{% endif %}</li>
     </ul>
-    {% if cof_ficha.link %}
-    <label class="field">Link do formulário<span class="v2-copy"><input readonly value="{{ cof_ficha.link }}" aria-label="Link do formulário"><button class="btn btn-sm" type="button" data-copy="{{ cof_ficha.link }}">{{ icon('copy', 14) }}Copiar</button></span></label>
-    {% endif %}
+    {% if f.qualificacao_preenchida_em %}
     <div class="v2-cof-btns">
-      {% if f.qualificacao_preenchida_em %}
       <a class="btn btn-sm btn-primary" href="{{ url_for('v2.cof_respostas', envio_id=f.id) }}">{{ icon('file-text', 14) }}Ver respostas</a>
       <a class="btn btn-sm" href="{{ url_for('v2.cof_respostas_pdf', envio_id=f.id) }}">{{ icon('download', 14) }}Baixar PDF</a>
-      {% elif cof_ficha.link and cof_ficha.manda %}
-      <form method="post" action="{{ url_for('v2.cof_formulario_whatsapp', envio_id=f.id) }}" data-wa-go><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lead" value="{{ lead.id }}"><button class="btn btn-sm bp-wa" type="submit">{{ icon('message-circle', 14) }}{{ 'Reenviar por WhatsApp' if f.qualificacao_enviada_em else 'Enviar por WhatsApp' }}</button></form>
-      {% endif %}
     </div>
+    {% elif cof_ficha.link %}
+    <div class="v2-cof-do">
+      {% if cof_ficha.manda %}<form method="post" action="{{ url_for('v2.cof_formulario_whatsapp', envio_id=f.id) }}" data-wa-go><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lead" value="{{ lead.id }}"><button class="btn btn-sm bp-wa" type="submit">{{ icon('message-circle', 14) }}Enviar</button></form>{% endif %}
+      <button class="btn btn-sm" type="button" data-copy="{{ cof_ficha.link }}">{{ icon('copy', 14) }}Copiar</button>
+    </div>
+    {% endif %}
     {% endif %}
   </div>
 </details>
+{% if f and cof_ficha.tempo %}{% set tp = cof_ficha.tempo %}
+<dialog class="dialog dialog-sm" id="formulario-tempo" aria-labelledby="formulario-tempo-titulo">
+  <header class="dialog-head"><div><h2 id="formulario-tempo-titulo">Tempo de preenchimento</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+  <dl class="v2-time-sum">
+    <div><dt>Abriu o link</dt><dd>{{ cof.br(tp.abriu, '%d/%m/%Y, às %H:%M') }}</dd></div>
+    <div><dt>Enviou as respostas</dt><dd>{{ cof.br(tp.enviou, '%d/%m/%Y, às %H:%M') }}</dd></div>
+    <div><dt>Tempo total</dt><dd>{{ tp.total }}</dd></div>
+  </dl>
+  {% if tp.etapas %}
+  <h3 class="v2-time-title">Tempo em cada etapa</h3>
+  <ul class="v2-time">
+    {% for x in tp.etapas %}<li><span>{{ x.nome }}</span><b>{{ x.tempo }}</b><i aria-hidden="true"><i style="width: {{ x.parte }}%"></i></i></li>{% endfor %}
+    {% if tp.fora %}<li class="is-out"><span>Fora do formulário<small>Página fechada ou em segundo plano</small></span><b>{{ tp.fora }}</b></li>{% endif %}
+  </ul>
+  {% else %}
+  <p class="muted small">Este formulário foi preenchido antes de o sistema medir o tempo de cada etapa.</p>
+  {% endif %}
+</dialog>
+{% endif %}
 
 <details class="bp-sec" {{ 'open' if cof_ficha.documentos or (f and f.qualificacao_preenchida_em) }} id="contratos">
   <summary><span class="num">5</span><span>Contrato e aditivos</span>{% if cof_ficha.documentos %}<span class="bp-bd green">{{ cof_ficha.documentos|length }} {{ 'gerado' if cof_ficha.documentos|length == 1 else 'gerados' }}</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>

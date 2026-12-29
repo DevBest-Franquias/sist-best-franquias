@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.206] — 29/12/2026 · Formulário de qualificação: tempo de preenchimento
+
+- **Ficha do lead, seção 4**: ficam só os botões Enviar (WhatsApp) e Copiar, sem o texto do link, e sai a linha Enviado.
+- **Tempo de preenchimento**: conta de quando o potencial franqueado abre o link até enviar as respostas. O ícone ao lado mostra o tempo em
+  cada etapa e quanto ficou fora do formulário. O tempo por etapa vale para os formulários enviados a partir desta versão.
+- O link aberto por alguém do time, com a sessão iniciada no sistema, não conta mais como aberto pelo potencial franqueado.
+
 ## [2.0.0-alfa.205] — 29/12/2026 · Seção Pagamento na ficha do lead
 
 - **Pipeline Closer**: a ficha tem a seção 6, Pagamento: se terá entrada (com o valor e a forma de pagamento), o valor restante da taxa

@@ -269,6 +269,7 @@ def da_ficha(lead, cofs: list) -> dict:
     docs = sorted((d for c in cofs for d in cof_telas.documentos(c, people)), key=lambda d: d.gerado_em, reverse=True)
     libera = _ligado() and cof_envio.no_pipeline(lead) and not item.qualificacao_preenchida_em
     return {"envio": item, "status": status, "cor": cor, "documentos": docs, "manda": crm.can_work_sales(lead),
+            "tempo": cof_telas.tempo_formulario(item),
             "link": cof_envio.link_formulario(item) if libera else None}
 
 

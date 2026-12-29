@@ -297,6 +297,39 @@ def respostas(item: V2CofEnvio) -> dict | None:
             "user_agent": row.user_agent, "secoes": out}
 
 
+def tempo(segundos: int) -> str:
+    """"45 s", "12 min 30 s", "1 h 5 min", "2 dias e 3 h"."""
+    s = max(int(segundos), 0)
+    if s < 60:
+        return f"{s} s"
+    if s < 3600:
+        return f"{s // 60} min" + (f" {s % 60} s" if s % 60 else "")
+    if s < 86400:
+        return f"{s // 3600} h" + (f" {s % 3600 // 60} min" if s % 3600 >= 60 else "")
+    dias, horas = s // 86400, s % 86400 // 3600
+    return f"{dias} dia{'s' if dias > 1 else ''}" + (f" e {horas} h" if horas else "")
+
+
+def tempo_formulario(item: V2CofEnvio) -> dict | None:
+    """Tempo de preenchimento (de abrir o link a enviar) e quanto dele foi em cada etapa (2.0.0-alfa.206). As etapas contam só
+    com o formulário na tela; o resto do tempo aparece à parte. None: não preenchido, ou a abertura não foi registrada."""
+    abriu, enviou = item.qualificacao_aberta_em, item.qualificacao_preenchida_em
+    if not abriu or not enviou or enviou <= abriu:
+        return None
+    total = round((enviou - abriu).total_seconds())
+    row = V2CofResposta.query.filter_by(envio_id=item.id).first()
+    form = db.session.get(V2CofFormulario, row.formulario_id) if row and row.tempos else None
+    etapas, fora = [], 0
+    if form:
+        tempos, secoes = json.loads(row.tempos), form.estrutura_dict.get("secoes") or []
+        nomes = ["Antes de começar"] + [f"{i}. {s.get('titulo') or f'Etapa {i}'}" for i, s in enumerate(secoes, 1)]
+        maior = max(tempos) or 1
+        etapas = [{"nome": n, "tempo": tempo(s), "parte": round(100 * s / maior)} for n, s in zip(nomes, tempos, strict=False)]
+        fora = max(total - sum(tempos), 0)
+    return {"total": tempo(total), "abriu": abriu, "enviou": enviou, "etapas": etapas,
+            "fora": tempo(fora) if fora > 5 else None}  # poucos segundos são o carregamento e o envio
+
+
 # ------------------------------------------------------------------ ficha do lead
 
 def do_lead(lead) -> list[V2CofEnvio]:

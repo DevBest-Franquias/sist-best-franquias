@@ -191,16 +191,30 @@ def registrar_abertura_formulario(envio: V2CofEnvio) -> None:
     db.session.commit()
 
 
-def salvar_respostas(envio: V2CofEnvio, formulario: V2CofFormulario, respostas: dict) -> bool:
+def _tempos(raw, etapas: int) -> list[int]:
+    """Segundos em cada etapa, medidos pelo navegador (cof-publico.js). Vazio se não veio ou não faz sentido."""
+    try:
+        lista = json.loads(raw or "")
+    except ValueError:
+        return []
+    if not isinstance(lista, list) or len(lista) != etapas + 1 or not all(
+            type(s) in (int, float) and 0 <= s <= 30 * 86400 for s in lista):
+        return []
+    return [round(s) for s in lista]
+
+
+def salvar_respostas(envio: V2CofEnvio, formulario: V2CofFormulario, respostas: dict, tempos: list[int] = ()) -> bool:
     """Grava as respostas, a marcação no envio e o registro juntos. False: o formulário já tinha sido enviado."""
     if envio.qualificacao_preenchida_em or V2CofResposta.query.filter_by(envio_id=envio.id).first():
         return False
     ip, ua = origem()
     agora = utcnow()
     db.session.add(V2CofResposta(envio_id=envio.id, formulario_id=formulario.id, preenchido_em=agora, ip=ip,
-                                 user_agent=ua, respostas=json.dumps(respostas, ensure_ascii=False)))
+                                 user_agent=ua, respostas=json.dumps(respostas, ensure_ascii=False),
+                                 tempos=json.dumps(tempos) if tempos else None))
     envio.qualificacao_preenchida_em = agora
-    envio.qualificacao_aberta_em = envio.qualificacao_aberta_em or agora
+    # o aviso de abertura pode não ter chegado: vale o tempo que o navegador mediu
+    envio.qualificacao_aberta_em = envio.qualificacao_aberta_em or agora - timedelta(seconds=sum(tempos))
     if envio.status_qualificacao == "nao_enviada":
         envio.status_qualificacao = "enviada"
     envio.qualificacao_enviada_em = envio.qualificacao_enviada_em or agora
@@ -323,7 +337,8 @@ def qualificacao(token):
             flash("Prévia: as respostas não foram gravadas.", "info")
             return redirect(url_for("cof_publico.qualificacao", token=token))
         else:
-            salvar_respostas(envio, formulario, valores)
+            salvar_respostas(envio, formulario, valores,
+                             _tempos(request.form.get("tempos"), len(e.get("secoes") or [])))
             return redirect(url_for("cof_publico.qualificacao", token=token))
         # mostra o que foi digitado (também as perguntas que ficaram ocultas, se o candidato mudar de ideia)
         bruto = cof_formulario.do_formulario(e, request.form)
@@ -351,7 +366,7 @@ def qualificacao_aberta(token):
     envio = envio_por_token_formulario(token)
     if envio is None:
         return jsonify(erro="Link inválido."), 404
-    if m == "real":
+    if m == "real" and not current_user.is_authenticated:  # o time conferindo o link não conta (2.0.0-alfa.206)
         registrar_abertura_formulario(envio)
     return jsonify(ok=True)
 
