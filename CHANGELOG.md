@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.195] — 29/12/2026 · Enviar COF pelo WhatsApp conclui a atividade
+
+- **Atividade Enviar COF**: o clique em **Enviar pelo WhatsApp** conclui a atividade como COF enviada, leva o card de Aguardando COF para
+  COF (prazo 10 dias) + Qualificação e cria a atividade do prazo da COF.
+- Na janela de concluir, ficam só duas opções: **COF enviada** e **Envio não necessário: cliente não seguiu** (leva o lead para Perda). O
+  quadro da atividade e o título Resultado saíram.
+
 ## [2.0.0-alfa.194] — 29/12/2026 · Trocar o link da gravação pelo lápis
 
 - **Ficha do lead → Agendamento de reunião**: com a gravação salva, o campo do link sai da tela. O lápis ao lado de **Ver gravação da
