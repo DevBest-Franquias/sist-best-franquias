@@ -2672,3 +2672,11 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
 .v2-find > .small { margin: var(--space-3) 0 0; }
 .v2-find-form .v2-searchbar input[type=search] { margin: 0; }
 .kp-modal .field > label { margin: 0; }
+
+/* 2.0.0-alfa.178: a bolinha de cada resultado também em vermelho ou verde, com o miolo cheio quando escolhida */
+.bp-ropt:is(.is-no, .is-yes) input[type=radio] { appearance: none; -webkit-appearance: none; display: grid; place-items: center; margin-top: 0; border: 2px solid var(--tom); border-radius: 50%; background: transparent; }
+.bp-ropt:is(.is-no, .is-yes) input[type=radio]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tom); transform: scale(0); transition: transform .12s ease; }
+.bp-ropt:is(.is-no, .is-yes) input[type=radio]:checked::before { transform: scale(1); }
+.bp-ropt:is(.is-no, .is-yes) input[type=radio]:focus-visible { outline-color: var(--tom); }
+.bp-ropt:is(.is-no, .is-yes) input[type=radio]:disabled { opacity: .45; }
+@media (forced-colors: active) { .bp-ropt:is(.is-no, .is-yes) input[type=radio] { appearance: auto; -webkit-appearance: auto; } }

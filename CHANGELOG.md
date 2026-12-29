@@ -9,6 +9,10 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.178] — 29/12/2026 · Bolinhas do resultado da ligação em vermelho e verde
+
+- **Concluir atividade**: a bolinha de cada resultado segue a cor do grupo, vermelha em Não conectada e verde em Conectada.
+
 ## [2.0.0-alfa.177] — 29/12/2026 · Busca nas bases, criação de KPI e objetivo nas metas
 
 - **Bases de leads**: busca de um lead por nome, e-mail ou telefone em todas as bases de uma vez. A lista mostra esses três dados e a base
