@@ -1162,7 +1162,7 @@ _CALL_RECORD = re.compile(r"ligacao (?:para|de|recebida de) [+(]?\d")  # "Ligaç
 
 def base_channel(activity: PipedriveActivity) -> str | None:
     """Canal em que a atividade conta nas bases. A API4COM às vezes escreve a ligação no próprio toque da cadência ("T1 - Ligação
-    1_Ligação para (51)… atendida às…"): não há outra atividade com ela, então o contato foi feito (2.0.0-alfa.209)."""
+    1_Ligação para (51)… atendida às…"): não há outra atividade com ela, então o contato foi feito (2.0.0-alfa.210)."""
     if activity.channel is None and activity.touch_number and _CALL_RECORD.search(_normalize(activity.subject or "")[0]):
         return "ligacao"
     return activity.channel
