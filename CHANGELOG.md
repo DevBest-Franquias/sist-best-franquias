@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.227] — 29/12/2026 · Painel: Contatos novos e % de atendidas
+
+- **Contatos novos** em Ligações: os leads que receberam a primeira tentativa de ligação, com o % sobre os contatos diferentes. Se outra
+  pessoa já tinha ligado para o lead, ele não é novo.
+- **Atendidas** mostra sempre o % sobre as tentativas.
+- Os dois aparecem no total, por SDR, por hora (atendidas), dia a dia e por dia de cada SDR, com um gráfico só dos contatos.
+
 ## [2.0.0-alfa.226] — 29/12/2026 · Painel: Mensagens enviadas
 
 - O **Painel** do Comercial ganha **Mensagens enviadas**, ao lado de Ligações: conta cada clique nos botões que abrem o WhatsApp (Enviar,

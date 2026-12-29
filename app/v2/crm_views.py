@@ -72,7 +72,7 @@ def crm_painel():
     team_hours, sdr_hours = painel.hour_charts(data, rows) if section == "ligacoes" else (None, [])
     waiting = data.waiting if section in ("realizadas", "noshow") else []
     return render_template("v2/crm_painel.html", d=data, n=data.total, section=section, period=key, periods=painel.PERIODS,
-                           columns=painel.COLUMNS[section], charts=painel.slot_charts(data, section), slots=data.slots(section), cell=painel.cell,
+                           columns=painel.COLUMNS[section], charts=painel.slot_charts(data, section), slots=data.slots(section), cell=painel.cell, with_rate=painel.with_rate,
                            team_hours=team_hours, sdr_hours=sdr_hours, rows=rows, choices=[u for u in people if u.active],
                            chosen=chosen, link=link, today=today_br(), empty=painel.Num(), waiting=waiting,
                            high=max([getattr(x, main) or 0 for x in data.by_sdr.values()], default=0),

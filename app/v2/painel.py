@@ -4,6 +4,8 @@ O que conta em cada número:
 - tentativa de ligação: cada clique em Ligar numa atividade de Ligação ou Ligação + WhatsApp, mesmo que seja o mesmo contato.
   Quem usa a API4COM tem a ligação em v2_call (a que não saiu, com erro, não conta); quem liga pelo aparelho, o clique em v2_dial;
 - contatos diferentes: potenciais franqueados com pelo menos uma tentativa, contados uma vez no dia (ou no período);
+- contatos novos (2.0.0-alfa.227): desses, os que receberam a primeira tentativa de ligação da vida, de quem a fez. Quem já tinha
+  ligação concluída sem o clique registrado (pelo aparelho, antes da 2.0.0-alfa.223) não é novo;
 - ligação atendida: atividade de ligação concluída com um dos resultados de Conectada, na hora do clique em Ligar (ou na do
   resultado, se não houve clique no mesmo dia);
 - mensagens enviadas (2.0.0-alfa.226): cada clique num botão que abre o WhatsApp com a mensagem (Enviar, Enviar mensagem e
@@ -67,6 +69,7 @@ def _rate(part: int, whole: int) -> int | None:
 class Num:
     tries: int = 0
     contacts: set = field(default_factory=set)
+    new: int = 0  # contatos que nunca tinham tido uma tentativa
     answered: int = 0
     sent: int = 0  # mensagens enviadas
     resent: int = 0  # dessas, as reenviadas
@@ -88,6 +91,10 @@ class Num:
     @property
     def answer_rate(self) -> int | None:
         return _rate(self.answered, self.tries) if self.answered <= self.tries else None
+
+    @property
+    def new_rate(self) -> int | None:
+        return _rate(self.new, self.people)
 
     @property
     def text_people(self) -> int:
@@ -191,10 +198,17 @@ def compute(ids: set[int], start: date, end: date) -> Panel:
 
 
 def _calls(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
-    for when, sdr, lead_id in clicks(ids, a, b):
+    made, firsts = clicks(ids, a, b), {}
+    if made:
+        firsts = _first_clicks(b)
+    for when, sdr, lead_id in made:
+        new = firsts.get(lead_id) == when
+        if new:
+            del firsts[lead_id]
         for num in panel.targets(when, sdr, hour=True):
             num.tries += 1
             num.contacts.add(lead_id)
+            num.new += new
     for when, sdr, _lead in answered(ids, a, b):
         for num in panel.targets(when, sdr, hour=True):
             num.answered += 1
@@ -211,6 +225,27 @@ def clicks(ids: set[int], a: datetime, b: datetime) -> list[tuple]:
              .filter(*DIALED, V2Call.user_id.in_(ids), V2Call.started_at >= a, V2Call.started_at < b).all())
     return calls + (db.session.query(V2Dial.at, V2Dial.user_id, V2Dial.lead_id)
                     .filter(V2Dial.user_id.in_(ids), V2Dial.at >= a, V2Dial.at < b).all())
+
+
+def _first_clicks(b: datetime) -> dict[int, datetime]:
+    """lead -> a primeira tentativa dele, de qualquer pessoa. Fora quem já tinha ligação concluída antes dela, sem clique."""
+    out = {}
+    for query in (db.session.query(V2Activity.lead_id, func.min(V2Call.started_at)).select_from(V2Call)
+                  .join(V2Activity, V2Activity.id == V2Call.activity_id).filter(*DIALED, V2Call.started_at < b)
+                  .group_by(V2Activity.lead_id),
+                  db.session.query(V2Dial.lead_id, func.min(V2Dial.at)).filter(V2Dial.at < b).group_by(V2Dial.lead_id)):
+        for lead_id, when in query:
+            out[lead_id] = min(when, out.get(lead_id, when))
+    clicked = (db.session.query(V2Call.activity_id).filter(V2Call.activity_id.isnot(None))
+               .union(db.session.query(V2Dial.activity_id)))
+    for lead_id, when in (db.session.query(V2Activity.lead_id, func.min(V2Activity.done_at))
+                          .filter(V2Activity.done.is_(True), V2Activity.done_at < b, V2Activity.type.in_(at.HAS_CALL),
+                                  V2Activity.result.isnot(None), V2Activity.id.notin_(clicked),
+                                  V2Activity.kind.is_(None) | V2Activity.kind.notin_(("wa_wait", "wa_send", "meeting")))
+                          .group_by(V2Activity.lead_id)):
+        if lead_id in out and when < out[lead_id]:
+            del out[lead_id]
+    return out
 
 
 def answered(ids: set[int], a: datetime, b: datetime) -> list[tuple]:
@@ -298,8 +333,8 @@ def top(values) -> int:
 # colunas da tabela (campo, título, se é taxa) e séries do gráfico (campo, nome, cor em v2.css)
 
 COLUMNS = {
-    "ligacoes": (("tries", "Tentativas", False), ("people", "Contatos diferentes", False), ("answered", "Atendidas", False),
-                 ("answer_rate", "Taxa de atendimento", True)),
+    "ligacoes": (("tries", "Tentativas", False), ("people", "Contatos diferentes", False), ("new", "Contatos novos", False),
+                 ("new_rate", "% de novos", True), ("answered", "Atendidas", False), ("answer_rate", "% de atendidas", True)),
     "mensagens": (("sent", "Enviadas", False), ("text_people", "Contatos diferentes", False), ("resent", "Reenviadas", False)),
     "agendadas": (("booked", "Total", False), ("first", "Agendadas", False), ("again", "Reagendadas", False)),
     "realizadas": (("held", "Realizadas", False), ("past", "Reuniões que passaram", False), ("show", "Comparecimento", True)),
@@ -308,7 +343,8 @@ COLUMNS = {
                ("lead_lost", "Perdidos sem comparecer", False)),
 }
 CHARTS = {
-    "ligacoes": (("", (("tries", "Tentativas", "a"), ("answered", "Atendidas", "b"))),),
+    "ligacoes": (("Ligações", (("tries", "Tentativas", "a"), ("answered", "Atendidas", "b"))),
+                 ("Contatos", (("people", "Contatos diferentes", "a"), ("new", "Contatos novos", "c")))),
     "mensagens": (("", (("sent", "Enviadas", "a"),)),),
     "agendadas": (("", (("first", "Agendadas", "a"), ("again", "Reagendadas", "c"))),),
     "realizadas": (("", (("held", "Realizadas", "b"),)),),
@@ -323,12 +359,26 @@ def _people(n: int) -> str:
     return f"{n} contato{'' if n == 1 else 's'}"
 
 
-def cell(section: str, num: Num | None) -> tuple[str, str] | None:
-    """(número, complemento) de um dia de um SDR, na tabela Por SDR; None quando não houve movimento."""
+RATES = {"answered": "answer_rate", "new": "new_rate"}  # número que leva o % ao lado
+
+
+def with_rate(num: Num, name: str) -> str:
+    """O número com o % ao lado: "4 (10%)". Sem nada para comparar, 0%."""
+    value = getattr(num, name)
+    shown = f"{value:,}".replace(",", ".")
+    if name not in RATES:
+        return shown
+    rate = getattr(num, RATES[name])
+    return f"{shown} ({rate if rate is not None else 0}%)" if rate is not None or not value else shown
+
+
+def cell(section: str, num: Num | None) -> tuple[str, ...] | None:
+    """(número, complementos) de um dia de um SDR, na tabela Por SDR; None quando não houve movimento."""
     if num is None:
         return None
     if section == "ligacoes" and (num.tries or num.answered):
-        return str(num.tries), f"{_people(num.people)} · {num.answered} atend."
+        return (str(num.tries), _people(num.people), f"novos: {with_rate(num, 'new')}",
+                f"atend.: {with_rate(num, 'answered')}")
     if section == "mensagens" and num.sent:
         return str(num.sent), _people(num.text_people)
     if section == "agendadas" and num.booked:
@@ -351,7 +401,7 @@ class Bars:
         return round(getattr(num, name) * 100 / self.top, 2)
 
     def tip(self, long: str, num: Num) -> str:
-        return "|".join([long, *(f"{title}: {getattr(num, name)}" for name, title, _c in self.series)])
+        return "|".join([long, *(f"{title}: {with_rate(num, name)}" for name, title, _c in self.series)])
 
 
 def bars(series: tuple, rows: list, high: int | None = None) -> Bars:
