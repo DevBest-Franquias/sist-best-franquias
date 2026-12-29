@@ -4,7 +4,7 @@
     {% if janela %}<button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button>{% endif %}</header>
   {% if plan.shared %}
   <section class="v2-dup">
-    <p>Esses dados também serão alterados em Bases de leads, em <b>{{ plan.base_names|join(', ') }}</b>.</p>
+    <p>Esses dados também serão alterados em Bases de leads{% if plan.base_names %}, em <b>{{ plan.base_names|join(', ') }}</b>{% endif %}.</p>
     <dl class="v2-dl v2-change">{% for key, (old, new) in plan.shared.items() %}<dt>{{ labels[key] }}</dt><dd><s>{{ (old|phone if key == 'phone' else old) or '—' }}</s> {{ icon('chevron-right', 13) }} <b>{{ (new|phone if key == 'phone' else new) or '—' }}</b></dd>{% endfor %}</dl>
   </section>
   {% endif %}

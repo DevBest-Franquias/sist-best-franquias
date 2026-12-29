@@ -29,6 +29,7 @@ def test_dados_do_lead_abrem_para_leitura(app):
     sec = page.split("<span>Dados do potencial franqueado</span>")[1].split("</details>")[0]
     assert "data-sec-edit" in sec.split("</summary>")[0]
     assert "<dl" in sec and "data-sec-view" in sec and "data-sec-form hidden" in sec and "data-sec-cancel" in sec
-    admin.post(f"/v2/crm/leads/{lead.id}/dados", data={"nome": "Nome Novo", "telefone": "21987650000", "categoria": "inbound"})
+    admin.post(f"/v2/crm/leads/{lead.id}/dados", data={"nome": "Nome Novo", "telefone": "21987650000", "categoria": "inbound",
+                                                                "confirmado": "1"})
     page = admin.get(f"/v2/crm/leads/{lead.id}?funil=vendas").get_data(as_text=True)
     assert "<dd>Nome Novo</dd>" in page.split("data-sec-view")[1].split("</dl>")[0]

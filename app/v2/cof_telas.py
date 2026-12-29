@@ -18,7 +18,7 @@ from sqlalchemy import func, or_
 
 from ..models import db
 from ..pipedrive import BRASILIA_OFFSET, to_brasilia
-from .cof_models import (V2CofAditivo, V2CofAditivoGerado, V2CofContrato, V2CofEnvio, V2CofEvento, V2CofFormulario,
+from .cof_models import (V2CofAditivo, V2CofAditivoGerado, V2CofContrato, V2CofEnvio, V2CofFormulario,
                          V2CofModelo, V2CofModeloAditivo, V2CofModeloContrato, V2CofPessoa, V2CofResposta)
 
 DIAS_PARA_ASSINAR = 10  # depois da confirmação de recebimento (Lei 13.966/2019)
@@ -28,12 +28,6 @@ MODELO = {"home_office": "Home Office", "sala_comercial": "Sala comercial/Loja f
 NEGOCIACAO = {"em_andamento": "Em andamento", "cancelada": "Cancelada", "convertida": "Convertida"}
 STATUS_QUALIFICACAO = {"nao_enviada": "Não enviada", "enviada": "Enviada", "aprovado": "Aprovado",
                        "reprovado": "Reprovado"}
-EVENTO = {"enviado": "COF gerada e enviada", "aberto": "Link aberto", "confirmado": "Recebimento confirmado",
-          "email_enviado": "E-mail enviado", "reenviado": "E-mail reenviado", "falha": "Falha no envio", "visualizado": "COF visualizada (PDF aberto)",
-          "qualificacao_aberta": "Formulário de qualificação aberto",
-          "qualificacao_preenchida": "Formulário de qualificação preenchido",
-          "negociacao_alterada": "Negociação alterada", "status_qualificacao_alterado": "Status da qualificação alterado",
-          "excluido": "Solicitação excluída"}
 ORIGEM = {"painel": "Painel", "rapido": "Link para mobile", "link_cadastro": "Link de cadastro (candidato preencheu)"}
 UUID = re.compile(r"^[0-9a-f-]{36}$")
 
@@ -186,10 +180,6 @@ def envio(envio_id: str) -> V2CofEnvio | None:
         return None
     item = db.session.get(V2CofEnvio, envio_id)
     return item if item is not None and item.excluido_em is None else None
-
-
-def eventos(item: V2CofEnvio) -> list[V2CofEvento]:
-    return V2CofEvento.query.filter_by(envio_id=item.id).order_by(V2CofEvento.criado_em, V2CofEvento.id).all()
 
 
 @dataclass

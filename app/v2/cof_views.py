@@ -320,14 +320,12 @@ def cof_envio(envio_id):
     from . import cof_envio
 
     item = _envio(envio_id)
-    people = cof_telas.pessoas()
     lead = _lead(item.lead_id)
     modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
     form_ok = cof_envio.formulario_liberado(item)  # formulário só para lead no pipeline (2.0.0-alfa.53)
     envio_link = _links(item, modelo, form_ok) if _ligado() else None  # depois da virada: o que o time manda ao candidato
-    return render_template("v2/cof_envio.html", e=item, modelo=modelo, eventos=cof_telas.eventos(item),
-                           documentos=cof_telas.documentos(item, people), people=people, t=cof_telas, lead=lead,
-                           envio_link=envio_link, novo=request.args.get("novo") == "1", form_ok=form_ok)
+    return render_template("v2/cof_envio.html", e=item, t=cof_telas, lead=lead, envio_link=envio_link,
+                           novo=request.args.get("novo") == "1", form_ok=form_ok)
 
 
 @bp.route("/cof/envios/<envio_id>/respostas")

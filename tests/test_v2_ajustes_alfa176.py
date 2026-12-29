@@ -98,10 +98,19 @@ def test_nome_e_telefone_mudam_na_base(app):
     with app.app_context():
         assert db.session.get(Contact, ids["contact"]).email == "rui@exemplo.com"
         text = V2LeadEvent.query.filter_by(lead_id=ids["rui"], kind="dados").one().text
-        assert "Alterado também na base de leads Varejo" in text
-    # nada que a base tenha: salva direto. E sem base, também
+        assert "Alterado também em Bases de leads · Varejo" in text
+    # nada que a base tenha: salva direto
     assert "location" in _save(client, ids["rui"], origem="Indicação", **form)
-    assert "location" in _save(client, ids["avulso"], nome="Leo Dias Jr", telefone="21988880010")
+    # 2.0.0-alfa.179: o inserido individualmente também avisa, em qualquer um dos três dados
+    same = {"nome": "Leo Dias", "telefone": "21988880003"}
+    for change in ({"nome": "Leo Dias Jr"}, {"telefone": "21988880010"}, {"email": "leo@exemplo.com"}):
+        dialog = _save(client, ids["avulso"], **{**same, **change})["dialog"]
+        assert "também serão alterados em Bases de leads" in dialog and "Inseridos individualmente no sistema" in dialog
+    with app.app_context():
+        assert db.session.get(V2Lead, ids["avulso"]).phone == "21988880003"
+    assert "location" in _save(client, ids["avulso"], nome="Leo Dias Jr", telefone="21988880010", confirmado="1")
+    with app.app_context():
+        assert db.session.get(V2Lead, ids["avulso"]).phone == "21988880010"
     # sem JavaScript, a confirmação abre como página
     page = client.post(f"/v2/crm/leads/{ids['rui']}/dados", data=dict(form, nome="Rui")).get_data(as_text=True)
     assert "Alterar também na base de leads?" in page

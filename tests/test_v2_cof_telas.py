@@ -108,11 +108,14 @@ def test_cof_list_detail_and_answers(app, monkeypatch):
     assert "Bruno Souza" in master.get("/v2/cof/?q=912345").get_data(as_text=True)
     assert "Paula Lima" not in master.get("/v2/cof/?q=912345").get_data(as_text=True)
 
-    # detalhe: liberado para assinar 10 dias depois da confirmação, histórico e documentos não excluídos
+    # detalhe: liberado para assinar 10 dias depois da confirmação; 2.0.0-alfa.179: só o que é da COF
     detail = master.get(f"/v2/cof/envios/{paula}").get_data(as_text=True)
-    assert "Liberado para assinar em" in detail and "Recebimento confirmado" in detail and "200.1.1.1" in detail
-    assert "Contrato Home Office" in detail and "Aditivo de prazo" in detail and "v4" in detail
-    assert detail.count("Baixar PDF") == 2 and "Ana Closer" in detail
+    assert "Liberado para assinar em" in detail and "PDF da COF enviada" in detail
+    for gone in ("Histórico", "Dados do envio", "200.1.1.1", "Situação", "Negociação", "Contrato Home Office", "Ver respostas"):
+        assert gone not in detail, gone
+    with app.app_context():  # os documentos não excluídos seguem na ficha do lead e em Contratos e aditivos
+        docs = cof_telas.documentos(db.session.get(V2CofEnvio, paula), cof_telas.pessoas())
+        assert sorted(d.titulo for d in docs) == ["Aditivo de prazo", "Contrato Home Office"]
     assert master.get("/v2/cof/envios/00000000-0000-0000-0000-000000000199").status_code == 404
     assert master.get("/v2/cof/envios/nao-existe").status_code == 404
 
@@ -150,7 +153,7 @@ def test_cof_access_and_lead_page(app):
         db.session.commit()
         lead_id = lead.id
     page = closer.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
-    assert 'id="cof"' in page and "COF-0" in page and "assina a partir de" in page
+    assert 'id="cof"' in page and "Abrir COF - COF-0" in page and "Pode assinar a partir de" in page
     assert 'id="cof"' not in sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
 
 

@@ -5,7 +5,14 @@
   <summary><span class="num">3</span><span>COF</span>{% set feita = cofs and cofs[0].confirmado_em %}<span class="bp-bd {{ 'green' if feita else ('amber' if cofs) }}">{{ 'Confirmada' if feita else ('Enviada' if cofs else 'Pendente') }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
   <div class="bp-sb v2-cof-lead">
     {% for c in cofs %}{% set libera = cof.liberado(c.confirmado_em) %}
-    <a href="{{ url_for('v2.cof_envio', envio_id=c.id) }}"><b>{{ c.id_cof or 'COF' }}</b><small class="muted">enviada {{ cof.br(c.enviado_em, '%d/%m/%Y') }} · {% if c.confirmado_em %}confirmada {{ cof.br(c.confirmado_em, '%d/%m') }} · assina a partir de {{ cof.br(libera, '%d/%m') }}{% else %}recebimento pendente{% endif %}</small></a>
+    <article class="v2-cof-card">
+      <a class="btn btn-sm" href="{{ url_for('v2.cof_envio', envio_id=c.id) }}">{{ icon('external-link', 14) }}Abrir COF{{ ' - ' ~ c.id_cof if c.id_cof }}</a>
+      <dl>
+        <div><dt>Enviada em</dt><dd>{{ cof.br(c.enviado_em, '%d/%m/%Y') }}</dd></div>
+        <div><dt>Recebimento</dt><dd>{% if c.confirmado_em %}<span class="is-ok">Confirmado em {{ cof.br(c.confirmado_em, '%d/%m/%Y') }}</span>{% else %}<span class="is-wait">Pendente</span>{% endif %}</dd></div>
+        {% if libera %}<div><dt>Pode assinar a partir de</dt><dd>{{ cof.br(libera, '%d/%m/%Y') }}</dd></div>{% endif %}
+      </dl>
+    </article>
     {% endfor %}
     {% if cof_pode and cof_no_pipeline %}<p><a class="btn btn-sm" href="{{ url_for('v2.cof_nova', lead=lead.id, modal=1) }}" data-modal>{{ icon('file-text', 14) }}{{ 'Gerar COF' if cof_ligado else 'Prévia de COF' }}</a></p>{% endif %}
   </div>

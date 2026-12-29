@@ -10,7 +10,6 @@
     <h1>{{ e.nome_completo }}</h1>
     <p class="v2-cof-tags">
       <span>Recebimento {% if e.confirmado_em %}<span class="badge badge-success">Confirmado</span>{% else %}<span class="badge badge-warning">Pendente</span>{% endif %}</span>
-      <span>Negociação <span class="badge {{ 'badge-success' if e.negociacao == 'convertida' else ('badge-danger' if e.negociacao == 'cancelada' else 'badge-neutral') }}">{{ t.NEGOCIACAO.get(e.negociacao, e.negociacao) }}</span></span>
       {% if lead %}<a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ icon('user', 13) }} Ver o lead</a>{% endif %}
     </p>
   </div>
@@ -54,82 +53,7 @@
   {% if form_ok or e.qualificacao_preenchida_em %}<a class="btn btn-ghost btn-sm" href="{{ url_for('cof_publico.qualificacao', token=e.token_qualificacao) }}" target="_blank" rel="noopener" title="O formulário de qualificação que o candidato preenche">{{ icon('external-link', 14) }}Formulário do candidato</a>{% endif %}
 </div>
 
-<section class="card">
-  <div class="card-head"><h3>{{ icon('clipboard-check', 18) }} Formulário de qualificação</h3>
-    {% if e.qualificacao_preenchida_em %}<span class="badge badge-success">Preenchido</span>{% else %}<span class="badge badge-neutral">Não preenchido</span>{% endif %}</div>
-  <p class="muted">{% if e.qualificacao_preenchida_em %}Preenchido em {{ t.br(e.qualificacao_preenchida_em) }}.{% elif e.qualificacao_aberta_em %}O candidato abriu o formulário em {{ t.br(e.qualificacao_aberta_em) }}, mas ainda não enviou.{% else %}O candidato ainda não abriu o formulário.{% endif %}
-    Status da qualificação: <b>{{ t.STATUS_QUALIFICACAO.get(e.status_qualificacao, e.status_qualificacao) }}</b>.</p>
-  {% if not form_ok and not e.qualificacao_preenchida_em %}<div class="bp-hint">{{ icon('info', 16) }}<span>O formulário de qualificação só é enviado para leads que estão no pipeline do closer{% if not e.lead_id %}, e esta COF não está ligada a um lead do CRM{% endif %}.</span></div>{% endif %}
-  {% if e.qualificacao_preenchida_em %}<a class="btn btn-sm btn-primary" href="{{ url_for('v2.cof_respostas', envio_id=e.id) }}">{{ icon('file-text', 14) }}Ver respostas</a> <a class="btn btn-sm" href="{{ url_for('v2.cof_respostas_pdf', envio_id=e.id) }}">{{ icon('download', 14) }}PDF das respostas</a>{% endif %}
-</section>
-
-{% if envio_link %}
-<section class="card">
-  <div class="card-head"><h3>{{ icon('sliders', 18) }} Situação</h3></div>
-  <div class="v2-cof-sit">
-    <form method="post" action="{{ url_for('v2.cof_situacao', envio_id=e.id) }}" class="v2-inline-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="campo" value="negociacao">
-      <label class="field">Negociação<select name="valor" data-autosubmit>{% for k, v in t.NEGOCIACAO.items() %}<option value="{{ k }}" {{ 'selected' if e.negociacao == k }}>{{ v }}</option>{% endfor %}</select></label>
-      <noscript><button class="btn btn-sm" type="submit">Salvar</button></noscript>
-    </form>
-    <form method="post" action="{{ url_for('v2.cof_situacao', envio_id=e.id) }}" class="v2-inline-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="campo" value="status_qualificacao">
-      <label class="field">Status da qualificação<select name="valor" data-autosubmit>{% for k, v in t.STATUS_QUALIFICACAO.items() %}<option value="{{ k }}" {{ 'selected' if e.status_qualificacao == k }}>{{ v }}</option>{% endfor %}</select></label>
-      <noscript><button class="btn btn-sm" type="submit">Salvar</button></noscript>
-    </form>
-  </div>
-  <p class="muted small">Cada mudança fica no histórico, com quem mudou.</p>
-</section>
-{% endif %}
-
-<section class="card">
-  <div class="card-head"><h3>{{ icon('file-text', 18) }} Contratos e aditivos</h3>
-    <span class="v2-cof-head-actions">{% if e.qualificacao_preenchida_em %}<a class="btn btn-sm" href="{{ url_for('v2.cof_contrato_novo', envio=e.id) }}">{{ icon('plus', 14) }}{{ 'Gerar contrato' if envio_link else 'Prévia de contrato' }}</a>{% else %}<span class="muted small" title="O contrato só é gerado para quem preencheu o formulário de qualificação">Contrato depois do formulário</span>{% endif %}
-    <a class="btn btn-sm" href="{{ url_for('v2.cof_aditivo_novo', envio=e.id) }}">{{ icon('plus', 14) }}{{ 'Gerar aditivo' if envio_link else 'Prévia de aditivo' }}</a></span></div>
-  {% if documentos %}
-  <ul class="v2-cof-docs">
-    {% for d in documentos %}
-    <li><span><b>{{ d.titulo }}</b> <small class="muted">v{{ d.versao }} · {{ t.br(d.gerado_em) }} · {{ d.por }}</small></span>
-      <a href="{{ url_for('v2.cof_documento_pdf', tipo=d.tipo ~ 's', doc_id=d.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }} Baixar PDF</a></li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="muted">Nenhum contrato ou aditivo gerado para este candidato.</p>{% endif %}
-</section>
-
-<div class="v2-cof-grid">
-  <section class="card">
-    <div class="card-head"><h3>Dados do envio</h3></div>
-    <dl class="v2-dl v2-cof-dl">
-      <dt>ID da COF</dt><dd>{% if e.id_cof %}<code>{{ e.id_cof }}</code>{% else %}—{% endif %}</dd>
-      <dt>CPF</dt><dd>{{ t.cpf(e.cpf) if e.cpf else '—' }}</dd>
-      <dt>E-mail</dt><dd>{{ e.email }}</dd>
-      <dt>Telefone</dt><dd>{{ t.telefone(e.telefone) }}</dd>
-      <dt>Modelo</dt><dd>{{ t.MODELO.get(modelo.tipo, modelo.tipo) if modelo else '—' }}{% if modelo %} (versão {{ modelo.versao }}){% endif %}</dd>
-      <dt>Enviada por</dt><dd>{{ t.nome_pessoa(people, e.enviado_por) }}</dd>
-      <dt>Enviada em</dt><dd>{{ t.br(e.enviado_em) }}</dd>
-      <dt>Link aberto em</dt><dd>{{ t.br(e.aberto_em) }}</dd>
-      <dt>Confirmada em</dt><dd>{{ t.br(e.confirmado_em) }}</dd>
-      <dt>COF visualizada em</dt><dd>{{ t.br(e.visualizado_em) if e.visualizado_em else 'Ainda não abriu o PDF' }}</dd>
-      <dt>Origem</dt><dd>{{ t.ORIGEM.get(e.origem, e.origem) }}</dd>
-      <dt>IP da confirmação</dt><dd>{{ e.confirmado_ip or '—' }}</dd>
-      <dt>Navegador da confirmação</dt><dd class="v2-break">{{ e.confirmado_user_agent or '—' }}</dd>
-      <dt>SHA-256 do PDF</dt><dd class="v2-break"><code>{{ e.pdf_sha256 }}</code></dd>
-    </dl>
-  </section>
-  <section class="card">
-    <div class="card-head"><h3>{{ icon('history', 18) }} Histórico</h3></div>
-    {% if eventos %}
-    <ol class="v2-cof-history">
-      {% for ev in eventos %}
-      <li><b>{{ t.EVENTO.get(ev.tipo, ev.tipo) }}</b>
-        <small class="muted">{{ t.br(ev.criado_em) }}{% if ev.admin_id %} · por {{ t.nome_pessoa(people, ev.admin_id) }}{% endif %}</small>
-        {% if ev.ip or ev.user_agent %}<small class="muted v2-break">{{ ev.ip or '' }}{% if ev.user_agent %} · {{ ev.user_agent }}{% endif %}</small>{% endif %}
-        {% if ev.detalhe %}<small class="v2-break">{{ ev.detalhe }}</small>{% endif %}</li>
-      {% endfor %}
-    </ol>
-    {% else %}<p class="muted">Sem eventos.</p>{% endif %}
-  </section>
-</div>
+{% if not form_ok and not e.qualificacao_preenchida_em %}<div class="bp-hint">{{ icon('info', 16) }}<span>O formulário de qualificação só é enviado para leads que estão no pipeline do closer{% if not e.lead_id %}, e esta COF não está ligada a um lead do CRM{% endif %}.</span></div>{% endif %}
 {% if envio_link and current_user.is_master %}
 <form class="v2-cof-delete" method="post" action="{{ url_for('v2.cof_excluir', envio_id=e.id) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -171,7 +95,6 @@
         .then(function (aviso) { label.textContent = aviso; setTimeout(function () { label.textContent = old; }, 2500); });
     });
   });
-  document.querySelectorAll('[data-autosubmit]').forEach(function (s) { s.addEventListener('change', function () { s.form.submit(); }); });
 })();
 </script>
 {% endif %}

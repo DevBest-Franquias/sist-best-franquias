@@ -1333,11 +1333,7 @@ button.bp-bd { cursor: pointer; }
 .v2-cof-grid > .card { margin: 0; }
 @media (max-width: 860px) { .v2-cof-grid { grid-template-columns: minmax(0, 1fr); } }
 .v2-cof-dl { grid-template-columns: minmax(120px, 34%) minmax(0, 1fr); row-gap: var(--space-2); }
-.v2-cof-history { list-style: none; margin: 0; padding: 0 0 0 var(--space-4); border-left: 2px solid var(--border-subtle); display: flex; flex-direction: column; gap: var(--space-3); }
-.v2-cof-history li { display: flex; flex-direction: column; gap: 2px; position: relative; }
-.v2-cof-history li::before { content: ""; position: absolute; left: calc(-1 * var(--space-4) - 7px); top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--text-brand); border: 2px solid var(--surface, #fff); }
 .v2-cof-lead { display: flex; flex-direction: column; gap: var(--space-2); }
-.v2-cof-lead a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--space-2); text-decoration: none; }
 @media (max-width: 640px) {
 }
 
@@ -1345,7 +1341,6 @@ button.bp-bd { cursor: pointer; }
 .v2-head-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-3); margin-bottom: 0; }
 .v2-head-row + .v2-head { margin-top: 0; }
 .v2-head-row h1 { margin-bottom: 0; }
-.v2-cof-lead a.btn { display: inline-flex; align-self: flex-start; }
 .v2-cof-lead p { margin: 0; }
 .v2-cof-new { max-width: 720px; }
 .v2-cof-new form > .bp-hint { margin-top: 0; }
@@ -1372,9 +1367,6 @@ label.field.invalid input, fieldset.field.invalid .v2-cof-model { border-color: 
 .v2-cof-msg pre { white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: var(--fs-caption); background: var(--surface-subtle); border-radius: var(--radius-md, 10px); padding: var(--space-3); margin: var(--space-2) 0 0; }
 .btn.v2-wa { background: #1A7F4B; border-color: #1A7F4B; color: #fff; }
 .btn.v2-wa:hover { background: #156B3F; border-color: #156B3F; }
-.v2-cof-sit { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.v2-cof-sit form { flex: 1 1 220px; margin: 0; }
-.v2-cof-sit .field { margin-top: 0; }
 .v2-cof-delete { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
 .v2-cof-head-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .v2-cof-models-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2680,3 +2672,16 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
 .bp-ropt:is(.is-no, .is-yes) input[type=radio]:focus-visible { outline-color: var(--tom); }
 .bp-ropt:is(.is-no, .is-yes) input[type=radio]:disabled { opacity: .45; }
 @media (forced-colors: active) { .bp-ropt:is(.is-no, .is-yes) input[type=radio] { appearance: auto; -webkit-appearance: auto; } }
+
+/* 2.0.0-alfa.179: cada COF da ficha num quadro, com o botão de abrir e as datas uma embaixo da outra */
+.v2-cof-lead { gap: var(--space-3); }
+.v2-cof-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--border-subtle); border-radius: 16px; }
+.v2-cof-card > .btn { align-self: stretch; justify-content: center; }
+.v2-cof-card dl { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 13.5px; }
+.v2-cof-card dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.v2-cof-card dt { color: var(--text-muted); }
+.v2-cof-card dd { margin: 0; font-weight: 600; color: var(--text-strong); }
+.v2-cof-card .is-ok { color: var(--success); }
+.v2-cof-card .is-wait { color: var(--warning-text); }
+.v2-cof-links { margin-top: var(--space-4); }
+label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }

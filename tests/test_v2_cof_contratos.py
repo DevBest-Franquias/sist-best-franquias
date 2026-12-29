@@ -189,8 +189,6 @@ def test_previa_antes_da_virada(app, r2):
     assert "1. Tipo de contrato" in form and "2. Confira as variáveis" in form and "Gerar prévia do PDF" in form
     assert 'name="v__taxa_franquia"' in form and 'data-paragrafo="1.2 FRANQUEADO (A)"' in form
     assert '<option value="casada" selected>' in form
-    assert f"/v2/cof/contratos/novo?envio={ENVIO_ID}" in closer.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(
-        as_text=True)
 
     resp = _post(closer)
     assert resp.status_code == 200 and resp.mimetype == "application/pdf"
@@ -352,8 +350,6 @@ def test_aditivos_previa_e_gerar(app, r2):
     form = closer.get(f"/v2/cof/aditivos/novo?envio={ENVIO_ID}").get_data(as_text=True)
     assert "1. Aditivo" in form and f'name="aditivo" value="{ADITIVO_ID}"' in form  # o único já vem escolhido
     assert "Prévia do parágrafo no aditivo" in form and 'value="Engenheira"' in form
-    assert f"/v2/cof/aditivos/novo?envio={ENVIO_ID}" in closer.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(
-        as_text=True)
     resp = _post_aditivo(closer)
     assert resp.mimetype == "application/pdf" and "aditivo-prorrogacao-de-prazo-paula-lima-souza.pdf" in resp.headers[
         "Content-Disposition"]
@@ -374,7 +370,7 @@ def test_aditivos_previa_e_gerar(app, r2):
     assert "Aditivo gerado" in page and f"de={doc_id}" in page
     assert 'value="R$ 10,00"' in closer.get(
         f"/v2/cof/aditivos/novo?envio={ENVIO_ID}&aditivo={ADITIVO_ID}&de={doc_id}").get_data(as_text=True)
-    assert "Prorrogação de prazo" in closer.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(as_text=True)
+    assert "Prorrogação de prazo" in closer.get("/v2/cof/aditivos").get_data(as_text=True)
 
     make_master(app)
     admin = login(app, "admin")

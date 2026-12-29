@@ -195,7 +195,8 @@ def test_unit_data_is_shared_with_the_closer(app, cena):
     assert "CNPJ inválido" in refused
     # o implantador também corrige os dados do franqueado
     cena["impl"].post(f"/v2/crm/leads/{lead_id}/dados", data={"nome": "Paula Lima Souza", "telefone": "21987650000",
-                                                             "email": "paula@exemplo.com", "categoria": "inbound"})
+                                                             "email": "paula@exemplo.com", "categoria": "inbound",
+                                                             "confirmado": "1"})
     with app.app_context():
         lead = db.session.get(V2Lead, lead_id)
         assert lead.field("onb_unidade") == "0002" and lead.name == "Paula Lima Souza"

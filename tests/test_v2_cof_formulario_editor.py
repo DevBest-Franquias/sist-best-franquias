@@ -145,7 +145,7 @@ def test_pdf_das_respostas(app):
                                       {"id": "rg", "titulo": "RG", "tipo": "texto_curto", "obrigatoria": False}]}]})
         db.session.commit()
     closer = login(app, "closer")
-    assert "PDF das respostas" in closer.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(as_text=True)
+    assert f"/v2/cof/envios/{ENVIO_ID}/respostas/pdf" in closer.get(f"/v2/cof/envios/{ENVIO_ID}/respostas").get_data(as_text=True)
     resp = closer.get(f"/v2/cof/envios/{ENVIO_ID}/respostas/pdf")
     assert resp.status_code == 200 and resp.mimetype == "application/pdf"
     assert 'filename="Qualificacao-' in resp.headers["Content-Disposition"]

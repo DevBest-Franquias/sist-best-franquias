@@ -31,7 +31,8 @@ class Plan:
 
     @property
     def shared(self) -> dict:
-        return {k: v for k, v in self.fields.items() if k in SHARED} if self.contacts else {}
+        """O que muda também em Bases de leads. Vale para todo lead: o inserido individualmente está lá, no quadro dele."""
+        return {k: v for k, v in self.fields.items() if k in SHARED}
 
     @property
     def asks(self) -> bool:
@@ -119,7 +120,8 @@ def plan(lead: V2Lead, form) -> Plan:
             values["origin"] = " ".join(result.new_base.name.split())[:120]
     result.fields = {k: (getattr(lead, k), v) for k, v in values.items() if (getattr(lead, k) or None) != (v or None)}
     ids = {c.base_id for c in contacts}
-    result.base_names = [b.name for b in Base.query.filter(Base.id.in_(ids)).order_by(Base.name)] if ids else []
+    result.base_names = [b.name for b in Base.query.filter(Base.id.in_(ids)).order_by(Base.name)] if ids else \
+        [crm.INDIVIDUAL] if base is None else []
     return result
 
 
@@ -151,7 +153,7 @@ def save(lead: V2Lead, form, user_id: int, confirmed: bool = False) -> list[str]
         setattr(lead, key, new)
     _update_contacts(change)
     if change.shared:
-        changes.append("Alterado também na base de leads " + ", ".join(change.base_names))
+        changes.append("Alterado também em Bases de leads" + "".join(f" · {name}" for name in change.base_names))
     if change.new_base is not None:
         old = change.old_base.name if change.old_base is not None else crm.INDIVIDUAL
         changes.append(f"Base de leads: {old} → {change.new_base.name}")
