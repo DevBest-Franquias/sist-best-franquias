@@ -189,3 +189,9 @@ td .btn-ghost { border-color: var(--border); }
 .pag-nf-st svg { width: 14px; height: 14px; margin: 0 6px; vertical-align: -2px; color: var(--text-muted); }
 @media (max-width: 560px) { .pag-nf-st { white-space: normal; } .pag-nf-st svg { display: none; } .pag-nf-st .badge + .badge, .pag-nf-st svg + .badge { margin-top: 4px; } }
 @media (max-width: 560px) { table.compact.pag-nf { min-width: 0; } .pag-nf :is(th, td):nth-child(2), .pag-nf :is(th, td):nth-child(3) { display: none; } .pag-nf td:first-child { overflow-wrap: anywhere; } .spc-pl-tab:has(.pag-nf) { padding: 0 !important; } }
+
+/* 2.0.0-alfa.155: o cursor é sempre a setinha (cards, botões, links, listas, arrastar). Só os campos de texto mantêm o cursor de
+   digitar e a borda do menu, o de ajustar a largura */
+:root:not(.is-resizing), :root:not(.is-resizing) :where(:not(textarea, .v2-side-resize, [contenteditable="true"], [contenteditable="true"] *,
+  input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="image"]))) {
+  cursor: default !important; }
