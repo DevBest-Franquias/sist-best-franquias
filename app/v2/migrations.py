@@ -387,6 +387,20 @@ def _ligacoes(conn) -> None:
                          {"p": json.dumps(pages), "u": user_id})
 
 
+def _metas_do_onboarding(conn) -> None:
+    """2.0.0-alfa.219: Metas e KPI’s do Onboarding para quem tem as sessões marcadas uma a uma e já via o Painel de
+    implantação, com o mesmo nível."""
+    for user_id, raw in conn.execute(text("SELECT user_id, pages FROM v2_user_access WHERE pages IS NOT NULL")).all():
+        try:
+            pages = json.loads(raw or "{}")
+        except ValueError:
+            continue
+        if not isinstance(pages, dict) or "onboarding.metas" in pages or "onboarding.implantacao" not in pages:
+            continue
+        pages["onboarding.metas"] = pages["onboarding.implantacao"]
+        conn.execute(text("UPDATE v2_user_access SET pages = :p WHERE user_id = :u"), {"p": json.dumps(pages), "u": user_id})
+
+
 def _atividades_com_responsavel(conn) -> None:
     """2.0.0-alfa.147: atividade aberta sem responsável passa para quem cuida do lead (a da prospecção, para o SDR)."""
     conn.execute(text(
@@ -645,6 +659,7 @@ MIGRATIONS = [
     (32, "2.0.0-alfa.185 · Pipeline Closer: etapa Aguardando COF", _aguardando_cof),
     (33, "2.0.0-alfa.201 · COF: os 10 dias contam do envio", _cof_conta_do_envio),
     (34, "2.0.0-alfa.213 · formulário de qualificação: listas e curso de graduação obrigatório", _listas_do_formulario),
+    (35, "2.0.0-alfa.219 · Metas e KPI’s no menu do Onboarding", _metas_do_onboarding),
 ]
 
 

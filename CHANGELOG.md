@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.219] — 29/12/2026 · Metas e KPI’s no Onboarding; contrato só do mesmo tipo da COF, quando falta o PDF
+
+- **Onboarding → Metas e KPI’s**: tela nova no menu, com as metas do mês que a Liderança define para o Onboarding. Líderes e admins veem
+  a área e cada implantador; o implantador vê só os próprios números. Franqueados implantados aparece mesmo sem meta.
+- **Gerar contrato**: se a COF do cliente é de um tipo que ainda não tem contrato em PDF (hoje, Sala comercial/Loja física), a tela avisa e não
+  gera. Antes ela abria em Home Office, e podia sair o contrato errado. Volta ao normal sozinho quando o PDF for enviado em Modelos.
+
 ## [2.0.0-alfa.218] — 29/12/2026 · Enviar mensagem com o texto ao lado, para editar; contrato sem PDF não é escolhido
 
 - **Enviar mensagem** (ícone do WhatsApp ao lado do telefone): a lista de mensagens fica de um lado e, do outro, a escolhida aparece

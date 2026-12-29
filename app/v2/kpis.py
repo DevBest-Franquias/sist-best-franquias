@@ -234,6 +234,13 @@ class Period:
         return [c for c in (self.card(v, person) for v in views) if c["target"] is not None
                 or (c["tracked"] and (person is None or c["number"] is not None))]
 
+    def measured(self, area: str, views: list[View], cards: list[dict], person: str | None = None) -> list[dict]:
+        """Os números que o BestPipe mede na área e ainda não estão nos cartões: aparecem como Sem meta (2.0.0-alfa.219)."""
+        shown = {c["id"] for c in cards}
+        used = {v.row.metric for v in views if v.id in shown}
+        return [self.card(View(V2Kpi(area=area, name=x["l"], metric=x["k"], unit="pct" if x.get("pct") else "", lower=False,
+                                     note="", tracked=True)), person) for x in METRICS[area] if x["k"] not in used]
+
     def table(self, area: str, views: list[View], people: list[dict]) -> dict:
         """Colaboradores × indicadores com meta no mês; depois deles, os outros números que o BestPipe mede."""
         i = self.month.month

@@ -74,6 +74,9 @@ def _form(envio, sem, tipo_param, q, base=None, erro=None, enviados=None, status
     if envio is not None and envio.qualificacao_preenchida_em is None:  # só avisa, sem as variáveis (2.0.0-alfa.173)
         return render_template("v2/cof_contrato_novo.html", tipo=tipo, modelo=None, pendente=True,
                                base_qs=_qs(envio, ctx["ficha"]), **ctx), status
+    if (da_cof := regras.tipo_sem_pdf(envio)) is not None:  # 2.0.0-alfa.219: avisa e não gera, nem do outro tipo
+        return render_template("v2/cof_contrato_novo.html", tipo=None, modelo=None, travado=da_cof,
+                               base_qs=_qs(envio, ctx["ficha"]), **ctx), status
     modelo = regras.modelo_atual(tipo)
     if modelo is None and tipo_param not in regras.TIPOS:  # sem modelo do tipo da COF: tenta o outro
         outro = next(t for t in regras.TIPOS if t != tipo)

@@ -53,7 +53,7 @@
   <div class="v2-cof-models" role="radiogroup" aria-label="Tipo de contrato"><div>
     {% for k, v in t.MODELO.items() %}
     {#- 2.0.0-alfa.218: sem PDF em Contratos → Modelos não dá para escolher; libera sozinho quando o PDF entrar -#}
-    {% if k in sem_pdf %}<span class="v2-cof-model is-off" role="radio" aria-checked="false" aria-disabled="true" tabindex="0" aria-describedby="sem-pdf-{{ k }}"><span>{{ v }}</span><span class="bp-tip-box" role="tooltip" id="sem-pdf-{{ k }}">Ainda não há contrato em PDF para {{ v }}.</span></span>
+    {% if k in sem_pdf or travado %}<span class="v2-cof-model is-off" role="radio" aria-checked="false" aria-disabled="true" tabindex="0" aria-describedby="sem-pdf-{{ k }}"><span>{{ v }}</span><span class="bp-tip-box" role="tooltip" id="sem-pdf-{{ k }}">{% if k in sem_pdf %}Ainda não há contrato em PDF para {{ v }}.{% else %}A COF deste cliente é de {{ t.MODELO[travado] }}.{% endif %}</span></span>
     {% else %}<a class="v2-cof-model {{ 'is-on' if k == tipo }}" role="radio" aria-checked="{{ 'true' if k == tipo else 'false' }}" href="{{ url_for(novo_ep, tipo=k, **base_qs) }}"><span>{{ v }}</span></a>{% endif %}
 
     {% endfor %}
@@ -74,6 +74,8 @@
 
 {% if pendente %}
 <div class="bp-hint warn">{{ icon('clock', 16) }}<span>O preenchimento do formulário de qualificação está pendente.</span></div>
+{% elif travado %}
+<div class="bp-hint warn" role="alert">{{ icon('alert-triangle', 16) }}<span>A COF deste cliente é de <b>{{ t.MODELO[travado] }}</b>, e ainda não há contrato em PDF desse tipo. O contrato poderá ser gerado quando o admin master enviar o PDF em Modelos.</span></div>
 {% elif modelo %}
 <section class="card">
   <form method="post" action="{{ url_for(novo_ep) }}" id="contrato-form" novalidate>

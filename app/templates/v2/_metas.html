@@ -22,7 +22,7 @@
     <tbody>
       {% for p in t['rows'] %}
       <tr>
-        <td class="strong"><a class="kp-who" href="{% if crm_can('gestao') %}{{ url_for('v2.block_tab', block='gestao', tab='metas', pessoa=p.key, mes=month.strftime('%Y-%m')) }}{% else %}{{ url_for('v2.crm_metas', funcao=area, pessoa=p.user.id if p.user, mes=month.strftime('%Y-%m')) }}{% endif %}">{{ avatar(p.user, 'v2-avatar bp-fav') }}{{ p.name }}</a></td>
+        <td class="strong"><a class="kp-who" href="{% if crm_can('gestao') %}{{ url_for('v2.block_tab', block='gestao', tab='metas', pessoa=p.key, mes=month.strftime('%Y-%m')) }}{% else %}{{ url_for('v2.crm_onb_metas' if area == 'onboarding' else 'v2.crm_metas', funcao=area if area != 'onboarding' else none, pessoa=p.user.id if p.user, mes=month.strftime('%Y-%m')) }}{% endif %}">{{ avatar(p.user, 'v2-avatar bp-fav') }}{{ p.name }}</a></td>
         {% for c in p.cells %}
         <td class="n kp-goal"><div class="kp-cell {{ c.st }}"><span><b>{{ c.big }}</b>{% if c.of %} <small>/ {{ c.of }}</small>{% if c.pct is not none %}<em>{{ c.pct }}%</em>{% endif %}{% else %} <small>sem meta</small>{% endif %}</span>{% if c.of %}<i class="bp-gbar"><i style="width:{{ c.bar }}%"></i></i>{% endif %}</div></td>
         {% endfor %}

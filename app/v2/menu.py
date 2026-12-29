@@ -117,6 +117,8 @@ _PAGES = [
          "marketing", "marketing", "Sistema próprio, em integração"),
     Page("onboarding.implantacao", "Painel de implantação", "layout-dashboard", "v2.crm_onb_board", {}, "onboarding",
          "onboarding", "Franqueados em implantação por semana, com o cronograma de cada um"),
+    Page("onboarding.metas", "Metas e KPI’s", "target", "v2.crm_onb_metas", {}, "onboarding", "onboarding",
+         "Metas do Onboarding e de cada implantador, definidas na Liderança"),
     # fora do menu desde a 2.0.0-alfa.192: abrem pelo Ajustar do cronograma e pelo painel (acessos.INSIDE)
     Page("onboarding.modelos", "Cronograma padrão", "layers", "v2.crm_onb_models", {}, "onboarding", "",
          "Etapas, prazos, responsáveis e dependências que cada franqueado novo recebe"),
@@ -143,7 +145,7 @@ MENU = [
                "crm.metas_closer", "crm.ligacoes", "bases", "crm.cadencias", "crm.mensagens",
                "cof", "cof.contratos", "cof.formulario"]},
     {"id": "onboarding", "label": "Onboarding", "icon": "rocket", "status": "",
-     "pages": ["onboarding.implantacao", "onboarding.atividades"]},
+     "pages": ["onboarding.implantacao", "onboarding.atividades", "onboarding.metas"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
     {"id": "gestao", "label": "Liderança", "icon": "gauge", "status": "",
      "pages": ["gestao.painel", "gestao.metas"]},
@@ -176,6 +178,8 @@ def current_key(fallback: bool = True) -> str | None:
             return "crm.ligacoes"
         if name in ("painel", "sdr", "vendas", "cadencias", "mensagens"):
             return f"crm.{name}"
+        if name == "onb_metas":
+            return "onboarding.metas"
         if name in ("onb_board", "onb_move"):
             return "onboarding.implantacao"
         if name.startswith("onb_model"):

@@ -465,24 +465,46 @@ def crm_intensidade():
 
 # ------------------------------------------------------------------ Metas e KPI’s
 
+def _metas_month() -> tuple[date, list[date], date]:
+    """Hoje, os três meses da lista e o escolhido no endereço (sem ele, o atual)."""
+    today = crm.now_br().date()
+    months = [today.replace(day=1)]
+    for _ in range(2):
+        months.append((months[-1] - timedelta(days=1)).replace(day=1))
+    try:
+        month = datetime.strptime(request.args.get("mes", ""), "%Y-%m").date()
+    except ValueError:
+        month = months[0]
+    return today, months, month if month in months else months[0]
+
+
+@bp.route("/onboarding/metas")
+def crm_onb_metas():
+    """Metas e KPI’s do Onboarding (2.0.0-alfa.219), definidas em Liderança → Metas e KPI’s: o time vê todos os implantadores;
+    cada implantador, só os próprios números."""
+    from . import kpis
+    from . import resultados as rs
+
+    team, area = crm.is_team(), "onboarding"
+    today, months, month = _metas_month()
+    who = (request.args.get("pessoa", type=int) if team else current_user.id) or None
+    views, period = kpis.load(month.year, area)[area], kpis.Period(month, today)
+    people = kpis.people_of(area, views, month.month)
+    goals = period.cards(views, f"u{who}" if who else None)
+    cards = goals + period.measured(area, views, goals, f"u{who}" if who else None)
+    return render_template("v2/crm_metas.html", role=area, people_list=[p["user"] for p in people if p["user"]], who=who, cols=[],
+                           cards=cards, no_goal=not goals, table=None, totals={}, months=months, month=month,
+                           people_table_data=period.table(area, views, people) if team and not who and len(people) > 1 else None,
+                           month_names=rs.MONTHS, today=today, **_common())
+
+
 @bp.route("/crm/metas")
 def crm_metas():
     from . import kpis
     from . import resultados as rs
 
     team = crm.is_team()
-    now = crm.now_br()
-    today = now.date()
-    this_month = today.replace(day=1)
-    months = [this_month]
-    for _ in range(2):
-        months.append((months[-1] - timedelta(days=1)).replace(day=1))
-    try:
-        month = datetime.strptime(request.args.get("mes", ""), "%Y-%m").date()
-    except ValueError:
-        month = this_month
-    if month not in months:
-        month = this_month
+    today, months, month = _metas_month()
     cfg = rs.config()
     # SDR ou closer: cada um tem a sua tela de metas no menu (grupos SDR e Closer, 2.0.0-alfa.22)
     # quem é SDR e closer (2.0.0-alfa.51) vê as metas de cada função pela tela dela (funcao no endereço)
@@ -510,7 +532,7 @@ def crm_metas():
     table_people = period.table(role, views, kpis.people_of(role, views, month.month)) \
         if team and not who and len(people_list) > 1 else None
     return render_template("v2/crm_metas.html", role=role, people_list=people_list, who=who, cols=cols,
-                           cards=cards, table=list(reversed(table)), totals=totals, people_table_data=table_people, months=months, month=month, month_names=rs.MONTHS,
+                           cards=cards, no_goal=not cards, table=list(reversed(table)), totals=totals, people_table_data=table_people, months=months, month=month, month_names=rs.MONTHS,
                            today=today, fmt=rs.fmt, value_of=rs.value_of, weekdays=rs.WEEKDAYS, ind=rs.IND,
                            indk=rs.INDK, is_business=rs.is_business, **_common())
 

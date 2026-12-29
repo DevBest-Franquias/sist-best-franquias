@@ -1,6 +1,6 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_metas.html" import kpi_card, people_table with context %}
-{% set role_label = 'SDR' if role == 'sdr' else 'Closer' %}
+{% set role_label = {'sdr': 'SDR', 'closer': 'Closer', 'onboarding': 'Onboarding'}[role] %}
 {% block title %}Metas e KPI’s · {{ role_label }}{% endblock %}
 
 {% macro month_select(extra) -%}
@@ -20,7 +20,7 @@
   {% if team %}
   <form method="get" class="bp-row">
     <input type="hidden" name="funcao" value="{{ role }}"><input type="hidden" name="mes" value="{{ month.strftime('%Y-%m') }}">
-    <select data-people-pick name="pessoa" aria-label="Pessoa" onchange="this.form.submit()"><option value="">{{ 'Todos os SDRs' if role == 'sdr' else 'Todos os closers' }}</option>{% for u in people_list %}{{ person_option(u, who == u.id) }}{% endfor %}</select>
+    <select data-people-pick name="pessoa" aria-label="Pessoa" onchange="this.form.submit()"><option value="">{{ {'sdr': 'Todos os SDRs', 'closer': 'Todos os closers', 'onboarding': 'Todos os implantadores'}[role] }}</option>{% for u in people_list %}{{ person_option(u, who == u.id) }}{% endfor %}</select>
     <noscript><button class="btn btn-sm" type="submit">Ver</button></noscript>
   </form>
   {% endif %}
@@ -31,6 +31,7 @@
 {% if cards %}<div class="kp-cards">{% for c in cards %}{{ kpi_card(c) }}{% endfor %}</div>{% endif %}
 {{ people_table(role, role_label, people_table_data, month) }}
 
+{% if table is not none %}
 <section class="bp-panel">
   <div class="bp-ph"><h3>Indicadores por dia</h3><span class="muted small">{{ 'Resultados do SDR por dia' if role == 'sdr' else 'Resultados do closer por dia' }}</span></div>
   <div class="table-wrap"><table class="table bp-mt">
@@ -50,4 +51,5 @@
     <tfoot><tr><td><b>Total do mês</b></td>{% for x in cols %}{% set t = totals[x.k] %}<td class="n"><b>{{ fmt(x.k, t) }}</b>{% if x.pct and t.d %} <span class="muted">{{ t.n }}/{{ t.d }}</span>{% endif %}</td>{% endfor %}</tr></tfoot>
   </table></div>
 </section>
+{% endif %}
 {% endblock %}

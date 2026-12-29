@@ -113,6 +113,13 @@ def tipo_da_cof(envio: V2CofEnvio) -> str | None:
     return modelo.tipo if modelo else None
 
 
+def tipo_sem_pdf(envio: V2CofEnvio | None) -> str | None:
+    """Tipo da COF do candidato, quando ainda não há contrato em PDF dele (2.0.0-alfa.219). Nesse caso não se gera nenhum
+    contrato: sair o do outro tipo seria o contrato errado."""
+    tipo = tipo_da_cof(envio) if envio is not None else None
+    return tipo if tipo and modelo_atual(tipo) is None else None
+
+
 def _respostas(envio: V2CofEnvio) -> dict | None:
     linha = V2CofResposta.query.filter_by(envio_id=envio.id).first()
     try:
@@ -253,6 +260,8 @@ def preparar(tipo: str, modelo_id: str, envio_id: str | None, valores: dict) -> 
         envio = envio_para_contrato(envio_id)
         if envio is None:
             raise ErroEnvio("Candidato não encontrado.")
+        if (da_cof := tipo_sem_pdf(envio)) is not None:
+            raise ErroEnvio(f"A COF deste cliente é de {MODELO[da_cof]}, e ainda não há contrato em PDF desse tipo.")
     if not cof_arquivos.configured():
         raise ErroEnvio("O acesso aos arquivos da COF (R2) não está configurado.")
     try:
