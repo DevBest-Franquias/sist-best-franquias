@@ -571,7 +571,7 @@ def crm_lead(lead_id):
 
     cof_pode = crm.secoes.can("cof")
     cofs = cof_telas.do_lead(lead) if cof_pode else []
-    from . import cof_publico, cof_views, dados_lead, pagamento
+    from . import cof_publico, cof_views, dados_lead, ficha_status, pagamento
 
     from .cof_envio import no_pipeline
 
@@ -585,8 +585,7 @@ def crm_lead(lead_id):
                            cof_ficha=cof_views.da_ficha(lead, cofs) if cof_pode else {},
                            cof_no_pipeline=no_pipeline(lead),
                            pagamento=pagamento.da_ficha(lead) if funnel != "sdr" and lead.sales_stage and show["sales"] else None,
-                           # a próxima etapa pede a COF (2.0.0-alfa.99): a seção já vem aberta
-                           cof_falta=lead.sales_stage in crm.BEFORE_COF and crm.held(lead) and crm.cof_missing(lead),
+                           status_qual=ficha_status.qualificacao(lead), status_meet=ficha_status.agendamento(lead, meetings),
                            cof_ligado=cof_pode and cof_publico.ligado(), items=items, journey=crm.journey(items),
                            finished=finished, notes=[i for i in items if i.kind in ("nota", "pd_nota")],
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,

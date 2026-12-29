@@ -42,7 +42,7 @@ def da_ficha(lead: V2Lead) -> dict:
     filled = any(value.values())
     done = all(value[k] for k in needed)
     return {"text": text, "filled": filled, "formas_entrada": ENTRADA_FORMAS, "formas_restante": RESTANTE_FORMAS, "max_obs": MAX_OBS,
-            "status": "Preenchido" if done else "Incompleto" if filled else "Pendente", "cor": "green" if done else "amber" if filled else ""}
+            "status": "Preenchido" if done else "Incompleto" if filled else "Pendente", "cor": "green" if done else "amber" if filled else "red"}
 
 
 def save(lead: V2Lead, form, user_id: int) -> bool:

@@ -90,4 +90,4 @@ def test_contrato_na_ficha(app, r2):  # noqa: F811
     with app.app_context():
         doc_id = V2CofContrato.query.one().id
     contrato = _secoes(client, url)[2]
-    assert "1 gerado" in contrato and doc_id in contrato
+    assert ">Em andamento</span>" in contrato and doc_id in contrato
