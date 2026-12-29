@@ -515,6 +515,23 @@ def _cof_mandada(conn) -> None:
     conn.execute(text("UPDATE v2_cof_envio SET mandado_em = enviado_em WHERE mandado_em IS NULL"))
 
 
+def _aguardando_cof(conn) -> None:
+    """2.0.0-alfa.185: etapa Aguardando COF no Pipeline Closer. Quem estava em Reunião agendada com a última reunião já
+    realizada vai para ela, com o registro na ficha, contando o tempo desde o resultado da reunião."""
+    rows = conn.execute(text(
+        "SELECT l.id, m.result_at, l.sales_stage_at, l.updated_at FROM v2_lead l JOIN v2_meeting m ON m.lead_id = l.id "
+        "WHERE l.sales_stage = 'reuniao' AND l.onb_stage IS NULL AND m.status = 'compareceu' "
+        "AND m.id = (SELECT MAX(x.id) FROM v2_meeting x WHERE x.lead_id = l.id)")).all()
+    for lead_id, result_at, stage_at, updated_at in rows:
+        # vindos do banco como estão (texto no SQLite, data no Postgres): os dois lados têm o mesmo formato
+        at = max([d for d in (result_at, stage_at) if d] or [updated_at])
+        conn.execute(text("UPDATE v2_lead SET sales_stage = 'aguarda_cof', sales_stage_at = :at WHERE id = :i"),
+                     {"at": at, "i": lead_id})
+        conn.execute(text("INSERT INTO v2_lead_event (lead_id, at, kind, funnel, from_stage, to_stage, text) VALUES "
+                          "(:i, :at, 'etapa', 'vendas', 'reuniao', 'aguarda_cof', 'Reunião realizada')"),
+                     {"at": at, "i": lead_id})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -549,6 +566,7 @@ MIGRATIONS = [
     (29, "2.0.0-alfa.167 · notificações de cada pessoa no sino", _notificacoes),
     (30, "2.0.0-alfa.169 · metas e KPI’s por área e por colaborador", _metas_por_area),
     (31, "2.0.0-alfa.183 · COF: quando o link foi mandado ao candidato", _cof_mandada),
+    (32, "2.0.0-alfa.185 · Pipeline Closer: etapa Aguardando COF", _aguardando_cof),
 ]
 
 

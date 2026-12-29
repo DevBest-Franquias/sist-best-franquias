@@ -312,7 +312,7 @@ class _Done:
 
 
 SDR_BAR = ["novo", "tentativa", "retorno", "reagendar", "reuniao", "realizada"]  # realizada: 2.0.0-alfa.74
-SALES_BAR = ["reuniao", "cof", "apto_cfe", "alinhamentos", "assinatura"]
+SALES_BAR = ["reuniao", "aguarda_cof", "cof", "apto_cfe", "alinhamentos", "assinatura"]
 ONB_BAR = ["inicio", "implantacao"]
 BARS = {"sdr": SDR_BAR, "vendas": SALES_BAR, "onboarding": ONB_BAR}
 NEG_RESULTS = ("nao_con", "nao_confirmou", "nao_atendeu", "wa_nao", "meet_noshow_lead", "meet_noshow_closer")
@@ -408,7 +408,7 @@ def crm_lead(lead_id):
                            cof_ficha=cof_views.da_ficha(lead, cofs) if cof_pode else {},
                            cof_no_pipeline=no_pipeline(lead),
                            # a próxima etapa pede a COF (2.0.0-alfa.99): a seção já vem aberta
-                           cof_falta=lead.sales_stage == "reuniao" and crm.held(lead) and crm.cof_missing(lead),
+                           cof_falta=lead.sales_stage in crm.BEFORE_COF and crm.held(lead) and crm.cof_missing(lead),
                            cof_ligado=cof_pode and cof_publico.ligado(), items=items, journey=crm.journey(items),
                            finished=finished, notes=[i for i in items if i.kind == "nota"],
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,

@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.185] — 29/12/2026 · Etapa "Aguardando COF" no Pipeline Closer
+
+- **Pipeline Closer**: nova etapa "Aguardando COF", entre Reunião agendada e COF. Ao registrar que o lead compareceu à reunião, o card vai
+  para ela e a atividade "Enviar COF" é criada, também quando a COF já foi gerada e ainda não foi enviada.
+- Ao concluir a atividade com "COF enviada", o card segue para COF (prazo 10 dias) + Qualificação, como antes.
+- Os leads que estavam em Reunião agendada com a reunião já realizada foram para a nova etapa.
+
 ## [2.0.0-alfa.184] — 29/12/2026 · Foco sem a etiqueta "Próximo passo"
 
 - **Ficha do lead → Foco**: saiu a etiqueta "Próximo passo" de cima da primeira atividade.

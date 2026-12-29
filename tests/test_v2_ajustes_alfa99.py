@@ -135,6 +135,9 @@ def test_compareceu_cria_enviar_cof(app, r2):  # noqa: F811
 def test_enviar_cof_so_quando_falta(app, r2):  # noqa: F811
     closer, lead_id, _act = _scene(app)
     _gerar(closer, lead_id)
+    with app.app_context():
+        V2CofEnvio.query.one().mandado_em = crm.now_br()  # 2.0.0-alfa.185: gerada e não enviada também pede Enviar COF
+        db.session.commit()
     assert _registrar(app, closer, lead_id) == []
 
 

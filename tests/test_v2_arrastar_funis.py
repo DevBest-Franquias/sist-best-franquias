@@ -73,7 +73,7 @@ def test_closer_so_arrasta_depois_da_reuniao(app):
         db.session.commit()
     closer = login(app, "carla")
     card = _card(closer, "vendas", lead.id)
-    assert card["go"].split() == ["cof", "apto_cfe", "alinhamentos", "assinatura", "perda:perdido"] and "hold" not in card
+    assert card["go"].split() == ["aguarda_cof", "cof", "apto_cfe", "alinhamentos", "assinatura", "perda:perdido"] and "hold" not in card
     _set(app, lead.id, sales_stage="assinatura")
     assert "ganho:ganho" in _card(closer, "vendas", lead.id)["go"].split()
     _set(app, lead.id, onb_stage="inicio", sales_stage="ganho")

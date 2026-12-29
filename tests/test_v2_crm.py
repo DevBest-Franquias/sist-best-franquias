@@ -120,7 +120,7 @@ def test_crm_lead_through_both_funnels(app, client, monkeypatch):
                 data={"resultado": "compareceu", "granola": "https://notes.granola.ai/d/abc"})
     lead = _lead(app, "Maria Silva")
     # 2.0.0-alfa.74: o comparecimento é o ganho do SDR (Reunião realizada); no funil de vendas segue em Reunião agendada
-    assert lead.sdr_stage == "realizada" and lead.sales_stage == "reuniao"
+    assert lead.sdr_stage == "realizada" and lead.sales_stage == "aguarda_cof"  # 2.0.0-alfa.185
     # SDR não mexe mais no card depois do resultado
     sdr.post(f"{url}/etapa", data={"etapa": "perdido", "motivo": crm.SDR_LOST[0]})
     assert _lead(app, "Maria Silva").sdr_stage == "realizada"
@@ -147,7 +147,7 @@ def test_crm_lead_through_both_funnels(app, client, monkeypatch):
         assert sdr_moves == [("novo", "tentativa"), ("tentativa", "reuniao"), ("reuniao", "reagendar"),
                              ("reagendar", "reuniao"), ("reuniao", "realizada")]
         sales_moves = [e.to_stage for e in events if e.kind == "etapa" and e.funnel == "vendas"]
-        assert sales_moves == ["reuniao", None, "reuniao", "cof", "apto_cfe", "assinatura", "ganho"]
+        assert sales_moves == ["reuniao", None, "reuniao", "aguarda_cof", "cof", "apto_cfe", "assinatura", "ganho"]
         assert any(e.kind == "resultado" and "Não entrou" in (e.text or "") for e in events)
         assert all(e.user_id for e in events)
         # jornada no registro: prospecção → closers → (no-show) prospecção → closers → onboarding (do mais novo)

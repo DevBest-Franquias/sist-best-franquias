@@ -38,10 +38,13 @@ SDR_LABEL = dict(SDR_STAGES)
 # ganho do SDR (2.0.0-alfa.74): a reunião realizada, que só o closer registra (antes era a reunião agendada)
 SDR_WIN = "realizada"
 
-SALES_STAGES = [("reuniao", "Reunião agendada"), ("cof", "COF (prazo 10 dias) + Qualificação"), ("apto_cfe", "Apto para CFE"),
+# aguarda_cof (2.0.0-alfa.185): a reunião aconteceu e a COF ainda não foi enviada
+SALES_STAGES = [("reuniao", "Reunião agendada"), ("aguarda_cof", "Aguardando COF"),
+                ("cof", "COF (prazo 10 dias) + Qualificação"), ("apto_cfe", "Apto para CFE"),
                 ("alinhamentos", "Alinhamentos finais + Background check"), ("assinatura", "Assinatura e pagamento"),
                 ("ganho", "Ganho"), ("perda", "Perda")]
 SALES_LABEL = dict(SALES_STAGES)
+BEFORE_COF = ("reuniao", "aguarda_cof")  # daqui para a frente o lead precisa da COF gerada
 # Onboarding (2.0.0-alfa.22): o lead entra em Início do onboarding quando o closer marca Ganho e escolhe o
 # implantador; o ganho do onboarding (o implantador escolhe o consultor estratégico) leva o franqueado ao Ongoing
 ONB_STAGES = [("inicio", "Início do onboarding"), ("implantacao", "Em implantação"), ("ganho", "Ganho"),
@@ -959,7 +962,7 @@ def schedule(lead: V2Lead, form, user_id: int, commit: bool = True, activity=Non
             raise Refused("Essa reunião já tem resultado. Atualize a página.")
     elif lead.sdr_stage in ("novo", "perdido") or current is not None:
         raise Refused("Só dá para agendar a partir de Tentativa de contato, Retorno de contato ou Reagendar.")
-    if lead.sales_stage and lead.sales_stage != "reuniao":
+    if lead.sales_stage and lead.sales_stage not in BEFORE_COF:
         raise Refused("O lead já está no funil de vendas.")
     when = parse_when(form.get("quando"))
     if when is None:
@@ -1127,6 +1130,8 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int, canc
     if status == "compareceu" and lead.sdr_stage == "reuniao":
         _set_sdr(lead, SDR_WIN, user_id, "Ganho do SDR: reunião realizada", now)
     if status == "compareceu":
+        if lead.sales_stage == "reuniao":
+            _set_sales(lead, "aguarda_cof", user_id, "Reunião realizada", now)
         atividades.after_held(lead, meeting, user_id)
     if status in NO_SHOW:
         _set_sdr(lead, "reagendar", user_id, MEETING_STATUS[status], now)
@@ -1169,10 +1174,10 @@ def cof_missing(lead: V2Lead) -> bool:
 
 
 def _needs_cof(lead: V2Lead, to: str) -> bool:
-    if to in ("reuniao", "perda"):
+    if to in (*BEFORE_COF, "perda"):
         return False
     # quem já passou de COF enviada antes desta regra segue adiante; voltar para COF enviada pede a COF
-    return (to == "cof" or lead.sales_stage in ("reuniao", "perda")) and cof_missing(lead)
+    return (to == "cof" or lead.sales_stage in (*BEFORE_COF, "perda")) and cof_missing(lead)
 
 
 def move_sales(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = "", commit: bool = True,

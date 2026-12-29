@@ -167,7 +167,7 @@ def test_schedule_meeting_from_activity(app):
                                                   "quando": _fmt(_business(1))})
     [follow] = _open(app, lead.id)
     page = closer.get(f"/v2/crm/atividades/{follow.id}/concluir").get_data(as_text=True)
-    assert "Reunião realizada · COF enviada" in page
+    assert "COF enviada" in page  # 2.0.0-alfa.185: em Aguardando COF, sem repetir a reunião realizada
     closer.post(f"/v2/crm/atividades/{follow.id}/concluir", data={
         "resultado": "realizada", "prox_tipo": "ligacao_whatsapp", "prox_titulo": "Prazo da COF",
         "prox_quando": _fmt(_business(5))})
