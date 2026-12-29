@@ -4,9 +4,10 @@
 {% block main_class %}cp-main-hero{% endblock %}
 {% macro negrito(texto) %}{% for t, b in F.negrito(texto) %}{% if b %}<b>{{ t }}</b>{% else %}{{ t }}{% endif %}{% endfor %}{% endmacro %}
 {% block hero %}
-  <p class="cp-overline">Processo de franquia</p>
+  {#- 2.0.0-alfa.212: o nome de quem preenche é o destaque; o título do formulário vem menor, embaixo -#}
+  <p class="cp-hero-name">{{ 'Obrigado' if concluido else 'Olá' }}{% if nome %}, {{ nome }}{% endif %}!</p>
   <h1 class="cp-hero-title">{{ titulo }}</h1>
-  <p class="cp-hero-text">{% if concluido %}Obrigado, {{ nome }}! Já recebemos as suas respostas.{% else %}Olá, {{ nome }}! Queremos conhecer melhor o seu perfil para seguir com o seu processo de franquia.{% endif %}</p>
+  <p class="cp-hero-text">{% if concluido %}Já recebemos as suas respostas.{% else %}Queremos conhecer melhor o seu perfil para seguir com o seu processo de franquia.{% endif %}</p>
 {% endblock %}
 
 {% block content %}

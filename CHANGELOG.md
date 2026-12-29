@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.212] — 29/12/2026 · Formulário de qualificação: destaque para o nome do franqueado
+
+- No topo do formulário, o cumprimento com o nome (Olá, Paula!) passa a ser o destaque, e o título do formulário vem menor, embaixo. Sai a
+  frase Processo de franquia.
+
 ## [2.0.0-alfa.211] — 29/12/2026 · Ficha do lead: Qualificação realizada e seção Reunião
 
 - **Qualificação SDR**: o status Feita passa a ser Realizada.

@@ -8,8 +8,9 @@
 .cp-top img { display: block; width: 72px; height: auto; }
 .cp-top-hero .cp-wrap { max-width: 760px; padding-top: 24px; padding-bottom: 112px; }
 .cp-overline { margin: 48px 0 0; font-size: var(--fs-overline, 12px); font-weight: var(--weight-semibold); letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .72); }
-.cp-hero-title { margin: 12px 0 0; font-family: var(--font-display); font-size: clamp(32px, 6vw, 48px); font-weight: var(--weight-black); font-stretch: 125%; line-height: 1.05; letter-spacing: -.03em; color: var(--best-branco); max-width: 640px; }
-.cp-hero-text { margin: 16px 0 0; max-width: 560px; font-size: var(--fs-body-l); line-height: 1.5; color: rgba(255, 255, 255, .82); }
+.cp-hero-name { margin: 48px 0 0; font-family: var(--font-display); font-size: clamp(40px, 9vw, 64px); font-weight: var(--weight-black); font-stretch: 125%; line-height: 1.05; letter-spacing: -.03em; color: var(--best-branco); overflow-wrap: anywhere; }
+.cp-hero-title { margin: 14px 0 0; font-size: clamp(19px, 3.4vw, 24px); font-weight: var(--weight-bold); line-height: 1.3; color: var(--best-branco); max-width: 640px; }
+.cp-hero-text { margin: 8px 0 0; max-width: 560px; font-size: var(--fs-body-l); line-height: 1.5; color: rgba(255, 255, 255, .82); }
 .cp-main { flex: 1; padding: 24px 0 48px; }
 .cp-main-hero { margin-top: -80px; }
 .cp-main-hero .cp-wrap { max-width: 760px; }

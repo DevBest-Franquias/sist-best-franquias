@@ -126,7 +126,8 @@ def test_candidate_fills_the_form(app):
         cof_publico.ligar(True)
     c = app.test_client()
     page = c.get(f"/qualificacao/{TOKEN_FORM}").get_data(as_text=True)
-    assert "Olá, Paula!" in page and "Sobre você" in page and "Antes de começar" in page
+    assert '<p class="cp-hero-name">Olá, Paula!</p>' in page and "Processo de franquia" not in page
+    assert "Sobre você" in page and "Antes de começar" in page
     c.post(f"/qualificacao/{TOKEN_FORM}/aberto", headers=IP)
     e = _envio(app)
     assert e.qualificacao_aberta_em and e.status_qualificacao == "enviada"
