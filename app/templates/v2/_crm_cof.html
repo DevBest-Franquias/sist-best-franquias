@@ -2,7 +2,7 @@
     Usa cofs, cof (cof_telas), cof_pode, cof_no_pipeline, cof_falta, cof_ligado e cof_ficha (cof_views.da_ficha). -#}
 {% macro linha(texto, quando) %}<li class="{{ 'ok' if quando }}">{{ icon('check-circle' if quando else 'clock', 14) }}<span>{{ texto }}</span><small>{{ cof.br(quando, '%d/%m/%Y às %H:%M') if quando else 'Aguardando' }}</small></li>{% endmacro %}
 <details class="bp-sec" {{ 'open' if cofs or cof_falta }} id="cof">
-  <summary><span class="num">3</span><span>COF</span>{% if cofs %}<span class="bp-bd {{ 'green' if cofs[0].confirmado_em }}">{{ 'Confirmada' if cofs[0].confirmado_em else 'Pendente' }}</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+  <summary><span class="num">3</span><span>COF</span>{% set feita = cofs and cofs[0].confirmado_em %}<span class="bp-bd {{ 'green' if feita else ('amber' if cofs) }}">{{ 'Confirmada' if feita else ('Enviada' if cofs else 'Pendente') }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
   <div class="bp-sb v2-cof-lead">
     {% for c in cofs %}{% set libera = cof.liberado(c.confirmado_em) %}
     <a href="{{ url_for('v2.cof_envio', envio_id=c.id) }}"><b>{{ c.id_cof or 'COF' }}</b><small class="muted">enviada {{ cof.br(c.enviado_em, '%d/%m/%Y') }} · {% if c.confirmado_em %}confirmada {{ cof.br(c.confirmado_em, '%d/%m') }} · assina a partir de {{ cof.br(libera, '%d/%m') }}{% else %}recebimento pendente{% endif %}</small></a>

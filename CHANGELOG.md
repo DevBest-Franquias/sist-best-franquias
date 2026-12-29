@@ -20,6 +20,13 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
   registro de que ela foi abordada.
 - **Golden hour e Power Hour**: a partir de 01/01/2027 contam só o que for feito no BestPipe daquela data em diante.
 
+## [2.0.0-alfa.174] — 29/12/2026 · Mais espaço nas atividades do Foco
+
+- **Foco da ficha do lead**: mais espaço entre Próximo passo, título, data, status da confirmação e responsável.
+- **COF na ficha do closer**: mostra Pendente enquanto não foi gerada, Enviada enquanto espera a confirmação e Confirmada depois.
+  Os status das seções 3, 4 e 5 ficam alinhados à direita.
+- **Janelas**: no modo noturno, ficam mais claras que o fundo e com contorno, para não se confundir com a tela atrás.
+
 ## [2.0.0-alfa.173] — 29/12/2026 · Gerar contrato mais enxuto
 
 - **Gerar contrato e aditivo**: saíram os quadros de onde vêm os dados e o resumo dos campos que faltam. Os passos agora são

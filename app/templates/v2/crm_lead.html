@@ -310,9 +310,9 @@
           <div class="bp-fx grow">
             {% if loop.first %}<span class="bp-bd brand nxt">Próximo passo</span>{% endif %}
             <b>{{ a.title }}</b>
-            {% set waits = reply_status(a) == 'aguardando' %}<span>{% if st == 'late' and a.id not in dialed() %}<em class="late">{{ 'Prazo vencido' if waits else 'Atrasada' }}</em> · {% endif %}{{ 'Resposta até ' if waits }}{{ when_label(a.due_at, now) }}
+            {% set waits = reply_status(a) == 'aguardando' %}<span class="bp-fwhen"><span>{% if st == 'late' and a.id not in dialed() %}<em class="late">{{ 'Prazo vencido' if waits else 'Atrasada' }}</em> · {% endif %}{{ 'Resposta até ' if waits }}{{ when_label(a.due_at, now) }}</span>
             {#- a presença, pequena e ao lado da data: na atividade de confirmar (alfa.160) e na da reunião (alfa.169) -#}
-            {%- if a.kind in ('confirm', 'meeting') %} {{ confirm_chip(meetings|selectattr('id', 'equalto', a.meeting_id)|first, True) }}{% endif %}</span>
+            {%- if a.kind in ('confirm', 'meeting') %}{{ confirm_chip(meetings|selectattr('id', 'equalto', a.meeting_id)|first, True) }}{% endif %}</span>
             <span class="bp-fown">{{ avatar(people.get(a.owner_id), 'v2-avatar bp-fav') }}{{ person(people, a.owner_id) }}{% if a.owner_id == current_user.id %} (você){% endif %}</span>
           </div>
           {% if a.kind == 'meeting' %}
