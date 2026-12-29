@@ -54,7 +54,7 @@ GOALS0 = {"sdr": [{"ind": "show", "per": "mes", "qty": 20, "main": True}, {"ind"
                   {"ind": "rate", "per": "mes", "qty": 70}],
           "closer": [{"ind": "c_won", "per": "mes", "qty": 4, "main": True}, {"ind": "c_show", "per": "mes", "qty": 20},
                      {"ind": "c_cof", "per": "mes", "qty": 10}]}
-CONNECTED = ("agendou", "ligar_depois", "sem_interesse", "invalido")
+CONNECTED = ("agendou", "ligar_depois", "desligou", "sem_interesse", "invalido")
 MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
           "novembro", "dezembro"]
 WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]

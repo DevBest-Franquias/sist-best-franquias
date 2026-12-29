@@ -102,7 +102,7 @@ def test_mesma_pessoa_sdr_e_closer(app):
     admin.post(f"{url}/reuniao", data=form)
     with app.app_context():
         found = at.results_for(db.session.get(V2Activity, t1), db.session.get(V2Lead, lead_id))
-        assert [r.id for r in found] == ["agendou", "nao_atendeu"]
+        assert [r.id for r in found] == ["agendou", "desligou", "sem_interesse", "nao_atendeu"]
 
 
 def test_editar_ao_lado_do_botao(app):
@@ -110,3 +110,41 @@ def test_editar_ao_lado_do_botao(app):
     _page, focus = _focus(admin, lead_id, "sdr")
     actions = focus.split('<div class="bp-fa">')[1].split("</div>")[0]
     assert "Ligar</a>" in actions and "bp-fedit" in actions.split("Ligar</a>")[1]
+
+
+def test_conectada_com_mais_opcoes(app):
+    """2.0.0-alfa.156: desligou no início (nova tentativa) e não desejou seguir (perdido); janela sem quadro e sem título."""
+    admin, lead_id, _url, _form = _ready(app)
+    t1 = _t1(app, lead_id)
+    page = admin.get(f"/v2/crm/atividades/{t1}/concluir").get_data(as_text=True).split("data-modal-body")[1]
+    assert "bp-facts" not in page and "<legend class=visually-hidden>" in page and "ou recusou" not in page
+    connected = page.split(">Conectada<")[1]
+    assert "Atendeu e desligou logo no início" in connected and "Sem interesse</b>" not in connected
+    assert "Atendeu, ouviu a proposta e não desejou seguir" in connected
+    admin.post(f"/v2/crm/atividades/{t1}/concluir", data={"resultado": "desligou"})
+    [t2] = _open(app, lead_id)
+    assert t2.kind == "t2"
+    with app.app_context():
+        assert db.session.get(V2Activity, t1).result_label == "Conectada · atendeu e desligou logo no início"
+        count = at.wa_count(db.session.get(V2Lead, lead_id).sdr_id)
+    admin.post(f"/v2/crm/atividades/{t2.id}/concluir", data={"resultado": "desligou"})  # na T2: não perde o lead nem conta
+    [again] = _open(app, lead_id)
+    with app.app_context():
+        lead = db.session.get(V2Lead, lead_id)
+        assert (again.type, again.kind, lead.sdr_stage, at.wa_count(lead.sdr_id)) == ("ligacao", None, "tentativa", count)
+    admin.post(f"/v2/crm/atividades/{again.id}/concluir", data={"resultado": "sem_interesse"})
+    with app.app_context():
+        assert db.session.get(V2Lead, lead_id).sdr_stage == "perdido"
+
+
+def test_conectada_com_a_reuniao_marcada_so_registra(app):
+    admin, lead_id, url, form = _ready(app)
+    t1 = _t1(app, lead_id)
+    admin.post(f"{url}/reuniao", data=form)
+    page = admin.get(f"/v2/crm/atividades/{t1}/concluir").get_data(as_text=True)
+    assert "A reunião já está marcada" not in page and page.split(">Conectada<")[1].count("bp-ropt") == 3
+    admin.post(f"/v2/crm/atividades/{t1}/concluir", data={"resultado": "sem_interesse"})
+    with app.app_context():
+        assert db.session.get(V2Lead, lead_id).sdr_stage == "reuniao"
+        assert V2Meeting.query.filter_by(lead_id=lead_id).one().status == "agendada"
+    assert {a.kind for a in _open(app, lead_id)} == {"meeting", "confirm"}

@@ -35,8 +35,10 @@ HAS_CALL = {"ligacao", "ligacao_whatsapp"}
 HAS_WA = {"whatsapp", "ligacao_whatsapp"}
 # Ligação não conectada: por que não falamos (2.0.0-alfa.123). Vai no resultado como "nao_con:caixa"
 NO_TALK = ("nao_con", "nao_atendeu")  # tentativa do SDR (cria a próxima sozinha) | demais etapas
-REASONS = {"nao": "Não atendeu", "caixa": "Caixa postal", "ocupado": "Ocupado ou recusou",
+REASONS = {"nao": "Não atendeu", "caixa": "Caixa postal", "ocupado": "Ocupado",
            "fora": "Desligado ou fora de área"}
+# Ligação conectada que não rendeu (2.0.0-alfa.156)
+HUNG_UP, NOT_KEEN = "atendeu e desligou logo no início", "atendeu, ouviu a proposta e não desejou seguir"
 T_KINDS = ("t1", "t2", "wa_send", "wa_wait")  # fases da Tentativa de contato
 WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 WEEKDAYS_LONG = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
@@ -664,8 +666,11 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
     if stage in ("reuniao", "realizada") and before_meeting(activity, lead):
         # 2.0.0-alfa.135: a reunião já foi agendada por fora desta atividade; aqui só se registra o que aconteceu nela
         label = "Conectada · reunião agendada com o closer" if is_call else "Reunião agendada com o closer"
-        out.append(Result("agendou", label, no_next=True, note="A reunião já está marcada: a atividade é concluída"))
+        out.append(Result("agendou", label, no_next=True, note=""))
         if is_call:
+            # só registram a ligação: a reunião marcada continua (para desmarcar, Cancelar no Agendamento de reunião)
+            out.append(Result("desligou", f"Conectada · {HUNG_UP}", no_next=True, note=""))
+            out.append(Result("sem_interesse", f"Conectada · {NOT_KEEN}", no_next=True, note=""))
             out.append(Result("nao_atendeu", "Não conectada", no_next=True, hint="Não conseguimos falar com ninguém"))
         return out
     if kind == "wa_wait":
@@ -688,7 +693,10 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
         back = 'Move automaticamente para "Reagendar" e volta para o SDR'
         out.append(Result("reagendar", "Potencial franqueado pediu para reagendar (antes da reunião)", to="reagendar",
                           next={"type": "ligacao", "hours": 1, "title": "Reagendar reunião"}, note=back))
-        out.append(Result("sem_interesse", "Sem interesse", to="reagendar", note=back,
+        call = is_call and kind != "confirm"
+        if call:
+            out.append(Result("desligou", f"Conectada · {HUNG_UP}", auto=True))
+        out.append(Result("sem_interesse", f"Conectada · {NOT_KEEN}" if call else "Sem interesse", to="reagendar", note=back,
                           next={"type": "ligacao", "hours": 1, "title": "Retomar contato (sem interesse na reunião)"}))
         return out
     if stage not in ("tentativa", "retorno", "reagendar"):
@@ -716,7 +724,9 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
                       "Reunião agendada com o closer", to="reuniao", meet=True, no_next=True))
     out.append(Result("ligar_depois", f"{prefix}pediu para retornar contato" if prefix else "Pediu para falar depois",
                       to="retorno", ret=True))
-    out.append(Result("sem_interesse", f"{prefix}sem interesse" if prefix else "Sem interesse", to="perdido",
+    if is_call:
+        out.append(Result("desligou", f"{prefix}{HUNG_UP}", auto=True))
+    out.append(Result("sem_interesse", f"{prefix}{NOT_KEEN}" if prefix else "Sem interesse", to="perdido",
                       loss="Sem interesse no momento"))
     out.append(Result("invalido", f"{prefix}número errado / não é a pessoa" if prefix else
                       "Número inválido / não é a pessoa", to="perdido", loss="Contato inválido"))
@@ -842,15 +852,16 @@ def suggestion(result: Result, activity: V2Activity, lead: V2Lead) -> dict | Non
     if result.no_next or (result.to in ("perdido", "perda", "ganho")):
         return None
     owner = _owner_for(result, activity, lead)
-    if result.id == "nao_con" and next_cadence_step(activity) is not None:
+    again = result.id in ("nao_con", "desligou")  # nova tentativa criada pelo sistema
+    if again and next_cadence_step(activity) is not None:
         return None  # o próximo passo da cadência escolhida já está agendado (2.0.0-alfa.129)
-    if result.id == "nao_con":
+    if again:
         due = slot_next(owner)
         if lead.sdr_stage == "tentativa" and activity.kind == "t1":
             step = _t2_step()
             return {"type": step.get("type", "ligacao"), "title": step["title"], "due": due, "auto": True,
                     "kind": "t2", "info": "Criada automaticamente · regra manhã/tarde no horário de operação"}
-        if lead.sdr_stage == "tentativa" and activity.kind == "t2":
+        if lead.sdr_stage == "tentativa" and activity.kind == "t2" and result.id == "nao_con":
             tpl = template_by_key("t1")
             return {"type": "whatsapp", "title": "Enviar WhatsApp", "due": due, "auto": True, "kind": "wa_send",
                     "template": tpl.id if tpl else None,

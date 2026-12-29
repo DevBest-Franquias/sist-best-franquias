@@ -8,6 +8,9 @@
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
 
+  {#- 2.0.0-alfa.156: na ligação, a janela vai direto ao resultado, sem o quadro da atividade nem o título Resultado -#}
+  {% set lost = results|selectattr('id', 'in', no_talk)|first %}
+  {% if not lost %}
   {#- 2.0.0-alfa.145: o que é, de quem e quando, cada um no seu lugar -#}
   {% set owner_id = lead.impl_id or activity.owner_id if lead.onb_stage else activity.owner_id %}
   <div class="bp-facts"><dl>
@@ -16,6 +19,7 @@
     <div><dt>Quando</dt><dd>{{ when_label(activity.due_at, now) }}</dd></div>
     <div><dt>{{ 'Implantador' if lead.onb_stage and owner_id == lead.impl_id else 'Responsável' }}</dt><dd class="bp-facts-who">{% if owner_id in people %}{{ avatar(people[owner_id], 'v2-avatar') }}{% endif %}<span>{{ person(people, owner_id) }}</span></dd></div>
   </dl></div>
+  {% endif %}
   {% if dialing %}<div class="v2-call-live" data-call-live></div>{% endif %}
   {% if activity.kind == 'meeting' %}
     {#- 2.0.0-alfa.81: o closer registra também antes do horário -#}
@@ -29,15 +33,14 @@
   <form method="post" action="{{ url_for('v2.crm_atividade_concluir', activity_id=activity.id) }}" data-complete>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back }}">
     <fieldset class="field">
-      <legend>Resultado <span class="req">*</span></legend>
+      <legend{{ ' class=visually-hidden' if lost }}>Resultado <span class="req">*</span></legend>
       {% macro option(r, value, label, sub, reason='') -%}
         <label class="bp-ropt {{ 'neg' if r.to in ('perdido', 'perda') }}{{ ' is-off' if r.blocked }}">
           <input type="radio" name="resultado" value="{{ value }}" required data-res="{{ r.id }}" {{ 'data-reason=%s'|format(reason) if reason }} {{ 'data-meet' if r.meet }} {{ 'disabled' if r.blocked }} {{ 'checked' if results|length == 1 }}>
-          <span><b>{{ label }}</b>{% if sub %}<small>{% if r.blocked %}{{ r.blocked }}{% elif r.note %}{{ r.note }}{% else %}{% if r.hint %}{{ r.hint }} · {% endif %}{% if r.to %}Move para {{ stage_name(r) }}{% if r.loss %} ({{ r.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}{% endif %}</small>{% endif %}</span>
+          <span><b>{{ label }}</b>{% if sub and r.note != '' %}<small>{% if r.blocked %}{{ r.blocked }}{% elif r.note %}{{ r.note }}{% else %}{% if r.hint %}{{ r.hint }} · {% endif %}{% if r.to %}Move para {{ stage_name(r) }}{% if r.loss %} ({{ r.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}{% endif %}</small>{% endif %}</span>
         </label>
       {%- endmacro %}
       {#- 2.0.0-alfa.123: ligação separada em Não conectada (com o motivo) e Conectada -#}
-      {% set lost = results|selectattr('id', 'in', no_talk)|first %}
       <div class="bp-res" role="radiogroup" aria-label="Resultado">
         {% if lost %}
         <p class="bp-res-h">{{ lost.label }}<small>{% if lost.hint %}{{ lost.hint }} · {% endif %}{% if lost.to %}Move para {{ stage_name(lost) }}{% if lost.loss %} ({{ lost.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}</small></p>

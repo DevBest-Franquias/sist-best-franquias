@@ -421,7 +421,7 @@ def test_closer_marks_not_answered_and_gets_a_new_try(app, cena):
     assert 'value="nao_atendeu:ocupado"' in admin.get(url).get_data(as_text=True)
     admin.post(url, data={"resultado": "nao_atendeu:ocupado"})
     with app.app_context():
-        assert db.session.get(V2Activity, cena["act"]).result_label == "Não conectada · ocupado ou recusou"
+        assert db.session.get(V2Activity, cena["act"]).result_label == "Não conectada · ocupado"
         new = V2Activity.query.filter_by(lead_id=cena["lead"], done=False, cancelled=False).one()
         assert (new.title, new.owner_id, db.session.get(V2Lead, cena["lead"]).sales_stage) == (
             "Nova tentativa de contato", cena["sdr2"], "cof")
