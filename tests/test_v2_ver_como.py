@@ -1,7 +1,8 @@
-"""Ver como: o admin vê o sistema como outra pessoa, sem gravar nada (2.0.0-alfa.126)."""
+"""Ver como: o admin vê o sistema como outra pessoa (2.0.0-alfa.126); o admin master também age, no próprio nome
+(2.0.0-alfa.163)."""
 from app import db
 from app.models import User
-from app.v2.models import V2Lead
+from app.v2.models import V2Activity, V2Lead, V2LeadEvent
 from tests.conftest import login
 from tests.test_v2 import add_user
 from tests.test_v2_play import BOARD, _board, _get, _lead
@@ -37,8 +38,18 @@ def test_ve_exatamente_o_que_a_pessoa_ve(app):
     assert "Bia Reis" in _board(admin) and "Vendo como" not in _board(admin)
 
 
-def test_nada_e_gravado(app):
+def _admin_id(app, master=True):
+    with app.app_context():
+        me = User.query.filter_by(username="admin").one()
+        me.is_superadmin = master
+        db.session.commit()
+        assert me.is_master is master
+        return me.id
+
+
+def test_admin_comum_nao_grava_nada(app):
     sergio = add_user(app, "sergio", pd_role="sdr")
+    _admin_id(app, master=False)
     lead = _lead(app, sdr=sergio)
     admin = login(app, "admin")
     _enter(admin, sergio)
@@ -112,3 +123,67 @@ def test_quem_ainda_nao_fez_o_primeiro_acesso(app):
     admin = login(app, "admin")
     _enter(admin, sergio)
     assert "Vendo como" in _board(admin)
+
+
+def test_admin_master_age_no_proprio_nome(app):
+    """2.0.0-alfa.163: o que ele faz vale e sai no nome dele; o responsável continua sendo a pessoa vista."""
+    sergio, me = add_user(app, "sergio", pd_role="sdr"), _admin_id(app)
+    lead, solto = _lead(app, sdr=sergio), _lead(app, "Bia Reis", "21987654322")
+    admin = login(app, "admin")
+    _enter(admin, sergio)
+    assert "Ações no seu nome" in _board(admin)
+    for item in (lead, solto):
+        admin.post(f"/v2/crm/leads/{item}/play")
+        assert _get(app, item).sdr_stage == "tentativa" and _get(app, item).sdr_id == sergio
+    admin.post(f"/v2/crm/leads/{lead}/nota", data={"texto": "Prefere falar cedo"})
+    admin.post("/v2/crm/leads/novo", data={"nome": "Nova Pessoa", "telefone": "21987650000", "base": "individual"})
+    with app.app_context():
+        first = V2Activity.query.filter_by(lead_id=lead, done=False, cancelled=False).one()
+        first_id = first.id
+        assert first.owner_id == sergio
+        when = first.due_at
+    admin.post(f"/v2/crm/atividades/{first_id}/concluir", data={"resultado": "nao_con:caixa"})
+    admin.post("/v2/crm/atividades/nova", data={"lead": lead, "tipo": "whatsapp", "titulo": "Mandar material",
+                                               "quando": f"{when:%Y-%m-%d}T10:00"})
+    with app.app_context():
+        done = db.session.get(V2Activity, first_id)
+        assert done.done and done.done_by == me and done.owner_id == sergio
+        assert all(a.owner_id == sergio for a in V2Activity.query.filter_by(lead_id=lead))
+        new = V2Lead.query.filter_by(name="Nova Pessoa").one()
+        assert (new.sdr_id, new.created_by) == (sergio, me)
+        events = V2LeadEvent.query.filter(V2LeadEvent.lead_id.in_([lead, solto, new.id])).all()
+        assert me in {e.user_id for e in events} and sergio not in {e.user_id for e in events}
+        assert V2LeadEvent.query.filter_by(lead_id=lead, kind="nota").one().user_id == me
+    page = admin.get(f"/v2/crm/leads/{lead}").get_data(as_text=True)
+    assert "Vendo como <b>Sergio</b>" in page and "Prefere falar cedo" in page  # a tela continua a da pessoa
+
+
+def test_admin_master_nao_mexe_na_conta_por_ali(app):
+    sergio, me = add_user(app, "sergio", pd_role="sdr"), _admin_id(app)
+    admin = login(app, "admin")
+    _enter(admin, sergio)
+    with app.app_context():
+        names = [db.session.get(User, i).name for i in (sergio, me)]
+    for path in ("/conta", "/v2/conta"):
+        page = admin.post(path, data={"action": "name", "name": "Trocado"}, follow_redirects=True).get_data(as_text=True)
+        assert "não muda por aqui" in page
+    with app.app_context():
+        assert [db.session.get(User, i).name for i in (sergio, me)] == names
+
+
+def test_ligacao_do_admin_master_na_visao_da_pessoa(app):
+    from app.goals import now_br
+    from app.v2.models import V2Call
+
+    sergio, me = add_user(app, "sergio", pd_role="sdr"), _admin_id(app)
+    lead = _lead(app, sdr=sergio)
+    with app.app_context():
+        call = V2Call(ref="r1", created_at=now_br(), started_at=now_br(), user_id=me, lead_id=lead,
+                      phone="21987654321", status="chamando", source="bestpipe")
+        db.session.add(call)
+        db.session.commit()
+        call_id = call.id
+    admin = login(app, "admin")
+    _enter(admin, sergio)
+    assert admin.get(f"/v2/crm/ligacoes/{call_id}/estado").status_code == 200
+    assert login(app, "sergio").get(f"/v2/crm/ligacoes/{call_id}/estado").status_code == 302  # sem permissão

@@ -136,6 +136,9 @@ def test_confirmacao_no_card_do_funil(app):
             db.session.commit()
 
     assert all("Aguardando confirmação" in card for card in cards())
+    with app.app_context():
+        at = db.session.get(V2Meeting, meeting_id).starts_at
+    assert all(f"{atividades.WEEKDAYS_LONG[at.weekday()]}, {at:%d/%m %H:%M}" in card for card in cards())
     change(confirmed_at=now_br())
     assert all(">Confirmada<" in card.replace("</svg>", ">") for card in cards())
     change(confirmed_at=None, starts_at=now_br() - timedelta(hours=1))

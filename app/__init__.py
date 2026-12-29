@@ -39,6 +39,7 @@ def load_user(session_id: str):
 
 # Repositório: public/static é servido pela CDN na Vercel e pelo Flask no resto.
 WEEKDAYS_BR = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
+WEEKDAYS_LONG = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
 PUBLIC_STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "static")
 
 
@@ -176,6 +177,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.jinja_env.filters["duration"] = format_duration
     app.jinja_env.filters["br_datetime_local"] = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else "—"
     app.jinja_env.filters["dia_sem"] = lambda d: f"{WEEKDAYS_BR[d.weekday()]} {d:%d/%m}" if d else "—"  # ter 29/12
+    app.jinja_env.filters["semana"] = lambda d: WEEKDAYS_LONG[d.weekday()] if d else ""
     app.jinja_env.filters["sem"] = lambda d: WEEKDAYS_BR[d.weekday()] if d else ""
     app.jinja_env.filters["pct"] = format_percent
     app.jinja_env.filters["num"] = lambda v: f"{v:,}".replace(",", ".")
@@ -212,6 +214,8 @@ def create_app(config: dict | None = None) -> Flask:
     from . import ver_como
     app.before_request_funcs.setdefault(None, []).insert(0, ver_como.gate)  # antes das outras regras de acesso
     app.jinja_env.globals["ver_como_ativo"] = ver_como.active
+    app.jinja_env.globals["ver_como_pessoa"] = ver_como.seen
+    app.jinja_env.globals["ver_como_age"] = ver_como.can_act
     app.jinja_env.globals["ver_como_pode"] = lambda person: ver_como.allowed(current_user, person)
 
     @app.before_request

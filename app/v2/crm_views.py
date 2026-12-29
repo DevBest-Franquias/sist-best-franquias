@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from flask import abort, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user
 
+from .. import ver_como
 from ..goals import today_br
 from ..models import db
 from . import atividades, bp, crm, duracao_reuniao, espelho, onboarding, resumo_reuniao, telefonia
@@ -434,7 +435,8 @@ def _act(lead_id: int, who: str):
 def crm_play(lead_id):
     """Play do card em Lead novo: leva para Tentativa de contato com o SDR que clicou e continua no pipeline."""
     try:
-        lead = crm.play(lead_id, current_user)
+        seen = ver_como.seen()  # admin master vendo como o SDR: o lead fica com o SDR, e o registro, no nome do admin
+        lead = crm.play(lead_id, seen if seen is not None and crm.is_sdr(seen) else current_user, by=current_user.id)
     except crm.Refused as refused:
         db.session.rollback()
         flash(str(refused), "error")

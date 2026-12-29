@@ -24,6 +24,7 @@ from datetime import date, datetime, timedelta
 from flask_login import current_user
 from sqlalchemy import and_, case, func, or_
 
+from .. import ver_como
 from ..goals import month_end, now_br
 from ..models import User, db
 from ..normalize import normalize_email, normalize_name, normalize_phone
@@ -334,7 +335,7 @@ def create(form, user_id: int) -> V2Lead:
     found = registered(phone)
     if found:
         raise Duplicate(phone, found)
-    sdr_id = user_id
+    sdr_id = ver_como.person_id(user_id)
     if is_team() and "sdr" in form:
         sdrs = {u.id for u in sdrs_only()}
         sdr_id = _user_id(form.get("sdr"))
@@ -373,7 +374,7 @@ def create_from_cof(envio, user_id: int) -> tuple[V2Lead, bool]:
     now = now_br()
     lead = V2Lead(name=normalize_name(envio.nome_completo)[:255] or envio.nome_completo[:255], phone=phone,
                   email=normalize_email(envio.email) if envio.email else None, category="outbound",
-                  origin=COF_ORIGIN, sdr_id=None, closer_id=user_id, sdr_stage=SDR_WIN, sdr_stage_at=now,
+                  origin=COF_ORIGIN, sdr_id=None, closer_id=ver_como.person_id(user_id), sdr_stage=SDR_WIN, sdr_stage_at=now,
                   entrada=ENTRY_COF, created_at=now, created_by=user_id, updated_at=now)
     db.session.add(lead)
     db.session.flush()
@@ -383,7 +384,7 @@ def create_from_cof(envio, user_id: int) -> tuple[V2Lead, bool]:
     _set_sales(lead, "cof", user_id, f"Direto em {SALES_LABEL['cof']}: qualificado e apresentado ao vivo, sem o fluxo do SDR",
                now)
     atividades.create(lead, "ligacao_whatsapp", "Prazo da COF: verificar liberação para CFE", now + timedelta(days=10),
-                      user_id, user_id, auto=True)
+                      lead.closer_id, user_id, auto=True)
     db.session.commit()
     return lead, True
 
@@ -881,9 +882,11 @@ def play_blocker(lead: V2Lead, user) -> str | None:
     return None
 
 
-def play(lead_id: int, user) -> V2Lead:
+def play(lead_id: int, user, by: int | None = None) -> V2Lead:
     """Botão de play do card em Lead novo: o lead passa a ser do SDR que clicou e vai para Tentativa de contato, com a
-    primeira atividade. Líder ou admin sem a função SDR inicia pelo SDR que já é o responsável."""
+    primeira atividade. Líder ou admin sem a função SDR inicia pelo SDR que já é o responsável. by: quem clicou, quando é o
+    admin master vendo como o SDR."""
+    by = by or user.id
     # a linha fica travada até gravar: com dois cliques juntos, o segundo já vê o lead iniciado
     lead = V2Lead.query.filter_by(id=lead_id).with_for_update().populate_existing().first()
     if lead is None:
@@ -898,8 +901,8 @@ def play(lead_id: int, user) -> V2Lead:
         old = people().get(lead.sdr_id)
         lead.sdr_id = user.id
         _log(lead, "responsavel", text=f"SDR: {old.display_name if old else '—'} → {user.display_name} · iniciou o contato",
-             user_id=user.id)
-    move_sdr(lead, "tentativa", user.id)
+             user_id=by)
+    move_sdr(lead, "tentativa", by)
     return lead
 
 
@@ -1015,12 +1018,12 @@ def schedule(lead: V2Lead, form, user_id: int, commit: bool = True, activity=Non
         atividades.on_meeting_replaced(replacing)
         _log(lead, "resultado", funnel="vendas", user_id=user_id, at=now,
              text=f"Reunião de {replacing.starts_at:%d/%m %H:%M}: {MEETING_STATUS['noshow_lead']} · remarcada")
-    meeting = V2Meeting(lead_id=lead.id, sdr_id=lead.sdr_id or user_id, closer_id=closer_id, starts_at=when,
+    meeting = V2Meeting(lead_id=lead.id, sdr_id=lead.sdr_id or ver_como.person_id(user_id), closer_id=closer_id, starts_at=when,
                         mode=mode, link=link[:500] if mode == "online" else None, place=place, rescheduled=again,
                         status="agendada", created_at=now, created_by=user_id)
     db.session.add(meeting)
     if lead.sdr_id is None:
-        lead.sdr_id = user_id
+        lead.sdr_id = ver_como.person_id(user_id)
     lead.closer_id = closer_id
     closer = db.session.get(User, closer_id)
     what = "Reunião reagendada" if again else "Reunião agendada"

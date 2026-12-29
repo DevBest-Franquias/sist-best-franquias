@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.163] — 29/12/2026 · Admin master age no Vendo como, no próprio nome
+
+- **Vendo como**: o admin master pode fazer tudo na visão de outra pessoa, e cada ação fica registrada no nome dele. As telas continuam as da
+  pessoa. Lead novo, atividade nova e play feitos ali ficam com a pessoa vista como responsável. O admin comum segue só visualizando.
+- O que é da conta da pessoa (nome, senha, foto, conexão da API4COM, cenário do simulador) não muda por ali.
+- **Editar atividade** sem escolher o responsável mantém o responsável que ela já tinha.
+- **Card de Reunião agendada**: a data da reunião vem com o dia da semana (Quinta, 31/12 08:30).
+- **Ficha do lead**: menos espaço em volta de Anexar arquivo e Salvar anotação.
+
 ## [2.0.0-alfa.162] — 29/12/2026 · Confirmar presença: só o link confirma
 
 - **Concluir Confirmar presença na reunião**: sem o quadro da atividade, com três opções: Confirmada via link (só o sistema marca, quando o

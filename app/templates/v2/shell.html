@@ -45,8 +45,9 @@
 {#- Admin vendo o sistema como outra pessoa (app/ver_como.py). Desde a 2.0.0-alfa.147, reduzido no rodapé do menu; no celular,
     em que o menu fica fechado, na faixa do botão que abre ele -#}
 {% macro ver_como_bar() %}{% if ver_como_ativo() %}
-<div class="v2-ver-como" role="status" title="Vendo como {{ current_user.display_name }} ({{ current_user.v2_level }}): só visualização, nada é gravado">
-  {{ icon('eye', 16) }}<span class="v2-ver-como-who"><small>Vendo como <b>{{ current_user.display_name }}</b></small><small>Só visualização</small></span>
+{% set seen = ver_como_pessoa() %}{% set acts = ver_como_age() %}
+<div class="v2-ver-como" role="status" title="Vendo como {{ seen.display_name }} ({{ seen.v2_level }}): {{ 'o que você fizer é gravado no seu nome' if acts else 'só visualização, nada é gravado' }}">
+  {{ icon('eye', 16) }}<span class="v2-ver-como-who"><small>Vendo como <b>{{ seen.display_name }}</b></small><small>{{ 'Ações no seu nome' if acts else 'Só visualização' }}</small></span>
   <form method="post" action="{{ url_for('v2.ver_como_sair') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm" type="submit" title="Voltar para minha conta" aria-label="Voltar para minha conta">{{ icon('log-out', 14) }}<span>Voltar</span></button></form>
 </div>
 {% endif %}{% endmacro %}

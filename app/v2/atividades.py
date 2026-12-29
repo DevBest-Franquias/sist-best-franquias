@@ -23,6 +23,7 @@ from datetime import date, datetime, time, timedelta
 
 from flask_login import current_user
 
+from .. import ver_como
 from ..goals import now_br
 from ..models import User, db
 from .models import V2Activity, V2Cadence, V2Document, V2Lead, V2LeadEvent, V2Meeting, V2Template
@@ -509,7 +510,7 @@ def start_contact(lead: V2Lead, user_id: int | None) -> V2Activity | None:
         return apply_cadence(lead, cadence, user_id)
     step = (cadence.steps[0] if cadence and cadence.steps else
             {"type": "ligacao", "title": "T1 - Primeira tentativa de ligação"})
-    owner = lead.sdr_id or user_id
+    owner = lead.sdr_id or ver_como.person_id(user_id)
     return create(lead, step.get("type", "ligacao"), step["title"], now_br() + timedelta(minutes=15), owner, user_id,
                   kind="t1", cadence_id=cadence.id if cadence else None, cadence_step=0, auto=True)
 
@@ -905,7 +906,7 @@ def can_report(activity: V2Activity, lead: V2Lead, dialing: bool = False) -> boo
 
     if can_complete(activity, lead):
         return True
-    return (dialing and activity.type in HAS_CALL or current_user.id in telefonia.dialed().get(activity.id, ())) and (
+    return (dialing and activity.type in HAS_CALL or any(map(ver_como.is_me, telefonia.dialed().get(activity.id, ())))) and (
         crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead))
 
 
@@ -1024,10 +1025,11 @@ def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | 
     if not title or due is None:
         raise Refused("Informe o que fazer e quando.")
     # quem não é do time agenda para si (2.0.0-alfa.147: antes, com a reunião marcada, a do SDR ia para o closer)
-    owner = (crm.owner_of(lead) if crm.is_team() else None) or user_id
+    seen = ver_como.person_id(None)  # o admin master, na visão de outra pessoa, agenda para ela
+    owner = seen or (crm.owner_of(lead) if crm.is_team() else None) or user_id
     if crm.is_team() and form.get("responsavel"):
         owner = crm._user_id(form.get("responsavel")) or owner
-    if activity is not None and not crm.is_team():
+    if activity is not None and not (crm.is_team() and form.get("responsavel")):
         owner = activity.owner_id
     if activity is not None and reply_status(activity) == "aguardando":
         raise Refused("A atividade está aguardando a resposta do cliente: mude o status para Respondido antes de reagendar.")
@@ -1063,7 +1065,7 @@ def delete(activity: V2Activity, lead: V2Lead, user_id: int) -> None:
 def apply_cadence(lead: V2Lead, cadence: V2Cadence, user_id: int | None) -> V2Activity | None:
     """Cria as atividades de uma cadência (dia 0 = agora; os outros dias às 10h), no horário do SDR. Devolve a
     primeira. Quem chama grava."""
-    owner = lead.sdr_id or user_id
+    owner = lead.sdr_id or ver_como.person_id(user_id)
     now, first = now_br(), None
     for index, step in enumerate(cadence.steps):
         day = int(step.get("day") or 0)

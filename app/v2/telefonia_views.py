@@ -7,6 +7,7 @@ from flask import abort, flash, jsonify, redirect, render_template, request, url
 from flask_login import current_user
 from sqlalchemy import or_
 
+from .. import ver_como
 from ..models import db
 from . import atividades as at
 from . import bp, crm
@@ -28,7 +29,7 @@ def _call(call_id: int) -> V2Call:
     call = db.session.get(V2Call, call_id)
     if call is None or not crm.can_open() and not crm.secoes.can("atividades"):
         abort(404)
-    if call.user_id != current_user.id and not crm.is_team():
+    if not ver_como.is_me(call.user_id) and not crm.is_team():
         lead = db.session.get(V2Lead, call.lead_id) if call.lead_id else None
         if lead is None or not crm.can_see(lead):
             abort(404)
@@ -38,7 +39,7 @@ def _call(call_id: int) -> V2Call:
 def _own(call_id: int) -> V2Call:
     """Para mexer na ligação: quem ligou ou o time."""
     call = _call(call_id)
-    if call.user_id != current_user.id and not crm.is_team():
+    if not ver_como.is_me(call.user_id) and not crm.is_team():
         abort(403)
     return call
 
@@ -128,7 +129,7 @@ def _state(call: V2Call) -> dict:
     activity = db.session.get(at.V2Activity, call.activity_id) if call.activity_id else None
     finish = (url_for("v2.crm_atividade_concluir", activity_id=activity.id, ligacao=1)
               if call.status != "falhou" and activity is not None and activity.is_open and activity.kind != "meeting"
-              and lead is not None and (call.user_id == current_user.id or at.can_report(activity, lead)) else None)
+              and lead is not None and (ver_como.is_me(call.user_id) or at.can_report(activity, lead)) else None)
     talking = int((crm.now_br() - call.answered_at).total_seconds()) if call.status == "falando" else None
     return {"id": call.id, "status": call.status, "label": tel.result_label(call), "ended": ended,
             "lead": lead.name if lead else "", "clock": tel.clock(call.duration) if call.duration else "",
@@ -160,7 +161,7 @@ def crm_ligar_estado(call_id):
 @bp.route("/crm/ligacoes/<int:call_id>/desligar", methods=["POST"])
 def crm_ligar_desligar(call_id):
     call = _call(call_id)
-    if call.user_id != current_user.id:
+    if not ver_como.is_me(call.user_id):
         abort(403)
     try:
         tel.hangup(call)

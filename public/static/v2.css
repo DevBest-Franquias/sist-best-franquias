@@ -2467,3 +2467,6 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 /* 2.0.0-alfa.161: no card de Reunião agendada, a confirmação de presença abaixo de Online/Presencial */
 .v2-deal-meta > .v2-deal-conf { flex-basis: 100%; }
 .bp-confirm.is-nao { background: var(--surface-subtle); color: var(--text-muted); }
+/* 2.0.0-alfa.163: caixa de anotação da ficha mais justa embaixo do texto */
+.bp-cbody.note-c { gap: 8px; padding-bottom: 10px; }
+.bp-cbody.note-c .bp-row > label { margin: 0; }

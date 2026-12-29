@@ -120,11 +120,14 @@ def _calls_context():
     """Ligações (telefonia.py): se a pessoa pode ligar por aqui e os textos de uma ligação."""
     from flask import g
 
+    from .. import ver_como
     from . import telefonia
 
     def dial_on() -> bool:
         if "_v2_dial_on" not in g:
-            g._v2_dial_on = current_user.is_authenticated and telefonia.is_on(current_user.id)
+            # o admin master vendo como outra pessoa liga pelo ramal dele (2.0.0-alfa.163)
+            who = g.ver_como_real if ver_como.can_act() else current_user
+            g._v2_dial_on = current_user.is_authenticated and telefonia.is_on(who.id)
         return g._v2_dial_on
 
     def calls_sync() -> Markup:
@@ -303,7 +306,7 @@ def user_edit(user_id):
 
 @bp.route("/configuracoes/usuarios/<int:user_id>/ver-como", methods=["POST"])
 def ver_como_entrar(user_id):
-    """O admin passa a ver o sistema como a pessoa, só para visualizar (2.0.0-alfa.126)."""
+    """O admin passa a ver o sistema como a pessoa; o admin master também age, no nome dele (app/ver_como.py)."""
     from .. import ver_como
     from ..models import User, db
 
