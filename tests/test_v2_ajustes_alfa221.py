@@ -33,7 +33,8 @@ def test_janela_enviar_por_email(app, r2):  # noqa: F811
     assert "Enviar por e-mail</a>" in sec and f'href="{url}?lead={lead_id}" data-modal' in sec
     cof, form = _links(app, envio_id)
     (assunto, texto), rico, body = _copias(closer.get(url).get_data(as_text=True))
-    assert assunto == m.ASSUNTO_EMAIL and f"<p>{html.escape(assunto)}</p>" in body and body.count("Copiar</button>") == 2
+    assert assunto == "Sua Circular de Oferta de Franquia (COF) | Paula Lima Souza | Best Franquias"
+    assert f"<p>{html.escape(assunto)}</p>" in body and body.count("Copiar</button>") == 2
     assert cof in texto and form in texto and "Olá, Paula!" in texto
     assert f'{cof}"' in rico and f'{form}"' in rico and rico in body  # o que aparece é o que se copia
     with app.app_context():

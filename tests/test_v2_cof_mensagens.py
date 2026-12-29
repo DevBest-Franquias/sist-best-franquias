@@ -22,8 +22,9 @@ def test_problemas_na_mensagem():
     assert any("{link}" in p for p in sem_link)
     estranha = m.problemas_na_mensagem("whatsapp_qualificacao", "{link} {modelo} {extra}", None, ["extra"])
     assert estranha == ["Variável não reconhecida: {modelo}."]  # {modelo} não existe na do formulário
-    assunto = m.problemas_na_mensagem("email_cof", "{link}", "Oi {nome_completo}", [])
-    assert assunto == ["O assunto não aceita variáveis."]
+    assunto = m.problemas_na_mensagem("email_cof", "{link}", "Oi {nome_completo}, {link}", [])
+    assert assunto == ["O assunto só aceita as variáveis {primeiro_nome} e {nome_completo}."]
+    assert m.problemas_na_mensagem("email_cof", "{link}", "Oi {nome_completo}", []) == []
     assert m.problemas_na_mensagem("email_cof", "{link}", " ", []) == ["O assunto do e-mail não pode ficar vazio."]
     assert m.problemas_na_mensagem("whatsapp_cof", "  ", None, []) == ["A mensagem não pode ficar vazia."]
 
@@ -49,7 +50,7 @@ def test_email_montado(app):
     assert html.count("<a ") == html.count("text-decoration:underline") and "<p" not in html
     with app.app_context():
         e = m.email_cof("Paula Lima Souza", "https://l/cof/x", "Home Office", None, personalizadas=[])
-    assert e["assunto"] == m.ORIGINAIS["email_cof"]["assunto"]
+    assert e["assunto"] == "Sua Circular de Oferta de Franquia (COF) | Paula Lima Souza | Best Franquias"
     assert "Olá, Paula! Tudo bem?" in e["texto"] and "modelo Home Office" in e["texto"]
     assert "Formulário de Qualificação" not in e["texto"]  # sem o link do formulário, o parágrafo sai
     assert re.search(r'<a href="https://l/cof/x"[^>]*>Acessar a minha COF</a>', e["html"]) and "—" not in e["texto"]

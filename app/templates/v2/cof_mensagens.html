@@ -61,7 +61,7 @@
       <label class="field"><span>Assunto</span><input name="assunto" value="{{ atual.assunto or '' }}" maxlength="200" {{ 'readonly' if not pode }}></label>
       {% endif %}
       <label class="field"><span>Mensagem</span><textarea name="texto" rows="{{ 16 if chave == 'email_cof' else 11 }}" {{ 'readonly' if not pode }}>{{ atual.texto }}</textarea></label>
-      {% if chave == 'email_cof' %}<p class="muted small">Deixe uma linha em branco entre os parágrafos. Todo link sai atrás de um texto: <code>{{ '{link}' }}</code> aparece como “{{ m.TEXTO_LINK.link }}” e <code>{{ '{link_formulario}' }}</code>, como “{{ m.TEXTO_LINK.link_formulario }}”. Para usar outro texto, escreva <code>{{ '[texto]({link})' }}</code> ou <code>[texto](https://endereco)</code>.</p>{% endif %}
+      {% if chave == 'email_cof' %}<p class="muted small">O assunto aceita <code>{{ '{nome_completo}' }}</code> e <code>{{ '{primeiro_nome}' }}</code>. Deixe uma linha em branco entre os parágrafos. Todo link sai atrás de um texto: <code>{{ '{link}' }}</code> aparece como “{{ m.TEXTO_LINK.link }}” e <code>{{ '{link_formulario}' }}</code>, como “{{ m.TEXTO_LINK.link_formulario }}”. Para usar outro texto, escreva <code>{{ '[texto]({link})' }}</code> ou <code>[texto](https://endereco)</code>.</p>{% endif %}
       {% if pode %}
       <p class="v2-msg-label">Variáveis (clique para inserir onde está o cursor)</p>
       <div class="v2-msg-chips">

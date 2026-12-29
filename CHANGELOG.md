@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.222] — 29/12/2026 · Nome do franqueado no assunto do e-mail da COF
+
+- O assunto do e-mail da COF leva o nome do potencial franqueado: "Sua Circular de Oferta de Franquia (COF) | Nome | Best Franquias".
+- Em **Mensagens**, o assunto passa a aceitar as variáveis {nome_completo} e {primeiro_nome}.
+
 ## [2.0.0-alfa.221] — 29/12/2026 · COF: Enviar por e-mail e link do formulário em toda mensagem
 
 - **COF, na ficha do lead**: botão **Enviar por e-mail**. Abre uma janela com o assunto e o corpo do e-mail, cada um com o seu botão Copiar. O

@@ -622,6 +622,13 @@ def _aguardando_cof(conn) -> None:
                      {"at": at, "i": lead_id})
 
 
+def _assunto_com_nome(conn) -> None:
+    """2.0.0-alfa.222: o assunto padrão do e-mail da COF passa a ter o nome do candidato, também em quem o salvou sem mudar."""
+    conn.execute(text("UPDATE v2_cof_mensagem SET assunto = :novo WHERE chave = 'email_cof' AND assunto = :antigo"),
+                 {"novo": "Sua Circular de Oferta de Franquia (COF) | {nome_completo} | Best Franquias",
+                  "antigo": "Sua Circular de Oferta de Franquia (COF) | Best Franquias"})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -660,6 +667,7 @@ MIGRATIONS = [
     (33, "2.0.0-alfa.201 · COF: os 10 dias contam do envio", _cof_conta_do_envio),
     (34, "2.0.0-alfa.213 · formulário de qualificação: listas e curso de graduação obrigatório", _listas_do_formulario),
     (35, "2.0.0-alfa.219 · Metas e KPI’s no menu do Onboarding", _metas_do_onboarding),
+    (36, "2.0.0-alfa.222 · assunto do e-mail da COF com o nome do candidato", _assunto_com_nome),
 ]
 
 

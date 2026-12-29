@@ -45,7 +45,7 @@ ORIGINAIS = {
         "",
         "Esta mensagem é pessoal, por favor não encaminhe.",
     ])},
-    "email_cof": {"assunto": "Sua Circular de Oferta de Franquia (COF) | Best Franquias", "texto": "\n".join([
+    "email_cof": {"assunto": "Sua Circular de Oferta de Franquia (COF) | {nome_completo} | Best Franquias", "texto": "\n".join([
         "Olá, {primeiro_nome}! Tudo bem?",
         "",
         "Conforme conversamos, segue a sua Circular de Oferta de Franquia (COF) da Best Franquias, modelo {modelo}. "
@@ -201,7 +201,8 @@ TITULOS = {
     "whatsapp_qualificacao": ("WhatsApp do formulário de qualificação",
                               "Mensagem do botão do WhatsApp para mandar o link do formulário de qualificação."),
 }
-ASSUNTO_EMAIL = "Sua Circular de Oferta de Franquia (COF) | Best Franquias"
+ASSUNTO_EMAIL = ORIGINAIS["email_cof"]["assunto"]
+VARIAVEIS_ASSUNTO = ("primeiro_nome", "nome_completo")  # 2.0.0-alfa.222
 LIMITE_TEXTO, LIMITE_ASSUNTO = 4000, 200
 LIMITE_NOME_VARIAVEL, LIMITE_TEXTO_VARIAVEL, LIMITE_URL_VARIAVEL = 40, 200, 500
 EXEMPLO = {"nome": "Maria da Silva", "link": "https://sist-bestpipe.vercel.app/cof/exemplo",
@@ -300,8 +301,8 @@ def problemas_na_mensagem(chave: str, texto: str, assunto: str | None, personali
             erros.append("O assunto do e-mail não pode ficar vazio.")
         if len(a) > LIMITE_ASSUNTO:
             erros.append(f"O assunto passou de {LIMITE_ASSUNTO} caracteres.")
-        if re.search(r"[{}]", a):
-            erros.append("O assunto não aceita variáveis.")
+        if re.search(r"[{}]", re.sub("|".join(r"\{%s\}" % n for n in VARIAVEIS_ASSUNTO), "", a)):
+            erros.append("O assunto só aceita as variáveis {primeiro_nome} e {nome_completo}.")
     return erros
 
 
@@ -436,6 +437,11 @@ def montar_email(texto_final: str) -> tuple[str, str]:
     return texto, f'<div style="{_FONTE}">{html}</div>'
 
 
+def assunto_email(assunto: str | None, nome: str) -> str:
+    """O assunto com o nome do candidato no lugar de {nome_completo} ou {primeiro_nome}."""
+    return aplicar((assunto or "").strip() or ASSUNTO_EMAIL, nome, "", personalizadas=[]).strip()
+
+
 def email_cof(nome: str, link: str, modelo: str | None, link_formulario: str | None,
               mensagem: dict | None = None, personalizadas: list[dict] | None = None,
               assinatura: str | None = None) -> dict:
@@ -448,7 +454,7 @@ def email_cof(nome: str, link: str, modelo: str | None, link_formulario: str | N
         nome_assina = re.sub("[\u0002\u0003\\s]+", " ", assinatura).strip()
         final = f"{final.rstrip()}\n{_PROTEGE_INI}{nome_assina}{_PROTEGE_FIM}\nBest Franquias"
     texto, html = montar_email(final)
-    return {"assunto": (m.get("assunto") or "").strip() or ASSUNTO_EMAIL, "texto": texto, "html": html}
+    return {"assunto": assunto_email(m.get("assunto"), nome), "texto": texto, "html": html}
 
 
 def previa(chave: str, texto: str, assunto: str | None, personalizadas: list[dict]) -> dict:
@@ -458,7 +464,7 @@ def previa(chave: str, texto: str, assunto: str | None, personalizadas: list[dic
     if chave == "email_cof":
         e = email_cof(EXEMPLO["nome"], link, EXEMPLO["modelo"], EXEMPLO["link_formulario"],
                       {"texto": texto, "assunto": assunto}, personalizadas)
-        out.update(assunto=(assunto or "").strip(), html=e["html"])
+        out.update(assunto=e["assunto"] if (assunto or "").strip() else "", html=e["html"])
     else:
         out["texto"] = aplicar(com_formulario(texto) if chave == "whatsapp_cof" else texto, EXEMPLO["nome"], link, EXEMPLO["modelo"], EXEMPLO["link_formulario"],
                                personalizadas)
