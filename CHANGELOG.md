@@ -9,6 +9,10 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.214] — 29/12/2026 · Formulário de qualificação: agradecimento com o nome
+
+- Depois do envio, o quadro mostra **Obrigado, (nome). Formulário enviado!**, e o agradecimento deixa de se repetir no topo e na mensagem.
+
 ## [2.0.0-alfa.213] — 29/12/2026 · Formulário de qualificação: estado civil, listas e endereço pelo CEP
 
 - **Estado civil** vira lista suspensa e ganha Em união estável e Separado(a) judicialmente, as mesmas opções do contrato.

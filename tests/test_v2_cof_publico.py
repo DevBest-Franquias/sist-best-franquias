@@ -156,7 +156,8 @@ def test_candidate_fills_the_form(app):
         assert r.ip == "200.10.20.30" and r.formulario_id == "00000000-0000-0000-0000-0000000000f1"
     assert _envio(app).qualificacao_preenchida_em is not None and _eventos(app, "qualificacao_preenchida") == 1
     done = c.get(f"/qualificacao/{TOKEN_FORM}").get_data(as_text=True)
-    assert "Formulário enviado" in done and "Recebido em" in done
+    assert ". Formulário enviado!</h2>" in done and "Recebido em" in done and done.count("Obrigado") == 1
+    assert '<h2 class="cp-h2 cp-balance">Obrigado, ' in done
 
     # o mesmo link não aceita um segundo envio
     c.post(f"/qualificacao/{TOKEN_FORM}", data={**base, "q-p2": "Outra", "aceite": "1"})

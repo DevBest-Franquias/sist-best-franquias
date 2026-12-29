@@ -314,7 +314,8 @@ def qualificacao(token):
         return render_template("v2/cof_publico_formulario.html", concluido=True, previa=m == "previa", nome=nome,
                                token=token,
                                titulo=cof_formulario.titulo_curto(e.get("titulo") or "Formulário de qualificação"),
-                               mensagem=e.get("mensagemFinal") or "",
+                               # o título já agradece (2.0.0-alfa.214): "Obrigado!" no começo da mensagem sairia repetido
+                               mensagem=re.sub(r"^\s*obrigad[oa]\s*[!.]\s*", "", e.get("mensagemFinal") or "", flags=re.I),
                                recebido=extenso(envio.qualificacao_preenchida_em))
 
     formulario = None

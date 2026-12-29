@@ -5,17 +5,21 @@
 {% macro negrito(texto) %}{% for t, b in F.negrito(texto) %}{% if b %}<b>{{ t }}</b>{% else %}{{ t }}{% endif %}{% endfor %}{% endmacro %}
 {% block hero %}
   {#- 2.0.0-alfa.212: o nome de quem preenche é o destaque; o título do formulário vem menor, embaixo -#}
-  <p class="cp-hero-name">{{ 'Obrigado' if concluido else 'Olá' }}{% if nome %}, {{ nome }}{% endif %}!</p>
+  {%- if concluido %}{# alfa.214: depois do envio, o agradecimento com o nome fica no quadro, uma vez só #}
+  <h1 class="cp-hero-name cp-hero-sent">{{ titulo }}</h1>
+  {% else %}
+  <p class="cp-hero-name">Olá{% if nome %}, {{ nome }}{% endif %}!</p>
   <h1 class="cp-hero-title">{{ titulo }}</h1>
-  <p class="cp-hero-text">{% if concluido %}Já recebemos as suas respostas.{% else %}Queremos conhecer melhor o seu perfil para seguir com o seu processo de franquia.{% endif %}</p>
+  <p class="cp-hero-text">Queremos conhecer melhor o seu perfil para seguir com o seu processo de franquia.</p>
+  {% endif %}
 {% endblock %}
 
 {% block content %}
 {% if concluido %}
 <section class="cp-card cp-center">
   <span class="cp-icon cp-icon-ok">{{ icon('check-circle', 30) }}</span>
-  <h2 class="cp-h2">Formulário enviado</h2>
-  {% if mensagem %}<p class="cp-lead cp-pre">{{ mensagem }}</p>{% endif %}
+  <h2 class="cp-h2 cp-balance">Obrigado{% if nome %}, {{ nome }}{% endif %}. Formulário enviado!</h2>
+  {% if mensagem %}<p class="cp-lead cp-pre cp-balance">{{ mensagem }}</p>{% endif %}
   <p class="muted small">Recebido em {{ recebido }}.</p>
 </section>
 {% else %}
