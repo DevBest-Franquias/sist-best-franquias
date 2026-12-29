@@ -443,7 +443,7 @@ class V2Notice(db.Model):
 
 
 class V2Kpi(db.Model):
-    """Indicador com meta de uma área (kpis.py, 2.0.0-alfa.168): medido pelo BestPipe (metric) ou lançado à mão."""
+    """Indicador com meta de uma área (kpis.py, 2.0.0-alfa.169): medido pelo BestPipe (metric) ou lançado à mão."""
 
     __tablename__ = "v2_kpi"
 

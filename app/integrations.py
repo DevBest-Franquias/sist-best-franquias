@@ -2,6 +2,7 @@
 
 import hmac
 import os
+import time
 from datetime import date, datetime, timedelta
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
@@ -45,6 +46,8 @@ from .pipedrive import (
     fetch_deal_histories,
     ensure_defaults,
     fetch_missing_persons,
+    phones_reread,
+    reread_phones,
     handle_webhook,
     MILESTONES,
     import_activities,
@@ -226,6 +229,7 @@ def index():
         activity_count=PipedriveActivity.query.count(),
         call_count=PipedriveActivity.query.filter_by(channel="ligacao").count(),
         person_count=PipedrivePerson.query.count(),
+        phones_reread=phones_reread(),
         missing_persons=db.session.query(PipedriveActivity.person_id)
         .filter(PipedriveActivity.person_id.isnot(None),
                 PipedriveActivity.person_id.notin_(select(PipedrivePerson.id))).distinct().count(),
@@ -746,12 +750,18 @@ def save_funnel():
 @admin.route("/telefones", methods=["POST"])
 def fetch_phones():
     try:
+        until = time.monotonic() + 40
         result = fetch_missing_persons()
+        result.update(reread_phones(until - time.monotonic()))
     except PipedriveAPIError as exc:
         flash(str(exc), "error")
         return redirect(url_for("integration_admin.index") + "#historico")
     message = f"{result['fetched']} pessoa(s) atualizadas."
-    if result["remaining"]:
+    if result["phones_fixed"]:
+        message += f" {result['phones_fixed']} com o telefone corrigido."
+    if not phones_reread():
+        message += " Ainda há telefones para conferir: clique de novo para continuar."
+    elif result["remaining"]:
         message += f" Faltam {result['remaining']}: clique de novo para continuar."
     flash(message, "success")
     return redirect(url_for("integration_admin.index") + "#historico")

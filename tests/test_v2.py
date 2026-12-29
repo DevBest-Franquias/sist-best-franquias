@@ -713,7 +713,7 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     # 2.0.0-alfa.35: Leads sai do menu (os leads se veem nos pipelines e em Bases de leads) e Metas e KPI’s da operação
     # vai para a Gestão à Vista
     assert ">Leads<" not in nav and "funcao=operacao" not in nav
-    leader = _area_list(client.get("/v2/gestao/metas").get_data(as_text=True))[1]  # uma tela só (2.0.0-alfa.168)
+    leader = _area_list(client.get("/v2/gestao/metas").get_data(as_text=True))[1]  # uma tela só (2.0.0-alfa.169)
     assert leader.count(">Metas e KPI’s<") == 1 and ">Metas do time<" not in leader and "funcao=operacao" not in leader
     # 2.0.0-alfa.28: Comercial na ordem Painel, SDR, Closer e o resto embaixo; Reuniões entrou no Painel
     assert ">Reuniões<" not in nav and ">Painel do CRM<" not in nav and ">Painel<" in nav

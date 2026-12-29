@@ -86,7 +86,7 @@ def logged_in():
 
 
 def _op_tabs() -> list[tuple]:
-    """Abas de Metas e KPI’s (Liderança): acompanhar, definir as metas (2.0.0-alfa.168) e o simulador de produtividade."""
+    """Abas de Metas e KPI’s (Liderança): acompanhar, definir as metas (2.0.0-alfa.169) e o simulador de produtividade."""
     if not secoes.can("gestao"):
         return []
     here = {"block": "gestao", "tab": "metas"}

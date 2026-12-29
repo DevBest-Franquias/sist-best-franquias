@@ -444,7 +444,7 @@ def crm_metas():
     role = (asked if asked in rs.IND else "sdr") if team else \
         (asked if asked in ("sdr", "closer") and asked in functions
          else "closer" if "closer" in functions and "sdr" not in functions else "sdr")
-    if request.args.get("funcao") == "operacao" and crm.secoes.can("gestao"):  # tela única em Liderança (alfa.168)
+    if request.args.get("funcao") == "operacao" and crm.secoes.can("gestao"):  # tela única em Liderança (alfa.169)
         return redirect(url_for("v2.block_tab", block="gestao", tab="metas", mes=request.args.get("mes") or None))
     # as metas e o que cada função vê se definem em Liderança → Metas e KPI’s
     people_list = crm.sdr_choices() if role == "sdr" else crm.closer_choices()

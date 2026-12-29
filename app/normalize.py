@@ -58,6 +58,32 @@ def normalize_phone(value) -> str | None:
     return digits
 
 
+# Um telefone com DDD dentro de um texto maior; depois de um número com DDD, o seguinte pode vir sem ele.
+PHONE_IN_TEXT = re.compile(r"(?<!\d)(?:\+?55[\s.-]*)?(?:\(?0?(\d{2})\)?[\s.-]*)?(9?[\s.]?\d{4}[\s.-]?\d{4})(?!\d)")
+
+
+def normalize_phones(value) -> list[str]:
+    """Todos os telefones de um campo: "11 98765-4321 / 21 91234-5678" são dois. Um número só segue normalize_phone."""
+    single = normalize_phone(value)
+    if single or not isinstance(value, str):
+        return [single] if single else []
+    found, area = [], None
+    for part in re.split(r"[/;,|\n\\]|\s+(?:e|ou)\s+", value):
+        whole = normalize_phone(part)
+        numbers = [whole] if whole else []
+        if not whole:
+            for ddd, number in PHONE_IN_TEXT.findall(part):
+                phone = normalize_phone((ddd or area or "") + number)
+                if phone:
+                    numbers.append(phone)
+                    area = phone[:2]
+        for phone in numbers:
+            area = phone[:2]
+            if phone not in found:
+                found.append(phone)
+    return found
+
+
 # Horário de Brasília (sem horário de verão desde 2019). As datas são gravadas em UTC.
 BRASILIA_OFFSET = timedelta(hours=-3)
 

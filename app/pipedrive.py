@@ -50,7 +50,7 @@ from .models import (
     db,
     utcnow,
 )
-from .normalize import BRASILIA_OFFSET, normalize_email, normalize_phone
+from .normalize import BRASILIA_OFFSET, normalize_email, normalize_phones
 
 DEFAULT_TITLE_RULES = [
     ("não atendida", "nao_atendida", 10),
@@ -696,15 +696,16 @@ def _values(raw) -> list[str]:
     return values
 
 
+def _phones(data: dict) -> list[str]:
+    """Telefones da pessoa, sem repetir. Um campo pode ter mais de um número."""
+    return list(dict.fromkeys(p for raw in _values(data.get("phones", data.get("phone"))) for p in normalize_phones(raw)))
+
+
 def upsert_person(data: dict) -> PipedrivePerson | None:
     person_id = _int(data.get("id"))
     if not person_id:
         return None
-    phones = []
-    for raw in _values(data.get("phones", data.get("phone"))):
-        phone = normalize_phone(raw)
-        if phone and phone not in phones:
-            phones.append(phone)
+    phones = _phones(data)
     emails = []
     for raw in _values(data.get("emails", data.get("email"))):
         email = normalize_email(raw)
@@ -1467,6 +1468,34 @@ def fetch_missing_persons(limit: int = 150, budget_seconds: float = 40) -> dict:
     return {"fetched": fetched, "remaining": remaining}
 
 
+REREAD_KEY = "pipedrive.telefones_relidos"  # onde a releitura parou; "fim" quando terminou
+
+
+def phones_reread() -> bool:
+    return AppSetting.get(REREAD_KEY) == "fim"
+
+
+def reread_phones(budget_seconds: float = 40) -> dict:
+    """Relê uma vez os telefones de todas as pessoas já copiadas (2.0.0-alfa.168): até ali, campo com dois números juntos
+    era descartado. Vai em páginas, para no orçamento de tempo e continua de onde parou. Só mexe em quem mudou."""
+    deadline = time.monotonic() + budget_seconds
+    fixed = 0
+    while not phones_reread() and time.monotonic() < deadline:
+        start = int(AppSetting.get(REREAD_KEY) or 0)
+        body = _api_get("/persons", {"start": start, "limit": 500})
+        rows = {_int(data.get("id")): data for data in body.get("data") or []}
+        for person in PipedrivePerson.query.filter(PipedrivePerson.id.in_(list(rows) or [0])).all():
+            phones = _phones(rows[person.id])
+            if phones and phones != person.phone_list:
+                upsert_person(rows[person.id])
+                fixed += 1
+        pagination = (body.get("additional_data") or {}).get("pagination") or {}
+        more = pagination.get("more_items_in_collection")
+        AppSetting.put(REREAD_KEY, (pagination.get("next_start") or start + 500) if more else "fim")
+        db.session.commit()
+    return {"phones_fixed": fixed}
+
+
 def daily_sync() -> dict:
     """Conferência diária: atividades dos últimos 3 dias, negócios mexidos nesse tempo
     e telefones que faltam."""
@@ -1476,7 +1505,12 @@ def daily_sync() -> dict:
     result = import_activities(today - timedelta(days=3), today, budget_seconds=25)
     deals = import_deals(budget_seconds=10, since=utcnow() - timedelta(days=3))
     histories = fetch_deal_histories(limit=50, budget_seconds=8)
+    until = time.monotonic() + 10
     persons = fetch_missing_persons(budget_seconds=10)
+    try:
+        persons.update(reread_phones(until - time.monotonic()))
+    except PipedriveAPIError:
+        db.session.rollback()  # não impede o resto da conferência: continua no dia seguinte
     cleaned = purge_old_events()
     AppSetting.put("pipedrive.ultima_conferencia", utcnow().isoformat(timespec="seconds"))
     db.session.commit()

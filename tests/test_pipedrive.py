@@ -250,6 +250,8 @@ def test_import_history_and_phones_via_api(app, client, monkeypatch):
             return {"data": [{"key_string": "call", "name": "Ligação"}, {"key_string": "meeting", "name": "Reunião"}]}
         if path == "/activities":
             return pages[params["start"]]
+        if path == "/persons":
+            return {"data": []}
         if path.startswith("/persons/"):
             pid = int(path.rsplit("/", 1)[1])
             return {"data": {"id": pid, "name": f"P{pid}", "phone": [{"value": f"1198765{pid:04d}"}]}}

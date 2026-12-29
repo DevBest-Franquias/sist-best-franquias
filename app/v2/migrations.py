@@ -433,7 +433,7 @@ def _notificacoes(conn) -> None:
 
 
 def _metas_por_area(conn) -> None:
-    """2.0.0-alfa.168: metas do time (documentos do simulador) copiadas para v2_kpi e v2_kpi_goal; os documentos ficam
+    """2.0.0-alfa.169: metas do time (documentos do simulador) copiadas para v2_kpi e v2_kpi_goal; os documentos ficam
     como estavam. O colaborador, que era só um nome, vira o usuário com esse nome (sem usuário, o nome é mantido). Quem
     tinha a sessão Metas e KPI’s da operação passa a ter a tela única."""
     plain = lambda s: " ".join(unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower().split())  # noqa: E731
@@ -541,7 +541,7 @@ MIGRATIONS = [
     (27, "2.0.0-alfa.164 · mensagem padrão de cada atividade e as 50 variações", _variacoes_whatsapp),
     (28, "2.0.0-alfa.165 · Power Hour com as ligações da API4COM", _power_hour),
     (29, "2.0.0-alfa.167 · notificações de cada pessoa no sino", _notificacoes),
-    (30, "2.0.0-alfa.168 · metas e KPI’s por área e por colaborador", _metas_por_area),
+    (30, "2.0.0-alfa.169 · metas e KPI’s por área e por colaborador", _metas_por_area),
 ]
 
 

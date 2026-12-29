@@ -11,7 +11,7 @@ De onde vem cada número (só dados da 2.0, nada do Pipedrive):
 - reuniões realizadas: as marcadas como Compareceu, no dia da reunião;
 - comparecimento: realizadas ÷ reuniões que estavam marcadas para o dia (sem as canceladas);
 - COFs e contratos: entradas em COF enviada e em Ganho no funil de vendas, pelo registro do lead.
-As metas ficam em kpis.py (2.0.0-alfa.168). O documento v2_document (space "crm", "metas") guarda só o que cada função vê
+As metas ficam em kpis.py (2.0.0-alfa.169). O documento v2_document (space "crm", "metas") guarda só o que cada função vê
 (vis); as metas antigas dele (goals) não são mais usadas.
 """
 

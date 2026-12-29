@@ -1,4 +1,4 @@
-"""Metas e KPI’s (2.0.0-alfa.168): os indicadores de cada área, com a meta do mês da área e de cada colaborador.
+"""Metas e KPI’s (2.0.0-alfa.169): os indicadores de cada área, com a meta do mês da área e de cada colaborador.
 
 Uma tela só (Liderança → Metas e KPI’s) para acompanhar e para definir. Cada área tem quantos indicadores quiser:
 - medidos pelo BestPipe (metric preenchido): SDR e closer por resultados.py; no Onboarding, os franqueados implantados;

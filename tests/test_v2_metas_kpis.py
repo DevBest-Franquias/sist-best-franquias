@@ -1,4 +1,4 @@
-"""2.0.0-alfa.168: Metas e KPI’s numa tela só (Liderança): metas de cada área e de cada colaborador, acompanhar e definir."""
+"""2.0.0-alfa.169: Metas e KPI’s numa tela só (Liderança): metas de cada área e de cada colaborador, acompanhar e definir."""
 
 import json
 from datetime import date, timedelta

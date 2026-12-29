@@ -1,5 +1,5 @@
 """Números das metas (ler e escrever em português) e o cenário do simulador de cada pessoa. As metas em si ficam em
-kpis.py desde a 2.0.0-alfa.168; as de antes continuam guardadas em v2_document (space "simulador", coleções "metas" e
+kpis.py desde a 2.0.0-alfa.169; as de antes continuam guardadas em v2_document (space "simulador", coleções "metas" e
 "equipes") e não são mais lidas."""
 
 import json
