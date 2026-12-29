@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.217] — 29/12/2026 · Pagamento: quantidade de parcelas
+
+- Quando a forma de pagamento é parcelada, na entrada ou no restante, abre a **Quantidade de parcelas** (de 2 a 24), com o valor de cada
+  parcela logo abaixo. Se a conta não fecha, os centavos que sobram vão na última; no boleto gradativo aparece o valor médio.
+- A quantidade conta para a seção ficar como Preenchido.
+
 ## [2.0.0-alfa.216] — 29/12/2026 · Pagamento: valor restante calculado; foto obrigatória no primeiro acesso
 
 - O **Valor restante** passa a ser calculado: valor negociado menos a entrada (sem entrada, é o valor negociado inteiro). Sem o valor

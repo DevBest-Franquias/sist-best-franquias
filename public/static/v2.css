@@ -2875,3 +2875,7 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 
 /* Novo usuário: o nome do campo um pouco mais longe dele (2.0.0-alfa.216) */
 #novo-usuario label.field.field > :is(input, .bp-people-field) { margin-top: 6px; }
+
+/* Pagamento: quantidade de parcelas e valor de cada uma (2.0.0-alfa.217) */
+.v2-pay-parts { margin-top: 14px; }
+.v2-pay-each { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--text-muted); }

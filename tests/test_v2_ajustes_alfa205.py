@@ -12,7 +12,8 @@ from .test_v2_ajustes_alfa99 import _scene
 from .test_v2_cof_envio import r2  # noqa: F401 (fixture)
 
 TUDO = {"pag_negociado_valor": "R$ 1.059.999,90", "pag_entrada": "Sim", "pag_entrada_valor": "R$ 12.500,00", "pag_entrada_forma": "Boleto à vista",
-        "pag_restante_valor": "R$ 1.047.499,90", "pag_restante_forma": "Boleto parcelado (gradativo)", "pag_obs": "Parcelas\r\ntodo dia 10"}
+        "pag_restante_valor": "R$ 1.047.499,90", "pag_restante_forma": "Boleto parcelado (gradativo)", "pag_restante_parcelas": "10",
+        "pag_obs": "Parcelas\r\ntodo dia 10"}
 
 
 def _salvar(client, lead_id, **data):

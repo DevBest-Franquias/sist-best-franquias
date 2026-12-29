@@ -2158,6 +2158,13 @@ document.addEventListener("change", function (e) {
     if (box) box.hidden = !(on && on.value === "Sim");
   }
   function cents(el) { var d = el.value.replace(/\D/g, ""); return d ? +d : null; }
+  // quanto dá cada parcela (2.0.0-alfa.217), o mesmo texto de pagamento.por_parcela
+  function each(total, n, way) {
+    if (!total || !n) return "";
+    if (way.indexOf("gradativo") >= 0) return "Em média " + money(String(Math.round(total / n))) + " por parcela";
+    var base = Math.floor(total / n), extra = total % n;
+    return extra ? (n - 1) + "x de " + money(String(base)) + " e a última de " + money(String(base + extra)) : n + "x de " + money(String(base));
+  }
   // o restante é o negociado menos a entrada (2.0.0-alfa.216); sem o negociado, continua digitado à mão
   function rest(form) {
     if (!form || !form.querySelector("[data-pay-in]")) return true;
@@ -2170,6 +2177,12 @@ document.addEventListener("change", function (e) {
     form.querySelector("[data-pay-calc]").hidden = total === null;
     form.querySelector("[data-pay-over]").hidden = !over;
     form.querySelector("[data-pay-rest]").hidden = !!left.value && cents(left) === 0;
+    form.querySelectorAll("[data-pay-parts]").forEach(function (box) {
+      var key = "pag_" + box.dataset.payParts, way = field(key + "_forma").value, line = box.querySelector("[data-pay-each]");
+      box.hidden = way.indexOf("parcelado") < 0 || (key === "pag_restante" && !!left.value && cents(left) === 0);
+      line.textContent = box.hidden ? "" : each(cents(field(key + "_valor")), +field(key + "_parcelas").value, way);
+      line.hidden = !line.textContent;
+    });
     return !over;
   }
   document.addEventListener("input", function (e) {
@@ -2182,6 +2195,7 @@ document.addEventListener("change", function (e) {
     e.target.querySelector("[name=pag_entrada_valor]").focus();
   }, true);
   document.addEventListener("change", function (e) {
+    if (/^pag_(entrada|restante)_(forma|parcelas)$/.test(e.target.name || "")) rest(e.target.form);
     if (e.target.name !== "pag_entrada") return;
     entry(e.target.form);
     rest(e.target.form);

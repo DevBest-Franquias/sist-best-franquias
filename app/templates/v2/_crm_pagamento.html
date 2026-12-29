@@ -1,6 +1,9 @@
 {#- 6 Pagamento (2.0.0-alfa.205): só para quem cuida da venda. Vazio, o formulário já vem aberto; salvo, vira leitura com o lápis -#}
 {% set t = pagamento.text %}
 {% macro formas(name, options, chosen) %}<select data-list name="{{ name }}"><option value="">Escolha</option>{% for o in options %}<option {{ 'selected' if o == chosen }}>{{ o }}</option>{% endfor %}</select>{% endmacro %}
+{#- 2.0.0-alfa.217: forma parcelada abre a quantidade, e embaixo sai o valor de cada parcela (v2.js e pagamento.por_parcela) -#}
+{% macro parcelas(x) %}<div class="v2-pay-parts" data-pay-parts="{{ x }}" {{ 'hidden' if not pagamento.parcelado[x] }}><label class="field">Quantidade de parcelas<select data-list name="pag_{{ x }}_parcelas"><option value="">Escolha</option>{% for n in pagamento.parcelas %}<option value="{{ n }}" {{ 'selected' if n == t['pag_' ~ x ~ '_parcelas'] }}>{{ n }}x</option>{% endfor %}</select></label><p class="v2-pay-each" data-pay-each aria-live="polite" {{ 'hidden' if not pagamento.cada[x] }}>{{ pagamento.cada[x] }}</p></div>{% endmacro %}
+{% macro linha_parcelas(x) %}{% if pagamento.parcelado[x] %}{{ linha('Parcelas', pagamento.cada_curto[x] or (t['pag_' ~ x ~ '_parcelas'] ~ 'x' if t['pag_' ~ x ~ '_parcelas'])) }}{% endif %}{% endmacro %}
 {% macro linha(label, value) %}<div><dt>{{ label }}</dt><dd>{% if value %}{{ value }}{% else %}<span class="is-wait">Pendente</span>{% endif %}</dd></div>{% endmacro %}
 <details class="bp-sec" id="pagamento">
   <summary><span class="num">6</span><span>Pagamento</span><span class="bp-bd {{ pagamento.cor }}">{{ pagamento.status }}</span>{% if pagamento.filled %}<button type="button" class="bp-sec-edit" data-sec-edit title="Editar o pagamento" aria-label="Editar o pagamento">{{ icon('pencil', 14) }}</button>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
@@ -11,11 +14,11 @@
       <dl class="v2-pay-total">{{ linha('Valor negociado na taxa de franquia', t.pag_negociado_valor) }}</dl>
       <section class="v2-pay-box"><h3>Entrada</h3><dl>
         {{ linha('Valor' if t.pag_entrada == 'Sim' and t.pag_entrada_valor else 'Terá entrada?', t.pag_entrada_valor if t.pag_entrada == 'Sim' and t.pag_entrada_valor else ('Sim, falta o valor' if t.pag_entrada == 'Sim' else t.pag_entrada)) }}
-        {% if t.pag_entrada == 'Sim' %}{{ linha('Forma de pagamento', t.pag_entrada_forma) }}{% endif %}
+        {% if t.pag_entrada == 'Sim' %}{{ linha('Forma', t.pag_entrada_forma) }}{{ linha_parcelas('entrada') }}{% endif %}
       </dl></section>
       <section class="v2-pay-box"><h3>Restante da taxa de franquia</h3><dl>
         {{ linha('Valor', t.pag_restante_valor) }}
-        {% if not pagamento.quitado %}{{ linha('Forma de pagamento', t.pag_restante_forma) }}{% endif %}
+        {% if not pagamento.quitado %}{{ linha('Forma', t.pag_restante_forma) }}{{ linha_parcelas('restante') }}{% endif %}
       </dl></section>
       {% if t.pag_obs %}<div class="v2-pay-obs"><span>Observações extras</span><p>{{ t.pag_obs }}</p></div>{% endif %}
     </div>
@@ -30,12 +33,14 @@
       <label class="field">Valor da entrada<input name="pag_entrada_valor" value="{{ t.pag_entrada_valor }}" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="R$ 0,00" data-money></label>
       <p class="bp-hint err" data-pay-over role="alert" hidden>A entrada não pode ser maior que o valor negociado.</p>
       <label class="field">Forma de pagamento{{ formas('pag_entrada_forma', pagamento.formas_entrada, t.pag_entrada_forma) }}</label>
+      {{ parcelas('entrada') }}
     </div>
     </div></section>
     <section class="v2-pay-box"><h3>Restante da taxa de franquia</h3><div>
     {#- 2.0.0-alfa.216: com o valor negociado, o restante é calculado (v2.js e pagamento.restante) -#}
     <label class="field"><span>Valor restante <small class="v2-pay-calc" data-pay-calc {{ 'hidden' if not pagamento.calculado }}>negociado menos a entrada</small></span><input name="pag_restante_valor" value="{{ t.pag_restante_valor }}" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="R$ 0,00" data-money {{ 'readonly' if pagamento.calculado }}></label>
     <label class="field" data-pay-rest {{ 'hidden' if pagamento.quitado }}>Forma de pagamento{{ formas('pag_restante_forma', pagamento.formas_restante, t.pag_restante_forma) }}</label>
+    {{ parcelas('restante') }}
     </div></section>
     <label class="field">Observações extras<textarea name="pag_obs" rows="3" maxlength="{{ pagamento.max_obs }}">{{ t.pag_obs }}</textarea></label>
     <div class="form-actions bp-form-foot">{% if pagamento.filled %}<button class="btn btn-sm" type="button" data-sec-cancel>Cancelar</button>{% endif %}<button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar pagamento</button></div>
