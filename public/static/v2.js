@@ -1361,6 +1361,28 @@
   ["pointerover", "focusin"].forEach(function (k) { document.addEventListener(k, pnShow); });
   window.addEventListener("scroll", function () { if (pnTip) pnTip.hidden = true; }, true);
 
+  // Dashboard TV (2.0.0-alfa.230): relógio, números novos a cada minuto e tela cheia, sem a TV apagar
+  var tv = document.querySelector("[data-tv]");
+  if (tv) {
+    var tvClock = tv.querySelector("[data-tv-clock]"), tvOff = tv.querySelector("[data-tv-off]"), tvLock = null;
+    var tvTick = function () { tvClock.textContent = new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }); };
+    var tvAwake = function () {
+      if (document.fullscreenElement !== tv) { if (tvLock) tvLock.release(); tvLock = null; return; }
+      if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (lock) { tvLock = lock; }).catch(function () { /* o aparelho não deixa */ });
+    };
+    tvTick(); setInterval(tvTick, 1000);
+    setInterval(function () {
+      fetch(location.href, { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error("resposta"); return r.text(); }).then(function (html) {
+        var fresh = new DOMParser().parseFromString(html, "text/html").querySelector("[data-tv-body]");
+        if (!fresh) throw new Error("sessão");  // caiu no login
+        tv.querySelector("[data-tv-body]").replaceWith(fresh); tvOff.hidden = true;
+      }).catch(function () { tvOff.hidden = false; });
+    }, 60000);
+    document.querySelector("[data-tv-full]").addEventListener("click", function () { if (tv.requestFullscreen) tv.requestFullscreen(); });
+    document.addEventListener("fullscreenchange", tvAwake);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) tvAwake(); });
+  }
+
   // copiar um texto ([data-copy]) e máscaras de CPF e telefone ([data-mask]), também dentro das janelas
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-copy]");

@@ -38,6 +38,8 @@ MONTHLY_FROM = 62  # com mais dias que isso, a evolução é mês a mês
 MAX_DAYS = 732
 HOURS = (8, 19)  # faixa sempre visível no hora a hora; ligação fora dela alarga
 WEEKDAYS = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
+LONG_MONTHS = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+               "novembro", "dezembro")
 MONTHS = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 
 
@@ -200,6 +202,20 @@ def compute(ids: set[int], start: date, end: date) -> Panel:
         _meetings(panel, ids, a, b)
         _leads(panel, ids, a, b)
     return panel
+
+
+def tv() -> dict:
+    """Dashboard TV (Liderança, 2.0.0-alfa.230): hoje e o mês até agora, com os números do Painel."""
+    now = now_br()
+    today = now.date()
+    people = [u for u in sdrs() if u.active]
+    ids = {u.id for u in people}
+    day, month = compute(ids, today, today), compute(ids, today.replace(day=1), today)
+    none = Num()
+    rows = [(u, day.by_sdr.get(u.id, none), month.by_sdr.get(u.id, none)) for u in people]
+    rows.sort(key=lambda r: (-r[2].held, -r[1].tries, r[0].display_name.lower()))
+    return {"now": now, "weekday": at.WEEKDAYS_LONG[today.weekday()], "month_label": LONG_MONTHS[today.month - 1],
+            "day": day.total, "month": month.total, "rows": rows, "hours": hour_charts(day, [])[0], "with_rate": with_rate}
 
 
 def _calls(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:

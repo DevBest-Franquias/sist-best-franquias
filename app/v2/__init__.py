@@ -37,7 +37,8 @@ BLOCKS = [
               ("cof", "COF"), ("base", "Gestão de base"), ("comissoes", "Comissões")]},
     {"key": "gestao", "label": "Liderança", "icon": "gauge",
      "summary": "Gestão de rendimento: simulador de produtividade, capacidade do time, metas e KPI’s.",
-     "tabs": [("painel", "Painel"), ("simulador", "Simulador de produtividade"), ("metas", "Metas e KPI’s")]},
+     "tabs": [("painel", "Painel"), ("simulador", "Simulador de produtividade"), ("metas", "Metas e KPI’s"),
+              ("tv", "Dashboard TV")]},
     {"key": "marketing", "label": "Marketing", "icon": "megaphone",
      "summary": "Guia de copy e contratos e a origem dos leads.",
      "tabs": [("painel", "Painel"), ("copy", "Guia de copy e contratos")]},
@@ -502,6 +503,12 @@ def _gestao_metas() -> dict:
     return metas_views.page()
 
 
+def _gestao_tv() -> dict:
+    from . import painel
+
+    return painel.tv()
+
+
 def _pipeline_painel(*words: str):
     def build() -> dict:
         pipeline = espelho.find_pipeline(*words)
@@ -517,6 +524,7 @@ VIEWS = {
     ("gestao", "painel"): _gestao_painel,
     ("gestao", "simulador"): _gestao_simulador,
     ("gestao", "metas"): _gestao_metas,
+    ("gestao", "tv"): _gestao_tv,
     ("onboarding", "painel"): _pipeline_painel("onboard", "implanta"),
     ("ongoing", "painel"): _pipeline_painel("ongoing", "acompanhamento"),
 }

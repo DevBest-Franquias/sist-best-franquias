@@ -1,0 +1,41 @@
+{#- Dashboard TV (2.0.0-alfa.230): os números do Painel do Comercial para deixar numa TV. Os tamanhos acompanham a largura do
+    quadro (cqw em v2.css), então a prévia e a tela cheia têm o mesmo desenho. O miolo se atualiza sozinho (v2.js). -#}
+{% extends "v2/layout.html" %}
+{% from "v2/_painel.html" import legend, plot %}
+{% block title %}Dashboard TV{% endblock %}
+{% macro tile(name, symbol, value, line, detail, total) %}
+<div class="tv-tile"><span class="tv-name">{{ icon(symbol, 16) }}{{ name }}</span><b class="tv-big">{{ value|num }}</b>
+  <span class="tv-line">{{ line }}<b>{{ detail }}</b></span><span class="tv-line">No mês<b>{{ total|num }}</b></span></div>
+{% endmacro %}
+{% block content %}
+<div class="v2-head bp-head">
+  <div class="grow"><h1>Dashboard TV</h1><p class="muted">A produção do dia para deixar na TV do escritório. Atualiza sozinha a cada minuto.</p></div>
+  <button type="button" class="btn btn-primary" data-tv-full>{{ icon('maximize', 16) }}Tela cheia</button>
+</div>
+<div class="tv-wrap"><section class="tv" data-tv aria-label="Dashboard TV">
+  <header class="tv-head">
+    <img class="only-light" src="{{ url_for('static', filename='brand/logo-roxoescuro.png') }}" alt="Best Franquias"><img class="only-dark" src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias">
+    <h2>Comercial hoje</h2>
+    <span class="tv-off" data-tv-off hidden>Sem conexão</span>
+    <span class="tv-clock" data-tv-clock></span>
+  </header>
+  <div class="tv-body" data-tv-body>
+    <p class="tv-date">{{ weekday }}, {{ now.day }} de {{ month_label }}</p>
+    <div class="tv-tiles">
+      {{ tile('Ligações', 'phone', day.tries, 'Atendidas', with_rate(day, 'answered'), month.tries) }}
+      {{ tile('Mensagens enviadas', 'message-circle', day.sent, 'Contatos diferentes', day.text_people|num, month.sent) }}
+      {{ tile('Reuniões agendadas', 'calendar-plus', day.booked, 'Reagendadas', day.again|num, month.booked) }}
+      {{ tile('Reuniões realizadas', 'check-circle', day.held, 'Comparecimento', '—' if day.show is none else day.show ~ '%', month.held) }}
+    </div>
+    <div class="tv-low">
+      <div class="tv-box"><h3>Por SDR</h3>
+        {% if rows %}<table class="tv-table" data-no-stack style="--rows: {{ [rows|length, 3]|max }}">
+          <thead><tr><th scope="col">SDR</th><th scope="col">Ligações</th><th scope="col">Atendidas</th><th scope="col">Mensagens</th><th scope="col">Agendadas</th><th scope="col">Realizadas</th><th scope="col">Realizadas no mês</th></tr></thead>
+          <tbody>{% for u, d, m in rows %}<tr><th scope="row"><span>{{ avatar(u) }}{{ u.display_name }}</span></th><td>{{ d.tries|num }}</td><td>{{ d.answered|num }}</td><td>{{ d.sent|num }}</td><td>{{ d.booked|num }}</td><td>{{ d.held|num }}</td><td><b>{{ m.held|num }}</b></td></tr>{% endfor %}</tbody>
+        </table>{% else %}<p class="muted">Ninguém tem a função SDR em Usuários.</p>{% endif %}
+      </div>
+      <div class="tv-box"><div class="tv-boxh"><h3>Hora a hora</h3>{{ legend(hours.series) }}</div>{{ plot(hours, 'Tentativas e atendidas por hora, hoje', numbers=True) }}</div>
+    </div>
+  </div>
+</section></div>
+{% endblock %}

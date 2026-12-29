@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.230] — 29/12/2026 · Liderança: Dashboard TV
+
+- Nova tela **Dashboard TV** no menu da Liderança, embaixo de Metas e KPI's: a produção do Comercial hoje, para deixar na TV do escritório.
+  - Ligações, mensagens enviadas, reuniões agendadas e realizadas de hoje, com o total do mês; a tabela por SDR e as ligações hora a hora.
+  - **Tela cheia** com um clique. Os números se atualizam sozinhos a cada minuto, e a tela avisa se ficar sem conexão.
+- Os números são os mesmos do Painel do Comercial. Quem tem as sessões marcadas uma a uma precisa ganhar a nova em Usuários.
+
 ## [2.0.0-alfa.229] — 29/12/2026 · Painel: período Personalizado
 
 - No **Painel**, as duas datas saem do lado do filtro de SDR e viram a opção **Personalizado**, junto dos outros períodos. Ao clicar,
