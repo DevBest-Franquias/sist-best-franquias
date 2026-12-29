@@ -1965,9 +1965,6 @@ dialog { overscroll-behavior: contain; }
 
 /* 2.0.0-alfa.80: reunião de apresentação no Foco, com a qualificação do SDR e o local ou o link */
 .bp-fmeet { flex-wrap: wrap; justify-content: flex-end; }
-.bp-fplace { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--tint-1);
-  color: var(--text-body); font-size: 13px; font-weight: 600; }
-.bp-fplace .icon { color: var(--text-brand); flex: none; }
 
 /* 2.0.0-alfa.83: Importar contatos dentro da base. O bloco roxo corta o que passa dele; aqui o menu precisa sair, então
    quem arredonda é o brilho do fundo, e o bloco fica acima dos cards de baixo */
@@ -2745,3 +2742,8 @@ label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
 .bp-email-note { display: block; margin-top: 6px; color: var(--warning-text); font-size: 12.5px; font-weight: 500; }
 .bp-email-note[hidden] { display: none; }
 .form-actions.bp-vars-foot { margin-top: var(--space-6); }
+
+/* 2.0.0-alfa.190: formato e local da reunião na atividade, em Foco */
+.bp-fwhen .bp-meet-mode { gap: 4px; padding: 2px 9px; font-size: 12px; }
+.bp-fwhere { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; color: var(--text-body); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.bp-fwhere .icon { flex: none; margin-top: 2px; color: var(--text-brand); }

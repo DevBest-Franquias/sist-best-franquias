@@ -324,22 +324,21 @@
             <b>{{ a.title }}</b>
             {% set waits = reply_status(a) == 'aguardando' %}<span class="bp-fwhen"><span>{% if st == 'late' and a.id not in dialed() %}<em class="late">{{ 'Prazo vencido' if waits else 'Atrasada' }}</em> · {% endif %}{{ 'Resposta até ' if waits }}{{ when_label(a.due_at, now) }}</span>
             {#- a presença, pequena e ao lado da data: na atividade de confirmar (alfa.160) e na da reunião (alfa.169) -#}
-            {%- if a.kind in ('confirm', 'meeting') %}{{ confirm_chip(meetings|selectattr('id', 'equalto', a.meeting_id)|first, True) }}{% endif %}</span>
+            {#- 2.0.0-alfa.190: na atividade da reunião, o formato ao lado da data e, na presencial, o local completo embaixo -#}
+            {%- set mt = meetings|selectattr('id', 'equalto', a.meeting_id)|first if a.kind in ('confirm', 'meeting') else none %}
+            {%- if a.kind == 'meeting' and mt %}<span class="badge bp-meet-mode is-{{ mt.mode }}">{{ icon('video' if mt.mode == 'online' else 'map-pin', 12) }}{{ modes[mt.mode] }}</span>{% endif %}
+            {%- if mt %}{{ confirm_chip(mt, True) }}{% endif %}</span>
+            {% if a.kind == 'meeting' and mt and mt.place %}<span class="bp-fwhere">{{ icon('building' if mt.place.startswith('Escritório Best') else 'map-pin', 14) }}<span>{{ mt.place }}</span></span>{% endif %}
             <span class="bp-fown">{{ avatar(people.get(a.owner_id), 'v2-avatar bp-fav') }}{{ person(people, a.owner_id) }}{% if a.owner_id == current_user.id %} (você){% endif %}</span>
           </div>
           {% if a.kind == 'meeting' %}
-          {#- 2.0.0-alfa.80: na reunião de apresentação, sempre a qualificação do SDR e onde a reunião acontece -#}
-          {% set mt = meetings|selectattr('id', 'equalto', a.meeting_id)|first %}
+          {#- 2.0.0-alfa.80: na reunião de apresentação, sempre a qualificação do SDR e o link da sala -#}
           <div class="bp-fa bp-fmeet">
             {%- if data.get('qual_at') -%}
             <button type="button" class="btn btn-primary btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('clipboard-check', 13) }}Qualificação SDR</button>
             {%- endif -%}
             {%- if mt and mt.mode == 'online' and mt.link -%}
             <a class="btn btn-primary btn-sm bp-meet-room" href="{{ mt.link }}" target="_blank" rel="noopener">{{ icon('video', 14) }}Link da reunião</a>
-            {%- elif mt and mt.place and mt.place.startswith('Escritório Best') -%}
-            <span class="bp-fplace">{{ icon('building', 14) }}<span>Escritório da Best{{ mt.place[15:] }}</span></span>
-            {%- elif mt and mt.place -%}
-            <span class="bp-fplace">{{ icon('map-pin', 14) }}<span>{{ mt.place.split(' · ')[0] }}</span></span>
             {%- endif -%}
           </div>
           {% endif %}

@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.190] — 29/12/2026 · Formato e local na atividade da reunião
+
+- **Ficha do lead → Foco**: a atividade da reunião mostra **Online** ou **Presencial** ao lado da data. Na presencial, o local completo
+  aparece embaixo: Escritório Best com andar e sala, ou o nome e o endereço do outro local.
+
 ## [2.0.0-alfa.189] — 29/12/2026 · Closer só com agenda livre
 
 - **Agendar, reagendar e remarcar reunião**: o closer só pode ser escolhido depois da data e da hora, e a lista mostra só quem está livre.

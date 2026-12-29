@@ -1,5 +1,5 @@
 """2.0.0-alfa.80: a atividade da reunião de apresentação (Foco da ficha) traz sempre a qualificação do SDR e onde a
-reunião acontece: link (online), nome do local (outro lugar) ou o Escritório da Best com andar e sala."""
+reunião acontece: link (online) ou o local completo (presencial). 2.0.0-alfa.190: com o formato ao lado da data."""
 
 import pytest
 
@@ -13,15 +13,16 @@ from .test_v2_ajustes_alfa72 import _scheduled
 def _meeting_item(admin, lead_id):
     page = admin.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     focus = page.split("<h2>Foco</h2>")[1].split("Registros")[0]
-    return focus[focus.index('bp-fmeet'):].split('<div class="bp-fitem')[0]
+    return next(x for x in focus.split('<div class="bp-fitem') if "bp-fmeet" in x)
 
 
 @pytest.mark.parametrize("mode,place,link,want,not_want", [
     ("online", None, "https://meet.example.com/x", ['href="https://meet.example.com/x"', 'target="_blank"',
-                                                     "Link da reunião"], ["bp-fplace"]),
-    ("presencial", "Escritório Best · 29º andar · sala 12", None, ["Escritório da Best · 29º andar · sala 12"],
-     ["Link da reunião", "<a class=\"bp-fplace"]),
-    ("presencial", "Café Central · Rua A, 10", None, ["Café Central"], ["Rua A, 10", "Link da reunião"]),
+                                                     "Link da reunião", "is-online", "Online"], ["bp-fwhere", "Presencial"]),
+    ("presencial", "Escritório Best · 29º andar · sala 12", None, ["Escritório Best · 29º andar · sala 12", "Presencial"],
+     ["Link da reunião", "Online"]),
+    ("presencial", "Café Central · Rua A, 10", None, ["Café Central · Rua A, 10", "is-presencial"],
+     ["Link da reunião", "Online"]),
 ])
 def test_reuniao_no_foco_com_qualificacao_e_local(app, mode, place, link, want, not_want):
     admin = login(app, "admin")
