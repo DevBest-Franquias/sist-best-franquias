@@ -16,6 +16,15 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
   lead, líderes e administradores.
 - Os campos de valor aceitam só números e já escrevem o ponto dos milhares e a vírgula dos centavos.
 
+## [2.0.0-alfa.204] — 29/12/2026 · Buscar uma pessoa no Pipedrive e levar direto ao onboarding
+
+- **Bases de leads**: Importar contatos → Buscar no Pipedrive acha uma pessoa de lá por nome, telefone, e-mail ou título do negócio, mesmo
+  que ela não esteja em nenhuma base, e traz para o pipeline com o histórico. Quem ainda não foi copiado aparece em Procurar direto no
+  Pipedrive.
+- **Direto ao onboarding**: líderes e administradores levam quem já tem contrato ganho para Início do onboarding, com implantador, closer,
+  data do ganho (a que conta nas metas do closer) e início do cronograma. Vale também para quem já tem card em outro pipeline.
+- **Histórico do Pipedrive**: traz também as atividades antigas, de antes da cópia que o sistema guarda.
+
 ## [2.0.0-alfa.203] — 29/12/2026 · Sai o envio de leads para o Pipedrive
 
 - **Bases de leads**: o BestPipe não envia mais leads para o Pipedrive, nem gera a planilha de importação de lá. Os contatos vão direto

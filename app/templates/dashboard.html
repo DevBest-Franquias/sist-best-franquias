@@ -17,6 +17,7 @@
       <div class="v2-dropdown-menu" role="menu">
         <a role="menuitem" href="{{ url_for('v2.crm_cadastrar_lead') }}" data-modal>{{ icon('user-plus', 16) }}<span><b>Lead individualmente</b><small>Um lead, direto em Lead novo</small></span></a>
         <a role="menuitem" href="{{ url_for('v2.crm_importar_base') }}" data-modal>{{ icon('upload', 16) }}<span><b>Importar base</b><small>Planilha de contatos numa base nova ou que já existe</small></span></a>
+        {% if pipeline_entries(current_user) %}<a role="menuitem" href="{{ url_for('v2.crm_pipe_search') }}">{{ icon('search', 16) }}<span><b>Buscar no Pipedrive</b><small>Uma pessoa de lá, com o histórico</small></span></a>{% endif %}
       </div>
     </details>
     {% endif %}

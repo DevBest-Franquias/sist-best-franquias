@@ -972,6 +972,8 @@ button.bp-bd { cursor: pointer; }
 .bp-hint.is-pipe { flex-wrap: wrap; align-items: center; }
 .bp-hint.is-pipe > span { flex: 1 1 240px; }
 .bp-hint.is-pipe form { margin: 0; }
+.bp-entry-onb { display: grid; gap: var(--space-3); margin-bottom: var(--space-3); }
+.bp-entry-onb .field { margin: 0; }
 .bp-pre { white-space: pre-line; overflow-wrap: anywhere; }
 .bp-hint.is-pipe { margin: var(--space-3) var(--space-4) 0; }
 .bp-hint.warn > .icon { color: var(--warning-text, var(--warning)); }

@@ -6,6 +6,7 @@ original. Os tipos pd_* não entram em métrica nenhuma nem contam como trabalho
 """
 
 import html
+import logging
 import re
 import time
 from dataclasses import dataclass, field
@@ -19,6 +20,7 @@ from ..models import (
     CHANNELS,
     DealStageChange,
     PipedriveActivity,
+    PipedriveActivityType,
     PipedriveDeal,
     PipedrivePerson,
     PipedrivePipeline,
@@ -28,6 +30,8 @@ from ..models import (
     db,
 )
 from .models import V2Lead, V2LeadEvent
+
+log = logging.getLogger(__name__)
 
 ACTIVITY, DEAL, NOTE = "pd_ativ", "pd_neg", "pd_nota"
 KINDS = (ACTIVITY, DEAL, NOTE)
@@ -100,22 +104,39 @@ def _users() -> tuple[dict, dict]:
     return names, ours
 
 
-def owner_of(phone: str | None, email: str | None = None) -> int | None:
-    """Pessoa do BestPipe que cuida do negócio aberto de lá (o mais novo), para já vir escolhida."""
-    opened = [d for d in _deals(person_ids(phone, email)) if d.status not in ("won", "lost")]
-    return _users()[1].get(opened[-1].owner_id) if opened else None
+def owner_of(phone: str | None, email: str | None = None, person_id: int | None = None) -> int | None:
+    """Pessoa do BestPipe que cuida do negócio de lá (o aberto mais novo ou, sem nenhum, o contrato ganho)."""
+    people = _with(person_ids(phone, email), person_id)
+    opened = [d for d in _deals(people) if d.status not in ("won", "lost")]
+    deal = opened[-1] if opened else won_deal(people)
+    return _users()[1].get(deal.owner_id) if deal else None
 
 
-def collect(phone: str | None, email: str | None = None, remote: bool = True) -> Found:
+def _with(people: list[int], person_id: int | None) -> list[int]:
+    return people if person_id is None or person_id in people else [*people, person_id]
+
+
+def won_deal(people: list[int]) -> PipedriveDeal | None:
+    """Contrato ganho mais novo. O ganho no funil de pré-vendas é só a reunião agendada: não conta."""
+    meeting = pd.milestone_stage("reuniao")
+    won = [d for d in _deals(people) if d.status == "won" and not (meeting and d.pipeline_id == meeting.pipeline_id)]
+    return max(won, key=lambda d: d.won_time or datetime.min, default=None)
+
+
+def stage_names() -> dict[int, str]:
+    pipes = dict(db.session.query(PipedrivePipeline.id, PipedrivePipeline.name))
+    return {i: f"{pipes[p]} · {name}" if pipes.get(p) else (name or "") for i, p, name in
+            db.session.query(PipedriveStage.id, PipedriveStage.pipeline_id, PipedriveStage.name)}
+
+
+def collect(phone: str | None, email: str | None = None, remote: bool = True, person_id: int | None = None) -> Found:
     """Tudo o que há no Pipedrive desse contato, do mais antigo ao mais novo. remote=False: só o que já está copiado."""
-    people, found = person_ids(phone, email), Found()
+    people, found = _with(person_ids(phone, email), person_id), Found()
     if not people:
         return found
     deals = _deals(people)
     names, ours = _users()
-    pipes = dict(db.session.query(PipedrivePipeline.id, PipedrivePipeline.name))
-    stages = {i: f"{pipes[p]} · {name}" if pipes.get(p) else (name or "") for i, p, name in
-              db.session.query(PipedriveStage.id, PipedriveStage.pipeline_id, PipedriveStage.name)}
+    stages = stage_names()
     ids = [d.id for d in deals]
     deadline = time.monotonic() + BUDGET
 
@@ -144,7 +165,8 @@ def collect(phone: str | None, email: str | None = None, remote: bool = True) ->
     activities = (PipedriveActivity.query
                   .filter(or_(PipedriveActivity.person_id.in_(people), PipedriveActivity.deal_id.in_(ids or [0])),
                           PipedriveActivity.done.is_(True)).order_by(PipedriveActivity.id.desc()).all())
-    long_ones = [a.id for a in activities if len(a.note_excerpt or "") >= 250][:MAX_FULL_NOTES]
+    there = _activities(people, deadline) if remote else {}
+    long_ones = [a.id for a in activities if len(a.note_excerpt or "") >= 250 and a.id not in there][:MAX_FULL_NOTES]
     full = _full_notes(long_ones, deadline) if remote and long_ones else {}
     for a in activities:
         what = CHANNELS.get(a.channel, "Atividade")
@@ -152,7 +174,14 @@ def collect(phone: str | None, email: str | None = None, remote: bool = True) ->
             what += f" {CALL_RESULTS[a.result].lower()}"
         length = f"{a.duration_seconds // 60}min{a.duration_seconds % 60:02d}" if a.duration_seconds else ""
         add(f"a{a.id}", a.occurred_at or a.add_time, ACTIVITY, [f"{what} no Pipedrive", a.subject, length], a.owner_id,
-            full.get(a.id) or plain(a.note_excerpt))
+            plain(there.get(a.id, {}).get("note")) or full.get(a.id) or plain(a.note_excerpt))
+    # atividades antigas, de antes da cópia: entram só no card, sem gravar no espelho (não mudam os números do 1.x)
+    copied, types = {a.id for a in activities}, dict(db.session.query(PipedriveActivityType.key, PipedriveActivityType.channel))
+    for key, data in there.items():
+        if key not in copied:
+            what = CHANNELS.get(types.get(data.get("type")), "Atividade")
+            add(f"a{key}", pd._occurred_at(data), ACTIVITY, [f"{what} no Pipedrive", pd._scalar(data.get("subject"))],
+                pd._int(data.get("user_id")), plain(data.get("note")))
 
     if remote:
         try:
@@ -166,6 +195,22 @@ def collect(phone: str | None, email: str | None = None, remote: bool = True) ->
             found.warning = "O Pipedrive não respondeu e as anotações de lá não vieram todas. Abra a ficha e tente de novo."
     found.items.sort(key=lambda i: i.at)
     return found
+
+
+def _activities(people: list[int], deadline: float) -> dict[int, dict]:
+    """Atividades concluídas da pessoa direto do Pipedrive. Se ele não responder, vale o que já está copiado."""
+    out = {}
+    try:
+        for person in people:
+            start = 0
+            while start is not None and time.monotonic() < deadline:
+                body = pd._api_get(f"/persons/{person}/activities", {"done": 1, "start": start, "limit": 100}, timeout=8)
+                out.update({a["id"]: a for a in body.get("data") or [] if a.get("id") and a.get("done")})
+                page = (body.get("additional_data") or {}).get("pagination") or {}
+                start = (page.get("next_start") or start + 100) if page.get("more_items_in_collection") else None
+    except pd.PipedriveAPIError as exc:
+        log.warning("histórico do Pipedrive: atividades só da cópia (%s)", exc)
+    return out
 
 
 def _full_notes(ids: list[int], deadline: float) -> dict[int, str]:

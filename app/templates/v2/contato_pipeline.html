@@ -3,33 +3,54 @@
 {% block title %}Levar para o pipeline{% endblock %}
 {% block content %}
 <div class="bp-modal" data-modal-body>
-  <header class="dialog-head"><div><h2>Levar para o pipeline</h2><p class="muted"><b>{{ contact.full_name }}</b> · {{ contact.phone|phone }}</p></div>
+  <header class="dialog-head"><div><h2>Levar para o pipeline</h2><p class="muted"><b>{{ contact.full_name }}</b>{% if contact.phone %} · {{ contact.phone|phone }}{% endif %}</p></div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
   {% if card %}
-  <p>Esse contato já tem card.</p>
+  <p>Já tem card: <a href="{{ url_for('v2.crm_lead', lead_id=card.id) }}">{{ stage_label(card) }}</a>.{% if options %} Se o contrato já foi ganho, leve o card direto para o onboarding.{% endif %}</p>
+  {% endif %}
+  {% if not options %}
   <div class="form-actions"><a class="btn btn-primary btn-sm" href="{{ url_for('v2.crm_lead', lead_id=card.id) }}">{{ icon('kanban', 14) }}Abrir card</a></div>
   {% else %}
   {% if mark and mark.open_deal %}<div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span><b>No Pipedrive:</b> {{ mark.text }}. Depois de levar, siga a negociação só por aqui.</span></div>{% endif %}
-  <form method="post" action="{{ url_for('v2.crm_contact_pipeline', contact_id=contact.id) }}" data-wait="Levando o contato e o histórico…">
+  <form method="post" action="{{ action }}" data-wait="Levando o contato e o histórico…">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if phones is not none and not card %}
+    {% if phones|length > 1 %}<label class="field">Telefone<select name="telefone">{% for p in phones %}<option value="{{ p }}" {{ 'selected' if p == contact.phone }}>{{ p|phone }}</option>{% endfor %}</select></label>
+    {% elif phones %}<input type="hidden" name="telefone" value="{{ phones[0] }}">
+    {% else %}<label class="field">Telefone <span class="req">*</span><input name="telefone" inputmode="tel" placeholder="DDD + número" required></label>{% endif %}
+    {% elif phones is not none %}<input type="hidden" name="telefone" value="{{ phones[0] or card.phone }}">{% endif %}
     <label class="field">Etapa <span class="req">*</span>
       <select name="etapa" required data-entry-stage>
-        {% for funnel, title in [('sdr', 'Pipeline SDR'), ('vendas', 'Pipeline Closer')] %}{% set own = options|selectattr(0, 'equalto', funnel)|list %}
-        {% if own %}<optgroup label="{{ title }}">{% for f, key, label in own %}<option value="{{ key }}" data-funnel="{{ f }}">{{ label }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}
+        {% for funnel, title in [('sdr', 'Pipeline SDR'), ('vendas', 'Pipeline Closer'), ('onboarding', 'Onboarding')] %}{% set own = options|selectattr(0, 'equalto', funnel)|list %}
+        {% if own %}<optgroup label="{{ title }}">{% for f, key, label in own %}<option value="{{ key }}" data-funnel="{{ f }}" {{ 'selected' if f == start and loop.first }}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}
       </select>
-      {% if options|selectattr(0, 'equalto', 'vendas')|list %}<small class="muted">Aguardando COF: a reunião já aconteceu. As etapas seguintes liberam com o envio da COF pelo BestPipe.</small>{% endif %}</label>
+      {% if options|selectattr(0, 'equalto', 'vendas')|list %}<small class="muted" data-entry-for="vendas" {{ 'hidden' if start != 'vendas' }}>Aguardando COF: a reunião já aconteceu. As etapas seguintes liberam com o envio da COF pelo BestPipe.</small>{% endif %}</label>
     {% if team %}
-    <label class="field" data-entry-for="sdr">SDR
-      <select name="sdr"><option value="">Sem SDR (só em Lead novo)</option>{% for u in sdrs %}<option value="{{ u.id }}" {{ 'selected' if u.id == owner }}>{{ u.display_name }}</option>{% endfor %}</select></label>
-    <label class="field" data-entry-for="vendas" hidden>Closer <span class="req">*</span>
-      <select name="closer" disabled required><option value="">Escolha o closer</option>{% for u in closers %}<option value="{{ u.id }}" {{ 'selected' if u.id == owner }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+    {% if not card %}
+    <label class="field" data-entry-for="sdr" {{ 'hidden' if start != 'sdr' }}>SDR
+      <select name="sdr" {{ 'disabled' if start != 'sdr' }}><option value="">Sem SDR (só em Lead novo)</option>{% for u in sdrs %}<option value="{{ u.id }}" {{ 'selected' if u.id == owner }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+    <label class="field" data-entry-for="vendas" {{ 'hidden' if start != 'vendas' }}>Closer <span class="req">*</span>
+      <select name="closer" {{ 'disabled' if start != 'vendas' }} required><option value="">Escolha o closer</option>{% for u in closers %}<option value="{{ u.id }}" {{ 'selected' if u.id == owner }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+    {% endif %}
+    {% set off = 'disabled' if start != 'onboarding' %}
+    <div class="bp-entry-onb" data-entry-for="onboarding" {{ 'hidden' if off }}>
+      <label class="field">Implantador <span class="req">*</span>
+        <select name="implantador" {{ off }} required><option value="">Escolha o implantador</option>{% for u in impls %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}</select></label>
+      <label class="field">Closer que ganhou o contrato
+        <select name="closer" {{ off }}><option value="">Não informar</option>{% for u in closers %}<option value="{{ u.id }}" {{ 'selected' if u.id == (card.closer_id if card and card.closer_id else owner) }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+      <div class="kp-two">
+        <label class="field">Contrato ganho em <span class="req">*</span><input type="date" name="ganho_em" value="{{ won_on.isoformat() if won_on else '' }}" max="{{ today.isoformat() }}" {{ off }} required></label>
+        <label class="field">Início do cronograma <span class="req">*</span><input type="date" name="inicio_em" value="{{ today.isoformat() }}" {{ off }} required></label>
+      </div>
+      <small class="muted">{{ 'Data do ganho no Pipedrive.' if won_on else 'Não achamos contrato ganho no Pipedrive: confira antes de levar.' }} É ela que conta nas metas do closer.</small>
+    </div>
     {% endif %}
     {% if found['items'] %}
     <label class="check"><input type="checkbox" name="historico" value="1" checked>
       <span><b>Trazer o histórico do Pipedrive</b><br><small class="muted">{{ found.count(pipe.ACTIVITY) }} {{ 'atividade' if found.count(pipe.ACTIVITY) == 1 else 'atividades' }} e {{ found.count(pipe.DEAL) }} {{ 'registro' if found.count(pipe.DEAL) == 1 else 'registros' }} do negócio, mais as anotações. Entram nos Registros do card com a data original.</small></span></label>
     {% else %}<p class="muted small">Nenhum histórico desse contato no Pipedrive.</p>{% endif %}
     <div class="form-actions"><a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>
-      <button class="btn btn-primary btn-sm" type="submit">{{ icon('kanban', 14) }}Levar para o pipeline</button></div>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('kanban', 14) }}{{ 'Levar para o onboarding' if card else 'Levar para o pipeline' }}</button></div>
   </form>
   {% endif %}
 </div>

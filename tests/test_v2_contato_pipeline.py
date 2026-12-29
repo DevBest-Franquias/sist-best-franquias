@@ -53,7 +53,8 @@ def api(monkeypatch):
         calls.append((path, dict(params or {})))
         if path == "/activities/2":
             return {"data": {"note": "Nota <b>inteira</b><br>segunda linha"}}
-        assert path == "/notes"
+        if path != "/notes":  # atividades e busca direto lá: cada teste diz o que vem
+            raise pd.PipedriveAPIError("sem resposta")
         note = {"id": 90, "content": "<p>Pediu desconto &amp; prazo</p>", "add_time": "2026-11-06 14:00:00", "user_id": 55,
                 "user": {"name": "Sara Pipe"}}
         return {"data": [note], "additional_data": {"pagination": {"more_items_in_collection": False}}}
@@ -95,7 +96,7 @@ def test_leva_um_contato_com_o_historico(app, cena, api):
     said = admin.post(f"/v2/crm/leads/{lead_id}/historico-pipedrive", follow_redirects=True).get_data(as_text=True)
     assert "Nada novo no Pipedrive" in said
     admin.post(_url(cena), data={"etapa": "novo", "historico": "1"})
-    assert "Abrir card" in admin.get(_url(cena)).get_data(as_text=True)
+    assert "Já tem card" in admin.get(_url(cena)).get_data(as_text=True)
     with app.app_context():
         assert V2Lead.query.count() == 1 and V2LeadEvent.query.filter(V2LeadEvent.kind.like("pd_%")).count() == 5
 
@@ -142,3 +143,119 @@ def test_pipedrive_fora_do_ar_e_devolver_para_a_base(app, cena, monkeypatch):
         lead_id = V2Lead.query.one().id
         assert base_pipeline.return_to_base([lead_id]) == (1, 0)  # histórico trazido não é trabalho feito aqui
         assert V2LeadEvent.query.count() == 0
+
+
+ONB = {"etapa": "inicio", "ganho_em": "2026-12-20", "inicio_em": "2027-01-04", "historico": "1"}
+
+
+@pytest.fixture
+def ganho(app, cena):
+    """Pessoa que só existe no Pipedrive, com contrato ganho no funil dos closers, e o implantador."""
+    impl = _cargo(app, "ivo", "implantador")
+    with app.app_context():
+        db.session.get(User, cena["closer"]).pd_user_id = 56
+        db.session.add_all([
+            PipedrivePipeline(id=2, name="Pré-vendas"), PipedriveStage(id=20, pipeline_id=2, name="Reunião agendada"),
+            PipedrivePerson(id=30, name="Débora Só Do Pipe", phones="21977776666,2133334444", emails="debora@x.com"),
+            PipedriveDeal(id=30, title="Franquia Niterói", person_id=30, status="won", stage_id=4, pipeline_id=1, owner_id=56,
+                          add_time=datetime(2026, 11, 1), won_time=datetime(2026, 12, 20, 15)),
+            PipedriveDeal(id=31, title="Pré", person_id=30, status="won", stage_id=20, pipeline_id=2, owner_id=55,
+                          add_time=datetime(2026, 10, 1), won_time=datetime(2026, 12, 25)),
+            PipedrivePerson(id=31, name="Sem Fone", phones="", emails="")])
+        db.session.commit()
+    return {**cena, "impl": impl}
+
+
+def test_busca_no_pipedrive(app, ganho, api, monkeypatch):
+    admin = login(app, "admin")
+    for text in ("debora", "so do pipe", "21977776666", "2133334444", "debora@x", "niteroi"):
+        page = admin.get("/v2/crm/pipedrive", query_string={"busca": text}).get_data(as_text=True)
+        assert "Débora Só Do Pipe" in page and "Ganho" in page and "/v2/crm/pipedrive/30/pipeline" in page, text
+    assert "Ninguém encontrado" in admin.get("/v2/crm/pipedrive?busca=zzzz").get_data(as_text=True) and api == []
+    assert "Buscar no Pipedrive" in admin.get("/v2/comercial/bases/").get_data(as_text=True)
+    # quem ainda não foi copiado: procura direto lá e copia o cadastro
+    monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "x")
+    assert "Procurar direto no Pipedrive" in admin.get("/v2/crm/pipedrive?busca=zzzz").get_data(as_text=True)
+
+    def get(path, params=None, timeout=15):
+        if path == "/persons/search":
+            return {"data": {"items": [{"item": {"id": 99}}]}}
+        return {"data": {"id": 99, "name": "Nova De Lá", "phone": [{"value": "+55 21 96666-5555"}]}}
+
+    monkeypatch.setattr(pd, "_api_get", get)
+    assert "Nova De Lá" in admin.get("/v2/crm/pipedrive?busca=zzzz&la=1").get_data(as_text=True)
+    monkeypatch.setattr(pd, "_api_get", lambda *a, **k: (_ for _ in ()).throw(pd.PipedriveAPIError("fora")))
+    assert "não respondeu" in admin.get("/v2/crm/pipedrive?busca=debora&la=1").get_data(as_text=True)
+
+
+def test_ganho_no_pipedrive_vai_direto_ao_onboarding(app, ganho, api, monkeypatch):
+    from app.v2.models import V2OnbPlan
+
+    admin, url = login(app, "admin"), "/v2/crm/pipedrive/30/pipeline"
+    window = admin.get(url).get_data(as_text=True)
+    assert 'value="2026-12-20"' in window and 'data-funnel="onboarding" selected' in window
+    assert f'<option value="{ganho["closer"]}" selected>' in window  # dono do contrato ganho, não o da pré-venda
+    form = {**ONB, "telefone": "21977776666", "closer": ganho["closer"], "implantador": ganho["impl"]}
+    for wrong in ({"implantador": ""}, {"ganho_em": ""}, {"ganho_em": "2999-01-01"}, {"inicio_em": "x"}, {"telefone": "123"}):
+        admin.post(url, data={**form, **wrong})
+    with app.app_context():
+        assert V2Lead.query.count() == 0
+    old = {"id": 500, "subject": "Conversa antiga", "type": "call", "done": True, "add_time": "2026-10-02 12:00:00", "user_id": 56}
+    inner = pd._api_get
+    monkeypatch.setattr(pd, "_api_get", lambda path, params=None, timeout=15: {"data": [old]} if path == "/persons/30/activities"
+                        else inner(path, params, timeout))
+    said = admin.post(url, data=form, follow_redirects=True).get_data(as_text=True)
+    assert "Início do onboarding" in said
+    with app.app_context():
+        lead = V2Lead.query.one()
+        assert (lead.onb_stage, lead.sales_stage, lead.sdr_stage, lead.impl_id, lead.closer_id, lead.origin) == (
+            "inicio", "ganho", "realizada", ganho["impl"], ganho["closer"], "Pipedrive")
+        won = V2LeadEvent.query.filter_by(kind="etapa", funnel="vendas", to_stage="ganho").one()
+        assert won.at.date().isoformat() == "2026-12-20"  # conta na meta do dia em que foi ganho
+        assert V2OnbPlan.query.filter_by(lead_id=lead.id).one().starts_on.isoformat() == "2027-01-04"
+        assert [a.title for a in V2Activity.query] == [crm.ONB_WELCOME]
+        assert "Conversa antiga" in V2LeadEvent.query.filter_by(kind="pd_ativ").one().text
+        assert PipedriveActivity.query.filter_by(id=500).first() is None  # não entra nos números do 1.x
+        lead_id = lead.id
+    assert admin.get(f"/v2/crm/leads/{lead_id}?funil=onboarding").status_code == 200
+    assert "Abrir card" in admin.get("/v2/crm/pipedrive?busca=debora").get_data(as_text=True)
+    admin.post(url, data=form)
+    with app.app_context():
+        assert V2Lead.query.count() == 1 and V2OnbPlan.query.filter_by(lead_id=lead_id).count() == 1
+
+
+def test_card_que_ja_existe_vai_ao_onboarding(app, ganho, api):
+    admin, url = login(app, "admin"), "/v2/crm/pipedrive/30/pipeline"
+    admin.post(url, data={"etapa": "tentativa", "sdr": ganho["sdr"], "telefone": "21977776666"})
+    assert "Levar para o onboarding" in admin.get("/v2/crm/pipedrive?busca=debora").get_data(as_text=True)
+    window = admin.get(url).get_data(as_text=True)
+    assert "Já tem card" in window and 'value="tentativa"' not in window
+    form = {**ONB, "telefone": "21977776666", "implantador": ganho["impl"]}
+    admin.post(url, data={**form, "etapa": "retorno"})
+    with app.app_context():
+        assert V2Lead.query.one().sdr_stage == "tentativa"
+    admin.post(url, data=form)
+    with app.app_context():
+        lead = V2Lead.query.one()
+        assert (lead.onb_stage, lead.sales_stage, lead.sdr_stage, lead.sdr_id) == ("inicio", "ganho", "realizada", ganho["sdr"])
+        assert [a.title for a in V2Activity.query.filter_by(done=False, cancelled=False)] == [crm.ONB_WELCOME]
+
+
+def test_onboarding_direto_so_do_time_e_pessoa_sem_telefone(app, ganho, api):
+    from app.v2 import secoes
+
+    with app.app_context():
+        for who in ("sdr", "closer", "impl"):
+            assert "inicio" not in [e[1] for e in base_pipeline.entries(db.session.get(User, ganho[who]))]
+        secoes.save_access(db.session.get(User, ganho["sdr"]), "sdr", ["bases", "funil_sdr", "crm"], None)
+    sara = login(app, "sara")
+    form = {**ONB, "telefone": "21977776666", "implantador": ganho["impl"], "closer": ganho["closer"]}
+    sara.post("/v2/crm/pipedrive/30/pipeline", data=form)
+    with app.app_context():
+        assert V2Lead.query.count() == 0
+    admin = login(app, "admin")
+    assert 'name="telefone" inputmode="tel"' in admin.get("/v2/crm/pipedrive/31/pipeline").get_data(as_text=True)
+    admin.post("/v2/crm/pipedrive/31/pipeline", data={"etapa": "novo", "telefone": "(21) 95555-4444"})
+    with app.app_context():
+        assert V2Lead.query.one().phone == "21955554444"
+    assert login(app, "ivo").get("/v2/crm/pipedrive").status_code in (302, 403)
