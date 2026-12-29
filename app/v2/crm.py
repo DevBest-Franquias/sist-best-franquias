@@ -528,6 +528,38 @@ def delete_lead(lead: V2Lead) -> None:
     db.session.commit()
 
 
+def can_delete_any() -> bool:
+    """Excluir um lead que já andou (2.0.0-alfa.186): só admin e admin master, e nunca vendo como outra pessoa."""
+    return bool(current_user.is_admin or current_user.is_master) and ver_como.seen() is None
+
+
+def delete_summary(lead: V2Lead) -> list[str]:
+    """O que sai junto com o lead, para a confirmação."""
+    from .models import V2Activity, V2LeadFile
+
+    rows = ((V2Activity, "atividade", "atividades"), (V2Meeting, "reunião", "reuniões"), (V2LeadFile, "arquivo", "arquivos"))
+    counts = [(model.query.filter_by(lead_id=lead.id).count(), one, many) for model, one, many in rows]
+    return [f"{n} {one if n == 1 else many}" for n, one, many in counts if n]
+
+
+def delete_any(lead: V2Lead) -> None:
+    """Exclui o lead em qualquer etapa (testes e cadastros errados), com registros, atividades, reuniões, arquivos e
+    cronograma. Ficam: a COF e o contrato (só deixam de apontar para o lead), as ligações e o contato na base."""
+    from .cof_models import V2CofEnvio
+    from .models import V2Activity, V2LeadFile, V2OnbPlan, V2OnbStep
+
+    plans = [p for (p,) in db.session.query(V2OnbPlan.id).filter_by(lead_id=lead.id)]
+    if plans:
+        V2OnbStep.query.filter(V2OnbStep.plan_id.in_(plans)).delete(synchronize_session=False)
+        V2OnbPlan.query.filter(V2OnbPlan.id.in_(plans)).delete(synchronize_session=False)
+    for model in (V2Activity, V2Meeting, V2LeadFile, V2LeadEvent):
+        model.query.filter_by(lead_id=lead.id).delete(synchronize_session=False)
+    V2CofEnvio.query.filter_by(lead_id=lead.id).update({"lead_id": None}, synchronize_session=False)
+    V2Call.query.filter_by(lead_id=lead.id).update({"lead_id": None, "hidden": True}, synchronize_session=False)
+    db.session.delete(lead)
+    db.session.commit()
+
+
 def _user_id(value) -> int | None:
     try:
         user = db.session.get(User, int(value))

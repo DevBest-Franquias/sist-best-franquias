@@ -2709,3 +2709,4 @@ label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
 .v2-cof-old:hover { text-decoration: underline; }
 .v2-cof-again { align-self: center; padding: 4px 8px; color: var(--text-muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 .v2-cof-again:hover { color: var(--text-brand); }
+#excluir-lead form > p { margin: 0 0 var(--space-3); } /* 2.0.0-alfa.186 */

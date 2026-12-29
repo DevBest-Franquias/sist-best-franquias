@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.186] — 29/12/2026 · Excluir lead em qualquer etapa
+
+- **Ficha do lead**: administradores ganham a lixeira ao lado do nome, que exclui o lead em qualquer etapa dos pipelines (testes e cadastros
+  errados), com os registros, atividades, reuniões, arquivos e cronograma. Pede confirmação e não dá para desfazer.
+- COF e contrato não são apagados (continuam na tela COF), o contato fica na base de origem e as ligações continuam contando.
+
 ## [2.0.0-alfa.185] — 29/12/2026 · Etapa "Aguardando COF" no Pipeline Closer
 
 - **Pipeline Closer**: nova etapa "Aguardando COF", entre Reunião agendada e COF. Ao registrar que o lead compareceu à reunião, o card vai

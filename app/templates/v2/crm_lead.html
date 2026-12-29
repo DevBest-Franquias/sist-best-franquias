@@ -73,6 +73,7 @@
             troca de funil aqui: o funil é o do menu lateral -#}
         <h1>{{ project_name(lead) }}</h1>
       </div>
+      {% if can_delete %}<button type="button" class="icon-btn v2-danger-text" data-dialog-open="excluir-lead" title="Excluir o lead" aria-label="Excluir o lead {{ lead.name }}">{{ icon('trash', 16) }}</button>{% endif %}
     </div>
     {% if has_plan %}{% set tab = 'perfil' %}{% include "v2/_onb_abas.html" %}{% endif %}
     {% if not closed %}
@@ -513,6 +514,20 @@
     <label class="field">Descrição da perda<textarea name="obs" rows="3" maxlength="2000" placeholder="Opcional"></textarea></label>
     <p class="muted small">As atividades em aberto deste lead são canceladas.{% if sdr_ctx and open_meeting %} A reunião de {{ open_meeting.starts_at.strftime('%d/%m às %H:%M') }} também, e o lead sai do Pipeline Closer.{% endif %}</p>
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-danger btn-sm" type="submit">Marcar perda</button></div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if can_delete %}
+{#- 2.0.0-alfa.186: testes e cadastros errados, em qualquer etapa; quem desistiu é Perdido, não exclusão -#}
+<dialog class="dialog dialog-sm" id="excluir-lead" aria-labelledby="excluir-lead-titulo">
+  <form method="post" action="{{ url_for('v2.crm_lead_delete_any', lead_id=lead.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header class="dialog-head"><div><h2 id="excluir-lead-titulo">Excluir o lead</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+    <p>O lead sai dos pipelines e das métricas, com todos os registros{% if delete_summary %} e {{ delete_summary|join(', ') }}{% endif %}. Use só para testes e cadastros errados: se a pessoa desistiu, marque como Perdido.</p>
+    <p class="muted small">COF e contrato não são apagados: continuam na tela COF. O contato continua na base de origem, e as ligações feitas continuam contando.</p>
+    <label class="check"><input type="checkbox" name="confirmo" value="1" required><span>Entendi que não dá para desfazer</span></label>
+    <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-danger btn-sm" type="submit">{{ icon('trash', 14) }}Excluir lead</button></div>
   </form>
 </dialog>
 {% endif %}

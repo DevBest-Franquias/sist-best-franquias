@@ -6,7 +6,7 @@ import io
 from urllib.parse import urlsplit
 from dataclasses import dataclass
 
-from flask import abort, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user
 
 from .. import ver_como
@@ -230,6 +230,23 @@ def crm_lead_delete(lead_id):
     return redirect(url_for("v2.crm_manual_leads", **({"busca": request.form["busca"]} if request.form.get("busca") else {})))
 
 
+@bp.route("/crm/leads/<int:lead_id>/excluir-de-vez", methods=["POST"])
+def crm_lead_delete_any(lead_id):
+    """Exclui o lead em qualquer etapa, pela ficha (2.0.0-alfa.186): só admin e admin master."""
+    lead = _lead(lead_id)
+    if not crm.can_delete_any():
+        abort(403)
+    if request.form.get("confirmo") != "1":
+        flash("Marque a confirmação para excluir o lead.", "error")
+        return _back(lead)
+    name = lead.name
+    board = "v2.crm_onboarding" if lead.onb_stage else "v2.crm_vendas" if lead.sales_stage else "v2.crm_sdr"
+    crm.delete_any(lead)
+    current_app.logger.info("Lead %s excluído por %s", lead_id, current_user.id)
+    flash(f"Lead {name} excluído.", "success")
+    return redirect(url_for(board))
+
+
 @bp.route("/crm/leads/direcionar", methods=["POST"])
 def crm_direct_leads():
     """Direciona os leads marcados na tabela para um SDR (ou tira o SDR dos que estão em Lead novo)."""
@@ -403,7 +420,9 @@ def crm_lead(lead_id):
     # o menu fica no pipeline mostrado (2.0.0-alfa.68); no Onboarding, também ao abrir o perfil pelo painel
     g.v2_menu_key = {"sdr": "crm.sdr", "vendas": "crm.vendas", "onboarding": "onboarding.implantacao"}[funnel]
 
-    return render_template("v2/crm_lead.html", lead=lead, no_pipe=no_pipe.of_lead(lead) if atividades.is_open_lead(lead) else None, has_plan=onboarding.has_plan(lead),
+    can_delete = crm.can_delete_any()
+    return render_template("v2/crm_lead.html", lead=lead, can_delete=can_delete,
+                           delete_summary=crm.delete_summary(lead) if can_delete else [], no_pipe=no_pipe.of_lead(lead) if atividades.is_open_lead(lead) else None, has_plan=onboarding.has_plan(lead),
                            unit=onboarding.unit_rows(lead), step_titles=onboarding.step_titles(lead), cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
                            cof_ficha=cof_views.da_ficha(lead, cofs) if cof_pode else {},
                            cof_no_pipeline=no_pipeline(lead),
