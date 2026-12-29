@@ -5,6 +5,7 @@ funil_vendas, reunioes). A ficha do lead e as ações abrem para quem tem alguma
 import io
 from urllib.parse import urlsplit
 from dataclasses import dataclass
+from datetime import datetime
 
 from flask import abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user
@@ -12,7 +13,7 @@ from flask_login import current_user
 from .. import ver_como
 from ..goals import today_br
 from ..models import db
-from . import atividades, bp, crm, duracao_reuniao, espelho, no_pipe, onboarding, resumo_reuniao, telefonia
+from . import atividades, bp, crm, duracao_reuniao, espelho, fotos, no_pipe, onboarding, resumo_reuniao, telefonia
 from .models import V2Lead, V2LeadEvent, V2LeadFile, V2Meeting
 
 
@@ -529,6 +530,39 @@ def crm_schedule(lead_id):
         return _back(lead, "#agendar")
     flash(f"Reunião agendada para {meeting.starts_at:%d/%m/%Y %H:%M}.", "success")
     return _back(lead)
+
+
+@bp.route("/crm/agenda-closers/livres")
+def crm_closers_livres():
+    """Closers livres na data e hora escolhidas (2.0.0-alfa.189): as opções do campo Closer e por que os outros não estão."""
+    from . import agenda
+
+    if not crm.can_open():
+        abort(404)
+    when, skip = crm.parse_when(request.args.get("quando")), request.args.get("reuniao", type=int)
+    if when is None:
+        abort(400)
+    if when <= crm.now_br():
+        return jsonify(options="", note="Escolha uma data e hora futuras.", closed=True)
+    free, busy, off = agenda.split(when, skip)
+    why = [f"{label}: {', '.join(u.display_name for u in who)}" for label, who in
+           (("Em reunião", busy), ("Fora do horário de operação", off)) if who]
+    return jsonify(options="".join(fotos.person_option(u) for u in free), note=" · ".join(why))
+
+
+@bp.route("/crm/agenda-closers")
+def crm_agenda_closers():
+    """A semana dos closers em calendário, por cima do agendamento da reunião (2.0.0-alfa.189)."""
+    from . import agenda
+
+    if not crm.can_open():
+        abort(404)
+    try:
+        day = datetime.strptime(request.args.get("dia", ""), "%Y-%m-%d").date()
+    except ValueError:
+        day = today_br()
+    return render_template("v2/_agenda_closers.html", weekdays=atividades.WEEKDAYS, months=atividades.MONTHS,
+                           **agenda.week(day, request.args.get("reuniao", type=int)))
 
 
 def _can_change_meeting(meeting: V2Meeting, lead: V2Lead) -> bool:

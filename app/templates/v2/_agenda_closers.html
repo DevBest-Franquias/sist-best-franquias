@@ -1,0 +1,39 @@
+{#- Agenda dos closers em calendário (2.0.0-alfa.189): abre por cima do agendamento da reunião (v2.js, freeClosers). Clicar
+    num horário livre preenche a data e a hora. -#}
+<div class="bp-modal bp-ag" data-agenda>
+  <header class="dialog-head"><div><h2>Agenda dos closers</h2><p class="muted">Clique em um horário livre para usar na reunião.</p></div>
+    <button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+  <div class="bp-ag-bar">
+    <div class="bp-ag-nav">
+      <button type="button" class="icon-btn" {% if prev %}data-ag-day="{{ prev.isoformat() }}"{% else %}disabled{% endif %} aria-label="Semana anterior">{{ icon('chevron-left', 16) }}</button>
+      <b aria-live="polite">{{ days[0].day }} {{ months[days[0].month - 1] }} a {{ days[-1].day }} {{ months[days[-1].month - 1] }}</b>
+      <button type="button" class="icon-btn" data-ag-day="{{ next.isoformat() }}" aria-label="Próxima semana">{{ icon('chevron-right', 16) }}</button>
+    </div>
+    {% if closers|length > 1 %}
+    <div class="bp-ag-who" role="group" aria-label="Closer">
+      <button type="button" class="on" data-ag-who="" aria-pressed="true">Todos</button>
+      {% for u in closers %}<button type="button" data-ag-who="{{ u.id }}" aria-pressed="false">{{ avatar(u, 'v2-avatar bp-ag-av') }}{{ u.display_name }}</button>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="bp-ag-scroll">
+    <div class="bp-ag-grid" role="table" aria-label="Agenda dos closers na semana" style="--dias: {{ days|length }}">
+      <div class="bp-ag-line is-head" role="row"><span role="columnheader" class="bp-ag-h"></span>
+        {% for d in days %}<span role="columnheader" class="{{ 'is-today' if d == now.date() }}" data-ag-d="{{ d.isoformat() }}">{{ weekdays[d.weekday()] }}<b>{{ d.strftime('%d/%m') }}</b></span>{% endfor %}</div>
+      {% for r in rows %}
+      <div class="bp-ag-line" role="row"><span role="rowheader" class="bp-ag-h">{{ '%02d:00'|format(r.hour) }}</span>
+        {% for c in r.cells %}
+        <div role="cell" class="bp-ag-cell {{ 'is-past' if c.past }}">
+          {% for b in c.busy %}{% set u = who[b.closer_id] %}
+          <span class="bp-ag-busy" data-ag-c="{{ u.id }}" title="{{ u.display_name }}: {{ b.start.strftime('%H:%M') }} às {{ b.end.strftime('%H:%M') }} · {{ b.label }}">{{ avatar(u, 'v2-avatar bp-ag-av') }}<span>{{ b.start.strftime('%H:%M') }} {{ b.label }}</span></span>
+          {% endfor %}
+          {% if c.free %}
+          <button type="button" class="bp-ag-free" data-ag-pick="{{ c.at.strftime('%Y-%m-%dT%H:%M') }}" data-ag-free="{{ c.free|map(attribute='id')|join(',') }}" aria-label="Usar {{ c.at.strftime('%d/%m às %H:%M') }}. Livre: {{ c.free|map(attribute='display_name')|join(', ') }}">Livre<span>{% for u in c.free %}<i data-ag-c="{{ u.id }}" title="{{ u.display_name }}">{{ avatar(u, 'v2-avatar bp-ag-av') }}</i>{% endfor %}</span></button>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>

@@ -9,6 +9,17 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.189] — 29/12/2026 · Closer só com agenda livre
+
+- **Agendar, reagendar e remarcar reunião**: o closer só pode ser escolhido depois da data e da hora, e a lista mostra só quem está livre.
+  Ocupam a agenda as reuniões marcadas e as videoconferências em aberto (1 hora cada), e só vale o horário de operação de cada closer.
+- Sem ninguém livre, o campo avisa que não há closer disponível nesse horário e o botão **Ver agenda dos closers** abre a semana em
+  calendário. Clicar em um horário livre preenche a data, a hora e, quando só um closer pode, também o closer.
+- Dois agendamentos no mesmo horário com o mesmo closer são recusados também ao salvar.
+- **Mensagens**: variável nova `dia_semana` (dia da semana da reunião, como "quarta-feira"). Usada junto com `data_reuniao`, a data sai só
+  como "30/12", sem repetir o dia. Os botões Cancelar e Salvar mensagem ficaram mais longe das variáveis.
+- O **e-mail do potencial franqueado** aparece sempre nessas janelas, já preenchido. Mudar ali atualiza a ficha e Bases de leads, com aviso.
+
 ## [2.0.0-alfa.188] — 29/12/2026 · Data de entrada no card de Lead novo
 
 - **Pipeline SDR → Lead novo**: o card mostra a data em que o lead entrou na etapa; com o mouse em cima, também o dia da semana e a hora.

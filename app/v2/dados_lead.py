@@ -125,6 +125,12 @@ def plan(lead: V2Lead, form) -> Plan:
     return result
 
 
+def email_in_bases(lead: V2Lead, email: str) -> None:
+    """E-mail mudado ao agendar a reunião (2.0.0-alfa.189): o contato da pessoa em Bases de leads muda junto."""
+    for contact in _own_contacts(lead, home_base(lead))[0]:
+        contact.email = email
+
+
 def _update_contacts(change: Plan) -> None:
     shared = change.shared
     for contact in change.contacts if shared else ():

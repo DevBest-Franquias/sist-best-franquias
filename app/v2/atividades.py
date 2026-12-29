@@ -321,9 +321,10 @@ MESSAGE_SLOTS = [("wa_send", "Enviar WhatsApp (quando a T2 não conecta)", "t1")
                  ("outras", "Follow-up e outras atividades", "t2")]
 VARS = [("primeiro_nome", "Primeiro nome"), ("nome_completo", "Nome completo"), ("saudacao", "Bom dia/Boa tarde"),
         ("sdr", "Nome do SDR"), ("closer", "Nome do closer"), ("data_reuniao", "Data da reunião"),
+        ("dia_semana", "Dia da semana da reunião (ex.: quarta-feira)"),
         ("hora_reuniao", "Hora da reunião"), ("link_reuniao", "Link da reunião online"),
         ("link_confirmacao", "Link para confirmar a reunião"), ("remetente", "Nome de quem envia")]
-MISSING = {"data_reuniao": "a data da reunião", "hora_reuniao": "a hora da reunião", "link_reuniao": "o link da reunião online",
+MISSING = {"data_reuniao": "a data da reunião", "dia_semana": "o dia da semana da reunião", "hora_reuniao": "a hora da reunião", "link_reuniao": "o link da reunião online",
            "link_confirmacao": "o link de confirmação"}
 
 
@@ -1271,7 +1272,8 @@ def variables(lead: V2Lead, now: datetime | None = None, sender=None) -> dict:
         data = "hoje" if day == now.date() else "amanhã" if day == now.date() + timedelta(days=1) else \
             f"{WEEKDAYS_LONG[day.weekday()].lower()}, {day:%d/%m}"
         hora = meeting.starts_at.strftime("%Hh%M").replace("h00", "h")
-        about = {"data_reuniao": data, "hora_reuniao": hora, "link_confirmacao": confirmacao.link(meeting)}
+        week = WEEKDAYS_LONG[day.weekday()].lower() + ("-feira" if day.weekday() < 5 else "")
+        about = {"data_reuniao": data, "dia_semana": week, "hora_reuniao": hora, "link_confirmacao": confirmacao.link(meeting)}
         if meeting.link:
             about["link_reuniao"] = meeting.link
     else:
@@ -1295,8 +1297,10 @@ def message_text(text: str, activity: V2Activity | None) -> str:
 def draw(template: V2Template, activity: V2Activity, lead: V2Lead, sender) -> str:
     """Sorteia uma das variações da mensagem e preenche as variáveis. Não deixa sair mensagem com variável vazia."""
     text = message_text(random.choice(variations(template)), activity)
-    values = variables(lead, sender=sender)
-    missing = [v for v in template_vars(text) if v not in values]
+    values, used = variables(lead, sender=sender), template_vars(text)
+    if "dia_semana" in used and "data_reuniao" in values:  # 2.0.0-alfa.189: "quarta, 30/12" repetiria o dia da semana
+        values["data_reuniao"] = values["data_reuniao"].split(", ")[-1]
+    missing = [v for v in used if v not in values]
     if missing:
         what = " e ".join(MISSING.get(v, v) for v in missing)
         raise Refused(f"A mensagem {template.title} usa {what}, e este lead ainda não tem. Edite a atividade e escolha "

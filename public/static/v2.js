@@ -398,6 +398,101 @@
       });
     })).then(function () { return doc; });
   }
+  // Agendar reunião (2.0.0-alfa.189): o closer só se escolhe depois da data e da hora, entre quem tem agenda livre. Sem
+  // ninguém livre, o campo avisa e abre a agenda dos closers em calendário; o horário clicado nela volta para o formulário.
+  function freeClosers(box) {
+    var when = box.querySelector("[name=quando]"), pick = box.querySelector("[data-closer-pick]");
+    if (!when || !pick || pick.dataset.free) return;
+    pick.dataset.free = "1";
+    var note = box.querySelector("[data-closer-note]"), why = box.querySelector("[data-closer-why]"), turn = 0, open = false, last = "";
+    var want = pick.dataset.closerWas, base = pick.options[0].text;
+    var state = function (text, on) { open = on; pick.innerHTML = '<option value=""></option>'; pick.options[0].text = text; apply(); };
+    // a janela de concluir liga e desliga os campos do bloco: aqui o closer continua desligado enquanto não há quem escolher
+    var apply = function () { if (!when.disabled) pick.disabled = !open; };
+    var say = function (text, bad) { why.textContent = text; note.hidden = !text; note.classList.toggle("is-bad", !!bad); };
+    var check = function () {
+      if (when.value === last) return;
+      last = when.value;
+      var mine = ++turn;
+      if (pick.value) want = pick.value;
+      say(""); when.setCustomValidity("");
+      if (!last) { state(base, false); return; }
+      state("Conferindo a agenda…", false);
+      when.setCustomValidity("Aguarde: conferindo a agenda dos closers.");
+      fetch(box.dataset.freeUrl + (box.dataset.freeUrl.indexOf("?") > -1 ? "&" : "?") + "quando=" + encodeURIComponent(last), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (a) {
+          if (mine !== turn) return;
+          when.setCustomValidity("");
+          if (!a.options) {
+            state(a.closed ? base : "Nenhum closer disponível", false);
+            say(a.closed ? a.note : "Nenhum closer disponível nesse horário." + (a.note ? " " + a.note + "." : ""), true);
+            when.setCustomValidity(a.closed ? a.note : "Nenhum closer disponível nesse horário. Escolha outro.");
+            return;
+          }
+          state("Escolha", true);
+          pick.insertAdjacentHTML("beforeend", a.options);
+          if (want && pick.querySelector('option[value="' + want + '"]')) pick.value = want;
+          pick.dispatchEvent(new Event("change", { bubbles: true }));
+          say(a.note ? a.note + "." : "");
+        })
+        .catch(function () {
+          if (mine !== turn) return;
+          last = ""; state(base, false); when.setCustomValidity("Não deu para conferir a agenda. Escolha a data e a hora de novo.");
+          say("Não deu para conferir a agenda agora. Escolha a data e a hora de novo.", true);
+        });
+    };
+    when.addEventListener("change", check);
+    when.addEventListener("input", function () { if (!when.value) check(); });
+    var mode = box.querySelector("[data-mode]");
+    if (mode) mode.addEventListener("change", function () { setTimeout(apply, 0); });
+    if (when.form) when.form.addEventListener("reset", function () { setTimeout(check, 0); });
+    box.querySelector("[data-agenda-open]").addEventListener("click", function () {
+      agenda(box.dataset.agendaUrl, when.value.slice(0, 10), function (value, closer) {
+        if (closer) { want = closer; pick.value = ""; }
+        when.value = value;
+        when.dispatchEvent(new Event("input", { bubbles: true })); when.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    });
+    state(base, false);
+    check();
+  }
+  function agenda(url, day, use) {
+    var d = document.createElement("dialog"), who = "", turn = 0;
+    d.className = "dialog bp-dlg bp-agenda";
+    d.setAttribute("aria-label", "Agenda dos closers");
+    var filter = function () {
+      d.querySelectorAll("[data-ag-who]").forEach(function (b) { var on = b.dataset.agWho === who; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+      d.querySelectorAll("[data-ag-c]").forEach(function (x) { x.hidden = !!who && x.dataset.agC !== who; });
+      d.querySelectorAll("[data-ag-pick]").forEach(function (b) { b.hidden = !!who && b.dataset.agFree.split(",").indexOf(who) < 0; });
+    };
+    var show = function (iso) {
+      var mine = ++turn;
+      d.setAttribute("aria-busy", "true");
+      fetch(url + (url.indexOf("?") > -1 ? "&" : "?") + "dia=" + iso, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (html) {
+          if (mine !== turn) return;
+          d.innerHTML = html; d.removeAttribute("aria-busy"); filter();
+          if (!d.open) openDialog(d);
+          var col = d.querySelector('[data-ag-d="' + iso + '"]'), area = d.querySelector(".bp-ag-scroll");
+          if (col && area) area.scrollLeft = col.offsetLeft - 57;  // no celular, já no dia escolhido
+        })
+        .catch(function () { d.removeAttribute("aria-busy"); toast([{ text: "Não deu para abrir a agenda dos closers. Tente de novo.", kind: "error" }]); });
+    };
+    d.addEventListener("click", function (e) {
+      var go = e.target.closest("[data-ag-day]"), w = e.target.closest("[data-ag-who]"), pick = e.target.closest("[data-ag-pick]");
+      if (go) show(go.dataset.agDay);
+      else if (w) { who = w.dataset.agWho; filter(); }
+      else if (pick) {
+        var free = pick.dataset.agFree.split(",");
+        d.close(); use(pick.dataset.agPick, who || (free.length === 1 ? free[0] : ""));
+      }
+    });
+    d.addEventListener("close", function () { d.remove(); });
+    document.body.appendChild(d);
+    show(day);
+  }
   var modalUrl = "";
   function load(url) {
     var d = shared(), again = d.open && url === modalUrl;  // a mesma janela com o conteúdo novo: não anima nem rola
@@ -1447,6 +1542,11 @@
       };
       box.addEventListener("change", function (e) { if (e.target === mode || e.target.hasAttribute("data-place-kind")) sync(); });
       mode.addEventListener("change", sync); sync();
+    });
+    root.querySelectorAll("[data-free-url]").forEach(freeClosers);
+    root.querySelectorAll("[data-email-was]").forEach(function (input) {
+      var note = input.parentNode.querySelector("[data-email-note]"), was = input.dataset.emailWas.toLowerCase();
+      input.addEventListener("input", function () { var now = input.value.trim().toLowerCase(); note.hidden = !was || !now || now === was; });
     });
     root.querySelectorAll("input[data-digits]").forEach(function (input) {
       input.addEventListener("input", function () { input.value = input.value.replace(/\D/g, "").slice(0, 6); });

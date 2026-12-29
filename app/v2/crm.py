@@ -1004,7 +1004,11 @@ def schedule(lead: V2Lead, form, user_id: int, commit: bool = True, activity=Non
     closers = closers_only()
     if not closers:
         raise Refused(NO_CLOSER)
-    closer_id = _pick(form.get("closer"), closers, "Escolha o closer da reunião.").id
+    closer = _pick(form.get("closer"), closers, "Escolha o closer da reunião.")
+    closer_id = closer.id
+    from . import agenda, dados_lead
+
+    agenda.refuse(closer, when, replacing.id if replacing is not None else None)  # 2.0.0-alfa.189
     mode = form.get("tipo", "")
     if mode not in MODES:
         raise Refused("Escolha o tipo de reunião (online ou presencial).")
@@ -1018,6 +1022,7 @@ def schedule(lead: V2Lead, form, user_id: int, commit: bool = True, activity=Non
     now = now_br()
     if email != lead.email:
         _log(lead, "dados", text=f"E-mail: {lead.email or '—'} → {email}", user_id=user_id, at=now)
+        dados_lead.email_in_bases(lead, email)
         lead.email = email
     again = V2Meeting.query.filter_by(lead_id=lead.id).count() > 0
     if replacing is not None:

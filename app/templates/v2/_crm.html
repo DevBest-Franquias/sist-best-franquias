@@ -145,10 +145,12 @@
 {%- endmacro %}
 
 {#- Campos de agendamento de reunião (ficha do lead e concluir atividade com "reunião agendada") -#}
-{% macro schedule_fields(lead, closers, modes, now, required=True) -%}
-<div class="bp-g2" data-schedule>
+{% macro schedule_fields(lead, closers, modes, now, required=True, skip=None) -%}
+<div class="bp-g2" data-schedule{% if closers %} data-free-url="{{ url_for('v2.crm_closers_livres', reuniao=skip) }}" data-agenda-url="{{ url_for('v2.crm_agenda_closers', reuniao=skip) }}"{% endif %}>
   <label class="field">Data e hora da reunião {% if required %}<span class="req">*</span>{% endif %}<input type="datetime-local" name="quando" {{ 'required' if required }} min="{{ now.strftime('%Y-%m-%dT%H:%M') }}"></label>
-  <label class="field">Closer {% if required %}<span class="req">*</span>{% endif %}<select data-people-pick name="closer" {{ 'required' if required }}><option value="">Escolha</option>{% for u in closers %}{{ person_option(u, lead.closer_id == u.id) }}{% endfor %}</select>{% if not closers %}<small class="bp-hint">Nenhum closer cadastrado: um administrador precisa marcar a função Closer da pessoa em Usuários.</small>{% endif %}</label>
+  {#- 2.0.0-alfa.189: o closer só depois da data e da hora, e só quem tem agenda livre (v2.js, freeClosers) -#}
+  <div class="bp-closer"><label class="field">Closer {% if required %}<span class="req">*</span>{% endif %}<select data-people-pick name="closer" {{ 'required' if required }} data-closer-pick data-closer-was="{{ lead.closer_id or '' }}"><option value="">{{ 'Escolha antes a data e a hora' if closers else 'Escolha' }}</option></select>{% if not closers %}<small class="bp-hint">Nenhum closer cadastrado: um administrador precisa marcar a função Closer da pessoa em Usuários.</small>{% endif %}</label>
+    <div class="bp-closer-note" data-closer-note role="status" hidden><span data-closer-why></span><button type="button" class="btn btn-sm" data-agenda-open>{{ icon('calendar', 14) }}Ver agenda dos closers</button></div></div>
   <label class="field">Tipo de reunião <span class="req">*</span><select name="tipo" data-mode>{% for k, v in modes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
   <label class="field" data-link>Link da sala <span class="req">*</span><input type="url" name="link" placeholder="https://" maxlength="500"></label>
   {#- presencial: local (2.0.0-alfa.68) -#}
@@ -159,7 +161,9 @@
   <div class="bp-hint warn bp-span2 bp-room-note" data-place-for="best" role="note">{{ icon('alert-triangle', 16) }}<span><b>Atenção:</b> Você precisa agendar a sala de reunião <a href="https://smartroom.best3.com.br/" target="_blank" rel="noopener noreferrer"><b>neste link</b></a>.</span></div>
   <label class="field" data-place-for="outro">Nome do local <span class="req">*</span><input name="local_nome" maxlength="120"></label>
   <label class="field" data-place-for="outro">Endereço do local <span class="req">*</span><input name="local_endereco" maxlength="300"></label>
-  {% if not lead.email %}<label class="field bp-span2">E-mail do potencial franqueado <span class="req">*</span><input type="email" name="email" {{ 'required' if required }} maxlength="255"></label>{% endif %}
+  {#- 2.0.0-alfa.189: sempre aqui, já preenchido; mudar vale também para a ficha e para Bases de leads -#}
+  <label class="field bp-span2">E-mail do potencial franqueado <span class="req">*</span><input type="email" name="email" value="{{ lead.email or '' }}" {{ 'required' if required }} maxlength="255" autocomplete="off" data-email-was="{{ lead.email or '' }}">
+    <small class="bp-email-note" data-email-note hidden>Ao salvar, o e-mail também muda na ficha e em Bases de leads.</small></label>
 </div>
 {%- endmacro %}
 

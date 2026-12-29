@@ -58,7 +58,7 @@
     <label class="field">Título <span class="req">*</span><input name="titulo" required maxlength="120" value="{{ editing.title if editing else '' }}"></label>
     <label class="field">Texto <span class="req">*</span><textarea name="texto" rows="6" required maxlength="2000" data-tpl-text>{{ editing.text if editing else '' }}</textarea></label>
     <div class="bp-vars"><span class="muted small">Inserir variável:</span>{% for k, label in variables %}<button type="button" class="bp-bd brand" data-tpl-var="{{ '{{' ~ k ~ '}}' }}" title="{{ label }}">{{ k }}</button>{% endfor %}</div>
-    <div class="form-actions"><a class="btn btn-sm" href="{{ url_for('v2.crm_mensagens') }}">Cancelar</a><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar mensagem</button></div>
+    <div class="form-actions bp-vars-foot"><a class="btn btn-sm" href="{{ url_for('v2.crm_mensagens') }}">Cancelar</a><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar mensagem</button></div>
   </form>
 </section>
 {% endif %}

@@ -487,7 +487,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <header class="dialog-head"><div><h2 id="remarcar-titulo">Remarcar reunião</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>A reunião de <b>{{ open_meeting.starts_at.strftime('%d/%m/%Y às %H:%M') }}</b> ficará marcada como no-show do potencial franqueado.</span></div>
-    {{ schedule_fields(lead, closers, modes, now) }}
+    {{ schedule_fields(lead, closers, modes, now, skip=open_meeting.id) }}
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Remarcar</button></div>
   </form>
 </dialog>
