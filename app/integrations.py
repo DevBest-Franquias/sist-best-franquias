@@ -151,12 +151,13 @@ def api4com_webhook(key):
 @bp.route("/tarefas/ligacoes", methods=["GET", "POST"])
 def api4com_cron():
     """Agendador da Vercel: traz as ligações de todos os conectados (Authorization: Bearer CRON_SECRET)."""
-    from .v2 import telefonia
+    from .v2 import atividades, telefonia
 
     cron_secret = os.environ.get("CRON_SECRET", "").strip()
     header = request.headers.get("Authorization", "")
     if not (cron_secret and _same(header.removeprefix("Bearer ").strip(), cron_secret)):
         abort(401)
+    atividades.safe_expire()  # prazos do CRM que venceram à noite (o aviso já está no sino quando o dia começa)
     return jsonify(ok=True, **telefonia.sync_all())
 
 

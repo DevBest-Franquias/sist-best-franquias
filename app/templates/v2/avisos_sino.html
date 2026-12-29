@@ -1,0 +1,30 @@
+{% extends "v2/layout.html" %}
+{% block title %}Avisos do sino{% endblock %}
+{% block content %}
+<div class="v2-head">
+  <h1>Avisos do sino</h1>
+  <p class="muted">Tudo o que o sistema avisa no sino de notificações.</p>
+</div>
+
+<section class="bp-panel">
+  <div class="bp-ph"><div><h3>Avisos para uma pessoa</h3><p class="muted small">Vão só para quem cuida do lead e também aparecem na tela.</p></div></div>
+  <ul class="v2-avisos">
+    {% for title, when, who, example in kinds %}
+    <li><span class="v2-aviso-ic">{{ icon('bell', 16) }}</span>
+      <div><b>{{ title }}</b><p>{{ when }}</p><p class="v2-aviso-ex">“{{ example }}”</p></div>
+      <span class="v2-aviso-who"><small class="muted">Quem recebe</small>{{ who }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="bp-panel">
+  <div class="bp-ph"><div><h3>Alertas da prospecção</h3><p class="muted small">Vão para quem tem Alertas liberado nas sessões. Calculados dos dados do Pipedrive, das bases e da fila.</p></div>
+    <a class="btn btn-sm" href="{{ limits_url }}">{{ icon('settings', 14) }}Mudar limites</a></div>
+  <ul class="v2-avisos">
+    {% for a in team_alerts %}
+    <li class="is-wide"><span class="v2-aviso-ic is-warn">{{ icon('alert-triangle', 16) }}</span>
+      <div><b>{{ a.title }}</b><p>{{ a.when }}</p></div></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

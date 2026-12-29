@@ -2781,3 +2781,16 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .v2-cof-del { width: 1%; text-align: right; }
 .v2-cof-del form { margin: 0; }
 @media (max-width: 760px) { .bp-links > li { grid-template-columns: minmax(0, 1fr); } }
+
+/* 2.0.0-alfa.200: Configurações → Avisos do sino */
+.v2-avisos { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.v2-avisos > li { display: grid; grid-template-columns: 36px minmax(0, 1fr) 210px; gap: 4px 14px; align-items: start; padding: 16px 0; border-top: 1px solid var(--border-subtle); }
+.v2-avisos > li:last-child { padding-bottom: 4px; }
+.v2-avisos > li.is-wide { grid-template-columns: 36px minmax(0, 1fr); padding: 12px 0; }
+.v2-aviso-ic { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 11px; background: var(--tint-2); color: var(--text-brand); }
+.v2-aviso-ic.is-warn { background: var(--warning-soft); color: var(--warning-text); }
+.v2-avisos b { color: var(--text-strong); font-size: 15px; }
+.v2-avisos p { margin: 4px 0 0; font-size: 14px; color: var(--text-body); }
+.v2-avisos .v2-aviso-ex { color: var(--text-muted); font-size: 13.5px; }
+.v2-aviso-who { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--text-strong); }
+@media (max-width: 760px) { .v2-avisos > li { grid-template-columns: 36px minmax(0, 1fr); } .v2-aviso-who { grid-column: 2; margin-top: 6px; } }

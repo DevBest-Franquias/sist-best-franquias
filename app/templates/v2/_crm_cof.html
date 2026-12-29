@@ -27,7 +27,7 @@
         {% if c.foi_mandada or not cof_ligado %}
         <div><dt>Enviada em</dt><dd>{{ cof.br(c.mandado_em or c.enviado_em, '%d/%m/%Y') }}</dd></div>
         <div><dt>Recebimento</dt><dd>{% if c.confirmado_em %}<span class="is-ok">Confirmado em {{ cof.br(c.confirmado_em, '%d/%m/%Y') }}</span>{% else %}<span class="is-wait">Pendente</span>{% endif %}</dd></div>
-        {% if libera %}<div><dt>Pode assinar a partir de</dt><dd>{{ cof.br(libera, '%d/%m/%Y') }}</dd></div>{% endif %}
+        <div><dt>Pode assinar{{ ' a partir de' if libera }}</dt><dd>{% if libera %}{{ cof.br(libera, '%d/%m/%Y') }}{% else %}<span class="muted">10 dias após o recebimento</span>{% endif %}</dd></div>
         {% else %}
         <div><dt>Gerada em</dt><dd>{{ cof.br(c.enviado_em, '%d/%m/%Y') }}</dd></div>
         <div><dt>Envio</dt><dd><span class="is-wait">Pendente</span></dd></div>

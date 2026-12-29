@@ -42,6 +42,7 @@ SECTIONS = {
         ("dados", "Dados e integrações", "v2.data_integrations", {}),
         ("integracao", "Integração", "v2_integration_admin.index", {}),
         ("alertas", "Alertas", "v2_alerts.index", {}),
+        ("avisos", "Avisos do sino", "v2.notices_config", {}),
         ("versoes", "Versões", "v2.versions", {}),
         ("andamento", "Backlog", "v2.overview", {}),
     ],
@@ -136,6 +137,8 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             return "bestpipe"
         if name.startswith(("access", "user_")):
             return "usuarios"  # perfis de acesso moram em Usuários (2.0.0-alfa.18)
+        if name == "notices_config":
+            return "avisos"  # só administradores (avisos.py)
         if name in ("versions", "legacy_switch"):
             return "versoes"
         if name in ("overview", "backlog_save", "backlog_add", "backlog_remove"):

@@ -91,9 +91,9 @@ def confirm_by_link(meeting: V2Meeting) -> bool:
     at, sdr_id = meeting.starts_at, lead.sdr_id or meeting.sdr_id
     title = (f"Reunião confirmada com {lead.name} - {at:%d/%m/%Y}, {atividades.WEEKDAYS_LONG[at.weekday()].lower()} às "
              f"{at:%H:%M}")
-    avisos.send([sdr_id], title, url_for("v2.crm_lead", lead_id=lead.id, funil="sdr"))
+    avisos.send("reuniao_confirmada", [sdr_id], title, url_for("v2.crm_lead", lead_id=lead.id, funil="sdr"))
     if meeting.closer_id != sdr_id:
-        avisos.send([meeting.closer_id], title, url_for("v2.crm_lead", lead_id=lead.id, funil="vendas"))
+        avisos.send("reuniao_confirmada", [meeting.closer_id], title, url_for("v2.crm_lead", lead_id=lead.id, funil="vendas"))
     lead.updated_at = now
     db.session.commit()
     return True

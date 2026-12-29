@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.200] — 29/12/2026 · Apto para CFE automático e tela dos avisos do sino
+
+- **Prazo da COF**: 10 dias depois de o potencial franqueado confirmar o recebimento, o card vai sozinho de COF para Apto para CFE, e o
+  closer recebe o aviso no sino. Sem a confirmação, o prazo não conta, e a ficha mostra isso em Pode assinar.
+- Na atividade Prazo da COF, com o card já em Apto para CFE, dá para concluir marcando a reunião de alinhamentos finais.
+- **Configurações → Avisos do sino**: só para administradores, a lista de tudo o que avisa no sino, quando avisa e quem recebe.
+
 ## [2.0.0-alfa.199] — 29/12/2026 · Mensagens de automação e manuais, e lista de status do sistema
 
 - **Mensagens**: Mensagem de cada atividade agora é uma lista com todas as atividades de WhatsApp que o sistema cria, quando cada uma é

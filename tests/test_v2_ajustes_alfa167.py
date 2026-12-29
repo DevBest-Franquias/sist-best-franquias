@@ -79,7 +79,7 @@ def test_so_a_pessoa_marca_como_vista(app):
     admin, _lead, _meeting = _setup(app)
     with app.app_context():
         ids = {u.username: u.id for u in User.query}
-        avisos.send([ids["sergio"], ids["sergio"], None], "Teste", "/v2/")
+        avisos.send("reuniao_confirmada", [ids["sergio"], ids["sergio"], None], "Teste", "/v2/")
         db.session.commit()
         assert V2Notice.query.count() == 1
         key = f"aviso:{V2Notice.query.one().id}"

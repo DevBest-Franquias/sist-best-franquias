@@ -182,7 +182,7 @@ def _keep_in_shell(response):
     return response
 
 
-CONFIG_ICONS = {"usuarios": "users", "acessos": "shield", "integracao": "plug", "alertas": "bell", "dados": "database",
+CONFIG_ICONS = {"usuarios": "users", "acessos": "shield", "integracao": "plug", "alertas": "alert-triangle", "avisos": "bell", "dados": "database",
                 "versoes": "tag", "andamento": "sparkles"}
 
 

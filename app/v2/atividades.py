@@ -22,11 +22,13 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
+from flask import current_app
 from flask_login import current_user
 
 from .. import ver_como
 from ..goals import now_br
 from ..models import User, db
+from ..pipedrive import to_brasilia
 from . import variacoes
 from .models import V2Activity, V2Cadence, V2Document, V2Lead, V2LeadEvent, V2Meeting, V2Template
 
@@ -937,6 +939,9 @@ def _sales_results(lead: V2Lead) -> list[Result]:
         items += [
             Result("realizada", "COF enviada" if stage == "aguarda_cof" else "Reunião realizada · COF enviada", to="cof", funnel="vendas",
                    next=COF_NEXT),
+            # já em Apto para CFE (o card vai sozinho no fim do prazo, 2.0.0-alfa.200): só marca o próximo passo
+            Result("cfe", "Conversa feita, marcar alinhamentos finais", funnel="vendas",
+                   next={"type": "video", "days": 2, "title": "Reunião de alinhamentos finais"}) if stage == "apto_cfe" else
             Result("cfe", "Prazo da COF cumprido · apto para CFE", to="apto_cfe", funnel="vendas",
                    next={"type": "video", "days": 2, "title": "Reunião de alinhamentos finais"}),
             Result("alinhado", "Alinhamentos finais feitos", to="alinhamentos", funnel="vendas",
@@ -946,7 +951,7 @@ def _sales_results(lead: V2Lead) -> list[Result]:
             Result("assinou", "Contrato assinado", to="ganho", funnel="vendas", pick="implantador",
                    hint="O lead vai para o onboarding com o implantador escolhido"),
         ]
-    allowed_from = {"realizada": crm.BEFORE_COF, "cfe": ("cof",), "alinhado": ("apto_cfe",),
+    allowed_from = {"realizada": crm.BEFORE_COF, "cfe": ("cof", "apto_cfe"), "alinhado": ("apto_cfe",),
                     "contrato": ("apto_cfe", "alinhamentos"), "assinou": ("assinatura",)}
     items = [r for r in items if stage in allowed_from[r.id]]
     if items and stage in crm.BEFORE_COF and crm.cof_missing(lead):
@@ -1499,11 +1504,53 @@ def expire_whatsapp() -> int:
     return count
 
 
+def release_cofs() -> int:
+    """Prazo da COF cumprido (2.0.0-alfa.200): 10 dias depois de o potencial franqueado confirmar o recebimento, o card vai
+    sozinho de COF para Apto para CFE, e o closer é avisado no sino. Sem a confirmação, o prazo não conta e nada muda."""
+    from flask import url_for
+
+    from ..models import utcnow
+    from . import avisos, cof_telas, crm
+    from .cof_models import V2CofEnvio
+
+    limit = utcnow() - timedelta(days=cof_telas.DIAS_PARA_ASSINAR)
+    ready = {lead_id for (lead_id,) in db.session.query(V2CofEnvio.lead_id).filter(
+        V2CofEnvio.confirmado_em <= limit, V2CofEnvio.cancelada_em.is_(None), V2CofEnvio.excluido_em.is_(None)).distinct()}
+    if not ready:
+        return 0
+    waiting = V2Lead.query.filter(V2Lead.sales_stage == "cof", V2Lead.onb_stage.is_(None))
+    if None not in ready:  # COF sem lead ligado (veio do envio-cof): vale pelo e-mail ou telefone, como na ficha
+        waiting = waiting.filter(V2Lead.id.in_(ready))
+    now, due = utcnow(), []
+    for lead in waiting:
+        cof = cof_telas.atual(cof_telas.do_lead(lead))
+        released = cof_telas.liberado(cof.confirmado_em) if cof is not None else None
+        # voltou à mão para COF depois do prazo: fica onde a pessoa deixou
+        if released and released <= now and not (lead.sales_stage_at and lead.sales_stage_at >= to_brasilia(released)):
+            due.append((lead.id, cof_telas.br(cof.confirmado_em, "%d/%m/%Y")))
+    count = 0
+    for lead_id, received in due:
+        # duas telas abertas ao mesmo tempo: só a primeira move e avisa
+        lead = (V2Lead.query.filter_by(id=lead_id, sales_stage="cof").populate_existing()
+                .with_for_update(skip_locked=True).first())
+        if lead is None:
+            continue
+        crm._set_sales(lead, "apto_cfe", None, f"Automático: 10 dias desde a confirmação de recebimento da COF, em {received}")
+        avisos.send("apto_cfe", [lead.closer_id], f"{lead.name} já está apto para CFE: o prazo de 10 dias da COF terminou",
+                    url_for("v2.crm_lead", lead_id=lead.id, funil="vendas"))
+        db.session.commit()
+        count += 1
+    return count
+
+
 def safe_expire() -> None:
-    try:
-        expire_whatsapp()
-    except Exception:  # noqa: BLE001 - a tela não pode cair por causa da rotina
-        db.session.rollback()
+    """Rotinas de prazo: rodam ao abrir as telas do CRM, com o sino (de tempos em tempos) e no agendador diário."""
+    for routine in (expire_whatsapp, release_cofs):
+        try:
+            routine()
+        except Exception:  # noqa: BLE001 - a tela não pode cair por causa da rotina
+            db.session.rollback()
+            current_app.logger.exception("Rotina de prazo falhou: %s", routine.__name__)
 
 
 def wa_progress(sdrs: list[User]) -> list[dict]:

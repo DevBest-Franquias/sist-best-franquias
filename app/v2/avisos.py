@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from flask import jsonify, request
+from flask import jsonify, render_template, request, url_for
 from flask_login import current_user
 
 from .. import alerts
@@ -16,10 +16,21 @@ from .models import V2Notice
 
 DAYS, SHOWN = 30, 20
 PREFIX = "aviso:"
+# Tudo o que o sistema manda para o sino de uma pessoa. Aviso novo entra aqui: send() recusa o que não está na lista, que é
+# a da tela Configurações → Avisos do sino (2.0.0-alfa.200). (título, quando, quem recebe, exemplo do texto)
+KINDS = {
+    "reuniao_confirmada": ("Reunião confirmada", "O potencial franqueado confirma a presença pelo link.",
+                           "SDR e closer do lead", "Reunião confirmada com Maria Souza - 08/01/2027, sexta às 10:00"),
+    "apto_cfe": ("Franqueado apto para CFE", "Completam 10 dias desde que o potencial franqueado confirmou o recebimento da COF. "
+                 "O card vai sozinho para Apto para CFE.", "Closer do lead",
+                 "Maria Souza já está apto para CFE: o prazo de 10 dias da COF terminou"),
+}
 
 
-def send(user_ids, title: str, link: str = "") -> None:
+def send(kind: str, user_ids, title: str, link: str = "") -> None:
     """Uma notificação para cada pessoa (repetida ou vazia não conta). Quem chama é que grava."""
+    if kind not in KINDS:
+        raise ValueError(f"Aviso fora da lista de avisos do sino: {kind}")
     now = now_br()
     for user_id in dict.fromkeys(u for u in user_ids if u):
         db.session.add(V2Notice(user_id=user_id, title=title[:255], link=link[:255], created_at=now))
@@ -56,7 +67,8 @@ def notices_json():
 
 @bp.route("/notificacoes/novas.json")
 def notices_new():
-    """Consulta leve, de tempos em tempos, com a tela aberta."""
+    """Consulta leve, de tempos em tempos, com a tela aberta. Antes, os prazos que venceram (podem gerar aviso)."""
+    atividades.safe_expire()
     return jsonify(bell())
 
 
@@ -68,3 +80,28 @@ def notices_seen():
         _unseen(current_user.id).filter(V2Notice.id.in_(ids)).update({"seen_at": now_br()}, synchronize_session=False)
     alerts.mark_seen(current_user.id, [k for k in keys if not k.startswith(PREFIX)])  # grava as duas coisas
     return jsonify(ok=True)
+
+
+def team_alerts() -> list[dict]:
+    """Os alertas da prospecção (app/alerts.py), com os limites de hoje: vão para o sino de quem tem Alertas."""
+    n = alerts.settings()
+    return [
+        {"title": "SDR abaixo do ritmo de hoje", "when": f"Menos de {n['atividade_pct']}% das ligações esperadas até agora, a "
+                                                         f"partir das {n['atividade_hora']}h."},
+        {"title": "Saldo de reposição negativo", "when": "Há 2 semanas seguidas saem mais negócios do que entram no funil."},
+        {"title": "Cobertura baixa", "when": "A cobertura do funil fica abaixo do mínimo definido na tela Pipeline."},
+        {"title": "Negócios parados", "when": "Negócios sem mudar de etapa além do limite de dias da tela Pipeline."},
+        {"title": "Leads A sem toque", "when": f"Lead A sem contato há mais de {n['tier_a_dias']} dias."},
+        {"title": "Leads descartados cedo", "when": f"Descartados como sem perfil com menos de {n['descarte_min']} tentativas, nos "
+                                                    "últimos 30 dias."},
+        {"title": "Dependência de um canal", "when": f"Um canal com mais de {n['canal_pct']}% dos toques, nos últimos 30 dias."},
+        {"title": "Poucos leads novos nas bases", "when": f"Leads novos para menos de {n['combustivel_dias']} dias úteis."},
+        {"title": "Leads sem SDR responsável", "when": "Negócios abertos no pré-vendas cujo dono não é SDR."},
+    ]
+
+
+@bp.route("/configuracoes/avisos")
+def notices_config():
+    """Tudo o que avisa no sino, só para administradores (2.0.0-alfa.200)."""
+    return render_template("v2/avisos_sino.html", kinds=KINDS.values(), team_alerts=team_alerts(),
+                           limits_url=url_for("v2_alerts.index", limites=1) + "#limites")

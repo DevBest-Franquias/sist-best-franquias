@@ -841,12 +841,12 @@ def crm_event_date(lead_id, event_id):
 
 
 def _board(funnel: str, template: str):
+    atividades.safe_expire()  # antes de montar as colunas: o card que venceu já aparece na etapa nova
     owner = _owner_arg()
     search = request.args.get("busca", "")
     columns = crm.board(funnel, owner, search, full=request.args.get("etapa", ""))
     ids = [lead.id for col in columns for lead in col.leads]
     choices = {"sdr": crm.sdr_choices, "vendas": crm.closer_choices, "onboarding": crm.implantador_choices}[funnel]()
-    atividades.safe_expire()
     waiting = [lead for col in columns for lead in col.leads if crm.waiting(lead)]
     cards = onboarding.cards([l for col in columns for l in col.leads]) if funnel == "onboarding" else {}
     return render_template(template, columns=columns, onb_cards=cards, base_of=crm.base_names(waiting),
