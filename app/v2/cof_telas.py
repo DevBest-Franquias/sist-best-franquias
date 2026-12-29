@@ -311,7 +311,7 @@ def tempo(segundos: int) -> str:
 
 
 def tempo_formulario(item: V2CofEnvio) -> dict | None:
-    """Tempo de preenchimento (de abrir o link a enviar) e quanto dele foi em cada etapa (2.0.0-alfa.206). As etapas contam só
+    """Tempo de preenchimento (de abrir o link a enviar) e quanto dele foi em cada etapa (2.0.0-alfa.207). As etapas contam só
     com o formulário na tela; o resto do tempo aparece à parte. None: não preenchido, ou a abertura não foi registrada."""
     abriu, enviou = item.qualificacao_aberta_em, item.qualificacao_preenchida_em
     if not abriu or not enviou or enviou <= abriu:

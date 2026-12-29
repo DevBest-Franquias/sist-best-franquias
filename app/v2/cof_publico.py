@@ -366,7 +366,7 @@ def qualificacao_aberta(token):
     envio = envio_por_token_formulario(token)
     if envio is None:
         return jsonify(erro="Link inválido."), 404
-    if m == "real" and not current_user.is_authenticated:  # o time conferindo o link não conta (2.0.0-alfa.206)
+    if m == "real" and not current_user.is_authenticated:  # o time conferindo o link não conta (2.0.0-alfa.207)
         registrar_abertura_formulario(envio)
     return jsonify(ok=True)
 

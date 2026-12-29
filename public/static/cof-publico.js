@@ -89,7 +89,7 @@
     return typeof saved.step === "number" && saved.step >= 0 && saved.step <= total ? saved.step : 0;
   }
 
-  // --- tempo em cada etapa (2.0.0-alfa.206) ---
+  // --- tempo em cada etapa (2.0.0-alfa.207) ---
   // Só conta com a página na tela, e continua de onde parou se a pessoa sair e voltar neste aparelho.
   var timesKey = draftKey ? draftKey + "-tempos" : "", version = form.querySelector('[name="formulario_id"]').value;
   var times = [], last = Date.now(), beats = 0;

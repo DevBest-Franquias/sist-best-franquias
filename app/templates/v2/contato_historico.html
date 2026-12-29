@@ -1,0 +1,37 @@
+{% extends "v2/layout.html" %}
+{#- Contatos feitos com um lead da base (2.0.0-alfa.206): abre numa janela (data-modal-body) ao clicar no telefone -#}
+{% block title %}Contatos feitos{% endblock %}
+{% block content %}
+<div class="bp-modal" data-modal-body>
+  <header class="dialog-head"><div><h2>Contatos feitos</h2><p class="muted"><b>{{ contact.full_name }}</b> · {{ contact.phone|phone }}{% if contact.email %} · {{ contact.email }}{% endif %}</p>
+    {% if other_bases %}<p class="muted small">Também em: {{ other_bases|join(', ') }}</p>{% endif %}</div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
+  <div class="history-grid">
+    {% for key, label in CHANNELS.items() %}{% set days = history.get(key, []) %}{% set total = days|sum(attribute=1) %}
+    <div class="history-col"><h4><span>{{ icon(CHANNEL_ICONS[key], 13) }}<span>{{ label }}</span></span><span class="count {{ 'count-zero' if not total }}">{{ total }}</span></h4>
+      {% if days %}<ul>{% for day, count in days %}<li><span>{{ day.strftime('%d/%m/%Y') }}</span>{% if count > 1 %}<span class="muted">{{ count }} contatos</span>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="muted">Nenhum contato</p>{% endif %}</div>
+    {% endfor %}
+  </div>
+  <form class="bp-fix" method="post" action="{{ action }}" data-wait="Procurando no Pipedrive…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="acao" value="pipedrive">
+    <div><b>Falta alguma coisa do Pipedrive?</b><br><small class="muted">Procura esse telefone lá e conta aqui as ligações e mensagens concluídas.</small></div>
+    <button class="btn btn-sm" type="submit">{{ icon('refresh', 14) }}Atualizar do Pipedrive</button>
+  </form>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="acao" value="adicionar">
+    <h3>Registrar à mão</h3>
+    <div class="bp-fix-grid">
+      <label class="field">Canal<select name="canal" required>{% for key, label in CHANNELS.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+      <label class="field">Data<input type="date" name="data" max="{{ today.isoformat() }}" value="{{ today.isoformat() }}" required></label>
+      <label class="field">Quantas vezes<input type="number" name="vezes" min="1" max="20" value="1" required></label>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 14) }}Registrar</button></div>
+  </form>
+  {% if manual %}
+  <h3>Registrados à mão</h3>
+  <ul class="bp-fix-list">{% for a, who in manual %}<li><span>{{ CHANNELS[a.channel] }} · {{ a.contact_date.strftime('%d/%m/%Y') }}{% if who %} · {{ who.display_name }}{% endif %}</span>
+    <form method="post" action="{{ action }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="acao" value="apagar"><input type="hidden" name="registro" value="{{ a.id }}">
+      <button class="icon-btn icon-btn-danger" type="submit" title="Apagar registro" aria-label="Apagar registro de {{ a.contact_date.strftime('%d/%m/%Y') }}">{{ icon('trash-2', 14) }}</button></form></li>{% endfor %}</ul>
+  {% endif %}
+</div>
+{% endblock %}

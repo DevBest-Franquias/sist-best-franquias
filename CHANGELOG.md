@@ -9,12 +9,20 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.206] — 29/12/2026 · Formulário de qualificação: tempo de preenchimento
+## [2.0.0-alfa.207] — 29/12/2026 · Formulário de qualificação: tempo de preenchimento
 
 - **Ficha do lead, seção 4**: ficam só os botões Enviar (WhatsApp) e Copiar, sem o texto do link, e sai a linha Enviado.
 - **Tempo de preenchimento**: conta de quando o potencial franqueado abre o link até enviar as respostas. O ícone ao lado mostra o tempo em
   cada etapa e quanto ficou fora do formulário. O tempo por etapa vale para os formulários enviados a partir desta versão.
 - O link aberto por alguém do time, com a sessão iniciada no sistema, não conta mais como aberto pelo potencial franqueado.
+
+## [2.0.0-alfa.206] — 29/12/2026 · Contato já abordado no Pipedrive não aparece mais zerado na base
+
+- **Correção**: quem tem mais de um telefone no Pipedrive só contava no primeiro, e o contato da base com o outro número aparecia sem
+  atividade nem ligação. Agora conta no telefone que está na base. O que já estava copiado é corrigido na conferência diária ou em
+  Conferência com o Pipedrive → Conferir agora.
+- **Bases de leads**: clicar no telefone abre Contatos feitos, com Atualizar do Pipedrive (procura aquele número lá e traz o que falta,
+  inclusive o antigo) e Registrar à mão (canal, data e quantas vezes). O registro à mão guarda quem fez e pode ser apagado.
 
 ## [2.0.0-alfa.205] — 29/12/2026 · Seção Pagamento na ficha do lead
 

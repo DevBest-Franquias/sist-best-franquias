@@ -972,6 +972,13 @@ button.bp-bd { cursor: pointer; }
 .bp-hint.is-pipe { flex-wrap: wrap; align-items: center; }
 .bp-hint.is-pipe > span { flex: 1 1 240px; }
 .bp-hint.is-pipe form { margin: 0; }
+.bp-fix { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-4) 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-brand-soft); }
+.bp-fix > div { flex: 1 1 220px; }
+.bp-fix-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--space-3); }
+.bp-modal .form-actions + h3, .bp-modal form + h3 { margin-top: var(--space-4); }
+.bp-fix-list { list-style: none; margin: 0; padding: 0; }
+.bp-fix-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 4px 0; border-top: 1px solid var(--border-subtle); }
+.bp-fix-list form { margin: 0; }
 .bp-entry-onb { display: grid; gap: var(--space-3); margin-bottom: var(--space-3); }
 .bp-entry-onb .field { margin: 0; }
 .bp-pre { white-space: pre-line; overflow-wrap: anywhere; }
@@ -2805,7 +2812,7 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 #pagamento > summary > .bp-sec-edit[hidden] + .chev { margin-left: 0; }
 .v2-pay-form fieldset.field { border: 0; padding: 0; margin: var(--space-1) 0 0; min-width: 0; }
 
-/* Tempo de preenchimento do formulário de qualificação (2.0.0-alfa.206) */
+/* Tempo de preenchimento do formulário de qualificação (2.0.0-alfa.207) */
 .v2-form-time { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; margin: -5px -4px -5px 0; padding: 0; border: 0; border-radius: 8px; background: var(--surface-brand-soft); color: var(--text-brand); cursor: pointer; }
 .v2-form-time:hover { background: var(--tint-2); }
 .v2-cof-steps li.ok .v2-form-time .icon { color: inherit; }

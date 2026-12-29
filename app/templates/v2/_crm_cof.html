@@ -41,7 +41,7 @@
     <ul class="v2-cof-steps">
       {{ linha('Aberto pelo potencial franqueado', f.qualificacao_aberta_em or f.qualificacao_preenchida_em) }}
       {{ linha('Preenchido', f.qualificacao_preenchida_em) }}
-      {#- 2.0.0-alfa.206: de abrir o link a enviar; o ícone abre o tempo em cada etapa -#}
+      {#- 2.0.0-alfa.207: de abrir o link a enviar; o ícone abre o tempo em cada etapa -#}
       {% set tp = cof_ficha.tempo %}
       <li class="{{ 'ok' if tp }}">{{ icon('timer', 14) }}<span>Tempo de preenchimento</span><small>{{ tp.total if tp else ('Não registrado' if f.qualificacao_preenchida_em else 'Aguardando') }}</small>{% if tp %}<button type="button" class="v2-form-time" data-dialog-open="formulario-tempo" title="Ver o tempo em cada etapa" aria-label="Ver o tempo em cada etapa">{{ icon('list', 14) }}</button>{% endif %}</li>
     </ul>

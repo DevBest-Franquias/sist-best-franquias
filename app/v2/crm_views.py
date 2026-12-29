@@ -113,7 +113,8 @@ def crm_conferencia_pipedrive():
             flash(str(exc), "error")
         else:
             flash(f"Conferido com o Pipedrive: {done['imported']} atividade(s) dos últimos dias, {done['deals']} negócio(s) e "
-                  f"{done['fetched'] + done.get('phones_fixed', 0)} cadastro(s) trazidos ou corrigidos.", "success")
+                  f"{done['fetched'] + done.get('phones_fixed', 0)} cadastro(s) trazidos ou corrigidos."
+                  + (f" {done['base_fixed']} atividade(s) passaram a contar no telefone que está na base." if done.get("base_fixed") else ""), "success")
         return redirect(url_for("v2.crm_conferencia_pipedrive"))
     return render_template("v2/crm_conferencia_pipedrive.html", check=no_pipe.check(), limit=no_pipe.LIST_LIMIT,
                            entities=[e for e in last_by_entity() if e["key"] in ("activity", "deal", "person")],
@@ -314,6 +315,36 @@ def crm_contact_pipeline(contact_id):
 
     contact = db.session.get(Contact, contact_id) or abort(404)
     return _to_pipeline(contact, _came_from(url_for("v2_main.base_detail", base_id=contact.base_id)))
+
+
+@bp.route("/crm/contatos/<int:contact_id>/feitos", methods=["GET", "POST"])
+def crm_contact_done(contact_id):
+    """Contatos feitos com um lead da base: ver, trazer do Pipedrive o que falta e registrar à mão (2.0.0-alfa.206)."""
+    from ..metrics import contact_history
+    from ..models import Base, Contact
+    from . import contato_historico as done
+
+    contact = db.session.get(Contact, contact_id) or abort(404)
+    back, form = _came_from(url_for("v2_main.base_detail", base_id=contact.base_id)), request.form
+    if request.method == "GET":
+        others = (db.session.query(Base.name).join(Contact, Contact.base_id == Base.id)
+                  .filter(Contact.phone == contact.phone, Base.id != contact.base_id).order_by(Base.name))
+        return render_template("v2/contato_historico.html", contact=contact, back=back, history=contact_history(contact),
+                               manual=done.manual_rows(contact), other_bases=[n for (n,) in others], today=today_br(),
+                               action=url_for("v2.crm_contact_done", contact_id=contact.id), **_common())
+    try:
+        if form.get("acao") == "pipedrive":
+            flash(done.refresh(contact), "success")
+        elif form.get("acao") == "apagar":
+            done.remove(contact, form.get("registro"))
+            flash("Registro apagado.", "success")
+        else:
+            times = done.add(contact, form.get("canal", ""), form.get("data"), form.get("vezes"), current_user.id)
+            flash(f"{times} contato{'s registrados' if times > 1 else ' registrado'} em {contact.full_name}.", "success")
+    except crm.Refused as refused:
+        db.session.rollback()
+        flash(str(refused), "error")
+    return redirect(back)
 
 
 @bp.route("/crm/pipedrive")

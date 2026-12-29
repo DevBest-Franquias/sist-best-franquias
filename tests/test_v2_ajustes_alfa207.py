@@ -1,4 +1,4 @@
-"""2.0.0-alfa.206: tempo de preenchimento do formulário de qualificação, por etapa, e botões Enviar e Copiar na ficha."""
+"""2.0.0-alfa.207: tempo de preenchimento do formulário de qualificação, por etapa, e botões Enviar e Copiar na ficha."""
 
 import json
 from datetime import timedelta
