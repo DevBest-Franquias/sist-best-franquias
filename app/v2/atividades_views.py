@@ -271,7 +271,7 @@ def crm_whatsapp(lead_id):
         if not lead.phone:
             raise at.Refused("Este lead não tem telefone.")
         url = at.wa_link(lead.phone, at.draw(template, activity, lead, current_user))
-        message = at.register_whatsapp(lead, activity, template, current_user.id)
+        message = at.register_whatsapp(lead, activity, template, current_user.id, again=request.form.get("reenviar") == "1")
     except at.Refused as refused:
         flash(str(refused), "error")
         return redirect(back)
@@ -283,7 +283,7 @@ def crm_whatsapp(lead_id):
 
 @bp.route("/crm/atividades/<int:activity_id>/resposta", methods=["POST"])
 def crm_atividade_resposta(activity_id):
-    """Status da mensagem enviada: Aguardando resposta ou Respondido (2.0.0-alfa.87)."""
+    """Status da mensagem enviada: Aguardando resposta, Respondido (2.0.0-alfa.87) ou Não existe (2.0.0-alfa.165)."""
     activity, lead = _activity(activity_id)
     if not at.can_complete(activity, lead):
         abort(403)
@@ -534,7 +534,7 @@ def data_export():
                  "sdr_stage_at", "sales_stage", "sales_stage_at", "lost_reason", "sales_lost_reason", "lead_base_id",
                  "created_at", "updated_at"]
     act_cols = ["id", "lead_id", "owner_id", "type", "title", "due_at", "kind", "meeting_id", "done", "cancelled",
-                "done_at", "done_by", "result", "result_label", "note", "created_at", "wait_from", "replied_at"]
+                "done_at", "done_by", "result", "result_label", "note", "created_at", "wait_from", "replied_at", "no_wa_at"]
     meet_cols = ["id", "lead_id", "sdr_id", "closer_id", "starts_at", "mode", "rescheduled", "status", "created_at",
                  "result_at"]
     data = {"exportado_em": crm.now_br().isoformat(),

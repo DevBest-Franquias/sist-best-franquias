@@ -288,6 +288,7 @@ class V2Activity(db.Model):
     # 2.0.0-alfa.87: mensagem enviada nesta atividade; o prazo passa a ser o da resposta (due_at) até responderem
     wait_from = db.Column(db.DateTime)
     replied_at = db.Column(db.DateTime)
+    no_wa_at = db.Column(db.DateTime)  # status Não existe: o telefone não tem WhatsApp (2.0.0-alfa.165)
     done = db.Column(db.Boolean, nullable=False, default=False, index=True)
     cancelled = db.Column(db.Boolean, nullable=False, default=False)
     done_at = db.Column(db.DateTime, index=True)

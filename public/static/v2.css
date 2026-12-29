@@ -2492,3 +2492,11 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 /* a linha do tempo não aparece através do ícone */
 .bp-tline > li[data-k="act"] > .bp-tdot.ok { background: linear-gradient(var(--success-soft), var(--success-soft)), var(--surface-card); }
 .bp-tline > li[data-k="act"] > .bp-tdot.bad { background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--surface-card); }
+
+/* 2.0.0-alfa.165: Reenviar mensagem, discreto, embaixo do status; Não existe em vermelho */
+.bp-replybox { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.bp-reply.is-nao_existe form, .bp-reply.is-nao_existe .bp-reply-ro { background: var(--danger-soft); color: var(--danger); }
+.bp-resend { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; margin-left: 12px; padding: 0; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 12.5px; font-weight: 500; }
+.bp-resend:hover, .bp-resend:focus-visible { color: var(--bp-wa); }
+.bp-resend:focus-visible { outline: 2px solid var(--focus-ring, var(--primary)); outline-offset: 2px; border-radius: 6px; }
+.bp-resend[disabled] { opacity: .5; }

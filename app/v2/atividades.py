@@ -399,6 +399,8 @@ def message_slot(activity: V2Activity, lead: V2Lead) -> str:
     title = (activity.title or "").lower()
     if activity.kind in ("wa_send", "confirm"):
         return activity.kind
+    if activity.kind == "wa_wait":
+        return "wa_send"  # reenviar: a mesma mensagem do envio
     if activity.title == crm.ONB_WELCOME:
         return "onb_inicio"
     if title.startswith("reagendar reunião"):
@@ -1149,7 +1151,7 @@ def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | 
     else:
         activity.type, activity.title, activity.due_at = type_, title, due
         activity.owner_id, activity.template_id = owner, template_id
-        activity.wait_from = activity.replied_at = None  # reagendada: começa de novo, sem mensagem enviada
+        activity.wait_from = activity.replied_at = activity.no_wa_at = None  # reagendada: começa de novo, sem mensagem enviada
         _log(lead, f"Reagendou {TYPES[type_]}: {title} para {when_label(due)}", user_id)
     lead.updated_at = now_br()
     db.session.commit()
@@ -1185,10 +1187,11 @@ def apply_cadence(lead: V2Lead, cadence: V2Cadence, user_id: int | None) -> V2Ac
 # ------------------------------------------------------------------ WhatsApp
 
 def reply_status(activity: V2Activity) -> str | None:
-    """Status da mensagem enviada na atividade: aguardando, respondido ou None (nada enviado por ela)."""
+    """Status da mensagem enviada na atividade: aguardando, respondido, nao_existe (o telefone não tem WhatsApp) ou None
+    (nada enviado por ela)."""
     if not activity.is_open or not (activity.wait_from or activity.kind == "wa_wait"):
         return None
-    return "respondido" if activity.replied_at else "aguardando"
+    return "nao_existe" if activity.no_wa_at else "respondido" if activity.replied_at else "aguardando"
 
 
 def loses_without_reply(activity: V2Activity, lead: V2Lead) -> bool:
@@ -1204,6 +1207,9 @@ def loses_without_reply(activity: V2Activity, lead: V2Lead) -> bool:
 
 
 def reply_tip(activity: V2Activity, lead: V2Lead) -> str:
+    if reply_status(activity) == "nao_existe":
+        return ("Este telefone não tem WhatsApp, e o prazo de resposta parou. Fale por ligação e conclua a atividade com o "
+                "resultado. Se corrigir o telefone do lead, use Reenviar mensagem.")
     text = 'Caso o cliente responda a mensagem, mude o status para "Respondido".'
     if loses_without_reply(activity, lead):
         return text + " Sem isso, em 2 dias úteis o lead vai automaticamente para Perdido, como sem resposta."
@@ -1211,27 +1217,30 @@ def reply_tip(activity: V2Activity, lead: V2Lead) -> str:
 
 
 def set_reply(activity: V2Activity, lead: V2Lead, status: str, user_id: int) -> str:
-    """Muda o status da mensagem enviada: respondido (para o prazo) ou de volta para aguardando."""
+    """Muda o status da mensagem enviada: respondido ou não existe (param o prazo), ou de volta para aguardando."""
     now, current = now_br(), reply_status(activity)
-    if current is None or status not in ("respondido", "aguardando"):
+    if current is None or status not in ("respondido", "aguardando", "nao_existe"):
         raise Refused("Esta atividade não tem mensagem aguardando resposta.")
     if status == current:
         return "Nada mudou."
     if status == "aguardando" and activity.due_at <= now:
         raise Refused("O prazo de resposta já passou: conclua a atividade com o resultado.")
     activity.replied_at = now if status == "respondido" else None
-    _log(lead, f"{activity.title}: o cliente respondeu a mensagem" if status == "respondido" else
-         f"{activity.title}: voltou para Aguardando resposta", user_id, kind="whatsapp")
+    activity.no_wa_at = now if status == "nao_existe" else None
+    what = {"respondido": "o cliente respondeu a mensagem", "nao_existe": "o telefone não existe no WhatsApp",
+            "aguardando": "voltou para Aguardando resposta"}[status]
+    _log(lead, f"{activity.title}: {what}", user_id, kind="whatsapp")
     lead.updated_at = now
     db.session.commit()
-    return ("Status: Respondido. Quando terminar a conversa, conclua a atividade com o resultado."
-            if status == "respondido" else "Status: Aguardando resposta.")
+    return {"respondido": "Status: Respondido. Quando terminar a conversa, conclua a atividade com o resultado.",
+            "nao_existe": "Status: Não existe. O prazo de resposta parou; fale por ligação e conclua a atividade.",
+            "aguardando": "Status: Aguardando resposta."}[status]
 
 
 def wa_locked(lead: V2Lead, activity: V2Activity | None = None) -> bool:
     """No funil de prospecção, enquanto o lead não respondeu (Lead novo e Tentativa de contato), o contato é só por
     ligação: o WhatsApp só sai pela atividade de envio liberada pela intensidade de mensagens."""
-    if activity is not None and (activity.kind == "wa_send" or reply_status(activity) == "respondido"):
+    if activity is not None and (activity.kind == "wa_send" or reply_status(activity)):
         return False
     return not lead.sales_stage and lead.sdr_stage in ("novo", "tentativa")
 
@@ -1303,17 +1312,25 @@ def wa_link(phone: str, text: str) -> str:
     return f"https://wa.me/{digits}?text={quote(text)}"
 
 
-def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, user_id: int) -> str:
-    """Registra o envio. Na atividade de envio liberada pela intensidade: conclui e abre o prazo de 2 dias úteis."""
-    now = now_br()
-    if reply_status(activity) == "aguardando":
+def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, user_id: int, again: bool = False) -> str:
+    """Registra o envio. Na atividade de envio liberada pela intensidade: conclui e abre o prazo de 2 dias úteis.
+    `again` (2.0.0-alfa.165): reenvio de quem está Aguardando resposta, que não renova o prazo."""
+    now, status = now_br(), reply_status(activity)
+    if again and status is None:
+        raise Refused("Esta atividade não tem mensagem para reenviar.")
+    if again and status == "aguardando":
+        _log(lead, f"WhatsApp reenviado: {template.title}", user_id, kind="whatsapp")
+        lead.updated_at = now
+        db.session.commit()
+        return f"Mensagem reenviada · o prazo de resposta segue até {activity.due_at:%d/%m} às {activity.due_at:%H:%M}."
+    if status == "aguardando":
         raise Refused("A mensagem desta atividade já foi enviada e está aguardando resposta.")
-    _log(lead, f"WhatsApp enviado: {template.title}", user_id, kind="whatsapp")
+    _log(lead, f"WhatsApp {'reenviado' if again else 'enviado'}: {template.title}", user_id, kind="whatsapp")
     if activity.kind == "wa_send" and activity.is_open:
         due = wa_deadline(lead.sdr_id, now)
         activity.done, activity.done_at, activity.done_by = True, now, user_id
         activity.result, activity.result_label = "wa_env", "WhatsApp enviado"
-        create(lead, "whatsapp", "Mensagem enviada", due, lead.sdr_id, user_id, kind="wa_wait",
+        create(lead, "whatsapp", "Mensagem enviada", due, lead.sdr_id, user_id, kind="wa_wait", template_id=activity.template_id,
                auto=True, fit=False).wait_from = now
         _log(lead, f"Prazo de resposta do WhatsApp: {due:%d/%m} às {due:%H:%M} (2 dias úteis). Sem resposta até lá, "
                    "o lead vai automaticamente para Perdido.", None, kind="whatsapp")
@@ -1327,7 +1344,7 @@ def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, 
             meeting = db.session.get(V2Meeting, activity.meeting_id)
             if meeting is not None and now < meeting.starts_at < due:
                 due = meeting.starts_at  # a confirmação só serve até a hora da reunião
-        activity.wait_from, activity.replied_at, activity.due_at = now, None, due
+        activity.wait_from, activity.replied_at, activity.no_wa_at, activity.due_at = now, None, None, due
         if loses_without_reply(activity, lead):
             _log(lead, f"Prazo de resposta da mensagem: {due:%d/%m} às {due:%H:%M} (2 dias úteis). Sem resposta até lá, "
                        "o lead vai automaticamente para Perdido.", None, kind="whatsapp")
@@ -1345,7 +1362,7 @@ def expire_whatsapp() -> int:
 
     now = now_br()
     waiting = (V2Activity.query.filter((V2Activity.kind == "wa_wait") | V2Activity.wait_from.isnot(None),
-                                       V2Activity.replied_at.is_(None), V2Activity.done.is_(False),
+                                       V2Activity.replied_at.is_(None), V2Activity.no_wa_at.is_(None), V2Activity.done.is_(False),
                                        V2Activity.cancelled.is_(False), V2Activity.due_at <= now).all())
     count = 0
     for activity in waiting:

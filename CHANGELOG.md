@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.165] — 29/12/2026 · Reenviar mensagem e telefone sem WhatsApp
+
+- **Reenviar mensagem**: opção discreta embaixo de Aguardando resposta. Sorteia outra variação, abre o WhatsApp e registra o reenvio; o prazo de
+  resposta continua o mesmo.
+- **Status Não existe**: para quando o telefone não tem WhatsApp. O prazo de resposta para (o lead não vai para Perdido como sem resposta) e o
+  registro fica na ficha. Com o telefone corrigido, Reenviar mensagem começa um prazo novo.
+
 ## [2.0.0-alfa.164] — 29/12/2026 · WhatsApp direto, com 50 variações por mensagem
 
 - **Enviar mensagem**: vai direto para o WhatsApp, sem janela, com a mensagem da atividade já escrita e as variáveis preenchidas. O envio fica

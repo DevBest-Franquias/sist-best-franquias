@@ -163,14 +163,17 @@
 </div>
 {%- endmacro %}
 
-{#- Status da mensagem enviada pela atividade (2.0.0-alfa.87): Aguardando resposta ou Respondido, com a explicação -#}
+{#- Status da mensagem enviada pela atividade (2.0.0-alfa.87): Aguardando resposta, Respondido ou Não existe (o telefone não
+    tem WhatsApp), com a explicação e, embaixo, Reenviar mensagem (2.0.0-alfa.165) -#}
 {% macro reply_chip(a, lead, back_url, can_change=True) -%}
 {% set st = reply_status(a) %}{% if st %}
-<span class="bp-reply is-{{ st }}">
-  {% if can_change %}<form method="post" action="{{ url_for('v2.crm_atividade_resposta', activity_id=a.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back_url }}">{{ icon('hourglass' if st == 'aguardando' else 'check', 13) }}<select name="status" aria-label="Status da mensagem" onchange="this.form.submit()"><option value="aguardando" {{ 'selected' if st == 'aguardando' }}>Aguardando resposta</option><option value="respondido" {{ 'selected' if st == 'respondido' }}>Respondido</option></select></form>
-  {% else %}<span class="bp-reply-ro">{{ icon('hourglass' if st == 'aguardando' else 'check', 13) }}{{ 'Aguardando resposta' if st == 'aguardando' else 'Respondido' }}</span>{% endif %}
-  {% if st == 'aguardando' %}<button type="button" class="bp-tip" aria-label="O que é Aguardando resposta" aria-describedby="dica-{{ a.id }}">{{ icon('info', 15) }}<span class="bp-tip-box" role="tooltip" id="dica-{{ a.id }}">{{ reply_tip(a, lead) }}</span></button>{% endif %}
-</span>
+{% set names = {'aguardando': 'Aguardando resposta', 'respondido': 'Respondido', 'nao_existe': 'Não existe'} %}
+{% set ico = {'aguardando': 'hourglass', 'respondido': 'check', 'nao_existe': 'x'}[st] %}
+<span class="bp-replybox"><span class="bp-reply is-{{ st }}">
+  {% if can_change %}<form method="post" action="{{ url_for('v2.crm_atividade_resposta', activity_id=a.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back_url }}">{{ icon(ico, 13) }}<select name="status" aria-label="Status da mensagem" onchange="this.form.submit()">{% for k, label in names.items() %}<option value="{{ k }}" {{ 'selected' if st == k }}>{{ label }}</option>{% endfor %}</select></form>
+  {% else %}<span class="bp-reply-ro">{{ icon(ico, 13) }}{{ names[st] }}</span>{% endif %}
+  {% if st != 'respondido' %}<button type="button" class="bp-tip" aria-label="O que é {{ names[st] }}" aria-describedby="dica-{{ a.id }}">{{ icon('info', 15) }}<span class="bp-tip-box" role="tooltip" id="dica-{{ a.id }}">{{ reply_tip(a, lead) }}</span></button>{% endif %}
+</span>{% if can_change and st != 'respondido' %}{{ wa_button(a, lead, back_url, 12, True) }}{% endif %}</span>
 {% endif %}
 {%- endmacro %}
 
@@ -187,8 +190,8 @@
 {%- endmacro %}
 
 {#- Enviar mensagem (2.0.0-alfa.164): direto para o WhatsApp, com uma das variações da mensagem da atividade já preenchida -#}
-{% macro wa_button(a, lead, back_url, size=13) -%}
-<form class="bp-waf" method="post" action="{{ url_for('v2.crm_whatsapp', lead_id=lead.id) }}" data-wa-go><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="atividade" value="{{ a.id }}"><input type="hidden" name="voltar" value="{{ back_url }}"><button class="btn btn-sm bp-wa" type="submit">{{ icon('message-circle', size) }}Enviar mensagem</button></form>
+{% macro wa_button(a, lead, back_url, size=13, again=False) -%}
+<form class="bp-waf" method="post" action="{{ url_for('v2.crm_whatsapp', lead_id=lead.id) }}" data-wa-go><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="atividade" value="{{ a.id }}"><input type="hidden" name="voltar" value="{{ back_url }}">{% if again %}<input type="hidden" name="reenviar" value="1"><button class="bp-resend" type="submit">{{ icon('repeat', size) }}Reenviar mensagem</button>{% else %}<button class="btn btn-sm bp-wa" type="submit">{{ icon('message-circle', size) }}Enviar mensagem</button>{% endif %}</form>
 {%- endmacro %}
 
 {#- Botões de contato de uma atividade aberta: enviar mensagem (ou travado, ou o status da enviada) e ligar -#}
@@ -196,7 +199,7 @@
 {{ reply_chip(a, lead, back_url) }}
 {% set step = cof_step(a, lead) %}
 {% if step %}<a class="btn btn-sm btn-primary" href="{{ step.url }}" data-modal>{{ icon('file-text', 13) }}{{ step.label }}</a>
-{% elif a.type in has_wa and reply_status(a) != 'aguardando' %}
+{% elif a.type in has_wa and reply_status(a) not in ('aguardando', 'nao_existe') %}
   {% if wa_locked(lead, a) %}<button type="button" class="btn btn-sm bp-wa" disabled title="{{ lock_tip(lead) }}">{{ icon('lock', 13) }}Enviar mensagem</button>
   {% else %}{{ wa_button(a, lead, back_url) }}{% endif %}
 {% endif %}
