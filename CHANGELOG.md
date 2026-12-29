@@ -9,12 +9,24 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
-## [2.0.0-alfa.165] — 29/12/2026 · Reenviar mensagem e telefone sem WhatsApp
+## [2.0.0-alfa.166] — 29/12/2026 · Reenviar mensagem e telefone sem WhatsApp
 
 - **Reenviar mensagem**: opção discreta embaixo de Aguardando resposta. Sorteia outra variação, abre o WhatsApp e registra o reenvio; o prazo de
   resposta continua o mesmo.
 - **Status Não existe**: para quando o telefone não tem WhatsApp. O prazo de resposta para (o lead não vai para Perdido como sem resposta) e o
   registro fica na ficha. Com o telefone corrigido, Reenviar mensagem começa um prazo novo.
+
+## [2.0.0-alfa.165] — 29/12/2026 · Ligações reconhecem as bases, atividades com calendário e Power Hour de volta
+
+- **Ligações**: o telefone passa a ser procurado também nas bases de leads e no Pipedrive, não só nos cards do CRM. A ligação mostra o nome
+  e a base do contato, sem pedir para vincular. **Criar card** leva o contato para Lead novo, com o SDR que ligou, já com as ligações feitas.
+- Só fica em **Números sem cadastro** (recolhido, no fim da tela) o telefone que não está em lugar nenhum.
+- **Golden hour**: o atendimento por hora dos últimos 30 dias volta para a tela Ligações, com as ligações da API4COM e, antes dela, as do
+  Pipedrive. Cada SDR vê a própria; o time vê a de todos ou a de uma pessoa.
+- **Power Hour**: o bloco de 60 minutos volta em Ligações e nas Atividades do SDR, com relógio, ligações e conversas do bloco e a hora em que
+  os blocos rendem mais.
+- **Atividades**: uma tela só, em duas colunas: números, atrasadas, hoje e próximos 7 dias de um lado; o calendário e o dia escolhido do outro.
+  Trocar de mês ou de dia não recarrega a página.
 
 ## [2.0.0-alfa.164] — 29/12/2026 · WhatsApp direto, com 50 variações por mensagem
 

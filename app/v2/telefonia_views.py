@@ -10,9 +10,10 @@ from sqlalchemy import or_
 from .. import ver_como
 from ..models import db
 from . import atividades as at
-from . import bp, crm
+from . import base_pipeline, bp, crm, power_hour
 from . import telefonia as tel
-from .atividades_views import _activity, _lead
+from .atividades_views import _activity, _lead, _safe_back
+from .crm_views import _can_create_lead
 from .models import V2Call, V2CallUser, V2Lead
 
 PERIODS = {"hoje": "Hoje", "7dias": "7 dias", "mes": "Este mês", "30dias": "30 dias"}
@@ -51,15 +52,20 @@ def crm_ligacoes():
     period = request.args.get("periodo") if request.args.get("periodo") in PERIODS else "hoje"
     start, end = _range(period)
     loose = tel.loose(who)
-    if loose and tel.rematch(loose):
+    if tel.rematch(loose):
         db.session.commit()
         loose = tel.loose(who)
     calls, rows = tel.listed(start, end, who), tel.numbers(start, end, who)
+    known = tel.known(loose + [c for c in calls if not c.lead_id])
+    loose = [c for c in loose if c.phone not in known]
     ids = {c.lead_id for c in calls if c.lead_id}
     leads = {l.id: l for l in V2Lead.query.filter(V2Lead.id.in_(ids))} if ids else {}
     on = {u for (u,) in db.session.query(V2CallUser.user_id).filter(V2CallUser.active.is_(True))}
     return render_template("v2/crm_ligacoes.html", link=tel.link_of(current_user.id), team=team, who=who,
-                           period=period, periods=PERIODS, calls=calls, rows=rows, sum=tel.total(rows), loose=loose,
+                           period=period, periods=PERIODS, calls=calls, rows=rows, sum=tel.total(rows), known=known,
+                           loose=loose[:100], loose_total=len(loose), golden=power_hour.golden(who),
+                           power=power_hour.summary(who), power_now=power_hour.state(current_user.id),
+                           can_create=_can_create_lead(),
                            leads=leads, people=crm.people(), choices=crm.team_choices() if team else [], on=on,
                            can_see=crm.can_see)
 
@@ -119,6 +125,48 @@ def crm_ligacoes_ignorar(call_id):
     _own(call_id).hidden = True
     db.session.commit()
     return redirect(url_for("v2.crm_ligacoes", pessoa=request.form.get("pessoa") or None) + "#sem-lead")
+
+
+@bp.route("/crm/ligacoes/<int:call_id>/card", methods=["POST"])
+def crm_ligacoes_card(call_id):
+    """Cria o card do contato da base para quem a pessoa ligou; a ligação (e as outras do número) entra nele."""
+    call = _own(call_id)
+    if not _can_create_lead():
+        abort(403)
+    back = redirect(_safe_back(url_for("v2.crm_ligacoes")))
+    if call.lead_id or tel.rematch([call]):  # já tem card (criado em outra aba)
+        db.session.commit()
+        return back
+    who = tel.known([call]).get(call.phone)
+    if who is None or not who.contact_id:
+        flash("Esse telefone não está em nenhuma base.", "error")
+        return back
+    lead = base_pipeline.card_of(who.contact_id, call.user_id, current_user.id)
+    tel.rematch(tel.loose(call.user_id))
+    db.session.commit()
+    flash(f"Card de {lead.name} criado em Lead novo, já com as ligações feitas.", "success")
+    return back
+
+
+# ------------------------------------------------------------------ Power Hour
+
+@bp.route("/crm/ligacoes/power-hour", methods=["POST"])
+def crm_ligacoes_power():
+    """Começa ou encerra o bloco de 60 minutos da pessoa."""
+    if request.form.get("acao") == "encerrar":
+        block = power_hour.stop(current_user.id)
+        if block is not None:
+            calls, answered = power_hour.result(block)
+            flash(f"Power Hour encerrado: {calls} {'ligação' if calls == 1 else 'ligações'} e {answered} "
+                  f"{'conversa' if answered == 1 else 'conversas'}.", "success")
+    else:
+        power_hour.start(current_user.id)
+    return redirect(_safe_back(url_for("v2.crm_ligacoes")))
+
+
+@bp.route("/crm/ligacoes/power-hour")
+def crm_ligacoes_power_agora():
+    return jsonify(power_hour.state(current_user.id) or {})
 
 
 # ------------------------------------------------------------------ chamada em andamento (respostas em JSON)

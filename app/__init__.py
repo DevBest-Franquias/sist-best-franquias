@@ -415,7 +415,7 @@ NEW_COLUMNS = [
     ("v2_lead", "impl_id", "INTEGER"),
     ("v2_activity", "wait_from", "TIMESTAMP"),
     ("v2_activity", "replied_at", "TIMESTAMP"),
-    ("v2_activity", "no_wa_at", "TIMESTAMP"),  # telefone sem WhatsApp (2.0.0-alfa.165)
+    ("v2_activity", "no_wa_at", "TIMESTAMP"),  # telefone sem WhatsApp (2.0.0-alfa.166)
     ("v2_lead", "onb_stage", "VARCHAR(20)"),
     ("v2_lead", "onb_stage_at", "TIMESTAMP"),
     ("v2_lead", "onb_lost_reason", "VARCHAR(80)"),

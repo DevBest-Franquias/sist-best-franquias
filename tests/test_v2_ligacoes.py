@@ -290,7 +290,7 @@ def test_loose_calls_find_their_lead(app, api, cena, client):
     api.rows = [_row("w1", to="+5521922223333"), _row("w2", to="+5521944445555"), _row("w3", to="+5521966667777")]
     cena["sdr"].post("/v2/crm/ligacoes/sincronizar")
     page = cena["sdr"].get("/v2/crm/ligacoes?periodo=30dias").get_data(as_text=True)
-    assert "Ligações sem lead" in page and "(21) 92222-3333" in page
+    assert "Números sem cadastro" in page and "(21) 92222-3333" in page
     lead, _act = _lead(app, "Chegou Depois", "21922223333", cena["sdr1"])
     cena["sdr"].get("/v2/crm/ligacoes")  # o lead foi cadastrado: a ligação entra nele
     with app.app_context():
@@ -300,7 +300,7 @@ def test_loose_calls_find_their_lead(app, api, cena, client):
     assert cena["outro"].post(f"/v2/crm/ligacoes/{calls['w2']}/vincular", data={"lead": "Paula"}).status_code == 404
     cena["sdr"].post(f"/v2/crm/ligacoes/{calls['w2']}/vincular", data={"lead": "paula lima"})
     cena["sdr"].post(f"/v2/crm/ligacoes/{calls['w3']}/ignorar")
-    assert "Ligações sem lead" not in cena["sdr"].get("/v2/crm/ligacoes").get_data(as_text=True)
+    assert "Números sem cadastro" not in cena["sdr"].get("/v2/crm/ligacoes").get_data(as_text=True)
     with app.app_context():
         assert db.session.get(V2Call, calls["w2"]).lead_id == cena["lead"]
     # o SDR vê só as dele; o time vê todas

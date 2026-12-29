@@ -10,7 +10,7 @@ from flask_login import current_user
 
 from ..models import db
 from . import atividades as at
-from . import bp, crm
+from . import bp, crm, power_hour
 from .models import V2Activity, V2Cadence, V2CallUser, V2Lead, V2Meeting, V2Template
 
 
@@ -52,6 +52,8 @@ def _common() -> dict:
             "crm_can": crm.secoes.can}
 
 
+MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+               "novembro", "dezembro"]
 ROLE_FUNCTIONS = {"sdr": ("sdr",), "closer": ("closer",), "onboarding": ("implantador",)}
 
 
@@ -67,15 +69,13 @@ def ops_people(role: str | None = None):
 
 @bp.route("/crm/atividades")
 def crm_atividades():
+    """Uma tela só (2.0.0-alfa.165): métricas e listas de um lado, o calendário do mês do outro."""
     at.safe_expire()
     now = crm.now_br()
     team = crm.is_team()
     owner = request.args.get("pessoa", type=int) if team else current_user.id
-    view = "calendario" if request.args.get("ver") == "calendario" else "lista"
     role = at.role_arg()
     common = dict(_common(), role=role)
-    if view == "calendario":
-        return _calendar(owner, now, common)
     acts = at.visible_activities(owner).order_by(V2Activity.due_at, V2Activity.id).limit(2000).all()
     leads = crm.leads_by_id(a.lead_id for a in acts)
     acts = [a for a in acts if a.lead_id in leads and crm.can_see(leads[a.lead_id])
@@ -96,13 +96,16 @@ def crm_atividades():
         total = at.wa_every()
         count = min(at.wa_count(current_user.id), total)
         wa = {"count": count, "total": total, "ready": [l for l in ready if l], "pct": round(count * 100 / total)}
+    calendar = _calendar(owner, now, role)
+    leads.update(calendar.pop("leads"))
+    power = {"now": power_hour.state(current_user.id), "best": power_hour.golden(current_user.id).best} if sdr else None
     hour = now.hour
-    return render_template("v2/crm_atividades.html", view=view, owner=owner, late=late, today=today,
+    return render_template("v2/crm_atividades.html", owner=owner, power=power, late=late, today=today,
                            upcoming=upcoming, meetings=meetings, meeting_leads=meeting_leads, stale=stale,
                            leads=leads, wa=wa, now=now, ops=ops_people(role) if team else [],
                            greeting="Bom dia" if hour < 12 else "Boa tarde" if hour < 18 else "Boa noite",
                            first_name=current_user.display_name.split()[0], time_in_stage=crm.time_in_stage,
-                           **common)
+                           **calendar, **common)
 
 
 def _meetings_today(owner, now, role):
@@ -117,7 +120,8 @@ def _meetings_today(owner, now, role):
     return query.order_by(V2Meeting.starts_at).all()
 
 
-def _calendar(owner, now, common):
+def _calendar(owner, now, role) -> dict:
+    """O mês pedido (mes, dia no endereço) com as atividades de cada dia, feitas e abertas."""
     try:
         month = datetime.strptime(request.args.get("mes", ""), "%Y-%m").date()
     except ValueError:
@@ -139,16 +143,13 @@ def _calendar(owner, now, common):
     leads = crm.leads_by_id(a.lead_id for a in acts)
     by_day: dict[date, list] = {}
     for a in acts:
-        if a.lead_id in leads and crm.can_see(leads[a.lead_id]) and at.of_role(a, leads[a.lead_id], common["role"]):
+        if a.lead_id in leads and crm.can_see(leads[a.lead_id]) and at.of_role(a, leads[a.lead_id], role):
             by_day.setdefault(a.due_at.date(), []).append(a)
     prev_month = (month.replace(day=1) - timedelta(days=1)).replace(day=1)
     next_month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
-    return render_template("v2/crm_atividades.html", view="calendario", owner=owner, weeks=weeks, month=month,
-                           selected=selected, by_day=by_day, leads=leads, now=now, prev_month=prev_month,
-                           next_month=next_month, ops=ops_people(common["role"]) if crm.is_team() else [],
-                           month_names=["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
-                                        "agosto", "setembro", "outubro", "novembro", "dezembro"],
-                           weekdays_long=at.WEEKDAYS_LONG, **common)
+    return {"weeks": weeks, "month": month, "selected": selected, "by_day": by_day, "leads": leads,
+            "prev_month": prev_month, "next_month": next_month, "month_names": MONTH_NAMES,
+            "weekdays_long": at.WEEKDAYS_LONG}
 
 
 @bp.route("/crm/atividades/<int:activity_id>/concluir", methods=["GET", "POST"])
@@ -283,7 +284,7 @@ def crm_whatsapp(lead_id):
 
 @bp.route("/crm/atividades/<int:activity_id>/resposta", methods=["POST"])
 def crm_atividade_resposta(activity_id):
-    """Status da mensagem enviada: Aguardando resposta, Respondido (2.0.0-alfa.87) ou Não existe (2.0.0-alfa.165)."""
+    """Status da mensagem enviada: Aguardando resposta, Respondido (2.0.0-alfa.87) ou Não existe (2.0.0-alfa.166)."""
     activity, lead = _activity(activity_id)
     if not at.can_complete(activity, lead):
         abort(403)

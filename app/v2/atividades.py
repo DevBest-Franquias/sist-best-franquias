@@ -1314,7 +1314,7 @@ def wa_link(phone: str, text: str) -> str:
 
 def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, user_id: int, again: bool = False) -> str:
     """Registra o envio. Na atividade de envio liberada pela intensidade: conclui e abre o prazo de 2 dias úteis.
-    `again` (2.0.0-alfa.165): reenvio de quem está Aguardando resposta, que não renova o prazo."""
+    `again` (2.0.0-alfa.166): reenvio de quem está Aguardando resposta, que não renova o prazo."""
     now, status = now_br(), reply_status(activity)
     if again and status is None:
         raise Refused("Esta atividade não tem mensagem para reenviar.")

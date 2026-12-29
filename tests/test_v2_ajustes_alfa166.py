@@ -1,4 +1,4 @@
-"""2.0.0-alfa.165: Reenviar mensagem embaixo do status e o status Não existe (telefone sem WhatsApp)."""
+"""2.0.0-alfa.166: Reenviar mensagem embaixo do status e o status Não existe (telefone sem WhatsApp)."""
 
 from datetime import timedelta
 

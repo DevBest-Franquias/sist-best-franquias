@@ -164,7 +164,7 @@
 {%- endmacro %}
 
 {#- Status da mensagem enviada pela atividade (2.0.0-alfa.87): Aguardando resposta, Respondido ou Não existe (o telefone não
-    tem WhatsApp), com a explicação e, embaixo, Reenviar mensagem (2.0.0-alfa.165) -#}
+    tem WhatsApp), com a explicação e, embaixo, Reenviar mensagem (2.0.0-alfa.166) -#}
 {% macro reply_chip(a, lead, back_url, can_change=True) -%}
 {% set st = reply_status(a) %}{% if st %}
 {% set names = {'aguardando': 'Aguardando resposta', 'respondido': 'Respondido', 'nao_existe': 'Não existe'} %}
