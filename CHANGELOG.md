@@ -14,6 +14,17 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 - **Correção**: quando a API4COM escreve a ligação dentro do toque da cadência ("T1 - Ligação 1_Ligação para…"), o contato da base aparecia
   sem ligação. Agora conta. O que já estava copiado é corrigido na conferência diária ou em Conferência com o Pipedrive → Conferir agora.
 
+## [2.0.0-alfa.209] — 29/12/2026 · Ficha do lead: seções fechadas e com o status no título
+
+- As seções numeradas (1 a 6) vêm fechadas ao abrir o lead. Quem chega por um link para uma delas a encontra aberta, e as que você abrir
+  continuam abertas ao salvar algo na ficha.
+- **Qualificação SDR**: Pendente, Não realizada ou Feita.
+- **Agendamento de reunião**: Não agendada, Agendada, Não realizada ou Realizada.
+- **Contrato e aditivos**: Pendente, Em andamento (contrato gerado ou lead em Assinatura e pagamento), Assinado (lead Ganho) ou Recusado
+  (lead Perdido depois do contrato). Muda sozinho, conforme a etapa do lead.
+- Pendente também passa a ser vermelho no Formulário de qualificação e no Pagamento.
+- **Formulário de qualificação**: a primeira linha fica só Aberto, sem quebrar.
+
 ## [2.0.0-alfa.208] — 29/12/2026 · Prazo da COF: contato só depois dos 10 dias; ligar e mandar mensagem ao lado do telefone
 
 - **Atividade Prazo da COF**: Enviar mensagem e Ligar só aparecem quando termina o prazo de 10 dias. Antes disso, o card mostra a data e a

@@ -2,7 +2,7 @@
 {% set t = pagamento.text %}
 {% macro formas(name, options, chosen) %}<select data-list name="{{ name }}"><option value="">Escolha</option>{% for o in options %}<option {{ 'selected' if o == chosen }}>{{ o }}</option>{% endfor %}</select>{% endmacro %}
 {% macro linha(label, value) %}<div><dt>{{ label }}</dt><dd>{% if value %}{{ value }}{% else %}<span class="is-wait">Pendente</span>{% endif %}</dd></div>{% endmacro %}
-<details class="bp-sec" {{ 'open' if lead.sales_stage in ('alinhamentos', 'assinatura') }} id="pagamento">
+<details class="bp-sec" id="pagamento">
   <summary><span class="num">6</span><span>Pagamento</span><span class="bp-bd {{ pagamento.cor }}">{{ pagamento.status }}</span>{% if pagamento.filled %}<button type="button" class="bp-sec-edit" data-sec-edit title="Editar o pagamento" aria-label="Editar o pagamento">{{ icon('pencil', 14) }}</button>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
   {% if pagamento.filled %}
   <div class="bp-sb" data-sec-view>

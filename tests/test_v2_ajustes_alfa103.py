@@ -30,5 +30,7 @@ def test_presencial_exige_o_link_do_granola(app):
 def test_titulos_das_secoes_sem_contador(app):
     admin, lead, _meeting_id = _setup(app)
     page = admin.get(f"/v2/crm/leads/{lead.id}?funil=vendas").get_data(as_text=True)
-    for title in ("Dados do potencial franqueado", "Qualificação SDR", "Agendamento de reunião"):
-        assert "bp-bd" not in page.split(f"<span>{title}</span>")[1].split("</summary>")[0]
+    head = lambda title: page.split(f"<span>{title}</span>")[1].split("</summary>")[0]  # noqa: E731
+    assert "bp-bd" not in head("Dados do potencial franqueado")
+    for title in ("Qualificação SDR", "Agendamento de reunião"):  # 2.0.0-alfa.209: o status, sem número
+        assert not any(c.isdigit() for c in head(title).split('<span class="bp-bd')[1].split("</span>")[0].split(">")[1])

@@ -1,8 +1,8 @@
 {#- Ficha do closer (2.0.0-alfa.170): 3 COF, 4 Formulário de qualificação e 5 Contrato e aditivos.
-    Usa cofs, cof (cof_telas), cof_pode, cof_no_pipeline, cof_falta, cof_ligado e cof_ficha (cof_views.da_ficha). -#}
+    Usa cofs, cof (cof_telas), cof_pode, cof_no_pipeline, cof_ligado e cof_ficha (cof_views.da_ficha). -#}
 {% macro linha(texto, quando) %}<li class="{{ 'ok' if quando }}">{{ icon('check-circle' if quando else 'clock', 14) }}<span>{{ texto }}</span><small>{{ cof.br(quando, '%d/%m/%Y às %H:%M') if quando else 'Aguardando' }}</small></li>{% endmacro %}
 {% set c = cof.atual(cofs) %}{% set situacao = cof.situacao((c.mandado_em or (c.enviado_em if not cof_ligado)) if c else none) %}
-<details class="bp-sec" {{ 'open' if cofs or cof_falta }} id="cof">
+<details class="bp-sec" id="cof">
   <summary><span class="num">3</span><span>COF</span><span class="bp-bd {{ situacao[1] }}">{{ situacao[0] }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
   <div class="bp-sb v2-cof-lead">
     {#- 2.0.0-alfa.183: vale só a última COF. 2.0.0-alfa.201: Enviar é só por WhatsApp, e o clique é a data de envio. Ver abre o PDF
@@ -34,14 +34,14 @@
 </details>
 
 {% set f = cof_ficha.envio %}
-<details class="bp-sec" {{ 'open' if f and not f.qualificacao_preenchida_em }} id="formulario">
+<details class="bp-sec" id="formulario">
   <summary><span class="num">4</span><span>Formulário de qualificação</span><span class="bp-bd {{ cof_ficha.cor }}">{{ cof_ficha.status }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
   <div class="bp-sb v2-cof-form">
     {% if not f %}
     <p class="muted small">O link do formulário é criado junto com a COF. Gere a COF na seção 3.</p>
     {% else %}
     <ul class="v2-cof-steps">
-      {{ linha('Aberto pelo potencial franqueado', f.qualificacao_aberta_em or f.qualificacao_preenchida_em) }}
+      {{ linha('Aberto', f.qualificacao_aberta_em or f.qualificacao_preenchida_em) }}
       {{ linha('Preenchido', f.qualificacao_preenchida_em) }}
       {#- 2.0.0-alfa.207: de abrir o link a enviar; o ícone abre o tempo em cada etapa -#}
       {% set tp = cof_ficha.tempo %}
@@ -81,8 +81,8 @@
 </dialog>
 {% endif %}
 
-<details class="bp-sec" {{ 'open' if cof_ficha.documentos or (f and f.qualificacao_preenchida_em) }} id="contratos">
-  <summary><span class="num">5</span><span>Contrato e aditivos</span>{% if cof_ficha.documentos %}<span class="bp-bd green">{{ cof_ficha.documentos|length }} {{ 'gerado' if cof_ficha.documentos|length == 1 else 'gerados' }}</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+<details class="bp-sec" id="contratos">
+  <summary><span class="num">5</span><span>Contrato e aditivos</span><span class="bp-bd {{ cof_ficha.contrato[1] }}">{{ cof_ficha.contrato[0] }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
   <div class="bp-sb v2-cof-form">
     {% if cof_ficha.documentos %}
     <ul class="v2-cof-docs">

@@ -1436,6 +1436,13 @@
     document.querySelectorAll(".bp-lead details.bp-sec").forEach(function (d) { if (saved.open.indexOf(secName(d)) > -1) d.open = true; });
     if (!location.hash) window.scrollTo(0, saved.y);
   })();
+  // 2.0.0-alfa.209: as seções vêm fechadas; quem chega por um link para uma delas (reunião, COF, contratos) a encontra aberta
+  function openTarget() {
+    var sec = /^#[\w-]+$/.test(location.hash) && document.querySelector(".bp-lead details.bp-sec" + location.hash);
+    if (sec && !sec.open) { sec.open = true; sec.scrollIntoView({ block: "start" }); }
+  }
+  openTarget();
+  window.addEventListener("hashchange", openTarget);
   // 2.0.0-alfa.97: seção só para leitura; o lápis do título abre o formulário e Cancelar volta para a leitura
   function secEdit(sec, on) {
     var form = sec.querySelector("[data-sec-form]"), view = sec.querySelector("[data-sec-view]"), pen = sec.querySelector("[data-sec-edit]");

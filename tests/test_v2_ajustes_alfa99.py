@@ -52,7 +52,7 @@ def test_etapa_so_com_a_cof_gerada(app, r2):  # noqa: F811
     for stage in ("cof", "apto_cfe", "alinhamentos", "assinatura"):  # nem pulando a etapa
         page = _move(closer, lead_id, stage)
         assert crm.COF_FIRST in page and _stage(app, lead_id) == "reuniao"
-    assert '<details class="bp-sec" open id="cof">' in page  # a seção já vem aberta, com o Gerar COF
+    assert '<span class="bp-bd red">Envio pendente</span>' in page  # a seção vem fechada (2.0.0-alfa.209)
     assert _gerar(closer, lead_id).status_code == 302
     _move(closer, lead_id, "cof")
     assert _stage(app, lead_id) == "cof"
