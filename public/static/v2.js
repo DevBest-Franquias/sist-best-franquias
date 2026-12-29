@@ -444,8 +444,8 @@
     };
     when.addEventListener("change", check);
     when.addEventListener("input", function () { if (!when.value) check(); });
-    var mode = box.querySelector("[data-mode]");
-    if (mode) mode.addEventListener("change", function () { setTimeout(apply, 0); });
+    new MutationObserver(function () { if (!when.disabled && pick.disabled === open) apply(); })
+      .observe(box, { attributes: true, attributeFilter: ["disabled"], subtree: true });
     if (when.form) when.form.addEventListener("reset", function () { setTimeout(check, 0); });
     box.querySelector("[data-agenda-open]").addEventListener("click", function () {
       agenda(box.dataset.agendaUrl, when.value.slice(0, 10), function (value, closer) {
