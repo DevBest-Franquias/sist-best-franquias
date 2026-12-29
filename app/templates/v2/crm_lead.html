@@ -206,15 +206,7 @@
 
       {#- a COF é do closer: no funil do SDR a seção não aparece (2.0.0-alfa.74, nem com COF já enviada) -#}
       {%- if funnel != 'sdr' and (cofs or (cof_pode and cof_no_pipeline)) %}
-      <details class="bp-sec" {{ 'open' if cofs or cof_falta }} id="cof">
-        <summary><span class="num">{{ icon('clipboard-check', 13) }}</span><span>COF</span>{% if cofs %}<span class="bp-bd {{ 'green' if cofs[0].confirmado_em }}">{{ 'Confirmada' if cofs[0].confirmado_em else 'Pendente' }}</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
-        <div class="bp-sb v2-cof-lead">
-          {% for c in cofs %}{% set libera = cof.liberado(c.confirmado_em) %}
-          <a href="{{ url_for('v2.cof_envio', envio_id=c.id) }}"><b>{{ c.id_cof or 'COF' }}</b><small class="muted">enviada {{ cof.br(c.enviado_em, '%d/%m/%Y') }} · {% if c.confirmado_em %}confirmada {{ cof.br(c.confirmado_em, '%d/%m') }} · assina a partir de {{ cof.br(libera, '%d/%m') }}{% else %}recebimento pendente{% endif %}{% if c.qualificacao_preenchida_em %} · formulário preenchido{% endif %}</small></a>
-          {% endfor %}
-          {% if cof_pode and cof_no_pipeline %}<p><a class="btn btn-sm" href="{{ url_for('v2.cof_nova', lead=lead.id, modal=1) }}" data-modal>{{ icon('file-text', 14) }}{{ 'Gerar COF' if cof_ligado else 'Prévia de COF' }}</a></p>{% endif %}
-        </div>
-      </details>
+      {% include 'v2/_crm_cof.html' %}
       {% endif %}
 
       {% if lead.sdr_stage == 'perdido' or lead.sales_stage == 'perda' or lead.onb_stage == 'perda' %}

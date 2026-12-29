@@ -2617,3 +2617,22 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
   .kp-links, .kp-tools { margin-left: 0; width: 100%; }
   .kp-bar > form, .kp-bar select { width: 100%; }
 }
+
+/* Ficha do closer: formulário de qualificação e contratos (2.0.0-alfa.170) */
+.v2-cof-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.v2-cof-form p, .v2-cof-form .field { margin: 0; }
+.v2-cof-form .field { display: flex; flex-direction: column; gap: 6px; }
+.v2-cof-form .field .v2-copy { margin: 0; align-items: center; }
+.v2-cof-form .field .v2-copy input { margin: 0; }
+.v2-cof-form .v2-copy .btn { flex: none; margin: 0; }
+.v2-cof-btns { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.v2-cof-btns:empty { display: none; }
+.v2-cof-btns form { margin: 0; }
+.v2-cof-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.v2-cof-steps li { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+.v2-cof-steps li > span { flex: 1; min-width: 0; }
+.v2-cof-steps li.ok { color: var(--text-body); }
+.v2-cof-steps li.ok .icon { color: var(--success); }
+.v2-cof-steps small { color: var(--text-muted); white-space: nowrap; }
+.v2-cof-form .v2-cof-docs li { flex-wrap: nowrap; font-size: 13px; }
+.v2-cof-form .v2-cof-docs li small { display: block; }

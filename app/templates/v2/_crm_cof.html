@@ -1,0 +1,62 @@
+{#- Ficha do closer (2.0.0-alfa.170): 3 COF, 4 Formulário de qualificação e 5 Contrato e aditivos.
+    Usa cofs, cof (cof_telas), cof_pode, cof_no_pipeline, cof_falta, cof_ligado e cof_ficha (cof_views.da_ficha). -#}
+{% macro linha(texto, quando) %}<li class="{{ 'ok' if quando }}">{{ icon('check-circle' if quando else 'clock', 14) }}<span>{{ texto }}</span><small>{{ cof.br(quando, '%d/%m/%Y às %H:%M') if quando else 'Aguardando' }}</small></li>{% endmacro %}
+<details class="bp-sec" {{ 'open' if cofs or cof_falta }} id="cof">
+  <summary><span class="num">3</span><span>COF</span>{% if cofs %}<span class="bp-bd {{ 'green' if cofs[0].confirmado_em }}">{{ 'Confirmada' if cofs[0].confirmado_em else 'Pendente' }}</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+  <div class="bp-sb v2-cof-lead">
+    {% for c in cofs %}{% set libera = cof.liberado(c.confirmado_em) %}
+    <a href="{{ url_for('v2.cof_envio', envio_id=c.id) }}"><b>{{ c.id_cof or 'COF' }}</b><small class="muted">enviada {{ cof.br(c.enviado_em, '%d/%m/%Y') }} · {% if c.confirmado_em %}confirmada {{ cof.br(c.confirmado_em, '%d/%m') }} · assina a partir de {{ cof.br(libera, '%d/%m') }}{% else %}recebimento pendente{% endif %}</small></a>
+    {% endfor %}
+    {% if cof_pode and cof_no_pipeline %}<p><a class="btn btn-sm" href="{{ url_for('v2.cof_nova', lead=lead.id, modal=1) }}" data-modal>{{ icon('file-text', 14) }}{{ 'Gerar COF' if cof_ligado else 'Prévia de COF' }}</a></p>{% endif %}
+  </div>
+</details>
+
+{% set f = cof_ficha.envio %}
+<details class="bp-sec" {{ 'open' if f and not f.qualificacao_preenchida_em }} id="formulario">
+  <summary><span class="num">4</span><span>Formulário de qualificação</span><span class="bp-bd {{ cof_ficha.cor }}">{{ cof_ficha.status }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+  <div class="bp-sb v2-cof-form">
+    {% if not f %}
+    <p class="muted small">O link do formulário é criado junto com a COF. Gere a COF na seção 3.</p>
+    {% else %}
+    <ul class="v2-cof-steps">
+      {{ linha('Enviado', f.qualificacao_enviada_em) }}
+      {{ linha('Aberto pelo potencial franqueado', f.qualificacao_aberta_em or f.qualificacao_preenchida_em) }}
+      {{ linha('Preenchido', f.qualificacao_preenchida_em) }}
+    </ul>
+    {% if cof_ficha.link %}
+    <label class="field">Link do formulário<span class="v2-copy"><input readonly value="{{ cof_ficha.link }}" aria-label="Link do formulário"><button class="btn btn-sm" type="button" data-copy="{{ cof_ficha.link }}">{{ icon('copy', 14) }}Copiar</button></span></label>
+    {% endif %}
+    <div class="v2-cof-btns">
+      {% if f.qualificacao_preenchida_em %}
+      <a class="btn btn-sm btn-primary" href="{{ url_for('v2.cof_respostas', envio_id=f.id) }}">{{ icon('file-text', 14) }}Ver respostas</a>
+      <a class="btn btn-sm" href="{{ url_for('v2.cof_respostas_pdf', envio_id=f.id) }}">{{ icon('download', 14) }}Baixar PDF</a>
+      {% elif cof_ficha.link and cof_ficha.manda %}
+      <form method="post" action="{{ url_for('v2.cof_formulario_whatsapp', envio_id=f.id) }}" data-wa-go><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lead" value="{{ lead.id }}"><button class="btn btn-sm bp-wa" type="submit">{{ icon('message-circle', 14) }}{{ 'Reenviar por WhatsApp' if f.qualificacao_enviada_em else 'Enviar por WhatsApp' }}</button></form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</details>
+
+<details class="bp-sec" {{ 'open' if cof_ficha.documentos or (f and f.qualificacao_preenchida_em) }} id="contratos">
+  <summary><span class="num">5</span><span>Contrato e aditivos</span>{% if cof_ficha.documentos %}<span class="bp-bd green">{{ cof_ficha.documentos|length }} {{ 'gerado' if cof_ficha.documentos|length == 1 else 'gerados' }}</span>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+  <div class="bp-sb v2-cof-form">
+    {% if cof_ficha.documentos %}
+    <ul class="v2-cof-docs">
+      {% for d in cof_ficha.documentos %}
+      <li><span><b>{{ d.titulo }}</b><small class="muted">{{ cof.br(d.gerado_em, '%d/%m/%Y') }} · {{ d.por }}</small></span>
+        <a href="{{ url_for('v2.cof_documento_pdf', tipo=d.tipo ~ 's', doc_id=d.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }}PDF</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if f and f.qualificacao_preenchida_em %}
+    <div class="v2-cof-btns">
+      <a class="btn btn-sm {{ 'btn-primary' if not cof_ficha.documentos }}" href="{{ url_for('v2.cof_contrato_novo', envio=f.id, lead=lead.id) }}">{{ icon('file-text', 14) }}{{ 'Gerar contrato' if cof_ligado else 'Prévia de contrato' }}</a>
+      <a class="btn btn-sm" href="{{ url_for('v2.cof_aditivo_novo', envio=f.id, lead=lead.id) }}">{{ icon('plus', 14) }}{{ 'Gerar aditivo' if cof_ligado else 'Prévia de aditivo' }}</a>
+    </div>
+    {% else %}
+    <p class="muted small">O contrato usa os dados do formulário de qualificação. Fica disponível depois que o potencial franqueado preencher.</p>
+    <div class="v2-cof-btns"><button type="button" class="btn btn-sm" disabled>{{ icon('lock', 14) }}Gerar contrato</button></div>
+    {% endif %}
+  </div>
+</details>

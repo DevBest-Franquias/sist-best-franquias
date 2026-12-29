@@ -250,6 +250,56 @@ def _links(item, modelo, form_ok: bool) -> dict:
             "email_enviado_em": cof_envio.email_enviado_em(item)}
 
 
+def da_ficha(lead, cofs: list) -> dict:
+    """Formulário de qualificação e contratos do lead, para as seções 4 e 5 da ficha do closer (2.0.0-alfa.170). Vale a COF
+    com o formulário preenchido; sem nenhuma, a mais recente."""
+    from . import cof_envio, crm
+
+    item = next((c for c in cofs if c.qualificacao_preenchida_em), cofs[0] if cofs else None)
+    if item is None:
+        return {"envio": None, "status": "Pendente", "cor": "", "link": None, "manda": False, "documentos": []}
+    if item.qualificacao_preenchida_em:
+        status, cor = "Preenchido", "green"
+    elif item.qualificacao_aberta_em:
+        status, cor = "Aberto", "amber"
+    elif item.qualificacao_enviada_em:
+        status, cor = "Enviado", "amber"
+    else:
+        status, cor = "Pendente", ""
+    people = cof_telas.pessoas()
+    docs = sorted((d for c in cofs for d in cof_telas.documentos(c, people)), key=lambda d: d.gerado_em, reverse=True)
+    libera = _ligado() and cof_envio.no_pipeline(lead) and not item.qualificacao_preenchida_em
+    return {"envio": item, "status": status, "cor": cor, "documentos": docs, "manda": crm.can_work_sales(lead),
+            "link": cof_envio.link_formulario(item) if libera else None}
+
+
+@bp.route("/cof/envios/<envio_id>/formulario/whatsapp", methods=["POST"])
+def cof_formulario_whatsapp(envio_id):
+    """Enviar o formulário de qualificação por WhatsApp, da ficha do lead: marca como enviado e abre a conversa."""
+    from flask import jsonify
+
+    from . import cof_envio, cof_mensagens, crm
+
+    item, lead = _envio(envio_id), _lead(request.form.get("lead"))
+    if not _ligado() or lead is None or not crm.can_see(lead) or item.id not in {c.id for c in cof_telas.do_lead(lead)}:
+        abort(404)
+    if not crm.can_work_sales(lead):
+        abort(403)
+    back = url_for("v2.crm_lead", lead_id=lead.id, _anchor="formulario")
+    phone = lead.phone or item.telefone
+    if not cof_envio.no_pipeline(lead) or item.qualificacao_preenchida_em or not phone:
+        flash("O formulário já foi preenchido." if item.qualificacao_preenchida_em else
+              "Este lead não tem telefone." if not phone else
+              "O formulário só é enviado para leads que estão no pipeline do closer.", "error")
+        return redirect(back)
+    url = cof_mensagens.link_whatsapp(phone, cof_envio.mensagem_formulario(item))
+    if item.status_qualificacao == "nao_enviada":
+        cof_envio.alterar_situacao(item, "status_qualificacao", "enviada", cof_envio.pessoa_de(current_user))
+    if request.headers.get("X-Modal-Form") == "1":
+        return jsonify(whatsapp=url, location=back)
+    return redirect(url)
+
+
 @bp.route("/cof/envios/<envio_id>/gerada")
 def cof_gerada(envio_id):
     """Janela que abre depois de Gerar COF na ficha do lead: links e WhatsApp, sem sair da ficha (2.0.0-alfa.95)."""

@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.170] — 29/12/2026 · Formulário de qualificação e contrato na ficha do closer
+
+- Ficha do lead no Pipeline do Closer: a COF virou a seção 3, e entraram mais duas.
+- **4. Formulário de qualificação**: link para copiar, botão para enviar por WhatsApp e o status do preenchimento
+  (enviado, aberto e preenchido, com data e hora). Depois de preenchido, abre as respostas e o PDF.
+- **5. Contrato e aditivos**: gera o contrato e os aditivos com os dados do formulário e lista os PDFs já gerados. Só libera
+  depois que o formulário for preenchido. Ao gerar, volta para a ficha do lead.
+
 ## [2.0.0-alfa.169] — 29/12/2026 · Metas e KPI’s numa tela só, por área e por colaborador
 
 - **Liderança → Metas e KPI’s** junta Metas do time e Metas e KPI’s da operação, com três abas: Acompanhar, Definir metas e Simulador de

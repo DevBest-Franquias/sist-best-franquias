@@ -1,7 +1,8 @@
 {% extends "v2/layout.html" %}
 {% block title %}Gerar {{ doc }}{% endblock %}
 {% block content %}
-<a class="v2-back-link muted" href="{{ url_for(lista_ep) }}">{{ icon('arrow-left', 14) }} {{ doc|capitalize }}s</a>
+{% if ficha %}<a class="v2-back-link muted" href="{{ url_for('v2.crm_lead', lead_id=ficha.id, _anchor='contratos') }}">{{ icon('arrow-left', 14) }} {{ ficha.name }}</a>
+{% else %}<a class="v2-back-link muted" href="{{ url_for(lista_ep) }}">{{ icon('arrow-left', 14) }} {{ doc|capitalize }}s</a>{% endif %}
 <div class="v2-head">
   <span class="overline">{{ icon('clipboard-check', 14) }} Envio de COF</span>
   <h1>{{ ('Gerar ' if ligado else 'Prévia de ') ~ doc }}</h1>
@@ -46,7 +47,7 @@
   <div class="v2-contrato-who">
     <span class="v2-contrato-avatar">{{ icon('user', 18) }}</span>
     <span class="grow"><b>{{ envio.nome_completo if envio else 'Sem candidato' }}</b><small class="muted">{{ envio.email if envio else 'Preencha todos os dados à mão.' }}</small></span>
-    <a class="small" href="{{ url_for(novo_ep, **extra_qs) }}">Trocar candidato</a>
+    {% if not ficha %}<a class="small" href="{{ url_for(novo_ep, **extra_qs) }}">Trocar candidato</a>{% endif %}
   </div>
   {% if envio %}
   <ul class="v2-contrato-fontes">
@@ -86,6 +87,7 @@
     {% if doc == 'contrato' %}<input type="hidden" name="tipo" value="{{ tipo }}">{% else %}<input type="hidden" name="aditivo" value="{{ aditivo.id }}">{% endif %}
     <input type="hidden" name="modelo_id" value="{{ modelo.id }}">
     {% if envio %}<input type="hidden" name="envio" value="{{ envio.id }}">{% else %}<input type="hidden" name="sem" value="1">{% endif %}
+    {% if ficha %}<input type="hidden" name="lead" value="{{ ficha.id }}">{% endif %}
     <div class="card-head"><h3>3. Confira as variáveis</h3></div>
     <p class="muted">Modelo versão {{ modelo.versao }}. {% if envio %}Os campos já vêm com os dados que o candidato tem na plataforma (envio da COF, formulário de qualificação e documentos gerados antes). Preencha à mão só o que faltar e corrija o que precisar.{% else %}Sem candidato, todos os campos são preenchidos à mão.{% endif %} Campo em branco fica vazio no PDF.</p>
     {% if erro %}<div class="bp-hint err" role="alert">{{ icon('alert-triangle', 16) }}<span>{{ erro }}</span></div>{% endif %}

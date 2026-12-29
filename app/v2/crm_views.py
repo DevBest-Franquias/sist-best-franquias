@@ -357,7 +357,7 @@ def crm_lead(lead_id):
 
     cof_pode = crm.secoes.can("cof")
     cofs = cof_telas.do_lead(lead) if cof_pode else []
-    from . import cof_publico
+    from . import cof_publico, cof_views
 
     from . import onboarding
     from .cof_envio import no_pipeline
@@ -367,6 +367,7 @@ def crm_lead(lead_id):
 
     return render_template("v2/crm_lead.html", lead=lead, has_plan=onboarding.has_plan(lead),
                            unit=onboarding.unit_rows(lead), step_titles=onboarding.step_titles(lead), cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
+                           cof_ficha=cof_views.da_ficha(lead, cofs) if cof_pode else {},
                            cof_no_pipeline=no_pipeline(lead),
                            # a próxima etapa pede a COF (2.0.0-alfa.99): a seção já vem aberta
                            cof_falta=lead.sales_stage == "reuniao" and crm.held(lead) and crm.cof_missing(lead),

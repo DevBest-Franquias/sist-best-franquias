@@ -47,9 +47,22 @@ def _closers(candidatos) -> dict:
     return {envio_id: users.get(user_id) for envio_id, user_id in wanted.items() if users.get(user_id)}
 
 
+def _ficha():
+    """Lead da ficha de onde "Gerar contrato" ou "Gerar aditivo" foi aberto (2.0.0-alfa.170): depois de gerar, volta para lá."""
+    from . import crm
+    from .cof_views import _lead
+
+    lead = _lead(request.values.get("lead"))
+    return lead if lead is not None and crm.can_see(lead) else None
+
+
+def _qs(envio, ficha) -> dict:
+    return dict({"envio": envio.id} if envio else {"sem": 1}, **({"lead": ficha.id} if ficha else {}))
+
+
 def _form(envio, sem, tipo_param, q, base=None, erro=None, enviados=None, status=200):
     """Passos 1 (candidato), 2 (tipo) e 3 (variáveis) de "Gerar contrato"."""
-    ctx = {"envio": envio, "sem": sem, "q": q, "erro": erro, "ligado": _ligado(), "t": cof_telas, "doc": "contrato",
+    ctx = {"envio": envio, "sem": sem, "q": q, "erro": erro, "ligado": _ligado(), "t": cof_telas, "doc": "contrato", "ficha": _ficha(),
            "novo_ep": "v2.cof_contrato_novo", "lista_ep": "v2.cof_contratos", "extra_qs": {}, "so_formulario": True}
     if envio is None and not sem:
         candidatos = regras.buscar_candidatos(q, so_com_formulario=True)
@@ -68,7 +81,7 @@ def _form(envio, sem, tipo_param, q, base=None, erro=None, enviados=None, status
             c["valor"] = enviados.get(c["chave"], "")
     paragrafo = regras.paragrafo_do_modelo(regras.campos(modelo)) if modelo else None
     return render_template("v2/cof_contrato_novo.html", tipo=tipo, modelo=modelo, campos=campos,
-                           paragrafo=paragrafo, base_qs={"envio": envio.id} if envio else {"sem": 1}, **ctx), status
+                           paragrafo=paragrafo, base_qs=_qs(envio, ctx["ficha"]), **ctx), status
 
 
 SEM_FORMULARIO = ("O contrato só é gerado para quem preencheu o formulário de qualificação. Escolha um candidato "
@@ -112,6 +125,8 @@ def cof_contrato_novo():
         db.session.rollback()
         return _form(envio, sem, tipo, q, erro=str(exc), enviados=enviados, status=400)
     flash(f"Contrato de {contrato.nome_franqueado} gerado.", "success")
+    if (ficha := _ficha()) is not None:
+        return redirect(url_for("v2.crm_lead", lead_id=ficha.id, _anchor="contratos"))
     return redirect(url_for("v2.cof_contratos", gerado=contrato.id))
 
 
@@ -195,7 +210,7 @@ def cof_aditivos():
 
 def _form_aditivo(envio, sem, aditivo_id, q, base=None, erro=None, enviados=None, status=200):
     """Passos 1 (candidato), 2 (qual aditivo) e 3 (variáveis) de "Gerar aditivo"."""
-    ctx = {"envio": envio, "sem": sem, "q": q, "erro": erro, "ligado": _ligado(), "t": cof_telas, "doc": "aditivo",
+    ctx = {"envio": envio, "sem": sem, "q": q, "erro": erro, "ligado": _ligado(), "t": cof_telas, "doc": "aditivo", "ficha": _ficha(),
            "novo_ep": "v2.cof_aditivo_novo", "lista_ep": "v2.cof_aditivos",
            "extra_qs": {"aditivo": aditivo_id} if aditivo_id else {}}
     if envio is None and not sem:
@@ -216,7 +231,7 @@ def _form_aditivo(envio, sem, aditivo_id, q, base=None, erro=None, enviados=None
     paragrafo = regras.paragrafo_do_modelo(regras.campos(modelo)) if modelo else None
     return render_template("v2/cof_contrato_novo.html", aditivos=disponiveis, aditivo=escolhido, modelo=modelo,
                            campos=campos, paragrafo=paragrafo,
-                           base_qs={"envio": envio.id} if envio else {"sem": 1}, **ctx), status
+                           base_qs=_qs(envio, ctx["ficha"]), **ctx), status
 
 
 @bp.route("/cof/aditivos/novo", methods=["GET", "POST"])
@@ -250,6 +265,8 @@ def cof_aditivo_novo():
         db.session.rollback()
         return _form_aditivo(envio, sem, aditivo_id, q, erro=str(exc), enviados=enviados, status=400)
     flash(f"Aditivo de {doc.nome_franqueado} gerado.", "success")
+    if (ficha := _ficha()) is not None:
+        return redirect(url_for("v2.crm_lead", lead_id=ficha.id, _anchor="contratos"))
     return redirect(url_for("v2.cof_aditivos", gerado=doc.id))
 
 
