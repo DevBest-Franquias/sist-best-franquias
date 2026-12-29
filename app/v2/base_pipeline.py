@@ -9,7 +9,8 @@ trabalhado" quando o telefone dele (ou o próprio contato) já tem card no CRM (
   para cada (a soma tem de dar o total), um para cada por vez.
 - Já abordado (2.0.0-alfa.171): contato que já recebeu ligação, WhatsApp ou LinkedIn (tabela activity: época do
   Pipedrive, planilhas e Fila). Fica fora do Criar cards, para ninguém ser abordado de novo, a não ser que o time marque
-  para incluir. E-mail não conta, porque o disparo vai para a base inteira.
+  para incluir. E-mail não conta, porque o disparo vai para a base inteira. Desde a 2.0.0-alfa.175 olha também o espelho
+  do Pipedrive (no_pipe.py): todos os telefones da pessoa e quem só tem negócio aberto lá.
 - Devolver para a base: os cards que vieram de uma base e ainda estão parados em Lead novo, sem nada feito, são
   desfeitos (o contato continua na base, sem card, e volta a ficar disponível).
 """
@@ -17,8 +18,8 @@ trabalhado" quando o telefone dele (ou o próprio contato) já tem card no CRM (
 from sqlalchemy import case, func, or_, select
 
 from ..goals import now_br
-from ..models import Activity, Base, Contact, db
-from . import crm
+from ..models import Activity, Base, Contact, db, request_cache
+from . import crm, no_pipe
 from .models import V2Cadence, V2Call, V2Lead, V2LeadEvent
 
 MAX_RETURN = 2000  # cards devolvidos de uma vez
@@ -37,37 +38,45 @@ def _touched():
                select(Activity.id).where(Activity.phone.is_(None), Activity.email == Contact.email, human).exists())
 
 
-def _free(base_id: int, ddds=(), touched: bool = False):
-    query = Contact.query.filter(Contact.base_id == base_id, ~_has_card())
-    if not touched:
-        query = query.filter(~_touched())
-    if ddds:
-        query = query.filter(or_(*[Contact.phone.like(f"{d}%") for d in ddds]))
-    return query
+def _groups(base_id: int):
+    """Cada contato da base: (id, telefone, tem card, situação). Situação: "again" já foi abordado (aqui ou no Pipedrive),
+    "deal" só tem negócio aberto no Pipedrive, "fresh" ninguém trabalhou."""
+    pipe = no_pipe.index()
+    for cid, phone, email, card, touched in db.session.query(
+            Contact.id, Contact.phone, Contact.email, case((_has_card(), 1), else_=0),
+            case((_touched(), 1), else_=0)).filter(Contact.base_id == base_id):
+        mark = pipe.find(phone, email)
+        yield cid, phone, bool(card), ("again" if touched or mark and mark.worked else "deal" if mark else "fresh")
+
+
+def _free(base_id: int, ddds=(), groups=("fresh",)) -> set[int]:
+    return {cid for cid, phone, card, group in _groups(base_id)
+            if not card and group in groups and (not ddds or phone[:2] in ddds)}
 
 
 def summary(base_id: int) -> dict:
     """Quantos contatos a base tem, quantos já têm card, quantos já foram abordados e quantos estão livres. Dos sem card,
-    por DDD: (DDD, nunca abordados, já abordados)."""
-    ddd = func.substr(Contact.phone, 1, 2)
-    rows = (db.session.query(ddd, case((_has_card(), 1), else_=0).label("card"),
-                             case((_touched(), 1), else_=0).label("touched"), Contact.id)
-            .filter(Contact.base_id == base_id).subquery())
-    total = with_card = approached = fresh = again = 0
-    ddds: dict[str, list[int]] = {}
-    for code, card, touched, n in db.session.query(rows.c[0], rows.c.card, rows.c.touched, func.count()).group_by(
-            rows.c[0], rows.c.card, rows.c.touched):
-        total += n
-        approached += n if touched else 0
+    por DDD: (DDD, ninguém trabalhou, já abordados, com negócio aberto no Pipedrive)."""
+    cache = request_cache("base_summary")
+    if base_id in cache:
+        return cache[base_id]
+    out = {"total": 0, "with_card": 0, "touched": 0, "fresh": 0, "again": 0, "deal": 0}
+    ddds: dict[str, dict] = {}
+    for _cid, phone, card, group in _groups(base_id):
+        out["total"] += 1
+        out["touched"] += group == "again"
         if card:
-            with_card += n
+            out["with_card"] += 1
             continue
-        ddds.setdefault(code, [0, 0])[1 if touched else 0] += n
-        fresh, again = fresh + (0 if touched else n), again + (n if touched else 0)
-    return {"total": total, "free": fresh + again, "fresh": fresh, "again": again, "with_card": with_card,
-            "touched": approached, "ddds": [(code, *ddds[code]) for code in sorted(ddds)],
-            "pct": 100.0 * with_card / total if total else 0.0,
-            "touched_pct": 100.0 * approached / total if total else 0.0}
+        out[group] += 1
+        row = ddds.setdefault(phone[:2], {"fresh": 0, "again": 0, "deal": 0})
+        row[group] += 1
+    total = out["total"]
+    out.update(free=total - out["with_card"], ddds=[(d, n["fresh"], n["again"], n["deal"]) for d, n in sorted(ddds.items())],
+               pct=100.0 * out["with_card"] / total if total else 0.0,
+               touched_pct=100.0 * out["touched"] / total if total else 0.0)
+    cache[base_id] = out
+    return out
 
 
 def with_card_by_base() -> dict[int, int]:
@@ -110,24 +119,28 @@ def chosen_cadence(value) -> V2Cadence | None:
 
 
 def transfer(base, ddds, quantity, distribute: bool, quotas: dict, user_id: int,
-             cadence: V2Cadence | None = None, touched: bool = False) -> dict[int | None, int]:
+             cadence: V2Cadence | None = None, touched: bool = False, deals: bool = False) -> dict[int | None, int]:
     """Cria os cards em Lead novo. Devolve quantos ficaram com cada SDR (None = sem SDR). A cadência começa quando o
-    SDR dá o play no card (2.0.0-alfa.129). Quem já foi abordado só entra com touched."""
+    SDR dá o play no card (2.0.0-alfa.129). Quem já foi abordado só entra com touched; quem tem negócio aberto
+    no Pipedrive, só com deals."""
     from ..priority import contact_tiers
 
     # DDD escolhido sem contato livre não vira "todos os DDDs": a conta dá zero e o pedido é recusado
     ddds = sorted({str(d).strip() for d in ddds if str(d).strip().isdigit() and len(str(d).strip()) == 2})
     quantity = _int(quantity)
-    available = _free(base.id, ddds, touched).count()
+    groups = ("fresh",) + (("again",) if touched else ()) + (("deal",) if deals else ())
+    free = _free(base.id, ddds, groups)
+    available = len(free)
     if available == 0:
-        if not touched and _free(base.id, ddds, True).count():
+        if len(groups) < 3 and _free(base.id, ddds, ("fresh", "again", "deal")):
             raise crm.Refused("Todos os contatos sem card" + (" desses DDDs" if ddds else " desta base")
-                              + " já foram abordados. Marque a opção de incluir se quiser abordar de novo.")
+                              + " já foram abordados ou estão no Pipedrive. Marque a opção de incluir se quiser abordar "
+                              "assim mesmo.")
         raise crm.Refused("Não há contatos sem card nesta base" + (" nesses DDDs." if ddds else "."))
     if quantity < 1:
         raise crm.Refused("Informe quantos leads vão para o Pipeline.")
     if quantity > available:
-        raise crm.Refused(f"Só há {available} contato(s) sem card{'' if touched else ' e nunca abordados'}"
+        raise crm.Refused(f"Só há {available} contato(s) sem card{'' if len(groups) == 3 else ' para abordar'}"
                           f"{' nesses DDDs' if ddds else ''}.")
     owners: list[int | None] = [None] * quantity
     if distribute:
@@ -155,7 +168,7 @@ def transfer(base, ddds, quantity, distribute: bool, quotas: dict, user_id: int,
                     del left[uid]
 
     tiers = contact_tiers(base)
-    contacts = sorted(_free(base.id, ddds, touched).all(),
+    contacts = sorted((c for c in Contact.query.filter_by(base_id=base.id) if c.id in free),
                       key=lambda c: (TIER_ORDER.get(getattr(tiers.get(c.id), "key", ""), 3), c.id))[:quantity]
     names = crm.people()
     now = now_br()

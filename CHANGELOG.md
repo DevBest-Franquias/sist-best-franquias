@@ -9,6 +9,17 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.175] — 29/12/2026 · O trabalho feito no Pipedrive protege o BestPipe de abordar de novo
+
+- **Criar cards no Pipeline** passa a olhar tudo o que o time faz no Pipedrive: qualquer telefone ou e-mail da pessoa, atividade concluída, negócio
+  ganho ou perdido e quem só tem **negócio aberto** lá. Todos ficam de fora, a não ser que o time marque para incluir.
+- **Conferência com o Pipedrive** (Bases de leads): se as mensagens estão chegando, quantas pessoas são trabalhadas lá e quem está com card aberto
+  aqui e negócio aberto lá. O admin pode conferir na hora.
+- **Novo lead e ficha**: aviso quando a pessoa também está no Pipedrive, com a etapa, o responsável e o último contato.
+- **Sincronização**: negócio cuja pessoa ainda não tinha sido copiada agora traz o cadastro. Excluir a pessoa no Pipedrive não apaga mais o
+  registro de que ela foi abordada.
+- **Golden hour e Power Hour**: a partir de 01/01/2027 contam só o que for feito no BestPipe daquela data em diante.
+
 ## [2.0.0-alfa.173] — 29/12/2026 · Gerar contrato mais enxuto
 
 - **Gerar contrato e aditivo**: saíram os quadros de onde vêm os dados e o resumo dos campos que faltam. Os passos agora são

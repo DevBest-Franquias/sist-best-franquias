@@ -969,6 +969,7 @@ button.bp-bd { cursor: pointer; }
 .bp-hint { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--surface-brand-soft); color: var(--text-body); font-size: var(--fs-body-s); margin-bottom: var(--space-3); }
 .bp-hint > .icon { flex: none; margin-top: 2px; color: var(--text-brand); }
 .bp-hint.warn { background: var(--warning-soft); }
+.bp-hint.is-pipe { margin: var(--space-3) var(--space-4) 0; }
 .bp-hint.warn > .icon { color: var(--warning-text, var(--warning)); }
 .bp-hint.ok { background: var(--success-soft); }
 .bp-hint.ok > .icon { color: var(--success); }

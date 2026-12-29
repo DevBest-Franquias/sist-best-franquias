@@ -90,6 +90,8 @@
     {% endif %}
   </header>
 
+  {#- 2.0.0-alfa.175: o mesmo contato em negociação no Pipedrive -#}
+  {% if no_pipe and not onb_ctx %}<div class="bp-hint warn is-pipe">{{ icon('alert-triangle', 16) }}<span><b>Também está no Pipedrive:</b> {{ no_pipe.text }}. Confira antes de abordar.</span></div>{% endif %}
   <div class="bp-db{{ ' is-onb' if onb_ctx }}">
     <aside class="bp-dleft" aria-label="Dados do lead">
       {#- Dados do potencial franqueado -#}

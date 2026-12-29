@@ -20,6 +20,7 @@ from .espelho import safe
 from .models import V2Call, V2PowerHour
 
 DAYS = 30
+METRICS_START = datetime(2027, 1, 1)  # as métricas da 2.0 contam daqui; a partir dessa data, nada de antes nem do Pipedrive
 MIN_CALLS = 5  # hora com menos ligações que isso não disputa a melhor faixa (1 de 1 atendida seria 100%)
 
 
@@ -48,14 +49,16 @@ class Golden:
 
 def golden(user_id: int | None) -> Golden:
     """Atendimento por hora (Brasília) nos últimos 30 dias, da pessoa ou do time."""
+    started = now_br() >= METRICS_START
     since = datetime.combine(now_br().date() - timedelta(days=DAYS - 1), time())
+    since = max(since, METRICS_START) if started else since
     hour = extract("hour", V2Call.started_at)
     query = (db.session.query(hour, func.count(V2Call.id), func.sum(case((V2Call.answered.is_(True), 1), else_=0)))
              .filter(*_made(), V2Call.started_at >= since).group_by(hour))
     if user_id:
         query = query.filter(V2Call.user_id == user_id)
     sums: dict[int, list[int]] = {}
-    for h, total, answered in list(query) + (safe(lambda: _old_hours(user_id, since)) or []):
+    for h, total, answered in list(query) + ([] if started else safe(lambda: _old_hours(user_id, since)) or []):
         row = sums.setdefault(int(h), [0, 0])
         row[0] += int(total)
         row[1] += int(answered or 0)
@@ -143,7 +146,9 @@ class Summary:
 def summary(user_id: int | None) -> Summary:
     """Blocos terminados dos últimos 30 dias (os daqui e os da Fila), com 15 minutos ou mais."""
     now = now_br()
-    query = V2PowerHour.query.filter(V2PowerHour.started_at >= now - timedelta(days=DAYS))
+    started = now >= METRICS_START
+    since = now - timedelta(days=DAYS)
+    query = V2PowerHour.query.filter(V2PowerHour.started_at >= (max(since, METRICS_START) if started else since))
     if user_id:
         query = query.filter(V2PowerHour.user_id == user_id)
     blocks = [b for b in query if b.end <= now and b.end - b.started_at >= timedelta(minutes=antigo.MIN_MINUTES)]
@@ -159,7 +164,7 @@ def summary(user_id: int | None) -> Summary:
             slot.blocks += 1
             slot.calls += len(mine)
             slot.answered += sum(mine)
-    for old in safe(lambda: _old_slots(user_id)) or []:
+    for old in [] if started else safe(lambda: _old_slots(user_id)) or []:
         slot = slots.setdefault(old.hour, antigo.Slot(old.hour))
         slot.blocks, slot.calls, slot.answered = (slot.blocks + old.blocks, slot.calls + old.calls,
                                                   slot.answered + old.answered)

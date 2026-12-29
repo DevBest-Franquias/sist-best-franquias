@@ -255,13 +255,13 @@ def test_quem_ja_foi_abordado_nao_vira_card_de_novo(app):
     with app.app_context():
         s = base_pipeline.summary(base_id)
         assert (s["total"], s["with_card"], s["fresh"], s["again"], s["touched"]) == (6, 1, 3, 2, 3)
-        assert s["ddds"] == [("11", 2, 0), ("21", 1, 2)]
+        assert s["ddds"] == [("11", 2, 0, 0), ("21", 1, 2, 0)]
     admin = login(app, "admin")
     page = admin.get(f"/v2/comercial/bases/bases/{base_id}").get_data(as_text=True)
-    assert "3 de 6 já receberam ligação ou WhatsApp" in page and "Incluir quem já foi abordado (2)" in page
+    assert "3 de 6 já foram abordados" in page and "Incluir quem já foi abordado (2)" in page
     url = f"/v2/crm/bases-de-leads/{base_id}/pipeline"
     said = admin.post(url, data={"quantidade": "4", "distribuir": "nao"}, follow_redirects=True).get_data(as_text=True)
-    assert "Só há 3 contato(s) sem card e nunca abordados" in said and _leads(app, base_id) == []
+    assert "Só há 3 contato(s) sem card para abordar" in said and _leads(app, base_id) == []
     admin.post(url, data={"quantidade": "3", "distribuir": "nao"})
     assert {l.phone for l in _leads(app, base_id)} == {PHONES[2], PHONES[3], PHONES[4]}
     said = admin.post(url, data={"quantidade": "1", "distribuir": "nao"}, follow_redirects=True).get_data(as_text=True)

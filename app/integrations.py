@@ -46,6 +46,7 @@ from .pipedrive import (
     fetch_deal_histories,
     ensure_defaults,
     fetch_missing_persons,
+    missing_people,
     phones_reread,
     reread_phones,
     handle_webhook,
@@ -230,9 +231,7 @@ def index():
         call_count=PipedriveActivity.query.filter_by(channel="ligacao").count(),
         person_count=PipedrivePerson.query.count(),
         phones_reread=phones_reread(),
-        missing_persons=db.session.query(PipedriveActivity.person_id)
-        .filter(PipedriveActivity.person_id.isnot(None),
-                PipedriveActivity.person_id.notin_(select(PipedrivePerson.id))).distinct().count(),
+        missing_persons=missing_people().count(),
         types=PipedriveActivityType.query.order_by(PipedriveActivityType.name).all(),
         type_counts=type_counts,
         rules=CallTitleRule.query.order_by(CallTitleRule.priority, CallTitleRule.id).all(),
@@ -758,7 +757,7 @@ def fetch_phones():
         return redirect(url_for("integration_admin.index") + "#historico")
     message = f"{result['fetched']} pessoa(s) atualizadas."
     if result["phones_fixed"]:
-        message += f" {result['phones_fixed']} com o telefone corrigido."
+        message += f" {result['phones_fixed']} com o cadastro corrigido."
     if not phones_reread():
         message += " Ainda há telefones para conferir: clique de novo para continuar."
     elif result["remaining"]:

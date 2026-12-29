@@ -12,7 +12,7 @@ from flask_login import current_user
 from .. import ver_como
 from ..goals import today_br
 from ..models import db
-from . import atividades, bp, crm, duracao_reuniao, espelho, onboarding, resumo_reuniao, telefonia
+from . import atividades, bp, crm, duracao_reuniao, espelho, no_pipe, onboarding, resumo_reuniao, telefonia
 from .models import V2Lead, V2LeadEvent, V2LeadFile, V2Meeting
 
 
@@ -90,6 +90,31 @@ def crm_leads():
     return redirect(url_for(endpoint, **args))
 
 
+@bp.route("/crm/bases/pipedrive", methods=["GET", "POST"])
+def crm_conferencia_pipedrive():
+    """Conferência com o Pipedrive (2.0.0-alfa.175): se o que o time faz lá está chegando e quem está nos dois lados."""
+    if not crm.is_team():
+        abort(403)
+    from ..integrations import last_by_entity
+    from ..pipedrive import PipedriveAPIError, daily_sync
+
+    if request.method == "POST":
+        if not (current_user.is_admin or current_user.is_master):
+            abort(403)
+        try:
+            done = daily_sync()
+        except PipedriveAPIError as exc:
+            db.session.rollback()
+            flash(str(exc), "error")
+        else:
+            flash(f"Conferido com o Pipedrive: {done['imported']} atividade(s) dos últimos dias, {done['deals']} negócio(s) e "
+                  f"{done['fetched'] + done.get('phones_fixed', 0)} cadastro(s) trazidos ou corrigidos.", "success")
+        return redirect(url_for("v2.crm_conferencia_pipedrive"))
+    return render_template("v2/crm_conferencia_pipedrive.html", check=no_pipe.check(), limit=no_pipe.LIST_LIMIT,
+                           entities=[e for e in last_by_entity() if e["key"] in ("activity", "deal", "person")],
+                           stage_label=crm.stage_label, **_common())
+
+
 @bp.route("/crm/bases/inseridos")
 def crm_manual_leads():
     """Inseridos individualmente no sistema (2.0.0-alfa.57): os leads do Novo lead que não estão em nenhuma base, com
@@ -124,6 +149,9 @@ def crm_lead_new():
     except crm.Refused as refused:
         flash(str(refused), "error")
         return redirect(request.referrer or url_for("v2.crm_sdr"))
+    mark = no_pipe.of_lead(lead)
+    if mark:
+        flash(f"Atenção: {lead.name} também está no Pipedrive: {mark.text}. Confira antes de abordar.", "error")
     # cadastro pelo pipeline (2.0.0-alfa.54): volta para ele; o lead fica na base Inseridos individualmente no sistema
     voltar = request.form.get("voltar", "")
     if voltar.startswith("/v2/") and "//" not in voltar:
@@ -230,7 +258,8 @@ def crm_base_pipeline(base_id):
         cadence = base_pipeline.chosen_cadence(request.form.get("cadencia"))
         given = base_pipeline.transfer(base, request.form.getlist("ddd"), request.form.get("quantidade"),
                                        request.form.get("distribuir") == "sim", quotas, current_user.id, cadence,
-                                       touched=request.form.get("ja_abordados") == "1")
+                                       touched=request.form.get("ja_abordados") == "1",
+                                       deals=request.form.get("no_pipedrive") == "1")
     except crm.Refused as refused:
         flash(str(refused), "error")
         return redirect(back)
@@ -366,7 +395,7 @@ def crm_lead(lead_id):
     # o menu fica no pipeline mostrado (2.0.0-alfa.68); no Onboarding, também ao abrir o perfil pelo painel
     g.v2_menu_key = {"sdr": "crm.sdr", "vendas": "crm.vendas", "onboarding": "onboarding.implantacao"}[funnel]
 
-    return render_template("v2/crm_lead.html", lead=lead, has_plan=onboarding.has_plan(lead),
+    return render_template("v2/crm_lead.html", lead=lead, no_pipe=no_pipe.of_lead(lead) if atividades.is_open_lead(lead) else None, has_plan=onboarding.has_plan(lead),
                            unit=onboarding.unit_rows(lead), step_titles=onboarding.step_titles(lead), cofs=cofs, cof=cof_telas, cof_pode=cof_pode,
                            cof_ficha=cof_views.da_ficha(lead, cofs) if cof_pode else {},
                            cof_no_pipeline=no_pipeline(lead),

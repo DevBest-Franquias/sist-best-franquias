@@ -1,0 +1,52 @@
+{% extends "v2/layout.html" %}
+{#- Conferência com o Pipedrive (2.0.0-alfa.175): se o trabalho do time lá está chegando e quem está nos dois lados. -#}
+{% from "v2/_crm.html" import person with context %}
+{% block title %}Conferência com o Pipedrive{% endblock %}
+{% block content %}
+<div class="v2-head v2-head-row">
+  <div><h1>Conferência com o Pipedrive</h1><p class="muted">Quem o time trabalha no Pipedrive não vira card aqui sem alguém pedir.</p></div>
+  {% if current_user.is_admin or current_user.is_master %}
+  <form method="post" data-wait="Conferindo com o Pipedrive…" data-wait-detail="Pode levar até 1 minuto."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary btn-sm" type="submit">{{ icon('repeat', 14) }}Conferir agora</button></form>
+  {% endif %}
+</div>
+<div class="stats v2-bases-stats">
+  <div class="stat stat-brand"><span>{{ check.both|length|num }}</span>cards abertos aqui com negócio aberto lá</div>
+  <div class="stat"><span>{{ check.people|num }}</span>pessoas trabalhadas ou em negociação no Pipedrive · nas bases: {{ check.in_bases|num }}</div>
+  <div class="stat"><span>{{ check.open_deals|num }}</span>pessoas com negócio aberto no Pipedrive</div>
+  <div class="stat"><span>{{ check.worked_cards|num }}</span>cards abertos aqui de quem já foi trabalhado lá</div>
+</div>
+
+<section class="card">
+  <h3>O que está chegando do Pipedrive</h3>
+  <dl class="v2-dl">
+    {% for e in entities %}<dt>{{ e.label }}</dt><dd>{% if e.last %}última mensagem em {{ e.last|br_datetime }}{% if e.stale %} · <b>há mais de 4 horas</b>{% endif %}{% else %}<b>nunca chegou</b>{% endif %}</dd>{% endfor %}
+    {% set pipe = pipedrive_status() %}
+    <dt>Conferência diária</dt><dd>{{ pipe.checked_ago if pipe and pipe.checked_ago else 'ainda não rodou' }}</dd>
+    <dt>Cadastros que faltam</dt><dd>{{ check.unknown|num }}{% if check.unknown %} · sem o telefone, não dá para reconhecer; use Conferir agora{% endif %}</dd>
+    <dt>Mensagens com erro</dt><dd>{{ check.errors|num }}</dd>
+  </dl>
+</section>
+
+<section class="card">
+  <h3>Nos dois lados</h3>
+  {% if check.both %}
+  <p class="muted">Card aberto no BestPipe e negócio aberto no Pipedrive para a mesma pessoa. Combinem quem continua.{% if check.both|length > limit %} Mostrando os {{ limit }} mais recentes.{% endif %}</p>
+  <div class="bp-list">
+    {% for lead, mark in check.both[:limit] %}
+    <div class="bp-arow"><span class="bp-ai warn">{{ icon('alert-triangle', 16) }}</span>
+      <div class="bp-at"><b><a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ lead.name }}</a></b>
+        <span>Aqui: {{ stage_label(lead) }} · {{ person(people, lead.closer_id if lead.sales_stage else lead.sdr_id, 'sem responsável') }}</span>
+        <span>Pipedrive: {{ mark.text }}</span></div>
+      <a class="btn btn-sm" href="https://app.pipedrive.com/person/{{ mark.person_id }}" target="_blank" rel="noopener">Ver no Pipedrive</a></div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="muted">Ninguém está nos dois lados.</p>{% endif %}
+</section>
+
+{% if check.no_contact %}
+<details class="card v2-loose">
+  <summary><h3>Sem telefone nem e-mail no Pipedrive <span class="bp-bd">{{ check.no_contact|length|num }}</span></h3><span class="muted small">Não dá para saber se estão nas bases. Preencha o telefone lá.</span></summary>
+  <ul class="plain-list">{% for m in check.no_contact[:limit] %}<li><a href="https://app.pipedrive.com/person/{{ m.person_id }}" target="_blank" rel="noopener">{{ m.name }}</a>{% if m.text %} · {{ m.text }}{% endif %}</li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% endblock %}

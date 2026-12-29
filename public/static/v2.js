@@ -1632,8 +1632,9 @@
     var boxes = form.querySelectorAll('input[name="ddd"]');
     var marked = 0, any = false;
     // quem já foi abordado só entra na conta com a opção marcada (2.0.0-alfa.171)
-    var againBox = form.querySelector("[data-pipe-again]"), again = !!againBox && againBox.checked;
-    function count(d, base) { return Number(base) + (again ? Number(d.again) : 0); }
+    function on(name) { var box = form.querySelector("[data-pipe-" + name + "]"); return !!box && box.checked; }
+    var again = on("again"), deal = on("deal");  // deal: negócio aberto no Pipedrive (2.0.0-alfa.175)
+    function count(d, base) { return Number(base) + (again ? Number(d.again) : 0) + (deal ? Number(d.deal) : 0); }
     boxes.forEach(function (b) {
       var n = count(b.dataset, b.dataset.count);
       b.disabled = !n;

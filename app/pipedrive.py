@@ -1295,16 +1295,17 @@ def process_event(event: PipedriveEvent, parsed: ParsedEvent | None = None) -> P
             if parsed.action == "delete":
                 person = db.session.get(PipedrivePerson, parsed.entity_id)
                 if person:
+                    # o registro da abordagem fica (2.0.0-alfa.175): excluir o cadastro lá não desfaz o contato feito
                     db.session.delete(person)
-                    for activity in PipedriveActivity.query.filter_by(person_id=parsed.entity_id):
-                        Activity.query.filter_by(pd_activity_id=activity.id).delete()
             elif parsed.data:
                 upsert_person(parsed.data)
         elif parsed.entity == "deal":
             if parsed.action == "delete":
                 delete_deal(parsed.entity_id)
             elif parsed.data:
-                upsert_deal(parsed.data, parsed.previous, created=parsed.action == "create", actor=parsed.actor)
+                deal = upsert_deal(parsed.data, parsed.previous, created=parsed.action == "create", actor=parsed.actor)
+                if deal and deal.person_id and not db.session.get(PipedrivePerson, deal.person_id):
+                    fetch_person(deal.person_id)  # sem o telefone, o BestPipe não sabe quem está sendo trabalhado
         elif parsed.entity == "stage" and parsed.data and parsed.action != "delete":
             upsert_stage(parsed.data)
         elif parsed.entity == "pipeline" and parsed.data and parsed.action != "delete":
@@ -1446,29 +1447,39 @@ def import_activities(start_date: date, end_date: date, start: int = 0, budget_s
             return {"imported": imported, "next_start": next_start if more else None}
 
 
-def fetch_missing_persons(limit: int = 150, budget_seconds: float = 40) -> dict:
-    """Busca na API o telefone das pessoas que aparecem nas atividades e ainda não conhecemos."""
-    deadline = time.monotonic() + budget_seconds
+def missing_people():
+    """Pessoas que aparecem em atividade ou negócio (não excluído) e cujo cadastro ainda não foi copiado."""
     known = select(PipedrivePerson.id)
-    missing = [pid for (pid,) in db.session.query(PipedriveActivity.person_id)
-               .filter(PipedriveActivity.person_id.isnot(None), PipedriveActivity.person_id.notin_(known))
-               .distinct().limit(limit)]
+    acts = db.session.query(PipedriveActivity.person_id.label("id")).filter(
+        PipedriveActivity.person_id.isnot(None), PipedriveActivity.person_id.notin_(known))
+    deals = db.session.query(PipedriveDeal.person_id.label("id")).filter(
+        PipedriveDeal.person_id.isnot(None), PipedriveDeal.status != "deleted", PipedriveDeal.person_id.notin_(known))
+    return acts.union(deals)
+
+
+def fetch_missing_persons(limit: int = 150, budget_seconds: float = 40) -> dict:
+    """Busca na API o telefone das pessoas que aparecem nas atividades e nos negócios e ainda não conhecemos."""
+    deadline = time.monotonic() + budget_seconds
     fetched = 0
-    for person_id in missing:
+    for (person_id,) in missing_people().limit(limit).all():
         if time.monotonic() > deadline:
             break
-        body = _api_get(f"/persons/{person_id}", timeout=8)
+        try:
+            body = _api_get(f"/persons/{person_id}", timeout=8)
+        except PipedriveAPIError as exc:
+            if not re.search(r"respondeu (404|410) ", str(exc)):
+                raise
+            body = {}  # excluída lá: fica sem telefone, para não travar a fila todos os dias
         if body.get("data"):
             upsert_person(body["data"])
             fetched += 1
+        else:
+            db.session.add(PipedrivePerson(id=person_id, phones="", emails=""))
         db.session.commit()
-    remaining = (db.session.query(PipedriveActivity.person_id)
-                 .filter(PipedriveActivity.person_id.isnot(None), PipedriveActivity.person_id.notin_(known))
-                 .distinct().count())
-    return {"fetched": fetched, "remaining": remaining}
+    return {"fetched": fetched, "remaining": missing_people().count()}
 
 
-REREAD_KEY = "pipedrive.telefones_relidos"  # onde a releitura parou; "fim" quando terminou
+REREAD_KEY = "pipedrive.pessoas_relidas"  # onde a releitura parou; "fim" quando terminou
 
 
 def phones_reread() -> bool:
@@ -1476,18 +1487,21 @@ def phones_reread() -> bool:
 
 
 def reread_phones(budget_seconds: float = 40) -> dict:
-    """Relê uma vez os telefones de todas as pessoas já copiadas (2.0.0-alfa.168): até ali, campo com dois números juntos
-    era descartado. Vai em páginas, para no orçamento de tempo e continua de onde parou. Só mexe em quem mudou."""
+    """Relê uma vez o cadastro das pessoas: corrige os telefones já copiados (2.0.0-alfa.168: campo com dois números juntos
+    era descartado) e traz quem está num negócio ou atividade e faltava (2.0.0-alfa.175). Vai em páginas, para no
+    orçamento de tempo e continua de onde parou. Só mexe em quem mudou."""
     deadline = time.monotonic() + budget_seconds
     fixed = 0
+    missing = set() if phones_reread() else {pid for (pid,) in missing_people()}
     while not phones_reread() and time.monotonic() < deadline:
         start = int(AppSetting.get(REREAD_KEY) or 0)
         body = _api_get("/persons", {"start": start, "limit": 500})
         rows = {_int(data.get("id")): data for data in body.get("data") or []}
-        for person in PipedrivePerson.query.filter(PipedrivePerson.id.in_(list(rows) or [0])).all():
-            phones = _phones(rows[person.id])
-            if phones and phones != person.phone_list:
-                upsert_person(rows[person.id])
+        known = {p.id: p for p in PipedrivePerson.query.filter(PipedrivePerson.id.in_(list(rows) or [0]))}
+        for person_id, data in rows.items():
+            phones = _phones(data)
+            if (phones and phones != known[person_id].phone_list) if person_id in known else person_id in missing:
+                upsert_person(data)
                 fixed += 1
         pagination = (body.get("additional_data") or {}).get("pagination") or {}
         more = pagination.get("more_items_in_collection")

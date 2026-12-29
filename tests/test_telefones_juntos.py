@@ -59,7 +59,7 @@ def test_relê_uma_vez_quem_ja_estava_copiado(app, client, monkeypatch):
         assert pd.reread_phones(0) == {"phones_fixed": 0} and not starts  # sem tempo: fica para a próxima
     assert "Conferir telefones" in client.get("/integracao").get_data(as_text=True)
     page = client.post("/integracao/telefones", follow_redirects=True).get_data(as_text=True)
-    assert "1 com o telefone corrigido" in page and "Conferir telefones" not in page and starts == [0, 500]
+    assert "1 com o cadastro corrigido" in page and "Conferir telefones" not in page and starts == [0, 500]
     client.post("/integracao/telefones")
     assert starts == [0, 500]  # terminou: não relê de novo
     with app.app_context():
