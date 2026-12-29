@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.205] — 29/12/2026 · Seção Pagamento na ficha do lead
+
+- **Pipeline Closer**: a ficha tem a seção 6, Pagamento: se terá entrada (com o valor e a forma de pagamento), o valor restante da taxa
+  de franquia, a forma de pagamento e observações extras. Dá para salvar aos poucos e editar depois pelo lápis. Aparece para o closer do
+  lead, líderes e administradores.
+- Os campos de valor aceitam só números e já escrevem o ponto dos milhares e a vírgula dos centavos.
+
 ## [2.0.0-alfa.203] — 29/12/2026 · Sai o envio de leads para o Pipedrive
 
 - **Bases de leads**: o BestPipe não envia mais leads para o Pipedrive, nem gera a planilha de importação de lá. Os contatos vão direto

@@ -227,6 +227,7 @@
       {%- if funnel != 'sdr' and (cofs or (cof_pode and cof_no_pipeline)) %}
       {% include 'v2/_crm_cof.html' %}
       {% endif %}
+      {% if pagamento %}{% include 'v2/_crm_pagamento.html' %}{% endif %}
 
       {% if lead.sdr_stage == 'perdido' or lead.sales_stage == 'perda' or lead.onb_stage == 'perda' %}
       <details class="bp-sec" open>

@@ -2108,3 +2108,40 @@ document.addEventListener("change", function (e) {
   document.addEventListener("v2:page", clock);
   clock();
 })();
+
+/* Pagamento, na ficha do lead (2.0.0-alfa.205). input[data-money]: só números, dos centavos para a frente (150000 vira R$ 1.500,00) */
+(function () {
+  function money(text) {
+    var d = text.replace(/\D/g, "").replace(/^0+/, "").slice(0, 11);
+    while (d.length < 3) d = "0" + d;
+    return "R$ " + d.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, ".") + "," + d.slice(-2);
+  }
+  document.addEventListener("input", function (e) {
+    var el = e.target;
+    if (!el.matches || !el.matches("input[data-money]")) return;
+    var digits = el.value.replace(/\D/g, ""), erased = (e.inputType || "").indexOf("delete") === 0;
+    if (!digits || (erased && !+digits)) { el.value = ""; return; }
+    var after = el.value.slice(el.selectionEnd).replace(/\D/g, "").length;  // o cursor fica antes dos mesmos algarismos
+    el.value = money(digits);
+    var at = el.value.length;
+    while (after > 0 && at > 3) { at -= 1; if (/\d/.test(el.value.charAt(at))) after -= 1; }
+    if (at > 3 && /\D/.test(el.value.charAt(at - 1))) at -= 1;  // antes do ponto ou da vírgula: Backspace apaga o algarismo
+    el.setSelectionRange(at, at);
+  });
+  document.addEventListener("keydown", function (e) {
+    var el = e.target;
+    if (!el.matches || !el.matches("input[data-money]")) return;
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !/\d/.test(e.key)) e.preventDefault();
+  });
+  function entry(form) {
+    var box = form && form.querySelector("[data-pay-in]"), on = box && form.querySelector("[name=pag_entrada]:checked");
+    if (box) box.hidden = !(on && on.value === "Sim");
+  }
+  document.addEventListener("change", function (e) {
+    if (e.target.name !== "pag_entrada") return;
+    entry(e.target.form);
+    var first = e.target.value === "Sim" && e.target.form.querySelector("[data-pay-in] input");
+    if (first) first.focus();
+  });
+  document.addEventListener("reset", function (e) { setTimeout(function () { entry(e.target); }, 0); });
+})();
