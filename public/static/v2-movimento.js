@@ -200,7 +200,8 @@
   function keyOf(el) {
     var link = el.dataset.lead ? null : el.matches("a[href]") ? el : el.querySelector("a[href], input[type=checkbox][value]");
     var id = el.dataset.lead || el.id || (link && (link.getAttribute("href") || link.value));
-    return id && el.tagName + el.classList[0] + id;
+    // o endereço de volta (voltar=) muda com o dia do calendário ou o filtro, mas o item é o mesmo (2.0.0-alfa.196)
+    return id && el.tagName + el.classList[0] + id.replace(/([?&])voltar=[^&#]*/, "$1");
   }
   function near(r) { return r.height > 0 && r.bottom > -200 && r.top < innerHeight + 200; }
   function look(area) {

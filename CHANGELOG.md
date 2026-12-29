@@ -9,6 +9,10 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.196] — 29/12/2026 · Atividades sem piscar ao trocar o dia do calendário
+
+- **Atividades**: trocar o dia no calendário anima só a lista daquele dia. Atrasadas, Hoje e Próximos 7 dias ficam paradas.
+
 ## [2.0.0-alfa.194] — 29/12/2026 · Trocar o link da gravação pelo lápis
 
 - **Ficha do lead → Agendamento de reunião**: com a gravação salva, o campo do link sai da tela. O lápis ao lado de **Ver gravação da
