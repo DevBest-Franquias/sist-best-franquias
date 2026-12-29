@@ -310,15 +310,25 @@ TEMPLATES_SEED = [
 ]
 # Mensagem padrão de cada atividade (2.0.0-alfa.164): (chave, atividade, mensagem que vem escolhida). A escolha da equipe
 # fica em config()["wa_msgs"]; a mensagem escolhida na própria atividade vale mais que a padrão.
-MESSAGE_SLOTS = [("wa_send", "Enviar WhatsApp (quando a T2 não conecta)", "t1"),
+MESSAGE_SLOTS = [("wa_send", "Enviar WhatsApp", "t1"),
                  ("confirm", "Confirmar presença na reunião", "t3"),
-                 ("no_show", "Reagendar reunião (não aconteceu)", "t7"),
+                 ("no_show", "Reagendar reunião", "t7"),
                  ("cof", "Prazo da COF", "t8"),
                  ("contrato_envio", "Enviar contrato para assinatura", "t9"),
                  ("contrato", "Acompanhar assinatura do contrato", "t10"),
+                 ("outras", "Follow-up", "t2"),
                  ("onb_inicio", "Boas-vindas ao franqueado", "t11"),
-                 ("onb", "Atividades do onboarding", "t12"),
-                 ("outras", "Follow-up e outras atividades", "t2")]
+                 ("onb", "Follow-up do onboarding e Acompanhar a implantação", "t12")]
+# De quem é e quando o sistema cria cada uma (lista de Mensagens, 2.0.0-alfa.199)
+SLOT_WHEN = {"wa_send": ("SDR", "Quando a T2 não conecta e o envio está liberado"),
+             "confirm": ("SDR", "Ao agendar a reunião"),
+             "no_show": ("SDR", "Quando a reunião não acontece (no-show)"),
+             "cof": ("Closer", "10 dias depois do envio da COF"),
+             "contrato_envio": ("Closer", "Depois dos alinhamentos finais"),
+             "contrato": ("Closer", "Depois do envio do contrato"),
+             "outras": ("SDR e closer", "Próximo passo sugerido ao concluir uma atividade"),
+             "onb_inicio": ("Implantação", "Quando o contrato é assinado"),
+             "onb": ("Implantação", "Próximo passo das atividades do onboarding")}
 VARS = [("primeiro_nome", "Primeiro nome"), ("nome_completo", "Nome completo"), ("saudacao", "Bom dia/Boa tarde"),
         ("sdr", "Nome do SDR"), ("closer", "Nome do closer"), ("data_reuniao", "Data da reunião"),
         ("dia_semana", "Dia da semana da reunião (ex.: quarta-feira)"),
@@ -439,6 +449,53 @@ def save_slots(form, user_id: int) -> None:
             chosen[slot] = value
     data["wa_msgs"] = chosen
     save_config(data, user_id)
+    for cadence in cadences():  # passos de WhatsApp das cadências (2.0.0-alfa.199)
+        steps, changed = cadence.steps, False
+        for index, step in enumerate(steps):
+            value = form.get(f"msg_cad_{cadence.id}_{index}", type=int)
+            if step.get("type") in HAS_WA and value in ids and value != step.get("template"):
+                step["template"], changed = value, True
+        if changed:
+            cadence.steps_json = json.dumps(steps, ensure_ascii=False)
+            cadence.updated_at, cadence.updated_by = now_br(), user_id
+    db.session.commit()
+
+
+def message_links() -> list[dict]:
+    """As atividades com WhatsApp que o sistema cria sozinho e a mensagem de cada uma (2.0.0-alfa.199). Enviar COF usa a
+    mensagem das telas da COF: vem sem template, só com o texto."""
+    from . import cof_mensagens
+
+    chosen, by_id, rows = slot_templates(), {t.id: t for t in templates()}, []
+    for slot, label, _key in MESSAGE_SLOTS:
+        if slot == "cof":
+            rows.append({"name": COF_TITLE, "who": "Closer", "when": "Depois que o cliente comparece à reunião", "field": None,
+                         "template": None, "text": cof_mensagens.atual("whatsapp_cof")["texto"]})
+        who, when = SLOT_WHEN[slot]
+        rows.append({"name": label, "who": who, "when": when, "field": f"msg_{slot}", "template": chosen[slot],
+                     "text": chosen[slot].text if chosen[slot] else ""})
+    for cadence in cadences():
+        for index, step in enumerate(cadence.steps):
+            if step.get("type") in HAS_WA:
+                own = by_id.get(step.get("template")) or chosen["outras"]
+                rows.append({"name": step.get("title") or "Passo", "who": "SDR",
+                             "when": f"Cadência {cadence.name}, dia {int(step.get('day') or 0)}",
+                             "field": f"msg_cad_{cadence.id}_{index}", "template": own, "text": own.text if own else ""})
+    return rows
+
+
+def auto_uses(links: list[dict] | None = None) -> dict[int, list[str]]:
+    """Mensagens usadas em automação e em quais atividades. As outras são as manuais: a pessoa escolhe ao agendar."""
+    uses: dict[int, list[str]] = {}
+    for row in message_links() if links is None else links:
+        if row["template"] is not None:
+            uses.setdefault(row["template"].id, []).append(row["name"])
+    return uses
+
+
+def manual_templates() -> list[V2Template]:
+    auto = auto_uses()
+    return [t for t in templates() if t.id not in auto]
 
 
 def template_vars(text: str) -> list[str]:
@@ -1197,6 +1254,8 @@ def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | 
         except ValueError:
             template_id = None
     if activity is None:
+        if type_ in HAS_WA and db.session.get(V2Template, template_id or 0) is None and manual_templates():
+            raise Refused("Escolha a mensagem de WhatsApp da atividade.")  # 2.0.0-alfa.199
         activity = create(lead, type_, title, due, owner, user_id, template_id=template_id, fit=False)
     else:
         activity.type, activity.title, activity.due_at = type_, title, due

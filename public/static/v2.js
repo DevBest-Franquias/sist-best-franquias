@@ -1204,8 +1204,10 @@
     else { face.className = "v2-avatar is-none"; face.innerHTML = SVG + '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'; }
     return face;
   }
+  // select[data-list] (2.0.0-alfa.199): a mesma lista, sem fotos, para qualquer opção
   function peopleField(select) {
     if (select.dataset.people) return;
+    var plain = select.hasAttribute("data-list");
     select.dataset.people = "1";
     var label = select.closest("label"), name = select.getAttribute("aria-label"), size = label ? null : [select.offsetWidth, select.offsetHeight];
     if (!name && label) {
@@ -1224,11 +1226,11 @@
       var o = select.options[select.selectedIndex], text = document.createElement("span");
       btn.textContent = ""; btn.disabled = select.disabled;
       text.textContent = o ? o.text.trim() : "Escolha";
-      if (o && +o.value > 0) btn.appendChild(peopleFace(o));
+      if (o && +o.value > 0 && !plain) btn.appendChild(peopleFace(o));
       btn.appendChild(text);
       btn.insertAdjacentHTML("beforeend", SVG + '<path d="m6 9 6 6 6-6"/></svg>');
       btn.classList.toggle("is-empty", !o || !o.value);
-      btn.setAttribute("aria-label", (name || "Pessoa") + ": " + text.textContent);
+      btn.setAttribute("aria-label", (name || (plain ? "Opção" : "Pessoa")) + ": " + text.textContent);
     };
     var checking = false;
     select.addEventListener("invalid", function () { checking = true; setTimeout(function () { checking = false; }, 0); });
@@ -1247,15 +1249,16 @@
   }
   function openPeople(select, btn, name) {
     if (pickOpen) pickOpen.close(true);
-    var box = document.createElement("div"), typed = "", typedAt = 0;
-    box.className = "bp-people-pop"; box.id = "bp-people-" + (++pickCount);
-    box.setAttribute("role", "listbox"); box.setAttribute("aria-label", name || "Pessoa");
+    var box = document.createElement("div"), typed = "", typedAt = 0, plain = select.hasAttribute("data-list");
+    box.className = "bp-people-pop" + (plain ? " is-plain" : ""); box.id = "bp-people-" + (++pickCount);
+    box.setAttribute("role", "listbox"); box.setAttribute("aria-label", name || (plain ? "Opção" : "Pessoa"));
     Array.prototype.forEach.call(select.options, function (o, i) {
       if (o.disabled || (!o.value && select.required)) return;  // "Escolha" não é uma pessoa
       var item = document.createElement("div"), text = document.createElement("span");
       item.setAttribute("role", "option"); item.setAttribute("aria-selected", i === select.selectedIndex); item.tabIndex = -1; item.dataset.i = i;
       text.textContent = o.text.trim();
-      item.appendChild(peopleFace(o)); item.appendChild(text);
+      if (!plain) item.appendChild(peopleFace(o));
+      item.appendChild(text);
       item.insertAdjacentHTML("beforeend", SVG + '<path d="M20 6 9 17l-5-5"/></svg>');
       box.appendChild(item);
     });
@@ -1278,7 +1281,7 @@
       if (e && e.target && e.target.nodeType === 1 && box.contains(e.target)) return;
       if (!btn.isConnected || !btn.offsetParent) { close(true); return; }
       var r = btn.getBoundingClientRect(), gap = 6;
-      box.style.minWidth = Math.max(r.width, 220) + "px";
+      box.style.minWidth = Math.max(r.width, plain ? 180 : 220) + "px";
       var h = box.offsetHeight, top = r.bottom + gap;
       if (top + h > innerHeight - 8) top = r.top - gap - h >= 8 ? r.top - gap - h : Math.max(8, innerHeight - 8 - h);
       box.style.top = top + "px"; box.style.left = Math.max(8, Math.min(r.left, innerWidth - 8 - box.offsetWidth)) + "px";
@@ -1486,6 +1489,7 @@
       box.hidden = waMobile;
       var sel = box.querySelector("[data-wa-where]"); if (sel) sel.value = waWhere();
     });
+    root.querySelectorAll("select[data-list]").forEach(peopleField);
     // foto com recorte redondo (Minha conta e a janela da pessoa em Usuários, 2.0.0-alfa.72)
     if (window.bpPhotoEditor) root.querySelectorAll("[data-photo-editor]").forEach(window.bpPhotoEditor);
     // abas (ficha do lead: anotação ou atividade)
@@ -1531,7 +1535,10 @@
       var form = box.closest("form");
       var sync = function () {
         var c = box.querySelector("input:checked"), wa = c && c.dataset.wa === "1";
-        form.querySelectorAll("[data-wa-only]").forEach(function (el) { el.hidden = !wa; });
+        form.querySelectorAll("[data-wa-only]").forEach(function (el) {
+          el.hidden = !wa;
+          el.querySelectorAll("select").forEach(function (f) { f.disabled = !wa; });  // escondida, não trava o envio
+        });
       };
       box.addEventListener("change", sync); sync();
     });

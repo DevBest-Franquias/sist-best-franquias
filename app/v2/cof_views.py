@@ -546,6 +546,7 @@ def cof_situacao(envio_id):
 @bp.route("/cof/envios/<envio_id>/excluir", methods=["POST"])
 def cof_excluir(envio_id):
     from . import cof_envio
+    from .atividades_views import _safe_back
 
     if not current_user.is_master:
         abort(403)
@@ -555,7 +556,7 @@ def cof_excluir(envio_id):
     cof_envio.excluir(item, cof_envio.pessoa_de(current_user))
     flash(f"Solicitação de {item.nome_completo} excluída. O registro e o PDF ficam guardados como prova de entrega.",
           "success")
-    return redirect(url_for("v2.cof_envios"))
+    return redirect(_safe_back(url_for("v2.cof_envios")))
 
 
 @bp.route("/cof/envios/<envio_id>/email", methods=["POST"])

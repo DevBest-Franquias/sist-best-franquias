@@ -169,7 +169,11 @@ def test_criar_mandar_e_acompanhar(app, r2):
         assert db.session.get(V2CofEnvio, envio_id).excluido_em is None
     make_master(app)
     admin = login(app, "admin")
-    admin.post(f"/v2/cof/envios/{envio_id}/excluir")
+    # 2.0.0-alfa.199: Excluir solicitação no fim de cada linha da lista, só para o master
+    assert "Excluir solicitação" in admin.get("/v2/cof/").get_data(as_text=True)
+    assert "Excluir solicitação" not in closer.get("/v2/cof/").get_data(as_text=True)
+    back = admin.post(f"/v2/cof/envios/{envio_id}/excluir", data={"voltar": "/v2/cof/?rec=pendente"})
+    assert back.headers["Location"] == "/v2/cof/?rec=pendente"
     with app.app_context():
         e = db.session.get(V2CofEnvio, envio_id)
         assert e.excluido_em is not None and V2CofEvento.query.filter_by(tipo="excluido").count() == 1

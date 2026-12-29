@@ -59,10 +59,11 @@
   </div>
 </form>
 
+{% set apaga = ligado and current_user.is_master %}{# 2.0.0-alfa.199 #}
 <section class="card">
   {% if rows %}
   <div class="table-wrap"><table class="table v2-cof-table">
-    <thead><tr><th>Candidato</th><th>Modelo</th><th>Enviada</th><th>Recebimento</th><th>Formulário</th><th>Negociação</th><th>Enviada por</th></tr></thead>
+    <thead><tr><th>Candidato</th><th>Modelo</th><th>Enviada</th><th>Recebimento</th><th>Formulário</th><th>Negociação</th><th>Enviada por</th>{% if apaga %}<th><span class="sr-only">Excluir</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for e, m in rows %}
     <tr>
@@ -73,6 +74,7 @@
       <td class="nowrap">{% if e.qualificacao_preenchida_em %}<span class="badge badge-success">Preenchido</span>{% else %}<span class="badge badge-neutral">Não preenchido</span>{% endif %}<br><small class="muted">Qualificação: {{ t.STATUS_QUALIFICACAO.get(e.status_qualificacao, e.status_qualificacao)|lower }}</small></td>
       <td class="nowrap"><span class="badge {{ 'badge-success' if e.negociacao == 'convertida' else ('badge-danger' if e.negociacao == 'cancelada' else 'badge-neutral') }}">{{ t.NEGOCIACAO.get(e.negociacao, e.negociacao) }}</span></td>
       <td class="nowrap muted">{{ t.nome_pessoa(people, e.enviado_por) }}</td>
+      {% if apaga %}<td class="v2-cof-del"><form method="post" action="{{ url_for('v2.cof_excluir', envio_id=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ request.full_path }}"><button class="icon-btn v2-danger-text" type="submit" title="Excluir solicitação" aria-label="Excluir a solicitação de {{ e.nome_completo }}" data-confirm="Excluir a solicitação de {{ e.nome_completo }}? Ela some das listas e os links da COF e do formulário param de funcionar. O registro, o PDF e o histórico ficam guardados como prova de entrega.">{{ icon('trash', 14) }}</button></form></td>{% endif %}
     </tr>
     {% endfor %}
     </tbody>

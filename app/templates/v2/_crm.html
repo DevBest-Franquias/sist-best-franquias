@@ -176,7 +176,7 @@
 {% set names = {'aguardando': 'Aguardando resposta', 'respondido': 'Respondido', 'nao_existe': 'Não existe'} %}
 {% set ico = {'aguardando': 'hourglass', 'respondido': 'check', 'nao_existe': 'x'}[st] %}
 <span class="bp-replybox"><span class="bp-reply is-{{ st }}">
-  {% if can_change %}<form method="post" action="{{ url_for('v2.crm_atividade_resposta', activity_id=a.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back_url }}">{{ icon(ico, 13) }}<select name="status" aria-label="Status da mensagem" onchange="this.form.submit()">{% for k, label in names.items() %}<option value="{{ k }}" {{ 'selected' if st == k }}>{{ label }}</option>{% endfor %}</select></form>
+  {% if can_change %}<form method="post" action="{{ url_for('v2.crm_atividade_resposta', activity_id=a.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back_url }}">{{ icon(ico, 13) }}<select data-list name="status" aria-label="Status da mensagem" onchange="this.form.submit()">{% for k, label in names.items() %}<option value="{{ k }}" {{ 'selected' if st == k }}>{{ label }}</option>{% endfor %}</select></form>
   {% else %}<span class="bp-reply-ro">{{ icon(ico, 13) }}{{ names[st] }}</span>{% endif %}
   {% if st != 'respondido' %}<button type="button" class="bp-tip" aria-label="O que é {{ names[st] }}" aria-describedby="dica-{{ a.id }}">{{ icon('info', 15) }}<span class="bp-tip-box" role="tooltip" id="dica-{{ a.id }}">{{ reply_tip(a, lead) }}</span></button>{% endif %}
 </span>{% if can_change and st != 'respondido' %}{{ wa_button(a, lead, back_url, 12, True) }}{% endif %}</span>

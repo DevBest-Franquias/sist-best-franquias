@@ -13,7 +13,7 @@
   <form method="post" action="{{ url_for('v2.crm_intensidade') }}" class="bp-row bp-wrap">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <span>Liberar <b>1 envio de WhatsApp</b> a cada</span>
-    <select name="tentativas" aria-label="Tentativas de ligação da T2 por envio" onchange="this.form.submit()">{% for v in choices %}<option value="{{ v }}" {{ 'selected' if v == wa_every }}>{{ v }}</option>{% endfor %}</select>
+    <select data-list name="tentativas" aria-label="Tentativas de ligação da T2 por envio" onchange="this.form.submit()">{% for v in choices %}<option value="{{ v }}" {{ 'selected' if v == wa_every }}>{{ v }}</option>{% endfor %}</select>
     <span>tentativas de ligação da <b>T2</b> do SDR</span>
     <noscript><button class="btn btn-sm" type="submit">Salvar</button></noscript>
   </form>
@@ -33,22 +33,6 @@
 
 <div class="bp-hint">{{ icon('sparkles', 16) }}<span>Ao salvar uma mensagem, o sistema cria 50 variações dela, com o mesmo sentido. O botão <b>Enviar mensagem</b> sorteia uma, preenche as variáveis e abre o WhatsApp com o texto pronto. No texto, <b>{opção 1|opção 2}</b> também entra no sorteio.</span></div>
 
-<section class="bp-panel">
-  <div class="bp-ph"><h3>Mensagem de cada atividade</h3>
-    <label class="bp-wa-where is-right small" data-wa-where-box><span>Abrir o WhatsApp no</span><select data-wa-where aria-label="Onde abrir o WhatsApp"><option value="app">app do computador</option><option value="web">WhatsApp Web</option></select></label></div>
-  <form method="post" action="{{ url_for('v2.crm_mensagens_atividades') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="bp-slots">
-      {% for slot, label, _key in slots %}
-      {% set now_t = slot_templates[slot] %}
-      <label class="field">{{ label }}{% if team %}<select name="msg_{{ slot }}">{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if now_t and now_t.id == t.id }}>{{ t.title }}</option>{% endfor %}</select>{% else %}<b>{{ now_t.title if now_t else 'Nenhuma' }}</b>{% endif %}</label>
-      {% endfor %}
-    </div>
-    <p class="muted small">Vale quando a atividade não tem uma mensagem própria, escolhida ao agendar, ao editar ou na cadência.</p>
-    {% if team %}<div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button></div>{% endif %}
-  </form>
-</section>
-
 {% if team and (editing or new) %}
 <section class="bp-panel" id="editar">
   <div class="bp-ph"><h3>{{ 'Editar mensagem' if editing else 'Nova mensagem' }}</h3></div>
@@ -63,21 +47,53 @@
 </section>
 {% endif %}
 
-<div class="bp-tpls">
-  {% for t in templates %}
+{% macro card(t, used) %}
   <article class="bp-tplc">
     <div class="bp-ph"><h3>{{ t.title }}</h3>
       {% if team %}<span class="bp-row">
         <a class="icon-btn" href="{{ url_for('v2.crm_mensagens', editar=t.id) }}#editar" aria-label="Editar mensagem {{ t.title }}">{{ icon('pencil', 14) }}</a>
-        <form method="post" action="{{ url_for('v2.crm_mensagem_excluir', template_id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" aria-label="Excluir mensagem {{ t.title }}" data-confirm="Excluir a mensagem {{ t.title }}?">{{ icon('trash', 14) }}</button></form>
+        <form method="post" action="{{ url_for('v2.crm_mensagem_excluir', template_id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" aria-label="Excluir mensagem {{ t.title }}" data-confirm="Excluir a mensagem {{ t.title }}?{% if used %} Ela é usada em: {{ used|join(', ') }}. O sistema passa a usar a mensagem original no lugar dela.{% endif %}">{{ icon('trash', 14) }}</button></form>
       </span>{% endif %}
     </div>
+    {% if used %}<p class="bp-tpl-use">{{ icon('list-checks', 14) }}<span>{{ used|join(', ') }}</span></p>{% endif %}
     <p>{{ t.text }}</p>
     <div class="bp-vars">{% for v in template_vars(t.text) %}<span class="bp-bd brand">{{ v }}</span>{% endfor %}</div>
     <a class="btn btn-sm bp-tplv" href="{{ url_for('v2.crm_mensagem_variacoes', template_id=t.id) }}" data-modal>{{ icon('sparkles', 14) }}Ver as {{ variations(t)|length }} variações</a>
   </article>
-  {% else %}
-  <p class="muted">Nenhuma mensagem cadastrada.</p>
-  {% endfor %}
-</div>
+{% endmacro %}
+
+{#- 2.0.0-alfa.199: a atividade, a mensagem dela e o texto; trocar já salva -#}
+<section class="bp-panel" id="atividades">
+  <div class="bp-ph"><div><h3>Mensagem de cada atividade</h3><p class="muted small">Atividades de WhatsApp que o sistema cria sozinho.</p></div>
+    <label class="bp-wa-where is-right small" data-wa-where-box><span>Abrir o WhatsApp no</span><select data-list data-wa-where aria-label="Onde abrir o WhatsApp"><option value="app">app do computador</option><option value="web">WhatsApp Web</option></select></label></div>
+  <ul class="bp-links">
+    {% for r in links %}
+    <li>
+      <div class="bp-link-act"><b>{{ r.name }}</b><span class="muted small">{{ r.when }}</span><span class="bp-bd">{{ r.who }}</span></div>
+      <div class="bp-link-msg">
+        <div class="bp-link-pick">
+          {% if not r.field %}<b>WhatsApp da COF</b>{% if crm_can('cof') and team %}<a class="icon-btn" href="{{ url_for('v2.cof_mensagens_padrao') }}" aria-label="Editar a mensagem WhatsApp da COF" title="Editar a mensagem">{{ icon('pencil', 14) }}</a>{% endif %}
+          {% elif team %}
+          <form method="post" action="{{ url_for('v2.crm_mensagens_atividades') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select data-list name="{{ r.field }}" aria-label="Mensagem de {{ r.name }}" onchange="this.form.submit()">{% if not r.template %}<option value="">Nenhuma</option>{% endif %}{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if r.template and r.template.id == t.id }}>{{ t.title }}</option>{% endfor %}</select></form>
+          {% if r.template %}<a class="icon-btn" href="{{ url_for('v2.crm_mensagens', editar=r.template.id) }}#editar" aria-label="Editar a mensagem {{ r.template.title }}" title="Editar a mensagem">{{ icon('pencil', 14) }}</a>{% endif %}
+          {% else %}<b>{{ r.template.title if r.template else 'Nenhuma' }}</b>{% endif %}
+        </div>
+        {% if r.text %}<p>{{ r.text }}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% set manual = templates|rejectattr('id', 'in', uses)|list %}
+{% for title, text, items in [
+    ('Usadas em automação', 'Saem nas atividades que o sistema cria sozinho.', templates|selectattr('id', 'in', uses)|list),
+    ('Usadas manualmente', 'São as opções para escolher ao criar uma atividade de WhatsApp.', manual)] %}
+<section class="bp-tplg">
+  <div class="bp-tplg-h"><h2>{{ title }}<span class="bp-bd brand">{{ items|length }}</span></h2><p class="muted small">{{ text }}</p></div>
+  {% if items %}<div class="bp-tpls">{% for t in items %}{{ card(t, uses.get(t.id)) }}{% endfor %}</div>
+  {% else %}<p class="muted">Nenhuma mensagem aqui.</p>{% endif %}
+</section>
+{% endfor %}
 {% endblock %}

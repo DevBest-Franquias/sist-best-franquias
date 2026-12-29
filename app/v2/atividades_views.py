@@ -211,7 +211,7 @@ def crm_atividade_nova():
     if day:
         default_when = f"{day}T10:00"
     return render_template("v2/atividade_form.html", lead=lead, leads=leads, activity=None, back=back,
-                           default_when=default_when, templates=at.templates(), users=crm.team_choices(), owner_of=crm.owner_of,
+                           default_when=default_when, templates=at.manual_templates(), users=crm.team_choices(), owner_of=crm.owner_of,
                            why=request.args.get("motivo", ""), **_common())
 
 
@@ -232,9 +232,11 @@ def crm_atividade_editar(activity_id):
         except (at.Refused, crm.Refused) as refused:
             flash(str(refused), "error")
         return redirect(back)
+    manual = at.manual_templates()
     return render_template("v2/atividade_form.html", lead=lead, leads=[], activity=activity, back=back,
                            standard=at.slot_templates()[at.message_slot(activity, lead)],
-                           default_when=activity.due_at.strftime("%Y-%m-%dT%H:%M"), templates=at.templates(),
+                           default_when=activity.due_at.strftime("%Y-%m-%dT%H:%M"),
+                           templates=[t for t in at.templates() if t.id == activity.template_id or t in manual],
                            users=crm.team_choices(), owner_of=crm.owner_of, why="", **_common())
 
 
@@ -355,10 +357,12 @@ def crm_mensagens():
     template_id = request.args.get("editar", type=int)
     editing = db.session.get(V2Template, template_id) if template_id else None
     sdrs = crm.sdr_choices()
-    return render_template("v2/crm_mensagens.html", templates=at.templates(), editing=editing,
+    links = at.message_links()
+    return render_template("v2/crm_mensagens.html", templates=at.templates(), editing=editing, links=links,
+                           uses=at.auto_uses(links),
                            new=request.args.get("nova") == "1", wa_every=at.wa_every(), choices=at.WA_CHOICES,
                            progress=at.wa_progress(sdrs) if crm.is_team() else [], template_vars=at.template_vars,
-                           variables=at.VARS, slots=at.MESSAGE_SLOTS, slot_templates=at.slot_templates(),
+                           variables=at.VARS,
                            variations=at.variations, **_common())
 
 
@@ -367,7 +371,7 @@ def crm_mensagens_atividades():
     """Qual mensagem sai em cada atividade."""
     _team_only()
     at.save_slots(request.form, current_user.id)
-    flash("Mensagem de cada atividade atualizada.", "success")
+    flash("Mensagem da atividade atualizada.", "success")
     return redirect(url_for("v2.crm_mensagens"))
 
 

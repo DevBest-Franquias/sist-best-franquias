@@ -2033,7 +2033,7 @@ label.field:has(> .req) > .bp-when-field { margin-top: var(--space-4); }
 .bp-people-field { position: relative; display: block; margin-top: var(--space-2); font-weight: var(--weight-regular); }
 .bp-people-field.is-inline { display: inline-block; max-width: 100%; margin: 0; vertical-align: middle; }
 label.field:has(> .req) > .bp-people-field { margin-top: var(--space-4); }
-.bp-people-field > select[data-people-pick] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.bp-people-field > :is(select[data-people-pick], select[data-list]) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 .bp-people-btn { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--control-h-m); padding: 0 14px 0 var(--space-4);
   border: 1.5px solid var(--border-subtle); border-radius: var(--radius-m); background: var(--surface-card); color: var(--text-strong);
   font: inherit; font-size: 15px; font-weight: var(--weight-regular); text-align: left; white-space: nowrap; cursor: pointer; }
@@ -2422,8 +2422,6 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 
 /* 2.0.0-alfa.164: mensagem direta no WhatsApp e variações; atividade concluída com ícone e resultado no meio da altura */
 .bp-waf { display: contents; }
-.bp-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 16px; }
-.bp-slots .field { margin: 0; }
 .bp-wa-where.is-right { margin: 0 0 0 auto; }
 .bp-tplv { align-self: flex-start; margin-top: auto; }
 .bp-varlist { margin: var(--space-3) 0; padding: 0; list-style: none; counter-reset: v; display: flex; flex-direction: column; gap: 8px; }
@@ -2433,7 +2431,6 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 .bp-tcard.is-act { flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .bp-tcard.is-act > .tx { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .bp-tcard.is-act > .tx b { color: var(--text-strong); }
-.bp-slots + p { margin: var(--space-3) 0 0; }
 .bp-tplc .bp-ph { flex-wrap: nowrap; align-items: flex-start; }
 .bp-tplc .bp-ph h3 { min-width: 0; flex: 1; padding-top: 5px; }
 .bp-tplc .bp-ph .bp-row { flex: none; }
@@ -2747,3 +2744,40 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .v2-cof-four form { margin: 0; }
 .v2-cof-four .btn { width: 100%; min-height: 44px; margin: 0; justify-content: center; }
 @media (max-width: 520px) { .v2-cof-four { grid-template-columns: minmax(0, 1fr); } }
+
+/* 2.0.0-alfa.199: a lista do sistema (sem fotos) também no status da mensagem, que fica na linha do Ligar */
+.bp-reply .bp-people-field.is-inline { width: auto !important; }
+.bp-reply .bp-people-btn { height: 34px !important; gap: 6px; padding: 0 12px 0 0; border: 0; border-radius: 999px; background: none; color: inherit; font-size: 13px; font-weight: 600; }
+.bp-reply .bp-people-btn:focus-visible, .bp-reply .bp-people-btn[aria-expanded=true] { box-shadow: none; }
+.bp-reply .bp-people-btn > .icon { width: 14px; height: 14px; color: inherit; }
+.bp-people-pop.is-plain [role=option] { min-height: 40px; font-size: 14px; }
+.bp-fa:has(> .bp-replybox), .bp-ab:has(> .bp-replybox) { align-items: flex-start; }
+.bp-replybox .bp-reply form, .bp-replybox .bp-reply-ro { height: var(--control-h-s); }
+.bp-replybox .bp-tip { height: var(--control-h-s); }
+
+/* Mensagens: atividade à esquerda, mensagem e texto à direita; embaixo, automação e manuais separadas */
+.bp-links { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.bp-links > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 12px 28px; padding: 18px 0; border-top: 1px solid var(--border-subtle); }
+.bp-links > li:last-child { padding-bottom: 4px; }
+.bp-link-act { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.bp-link-act b { color: var(--text-strong); font-size: 15px; }
+.bp-link-act .bp-bd { margin-top: 3px; }
+.bp-link-msg { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.bp-link-msg > p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bp-link-pick { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.bp-link-pick form { flex: 0 1 380px; min-width: 0; margin: 0; }
+.bp-link-pick b { color: var(--text-strong); }
+.bp-link-pick .icon-btn { flex: none; }
+.bp-link-pick .bp-people-field.is-inline { display: block; width: 100% !important; }
+.bp-link-pick .bp-people-btn { height: 40px !important; font-size: 14px; font-weight: 600; }
+.bp-links ~ p { margin: 0; }
+.bp-ph > div > h3 + p { margin: 4px 0 0; }
+.bp-tplg { margin-top: var(--space-8); }
+.bp-tplg-h { margin-bottom: var(--space-4); }
+.bp-tplg-h h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; }
+.bp-tplg-h p { margin: 4px 0 0; }
+.bp-tplc > .bp-tpl-use { display: flex; align-items: flex-start; gap: 7px; font-size: 13px; font-weight: 600; color: var(--text-brand); white-space: normal; }
+.bp-tpl-use .icon { flex: none; margin-top: 2px; }
+.v2-cof-del { width: 1%; text-align: right; }
+.v2-cof-del form { margin: 0; }
+@media (max-width: 760px) { .bp-links > li { grid-template-columns: minmax(0, 1fr); } }

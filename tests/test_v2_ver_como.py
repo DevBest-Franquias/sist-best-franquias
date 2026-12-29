@@ -144,7 +144,7 @@ def test_admin_master_age_no_proprio_nome(app):
         when = first.due_at
     admin.post(f"/v2/crm/atividades/{first_id}/concluir", data={"resultado": "nao_con:caixa"})
     admin.post("/v2/crm/atividades/nova", data={"lead": lead, "tipo": "whatsapp", "titulo": "Mandar material",
-                                               "quando": f"{when:%Y-%m-%d}T10:00"})
+                                               "mensagem": "1", "quando": f"{when:%Y-%m-%d}T10:00"})
     with app.app_context():
         done = db.session.get(V2Activity, first_id)
         assert done.done and done.done_by == me and done.owner_id == sergio

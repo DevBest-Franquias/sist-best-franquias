@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.199] — 29/12/2026 · Mensagens de automação e manuais, e lista de status do sistema
+
+- **Mensagens**: Mensagem de cada atividade agora é uma lista com todas as atividades de WhatsApp que o sistema cria, quando cada uma é
+  criada, o título e o texto da mensagem. Trocar a mensagem ali já salva. Entram também Enviar COF e os passos de WhatsApp das cadências.
+- As mensagens ficam em dois grupos: Usadas em automação, com as atividades em que saem, e Usadas manualmente.
+- **Agendar atividade**: em atividade com WhatsApp, a pessoa escolhe a mensagem, entre as usadas manualmente.
+- **Status da mensagem** (Aguardando resposta, Respondido, Não existe): abre a lista do sistema, e o botão fica na linha do Ligar.
+- **COFs enviadas**: o admin master volta a ter Excluir solicitação, no fim de cada linha.
+
 ## [2.0.0-alfa.198] — 29/12/2026 · COF enviada e vista na própria ficha
 
 - **COF na ficha do lead**: no lugar de Abrir COF, os botões Enviar e Ver. Enviar abre as opções Copiar link da COF, Copiar mensagem e
