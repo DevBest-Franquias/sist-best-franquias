@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import secrets
 
-from flask import Blueprint, abort, jsonify, make_response, render_template, url_for
+from flask import Blueprint, abort, g, jsonify, make_response, render_template, url_for
 from flask_login import current_user
 
 from ..goals import now_br
@@ -36,12 +36,25 @@ def link(meeting: V2Meeting) -> str:
 
 
 def status(meeting: V2Meeting | None) -> str | None:
-    """Situação para o time: confirmada, aguardando ou None (reunião encerrada, ou já começou sem confirmação)."""
+    """Situação para o time: confirmada (só pelo link), nao (o SDR marcou Não confirmada), aguardando ou None (reunião
+    encerrada, ou já começou sem confirmação)."""
     if meeting is None or meeting.status != "agendada":
         return None
     if meeting.confirmed_at:
         return "confirmada"
+    if meeting.id in _marked():
+        return "nao"
     return "aguardando" if meeting.starts_at > now_br() else None
+
+
+def _marked() -> set[int]:
+    """Reuniões agendadas marcadas como Não confirmada; uma consulta por página, para os cards dos funis."""
+    if "nao_confirmadas" not in g:
+        rows = db.session.query(V2Activity.meeting_id).join(V2Meeting, V2Meeting.id == V2Activity.meeting_id).filter(
+            V2Activity.kind == "confirm", V2Activity.result == "nao_confirmou", V2Activity.cancelled.is_(False),
+            V2Meeting.status == "agendada")
+        g.nao_confirmadas = {meeting_id for (meeting_id,) in rows}
+    return g.nao_confirmadas
 
 
 def of_activity(activity: V2Activity) -> V2Meeting | None:
@@ -63,9 +76,11 @@ def confirm_by_link(meeting: V2Meeting) -> bool:
     lead = db.session.get(V2Lead, meeting.lead_id)
     closer = db.session.get(User, meeting.closer_id)
     meeting.confirmed_at = now
-    for activity in V2Activity.query.filter_by(meeting_id=meeting.id, kind="confirm", done=False, cancelled=False):
-        activity.done, activity.done_at = True, now
-        activity.result, activity.result_label = "confirmou", "Presença confirmada pelo link"
+    # a que o SDR já tinha marcado como Não confirmada também passa a Confirmada via link
+    for activity in V2Activity.query.filter_by(meeting_id=meeting.id, kind="confirm", cancelled=False):
+        if not activity.done or activity.result == "nao_confirmou":
+            activity.done, activity.done_at, activity.done_by = True, now, None
+            activity.result, activity.result_label = "confirmou", atividades.BY_LINK
     crm._log(lead, "reuniao", at=now, text=f"Presença confirmada pelo potencial franqueado, pelo link: reunião de "
                                            f"{meeting.starts_at:%d/%m às %H:%M}"
                                            f"{' com ' + closer.display_name if closer else ''}")

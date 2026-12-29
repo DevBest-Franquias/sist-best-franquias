@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.162] — 29/12/2026 · Confirmar presença: só o link confirma
+
+- **Concluir Confirmar presença na reunião**: sem o quadro da atividade, com três opções: Confirmada via link (só o sistema marca, quando o
+  potencial franqueado abre o link, e não muda mais), Potencial franqueado pediu para reagendar (como já era) e Não confirmada (a reunião
+  continua marcada e o status aparece na ficha e no card dos funis).
+- Se a pessoa abrir o link depois de Não confirmada e antes da reunião, o status passa a Confirmada via link.
+- **Outras atividades com a reunião marcada**: "Presença confirmada" dá lugar a "reunião mantida", que não mexe no status da confirmação.
+
 ## [2.0.0-alfa.161] — 29/12/2026 · Confirmação da reunião no card do funil
 
 - **Pipeline SDR e Pipeline Closer**: em Reunião agendada, o card mostra Aguardando confirmação ou Confirmada, abaixo de Online/Presencial.

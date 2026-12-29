@@ -276,7 +276,7 @@ SDR_BAR = ["novo", "tentativa", "retorno", "reagendar", "reuniao", "realizada"] 
 SALES_BAR = ["reuniao", "cof", "apto_cfe", "alinhamentos", "assinatura"]
 ONB_BAR = ["inicio", "implantacao"]
 BARS = {"sdr": SDR_BAR, "vendas": SALES_BAR, "onboarding": ONB_BAR}
-NEG_RESULTS = ("nao_con", "nao_atendeu", "wa_nao", "meet_noshow_lead", "meet_noshow_closer")
+NEG_RESULTS = ("nao_con", "nao_confirmou", "nao_atendeu", "wa_nao", "meet_noshow_lead", "meet_noshow_closer")
 
 
 KEPT_FUNNEL = "v2_lead_funil"

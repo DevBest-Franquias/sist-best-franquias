@@ -10,7 +10,7 @@
 
   {#- 2.0.0-alfa.156: na ligação, a janela vai direto ao resultado, sem o quadro da atividade nem o título Resultado -#}
   {% set lost = results|selectattr('id', 'in', no_talk)|first %}
-  {% if not lost %}
+  {% if not lost and activity.kind != 'confirm' %}{# nem na de confirmar presença (2.0.0-alfa.162) #}
   {#- 2.0.0-alfa.145: o que é, de quem e quando, cada um no seu lugar -#}
   {% set owner_id = lead.impl_id or activity.owner_id if lead.onb_stage else activity.owner_id %}
   <div class="bp-facts"><dl>

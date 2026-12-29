@@ -16,21 +16,21 @@ def _confirm(app, lead_id):
     return found[0] if found else None
 
 
-def test_confirmacao_sem_numero_invalido_e_sem_interesse_volta_para_reagendar(app):
+def test_confirmacao_sem_numero_invalido_e_reagendar_volta_para_o_sdr(app):
     admin = login(app, "admin")
     lead, _ = _scheduled(app, admin)
     confirm = _confirm(app, lead.id)
     assert confirm is not None
     page = admin.get(f"/v2/crm/atividades/{confirm.id}/concluir").get_data(as_text=True)
-    assert "Número inválido" not in page and page.count(BACK) == 2
+    assert "Número inválido" not in page and page.count(BACK) == 1  # Sem interesse saiu (2.0.0-alfa.162)
     assert "Move para Perdido" not in page
-    admin.post(f"/v2/crm/atividades/{confirm.id}/concluir", data={"resultado": "sem_interesse"})
+    admin.post(f"/v2/crm/atividades/{confirm.id}/concluir", data={"resultado": "reagendar", "prox_titulo": "Reagendar reunião"})
     with app.app_context():
         fresh = db.session.get(V2Lead, lead.id)
         assert fresh.sdr_stage == "reagendar" and fresh.sales_stage is None and fresh.lost_reason is None
         assert V2Meeting.query.filter_by(lead_id=lead.id).one().status == "cancelada"
     titles = [a.title for a in _open(app, lead.id)]
-    assert "Retomar contato (sem interesse na reunião)" in titles
+    assert "Reagendar reunião" in titles
 
 
 def test_lista_de_atividades_com_a_data_antes_do_titulo(app):

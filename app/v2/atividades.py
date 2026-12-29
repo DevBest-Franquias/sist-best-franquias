@@ -34,6 +34,8 @@ TYPE_ICONS = {"ligacao": "phone", "whatsapp": "message-circle", "ligacao_whatsap
 HAS_CALL = {"ligacao", "ligacao_whatsapp"}
 HAS_WA = {"whatsapp", "ligacao_whatsapp"}
 # Ligação não conectada: por que não falamos (2.0.0-alfa.123). Vai no resultado como "nao_con:caixa"
+BY_LINK = "Confirmada via link"  # só o link confirma a presença (2.0.0-alfa.162)
+ONLY_LINK = "Marcada automaticamente quando o potencial franqueado abre o link"
 NO_TALK = ("nao_con", "nao_atendeu")  # tentativa do SDR (cria a próxima sozinha) | demais etapas
 REASONS = {"nao": "Não atendeu", "caixa": "Caixa postal", "ocupado": "Ocupado",
            "fora": "Desligado ou fora de área"}
@@ -685,19 +687,24 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
                           hint="Encerrar agora, sem esperar o fim do prazo"))
         return out
     if kind == "confirm" or stage == "reuniao":
-        if is_call and kind != "confirm":
-            out.append(_no_talk("sdr"))
-        out.append(Result("confirmou", "Presença confirmada pelo potencial franqueado", no_next=True))
         # 2.0.0-alfa.78: pedir para reagendar e sem interesse levam o lead de volta para o SDR, em Reagendar (a
         # reunião é cancelada); "número inválido" saiu daqui
         back = 'Move automaticamente para "Reagendar" e volta para o SDR'
-        out.append(Result("reagendar", "Potencial franqueado pediu para reagendar (antes da reunião)", to="reagendar",
-                          next={"type": "ligacao", "hours": 1, "title": "Reagendar reunião"}, note=back))
-        call = is_call and kind != "confirm"
-        if call:
+        again = Result("reagendar", "Potencial franqueado pediu para reagendar (antes da reunião)", to="reagendar",
+                       next={"type": "ligacao", "hours": 1, "title": "Reagendar reunião"}, note=back)
+        if kind == "confirm":
+            return [Result("confirmou", BY_LINK, no_next=True, blocked=ONLY_LINK), again,
+                    Result("nao_confirmou", "Não confirmada", no_next=True, note="A reunião continua marcada")]
+        if is_call:
+            out.append(_no_talk("sdr"))
+        out.append(Result("mantida", "Conectada · reunião mantida" if is_call else "Conversa feita, reunião mantida",
+                          no_next=True))
+        out.append(again)
+        if is_call:
             out.append(Result("desligou", f"Conectada · {HUNG_UP}", auto=True))
-        out.append(Result("sem_interesse", f"Conectada · {NOT_KEEN}" if call else "Sem interesse", to="reagendar", note=back,
-                          next={"type": "ligacao", "hours": 1, "title": "Retomar contato (sem interesse na reunião)"}))
+        out.append(Result("sem_interesse", f"Conectada · {NOT_KEEN}" if is_call else "Sem interesse", to="reagendar",
+                          note=back, next={"type": "ligacao", "hours": 1,
+                                           "title": "Retomar contato (sem interesse na reunião)"}))
         return out
     if stage not in ("tentativa", "retorno", "reagendar"):
         return out
@@ -917,6 +924,8 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     result = options.get(chosen)
     if result is None:
         raise Refused("Escolha o resultado da atividade.")
+    if result.blocked:
+        raise Refused(result.blocked)
     note = (form.get("obs") or "").strip()[:MAX_NOTE]
     sug = suggestion(result, activity, lead)
     next_spec = None
@@ -956,10 +965,6 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     activity.result_label = result.label
     if result.id in NO_TALK and reason in REASONS:
         activity.result_label += f" · {REASONS[reason][0].lower()}{REASONS[reason][1:]}"
-    if result.id == "confirmou":  # confirmou por telefone ou mensagem: vale como o link (2.0.0-alfa.93)
-        meeting = db.session.get(V2Meeting, activity.meeting_id) if activity.meeting_id else crm.open_meeting(lead)
-        if meeting is not None and meeting.status == "agendada" and not meeting.confirmed_at:
-            meeting.confirmed_at = now
     # 3) intensidade de mensagens (T2 não conectada)
     if result.id == "nao_con" and activity.kind == "t2" and stage_before == "tentativa":
         data = config()

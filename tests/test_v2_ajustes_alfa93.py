@@ -54,7 +54,7 @@ def test_cliente_confirma_pelo_link(app):
     with app.app_context():
         assert db.session.get(V2Meeting, meeting_id).confirmed_at is not None
         act = V2Activity.query.filter_by(meeting_id=meeting_id, kind="confirm").one()
-        assert act.done and act.result_label == "Presença confirmada pelo link"
+        assert act.done and act.result_label == "Confirmada via link"
         assert V2LeadEvent.query.filter(V2LeadEvent.lead_id == lead.id,
                                         V2LeadEvent.text.like("Presença confirmada pelo potencial%")).count() == 1
     assert _chip(admin, lead) == "confirmada"
@@ -75,12 +75,33 @@ def test_confirmacao_e_de_cada_reuniao(app):
     assert guest.post("/reuniao/" + "x" * 22 + "/confirmar").status_code == 404
 
 
-def test_confirmar_a_mao_tambem_muda_o_status(app):
-    admin, lead, _meeting_id = _setup(app)
+def test_so_o_link_confirma(app):
+    """2.0.0-alfa.162: Confirmada via link não se marca à mão; Não confirmada mantém a reunião e o link ainda vale."""
+    admin, lead, meeting_id = _setup(app)
+    path = _path(_message(admin, app, lead))
     with app.app_context():
         act = V2Activity.query.filter_by(lead_id=lead.id, kind="confirm").one().id
-    admin.post(f"/v2/crm/atividades/{act}/concluir", data={"resultado": "confirmou"})
+    url = f"/v2/crm/atividades/{act}/concluir"
+    page = admin.get(url).get_data(as_text=True)
+    options = re.findall(r'<label class="bp-ropt.*?</label>', page, re.S)
+    assert [re.search("<b>(.*?)</b>", o).group(1) for o in options] == [
+        "Confirmada via link", "Potencial franqueado pediu para reagendar (antes da reunião)", "Não confirmada"]
+    assert [" disabled" in o for o in options] == [True, False, False] and "bp-facts" not in page
+    refused = admin.post(url, data={"resultado": "confirmou"}, follow_redirects=True).get_data(as_text=True)
+    assert atividades.ONLY_LINK in refused and _chip(admin, lead) == "aguardando"
+    admin.post(url, data={"resultado": "nao_confirmou"})
+    assert _chip(admin, lead) == "nao"
+    board = admin.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    assert "bp-confirm is-nao" in board
+    with app.app_context():
+        assert db.session.get(V2Meeting, meeting_id).status == "agendada"
+    assert app.test_client().post(f"{path}/confirmar").get_json() == {"ok": True}
     assert _chip(admin, lead) == "confirmada"
+    admin.post(url, data={"resultado": "nao_confirmou"})  # confirmada pelo link, não muda mais
+    assert _chip(admin, lead) == "confirmada"
+    with app.app_context():
+        done = db.session.get(V2Activity, act)
+        assert (done.result, done.result_label, done.done_by) == ("confirmou", "Confirmada via link", None)
 
 
 def test_link_vai_mesmo_com_o_modelo_sem_a_variavel(app):
