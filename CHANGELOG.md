@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.173] — 29/12/2026 · Gerar contrato mais enxuto
+
+- **Gerar contrato e aditivo**: saíram os quadros de onde vêm os dados e o resumo dos campos que faltam. Os passos agora são
+  1 (tipo de contrato ou aditivo) e 2 (variáveis), e a explicação das variáveis virou uma dica no ícone ao lado do título.
+- Contrato de quem ainda não preencheu o formulário de qualificação: a tela só avisa que o preenchimento está pendente.
+
 ## [2.0.0-alfa.172] — 29/12/2026 · Complemento opcional no contrato
 
 - **Gerar contrato e aditivo**: o complemento do endereço é opcional. Vazio, não aparece mais como pendência nem entra na

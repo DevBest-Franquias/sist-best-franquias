@@ -70,6 +70,9 @@ def _form(envio, sem, tipo_param, q, base=None, erro=None, enviados=None, status
                                nao_encontrado=bool(request.values.get("envio")), **ctx), status
     padrao = (regras.tipo_da_cof(envio) if envio else None) or "home_office"
     tipo = tipo_param if tipo_param in regras.TIPOS else padrao
+    if envio is not None and envio.qualificacao_preenchida_em is None:  # só avisa, sem as variáveis (2.0.0-alfa.173)
+        return render_template("v2/cof_contrato_novo.html", tipo=tipo, modelo=None, pendente=True,
+                               base_qs=_qs(envio, ctx["ficha"]), **ctx), status
     modelo = regras.modelo_atual(tipo)
     if modelo is None and tipo_param not in regras.TIPOS:  # sem modelo do tipo da COF: tenta o outro
         outro = next(t for t in regras.TIPOS if t != tipo)
@@ -93,7 +96,7 @@ def cof_contrato_novo():
     envio = regras.envio_para_contrato(request.values.get("envio"))
     sem = False  # sem candidato não gera contrato desde a 2.0.0-alfa.53 (só quem preencheu o formulário)
     if envio is not None and envio.qualificacao_preenchida_em is None:
-        return _form(None, False, "", "", erro=SEM_FORMULARIO, status=400 if request.method == "POST" else 200)
+        return _form(envio, False, request.values.get("tipo", ""), "", status=400 if request.method == "POST" else 200)
     if envio is None and request.method == "POST":
         return _form(None, False, "", "", erro=SEM_FORMULARIO if not request.form.get("envio") else
                      "Candidato não encontrado.", status=400)

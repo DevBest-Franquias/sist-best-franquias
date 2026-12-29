@@ -182,11 +182,11 @@ def test_previa_antes_da_virada(app, r2):
     modelos = closer.get("/v2/cof/contratos/modelos").get_data(as_text=True)
     assert "Subir nova versão" not in modelos and "Versão 4 em uso" in modelos
     passo1 = closer.get("/v2/cof/contratos/novo?q=paula").get_data(as_text=True)
-    assert "1. Escolha o candidato" in passo1 and f"envio={ENVIO_ID}" in passo1
+    assert "Escolha o candidato" in passo1 and f"envio={ENVIO_ID}" in passo1
     assert "Paula Lima Souza" not in closer.get("/v2/cof/contratos/novo?q=ninguem").get_data(as_text=True)
     assert "Paula Lima Souza" in closer.get("/v2/cof/contratos/novo?q=52998").get_data(as_text=True)
     form = closer.get(f"/v2/cof/contratos/novo?envio={ENVIO_ID}").get_data(as_text=True)
-    assert "3. Confira as variáveis" in form and "Gerar prévia do PDF" in form
+    assert "1. Tipo de contrato" in form and "2. Confira as variáveis" in form and "Gerar prévia do PDF" in form
     assert 'name="v__taxa_franquia"' in form and 'data-paragrafo="1.2 FRANQUEADO (A)"' in form
     assert '<option value="casada" selected>' in form
     assert f"/v2/cof/contratos/novo?envio={ENVIO_ID}" in closer.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(
@@ -216,7 +216,11 @@ def test_gerar_listar_e_excluir(app, r2):
     closer = login(app, "closer")
     # 2.0.0-alfa.53: contrato só para quem preencheu o formulário de qualificação (e nada de "sem candidato")
     recusa = _post(closer)
-    assert recusa.status_code == 400 and "preencheu o formulário de qualificação" in recusa.get_data(as_text=True)
+    # 2.0.0-alfa.173: a tela mostra só que o formulário está pendente, sem as variáveis
+    assert recusa.status_code == 400 and "formulário de qualificação está pendente" in recusa.get_data(as_text=True)
+    aberta = closer.get(f"/v2/cof/contratos/novo?envio={ENVIO_ID}").get_data(as_text=True)
+    assert "1. Tipo de contrato" in aberta and "formulário de qualificação está pendente" in aberta
+    assert "Confira as variáveis" not in aberta and 'id="contrato-form"' not in aberta
     escolha = closer.get("/v2/cof/contratos/novo").get_data(as_text=True)
     assert "Paula Lima Souza" not in escolha and "Gerar sem candidato" not in escolha
     assert closer.post("/v2/cof/contratos/novo", data={"sem": "1", "tipo": "home_office"}).status_code == 400
@@ -346,7 +350,7 @@ def test_aditivos_previa_e_gerar(app, r2):
     lista = closer.get("/v2/cof/aditivos").get_data(as_text=True)
     assert "Prévia de aditivo" in lista and "Prorrogação de prazo" in lista and "Novo aditivo" not in lista
     form = closer.get(f"/v2/cof/aditivos/novo?envio={ENVIO_ID}").get_data(as_text=True)
-    assert "2. Aditivo" in form and f'name="aditivo" value="{ADITIVO_ID}"' in form  # o único já vem escolhido
+    assert "1. Aditivo" in form and f'name="aditivo" value="{ADITIVO_ID}"' in form  # o único já vem escolhido
     assert "Prévia do parágrafo no aditivo" in form and 'value="Engenheira"' in form
     assert f"/v2/cof/aditivos/novo?envio={ENVIO_ID}" in closer.get(f"/v2/cof/envios/{ENVIO_ID}").get_data(
         as_text=True)

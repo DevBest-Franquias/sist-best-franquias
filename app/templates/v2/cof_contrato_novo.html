@@ -15,7 +15,7 @@
 <div class="v2-cof-new v2-contrato">
 {% if candidatos is defined %}
 <section class="card">
-  <div class="card-head"><h3>1. Escolha o candidato</h3></div>
+  <div class="card-head"><h3>Escolha o candidato</h3></div>
   <p class="muted">Os dados do envio da COF, as respostas do formulário de qualificação e os documentos já gerados para o candidato preenchem as variáveis do {{ doc }}. Você completa à mão só o que faltar.</p>
   {% if nao_encontrado or erro %}<div class="bp-hint err" role="alert">{{ icon('alert-triangle', 16) }}<span>{{ erro or 'Candidato não encontrado. Escolha outro na lista.' }}</span></div>{% endif %}
   <form class="v2-cof-search" method="get" role="search">
@@ -49,25 +49,15 @@
     <span class="grow"><b>{{ envio.nome_completo if envio else 'Sem candidato' }}</b><small class="muted">{{ envio.email if envio else 'Preencha todos os dados à mão.' }}</small></span>
     {% if not ficha %}<a class="small" href="{{ url_for(novo_ep, **extra_qs) }}">Trocar candidato</a>{% endif %}
   </div>
-  {% if envio %}
-  <ul class="v2-contrato-fontes">
-    <li class="ok">{{ icon('check-circle', 16) }}<span><b>Envio da COF:</b> nome, CPF, e-mail e telefone.</span></li>
-    {% if envio.qualificacao_preenchida_em %}
-    <li class="ok">{{ icon('check-circle', 16) }}<span><b>Formulário de qualificação</b> preenchido em {{ t.br(envio.qualificacao_preenchida_em, '%d/%m/%Y') }}: RG, nacionalidade, profissão, estado civil, nascimento e endereço.</span></li>
-    {% else %}
-    <li class="warn">{{ icon('alert-triangle', 16) }}<span><b>Formulário de qualificação não preenchido.</b> Os dados dele ficam para preencher à mão, ou <a href="{{ url_for('v2.cof_envio', envio_id=envio.id) }}">mande o formulário</a> e volte depois que o candidato responder.</span></li>
-    {% endif %}
-  </ul>
-  {% endif %}
   {% if doc == 'contrato' %}
-  <h3 class="v2-contrato-step">2. Tipo de contrato</h3>
+  <h3 class="v2-contrato-step">1. Tipo de contrato</h3>
   <div class="v2-cof-models" role="radiogroup" aria-label="Tipo de contrato"><div>
     {% for k, v in t.MODELO.items() %}
     <a class="v2-cof-model {{ 'is-on' if k == tipo }}" role="radio" aria-checked="{{ 'true' if k == tipo else 'false' }}" href="{{ url_for(novo_ep, tipo=k, **base_qs) }}"><span>{{ v }}</span></a>
     {% endfor %}
   </div></div>
   {% else %}
-  <h3 class="v2-contrato-step">2. Aditivo</h3>
+  <h3 class="v2-contrato-step">1. Aditivo</h3>
   {% if aditivos %}
   <div class="v2-cof-models" role="radiogroup" aria-label="Aditivo"><div>
     {% for a in aditivos %}
@@ -80,7 +70,9 @@
   {% endif %}
 </section>
 
-{% if modelo %}
+{% if pendente %}
+<div class="bp-hint warn">{{ icon('clock', 16) }}<span>O preenchimento do formulário de qualificação está pendente.</span></div>
+{% elif modelo %}
 <section class="card">
   <form method="post" action="{{ url_for(novo_ep) }}" id="contrato-form" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -88,19 +80,9 @@
     <input type="hidden" name="modelo_id" value="{{ modelo.id }}">
     {% if envio %}<input type="hidden" name="envio" value="{{ envio.id }}">{% else %}<input type="hidden" name="sem" value="1">{% endif %}
     {% if ficha %}<input type="hidden" name="lead" value="{{ ficha.id }}">{% endif %}
-    <div class="card-head"><h3>3. Confira as variáveis</h3></div>
-    <p class="muted">Modelo versão {{ modelo.versao }}. {% if envio %}Os campos já vêm com os dados que o candidato tem na plataforma (envio da COF, formulário de qualificação e documentos gerados antes). Preencha à mão só o que faltar e corrija o que precisar.{% else %}Sem candidato, todos os campos são preenchidos à mão.{% endif %} Campo em branco fica vazio no PDF.</p>
+    <h3 class="v2-contrato-conf">2. Confira as variáveis<button type="button" class="bp-tip" aria-label="Como as variáveis são preenchidas" aria-describedby="dica-variaveis">{{ icon('info', 16) }}<span class="bp-tip-box" role="tooltip" id="dica-variaveis">Modelo versão {{ modelo.versao }}. {% if envio %}Os campos já vêm com os dados que o candidato tem na plataforma (envio da COF, formulário de qualificação e documentos gerados antes). Preencha à mão só o que faltar e corrija o que precisar.{% else %}Sem candidato, todos os campos são preenchidos à mão.{% endif %} Campo em branco fica vazio no PDF.</span></button></h3>
+    {% if envio and not envio.qualificacao_preenchida_em %}<div class="bp-hint warn">{{ icon('clock', 16) }}<span>O preenchimento do formulário de qualificação está pendente. Os dados dele ficam para preencher à mão.</span></div>{% endif %}
     {% if erro %}<div class="bp-hint err" role="alert">{{ icon('alert-triangle', 16) }}<span>{{ erro }}</span></div>{% endif %}
-
-    <div class="v2-contrato-resumo" data-resumo>
-      {% if envio %}<p class="strong">{{ icon('database', 14) }} <span data-plataforma></span></p>{% endif %}
-      <p data-tudo hidden>{{ icon('check-circle', 14) }} Todos os campos obrigatórios estão preenchidos. Confira e gere o PDF.</p>
-      <div data-faltam hidden>
-        <p>{{ icon('alert-triangle', 14) }} <span data-faltam-texto></span></p>
-        <ul class="v2-chips" data-faltam-lista></ul>
-        <label class="v2-contrato-so"><input type="checkbox" data-so-faltando> Mostrar só os campos que faltam</label>
-      </div>
-    </div>
 
     <div class="v2-contrato-campos">
       {% for c in campos %}
@@ -154,9 +136,6 @@
 (function () {
   var form = document.getElementById('contrato-form');
   var campos = Array.prototype.slice.call(form.querySelectorAll('[data-campo]'));
-  var comCandidato = !!form.querySelector('[data-plataforma]');
-  var soFaltando = form.querySelector('[data-so-faltando]');
-  var fixos = null;
   function input(c) { return c.querySelector('input, select, textarea'); }
   function valor(c) { return input(c).value.trim(); }
   function falta(c) { return !valor(c) && !c.hasAttribute('data-opcional'); }  // complemento vazio não é pendência
@@ -208,36 +187,15 @@
   }
 
   function atualizar() {
-    var faltando = [];
+    var faltando = 0;
     campos.forEach(function (c) {
       var s = situacao(c), el = c.querySelector('.v2-contrato-origem');
       el.textContent = s[0];
       el.className = 'v2-contrato-origem is-' + s[1];
       c.classList.toggle('is-missing', s[1] === 'falta');
-      if (s[1] === 'falta') faltando.push(c);
-      c.hidden = !!(fixos && fixos.indexOf(c.dataset.campo) < 0);
+      if (s[1] === 'falta') faltando++;
     });
-    var resumo = form.querySelector('[data-resumo]');
-    resumo.classList.toggle('is-ok', faltando.length === 0);
-    if (comCandidato) {
-      var daPlataforma = campos.filter(function (c) { return c.dataset.origem && c.dataset.inicial.trim(); }).length;
-      form.querySelector('[data-plataforma]').textContent = daPlataforma + ' de ' + campos.length + (campos.length === 1 ? ' campo veio' : ' campos vieram') + ' da plataforma.';
-    }
-    form.querySelector('[data-tudo]').hidden = faltando.length > 0;
-    form.querySelector('[data-faltam]').hidden = faltando.length === 0 && !fixos;
-    form.querySelector('[data-faltam-texto]').textContent = faltando.length === 1 ? 'Falta preencher 1 campo:' : 'Faltam preencher ' + faltando.length + ' campos:';
-    var lista = form.querySelector('[data-faltam-lista]');
-    lista.innerHTML = '';
-    faltando.forEach(function (c) {
-      var li = document.createElement('li'), b = document.createElement('button');
-      b.type = 'button'; b.className = 'v2-chip v2-chip-warn'; b.textContent = c.dataset.rotulo;
-      b.addEventListener('click', function () {
-        if (fixos && fixos.indexOf(c.dataset.campo) < 0) { soFaltando.checked = false; fixos = null; atualizar(); }
-        input(c).focus();
-      });
-      li.appendChild(b); lista.appendChild(li);
-    });
-    form.querySelector('[data-rodape]').textContent = faltando.length === 0 ? 'Nada pendente.' : faltando.length + (faltando.length === 1 ? ' campo ficará vazio.' : ' campos ficarão vazios.');
+    form.querySelector('[data-rodape]').textContent = faltando === 0 ? 'Nada pendente.' : faltando + (faltando === 1 ? ' campo ficará vazio.' : ' campos ficarão vazios.');
     var previa = form.querySelector('[data-paragrafo]');
     if (previa) {
       var p = previa.querySelector('[data-paragrafo-texto]');
@@ -250,11 +208,6 @@
   }
   form.addEventListener('input', atualizar);
   form.addEventListener('change', atualizar);
-  if (soFaltando) soFaltando.addEventListener('change', function () {
-    // A lista "só os que faltam" fica fixa enquanto a pessoa digita (o campo não some na primeira letra).
-    fixos = soFaltando.checked ? campos.filter(falta).map(function (c) { return c.dataset.campo; }) : null;
-    atualizar();
-  });
   atualizar();
   var busy = form.querySelector('[data-busy]');
   if (busy) form.addEventListener('submit', function () { setTimeout(function () { busy.disabled = true; busy.lastChild.textContent = busy.dataset.busy; }, 0); });

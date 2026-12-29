@@ -1414,27 +1414,14 @@ label.field.invalid input, fieldset.field.invalid .v2-cof-model { border-color: 
 .v2-contrato-who { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .v2-contrato-who .grow { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .v2-contrato-avatar { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-brand-soft, var(--surface-subtle)); color: var(--text-brand); flex: none; }
-.v2-contrato-fontes { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); font-size: var(--fs-caption); }
-.v2-contrato-fontes li { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md, 10px); }
-.v2-contrato-fontes li > .icon { flex: none; margin-top: 1px; }
-.v2-contrato-fontes li.ok { background: var(--success-soft); }
-.v2-contrato-fontes li.ok > .icon { color: var(--success); }
-.v2-contrato-fontes li.warn { background: var(--warning-soft); }
-@media (max-width: 640px) { .v2-contrato-fontes { grid-template-columns: minmax(0, 1fr); } }
 .v2-contrato-step { margin: var(--space-4) 0 0; font-size: var(--fs-body, 16px); }
 a.v2-cof-model { color: inherit; text-decoration: none; }
 a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surface-brand-soft, var(--surface-subtle)); color: var(--text-brand); }
-.v2-contrato-resumo { margin: var(--space-3) 0; padding: var(--space-3); border-radius: var(--radius-md, 10px); background: var(--warning-soft); font-size: var(--fs-body-s); }
-.v2-contrato-resumo.is-ok { background: var(--success-soft); }
-.v2-contrato-resumo [hidden] { display: none; }
-.v2-contrato-resumo p { margin: 0; display: flex; align-items: center; gap: 6px; }
-.v2-contrato-resumo p + p, .v2-contrato-resumo p + div { margin-top: 4px; }
-.v2-contrato-resumo .v2-chips { list-style: none; padding: 0; margin: var(--space-2) 0 0; }
-.v2-chip.v2-chip-warn { border: 1px solid var(--warning-text, var(--border-subtle)); background: var(--surface-card, #fff); color: var(--text-body); cursor: pointer; font: inherit; font-size: var(--fs-caption); font-weight: 600; }
-.v2-contrato-so { margin: 0; font-weight: 400; display: flex; align-items: center; gap: 6px; margin-top: var(--space-2); cursor: pointer; width: fit-content; }
+.v2-contrato-conf { position: relative; display: flex; align-items: center; gap: 4px; margin: 0 0 var(--space-3); }
+.v2-contrato-conf .bp-tip { position: static; }
+.v2-contrato-conf .bp-tip-box { top: calc(100% + 4px); bottom: auto; left: 0; right: auto; width: 420px; max-width: 100%; }
 .v2-contrato-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-4); }
 .v2-contrato-campo { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.v2-contrato-campo[hidden] { display: none; }
 .v2-contrato-campo.is-wide { grid-column: 1 / -1; }
 .v2-contrato-campo label { font-weight: 600; margin: 0; }
 .v2-contrato-campo textarea { width: 100%; }
