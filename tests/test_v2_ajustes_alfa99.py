@@ -72,7 +72,7 @@ def test_concluir_atividade_tambem_pede_a_cof(app, r2):  # noqa: F811
     closer, lead_id, act_id = _scene(app)
     url = f"/v2/crm/atividades/{act_id}/concluir"
     form = closer.get(url).get_data(as_text=True)
-    assert crm.COF_FIRST in form and "bp-ropt  is-off" in form
+    assert crm.COF_FIRST in form and "bp-ropt is-yes  is-off" in form
     data = {"resultado": "realizada", "prox_titulo": "Prazo da COF"}
     assert crm.COF_FIRST in closer.post(url, data=data, follow_redirects=True).get_data(as_text=True)
     with app.app_context():

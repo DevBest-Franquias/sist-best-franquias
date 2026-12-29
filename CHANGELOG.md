@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.161] — 29/12/2026 · Confirmação da reunião no card do funil
+
+- **Pipeline SDR e Pipeline Closer**: em Reunião agendada, o card mostra Aguardando confirmação ou Confirmada, abaixo de Online/Presencial.
+  Reunião que passou do horário sem confirmação aparece como Não confirmada.
+- Leva junto as versões alfa.159 e alfa.160, que não chegaram a ser publicadas (um teste procurava a classe antiga da opção).
+
 ## [2.0.0-alfa.160] — 29/12/2026 · Card de confirmar presença mais compacto
 
 - **Confirmar presença na reunião**: no Foco, o status Aguardando confirmação fica pequeno, ao lado da data, e os botões voltam para a

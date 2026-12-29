@@ -3,6 +3,8 @@
 import html
 import re
 
+from datetime import timedelta
+
 from app.goals import now_br
 from app.models import db
 from app.v2 import atividades
@@ -96,3 +98,24 @@ def test_link_vai_mesmo_com_o_modelo_sem_a_variavel(app):
         db.session.commit()
         db.session.expire_all()
         assert V2Template.query.filter_by(key="t3").one().text == "Texto da equipe." + atividades.CONFIRM_TEXT
+
+
+def test_confirmacao_no_card_do_funil(app):
+    """2.0.0-alfa.161: em Reunião agendada, o card dos dois funis mostra a situação da presença."""
+    admin, lead, meeting_id = _setup(app)
+
+    def cards():
+        pages = [admin.get(f"/v2/crm/funil-{board}").get_data(as_text=True) for board in ("prospeccao", "vendas")]
+        return [re.search(rf'data-lead="{lead.id}".*?</a>', page, re.S).group(0) for page in pages]
+
+    def change(**values):
+        with app.app_context():
+            for key, value in values.items():
+                setattr(db.session.get(V2Meeting, meeting_id), key, value)
+            db.session.commit()
+
+    assert all("Aguardando confirmação" in card for card in cards())
+    change(confirmed_at=now_br())
+    assert all(">Confirmada<" in card.replace("</svg>", ">") for card in cards())
+    change(confirmed_at=None, starts_at=now_br() - timedelta(hours=1))
+    assert all("Não confirmada" in card and "Aguardando" not in card for card in cards())

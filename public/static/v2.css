@@ -2464,3 +2464,6 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 .bp-ropt:is(.is-no, .is-yes) input { accent-color: var(--tom); }
 .bp-confirm.is-sm { height: 22px; gap: 4px; padding: 0 9px 0 7px; font-size: 12px; vertical-align: middle; }
 .bp-fitem > .bp-fx.grow { flex: 1 1 236px; } /* o texto quebra antes de os botões descerem para outra linha */
+/* 2.0.0-alfa.161: no card de Reunião agendada, a confirmação de presença abaixo de Online/Presencial */
+.v2-deal-meta > .v2-deal-conf { flex-basis: 100%; }
+.bp-confirm.is-nao { background: var(--surface-subtle); color: var(--text-muted); }

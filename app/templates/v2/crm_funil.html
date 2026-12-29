@@ -1,5 +1,5 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_crm.html" import person, new_lead_dialog with context %}
+{% from "v2/_crm.html" import person, new_lead_dialog, confirm_chip with context %}
 {% from "v2/_onb.html" import now_at with context %}
 {% set sdr = funnel == 'sdr' %}
 {% set onb = funnel == 'onboarding' %}
@@ -65,6 +65,8 @@ data-drag data-lead="{{ l.id }}" data-go="{{ mv.go }}" data-move="{{ url_for('v2
             {% if col.key == 'ganho' and l.impl_id %}<span>{{ icon('rocket', 12) }}Onboarding: {{ person(people, l.impl_id) }}</span>{% endif %}
           {% endif %}
           {% if col.key == 'reuniao' and meeting_modes.get(l.id) in modes %}{% set mode = meeting_modes[l.id] %}<span class="v2-deal-mode is-{{ mode }}">{{ icon('video' if mode == 'online' else 'map-pin', 12) }}{{ modes[mode] }}</span>{% endif %}
+          {#- 2.0.0-alfa.161: a confirmação de presença; a que passou do horário sem confirmar aparece como Não confirmada -#}
+          {% if col.key == 'reuniao' and m %}<span class="v2-deal-conf">{% if confirm_status(m) %}{{ confirm_chip(m, True) }}{% else %}<span class="bp-confirm is-sm is-nao">{{ icon('x', 12) }}Não confirmada</span>{% endif %}</span>{% endif %}
           {% if m %}<span class="v2-deal-foot {{ 'text-danger' if m.starts_at <= now }}">{{ icon('calendar', 12) }}{{ m.starts_at.strftime('%d/%m %H:%M') }}{{ ' · registrar' if m.starts_at <= now }}</span>
           {% elif col.key in ('perdido', 'perda') %}<span>{{ icon('circle-x', 12) }}{{ (l.lost_reason if sdr else (l.onb_lost_reason if onb else l.sales_lost_reason)) or 'Perdido' }}</span>
           {% elif col.key == 'ganho' %}<span>{{ icon('trophy', 12) }}{{ 'Onboarding concluído' if onb else 'Ganho' }}</span>
