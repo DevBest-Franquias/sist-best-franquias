@@ -91,12 +91,21 @@ def account():
 @bp.route("/primeiro-acesso", methods=["GET", "POST"])
 @login_required
 def first_password():
-    """Primeiro acesso: troca da senha temporária e nome de exibição."""
+    """Primeiro acesso: troca da senha temporária, nome de exibição e foto (obrigatória desde a 2.0.0-alfa.216)."""
+    from .v2 import fotos
+
     if not current_user.needs_setup:
         return redirect(url_for("main.dashboard"))
     needs_password = current_user.must_change_password
+    needs_photo, photo = fotos.url(current_user) is None, ""
     name = current_user.name or ""
     if request.method == "POST":
+        photo, photo_error = request.form.get("foto", "").strip() if needs_photo else "", ""
+        try:
+            if photo:
+                fotos.decode(photo)
+        except fotos.Refused as refused:
+            photo, photo_error = "", str(refused)
         name = _clean_name(request.form.get("name"))
         new = request.form.get("new_password", "")
         confirm = request.form.get("confirm_password", "")
@@ -108,18 +117,22 @@ def first_password():
             flash("A confirmação não é igual à senha.", "error")
         elif needs_password and current_user.check_password(new):
             flash("Escolha uma senha diferente da temporária.", "error")
+        elif needs_photo and not photo:
+            flash(photo_error or "Escolha a sua foto para continuar.", "error")
         else:
             current_user.name = name
             if needs_password:
                 current_user.set_password(new)
                 current_user.must_change_password = False
             db.session.commit()
+            if needs_photo:
+                fotos.save(current_user.id, photo)
             if needs_password:
                 login_user(current_user._get_current_object())
             flash(f"Tudo pronto, {name.split(' ')[0]}. Boas-vindas!", "success")
             return redirect(url_for("v2.home"))
     return render_template("first_password.html", min_password=MIN_PASSWORD_LENGTH,
-                           needs_password=needs_password, name=name)
+                           needs_password=needs_password, name=name, needs_photo=needs_photo, photo=photo)
 
 
 @bp.route("/configuracao-inicial", methods=["GET", "POST"])

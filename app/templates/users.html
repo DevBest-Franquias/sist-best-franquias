@@ -15,7 +15,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>E-mail
       <input name="email" type="email" value="{{ form.email }}" required maxlength="255" autocomplete="off" placeholder="nome@empresa.com.br">
-      <span class="hint field-hint">É o login. O nome a pessoa informa no primeiro acesso.</span>
+      <span class="hint field-hint">É o login. O nome e a foto (obrigatória) a pessoa informa no primeiro acesso.</span>
     </label>
     <label>Senha temporária
       <span class="input-group">

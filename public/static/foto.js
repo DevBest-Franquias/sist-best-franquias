@@ -49,6 +49,9 @@ function setup(box) {
         base = size() / Math.min(img.width, img.height); // zoom 1: o lado menor preenche o círculo
         scale = 1; x = 0; y = 0; zoom.value = "1";
         form.hidden = false;
+        var kept = box.querySelector("[data-photo-kept]"), label = box.querySelector("[data-photo-label]");
+        if (kept) kept.remove();
+        if (label) label.textContent = "Trocar foto";
         render();
         crop.focus();
       };
@@ -98,14 +101,21 @@ function setup(box) {
     if (used) { e.preventDefault(); render(); }
   });
 
-  form.addEventListener("submit", function (e) {
-    if (!img) { e.preventDefault(); return; }
+  // no primeiro acesso (data-photo-needed) o recorte fica dentro do formulário da página, e a foto é obrigatória
+  var needed = box.hasAttribute("data-photo-needed"), cancel = box.querySelector("[data-photo-cancel]");
+  (needed ? box.closest("form") : form).addEventListener("submit", function (e) {
+    if (!img) {
+      if (needed && data.value) return; // já escolhida na tentativa anterior
+      e.preventDefault();
+      if (needed) { fail("Escolha a sua foto para continuar."); input.focus(); }
+      return;
+    }
     var out = document.createElement("canvas");
     out.width = out.height = OUT;
     draw(out, OUT);
     data.value = out.toDataURL("image/jpeg", 0.88);
   });
-  box.querySelector("[data-photo-cancel]").addEventListener("click", function () {
+  if (cancel) cancel.addEventListener("click", function () {
     img = null; form.hidden = true; input.value = ""; data.value = ""; fail("");
   });
 }

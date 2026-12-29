@@ -2872,3 +2872,6 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .v2-pay-form input[readonly] { background: var(--tint-1); cursor: default; }
 .v2-pay-form [hidden] { display: none; }
 .v2-pay-in .bp-hint { margin: 8px 0 0; font-size: 13px; }
+
+/* Novo usuário: o nome do campo um pouco mais longe dele (2.0.0-alfa.216) */
+#novo-usuario label.field.field > :is(input, .bp-people-field) { margin-top: 6px; }

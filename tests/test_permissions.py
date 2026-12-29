@@ -1,9 +1,11 @@
+import base64
 import io
 import sqlite3
 from datetime import timedelta
 
 from app import create_app
 from app.models import Activity, ActivityUpload, Base, User, db, utcnow
+from app.v2.models import V2UserPhoto
 
 from .conftest import login, xlsx
 
@@ -18,11 +20,14 @@ def new_upload(client, phone="11999990000", day="01/10/2026", channel="ligacao")
         ["Telefone", "Data"], [phone, day]])), "a.xlsx")}, content_type="multipart/form-data")
 
 
+FOTO = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff" + b"0" * 60).decode()
+
+
 def first_access(app, username, temp_password, new_password="minha-senha-1"):
     """Entra com a senha temporária e cria a própria senha."""
     c = login(app, username, temp_password)
     c.post("/primeiro-acesso", data={"name": "Pessoa Teste", "new_password": new_password,
-                                     "confirm_password": new_password})
+                                     "confirm_password": new_password, "foto": FOTO})
     return c
 
 
@@ -236,13 +241,21 @@ def test_new_user_must_create_own_password(app, client):
         assert User.query.filter_by(email="joao@best.com").one().must_change_password
 
     c.post("/primeiro-acesso", data={"name": " ", "new_password": "minha-senha-1", "confirm_password": "minha-senha-1"})
-    response = c.post("/primeiro-acesso", data={"name": "  João   da Silva ", "new_password": "minha-senha-1", "confirm_password": "minha-senha-1"})
+    # a foto é obrigatória (2.0.0-alfa.216); a escolhida volta na tela quando outra coisa é recusada
+    tudo = {"name": "  João   da Silva ", "new_password": "minha-senha-1", "confirm_password": "minha-senha-1"}
+    assert "Escolha a sua foto para continuar." in c.post("/primeiro-acesso", data=tudo).get_data(as_text=True)
+    assert "não é uma imagem válida" in c.post("/primeiro-acesso", data={**tudo, "foto": FOTO.replace("/9j/", "AAAA")}).get_data(as_text=True)
+    assert f'src="{FOTO}"' in c.post("/primeiro-acesso", data={**tudo, "name": " ", "foto": FOTO}).get_data(as_text=True)
+    with app.app_context():
+        assert User.query.filter_by(email="joao@best.com").one().must_change_password
+    response = c.post("/primeiro-acesso", data={**tudo, "foto": FOTO})
     assert response.status_code == 302 and response.headers["Location"].endswith("/")
     assert c.get("/").status_code == 200
     with app.app_context():
         joao = User.query.filter_by(email="joao@best.com").one()
         assert not joao.must_change_password and joao.check_password("minha-senha-1")
         assert joao.name == "João da Silva" and joao.display_name == "João da Silva"
+        assert db.session.get(V2UserPhoto, joao.id).mime == "image/jpeg"
     assert login(app, "joao@best.com", "temporaria1").get("/").status_code == 302  # temporária não vale mais
 
 
