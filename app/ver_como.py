@@ -25,7 +25,7 @@ MESSAGE = "Você está vendo como outra pessoa: é só visualização, nada foi 
 OWN_MESSAGE = "Isso é da conta da pessoa e não muda por aqui: volte para a sua conta. Nada foi alterado."
 READ = ("GET", "HEAD", "OPTIONS")
 OWN = {"auth.account", "auth.first_password", "v2.account", "v2.account_photo", "v2.crm_ligacoes_conectar",
-       "v2.crm_ligacoes_desconectar", "v2.save_scenario", "alerts.seen", "v2_alerts.seen", "fila.power_hour_start",
+       "v2.crm_ligacoes_desconectar", "v2.crm_ligacoes_power", "v2.save_scenario", "alerts.seen", "v2_alerts.seen", "fila.power_hour_start",
        "fila.power_hour_stop", "v2_fila.power_hour_start", "v2_fila.power_hour_stop", "v2.ver_como_entrar"}
 
 

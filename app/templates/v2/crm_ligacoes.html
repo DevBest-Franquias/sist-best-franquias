@@ -1,5 +1,5 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_ligacoes.html" import call_row with context %}
+{% from "v2/_ligacoes.html" import call_row, power_form, power_clock, power_count with context %}
 {% block title %}Ligações{% endblock %}
 {% block content %}
 <div class="v2-head bp-head">
@@ -42,6 +42,27 @@
   <div class="bp-tile"><b>{{ call_clock(sum.average) }}</b><span>Média por atendida</span></div>
 </div>
 
+<div class="v2-hours">
+  <section class="bp-panel v2-power-card {{ 'is-on' if power_now }}">
+    <div class="bp-ph"><h3>Power Hour</h3></div>
+    {{ power_clock(power_now) }}
+    <p class="muted small">{% if power_now %}{{ power_count(power_now) }} neste bloco{% else %}Bloco de 60 minutos só para ligar. As ligações feitas nele são contadas sozinhas.{% endif %}</p>
+    {{ power_form(power_now, request.full_path.rstrip('?')) }}
+  </section>
+  <section class="bp-panel">
+    {% set best = golden.best %}
+    <div class="bp-ph"><h3>Golden hour{{ ' do time' if team and not who }}</h3><span class="muted small">Últimos 30 dias</span></div>
+    {% if golden.hours %}
+    <p class="small">{% if best %}Melhor faixa: <b class="gold-cell">{{ '%02d'|format(best[0]) }}h às {{ '%02d'|format(best[0] + 1) }}h</b>, com {{ best[3]|pct }} de atendimento.{% else %}Ainda faltam ligações para apontar a melhor faixa: cada hora precisa de pelo menos 5.{% endif %}</p>
+    {% with hours=golden.hours %}{% include "_hour_chart.html" %}{% endwith %}
+    <p class="muted small">Barra: quantas foram atendidas naquela hora. Embaixo: ligações feitas.</p>
+    {% else %}<p class="muted">Sem ligações nos últimos 30 dias.</p>{% endif %}
+    {% if power.blocks %}
+    <p class="small v2-hours-foot"><b>{{ 'Power Hours do time' if team and not who else 'Power Hours' }}:</b> {{ power.blocks }} {{ 'bloco' if power.blocks == 1 else 'blocos' }}, média de {{ (power.calls / power.blocks)|round|int }} ligações e {{ '%.1f'|format(power.answered / power.blocks)|replace('.', ',') }} conversas por bloco.{% if power.best.answered %} Rendem mais começando às <b class="gold-cell">{{ '%02d'|format(power.best.hour) }}h</b>.{% endif %}</p>
+    {% endif %}
+  </section>
+</div>
+
 {% if team and not who and rows %}
 <section class="bp-panel">
   <div class="bp-ph"><h3>Por pessoa</h3></div>
@@ -52,9 +73,15 @@
 </section>
 {% endif %}
 
+<section class="bp-panel">
+  <div class="bp-ph"><h3>{{ periods[period] }}</h3>{% if calls|length >= 200 %}<span class="muted small">As 200 mais recentes</span>{% endif %}</div>
+  <div class="bp-list">{% for c in calls %}{% set l = leads.get(c.lead_id) %}{% set k = known.get(c.phone) if not c.lead_id %}{% if k and k.contact_id and can_create %}<div class="v2-call-known">{{ call_row(c, people, show_who=team, who=k) }}
+    <form method="post" action="{{ url_for('v2.crm_ligacoes_card', call_id=c.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ request.full_path.rstrip('?') }}"><button class="btn btn-sm" type="submit">{{ icon('plus', 14) }}Criar card</button></form></div>
+  {% else %}{{ call_row(c, people, l, show_who=team, open_lead=l and can_see(l), who=k) }}{% endif %}{% else %}<p class="muted">Nenhuma ligação no período.</p>{% endfor %}</div>
+</section>
 {% if loose %}
-<section class="bp-panel" id="sem-lead">
-  <div class="bp-ph"><h3>Ligações sem lead <span class="bp-bd amber">{{ loose|length }}</span></h3><span class="muted small">O telefone não é de nenhum lead. Ao cadastrar o lead, a ligação entra nele sozinha.</span></div>
+<details class="bp-panel v2-loose" id="sem-lead">
+  <summary><h3>Números sem cadastro <span class="bp-bd">{{ loose_total }}</span></h3><span class="muted small">Não estão no CRM, nas bases nem no Pipedrive. Não precisa fazer nada: se o lead for cadastrado, a ligação entra nele sozinha.</span></summary>
   <div class="bp-list">
     {% for c in loose %}
     <div class="v2-call-loose">{{ call_row(c, people, show_who=team) }}
@@ -65,12 +92,8 @@
       </div></div>
     {% endfor %}
   </div>
-</section>
+</details>
 {% endif %}
 
-<section class="bp-panel">
-  <div class="bp-ph"><h3>{{ periods[period] }}</h3>{% if calls|length >= 200 %}<span class="muted small">As 200 mais recentes</span>{% endif %}</div>
-  <div class="bp-list">{% for c in calls %}{% set l = leads.get(c.lead_id) %}{{ call_row(c, people, l, show_who=team, open_lead=l and can_see(l)) }}{% else %}<p class="muted">Nenhuma ligação no período.</p>{% endfor %}</div>
-</section>
 {{ calls_sync() }}
 {% endblock %}

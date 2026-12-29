@@ -1,6 +1,7 @@
 {% extends "v2/layout.html" %}
 {% set lead_funnel = {'sdr': 'sdr', 'closer': 'vendas'}.get(role) %}{#- a ficha abre no pipeline desta tela (2.0.0-alfa.68) -#}
 {% from "v2/_crm.html" import person, act_buttons, confirm_chip with context %}
+{% from "v2/_ligacoes.html" import power_strip with context %}
 {% block title %}Atividades{% endblock %}
 {% set here = request.full_path.rstrip('?') %}
 
@@ -23,17 +24,13 @@
 {% block content %}
 <div class="v2-head bp-head">
   <div class="grow"><h1>Atividades</h1></div>
-  <div class="bp-seg" role="group" aria-label="Ver atividades como">
-    <a class="{{ 'on' if view == 'lista' }}" aria-pressed="{{ 'true' if view == 'lista' else 'false' }}" href="{{ url_for('v2.crm_atividades', funcao=role, pessoa=owner) }}">{{ icon('list', 15) }}Lista</a>
-    <a class="{{ 'on' if view == 'calendario' }}" aria-pressed="{{ 'true' if view == 'calendario' else 'false' }}" href="{{ url_for('v2.crm_atividades', funcao=role, ver='calendario', pessoa=owner) }}">{{ icon('calendar', 15) }}Calendário</a>
-  </div>
 </div>
 
-{% macro owner_select(extra={}) -%}
+{% macro owner_select() -%}
 {% if ops %}
 <form method="get" class="bp-owner">
   <input type="hidden" name="funcao" value="{{ role }}">
-  {% for k, v in extra.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <input type="hidden" name="mes" value="{{ month.strftime('%Y-%m') }}">
   <label class="small"><span class="muted">Ver agenda de</span>
     <select data-people-pick name="pessoa" onchange="this.form.submit()"><option value="">Toda a equipe</option>{% for u in ops %}{{ person_option(u, owner == u.id) }}{% endfor %}</select>
   </label>
@@ -42,7 +39,15 @@
 {% endif %}
 {%- endmacro %}
 
-{% if view == 'lista' %}
+  <div class="bp-row bp-greet">
+    <div class="grow"><h2>{{ greeting }}, {{ first_name }}.</h2>
+      <p class="muted">{% if late %}Você tem {{ late|length }} {{ 'atividade atrasada' if late|length == 1 else 'atividades atrasadas' }}. Comece por {{ 'ela' if late|length == 1 else 'elas' }}.{% else %}Nada atrasado. Siga o plano do dia.{% endif %}</p></div>
+    {{ owner_select() }}
+  </div>
+
+<div class="bp-split">
+<div class="bp-split-a">
+  {% if power %}{{ power_strip(power, here) }}{% endif %}
   {% if wa %}
   <div class="bp-hint {{ 'ok' if wa.ready }} bp-wabar">{{ icon('message-circle', 16) }}
     <span class="grow"><b>Intensidade do WhatsApp (T2):</b> {{ wa.count }} de {{ wa.total }} tentativas de ligação da T2.
@@ -51,12 +56,6 @@
     <span class="bp-gbar" aria-hidden="true"><i style="width:{{ wa.pct }}%"></i></span>
   </div>
   {% endif %}
-
-  <div class="bp-row bp-greet">
-    <div class="grow"><h2>{{ greeting }}, {{ first_name }}.</h2>
-      <p class="muted">{% if late %}Você tem {{ late|length }} {{ 'atividade atrasada' if late|length == 1 else 'atividades atrasadas' }}. Comece por {{ 'ela' if late|length == 1 else 'elas' }}.{% else %}Nada atrasado. Siga o plano do dia.{% endif %}</p></div>
-    {{ owner_select() }}
-  </div>
 
   <div class="bp-tiles">
     <div class="bp-tile {{ 'red' if late }}"><b>{{ late|length }}</b><span>Atrasadas</span></div>
@@ -109,26 +108,25 @@
     {% if upcoming %}<div class="bp-list">{% for a in upcoming %}{{ act_row(a, not owner) }}{% endfor %}</div>{% else %}<p class="muted small">Nada agendado para os próximos dias.</p>{% endif %}
   </section>
 
-{% else %}
+</div>
+<div class="bp-split-b">
   {% set mes = month.strftime('%Y-%m') %}
   <div class="bp-row bp-calnav">
-    <a class="icon-btn" href="{{ url_for('v2.crm_atividades', funcao=role, ver='calendario', mes=prev_month.strftime('%Y-%m'), pessoa=owner) }}" aria-label="Mês anterior">{{ icon('chevron-left', 16) }}</a>
+    <a class="icon-btn" data-soft href="{{ url_for('v2.crm_atividades', funcao=role, mes=prev_month.strftime('%Y-%m'), pessoa=owner) }}" aria-label="Mês anterior">{{ icon('chevron-left', 16) }}</a>
     <h2>{{ month_names[month.month - 1]|capitalize }} {{ month.year }}</h2>
-    <a class="icon-btn" href="{{ url_for('v2.crm_atividades', funcao=role, ver='calendario', mes=next_month.strftime('%Y-%m'), pessoa=owner) }}" aria-label="Próximo mês">{{ icon('chevron-right', 16) }}</a>
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.crm_atividades', funcao=role, ver='calendario', pessoa=owner) }}">Hoje</a>
-    <span class="grow"></span>
-    {{ owner_select({'ver': 'calendario', 'mes': mes}) }}
+    <a class="icon-btn" data-soft href="{{ url_for('v2.crm_atividades', funcao=role, mes=next_month.strftime('%Y-%m'), pessoa=owner) }}" aria-label="Próximo mês">{{ icon('chevron-right', 16) }}</a>
+    <a class="btn btn-ghost btn-sm" data-soft href="{{ url_for('v2.crm_atividades', funcao=role, pessoa=owner) }}">Hoje</a>
   </div>
   <div class="bp-cal" role="grid" aria-label="Calendário de {{ month_names[month.month - 1] }}">
     {% for d in ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'] %}<div class="bp-dow" role="columnheader">{{ d }}</div>{% endfor %}
     {% for week in weeks %}{% for d in week %}
     {% set items = by_day.get(d, []) %}
-    <a class="bp-day {{ 'out' if d.month != month.month }} {{ 'today' if d == now.date() }} {{ 'sel' if d == selected }}" role="gridcell"
-       href="{{ url_for('v2.crm_atividades', funcao=role, ver='calendario', mes=mes, dia=d.isoformat(), pessoa=owner) }}"
+    <a class="bp-day {{ 'out' if d.month != month.month }} {{ 'today' if d == now.date() }} {{ 'sel' if d == selected }}" role="gridcell" data-soft
+       href="{{ url_for('v2.crm_atividades', funcao=role, mes=mes, dia=d.isoformat(), pessoa=owner) }}"
        aria-label="{{ d.day }} de {{ month_names[d.month - 1] }}, {{ items|length }} {{ 'atividade' if items|length == 1 else 'atividades' }}">
       <span class="n">{{ d.day }}</span>
-      {% for a in items[:3] %}{% set l = leads[a.lead_id] %}<span class="bp-chip {{ 'done' if a.done else ('meet' if a.type == 'video' else ('late' if act_state(a, now) == 'late' else '')) }}" title="{{ a.title }} · {{ l.name }}">{{ a.due_at.strftime('%H:%M') }} {{ l.name.split()[0] }}</span>{% endfor %}
-      {% if items|length > 3 %}<span class="bp-chip mo">+{{ items|length - 3 }}</span>{% endif %}
+      {% for a in items[:2] %}{% set l = leads[a.lead_id] %}<span class="bp-chip {{ 'done' if a.done else ('meet' if a.type == 'video' else ('late' if act_state(a, now) == 'late' else '')) }}" title="{{ a.title }} · {{ l.name }}">{{ a.due_at.strftime('%H:%M') }} {{ l.name.split()[0] }}</span>{% endfor %}
+      {% if items|length > 2 %}<span class="bp-chip mo">+{{ items|length - 2 }}</span>{% endif %}
       {% if items %}<span class="cn">{{ items|length }}</span>{% endif %}
     </a>
     {% endfor %}{% endfor %}
@@ -151,6 +149,7 @@
     </div>
     {% else %}<p class="muted small">Nenhuma atividade neste dia.</p>{% endif %}
   </section>
-{% endif %}
+</div>
+</div>
 {{ calls_sync() }}
 {% endblock %}

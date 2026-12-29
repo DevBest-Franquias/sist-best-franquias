@@ -14,7 +14,7 @@ trabalhado" quando o telefone dele (ou o próprio contato) já tem card no CRM (
 from sqlalchemy import func, or_, select
 
 from ..goals import now_br
-from ..models import Contact, db
+from ..models import Base, Contact, db
 from . import crm
 from .models import V2Cadence, V2Call, V2Lead, V2LeadEvent
 
@@ -150,6 +150,24 @@ def transfer(base, ddds, quantity, distribute: bool, quotas: dict, user_id: int,
     for owner in owners[:len(leads)]:
         result[owner] = result.get(owner, 0) + 1
     return result
+
+
+def card_of(contact_id: int, sdr_id: int, user_id: int) -> V2Lead:
+    """Card em Lead novo de um contato só (2.0.0-alfa.164), do SDR que ligou para ele. Não faz commit."""
+    contact = db.session.get(Contact, contact_id)
+    names, now = crm.people(), now_br()
+    origin = " ".join(db.session.get(Base, contact.base_id).name.split())[:120]
+    owner = sdr_id if sdr_id in {u.id for u in crm.sdr_choices()} else None
+    lead = V2Lead(name=contact.full_name[:255], phone=contact.phone, email=contact.email, category="outbound",
+                  origin=origin, base_id=contact.base_id, contact_id=contact.id, sdr_id=owner, sdr_stage="novo",
+                  sdr_stage_at=now, created_at=now, created_by=user_id, updated_at=now)
+    db.session.add(lead)
+    db.session.flush()
+    text = f"origem {origin} · card criado a partir de uma ligação"
+    text += f" · SDR {names[owner].display_name}" if owner in names else ""
+    db.session.add(V2LeadEvent(lead_id=lead.id, kind="criado", funnel="sdr", to_stage="novo", text=text,
+                               user_id=user_id, at=now))
+    return lead
 
 
 def returnable_ids(leads) -> set[int]:

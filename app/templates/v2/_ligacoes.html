@@ -7,14 +7,39 @@
 {%- endmacro %}
 
 {#- Uma ligação: resultado, duração e gravação. lead: mostra de quem é (tela Ligações) -#}
-{% macro call_row(c, people, lead=None, show_who=True, open_lead=True) -%}
+{% macro call_row(c, people, lead=None, show_who=True, open_lead=True, who=None) -%}
 <div class="bp-arow v2-call">
   <span class="bp-ai {{ 'warn' if not c.answered }}">{{ icon('phone', 16) }}</span>
   <div class="bp-at">
-    <b>{% if lead %}{% if open_lead %}<a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ lead.name }}</a>{% else %}{{ lead.name }}{% endif %}{% else %}{{ 'Recebida' if c.direction == 'entrada' else 'Ligação' }} · {{ c.phone|phone }}{% endif %}</b>
-    <span>{{ c.started_at.strftime('%d/%m/%Y %H:%M') }}{% if lead and c.direction == 'entrada' %} · recebida{% endif %}{% if show_who %} · {{ people[c.user_id].display_name if c.user_id in people else 'usuário removido' }}{% endif %}{% if c.source == 'webphone' %} · pelo Webphone{% endif %}</span>
+    <b>{% if lead %}{% if open_lead %}<a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ lead.name }}</a>{% else %}{{ lead.name }}{% endif %}{% elif who %}{{ who.name }}{% else %}{{ 'Recebida' if c.direction == 'entrada' else 'Ligação' }} · {{ c.phone|phone }}{% endif %}</b>
+    <span>{{ c.started_at.strftime('%d/%m/%Y %H:%M') }}{% if (lead or who) and c.direction == 'entrada' %} · recebida{% endif %}{% if show_who %} · {{ people[c.user_id].display_name if c.user_id in people else 'usuário removido' }}{% endif %}{% if c.source == 'webphone' %} · pelo Webphone{% endif %}</span>
+    {% if who and not lead %}<span>{{ c.phone|phone }} · {{ 'base ' ~ who.origin if who.contact_id else 'cadastro do Pipedrive' }} · ainda sem card</span>{% endif %}
     {% if c.record_url %}<details class="v2-call-rec"><summary>{{ icon('play', 12) }}Ouvir gravação</summary><audio controls preload="none" src="{{ url_for('v2.crm_ligar_gravacao', call_id=c.id) }}"></audio><small class="muted">O áudio pode levar alguns minutos para ficar pronto.</small></details>{% endif %}{% if not c.record_url and call_record(c) in ('espera', 'sem') %}{{ call_rec(c) }}{% endif %}
   </div>
   <span class="bp-bd {{ 'green' if c.answered }}">{{ call_label(c) }}{% if c.duration %} · {{ call_clock(c.duration) }}{% endif %}</span>
+</div>
+{%- endmacro %}
+
+{#- Power Hour (2.0.0-alfa.164): o relógio é do servidor, então continua em outra tela ou aparelho -#}
+{% macro power_form(on, back) -%}
+<form method="post" action="{{ url_for('v2.crm_ligacoes_power') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back }}"><input type="hidden" name="acao" value="{{ 'encerrar' if on else 'iniciar' }}">
+  <button class="btn btn-sm {{ 'btn-ghost' if on else 'btn-primary' }}" type="submit">{{ 'Encerrar' if on else icon('clock', 14) ~ 'Começar bloco' }}</button></form>
+{%- endmacro %}
+
+{% macro power_count(now) -%}
+<span data-power-count>{{ now.calls }} {{ 'ligação' if now.calls == 1 else 'ligações' }} · {{ now.answered }} {{ 'conversa' if now.answered == 1 else 'conversas' }}</span>
+{%- endmacro %}
+
+{% macro power_clock(now) -%}
+<b class="v2-power-clock" {% if now %}data-power-left="{{ now.left }}" data-power-url="{{ url_for('v2.crm_ligacoes_power_agora') }}"{% endif %}>{{ '%02d:%02d'|format(now.left // 60, now.left % 60) if now else '60:00' }}</b>
+{%- endmacro %}
+
+{#- Faixa das Atividades do SDR -#}
+{% macro power_strip(power, back) -%}
+<div class="v2-power {{ 'is-on' if power.now }}">
+  {{ power_clock(power.now) }}
+  <div class="grow"><b>Power Hour</b>
+    <span class="muted small">{% if power.now %}{{ power_count(power.now) }}{% elif power.best %}Sua golden hour: {{ '%02d'|format(power.best[0]) }}h às {{ '%02d'|format(power.best[0] + 1) }}h, com {{ power.best[3]|pct }} de atendimento{% else %}Bloco de 60 minutos só para ligar{% endif %}</span></div>
+  {{ power_form(power.now, back) }}
 </div>
 {%- endmacro %}

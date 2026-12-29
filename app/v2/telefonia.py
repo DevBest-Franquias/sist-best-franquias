@@ -4,7 +4,8 @@
 Dois caminhos trazem as ligações:
 - botão Ligar: POST /calls leva um identificador nosso (callRef) e a API4COM avisa quando atende e quando termina;
 - discada direto no Webphone (ou recebida): não gera aviso. sync() lê a lista de chamadas da pessoa e acha o lead
-  pelo telefone; sem lead, ela fica em "Ligações sem lead" até o lead existir ou alguém vincular.
+  pelo telefone. Sem card no CRM, o número é procurado nas bases e no Pipedrive (known), só para mostrar de quem é; o
+  que não está em lugar nenhum fica em "Números sem cadastro" até o lead existir ou alguém vincular.
 
 O token fica criptografado e nunca volta para a tela. Documentação: https://developers.api4com.com
 """
@@ -26,7 +27,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 
 from ..goals import now_br
-from ..models import User, db
+from ..models import Base, Contact, PipedrivePerson, User, db
 from ..normalize import BRASILIA_OFFSET
 from .crm import Refused
 from .models import V2Activity, V2Call, V2CallUser, V2Lead, V2LeadEvent
@@ -377,15 +378,17 @@ def phone_variants(phone: str) -> set[str]:
     return {phone, phone[:2] + "9" + phone[2:]} if len(phone) == 10 else {phone}
 
 
+def _best_lead(rows: list[V2Lead], phone: str, user_id: int) -> V2Lead | None:
+    """De preferência o número exato. Com mais de um, o da pessoa que ligou; depois, o mexido por último."""
+    return max(rows, key=lambda l: (l.phone == phone, user_id in (l.sdr_id, l.closer_id, l.impl_id, l.consultor_id),
+                                    l.updated_at, l.id), default=None)
+
+
 def lead_by_phone(phone: str | None, user_id: int) -> V2Lead | None:
-    """Lead do telefone, de preferência o número exato. Com mais de um, o da pessoa que ligou; depois, o mexido por
-    último."""
+    """Lead do telefone."""
     if not phone:
         return None
-    rows = V2Lead.query.filter(V2Lead.phone.in_(phone_variants(phone))).all()
-    return max(rows, key=lambda l: (l.phone == phone, user_id in (l.sdr_id, l.closer_id, l.impl_id, l.consultor_id),
-                                  l.updated_at, l.id),
-               default=None)
+    return _best_lead(V2Lead.query.filter(V2Lead.phone.in_(phone_variants(phone))).all(), phone, user_id)
 
 
 def sync(user_id: int, force: bool = False) -> int:
@@ -423,6 +426,7 @@ def sync(user_id: int, force: bool = False) -> int:
     seen = [w for w in (_when(r.get("started_at")) for r in rows) if w]
     if link is not None:
         link.synced_until = min(max(seen), now) if page and seen else now
+    rematch(loose(user_id))
     db.session.commit()
     return new
 
@@ -481,13 +485,56 @@ def sync_all() -> dict:
 
 
 def rematch(calls: list[V2Call]) -> int:
-    """Ligações sem lead cujo telefone agora é de um lead."""
+    """Ligações sem lead cujo telefone agora é de um lead (ou de um contato de base que tem card). Uma consulta para
+    todas."""
+    if not calls:
+        return 0
+    phones = set().union(*(phone_variants(c.phone) for c in calls))
+    by_phone: dict[str, list[V2Lead]] = {}
+    for lead in V2Lead.query.filter(V2Lead.phone.in_(phones)):
+        by_phone.setdefault(lead.phone, []).append(lead)
+    # o card veio da base e o telefone dele foi corrigido na ficha: o número antigo continua sendo dele
+    for phone, lead in (db.session.query(Contact.phone, V2Lead).join(V2Lead, V2Lead.contact_id == Contact.id)
+                        .filter(Contact.phone.in_(phones - set(by_phone)))):
+        by_phone.setdefault(phone, []).append(lead)
     found = 0
     for call in calls:
-        lead = lead_by_phone(call.phone, call.user_id)
+        lead = _best_lead([l for p in phone_variants(call.phone) for l in by_phone.get(p, ())], call.phone, call.user_id)
         if lead is not None:
             attach(call, lead)
             found += 1
+    return found
+
+
+@dataclass
+class Known:
+    """De quem é o telefone que ainda não tem card no CRM."""
+    name: str
+    origin: str  # "Base Varejo" ou "Pipedrive"
+    contact_id: int | None = None
+
+
+def known(calls: list[V2Call]) -> dict[str, Known]:
+    """Telefone da ligação -> contato das bases ou, sem ele, pessoa do Pipedrive. Só leitura do sistema atual."""
+    phones = {c.phone for c in calls}
+    wanted = set().union(*(phone_variants(p) for p in phones)) if phones else set()
+    found: dict[str, Known] = {}
+    if not wanted:
+        return found
+    rows = (db.session.query(Contact.id, Contact.full_name, Contact.phone, Base.name).join(Base, Base.id == Contact.base_id)
+            .filter(Contact.phone.in_(wanted)).order_by(Contact.id.desc()))
+    for contact_id, name, phone, base in sorted(rows, key=lambda r: r[2] not in phones):  # o número exato primeiro
+        for number in phone_variants(phone) & phones:
+            found.setdefault(number, Known(name, base, contact_id))
+    left = sorted(phones - set(found))[:200]
+    if left:
+        variants = {v: p for p in left for v in phone_variants(p)}
+        people = (db.session.query(PipedrivePerson.name, PipedrivePerson.phones)
+                  .filter(or_(*[PipedrivePerson.phones.contains(v) for v in variants])))
+        for name, numbers_text in people:
+            for number in (numbers_text or "").split(","):
+                if number in variants and name:
+                    found.setdefault(variants[number], Known(name, "Pipedrive"))
     return found
 
 
@@ -659,7 +706,7 @@ def listed(start: date, end: date, user_id: int | None, limit: int = 200) -> lis
     return query.order_by(V2Call.started_at.desc(), V2Call.id.desc()).limit(limit).all()
 
 
-def loose(user_id: int | None, limit: int = 100) -> list[V2Call]:
+def loose(user_id: int | None, limit: int = 1000) -> list[V2Call]:
     """Ligações sem lead: da pessoa, ou do time inteiro (user_id vazio)."""
     query = V2Call.query.filter(V2Call.lead_id.is_(None), V2Call.status == "encerrada", V2Call.hidden.is_(False))
     if user_id:

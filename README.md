@@ -296,7 +296,10 @@ Tela **Comercial → Ligações** (`app/v2/telefonia.py`). Cada pessoa cola o pr
   navegador, e depois o lead. O aviso de fim (`/webhooks/api4com/<chave da pessoa>`) registra duração, resultado e gravação.
 - **Discadas direto no Webphone e recebidas** não geram aviso: entram pela lista de chamadas, buscada enquanto a pessoa usa
   o sistema (no máximo a cada 5 minutos) e uma vez por dia por `/tarefas/ligacoes` (usa `CRON_SECRET`). O lead é achado
-  pelo telefone; sem lead, a ligação fica em *Ligações sem lead*.
+  pelo telefone; sem card, o número é procurado nas bases e no
+  Pipedrive (mostra o nome e permite criar o card); fora de tudo, fica em *Números sem cadastro*.
+- **Golden hour e Power Hour** (`app/v2/power_hour.py`): últimos 30 dias, com as ligações da API4COM; antes da primeira ligação da
+  pessoa por ela, valem as do Pipedrive.
 - O token fica criptografado com uma chave derivada da `SECRET_KEY`: se ela mudar, cada pessoa conecta de novo.
 - Trocar a senha na API4COM invalida o token; a tela pede um novo.
 

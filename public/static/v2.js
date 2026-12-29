@@ -1882,3 +1882,39 @@
       .catch(function (err) { b.disabled = false; show("Ligações", err.message || "Não deu para buscar agora.", true); });
   });
 })();
+
+// Links que só trocam o conteúdo da mesma tela (mês e dia do calendário) e o relógio do Power Hour (2.0.0-alfa.164).
+(function () {
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("a[data-soft]");
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !window.bpRefresh) return;
+    e.preventDefault();
+    window.bpRefresh(a.href);
+  });
+
+  var tick = null, poll = null;
+  function clock() {
+    clearInterval(tick); clearInterval(poll);
+    var el = document.querySelector("[data-power-left]");
+    if (!el) return;
+    var end = Date.now() + Number(el.dataset.powerLeft) * 1000;
+    tick = setInterval(function () {
+      var left = Math.max(Math.round((end - Date.now()) / 1000), 0);
+      el.textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+      if (left) return;
+      clearInterval(tick); clearInterval(poll);
+      var done = function () { window.bpToast([{ text: "Power Hour concluído: 60 minutos.", kind: "success" }]); };
+      if (document.querySelector("dialog[open]")) done(); else window.bpRefresh(location.href).then(done);
+    }, 1000);
+    poll = setInterval(function () {
+      if (document.hidden) return;
+      fetch(el.dataset.powerUrl, { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (now) {
+        var out = document.querySelector("[data-power-count]");
+        if (!out || now.calls === undefined) return;
+        out.textContent = now.calls + (now.calls === 1 ? " ligação · " : " ligações · ") + now.answered + (now.answered === 1 ? " conversa" : " conversas");
+      }).catch(function () {});
+    }, 60000);
+  }
+  document.addEventListener("v2:page", clock);
+  clock();
+})();

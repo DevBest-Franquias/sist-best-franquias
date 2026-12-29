@@ -1,6 +1,7 @@
 """Tabelas da nova versão (v2). Todas começam com "v2_": nenhuma tabela do sistema atual é alterada."""
 
 import json
+from datetime import datetime, timedelta
 
 from ..models import db, utcnow
 
@@ -424,6 +425,25 @@ class V2Call(db.Model):
     answered_at = db.Column(db.DateTime)
     ended_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, nullable=False)
+
+
+class V2PowerHour(db.Model):
+    """Bloco de Power Hour (2.0.0-alfa.164): 60 minutos só para ligar. O resultado sai das ligações da API4COM feitas pela
+    pessoa dentro do bloco (power_hour.py). Os blocos do sistema atual (power_hour) seguem lá, só lidos."""
+
+    __tablename__ = "v2_power_hour"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False, index=True)  # User.id
+    started_at = db.Column(db.DateTime, nullable=False, index=True)  # horário de Brasília
+    ended_at = db.Column(db.DateTime)  # vazio: em andamento, ou fechado sozinho aos 60 minutos
+
+    BLOCK = timedelta(minutes=60)
+
+    @property
+    def end(self) -> datetime:
+        limit = self.started_at + self.BLOCK
+        return min(self.ended_at, limit) if self.ended_at else limit
 
 
 # ------------------------------------------------------------------ Implantação do franqueado (onboarding.py)

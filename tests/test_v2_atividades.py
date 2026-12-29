@@ -408,7 +408,7 @@ def test_activities_inside_sdr_closer_and_onboarding(app, client):
     assert "Ligar para o lead" in page(client, "sdr") and "Mandar a COF" not in page(client, "sdr")
     closer_page = page(client, "closer")
     assert "Mandar a COF" in closer_page and "Ligar para o lead" not in closer_page
-    assert 'name="funcao" value="closer"' in closer_page and "funcao=closer" in closer_page.split("bp-seg")[1]
+    assert 'name="funcao" value="closer"' in closer_page and "funcao=closer" in closer_page.split("bp-calnav")[1]
     onb_page = page(client, "onboarding")
     assert "Marcar a implantacao" in onb_page and "Mandar a COF" not in onb_page
     # cada pessoa, sem a função no endereço, cai no próprio papel, com o item certo aceso no menu
