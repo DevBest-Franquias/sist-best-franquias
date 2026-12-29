@@ -7,7 +7,7 @@ import pytest
 
 from .conftest import login
 
-SCREENS = ["/v2/gestao/metas", "/v2/crm/bases", "/v2/comercial/bases/", "/v2/comercial/metas"]
+SCREENS = ["/v2/gestao/metas", "/v2/gestao/metas?ver=definir", "/v2/crm/bases", "/v2/comercial/bases/", "/v2/comercial/metas"]
 
 
 @pytest.mark.parametrize("url", SCREENS)
@@ -20,5 +20,9 @@ def test_scripts_da_tela_sao_marcados(app, url):
 
 
 def test_metas_guardam_o_que_nao_foi_salvo(app):
-    html = login(app, "admin").get("/v2/gestao/metas").get_data(as_text=True)
-    assert html.count("data-goals data-keep") == 2  # um formulário por time
+    client = login(app, "admin")
+    for indicator in ("m:calls", "m:meet"):
+        client.post("/v2/gestao/metas/nova", data={"area": "sdr", "indicador": indicator, "de": "2027-01", "ate": "2027-02",
+                                                   "meta_area": "10"})
+    html = client.get("/v2/gestao/metas?ver=definir&area=sdr&ano=2027").get_data(as_text=True)
+    assert html.count("data-goals data-keep") == 2  # um formulário por indicador

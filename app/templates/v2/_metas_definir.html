@@ -1,0 +1,81 @@
+{#- Aba Definir metas: os indicadores de uma área, cada um com a grade do ano (a área e cada colaborador) -#}
+{% set info = areas[area] %}
+<nav class="kp-areas" aria-label="Área">
+  {% for key, a in areas.items() %}<a class="{{ 'on' if area == key }}" href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ver='definir', area=key, ano=year) }}">{{ icon(a.icon, 14) }}{{ a.label }}</a>{% endfor %}
+</nav>
+<div class="kp-bar">
+  <nav class="month-nav" aria-label="Ano">
+    <a class="icon-btn" href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ver='definir', area=area, ano=year - 1) }}" aria-label="Ano anterior">{{ icon('chevron-left', 16) }}</a>
+    <strong class="month-label">{{ year }}</strong>
+    <a class="icon-btn" href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ver='definir', area=area, ano=year + 1) }}" aria-label="Próximo ano">{{ icon('chevron-right', 16) }}</a>
+  </nav>
+  <a class="btn btn-primary kp-new" href="{{ url_for('v2.goal_new', area=area, ano=year) }}" data-modal>{{ icon('plus', 16) }}Nova meta</a>
+</div>
+
+{% for v in views %}
+{% set own = v.months('') %}
+<section class="card v2-goals" id="kpi-{{ v.id }}">
+  <div class="v2-goals-head">
+    <h2>{{ v.name }}</h2>
+    <span class="bp-bd {{ 'brand' if v.measured }}">{{ 'Medido pelo BestPipe' if v.measured else 'Resultado lançado à mão' }}</span>
+    <span class="kp-tools">
+      <a class="btn btn-sm" href="{{ url_for('v2.goal_new', area=area, ano=year, kpi=v.id) }}" data-modal>{{ icon('calendar-range', 14) }}Preencher vários meses</a>
+      {% if not v.measured %}<a class="icon-btn" href="{{ url_for('v2.goal_edit', kpi_id=v.id, ano=year) }}" data-modal aria-label="Editar {{ v.name }}" title="Editar">{{ icon('pencil', 14) }}</a>{% endif %}
+      <form method="post" action="{{ url_for('v2.goal_delete', kpi_id=v.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ano" value="{{ year }}"><button class="icon-btn v2-danger-text" type="submit" aria-label="Excluir {{ v.name }}" title="Excluir" data-confirm="Excluir {{ v.name }} das metas de {{ info.label }}? As metas da área e dos colaboradores neste indicador saem da tela.">{{ icon('trash-2', 14) }}</button></form>
+    </span>
+  </div>
+  <form method="post" action="{{ url_for('v2.save_goals') }}" class="v2-goals-form" data-goals data-keep{{ ' data-mean' if v.pct }}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="ano" value="{{ year }}">
+    <input type="hidden" name="kpi" value="{{ v.id }}">
+    <div class="v2-scroll">
+    <table class="v2-goals-table">
+      <thead><tr><th>{{ {'pct': 'Em %', 'brl': 'Em R$'}.get(v.row.unit, 'Quantidade') }}</th>{% for m in months %}<th class="num">{{ m }}</th>{% endfor %}<th class="num">{{ 'Média' if v.pct else 'Ano' }}</th></tr></thead>
+      <tbody>
+        {% for row in [{'key': '', 'name': 'Meta da área', 'user': none}] + people if not row.key or row.key in v.owners() or row.key.startswith('u') %}
+        {% set values = v.months(row.key) %}
+        <tr class="{{ 'is-team' if not row.key }}" data-row="{{ 'person' if row.key else 'team' }}">
+          <th scope="row">{% if row.key %}<span class="kp-who">{{ avatar(row.user, 'v2-avatar bp-fav') }}<span>{{ row.name }}{% if not row.user %} <small class="muted">sem usuário</small>{% endif %}</span></span>{% else %}{{ row.name }}{% endif %}</th>
+          {% for x in values %}
+          <td><input class="v2-goal-input" name="m:{{ slug(row.key) }}:{{ loop.index0 }}" value="{{ goal_num(x) }}" inputmode="decimal" autocomplete="off" aria-label="{{ row.name }}, {{ months[loop.index0] }}" data-month="{{ loop.index0 }}"></td>
+          {% endfor %}
+          <td class="num strong" data-row-total>{{ goal_num(v.year_total(values)) or '–' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      {% if not v.pct %}
+      <tfoot>
+        <tr><th scope="row">Soma dos colaboradores</th>{% for _m in months %}<td class="num" data-sum="{{ loop.index0 }}">–</td>{% endfor %}<td class="num strong" data-sum="a">–</td></tr>
+        <tr><th scope="row">Diferença para a área</th>{% for _m in months %}<td class="num" data-diff="{{ loop.index0 }}">–</td>{% endfor %}<td class="num strong" data-diff="a">–</td></tr>
+      </tfoot>
+      {% endif %}
+    </table>
+    </div>
+    <div class="v2-goals-actions">
+      <button class="btn btn-primary" type="submit">{{ icon('check-circle', 16) }}Salvar metas</button>
+      <span class="muted" data-dirty hidden>Alterações não salvas</span>
+    </div>
+  </form>
+</section>
+{% else %}
+<div class="card kp-none">
+  <span class="kp-ico">{{ icon(info.icon, 22) }}</span>
+  <h2>Nenhuma meta em {{ info.label }}</h2>
+  <p class="muted">Escolha um indicador e defina a meta da área e de cada colaborador.</p>
+  <a class="btn btn-primary" href="{{ url_for('v2.goal_new', area=area, ano=year) }}" data-modal>{{ icon('plus', 16) }}Nova meta</a>
+</div>
+{% endfor %}
+
+{% if vis %}
+<section class="card" id="o-que-cada-um-ve">
+  <div class="card-head"><h3>{{ icon('eye', 18) }} O que o {{ info.label if area == 'sdr' else 'closer' }} vê em Metas e KPI’s</h3></div>
+  <p class="muted">Cada um vê só os próprios números. Marque os indicadores que aparecem.</p>
+  <form method="post" action="{{ url_for('v2.save_goal_vis') }}" data-keep>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="ano" value="{{ year }}">
+    <input type="hidden" name="funcoes" value="{{ area }}">
+    <div class="bp-vgrid">{% for x in ind %}<label class="bp-ckl"><input type="checkbox" name="{{ area }}_vis_{{ x.k }}" value="1" {{ 'checked' if vis[x.k] }}> {{ x.l }}</label>{% endfor %}</div>
+    <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button></div>
+  </form>
+</section>
+{% endif %}

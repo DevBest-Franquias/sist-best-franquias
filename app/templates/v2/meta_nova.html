@@ -1,0 +1,54 @@
+{% extends "v2/layout.html" %}
+{% block title %}Nova meta{% endblock %}
+{% macro month_options(chosen) %}{% for m in months %}<option value="{{ m.strftime('%Y-%m') }}" {{ 'selected' if m == chosen }}>{{ month_names[m.month - 1]|capitalize }} de {{ m.year }}</option>{% endfor %}{% endmacro %}
+{% block content %}
+<div class="bp-modal kp-modal" data-modal-body>
+  <header class="dialog-head">
+    <div><h2>Nova meta</h2><p class="muted">A meta vale para cada mês do período escolhido.</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ver='definir', area=area) }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
+  </header>
+  <form method="post" action="{{ url_for('v2.goal_new') }}" data-new-goal>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field"><span>Área</span>
+      <select name="area" data-goal-area>{% for key, p in parts.items() %}<option value="{{ key }}" {{ 'selected' if key == area }}>{{ p.label }}</option>{% endfor %}</select></label>
+    {% for key, p in parts.items() %}
+    <fieldset class="kp-part" data-goal-part="{{ key }}" {{ 'hidden disabled' if key != area }}>
+      <label class="field"><span>Indicador</span>
+        <select name="indicador" data-goal-ind required>
+          {% if p.metrics or p.manual %}<option value="">Escolha o indicador</option>{% endif %}
+          {% if p.metrics %}<optgroup label="Medidos pelo BestPipe">{% for x in p.metrics %}<option value="m:{{ x.k }}" {{ 'selected' if chosen == 'm:' ~ x.k }}>{{ x.l }}</option>{% endfor %}</optgroup>{% endif %}
+          {% if p.manual %}<optgroup label="Resultado lançado à mão">{% for v in p.manual %}<option value="k:{{ v.id }}" {{ 'selected' if chosen == 'k:' ~ v.id }}>{{ v.name }}</option>{% endfor %}</optgroup>{% endif %}
+          <option value="novo">Outro indicador</option>
+        </select></label>
+      {% set new_only = not (p.metrics or p.manual) %}
+      <div class="kp-custom" data-goal-custom {{ 'hidden' if not new_only }}>
+        <label class="field"><span>Nome do indicador</span><input name="nome" maxlength="80" autocomplete="off" placeholder="Ex.: {{ {'marketing': 'Leads gerados', 'ongoing': 'Visitas às unidades', 'onboarding': 'Treinamentos concluídos'}.get(key, 'Indicações recebidas') }}" required {{ 'disabled' if not new_only }}></label>
+        <div class="kp-two">
+          <label class="field"><span>Unidade</span><select name="unidade" {{ 'disabled' if not new_only }}>{% for u, text in units.items() %}<option value="{{ u }}">{{ text }}</option>{% endfor %}</select></label>
+          <label class="field"><span>Resultado bom</span><select name="sentido" {{ 'disabled' if not new_only }}><option value="maior">Quanto maior, melhor</option><option value="menor">Quanto menor, melhor</option></select></label>
+        </div>
+      </div>
+    </fieldset>
+    {% endfor %}
+    <div class="kp-two">
+      <label class="field"><span>De</span><select name="de">{{ month_options(first) }}</select></label>
+      <label class="field"><span>Até</span><select name="ate">{{ month_options(last) }}</select></label>
+    </div>
+    <label class="field"><span>Meta da área por mês</span><input name="meta_area" inputmode="decimal" autocomplete="off" placeholder="Ex.: 40" data-goal-total></label>
+    <div class="kp-each-h"><b>Meta de cada colaborador por mês</b><button class="btn btn-sm" type="button" data-goal-split>Dividir igualmente</button></div>
+    {% for key, p in parts.items() %}
+    <fieldset class="kp-part kp-each" data-goal-part="{{ key }}" {{ 'hidden disabled' if key != area }}>
+      {% for u in p.people %}<label class="kp-line">{{ avatar(u, 'v2-avatar bp-fav') }}<span class="grow">{{ u.display_name }}</span><input name="meta_u{{ u.id }}" inputmode="decimal" autocomplete="off" placeholder="Sem meta" aria-label="Meta de {{ u.display_name }}" data-goal-one></label>
+      {% else %}<p class="muted small">Ninguém tem a função desta área em Usuários. Escolha a pessoa abaixo.</p>{% endfor %}
+    </fieldset>
+    {% endfor %}
+    <div class="kp-line"><select name="outra" class="grow" data-people-pick aria-label="Outra pessoa"><option value="">Outra pessoa</option>{% for u in everyone %}{{ person_option(u) }}{% endfor %}</select><input name="meta_outra" inputmode="decimal" autocomplete="off" placeholder="Sem meta" aria-label="Meta da outra pessoa" data-goal-one></div>
+    <p class="muted small" data-goal-sum hidden></p>
+    <div class="form-actions">
+      <a class="btn" href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ver='definir', area=area) }}" data-dialog-close>Cancelar</a>
+      <button class="btn btn-primary" type="submit">{{ icon('check', 15) }}Salvar meta</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='v2-metas.js') }}" data-swap></script>{% endblock %}

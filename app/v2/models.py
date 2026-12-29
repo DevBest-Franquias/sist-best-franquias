@@ -442,6 +442,39 @@ class V2Notice(db.Model):
     seen_at = db.Column(db.DateTime)
 
 
+class V2Kpi(db.Model):
+    """Indicador com meta de uma área (kpis.py, 2.0.0-alfa.168): medido pelo BestPipe (metric) ou lançado à mão."""
+
+    __tablename__ = "v2_kpi"
+
+    id = db.Column(db.Integer, primary_key=True)
+    area = db.Column(db.String(20), nullable=False, index=True)  # chave de kpis.AREAS
+    name = db.Column(db.String(120), nullable=False)
+    metric = db.Column(db.String(20), nullable=False, default="")  # chave de kpis.METRIC; vazio: lançado à mão
+    unit = db.Column(db.String(5), nullable=False, default="")  # chave de kpis.UNITS
+    lower = db.Column(db.Boolean, nullable=False, default=False)  # quanto menor, melhor
+    position = db.Column(db.Integer, nullable=False, default=0)
+    active = db.Column(db.Boolean, nullable=False, default=True)  # excluído sai das telas e fica guardado
+    created_at = db.Column(db.DateTime)
+
+
+class V2KpiGoal(db.Model):
+    """Meta (e resultado lançado à mão) de um indicador num mês, da área ou de um colaborador."""
+
+    __tablename__ = "v2_kpi_goal"
+    __table_args__ = (db.UniqueConstraint("kpi_id", "person", "year", "month"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    kpi_id = db.Column(db.Integer, nullable=False, index=True)
+    person = db.Column(db.String(100), nullable=False, default="")  # "" a área; "u<id>"; "n:<nome>" sem usuário
+    year = db.Column(db.Integer, nullable=False)
+    month = db.Column(db.Integer, nullable=False)
+    target = db.Column(db.Float)
+    actual = db.Column(db.Float)
+    updated_by = db.Column(db.Integer)
+    updated_at = db.Column(db.DateTime)
+
+
 class V2PowerHour(db.Model):
     """Bloco de Power Hour (2.0.0-alfa.165): 60 minutos só para ligar. O resultado sai das ligações da API4COM feitas pela
     pessoa dentro do bloco (power_hour.py). Os blocos do sistema atual (power_hour) seguem lá, só lidos."""

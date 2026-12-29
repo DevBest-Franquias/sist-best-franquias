@@ -492,54 +492,6 @@ def test_native_screens_survive_legacy_errors(app, monkeypatch):
         assert master.get(path).status_code == 200, path
 
 
-def test_team_goals(app):
-    """Metas do time: meta mensal do time e de cada colaborador, no formato que o simulador hospedado já usava."""
-    make_master(app)
-    master = login(app, "admin")
-    with app.app_context():  # dado salvo pela versão hospedada (2.0.0-alfa.1) continua aparecendo
-        db.session.add(V2Document(space="simulador", collection="metas", doc_id="antigo",
-                                  data=json.dumps({"ano": 2027, "equipe": "closer", "tipo": "colab", "nome": "Bruno",
-                                                   "ordem": 1, "m": [3] * 12})))
-        db.session.commit()
-    page = master.get("/v2/gestao/metas?ano=2027").get_data(as_text=True)
-    assert "Time SDR" in page and "Time closer" in page and "Bruno" in page and 'value="3"' in page
-
-    assert master.post("/v2/gestao/metas/colaborador", data={"ano": 2027, "equipe": "sdr", "nome": "  Ana   Souza "}).status_code == 302
-    assert master.post("/v2/gestao/metas/colaborador", data={"ano": 2027, "equipe": "sdr", "nome": " "}).status_code == 302
-    with app.app_context():
-        people = [d for d in V2Document.query.filter_by(collection="metas") if d.as_dict().get("nome") == "Ana Souza"]
-        assert len(people) == 1
-        ana = people[0].doc_id
-    form = {"ano": 2027, "equipe": "sdr", "indicador": "reuniões agendadas", "m:2027-sdr-time:0": "20",
-            f"m:{ana}:0": "12,5", f"m:{ana}:1": "1.000", "m:antigo:0": "99"}  # linha de outro time: ignorada
-    response = master.post("/v2/gestao/metas/salvar", data=form, follow_redirects=True)
-    page = response.get_data(as_text=True)
-    assert "salvas" in page and 'value="12,5"' in page and 'value="1.000"' in page and "-7,5" in page
-    assert '<option value="Reuniões agendadas" selected>' in page  # 2.0.0-alfa.35: indicador numa lista (o que o BestPipe mede)
-    with app.app_context():
-        team = V2Document.query.filter_by(doc_id="2027-sdr-time").one().as_dict()
-        assert team["m"][0] == 20 and team["tipo"] == "time" and team["equipe"] == "sdr"
-        assert V2Document.query.filter_by(doc_id="antigo").one().as_dict()["m"][0] == 3
-        assert V2Document.query.filter_by(collection="equipes", doc_id="sdr").one().as_dict() == {"indicador": "reuniões agendadas"}
-        assert V2Document.query.filter_by(doc_id="2027-sdr-time").one().updated_by == User.query.filter_by(username="admin").one().id
-
-    wrong = master.post("/v2/gestao/metas/salvar", data={**form, f"m:{ana}:0": "abc", "m:2027-sdr-time:0": "30"},
-                        follow_redirects=True)
-    assert "não são números" in wrong.get_data(as_text=True)
-    with app.app_context():  # nada salvo quando algum valor é inválido
-        assert V2Document.query.filter_by(doc_id="2027-sdr-time").one().as_dict()["m"][0] == 20
-    assert master.post("/v2/gestao/metas/salvar", data={"ano": 2027, "equipe": "sdr", "m:x:12": "1"}).status_code == 400
-    assert master.post("/v2/gestao/metas/salvar", data={"ano": 2027, "equipe": "outro"}).status_code == 400
-    assert master.post("/v2/gestao/metas/salvar", data={"ano": 1, "equipe": "sdr"}).status_code == 400
-
-    assert master.post("/v2/gestao/metas/remover", data={"ano": 2027, "id": "2027-sdr-time"}).status_code == 404
-    assert master.post("/v2/gestao/metas/remover", data={"ano": 2027, "id": ana, "equipe": "sdr"}).status_code == 302
-    page = master.get("/v2/gestao/metas?ano=2027").get_data(as_text=True)
-    assert "Ana Souza removido" in page and 'aria-label="Ana Souza, Jan"' not in page
-    assert "Nenhum colaborador em 2026" in master.get("/v2/gestao/metas?ano=2026").get_data(as_text=True)
-    assert master.get("/v2/gestao/metas?ano=99999").status_code == 404
-
-
 def test_simulator_scenario_saved_per_person(app):
     make_master(app)
     master = login(app, "admin")
@@ -661,7 +613,7 @@ def test_legacy_untouched_by_v2(app, client):
     with app.app_context():
         comum_id = User.query.filter_by(username="comum").one().id
     master.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"cargo": "gestor"})
-    master.post("/v2/gestao/metas/colaborador", data={"ano": 2027, "equipe": "sdr", "nome": "Ana"})
+    master.post("/v2/gestao/metas/nova", data={"area": "sdr", "indicador": "m:meet", "de": "2027-01", "ate": "2027-12", "meta_area": "9"})
     with app.app_context():
         after = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
                  for t in db.metadata.sorted_tables if not t.name.startswith("v2_")}
@@ -761,7 +713,8 @@ def test_sidebar_sections_configured_by_master(app, client, user_client):
     # 2.0.0-alfa.35: Leads sai do menu (os leads se veem nos pipelines e em Bases de leads) e Metas e KPI’s da operação
     # vai para a Gestão à Vista
     assert ">Leads<" not in nav and "funcao=operacao" not in nav
-    assert "funcao=operacao" in _area_list(client.get("/v2/gestao/metas").get_data(as_text=True))[1]
+    leader = _area_list(client.get("/v2/gestao/metas").get_data(as_text=True))[1]  # uma tela só (2.0.0-alfa.168)
+    assert leader.count(">Metas e KPI’s<") == 1 and ">Metas do time<" not in leader and "funcao=operacao" not in leader
     # 2.0.0-alfa.28: Comercial na ordem Painel, SDR, Closer e o resto embaixo; Reuniões entrou no Painel
     assert ">Reuniões<" not in nav and ">Painel do CRM<" not in nav and ">Painel<" in nav
     assert nav.index(">Painel<") < nav.index('data-group="sdr"') < nav.index('data-group="closer"') < nav.index(">Bases de leads<")

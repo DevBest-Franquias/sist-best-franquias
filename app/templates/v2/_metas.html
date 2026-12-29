@@ -1,27 +1,31 @@
-{#- Peças de Metas e KPI’s: cartão de meta e o resumo do mês por pessoa (tela de cada função e a da operação) -#}
-{% macro gcard(c) -%}
-<div class="bp-gcard {{ 'main' if c.main }} {{ c.st }}">
-  <div class="gh">{% if c.main %}<span class="bp-bd brand">{{ icon('star', 12) }}Meta principal</span>{% endif %}<span>{{ c.label }} · {{ 'no mês' if c.per == 'mes' else 'por dia' }}{% if c.team %} · equipe ({{ c.people }}){% endif %}</span></div>
-  <b class="gv">{{ c.big }}<small> / {{ c.of }}</small></b>
-  <div class="bp-gbar"><i style="width:{{ c.bar }}%"></i></div>
-  <small>{{ c.sub }}</small>
-</div>
+{#- Peças de Metas e KPI’s (kpis.py): o cartão de um indicador e a tabela de colaboradores × indicadores -#}
+{% macro kpi_tag(c) -%}
+{% if c.tag %}<span class="bp-bd {{ {'ok': 'green', 'low': 'amber'}.get(c.st, '') }}">{{ c.tag }}</span>{% endif %}
 {%- endmacro %}
 
-{% macro summary_table(role, summary, month) -%}
-{% if summary %}
+{% macro kpi_card(c, result_url='') -%}
+<article class="kp-card {{ c.st }}">
+  <div class="kp-card-h"><h4>{{ c.label }}</h4>{{ kpi_tag(c) }}</div>
+  <p class="kp-val"><b>{{ c.big }}</b>{% if c.of %}<span>de {{ c.of }}</span>{% endif %}{% if c.pct is not none %}<em>{{ c.pct }}%</em>{% endif %}</p>
+  <div class="bp-gbar"><i style="width:{{ c.bar }}%"></i></div>
+  <div class="kp-card-f"><small>{{ c.sub }}</small>{% if result_url and not c.measured %}<a class="btn btn-sm btn-ghost" href="{{ result_url }}" data-modal>{{ icon('pencil', 12) }}Lançar resultado</a>{% endif %}</div>
+</article>
+{%- endmacro %}
+
+{% macro people_table(area, label, t, month) -%}
+{% if t and t.rows %}
 <section class="bp-panel">
-  <div class="bp-ph"><h3>Resumo do mês por {{ 'SDR' if role == 'sdr' else 'closer' }}</h3><span class="muted small">Clique no nome para ver o detalhe</span></div>
-  <div class="table-wrap"><table class="table bp-mt">
-    <thead><tr><th>{{ 'SDR' if role == 'sdr' else 'Closer' }}</th>{% for g, _v, _t in summary[0].mains %}<th>{{ indk[g.ind].s }} · meta</th>{% endfor %}{% for x, _v in summary[0].others %}<th>{{ x.s }}</th>{% endfor %}</tr></thead>
+  <div class="bp-ph"><h3>Por colaborador</h3><span class="muted small">Clique no nome para ver o detalhe</span></div>
+  <div class="table-wrap"><table class="table bp-mt kp-table">
+    <thead><tr><th>Colaborador</th>{% for v in t.kpis %}<th class="kp-goal">{{ v.name }}</th>{% endfor %}{% for x in t.others %}<th>{{ x.s }}</th>{% endfor %}</tr></thead>
     <tbody>
-      {% for s in summary %}
+      {% for p in t['rows'] %}
       <tr>
-        <td class="strong"><a href="{{ url_for('v2.crm_metas', funcao=role, pessoa=s.user.id, mes=month.strftime('%Y-%m')) }}">{{ s.user.display_name }}</a></td>
-        {% for g, v, t in s.mains %}{% set p = value_of(g.ind, v) %}
-        <td class="n"><b>{{ fmt(g.ind, v) }}</b>{% if t %} <span class="muted">/ {{ t }}{{ '%' if indk[g.ind].pct }}</span> <span class="bp-bd {{ 'green' if p is not none and p >= t }}">{{ '—' if p is none else ((p * 100 / t)|round|int ~ '%') }}</span>{% else %} <span class="muted">sem meta</span>{% endif %}</td>
+        <td class="strong"><a class="kp-who" href="{% if crm_can('gestao') %}{{ url_for('v2.block_tab', block='gestao', tab='metas', pessoa=p.key, mes=month.strftime('%Y-%m')) }}{% else %}{{ url_for('v2.crm_metas', funcao=area, pessoa=p.user.id if p.user, mes=month.strftime('%Y-%m')) }}{% endif %}">{{ avatar(p.user, 'v2-avatar bp-fav') }}{{ p.name }}</a></td>
+        {% for c in p.cells %}
+        <td class="n kp-goal"><div class="kp-cell {{ c.st }}"><span><b>{{ c.big }}</b>{% if c.of %} <small>/ {{ c.of }}</small>{% if c.pct is not none %}<em>{{ c.pct }}%</em>{% endif %}{% else %} <small>sem meta</small>{% endif %}</span>{% if c.of %}<i class="bp-gbar"><i style="width:{{ c.bar }}%"></i></i>{% endif %}</div></td>
         {% endfor %}
-        {% for x, v in s.others %}<td class="n">{{ fmt(x.k, v) }}</td>{% endfor %}
+        {% for text in p.others %}<td class="n">{{ text }}</td>{% endfor %}
       </tr>
       {% endfor %}
     </tbody>

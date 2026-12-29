@@ -432,6 +432,83 @@ def _notificacoes(conn) -> None:
     """2.0.0-alfa.167: tabela v2_notice (criada pelo create_all)."""
 
 
+def _metas_por_area(conn) -> None:
+    """2.0.0-alfa.168: metas do time (documentos do simulador) copiadas para v2_kpi e v2_kpi_goal; os documentos ficam
+    como estavam. O colaborador, que era só um nome, vira o usuário com esse nome (sem usuário, o nome é mantido). Quem
+    tinha a sessão Metas e KPI’s da operação passa a ter a tela única."""
+    plain = lambda s: " ".join(unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower().split())  # noqa: E731
+    measured = {"sdr": {"calls": ("Ligações realizadas",), "conv": ("Ligações conectadas",),
+                        "uTry": ("Contatos únicos com tentativa de ligação", "Contatos únicos com tentativa"),
+                        "uConv": ("Contatos únicos com conversa",), "meet": ("Reuniões agendadas",),
+                        "resch": ("Reuniões reagendadas",), "show": ("Reuniões realizadas",),
+                        "rate": ("Comparecimento (Show)",)},
+                "closer": {"c_meet": ("Reuniões marcadas para o dia", "Reuniões do dia"),
+                           "c_show": ("Reuniões realizadas",), "c_rate": ("Comparecimento (Show)",),
+                           "c_cof": ("COFs enviadas",), "c_won": ("Contratos assinados",)}}
+    rows = []
+    for collection, doc_id, data in conn.execute(text(
+            "SELECT collection, doc_id, data FROM v2_document WHERE space = 'simulador' AND collection IN "
+            "('metas', 'equipes')")).all():
+        try:
+            value = json.loads(data or "{}")
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            rows.append((collection, doc_id, value))
+    users = [(i, {plain(name or email or username), plain(name), plain(username)} - {""}, plain(name or email or username))
+             for i, name, email, username in conn.execute(text(
+                 'SELECT id, name, email, username FROM "user" ORDER BY active DESC, id')).all()]
+
+    def owner(raw: str) -> str:
+        name = plain(raw)
+        exact = [i for i, names, _ in users if name in names]
+        first = [i for i, _, shown in users if name and shown.split()[:1] == name.split()[:1]]
+        found = exact[:1] or (first if len(first) == 1 else [])
+        return f"u{found[0]}" if found else f"n:{' '.join((raw or 'Sem nome').split())[:80]}"
+
+    for area, metrics in measured.items():
+        label = next((str(v.get("indicador") or "") for c, i, v in rows if c == "equipes" and i == area), "").strip()
+        goals = {}
+        for collection, _doc_id, value in sorted(rows, key=lambda r: (r[2].get("ordem") or 0, r[1])):
+            if collection != "metas" or value.get("equipe") != area or value.get("tipo") not in ("time", "colab"):
+                continue
+            try:
+                year = int(value.get("ano"))
+            except (TypeError, ValueError):
+                continue
+            person = "" if value["tipo"] == "time" else owner(str(value.get("nome") or ""))
+            if any(k[:2] == (person, year) for k in goals):  # dois nomes da mesma pessoa: o segundo segue pelo nome
+                person = f"n:{' '.join(str(value.get('nome') or 'Sem nome').split())[:80]}"
+            for month, amount in enumerate(list(value.get("m") or [])[:12], 1):
+                try:
+                    if amount not in (None, ""):
+                        goals[(person, year, month)] = float(amount)
+                except (TypeError, ValueError):
+                    continue
+        if not goals:
+            continue
+        metric = next((k for k, names in metrics.items() if plain(label) in {plain(n) for n in names}), "")
+        name = metrics[metric][0] if metric else (label[:120] or "Meta do time")
+        conn.execute(text("INSERT INTO v2_kpi (area, name, metric, unit, lower, position, active, created_at) VALUES "
+                          "(:a, :n, :m, :u, :f, 1, :t, CURRENT_TIMESTAMP)"),
+                     {"a": area, "n": name, "m": metric, "u": "pct" if metric in ("rate", "c_rate") else "", "f": False,
+                      "t": True})
+        kpi_id = conn.execute(text("SELECT MAX(id) FROM v2_kpi")).scalar()
+        for (person, year, month), amount in goals.items():
+            conn.execute(text("INSERT INTO v2_kpi_goal (kpi_id, person, year, month, target, updated_at) VALUES "
+                              "(:k, :p, :y, :m, :t, CURRENT_TIMESTAMP)"),
+                         {"k": kpi_id, "p": person, "y": year, "m": month, "t": amount})
+    for user_id, pages in conn.execute(text("SELECT user_id, pages FROM v2_user_access WHERE pages IS NOT NULL")).all():
+        try:
+            marked = json.loads(pages or "{}")
+        except ValueError:
+            continue
+        if isinstance(marked, dict) and marked.pop("crm.metas_operacao", None):
+            marked.setdefault("gestao.metas", "ver")  # era só de olhar: não ganha a edição das metas
+            conn.execute(text("UPDATE v2_user_access SET pages = :p WHERE user_id = :u"),
+                         {"p": json.dumps(marked), "u": user_id})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -464,6 +541,7 @@ MIGRATIONS = [
     (27, "2.0.0-alfa.164 · mensagem padrão de cada atividade e as 50 variações", _variacoes_whatsapp),
     (28, "2.0.0-alfa.165 · Power Hour com as ligações da API4COM", _power_hour),
     (29, "2.0.0-alfa.167 · notificações de cada pessoa no sino", _notificacoes),
+    (30, "2.0.0-alfa.168 · metas e KPI’s por área e por colaborador", _metas_por_area),
 ]
 
 

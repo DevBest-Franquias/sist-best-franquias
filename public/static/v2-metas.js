@@ -1,5 +1,5 @@
-// Metas do time (nova versão): totais, soma dos colaboradores e diferença para a meta do time recalculados
-// enquanto a pessoa digita; aviso de alterações não salvas; confirmação antes de remover alguém.
+// Metas e KPI’s: na grade do ano, totais, soma dos colaboradores e diferença para a meta da área enquanto a pessoa digita e
+// o aviso de alterações não salvas; na janela Nova meta, os campos da área escolhida e a divisão entre os colaboradores.
 (function () {
   "use strict";
   var parse = function (text) {
@@ -16,17 +16,18 @@
   function recalc(form) {
     var sums = new Array(12).fill(0), team = new Array(12).fill(0), bad = false;
     form.querySelectorAll("tbody tr[data-row]").forEach(function (row) {
-      var total = 0;
+      var total = 0, count = 0;
       row.querySelectorAll("input[data-month]").forEach(function (input) {
         var v = parse(input.value), m = Number(input.dataset.month);
         input.classList.toggle("is-invalid", Number.isNaN(v));
         if (Number.isNaN(v)) { bad = true; return; }
         if (v == null) return;
-        total += v;
+        total += v; count += 1;
         if (row.dataset.row === "team") team[m] = v; else sums[m] += v;
       });
-      row.querySelector("[data-row-total]").textContent = total ? fmt(total) : "–";
+      row.querySelector("[data-row-total]").textContent = !count ? "–" : fmt(form.hasAttribute("data-mean") ? total / count : total);
     });
+    if (!form.querySelector("tfoot")) return bad;
     var put = function (key, sum, target) {
       var cellSum = form.querySelector('[data-sum="' + key + '"]');
       var cellDiff = form.querySelector('[data-diff="' + key + '"]');
@@ -39,8 +40,6 @@
     var allSum = 0, allTeam = 0;
     for (var m = 0; m < 12; m++) { put(m, sums[m], team[m]); allSum += sums[m]; allTeam += team[m]; }
     put("a", allSum, allTeam);
-    var yearTotal = form.querySelector("[data-year-total]");
-    if (yearTotal) yearTotal.textContent = allTeam ? fmt(allTeam) : "–";
     return bad;
   }
 
@@ -56,7 +55,6 @@
   });
   document.addEventListener("submit", function (event) {
     var form = event.target;
-    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) { event.preventDefault(); return; }
     if (!form.matches("form[data-goals]")) return;
     if (recalc(form)) {
       event.preventDefault();
@@ -69,6 +67,55 @@
   }, true);
   document.addEventListener("v2:page", function () {  // o que não foi salvo nos outros times volta marcado (evento input)
     dirtyForms.forEach(function (form) { if (!form.isConnected) dirtyForms.delete(form); });
+  });
+
+  function all() { document.querySelectorAll("form[data-goals]").forEach(recalc); }
+  document.addEventListener("v2:page", all);
+  all();
+
+  // Nova meta
+  function newForm(el) { return el.closest && el.closest("form[data-new-goal]"); }
+  function lines(form) {
+    return Array.prototype.filter.call(form.querySelectorAll("fieldset [data-goal-one]"), function (i) { return !i.closest("fieldset").disabled; });
+  }
+  function custom(form) {
+    form.querySelectorAll("fieldset[data-goal-part]").forEach(function (part) {
+      var box = part.querySelector("[data-goal-custom]"), pick = part.querySelector("[data-goal-ind]");
+      if (!box) return;
+      box.hidden = pick.value !== "novo";
+      box.querySelectorAll("input, select").forEach(function (f) { f.disabled = box.hidden; });
+    });
+  }
+  function sum(form) {
+    var note = form.querySelector("[data-goal-sum]"), total = 0, any = false;
+    var area = parse(form.querySelector("[data-goal-total]").value);
+    lines(form).concat([form.querySelector("[name=meta_outra]")]).forEach(function (i) { var v = parse(i.value); if (v != null && !isNaN(v)) { total += v; any = true; } });
+    note.hidden = !any;
+    note.textContent = "Soma dos colaboradores: " + fmt(total) + (area ? " de " + fmt(area) : "");
+  }
+  document.addEventListener("change", function (event) {
+    var form = newForm(event.target);
+    if (!form) return;
+    if (event.target.matches("[data-goal-area]")) {
+      form.querySelectorAll("fieldset[data-goal-part]").forEach(function (part) {
+        part.hidden = part.disabled = part.dataset.goalPart !== event.target.value;
+      });
+      sum(form);
+    }
+    custom(form);
+  });
+  document.addEventListener("input", function (event) {
+    if (event.target.matches("[data-goal-one], [data-goal-total]") && newForm(event.target)) sum(newForm(event.target));
+  });
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-goal-split]");
+    if (!button) return;
+    var form = newForm(button), field = form.querySelector("[data-goal-total]"), total = parse(field.value), list = lines(form);
+    if (!total || !list.length) { field.focus(); return; }
+    var whole = total % 1 === 0, each = whole ? Math.floor(total / list.length) : Math.round(total / list.length * 100) / 100;
+    var rest = whole ? total - each * list.length : 0;  // o que sobra da divisão vai de um em um
+    list.forEach(function (input, i) { input.value = fmt(each + (i < rest ? 1 : 0)); });
+    sum(form);
   });
 
   window.addEventListener("beforeunload", function (event) {

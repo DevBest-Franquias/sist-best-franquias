@@ -420,6 +420,7 @@ def crm_intensidade():
 
 @bp.route("/crm/metas")
 def crm_metas():
+    from . import kpis
     from . import resultados as rs
 
     team = crm.is_team()
@@ -443,9 +444,9 @@ def crm_metas():
     role = (asked if asked in rs.IND else "sdr") if team else \
         (asked if asked in ("sdr", "closer") and asked in functions
          else "closer" if "closer" in functions and "sdr" not in functions else "sdr")
-    if team and request.args.get("funcao") == "operacao" and crm.secoes.can("gestao"):  # Gestão à Vista (alfa.35)
-        return _metas_operacao(rs, cfg, months, month, today)
-    # o que cada função vê se configura em Gestão à Vista → Metas do time, junto com as metas (2.0.0-alfa.35)
+    if request.args.get("funcao") == "operacao" and crm.secoes.can("gestao"):  # tela única em Liderança (alfa.168)
+        return redirect(url_for("v2.block_tab", block="gestao", tab="metas", mes=request.args.get("mes") or None))
+    # as metas e o que cada função vê se definem em Liderança → Metas e KPI’s
     people_list = crm.sdr_choices() if role == "sdr" else crm.closer_choices()
     who = (request.args.get("pessoa", type=int) if team else current_user.id) or None
     group = {who} if who else {u.id for u in people_list}
@@ -455,48 +456,16 @@ def crm_metas():
     shown_days = [d for d in rs.month_days(month) if d <= today]
     table = [(d, rows[d]) for d in shown_days
              if rs.is_business(d) or any((rows[d][x["k"]].d if x.get("pct") else rows[d][x["k"]]) for x in rs.IND[role])]
-    # meta do mês espelhada de Gestão à Vista → Metas do time (2.0.0-alfa.35): a do time ou a da pessoa escolhida
-    m = rs.mirror(role, month, people_list)
-    card = rs.mirror_card(m, m["people"].get(who) if who else m["team"], rows, len(group), month, today)
+    # as metas do mês, da função inteira ou da pessoa escolhida (kpis.py)
+    views, period = kpis.load(month.year, role)[role], kpis.Period(month, today)
+    cards = period.cards(views, f"u{who}" if who else None)
     totals = {x["k"]: rs.total([r for _d, r in table], x["k"]) for x in cols}
-    summary = _summary(rs, role, people_list, m, month, shown_days) if team and not who and len(people_list) > 1 \
-        else []
+    table_people = period.table(role, views, kpis.people_of(role, views, month.month)) \
+        if team and not who and len(people_list) > 1 else None
     return render_template("v2/crm_metas.html", role=role, people_list=people_list, who=who, cols=cols,
-                           cards=[card] if card else [], mirror=m, table=list(reversed(table)), day_goal={},
-                           totals=totals, summary=summary, months=months, month=month, month_names=rs.MONTHS,
+                           cards=cards, table=list(reversed(table)), totals=totals, people_table_data=table_people, months=months, month=month, month_names=rs.MONTHS,
                            today=today, fmt=rs.fmt, value_of=rs.value_of, weekdays=rs.WEEKDAYS, ind=rs.IND,
                            indk=rs.INDK, is_business=rs.is_business, **_common())
-
-
-def _summary(rs, role, people_list, m, month, shown_days) -> list[dict]:
-    """Resumo do mês por pessoa: a meta dela em Gestão à Vista (valor e meta; sem meta, só o valor) e os outros
-    indicadores."""
-    goal = {"ind": m["ind"]} if m["ind"] else None
-    out = []
-    for u in people_list:
-        own = rs.compute(role, {u.id}, month)
-        own_rows = [own[d] for d in shown_days]
-        target = m["people"].get(u.id)
-        out.append({"user": u, "mains": [(goal, rs.total(own_rows, goal["ind"]), None if target is None
-                                          else rs._qty(target))] if goal else [],
-                    "others": [(x, rs.total(own_rows, x["k"])) for x in rs.IND[role] if not goal or x["k"] != goal["ind"]]})
-    return out
-
-
-def _metas_operacao(rs, cfg, months, month, today):
-    """Metas e KPI’s de toda a operação (2.0.0-alfa.33): a meta do mês de cada time, espelhada de Gestão à Vista
-    (2.0.0-alfa.35), e o resumo por pessoa de cada função; o detalhe por dia fica na tela de cada função."""
-    shown_days = [d for d in rs.month_days(month) if d <= today]
-    parts = []
-    for role, label, people_list in (("sdr", "SDR", crm.sdr_choices()), ("closer", "Closer", crm.closer_choices())):
-        group = {u.id for u in people_list}
-        rows = rs.compute(role, group, month)
-        m = rs.mirror(role, month, people_list)
-        card = rs.mirror_card(m, m["team"], rows, len(group), month, today)
-        parts.append({"role": role, "label": label, "people": people_list, "cards": [card] if card else [],
-                      "summary": _summary(rs, role, people_list, m, month, shown_days)})
-    return render_template("v2/crm_metas_operacao.html", parts=parts, months=months, month=month,
-                           month_names=rs.MONTHS, fmt=rs.fmt, value_of=rs.value_of, indk=rs.INDK, **_common())
 
 
 # ------------------------------------------------------------------ Configurações → Dados e integrações

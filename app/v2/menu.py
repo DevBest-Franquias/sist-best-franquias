@@ -68,10 +68,6 @@ _PAGES = [
          "Indicadores do dia e do mês de cada SDR, com as metas do SDR", group="sdr"),
     Page("crm.metas_closer", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "closer"}, "crm_metas",
          "crm", "Indicadores do dia e do mês de cada closer, com as metas do closer", group="closer"),
-    # Metas e KPI’s de toda a operação (SDRs e closers juntos), com o simulador de produtividade (2.0.0-alfa.33); na
-    # Gestão à Vista desde a 2.0.0-alfa.35 (antes no Comercial)
-    Page("crm.metas_operacao", "Metas e KPI’s", "target", "v2.crm_metas", {"funcao": "operacao"}, "gestao", "gestao",
-         "Metas e KPI’s de toda a operação e o simulador de produtividade", team=True),
     Page("crm.cadencias", "Cadências", "repeat", "v2.crm_cadencias", {}, "cadencias", "crm",
          "Tentativas de ligação (T1 e T2), reativação e horário de operação"),
     Page("crm.mensagens", "Mensagens", "message-circle", "v2.crm_mensagens", {}, "mensagens", "crm",
@@ -111,11 +107,11 @@ _PAGES = [
          "Vendas, parcelas, notas e SplitC das unidades (consulta)"),
     Page("gestao.painel", "Painel", "gauge", "v2.block_tab", _block("gestao"), "gestao", "gestao",
          "Planejado × real"),
-    # dentro de Metas e KPI’s da operação (aba), fora do menu desde a 2.0.0-alfa.33
+    # dentro de Metas e KPI’s (aba), fora do menu desde a 2.0.0-alfa.33
     Page("gestao.simulador", "Simulador de produtividade", "calculator", "v2.block_tab", _block("gestao", "simulador"),
          "gestao", "", "Gestão de rendimento"),
-    Page("gestao.metas", "Metas do time", "target", "v2.block_tab", _block("gestao", "metas"), "gestao", "gestao",
-         "Metas mensais por time e colaborador"),
+    Page("gestao.metas", "Metas e KPI’s", "target", "v2.block_tab", _block("gestao", "metas"), "gestao", "gestao",
+         "Metas e resultados de cada área e de cada colaborador"),
     Page("marketing.painel", "Painel", "megaphone", "v2.block_tab", _block("marketing"), "marketing", "marketing"),
     Page("marketing.copy", "Guia de copy e contratos", "file-text", "v2.block_tab", _block("marketing", "copy"),
          "marketing", "marketing", "Sistema próprio, em integração"),
@@ -150,7 +146,7 @@ MENU = [
                "onboarding.painel"]},
     {"id": "ongoing", "label": "Ongoing", "icon": "repeat", "status": "", "pages": ["ongoing.painel", "comissoes"]},
     {"id": "gestao", "label": "Liderança", "icon": "gauge", "status": "",
-     "pages": ["gestao.painel", "gestao.metas", "crm.metas_operacao"]},
+     "pages": ["gestao.painel", "gestao.metas"]},
     {"id": "pipedrive", "label": "Dados do Pipedrive", "icon": "database", "status": "",
      "pages": ["painel", "bestpipe", "pipeline", "metas", "prospeccao", "fila", "ligacoes", "integracao"]},
 ]
@@ -219,12 +215,14 @@ def current_key(fallback: bool = True) -> str | None:
         return "bases"  # bases do CRM, fora do menu desde a 2.0.0-alfa.45
     if endpoint and endpoint.startswith("v2_main.") and secoes.section_of(endpoint, args) in ("envios", "bases"):
         return "bases"  # envios mora dentro de Bases
+    if endpoint and endpoint.startswith("v2.goal_"):
+        return "gestao.metas"  # janelas de Metas e KPI’s
     if endpoint == "v2.block_tab":
         block, tab = args.get("block"), args.get("tab", "painel")
         if block == "comercial":
             return "bases" if tab == "base" else tab
         if (block, tab) == ("gestao", "simulador"):
-            return "crm.metas_operacao"  # aba de Metas e KPI’s da operação
+            return "gestao.metas"  # aba de Metas e KPI’s
         return f"{block}.{tab}"
     return secoes.section_of(endpoint, args)
 
@@ -233,8 +231,6 @@ def _metas_key() -> str:
     """Metas e KPI’s do SDR ou do closer: o que a tela mostra (funcao no endereço; sem ele, a função da pessoa
     quando ela só trabalha um dos funis)."""
     role = request.args.get("funcao")
-    if role == "operacao" and _team() and secoes.can("gestao"):
-        return "crm.metas_operacao"
     if role not in ("sdr", "closer"):
         role = "closer" if secoes.can("funil_vendas") and not secoes.can("funil_sdr") else "sdr"
     return "crm.metas_closer" if role == "closer" else "crm.metas"

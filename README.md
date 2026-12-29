@@ -264,7 +264,7 @@ dados atuais nem nos que chegam do Pipedrive**. Plano completo: [`docs/revamp-v2
   quadro com os negócios abertos de cada funil do Pipedrive; *Onboarding* e *Ongoing* mostram o funil do
   Pipedrive com esse nome, quando existir. Nada é copiado nem alterado.
 - **Gestão de rendimento:** *Gestão à Vista → Simulador de funil* (abre com as taxas reais do time e guarda o
-  cenário de cada pessoa) e *Metas do time* (metas mensais do time e de cada colaborador, salvas no banco).
+  cenário de cada pessoa) e *Metas e KPI’s* (metas mensais de cada área e de cada colaborador, com o resultado do mês).
 - **Versões:** 1.x = sistema atual, 2.x = nova versão. Histórico em [`CHANGELOG.md`](CHANGELOG.md) e em
   */v2/versoes*; cada versão ganha uma marca no repositório (`v1.0.0`, `v2.0.0-alfa.1`…), criada sozinha pelo
   workflow de deploy no primeiro deploy que traz o número novo.

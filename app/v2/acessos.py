@@ -24,9 +24,7 @@ INSIDE = {"bases": ["envios"]}
 CONFIG = [("usuarios", "Usuários"), ("dados", "Dados e integrações"), ("versoes", "Versões"), ("andamento", "Backlog"),
           ("alertas", "Alertas (sino)")]
 # Ações que gravam e não são uma tela do menu: a sessão de onde elas saem
-WRITE_KEYS = {"v2.save_goals": "gestao.metas", "v2.add_goal_person": "gestao.metas",
-              "v2.remove_goal_person": "gestao.metas", "v2.save_goal_vis": "gestao.metas",
-              "v2.save_scenario": "crm.metas_operacao"}
+WRITE_KEYS = {"v2.save_goals": "gestao.metas", "v2.save_goal_vis": "gestao.metas", "v2.save_scenario": "gestao.metas"}
 # Ações nos leads (ficha, mover, registrar): valem as sessões do CRM
 CRM_SECTIONS = {"crm", "funil_sdr", "funil_vendas", "reunioes", "onboarding", "atividades"}
 

@@ -90,8 +90,8 @@ def test_ordem_dos_botoes_da_reuniao(app):
     admin.post(f"{url}/reuniao", data=form)
     _page, focus = _focus(admin, lead_id, "sdr")
     focus = focus.split("<b>Reunião com ")[1]
-    places = [focus.index(text) for text in ("Qualificação SDR", "Link da reunião", "Aguardando confirmação")]
-    assert places == sorted(places) and "Abrir link" not in focus  # ordem da 2.0.0-alfa.144
+    places = [focus.index(text) for text in ("Aguardando confirmação", "Qualificação SDR", "Link da reunião")]
+    assert places == sorted(places) and "Abrir link" not in focus  # status ao lado da data desde a 2.0.0-alfa.168
 
 
 def test_mesma_pessoa_sdr_e_closer(app):

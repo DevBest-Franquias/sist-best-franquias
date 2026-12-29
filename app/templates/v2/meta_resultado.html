@@ -1,0 +1,19 @@
+{% extends "v2/layout.html" %}
+{% block title %}Lançar resultado{% endblock %}
+{% block content %}
+{% set back = url_for('v2.block_tab', block='gestao', tab='metas', mes=month.strftime('%Y-%m')) %}
+<div class="bp-modal kp-modal" data-modal-body>
+  <header class="dialog-head"><div><h2>{{ kpi.name }}</h2><p class="muted">Resultado de {{ month_names[month.month - 1] }} de {{ month.year }} · {{ area.label }}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
+  <form method="post" action="{{ url_for('v2.goal_result', kpi_id=kpi.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="mes" value="{{ month.strftime('%Y-%m') }}"><input type="hidden" name="area" value="{{ area_key }}">
+    <div class="kp-each">
+      {% for p in [{'key': '', 'name': 'Área inteira'}] + people %}{% set t = view.target(p.key, month.month) %}
+      <label class="kp-line">{% if p.key %}{{ avatar(p.user, 'v2-avatar bp-fav') }}{% else %}<span class="kp-ico is-sm">{{ icon(area.icon, 13) }}</span>{% endif %}<span class="grow">{{ p.name }}{% if t is not none %} <small class="muted">meta {{ text_of(kpi.unit, t) }}</small>{% endif %}</span><input name="r_{{ slug(p.key) }}" value="{{ goal_num(view.actual(p.key, month.month)) }}" inputmode="decimal" autocomplete="off" placeholder="{{ {'pct': '%', 'brl': 'R$'}.get(kpi.unit, '0') }}" aria-label="Resultado: {{ p.name }}"></label>
+      {% endfor %}
+    </div>
+    <p class="muted small">Sem o número da área inteira, vale a {{ 'média' if kpi.unit == 'pct' else 'soma' }} dos colaboradores.</p>
+    <div class="form-actions"><a class="btn" href="{{ back }}" data-dialog-close>Cancelar</a><button class="btn btn-primary" type="submit">{{ icon('check', 15) }}Salvar resultado</button></div>
+  </form>
+</div>
+{% endblock %}

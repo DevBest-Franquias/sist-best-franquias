@@ -36,8 +36,8 @@ BLOCKS = [
      "tabs": [("painel", "Painel do mês"), ("bestpipe", "Quadro de negócios"), ("prospeccao", "Resumo do mês"),
               ("cof", "COF"), ("base", "Gestão de base"), ("comissoes", "Comissões")]},
     {"key": "gestao", "label": "Liderança", "icon": "gauge",
-     "summary": "Gestão de rendimento: simulador de produtividade, capacidade do time e metas.",
-     "tabs": [("painel", "Painel"), ("simulador", "Simulador de produtividade"), ("metas", "Metas do time")]},
+     "summary": "Gestão de rendimento: simulador de produtividade, capacidade do time, metas e KPI’s.",
+     "tabs": [("painel", "Painel"), ("simulador", "Simulador de produtividade"), ("metas", "Metas e KPI’s")]},
     {"key": "marketing", "label": "Marketing", "icon": "megaphone",
      "summary": "Guia de copy e contratos e a origem dos leads.",
      "tabs": [("painel", "Painel"), ("copy", "Guia de copy e contratos")]},
@@ -86,17 +86,14 @@ def logged_in():
 
 
 def _op_tabs() -> list[tuple]:
-    """Abas de Metas e KPI’s da operação inteira (2.0.0-alfa.33): os resultados de SDRs e closers juntos, para
-    quem vê o time, e o simulador de produtividade, para quem tem a Gestão à Vista."""
-    from . import crm
-
-    tabs = []
-    if crm.is_team() and secoes.can("crm_metas") and secoes.can("gestao"):
-        tabs.append(("resultados", "Resultados", "bar-chart", url_for("v2.crm_metas", funcao="operacao")))
-    if secoes.can("gestao"):
-        tabs.append(("simulador", "Simulador de produtividade", "calculator",
-                     url_for("v2.block_tab", block="gestao", tab="simulador")))
-    return tabs
+    """Abas de Metas e KPI’s (Liderança): acompanhar, definir as metas (2.0.0-alfa.168) e o simulador de produtividade."""
+    if not secoes.can("gestao"):
+        return []
+    here = {"block": "gestao", "tab": "metas"}
+    return [("acompanhar", "Acompanhar", "bar-chart", url_for("v2.block_tab", **here)),
+            ("definir", "Definir metas", "target", url_for("v2.block_tab", **here, ver="definir")),
+            ("simulador", "Simulador de produtividade", "calculator",
+             url_for("v2.block_tab", block="gestao", tab="simulador"))]
 
 
 def _msg_tabs() -> list[tuple]:
@@ -498,26 +495,9 @@ def _gestao_simulador() -> dict:
 
 
 def _gestao_metas() -> dict:
-    from ..goals import today_br
+    from . import metas_views
 
-    today = today_br()
-    default = today.year + 1 if today.month >= 11 else today.year  # em novembro já se planeja o ano seguinte
-    year = request.args.get("ano", type=int) or default
-    if not 2000 <= year <= 2100:
-        abort(404)
-    panel = espelho.panel() if year == today.year else None
-    from . import crm, resultados
-
-    # 2.0.0-alfa.35: Metas e KPI’s espelha estas metas; o indicador sai da lista do que o BestPipe mede e o nome do
-    # colaborador sugere as pessoas do time (é pelo nome que a meta chega a cada um)
-    return {"year": year, "teams": metas.load(year), "months": metas.MONTHS, "hints": metas.INDICATOR_HINT,
-            "panel": panel, "kpis": {role: [x["l"] for x in items] for role, items in resultados.IND.items()},
-            "known": lambda role, label: resultados.ind_from_label(role, label) is not None,
-            "same": lambda saved, label: bool(saved) and resultados.norm(saved) == resultados.norm(label),
-            "team_names": {"sdr": [u.display_name for u in crm.sdr_choices()],
-                           "closer": [u.display_name for u in crm.closer_choices()]},
-            # o que cada função vê em Metas e KPI’s (antes na aba de lá, aqui desde a 2.0.0-alfa.35)
-            "vis": resultados.config()["vis"], "ind": resultados.IND}
+    return metas_views.page()
 
 
 def _pipeline_painel(*words: str):
@@ -570,7 +550,7 @@ def _has_template(block: str, tab: str) -> bool:
     return os.path.exists(os.path.join(os.path.dirname(HERE), "templates", "v2", f"{block}_{tab}.html"))
 
 
-# ------------------------------------------------------------------ simulador e metas (gravam em v2_)
+# ------------------------------------------------------------------ simulador (grava em v2_)
 
 @bp.route("/gestao/simulador/cenario", methods=["POST"])
 def save_scenario():
@@ -581,86 +561,6 @@ def save_scenario():
     if not isinstance(data, dict):
         abort(400)
     return jsonify(ok=True, scenario=metas.save_scenario(current_user.id, data))
-
-
-def _back_to_goals(year: int, team: str = ""):
-    anchor = f"#time-{team}" if team in metas.TEAMS else ""
-    return redirect(url_for("v2.block_tab", block="gestao", tab="metas", ano=year) + anchor)
-
-
-def _year_arg() -> int:
-    year = request.form.get("ano", type=int)
-    if not year or not 2000 <= year <= 2100:
-        abort(400)
-    return year
-
-
-@bp.route("/gestao/metas/salvar", methods=["POST"])
-def save_goals():
-    year = _year_arg()
-    team = request.form.get("equipe", "")
-    if team not in metas.TEAMS:
-        abort(400)
-    values: dict[str, list] = {}
-    wrong = 0
-    for key, raw in request.form.items():
-        if not key.startswith("m:"):
-            continue
-        parts = key.split(":")
-        if len(parts) != 3 or not metas.DOC_ID.match(parts[1]) or not parts[2].isdigit() or int(parts[2]) > 11:
-            abort(400)
-        try:
-            value = metas.parse_number(raw)
-        except ValueError:
-            wrong += 1
-            value = None
-        values.setdefault(parts[1], [None] * 12)[int(parts[2])] = value
-    if wrong:
-        flash(f"{wrong} valor(es) não são números válidos e nada foi salvo. Use, por exemplo, 12 ou 12,5.", "error")
-        return _back_to_goals(year, team)
-    changed = metas.save(year, team, request.form.get("indicador", ""), values, current_user.id)
-    label = metas.TEAMS[team]
-    flash(f"Metas do {label[0].lower() + label[1:]} em {year} salvas." if changed else "Nada mudou nas metas.",
-          "success")
-    return _back_to_goals(year, team)
-
-
-@bp.route("/gestao/metas/colaborador", methods=["POST"])
-def add_goal_person():
-    year = _year_arg()
-    team = request.form.get("equipe", "")
-    try:
-        metas.add_person(year, team, request.form.get("nome", ""), current_user.id)
-    except OverflowError:
-        flash(f"Limite de {metas.MAX_PEOPLE} colaboradores por time no ano.", "error")
-    except ValueError:
-        flash("Informe o nome do colaborador.", "error")
-    else:
-        flash("Colaborador adicionado. Preencha as metas e salve.", "success")
-    return _back_to_goals(year, team)
-
-
-@bp.route("/gestao/metas/visibilidade", methods=["POST"])
-def save_goal_vis():
-    """O que o SDR e o closer veem nos próprios Metas e KPI’s (2.0.0-alfa.35; antes na aba de lá)."""
-    from . import crm, resultados
-
-    if not crm.is_team():
-        abort(403)
-    resultados.save_from_form(request.form, current_user.id)
-    flash("Salvo o que cada função vê.", "success")
-    return redirect(url_for("v2.block_tab", block="gestao", tab="metas", ano=request.form.get("ano", type=int))
-                    + "#o-que-cada-um-ve")
-
-
-@bp.route("/gestao/metas/remover", methods=["POST"])
-def remove_goal_person():
-    year = _year_arg()
-    name = metas.remove_person(request.form.get("id", ""))
-    if name is None:
-        abort(404)
-    flash(f"{name} removido das metas de {year}.", "success")
-    return _back_to_goals(year, request.form.get("equipe", ""))
 
 
 # ------------------------------------------------------------------ versões e protótipo de referência
@@ -721,6 +621,7 @@ from . import crm_views  # noqa: E402,F401 (rotas do CRM próprio, no mesmo blue
 from . import onboarding_views  # noqa: E402,F401 (implantação do franqueado: painel, cronograma e modelos)
 from . import lead_bases_views  # noqa: E402,F401 (Bases de leads da 2.0, no mesmo blueprint)
 from . import avisos  # noqa: E402,F401 (notificações de cada pessoa, no sino)
+from . import metas_views  # noqa: E402,F401 (metas e KPI’s de cada área)
 from . import atividades_views  # noqa: E402,F401 (atividades, cadências, mensagens e metas do CRM)
 from . import telefonia_views  # noqa: E402,F401 (ligações pela API4COM)
 from . import cof_views  # noqa: E402,F401 (envio de COF: dados trazidos do envio-cof, 2.0.0-alfa.19)

@@ -1,5 +1,5 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_metas.html" import gcard, summary_table with context %}
+{% from "v2/_metas.html" import kpi_card, people_table with context %}
 {% set role_label = 'SDR' if role == 'sdr' else 'Closer' %}
 {% block title %}Metas e KPI’s · {{ role_label }}{% endblock %}
 
@@ -28,23 +28,19 @@
 </div>
 
 {% include "v2/_metas_origem.html" %}
-{% set main_cards = cards|selectattr('main')|list %}{% set other_cards = cards|rejectattr('main')|list %}
-{% if main_cards %}<div class="bp-gmain">{% for c in main_cards %}{{ gcard(c) }}{% endfor %}</div>{% endif %}
-{% if other_cards %}<div class="bp-ggrid">{% for c in other_cards %}{{ gcard(c) }}{% endfor %}</div>{% endif %}
-
-{{ summary_table(role, summary, month) }}
+{% if cards %}<div class="kp-cards">{% for c in cards %}{{ kpi_card(c) }}{% endfor %}</div>{% endif %}
+{{ people_table(role, role_label, people_table_data, month) }}
 
 <section class="bp-panel">
   <div class="bp-ph"><h3>Indicadores por dia</h3><span class="muted small">{{ 'Resultados do SDR por dia' if role == 'sdr' else 'Resultados do closer por dia' }}</span></div>
   <div class="table-wrap"><table class="table bp-mt">
-    <thead><tr><th>Dia</th>{% for x in cols %}<th title="{{ x.h or x.l }}">{{ x.s }}{% if x.k in day_goal %}<small>meta {{ day_goal[x.k] }}{{ '%' if x.pct }}/dia</small>{% endif %}</th>{% endfor %}</tr></thead>
+    <thead><tr><th>Dia</th>{% for x in cols %}<th title="{{ x.h or x.l }}">{{ x.s }}</th>{% endfor %}</tr></thead>
     <tbody>
       {% for d, r in table %}
       <tr class="{{ 'today' if d == today }} {{ 'wk' if not is_business(d) }}">
         <td class="n"><b>{{ d.strftime('%d/%m') }}</b> <span class="muted">{{ 'hoje' if d == today else weekdays[d.weekday()] }}</span></td>
-        {% for x in cols %}{% set v = r[x.k] %}{% set g = day_goal.get(x.k) %}{% set vv = value_of(x.k, v) %}
-        {% set cls = '' %}{% if g is not none and is_business(d) and vv is not none %}{% set cls = 'ok' if vv >= g else ('low' if d != today else '') %}{% endif %}
-        <td class="n {{ cls }}">{% if x.pct %}{% if v.d %}<b>{{ v.pct }}%</b> <span class="muted">{{ v.n }}/{{ v.d }}</span>{% else %}<span class="muted">—</span>{% endif %}{% else %}{{ v }}{% endif %}</td>
+        {% for x in cols %}{% set v = r[x.k] %}
+        <td class="n">{% if x.pct %}{% if v.d %}<b>{{ v.pct }}%</b> <span class="muted">{{ v.n }}/{{ v.d }}</span>{% else %}<span class="muted">—</span>{% endif %}{% else %}{{ v }}{% endif %}</td>
         {% endfor %}
       </tr>
       {% else %}
@@ -53,6 +49,5 @@
     </tbody>
     <tfoot><tr><td><b>Total do mês</b></td>{% for x in cols %}{% set t = totals[x.k] %}<td class="n"><b>{{ fmt(x.k, t) }}</b>{% if x.pct and t.d %} <span class="muted">{{ t.n }}/{{ t.d }}</span>{% endif %}</td>{% endfor %}</tr></tfoot>
   </table></div>
-  {% if day_goal %}<p class="muted small"><span class="bp-lgd ok"></span>meta do dia batida <span class="bp-lgd low"></span>abaixo da meta do dia{% if role == 'sdr' %} · contatos únicos contam cada potencial franqueado uma vez por dia{% endif %}</p>{% endif %}
 </section>
 {% endblock %}
