@@ -362,10 +362,13 @@ def leads_no_pipeline(q: str = "", limite: int = 30) -> list:
     return query.order_by(V2Lead.sales_stage_at.desc(), V2Lead.id.desc()).limit(limite).all()
 
 
-def formulario_liberado(envio: V2CofEnvio) -> bool:
+def formulario_liberado(envio: V2CofEnvio, lead=None) -> bool:
     """O formulário de qualificação só vai para lead que está no pipeline (2.0.0-alfa.53): a COF ligada a um lead do
     CRM que está no funil de vendas do closer, sem perda. Fora disso, o link não sai nas mensagens nem na tela (quem
-    já recebeu o link continua conseguindo abrir)."""
+    já recebeu o link continua conseguindo abrir). lead: o da ficha aberta, para a COF que aparece nela só pelo mesmo
+    e-mail ou telefone (veio do envio-cof sem ligação com o lead; 2.0.0-alfa.221)."""
+    if lead is not None:
+        return no_pipeline(lead)
     if not envio.lead_id:
         return False
     from .models import V2Lead
@@ -373,13 +376,12 @@ def formulario_liberado(envio: V2CofEnvio) -> bool:
     return no_pipeline(db.session.get(V2Lead, envio.lead_id))
 
 
-def mensagem_whatsapp(envio: V2CofEnvio, tipo: str | None) -> str:
+def mensagem_whatsapp(envio: V2CofEnvio, tipo: str | None, lead=None) -> str:
     # sem o link do formulário (o parágrafo dele sai) quando o lead não está no pipeline ou já respondeu
-    return cof_mensagens.aplicar(cof_mensagens.atual("whatsapp_cof")["texto"], envio.nome_completo, link(envio),
-                                 MODELO.get(tipo) if tipo else None,
-                                 link_formulario(envio) if formulario_liberado(envio) and not envio.qualificacao_preenchida_em
-                                 else None,
-                                 cof_mensagens.variaveis())
+    formulario = link_formulario(envio) if formulario_liberado(envio, lead) and not envio.qualificacao_preenchida_em else None
+    texto = cof_mensagens.atual("whatsapp_cof")["texto"]
+    return cof_mensagens.aplicar(cof_mensagens.com_formulario(texto) if formulario else texto, envio.nome_completo, link(envio),
+                                 MODELO.get(tipo) if tipo else None, formulario, cof_mensagens.variaveis())
 
 
 def mensagem_formulario(envio: V2CofEnvio) -> str:

@@ -58,7 +58,7 @@ def test_enviar_cof_ate_o_clique_no_whatsapp(app, r2):  # noqa: F811
     assert answer["location"] == f"/v2/crm/leads/{lead_id}#cof"
     sec = _secao(closer, lead_id)
     assert "Enviar</button>" not in sec and ">Aguardando 10 dias<" in sec  # 2.0.0-alfa.207: depois do envio, só copia o link
-    assert "Copiar link</button>" in sec and f'data-copy="http://localhost/cof/' in sec
+    assert "Copiar texto</button>" in sec and 'data-copy="Olá, Paula!' in sec
 
 
 def test_abertura_sem_o_clique_em_enviar_nao_conta_como_envio(app, r2):  # noqa: F811

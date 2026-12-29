@@ -156,6 +156,21 @@ def aplicar(modelo: str, nome_completo: str, link: str, modelo_cof: str | None =
     return re.sub(r"\{([a-z0-9_]+)\}", lambda m: valores.get(m[1], m[0]), texto)
 
 
+PEDIDO_FORMULARIO = ("Para seguirmos com o seu processo, pedimos também que você preencha o nosso Formulário de Qualificação do "
+                     "Franqueado. As informações são confidenciais e o preenchimento não gera nenhum compromisso.\n"
+                     "Preencha pelo link: {link_formulario}")
+
+
+def com_formulario(texto: str) -> str:
+    """A mensagem da COF sempre leva o link do formulário (2.0.0-alfa.221): se o texto salvo não o tem, o pedido entra logo
+    depois do parágrafo com o link da COF."""
+    if "{link_formulario}" in texto or "{link}" not in texto:
+        return texto
+    partes = re.split(r"(\n[ \t]*\n+)", texto.replace("\r\n", "\n"))
+    onde = next(i for i, p in enumerate(partes) if "{link}" in p)
+    return "".join([*partes[:onde + 1], "\n\n", PEDIDO_FORMULARIO, *partes[onde + 1:]])
+
+
 def link_whatsapp(telefone: str, texto: str) -> str:
     digitos = re.sub(r"\D", "", telefone or "")
     q = quote(texto, safe="")
@@ -427,7 +442,7 @@ def email_cof(nome: str, link: str, modelo: str | None, link_formulario: str | N
     """Assunto, texto e HTML do e-mail da COF de um candidato. assinatura: no envio pelo sistema, o nome de quem envia
     entra depois da despedida ("Atenciosamente,"); no Copiar e-mail quem assina é o Outlook ou o Gmail da pessoa."""
     m = mensagem or atual("email_cof")
-    final = aplicar(m["texto"], nome, link, modelo, link_formulario,
+    final = aplicar(com_formulario(m["texto"]) if link_formulario else m["texto"], nome, link, modelo, link_formulario,
                     personalizadas if personalizadas is not None else variaveis(), canal="email")
     if assinatura and final.rstrip().endswith(","):
         nome_assina = re.sub("[\u0002\u0003\\s]+", " ", assinatura).strip()
@@ -445,6 +460,6 @@ def previa(chave: str, texto: str, assunto: str | None, personalizadas: list[dic
                       {"texto": texto, "assunto": assunto}, personalizadas)
         out.update(assunto=(assunto or "").strip(), html=e["html"])
     else:
-        out["texto"] = aplicar(texto, EXEMPLO["nome"], link, EXEMPLO["modelo"], EXEMPLO["link_formulario"],
+        out["texto"] = aplicar(com_formulario(texto) if chave == "whatsapp_cof" else texto, EXEMPLO["nome"], link, EXEMPLO["modelo"], EXEMPLO["link_formulario"],
                                personalizadas)
     return out

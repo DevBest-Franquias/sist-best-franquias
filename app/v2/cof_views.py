@@ -242,11 +242,29 @@ def _email(item, modelo, form_ok: bool, assinatura: str | None = None) -> dict:
         assinatura=assinatura)
 
 
-def _whatsapp(item, modelo) -> str:
+def _lead_da_cof(item, lead_id):
+    """O lead da ficha de onde veio o pedido, se a COF aparece nela e a pessoa vê o lead; senão, o lead ligado à COF."""
+    from . import crm
+
+    lead = _lead(lead_id)
+    if lead is not None and crm.can_see(lead) and item.id in {c.id for c in cof_telas.do_lead(lead)}:
+        return lead
+    return _lead(item.lead_id)
+
+
+def _texto_whatsapp(item, lead) -> str:
+    """A mensagem do WhatsApp da COF, para copiar depois do envio (2.0.0-alfa.221)."""
+    from . import cof_envio
+
+    modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
+    return cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None, lead)
+
+
+def _whatsapp(item, modelo, lead=None) -> str:
     """Conversa do WhatsApp com a mensagem da COF. É a única forma de enviar (2.0.0-alfa.201): o clique é a data de envio."""
     from . import cof_envio, cof_mensagens
 
-    return cof_mensagens.link_whatsapp(item.telefone, cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None))
+    return cof_mensagens.link_whatsapp(item.telefone, cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None, lead))
 
 
 def da_ficha(lead, cofs: list) -> dict:
@@ -256,7 +274,7 @@ def da_ficha(lead, cofs: list) -> dict:
 
     item = next((c for c in cofs if c.qualificacao_preenchida_em), cof_telas.atual(cofs))
     if item is None:
-        return {"envio": None, "status": "Pendente", "cor": "red", "link": None, "manda": False, "documentos": [], "links": {},
+        return {"envio": None, "status": "Pendente", "cor": "red", "link": None, "manda": False, "documentos": [], "textos": {},
                 "contrato": ficha_status.contrato(lead, [])}
     if item.qualificacao_preenchida_em:
         status, cor = "Preenchido", "green"
@@ -271,7 +289,7 @@ def da_ficha(lead, cofs: list) -> dict:
     libera = _ligado() and cof_envio.no_pipeline(lead) and not item.qualificacao_preenchida_em
     return {"envio": item, "status": status, "cor": cor, "documentos": docs,
             "contrato": ficha_status.contrato(lead, docs), "manda": crm.can_work_sales(lead),
-            "tempo": cof_telas.tempo_formulario(item), "links": {c.id: cof_envio.link(c) for c in cofs if not c.cancelada_em},
+            "tempo": cof_telas.tempo_formulario(item), "textos": {c.id: _texto_whatsapp(c, lead) for c in cofs if c.mandado_em and not c.cancelada_em},
             "link": cof_envio.link_formulario(item) if libera else None}
 
 
@@ -313,6 +331,22 @@ def cof_gerada(envio_id):
                            back=url_for("v2.crm_lead", lead_id=lead.id) if lead else url_for("v2.cof_envios"))
 
 
+@bp.route("/cof/envios/<envio_id>/email/copiar")
+def cof_email_copiar(envio_id):
+    """Enviar por e-mail (2.0.0-alfa.221): janela com o assunto e o corpo do e-mail para copiar. Não marca a data de envio."""
+    from . import cof_envio, crm
+
+    item = _envio(envio_id)
+    if not _ligado() or item.cancelada_em:
+        abort(404)
+    lead = _lead_da_cof(item, request.args.get("lead"))
+    if lead is not None and not crm.can_see(lead):
+        abort(404)
+    modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
+    return render_template("v2/cof_email.html", e=item, email=_email(item, modelo, cof_envio.formulario_liberado(item, lead)),
+                           back=_na_ficha(item))
+
+
 @bp.route("/cof/envios/<envio_id>/whatsapp", methods=["POST"])
 def cof_whatsapp(envio_id):
     """Enviar pelo WhatsApp (2.0.0-alfa.183): marca a COF como enviada ao candidato e abre a conversa."""
@@ -324,7 +358,7 @@ def cof_whatsapp(envio_id):
     if not _ligado() or item.cancelada_em:
         abort(404)
     modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
-    url = _whatsapp(item, modelo)
+    url = _whatsapp(item, modelo, _lead_da_cof(item, request.form.get("lead")))
     cof_envio.registrar_whatsapp(item, cof_envio.pessoa_de(current_user))
     lead = _lead(request.form.get("lead"))
     dono = _lead(item.lead_id)

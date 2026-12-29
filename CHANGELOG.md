@@ -9,6 +9,16 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.221] — 29/12/2026 · COF: Enviar por e-mail e link do formulário em toda mensagem
+
+- **COF, na ficha do lead**: botão **Enviar por e-mail**. Abre uma janela com o assunto e o corpo do e-mail, cada um com o seu botão Copiar. O
+  corpo leva o link da COF e o do formulário de qualificação, e cola no Outlook e no Gmail com a formatação.
+- **Enviar pelo WhatsApp**: a mensagem da COF sempre leva o link do formulário de qualificação, mesmo que o texto salvo em Mensagens não o
+  tenha. Ele só não vai para quem já preencheu. As COFs
+  que vieram do envio-cof, sem ligação com o lead, também passam a levar o link.
+- **Copiar texto**, no lugar de Copiar link: depois do envio, copia a mensagem do WhatsApp inteira, com os dois links.
+- O e-mail não marca a data de envio da COF: os 10 dias seguem contando do envio pelo WhatsApp.
+
 ## [2.0.0-alfa.220] — 29/12/2026 · Atividades do SDR sem a faixa de intensidade do WhatsApp
 
 - **Atividades**: saiu a faixa Intensidade do WhatsApp (T2). A regra continua valendo, e o andamento de cada SDR segue em Mensagens, para

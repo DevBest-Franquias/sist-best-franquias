@@ -1,0 +1,17 @@
+{#- E-mail da COF para copiar e colar no Outlook ou no Gmail (2.0.0-alfa.221) -#}
+{% extends "v2/layout.html" %}
+{% block title %}Enviar por e-mail{% endblock %}
+{% block content %}
+<div class="bp-modal bp-modal-wide" data-modal-body>
+  <header class="dialog-head">
+    <div><h2>Enviar por e-mail</h2><p class="muted">{{ e.nome_completo }}{% if e.email %} · {{ e.email }}{% endif %}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
+  </header>
+  <section class="v2-mail">
+    <h3>Assunto</h3>
+    <div class="v2-mail-subject"><p>{{ email.assunto }}</p><button class="btn btn-sm" type="button" data-copy="{{ email.assunto }}" aria-label="Copiar o assunto">{{ icon('copy', 14) }}Copiar</button></div>
+    <div class="v2-mail-h"><h3>Corpo do e-mail</h3><button class="btn btn-sm" type="button" data-copy="{{ email.texto }}" data-copy-html="{{ email.html }}" aria-label="Copiar o corpo do e-mail">{{ icon('copy', 14) }}Copiar</button></div>
+    <div class="v2-mail-body" tabindex="0" role="region" aria-label="Corpo do e-mail">{{ email.html|safe }}</div>
+  </section>
+</div>
+{% endblock %}

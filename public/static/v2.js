@@ -1345,7 +1345,11 @@
     if (!b) return;
     var text = b.dataset.copy, label = b.lastChild, old = b.dataset.copyLabel || label.textContent;
     b.dataset.copyLabel = old;
-    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(function () { window.prompt("Copie:", text); })
+    // data-copy-html (e-mail da COF): cola com a fonte e os links no Outlook e no Gmail; sem suporte, vai só o texto
+    var rich = b.dataset.copyHtml && navigator.clipboard && navigator.clipboard.write && window.ClipboardItem;
+    var copied = rich ? navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([b.dataset.copyHtml], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })])
+      .catch(function () { return navigator.clipboard.writeText(text); }) : navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject();
+    copied.catch(function () { window.prompt("Copie:", text); })
       .finally(function () { label.textContent = "Copiado"; setTimeout(function () { label.textContent = old; }, 2000); });
   });
   var MASKS = {

@@ -2906,3 +2906,13 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .v2-cof-model.is-off > span:first-child { opacity: .5; }
 .v2-cof-model.is-off > .bp-tip-box { display: block; right: auto; left: 0; }
 .v2-cof-model.is-off:is(:hover, :focus-visible) > .bp-tip-box { opacity: 1; visibility: visible; }
+
+/* COF por e-mail: botão na ficha e janela com assunto e corpo para copiar (2.0.0-alfa.221) */
+.v2-cof-card .v2-cof-mail { margin: -4px 0 6px; }
+.v2-mail { margin-top: var(--space-5); }
+.v2-mail h3 { margin: 0; font-size: 14px; }
+.v2-mail .btn { flex: none; min-width: 104px; margin: 0; justify-content: center; }
+.v2-mail-subject { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 var(--space-5); }
+.v2-mail-subject p { flex: 1; min-width: 0; margin: 0; padding: 10px 16px; border: 1px solid var(--border-subtle); border-radius: 14px; font-weight: 600; color: var(--text-strong); }
+.v2-mail-h { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+.v2-mail-body { max-height: min(48vh, 420px); overflow-y: auto; padding: 18px 20px; border: 1px solid var(--border-subtle); border-radius: 14px; background: #fff; color: #34303D; overflow-wrap: anywhere; }
