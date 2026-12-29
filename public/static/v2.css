@@ -2923,10 +2923,15 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .pn-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
 .pn-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: 0; }
 .pn-form > :is(.bp-pick, .bp-people, select) { min-width: 180px; }
-.pn-dates { display: flex; align-items: center; gap: 8px; }
-.pn-dates input { width: 140px; padding-inline: 12px 8px; font-size: 14px; }
 .pn-filters .bp-seg a { padding: 0 12px; }
-.pn-dates.is-on input { border-color: var(--text-brand); }
+.pn-custom { position: relative; }  /* Personalizado (2.0.0-alfa.229): as datas abrem embaixo dele */
+.pn-custom summary { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: var(--radius-pill); font-weight: 600; font-size: 14px; color: var(--text-body); white-space: nowrap; list-style: none; }
+.pn-custom summary::-webkit-details-marker { display: none; }
+.pn-custom summary:not(.on):hover, .pn-custom[open] summary:not(.on) { background: var(--surface-card); }
+.pn-custom form { position: absolute; z-index: 30; top: calc(100% + 10px); right: 0; width: 220px; display: grid; gap: 12px; margin: 0; padding: 16px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface-card); box-shadow: 0 12px 32px rgba(0, 0, 0, .22); }
+.pn-custom form .field { margin: 0; padding: 0; }
+.pn-custom form input { width: 100%; }
+.pn-custom form .btn { justify-content: center; height: 38px; background: var(--btn-primary-bg); color: var(--best-branco); }
 .pn-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: var(--space-4); }
 .pn-tile { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--border-subtle); border-radius: 20px; background: var(--surface-card); color: var(--text-body); text-decoration: none; }
 .pn-tile:hover { border-color: var(--border-strong); }
@@ -3005,8 +3010,10 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
   .pn-big b { display: block; }
   .pn-line { flex-wrap: wrap; }
   .pn-form { width: 100%; }
-  .pn-form .bp-pick, .pn-form select, .pn-dates { width: 100%; }
-  .pn-dates input { flex: 1; width: auto; min-width: 0; }
+  .pn-filters .bp-seg { position: relative; }
+  .pn-custom { position: static; }
+  .pn-custom form { left: 0; width: auto; }
+  .pn-form .bp-pick, .pn-form select { width: 100%; }
   .pn-lead > i { display: none; }
   .pn-table th, .pn-table td { padding: 10px 8px; }
   .pn-table th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-card); }

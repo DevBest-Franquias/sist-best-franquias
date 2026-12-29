@@ -31,13 +31,20 @@
 <section class="bp-panel"><p class="muted">{{ 'Ninguém tem a função SDR em Usuários.' if team else 'Por enquanto, o Painel mostra só os números dos SDRs.' }}</p></section>
 {% else %}
 <div class="pn-filters">
-  <div class="bp-seg" role="group" aria-label="Período">{% for k, v in periods.items() %}<a class="{{ 'on' if k == period }}" {% if k == period %}aria-current="true"{% endif %} href="{{ link(periodo=k, de=None, ate=None) }}">{{ v }}</a>{% endfor %}</div>
-  <form method="get" action="{{ url_for('v2.crm_painel') }}" class="pn-form">
+  <div class="bp-seg" role="group" aria-label="Período">{% for k, v in periods.items() %}<a class="{{ 'on' if k == period }}" {% if k == period %}aria-current="true"{% endif %} href="{{ link(periodo=k, de=None, ate=None) }}">{{ v }}</a>{% endfor %}
+    <details class="pn-custom" data-pop><summary class="{{ 'on' if period == 'datas' }}">{{ icon('calendar', 14) }}{% if period == 'datas' %}{{ d.start.strftime('%d/%m/%y') }}{% if not d.one_day %} a {{ d.end.strftime('%d/%m/%y') }}{% endif %}{% else %}Personalizado{% endif %}</summary>
+      <form method="get" action="{{ url_for('v2.crm_painel') }}">
+        <input type="hidden" name="parte" value="{{ section }}"><input type="hidden" name="periodo" value="datas">{% if chosen %}<input type="hidden" name="sdr" value="{{ chosen.id }}">{% endif %}
+        <label class="field">De<input type="date" name="de" value="{{ d.start.isoformat() }}" max="{{ today.isoformat() }}" required></label>
+        <label class="field">Até<input type="date" name="ate" value="{{ d.end.isoformat() }}" max="{{ today.isoformat() }}" required></label>
+        <button class="btn btn-primary btn-sm" type="submit">Aplicar</button>
+      </form></details></div>
+  {% if team %}<form method="get" action="{{ url_for('v2.crm_painel') }}" class="pn-form">
     <input type="hidden" name="parte" value="{{ section }}"><input type="hidden" name="periodo" value="{{ period }}">
-    <div class="pn-dates {{ 'is-on' if period == 'datas' }}"><input type="date" name="de" value="{{ d.start.isoformat() }}" max="{{ today.isoformat() }}" aria-label="De" data-pn-date><span class="muted">a</span><input type="date" name="ate" value="{{ d.end.isoformat() }}" max="{{ today.isoformat() }}" aria-label="Até" data-pn-date></div>
-    {% if team %}<select data-people-pick name="sdr" aria-label="SDR" onchange="this.form.submit()"><option value="">Todos os SDRs</option>{% for u in choices %}{{ person_option(u, chosen and chosen.id == u.id) }}{% endfor %}</select>{% endif %}
+    {% if period == 'datas' %}<input type="hidden" name="de" value="{{ d.start.isoformat() }}"><input type="hidden" name="ate" value="{{ d.end.isoformat() }}">{% endif %}
+    <select data-people-pick name="sdr" aria-label="SDR" onchange="this.form.submit()"><option value="">Todos os SDRs</option>{% for u in choices %}{{ person_option(u, chosen and chosen.id == u.id) }}{% endfor %}</select>
     <noscript><button class="btn btn-sm" type="submit">Ver</button></noscript>
-  </form>
+  </form>{% endif %}
 </div>
 
 {#- os cinco números do período: cada um abre a sua análise embaixo -#}

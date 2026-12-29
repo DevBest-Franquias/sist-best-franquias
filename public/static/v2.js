@@ -1339,19 +1339,12 @@
   }
   var whenNative = window.matchMedia && matchMedia("(hover: none) and (pointer: coarse)").matches;
 
-  // Painel do Comercial (2.0.0-alfa.223): gráfico ou tabela em cada análise, datas e o valor ao passar o mouse na barra
+  // Painel do Comercial (2.0.0-alfa.223): gráfico ou tabela em cada análise e o valor ao passar o mouse na barra
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-pn-view]"), box = b && b.closest("[data-pn-views]");
     if (!box) return;
     box.querySelectorAll("[data-pn-view]").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
     box.querySelectorAll("[data-pn-pane]").forEach(function (x) { x.hidden = x.dataset.pnPane !== b.dataset.pnView; });
-  });
-  document.addEventListener("change", function (e) {
-    if (!e.target.matches || !e.target.matches("[data-pn-date]")) return;
-    var form = e.target.form;
-    if (!form.elements.de.value || !form.elements.ate.value) return;
-    form.elements.periodo.value = "datas";
-    form.submit();
   });
   var pnTip = null;
   function pnShow(e) {
