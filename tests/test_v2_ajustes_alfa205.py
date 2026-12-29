@@ -11,7 +11,7 @@ from .test_v2 import add_user
 from .test_v2_ajustes_alfa99 import _scene
 from .test_v2_cof_envio import r2  # noqa: F401 (fixture)
 
-TUDO = {"pag_negociado_valor": "R$ 1.060.000,00", "pag_entrada": "Sim", "pag_entrada_valor": "R$ 12.500,00", "pag_entrada_forma": "Boleto à vista",
+TUDO = {"pag_negociado_valor": "R$ 1.059.999,90", "pag_entrada": "Sim", "pag_entrada_valor": "R$ 12.500,00", "pag_entrada_forma": "Boleto à vista",
         "pag_restante_valor": "R$ 1.047.499,90", "pag_restante_forma": "Boleto parcelado (gradativo)", "pag_obs": "Parcelas\r\ntodo dia 10"}
 
 
@@ -42,7 +42,7 @@ def test_salva_mostra_e_edita(app, r2):  # noqa: F811
     entrada, restante = view.split("<h3>Entrada</h3>")[1].split("<h3>Restante da taxa de franquia</h3>")  # alfa.215: um quadro para cada
     assert "12.500,00" in entrada and "Boleto à vista" in entrada and "1.047.499,90" in restante and "gradativo" in restante
     assert _dados(app, lead_id)["pag_restante_valor"] == "1047499.90"
-    assert _dados(app, lead_id)["pag_negociado_valor"] == "1060000.00" and "1.060.000,00" in view.split("<h3>")[0]
+    assert _dados(app, lead_id)["pag_negociado_valor"] == "1059999.90" and "1.059.999,90" in view.split("<h3>")[0]
     assert "Nada mudou" in _salvar(closer, lead_id, **TUDO)
     # sem entrada, o valor e a forma dela não ficam
     view = _secao(_salvar(closer, lead_id, **dict(TUDO, pag_entrada="Não"))).split("<form")[0]

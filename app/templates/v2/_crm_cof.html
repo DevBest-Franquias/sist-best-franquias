@@ -16,7 +16,7 @@
         <a class="btn btn-sm" href="{{ url_for('v2.cof_pdf', envio_id=c.id) }}" target="_blank" rel="noopener">{{ icon('eye', 14) }}Ver</a>
       </div>
       <dl>
-        {% if c.id_cof %}<div><dt>Número</dt><dd>{{ c.id_cof }}</dd></div>{% endif %}
+        {% if c.id_cof %}<div><dt>ID</dt><dd>{{ c.id_cof }}</dd></div>{% endif %}
         <div><dt>Enviada em</dt><dd>{% if mandada %}{{ cof.br(mandada, '%d/%m/%Y, às %H:%M') }}{% else %}<span class="is-wait">Pendente</span>{% endif %}</dd></div>
         <div><dt>Abertura da COF</dt><dd>{% if c.aberto_em %}Sim ({{ cof.br(c.aberto_em, '%d/%m/%Y, às %H:%M') }}){% else %}<span class="is-wait">Pendente</span>{% endif %}</dd></div>
         <div><dt>Pode assinar em</dt><dd>{% if libera %}{{ cof.br(libera, '%d/%m/%Y, às %H:%M') }}{% else %}<span class="muted">10 dias após o envio</span>{% endif %}</dd></div>

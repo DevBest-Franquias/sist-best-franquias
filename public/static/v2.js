@@ -2157,11 +2157,36 @@ document.addEventListener("change", function (e) {
     var box = form && form.querySelector("[data-pay-in]"), on = box && form.querySelector("[name=pag_entrada]:checked");
     if (box) box.hidden = !(on && on.value === "Sim");
   }
+  function cents(el) { var d = el.value.replace(/\D/g, ""); return d ? +d : null; }
+  // o restante é o negociado menos a entrada (2.0.0-alfa.216); sem o negociado, continua digitado à mão
+  function rest(form) {
+    if (!form || !form.querySelector("[data-pay-in]")) return true;
+    var field = function (name) { return form.querySelector('[name="' + name + '"]'); };
+    var total = cents(field("pag_negociado_valor")), left = field("pag_restante_valor");
+    var on = form.querySelector("[name=pag_entrada]:checked"), paid = on && (on.value === "Sim" ? cents(field("pag_entrada_valor")) : 0);
+    var over = total !== null && paid !== null && paid > total;
+    if (total !== null) left.value = on && paid !== null && !over ? money(String(total - paid)) : "";
+    left.readOnly = total !== null;
+    form.querySelector("[data-pay-calc]").hidden = total === null;
+    form.querySelector("[data-pay-over]").hidden = !over;
+    form.querySelector("[data-pay-rest]").hidden = !!left.value && cents(left) === 0;
+    return !over;
+  }
+  document.addEventListener("input", function (e) {
+    if (e.target.matches && e.target.matches("[name=pag_negociado_valor], [name=pag_entrada_valor], [name=pag_restante_valor]")) rest(e.target.form);
+  });
+  document.addEventListener("submit", function (e) {
+    if (rest(e.target)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    e.target.querySelector("[name=pag_entrada_valor]").focus();
+  }, true);
   document.addEventListener("change", function (e) {
     if (e.target.name !== "pag_entrada") return;
     entry(e.target.form);
+    rest(e.target.form);
     var first = e.target.value === "Sim" && e.target.form.querySelector("[data-pay-in] input");
     if (first) first.focus();
   });
-  document.addEventListener("reset", function (e) { setTimeout(function () { entry(e.target); }, 0); });
+  document.addEventListener("reset", function (e) { setTimeout(function () { entry(e.target); rest(e.target); }, 0); });
 })();

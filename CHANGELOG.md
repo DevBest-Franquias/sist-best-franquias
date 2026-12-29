@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.216] — 29/12/2026 · Pagamento: valor restante calculado; ajustes na COF e em Novo usuário
+
+- O **Valor restante** passa a ser calculado: valor negociado menos a entrada (sem entrada, é o valor negociado inteiro). Sem o valor
+  negociado, continua digitado à mão.
+- Em Novo usuário, a lista de **Função** segue o visual do sistema e fica em ordem alfabética.
+- Na seção COF do lead, **Número** passa a se chamar **ID**.
+- Entrada maior que o valor negociado não é aceita. Se a entrada pagar tudo, a forma de pagamento do restante deixa de ser pedida.
+
 ## [2.0.0-alfa.215] — 29/12/2026 · Pagamento: valor negociado e entrada separada do restante
 
 - Na seção Pagamento do lead, **Entrada** e **Restante da taxa de franquia** ficam em quadros separados, cada um com o seu título, ao
