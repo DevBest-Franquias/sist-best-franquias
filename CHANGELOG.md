@@ -14,7 +14,8 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 - **Ficha do lead, seção 4**: ficam só os botões Enviar (WhatsApp) e Copiar, sem o texto do link, e sai a linha Enviado.
 - **Tempo de preenchimento**: conta de quando o potencial franqueado abre o link até enviar as respostas. O ícone ao lado mostra o tempo em
   cada etapa e quanto ficou fora do formulário. O tempo por etapa vale para os formulários enviados a partir desta versão.
-- **Seção 3, COF**: depois do primeiro envio por WhatsApp, o botão Enviar vira Copiar link. A data de abertura não fica mais em verde.
+- **Seção 3, COF**: depois do primeiro envio por WhatsApp, o botão Enviar vira Copiar link. O status passa a ser Envio pendente,
+  Aguardando 10 dias ou Prazo vencido, e a data de abertura não fica mais em verde.
 - O link aberto por alguém do time, com a sessão iniciada no sistema, não conta mais como aberto pelo potencial franqueado.
 
 ## [2.0.0-alfa.206] — 29/12/2026 · Contato já abordado no Pipedrive não aparece mais zerado na base

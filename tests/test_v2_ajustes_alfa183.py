@@ -43,11 +43,11 @@ def test_enviar_cof_ate_o_clique_no_whatsapp(app, r2):  # noqa: F811
     assert 'bp-wa" type="submit"' in sec and "Enviar</button>" in sec and "Copiar" not in sec and "data-copy" not in sec
     assert f'action="/v2/cof/envios/{envio_id}/whatsapp"' in sec and "/gerada" not in sec
     assert f'href="/v2/cof/envios/{envio_id}/pdf" target="_blank"' in sec and "Abrir COF" not in sec
-    assert ">Não enviada<" in sec and "10 dias após o envio" in sec
+    assert ">Envio pendente<" in sec and "10 dias após o envio" in sec
     window = closer.get(f"/v2/cof/envios/{envio_id}/gerada").get_data(as_text=True)
     assert f'action="/v2/cof/envios/{envio_id}/whatsapp"' in window and "data-wa-go data-wa-app" in window
     assert "<h2>COF gerada - Paula Lima Souza</h2>" in window
-    assert ">Não enviada<" in _secao(closer, lead_id)  # só abrir a janela não conta
+    assert ">Envio pendente<" in _secao(closer, lead_id)  # só abrir a janela não conta
     answer = closer.post(f"/v2/cof/envios/{envio_id}/whatsapp", data={"lead": lead_id},
                          headers={"X-Modal-Form": "1"}).get_json()
     with app.app_context():
@@ -57,7 +57,7 @@ def test_enviar_cof_ate_o_clique_no_whatsapp(app, r2):  # noqa: F811
         assert envio.mandado_em and V2CofEvento.query.filter_by(envio_id=envio_id, tipo="whatsapp").count() == 1
     assert answer["location"] == f"/v2/crm/leads/{lead_id}#cof"
     sec = _secao(closer, lead_id)
-    assert "Enviar</button>" not in sec and ">Enviada<" in sec  # 2.0.0-alfa.207: depois do envio, só copia o link
+    assert "Enviar</button>" not in sec and ">Aguardando 10 dias<" in sec  # 2.0.0-alfa.207: depois do envio, só copia o link
     assert "Copiar link</button>" in sec and f'data-copy="http://localhost/cof/' in sec
 
 
@@ -67,7 +67,7 @@ def test_abertura_sem_o_clique_em_enviar_nao_conta_como_envio(app, r2):  # noqa:
         token = db.session.get(V2CofEnvio, envio_id).token
     app.test_client().post(f"/cof/{token}/aberto")
     sec = _secao(closer, lead_id)
-    assert ">Aberta<" in sec and "10 dias após o envio" in sec
+    assert ">Envio pendente<" in sec and "10 dias após o envio" in sec
 
 
 def test_nova_cof_cancela_a_anterior_e_mantem_o_formulario(app, r2):  # noqa: F811

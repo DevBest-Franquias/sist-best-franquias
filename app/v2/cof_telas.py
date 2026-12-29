@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import func, or_
 
-from ..models import db
+from ..models import db, utcnow
 from ..pipedrive import BRASILIA_OFFSET, to_brasilia
 from .cof_models import (V2CofAditivo, V2CofAditivoGerado, V2CofContrato, V2CofEnvio, V2CofFormulario,
                          V2CofModelo, V2CofModeloAditivo, V2CofModeloContrato, V2CofPessoa, V2CofResposta)
@@ -42,6 +42,14 @@ def br(value: datetime | None, fmt: str = "%d/%m/%Y às %H:%M") -> str:
 def liberado(mandado_em: datetime | None) -> datetime | None:
     """Liberado para assinar: 10 dias depois do envio, na mesma hora."""
     return mandado_em + timedelta(days=DIAS_PARA_ASSINAR) if mandado_em else None
+
+
+def situacao(mandado_em: datetime | None) -> tuple[str, str]:
+    """Status da seção COF na ficha do lead, com a cor (2.0.0-alfa.207)."""
+    libera = liberado(mandado_em)
+    if libera is None:
+        return "Envio pendente", "red"
+    return ("Prazo vencido", "green") if libera <= utcnow() else ("Aguardando 10 dias", "amber")
 
 
 def digits(value) -> str:

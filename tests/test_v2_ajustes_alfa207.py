@@ -95,3 +95,10 @@ def test_ficha_preenchida_mostra_o_tempo(app, r2):  # noqa: F811
         db.session.commit()
     window = client.get(url).get_data(as_text=True).split('id="formulario-tempo"')[1].split("</dialog>")[0]
     assert window.count("<b>1 min</b>") == 2 and "2. Investimento" in window and "Fora do formulário" in window and "antes de o sistema" not in window
+
+
+def test_status_da_cof_segue_o_prazo():
+    now = utcnow()
+    assert cof_telas.situacao(None) == ("Envio pendente", "red")
+    assert cof_telas.situacao(now - timedelta(days=9, hours=23)) == ("Aguardando 10 dias", "amber")
+    assert cof_telas.situacao(now - timedelta(days=10)) == ("Prazo vencido", "green")

@@ -1,9 +1,9 @@
 {#- Ficha do closer (2.0.0-alfa.170): 3 COF, 4 Formulário de qualificação e 5 Contrato e aditivos.
     Usa cofs, cof (cof_telas), cof_pode, cof_no_pipeline, cof_falta, cof_ligado e cof_ficha (cof_views.da_ficha). -#}
 {% macro linha(texto, quando) %}<li class="{{ 'ok' if quando }}">{{ icon('check-circle' if quando else 'clock', 14) }}<span>{{ texto }}</span><small>{{ cof.br(quando, '%d/%m/%Y às %H:%M') if quando else 'Aguardando' }}</small></li>{% endmacro %}
-{% set c = cof.atual(cofs) %}{% set aberta = c and c.aberto_em %}
+{% set c = cof.atual(cofs) %}{% set situacao = cof.situacao((c.mandado_em or (c.enviado_em if not cof_ligado)) if c else none) %}
 <details class="bp-sec" {{ 'open' if cofs or cof_falta }} id="cof">
-  <summary><span class="num">3</span><span>COF</span><span class="bp-bd {{ 'green' if aberta else ('amber' if c) }}">{{ 'Aberta' if aberta else ('Pendente' if not c else ('Enviada' if c.foi_mandada else 'Não enviada')) }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+  <summary><span class="num">3</span><span>COF</span><span class="bp-bd {{ situacao[1] }}">{{ situacao[0] }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
   <div class="bp-sb v2-cof-lead">
     {#- 2.0.0-alfa.183: vale só a última COF. 2.0.0-alfa.201: Enviar é só por WhatsApp, e o clique é a data de envio. Ver abre o PDF
         guardado, que não passa pela página do candidato: não conta como abertura -#}
