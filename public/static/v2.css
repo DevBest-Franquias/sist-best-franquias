@@ -2667,7 +2667,6 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
 .v2-cof-card dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; }
 .v2-cof-card dt { color: var(--text-muted); }
 .v2-cof-card dd { margin: 0 0 0 auto; font-weight: 600; letter-spacing: -.01em; color: var(--text-strong); }
-.v2-cof-card .is-ok { color: var(--success); }
 .v2-cof-card .is-wait { color: var(--warning-text); }
 label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
 
@@ -2829,3 +2828,5 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .v2-time li > i > i { display: block; height: 100%; border-radius: 3px; background: var(--brand-500, #9966FF); }
 .v2-time .is-out { padding-top: 14px; border-top: 1px solid var(--border-subtle); color: var(--text-muted); }
 .v2-time .is-out small { display: block; font-size: 12px; }
+.v2-cof-do .btn.v2-cof-link { border-color: var(--border-strong); background: transparent; color: var(--text-body); }
+.v2-cof-do .btn.v2-cof-link:hover { background: var(--surface-subtle); color: var(--text-strong); }

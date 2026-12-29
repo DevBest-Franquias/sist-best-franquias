@@ -10,13 +10,15 @@
     {% for c in cofs if not c.cancelada_em %}{% set mandada = c.mandado_em or (c.enviado_em if not cof_ligado) %}{% set libera = cof.liberado(mandada) %}
     <article class="v2-cof-card">
       <div class="v2-cof-do">
-        {% if cof_ligado %}<form method="post" action="{{ url_for('v2.cof_whatsapp', envio_id=c.id) }}" data-wa-go data-wa-app><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lead" value="{{ lead.id }}"><button class="btn btn-sm bp-wa" type="submit">{{ icon('message-circle', 14) }}Enviar</button></form>{% endif %}
+        {#- 2.0.0-alfa.207: depois do primeiro envio, que marca a data, o botão só copia o link -#}
+        {% if cof_ligado and c.mandado_em %}<button class="btn btn-sm v2-cof-link" type="button" data-copy="{{ cof_ficha.links[c.id] }}">{{ icon('copy', 14) }}Copiar link</button>
+        {% elif cof_ligado %}<form method="post" action="{{ url_for('v2.cof_whatsapp', envio_id=c.id) }}" data-wa-go data-wa-app><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lead" value="{{ lead.id }}"><button class="btn btn-sm bp-wa" type="submit">{{ icon('message-circle', 14) }}Enviar</button></form>{% endif %}
         <a class="btn btn-sm" href="{{ url_for('v2.cof_pdf', envio_id=c.id) }}" target="_blank" rel="noopener">{{ icon('eye', 14) }}Ver</a>
       </div>
       <dl>
         {% if c.id_cof %}<div><dt>Número</dt><dd>{{ c.id_cof }}</dd></div>{% endif %}
         <div><dt>Enviada em</dt><dd>{% if mandada %}{{ cof.br(mandada, '%d/%m/%Y, às %H:%M') }}{% else %}<span class="is-wait">Pendente</span>{% endif %}</dd></div>
-        <div><dt>Abertura da COF</dt><dd>{% if c.aberto_em %}<span class="is-ok">Sim ({{ cof.br(c.aberto_em, '%d/%m/%Y, às %H:%M') }})</span>{% else %}<span class="is-wait">Pendente</span>{% endif %}</dd></div>
+        <div><dt>Abertura da COF</dt><dd>{% if c.aberto_em %}Sim ({{ cof.br(c.aberto_em, '%d/%m/%Y, às %H:%M') }}){% else %}<span class="is-wait">Pendente</span>{% endif %}</dd></div>
         <div><dt>Pode assinar em</dt><dd>{% if libera %}{{ cof.br(libera, '%d/%m/%Y, às %H:%M') }}{% else %}<span class="muted">10 dias após o envio</span>{% endif %}</dd></div>
       </dl>
     </article>

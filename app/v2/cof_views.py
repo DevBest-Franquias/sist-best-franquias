@@ -256,7 +256,7 @@ def da_ficha(lead, cofs: list) -> dict:
 
     item = next((c for c in cofs if c.qualificacao_preenchida_em), cof_telas.atual(cofs))
     if item is None:
-        return {"envio": None, "status": "Pendente", "cor": "", "link": None, "manda": False, "documentos": []}
+        return {"envio": None, "status": "Pendente", "cor": "", "link": None, "manda": False, "documentos": [], "links": {}}
     if item.qualificacao_preenchida_em:
         status, cor = "Preenchido", "green"
     elif item.qualificacao_aberta_em:
@@ -269,7 +269,7 @@ def da_ficha(lead, cofs: list) -> dict:
     docs = sorted((d for c in cofs for d in cof_telas.documentos(c, people)), key=lambda d: d.gerado_em, reverse=True)
     libera = _ligado() and cof_envio.no_pipeline(lead) and not item.qualificacao_preenchida_em
     return {"envio": item, "status": status, "cor": cor, "documentos": docs, "manda": crm.can_work_sales(lead),
-            "tempo": cof_telas.tempo_formulario(item),
+            "tempo": cof_telas.tempo_formulario(item), "links": {c.id: cof_envio.link(c) for c in cofs if not c.cancelada_em},
             "link": cof_envio.link_formulario(item) if libera else None}
 
 

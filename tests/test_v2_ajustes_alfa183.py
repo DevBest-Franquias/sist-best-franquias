@@ -57,7 +57,8 @@ def test_enviar_cof_ate_o_clique_no_whatsapp(app, r2):  # noqa: F811
         assert envio.mandado_em and V2CofEvento.query.filter_by(envio_id=envio_id, tipo="whatsapp").count() == 1
     assert answer["location"] == f"/v2/crm/leads/{lead_id}#cof"
     sec = _secao(closer, lead_id)
-    assert "Enviar</button>" in sec and ">Enviada<" in sec  # dá para enviar de novo
+    assert "Enviar</button>" not in sec and ">Enviada<" in sec  # 2.0.0-alfa.207: depois do envio, só copia o link
+    assert "Copiar link</button>" in sec and f'data-copy="http://localhost/cof/' in sec
 
 
 def test_abertura_sem_o_clique_em_enviar_nao_conta_como_envio(app, r2):  # noqa: F811
