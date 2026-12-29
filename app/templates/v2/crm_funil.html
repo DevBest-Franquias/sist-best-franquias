@@ -52,7 +52,9 @@ data-drag data-lead="{{ l.id }}" data-go="{{ mv.go }}" data-move="{{ url_for('v2
             {#- 2.0.0-alfa.124: foto do SDR e, quando o lead já tem, do closer -#}
             <span class="v2-deal-who">{% if l.sdr_id %}{{ avatar(people.get(l.sdr_id), 'v2-avatar v2-deal-av') }}{% else %}{{ icon('user', 12) }}{% endif %}SDR: {{ person(people, l.sdr_id, '—') }}</span>
             {% if l.closer_id %}<span class="v2-deal-who">{{ avatar(people.get(l.closer_id), 'v2-avatar v2-deal-av') }}Closer: {{ person(people, l.closer_id) }}</span>{% endif %}
-            {% if parado %}<span class="v2-deal-base" title="Base do lead">{{ icon('layers', 12) }}{{ base_of[l.id] }}</span>{% endif %}
+            {% if parado %}<span class="v2-deal-base" title="Base do lead">{{ icon('layers', 12) }}{{ base_of[l.id] }}</span>
+            {#- 2.0.0-alfa.188: quando o lead entrou em Lead novo -#}
+            {% if l.sdr_stage_at %}<span title="Entrou em Lead novo: {{ l.sdr_stage_at.strftime('%d/%m/%Y') }} ({{ (l.sdr_stage_at|semana)|lower }}) às {{ l.sdr_stage_at.strftime('%H:%M') }}">{{ icon('calendar', 12) }}Entrou em {{ l.sdr_stage_at.strftime('%d/%m/%Y') }}</span>{% endif %}{% endif %}
           {% elif onb %}
             {#- 2.0.0-alfa.145: a semana e a etapa do cronograma no lugar do closer -#}
             {% if l.id in onb_cards and col.key not in ('ganho', 'perda') %}{{ now_at(onb_cards[l.id], week=True) }}{% endif %}

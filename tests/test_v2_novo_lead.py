@@ -73,9 +73,12 @@ def test_sem_sdr_cai_na_fila_de_lead_novo(app):
         lead = V2Lead.query.one()
         lead_id = lead.id
         assert lead.sdr_id is None and lead.sdr_stage == "novo"
+        entered = f"Entrou em {lead.sdr_stage_at:%d/%m/%Y}</span>"  # 2.0.0-alfa.188
     mine = login(app, "sergio")
-    assert "Ana Prado" in mine.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    board = mine.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    assert "Ana Prado" in board and entered in board
     mine.post(f"/v2/crm/leads/{lead_id}/play")
+    assert "Entrou em " not in mine.get("/v2/crm/funil-prospeccao").get_data(as_text=True)  # só em Lead novo
     with app.app_context():
         lead = V2Lead.query.one()
         assert (lead.sdr_id, lead.sdr_stage) == (sdr, "tentativa")

@@ -9,6 +9,10 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.188] — 29/12/2026 · Data de entrada no card de Lead novo
+
+- **Pipeline SDR → Lead novo**: o card mostra a data em que o lead entrou na etapa; com o mouse em cima, também o dia da semana e a hora.
+
 ## [2.0.0-alfa.187] — 29/12/2026 · Novo lead sem SDR
 
 - **Novo lead**: o SDR responsável deixou de ser obrigatório. Sem ninguém escolhido, o lead cai na fila de Lead novo do Pipeline SDR, e o
