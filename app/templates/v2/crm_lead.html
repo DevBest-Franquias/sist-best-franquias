@@ -334,6 +334,8 @@
             {%- endif -%}
             {%- endif -%}
             {{ act_buttons(a, lead, back_url) }}
+            {#- 2.0.0-alfa.157: o SDR acompanha a presença também na atividade de confirmar -#}
+            {% if a.kind == 'confirm' %}{{ confirm_chip(meetings|selectattr('id', 'equalto', a.meeting_id)|first) }}{% endif %}
             {#- 2.0.0-alfa.135: editar ao lado dos botões, na mesma linha -#}
             {% if a.kind != 'wa_wait' and not waits %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
         </div>

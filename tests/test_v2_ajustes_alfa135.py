@@ -87,6 +87,7 @@ def test_ordem_dos_botoes_da_reuniao(app):
     admin, lead_id, url, form = _ready(app)
     admin.post(f"{url}/reuniao", data=form)
     _page, focus = _focus(admin, lead_id, "sdr")
+    focus = focus.split("<b>Reunião com ")[1]
     places = [focus.index(text) for text in ("Qualificação SDR", "Link da reunião", "Aguardando confirmação")]
     assert places == sorted(places) and "Abrir link" not in focus  # ordem da 2.0.0-alfa.144
 
@@ -148,3 +149,14 @@ def test_conectada_com_a_reuniao_marcada_so_registra(app):
         assert db.session.get(V2Lead, lead_id).sdr_stage == "reuniao"
         assert V2Meeting.query.filter_by(lead_id=lead_id).one().status == "agendada"
     assert {a.kind for a in _open(app, lead_id)} == {"meeting", "confirm"}
+
+
+def test_presenca_na_atividade_de_confirmar(app):
+    """2.0.0-alfa.157: Aguardando confirmação também na atividade do SDR, na ficha e na tela Atividades."""
+    admin, lead_id, url, form = _ready(app)
+    admin.post(f"{url}/reuniao", data=form)
+    _page, focus = _focus(admin, lead_id, "sdr")
+    item = focus.split("<b>Confirmar presença na reunião")[1].split("bp-fitem")[0]
+    assert item.index("Enviar mensagem") < item.index("Aguardando confirmação") < item.index("bp-fedit")
+    row = admin.get("/v2/crm/atividades?funcao=sdr").get_data(as_text=True).split("<b>Confirmar presença na reunião")[1]
+    assert "Aguardando confirmação" in row.split('class="bp-ab"')[1].split("</div>")[0]

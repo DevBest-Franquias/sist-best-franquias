@@ -16,7 +16,7 @@
   <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
   {#- 2.0.0-alfa.78: a data vem antes do título (antes ficava no canto direito, escondida) -#}
   <a class="bp-at" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=lead_funnel) }}"><span class="bp-at-line"><span class="bp-when">{{ icon('clock', 12) }}{{ 'Resposta até ' if reply_status(a) == 'aguardando' }}{{ when_label(a.due_at, now) }}</span><b>{{ a.title }}</b></span><span>{{ l.name }} · {{ stage_label(l) }}{% if show_owner %} · {{ person(people, a.owner_id) }}{% endif %}</span></a>
-  <span class="bp-ab">{% if a.kind == 'meeting' %}{{ confirm_chip(meeting_of(a)) }}{% endif %}{{ act_buttons(a, l, here) }}</span>
+  <span class="bp-ab">{% if a.kind == 'meeting' %}{{ confirm_chip(meeting_of(a)) }}{% endif %}{{ act_buttons(a, l, here) }}{% if a.kind == 'confirm' %}{{ confirm_chip(meeting_of(a)) }}{% endif %}</span>
 </div>
 {%- endmacro %}
 

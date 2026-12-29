@@ -45,8 +45,8 @@ def status(meeting: V2Meeting | None) -> str | None:
 
 
 def of_activity(activity: V2Activity) -> V2Meeting | None:
-    """Reunião de uma atividade de reunião (para o status na ficha e em Atividades)."""
-    if activity.kind != "meeting" or not activity.meeting_id:
+    """Reunião da atividade do closer ou da de confirmar presença, do SDR (para o status em Atividades)."""
+    if activity.kind not in ("meeting", "confirm") or not activity.meeting_id:
         return None
     return db.session.get(V2Meeting, activity.meeting_id)
 
