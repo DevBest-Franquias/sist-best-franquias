@@ -1,0 +1,25 @@
+{% extends "v2/layout.html" %}
+{% block title %}Mensagem para {{ lead.name }}{% endblock %}
+{#- Ícone do WhatsApp ao lado do telefone (2.0.0-alfa.208): escolhe a mensagem e abre o WhatsApp com ela pronta -#}
+{% block content %}
+<div class="bp-modal" data-modal-body>
+  <header class="dialog-head">
+    <div><h2>Enviar mensagem</h2><p class="muted">{{ lead.name }} · {{ lead.phone|phone }}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
+  </header>
+  {% if messages|rejectattr('missing')|list %}
+  <form method="post" action="{{ url_for('v2.crm_contato_mensagem', lead_id=lead.id) }}" data-wa-go>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back }}">
+    <fieldset class="bp-msgs"><legend class="visually-hidden">Mensagem</legend>
+      {% for m in messages %}
+      <label class="bp-ropt{{ ' is-off' if m.missing }}"><input type="radio" name="mensagem" value="{{ m.id }}" required{{ ' disabled' if m.missing }}>
+        <span><b>{{ m.title }}</b><small>{% if m.missing %}Falta {{ m.missing }}{% else %}{{ m.text }}{% endif %}</small></span></label>
+      {% endfor %}
+    </fieldset>
+    <div class="form-actions">
+      <button class="btn btn-sm bp-wa" type="submit">{{ icon('message-circle', 14) }}Enviar mensagem</button>
+    </div>
+  </form>
+  {% else %}<p class="muted">Nenhuma mensagem pronta para este lead. Cadastre em Mensagens.</p>{% endif %}
+</div>
+{% endblock %}

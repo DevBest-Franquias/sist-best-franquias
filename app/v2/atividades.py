@@ -28,6 +28,7 @@ from flask_login import current_user
 from .. import ver_como
 from ..goals import now_br
 from ..models import User, db
+from ..pipedrive import to_brasilia
 from . import variacoes
 from .models import V2Activity, V2Cadence, V2Document, V2Lead, V2LeadEvent, V2Meeting, V2Template
 
@@ -788,21 +789,72 @@ COF_NEXT = {"type": "ligacao_whatsapp", "cof": True, "title": "Prazo da COF: fal
 
 
 def cof_due(owner_id: int | None, now: datetime | None = None) -> datetime:
-    """Dez dias depois do envio da COF, às 10h. Se cair em fim de semana, feriado ou dia em que a pessoa não trabalha, vai
-    para o próximo dia útil."""
+    """Dez dias depois do envio da COF (now), às 10h ou, se o prazo terminar mais tarde, na hora em que ele termina (alfa.208). Se
+    cair em fim de semana, feriado, dia em que a pessoa não trabalha ou depois do expediente, vai para o próximo dia útil."""
     from ..goals import HOLIDAYS_KEY
     from ..models import AppSetting
     from .onboarding import DaysOff
 
     # só lê a lista: onboarding.days_off também recalcularia os cronogramas
     off, op = DaysOff(AppSetting.get(HOLIDAYS_KEY)), op_of(owner_id)
-    day = (now or now_br()).date() + timedelta(days=COF_DAYS)
+    sent = now or now_br()
+    ends = sent.hour * 60 + sent.minute + (1 if sent.second or sent.microsecond else 0)
+    start, end = _hm(op["start"]), _hm(op["end"])
+    usual = 10 * 60 if start <= 10 * 60 < end else start
+    day = release = sent.date() + timedelta(days=COF_DAYS)
     for _ in range(60):
-        if day not in off and (day.weekday() in op["days"] or not set(op["days"]) & set(range(5))):
+        if (day not in off and (day.weekday() in op["days"] or not set(op["days"]) & set(range(5)))
+                and (day > release or ends < end)):
             break
         day += timedelta(days=1)
-    start, end = _hm(op["start"]), _hm(op["end"])
-    return _at(day, 10 * 60 if start <= 10 * 60 < end else start)
+    return _at(day, max(usual, ends) if day == release else usual)
+
+
+def cof_hold(activity: V2Activity, lead: V2Lead) -> str:
+    """Quando libera a mensagem e a ligação da atividade Prazo da COF (2.0.0-alfa.208): só depois dos 10 dias do envio. Vazio:
+    liberada, ou não é essa atividade."""
+    from ..models import utcnow
+    from . import cof_publico, cof_telas
+
+    if message_slot(activity, lead) != "cof" or not cof_publico.ligado():
+        return ""
+    cof = cof_telas.atual(cof_telas.do_lead(lead))
+    if cof is None:
+        return ""
+    released = cof_telas.liberado(cof.mandado_em)
+    if released is None:
+        return "10 dias após o envio da COF"
+    return cof_telas.br(released, "%d/%m/%Y, às %H:%M") if released > utcnow() else ""
+
+
+COF_HELD = "A mensagem e a ligação desta atividade só são liberadas quando termina o prazo de 10 dias da COF."
+
+
+def align_cofs() -> int:
+    """A atividade Prazo da COF não vence antes do fim do prazo, nem fica Aguardando resposta de uma mensagem mandada antes
+    dele (2.0.0-alfa.208): as antigas, as com a data trocada à mão e as de quem recebeu uma nova COF voltam para a data certa."""
+    from ..models import utcnow
+    from . import cof_publico, cof_telas
+    from .cof_models import V2CofEnvio
+
+    if not cof_publico.ligado():
+        return 0
+    limit = utcnow() - timedelta(days=cof_telas.DIAS_PARA_ASSINAR)
+    rows = (db.session.query(V2Activity, V2CofEnvio.mandado_em).join(V2CofEnvio, V2CofEnvio.lead_id == V2Activity.lead_id)
+            .filter(V2Activity.title.like("Prazo da COF%"), V2Activity.done.is_(False), V2Activity.cancelled.is_(False),
+                    V2CofEnvio.mandado_em > limit, V2CofEnvio.cancelada_em.is_(None), V2CofEnvio.excluido_em.is_(None)).all())
+    count = 0
+    for activity, sent in rows:
+        sent = to_brasilia(sent)
+        waiting = reply_status(activity) in ("aguardando", "nao_existe")
+        if waiting or activity.due_at < (sent + timedelta(days=COF_DAYS)).replace(second=0, microsecond=0):
+            if waiting:
+                activity.wait_from = activity.no_wa_at = None
+            activity.due_at = cof_due(activity.owner_id, sent)
+            count += 1
+    if count:
+        db.session.commit()
+    return count
 
 
 def after_held(lead: V2Lead, meeting: V2Meeting, user_id: int | None) -> None:
@@ -1408,18 +1460,54 @@ def message_text(text: str, activity: V2Activity | None) -> str:
     return text
 
 
-def draw(template: V2Template, activity: V2Activity, lead: V2Lead, sender) -> str:
-    """Sorteia uma das variações da mensagem e preenche as variáveis. Não deixa sair mensagem com variável vazia."""
-    text = message_text(random.choice(variations(template)), activity)
-    values, used = variables(lead, sender=sender), template_vars(text)
-    if "dia_semana" in used and "data_reuniao" in values:  # 2.0.0-alfa.189: "quarta, 30/12" repetiria o dia da semana
-        values["data_reuniao"] = values["data_reuniao"].split(", ")[-1]
-    missing = [v for v in used if v not in values]
+def draw(template: V2Template, activity: V2Activity | None, lead: V2Lead, sender, pick: int | None = None) -> str:
+    """Sorteia uma das variações da mensagem (ou usa a `pick`, que a pessoa viu na janela) e preenche as variáveis. Não
+    deixa sair mensagem com variável vazia."""
+    options = variations(template)
+    text = message_text(options[pick] if pick is not None and 0 <= pick < len(options) else random.choice(options), activity)
+    ready, missing = _filled(text, variables(lead, sender=sender))
     if missing:
-        what = " e ".join(MISSING.get(v, v) for v in missing)
-        raise Refused(f"A mensagem {template.title} usa {what}, e este lead ainda não tem. Edite a atividade e escolha "
-                      "outra mensagem.")
-    return fill(text, values)
+        raise Refused(f"A mensagem {template.title} usa {missing}, e este lead ainda não tem. "
+                      + ("Edite a atividade e escolha outra mensagem." if activity is not None else "Escolha outra mensagem."))
+    return ready
+
+
+def _filled(text: str, values: dict) -> tuple[str, str]:
+    """O texto com as variáveis preenchidas e o que falta no lead para ele ("" quando não falta nada)."""
+    used = template_vars(text)
+    if "dia_semana" in used and "data_reuniao" in values:  # 2.0.0-alfa.189: "quarta, 30/12" repetiria o dia da semana
+        values = {**values, "data_reuniao": values["data_reuniao"].split(", ")[-1]}
+    return fill(text, values), " e ".join(MISSING.get(v, v) for v in used if v not in values)
+
+
+# Contato feito pelos ícones ao lado do telefone (2.0.0-alfa.208): não é de nenhuma atividade agendada, então cria uma já
+# concluída, só para o registro. Não muda a etapa nem abre prazo de resposta.
+CONTACT_KIND = "contato"
+
+
+def contact_messages(lead: V2Lead, sender) -> list[dict]:
+    """As mensagens cadastradas, com a variação que vai sair e os dados do lead; `missing`: por que ainda não dá para mandar."""
+    values, out = variables(lead, sender=sender), []
+    for template in sorted(templates(), key=lambda t: t.title.casefold()):
+        options = variations(template)
+        pick = random.randrange(len(options))
+        text, missing = _filled(options[pick], values)
+        out.append({"id": f"{template.id}:{pick}", "title": template.title, "text": text, "missing": missing})
+    return sorted(out, key=lambda m: bool(m["missing"]))
+
+
+def log_contact(lead: V2Lead, type_: str, user_id: int, template: V2Template | None = None) -> V2Activity:
+    now = now_br()
+    title = f"WhatsApp: {template.title}" if template is not None else "Ligação para o potencial franqueado"
+    activity = V2Activity(lead_id=lead.id, owner_id=ver_como.person_id(user_id), type=type_, title=title[:MAX_TITLE],
+                          due_at=now.replace(second=0, microsecond=0), kind=CONTACT_KIND,
+                          template_id=template.id if template is not None else None, created_at=now, created_by=user_id,
+                          done=True, done_at=now, done_by=user_id, result="contato",
+                          result_label="Mensagem enviada" if type_ == "whatsapp" else "Ligação feita")
+    db.session.add(activity)
+    lead.updated_at = now
+    db.session.flush()
+    return activity
 
 
 def fill(text: str, values: dict) -> str:
@@ -1547,7 +1635,7 @@ def release_cofs() -> int:
 
 def safe_expire() -> None:
     """Rotinas de prazo: rodam ao abrir as telas do CRM, com o sino (de tempos em tempos) e no agendador diário."""
-    for routine in (expire_whatsapp, release_cofs):
+    for routine in (expire_whatsapp, align_cofs, release_cofs):
         try:
             routine()
         except Exception:  # noqa: BLE001 - a tela não pode cair por causa da rotina

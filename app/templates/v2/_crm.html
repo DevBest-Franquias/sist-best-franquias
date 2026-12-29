@@ -192,7 +192,16 @@
 {% macro call_button(a, lead, back_url='') -%}
 {#- 2.0.0-alfa.123: clicou em Ligar, a atividade já conta como realizada; falta só o resultado -#}
 {% if a.id in dialed() and a.kind != 'meeting' %}<span class="bp-bd green">{{ icon('check', 12) }}Ligação feita</span><a class="btn btn-sm btn-primary" href="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, ligacao=1, voltar=back_url or none) }}" data-modal>{{ icon('clipboard-check', 13) }}Registrar resultado</a>{% endif %}
-{% if a.type in has_call and lead.phone and a.kind != 'confirm' %}<a class="btn btn-sm" href="tel:{{ lead.phone }}"{% if dial_on() %} data-dial="{{ url_for('v2.crm_ligar', lead_id=lead.id) }}" data-dial-act="{{ a.id }}" data-dial-result="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, ligacao=1) }}"{% endif %}>{{ icon('phone', 13) }}Ligar</a>{% endif %}
+{% if a.type in has_call and lead.phone and a.kind != 'confirm' and not cof_hold(a, lead) %}<a class="btn btn-sm" href="tel:{{ lead.phone }}"{% if dial_on() %} data-dial="{{ url_for('v2.crm_ligar', lead_id=lead.id) }}" data-dial-act="{{ a.id }}" data-dial-result="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, ligacao=1) }}"{% endif %}>{{ icon('phone', 13) }}Ligar</a>{% endif %}
+{%- endmacro %}
+
+{#- Ligar e mandar mensagem ao lado do telefone (2.0.0-alfa.208): cada contato vira uma atividade concluída -#}
+{% macro phone_actions(lead) -%}
+<span class="bp-fone-do">
+  <a href="tel:{{ lead.phone }}" {{ 'data-dial' if dial_on() else 'data-dial-log' }}="{{ url_for('v2.crm_contato_ligar', lead_id=lead.id) }}"{{ ' data-dial-refresh' if dial_on() }} title="Ligar" aria-label="Ligar para {{ lead.name }}">{{ icon('phone', 14) }}</a>
+  {% if wa_locked(lead) %}<button type="button" class="is-wa" disabled title="{{ lock_tip(lead) }}" aria-label="WhatsApp bloqueado nesta etapa">{{ icon('message-circle', 14) }}</button>
+  {% else %}<a class="is-wa" href="{{ url_for('v2.crm_contato_mensagem', lead_id=lead.id) }}" data-modal title="Enviar mensagem" aria-label="Enviar mensagem para {{ lead.name }}">{{ icon('message-circle', 14) }}</a>{% endif %}
+</span>
 {%- endmacro %}
 
 {#- Enviar mensagem (2.0.0-alfa.164): direto para o WhatsApp, com uma das variações da mensagem da atividade já preenchida -#}
@@ -202,9 +211,12 @@
 
 {#- Botões de contato de uma atividade aberta: enviar mensagem (ou travado, ou o status da enviada) e ligar -#}
 {% macro act_buttons(a, lead, back_url) -%}
-{{ reply_chip(a, lead, back_url) }}
+{#- 2.0.0-alfa.208: a do Prazo da COF só libera mensagem e ligação quando os 10 dias terminam -#}
+{% set hold = cof_hold(a, lead) %}
+{% if not hold %}{{ reply_chip(a, lead, back_url) }}{% endif %}
 {% set step = cof_step(a, lead) %}
-{% if step %}<a class="btn btn-sm btn-primary" href="{{ step.url }}" data-modal>{{ icon('file-text', 13) }}{{ step.label }}</a>
+{% if hold %}<span class="bp-held" title="{{ cof_held }}">{{ icon('lock', 13) }}<span>Mensagem e ligação liberadas<b>{{ hold if hold.startswith('10 dias') else 'em ' ~ hold }}</b></span></span>
+{% elif step %}<a class="btn btn-sm btn-primary" href="{{ step.url }}" data-modal>{{ icon('file-text', 13) }}{{ step.label }}</a>
 {% elif a.type in has_wa and reply_status(a) not in ('aguardando', 'nao_existe') %}
   {% if wa_locked(lead, a) %}<button type="button" class="btn btn-sm bp-wa" disabled title="{{ lock_tip(lead) }}">{{ icon('lock', 13) }}Enviar mensagem</button>
   {% else %}{{ wa_button(a, lead, back_url) }}{% endif %}

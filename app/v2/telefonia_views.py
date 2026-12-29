@@ -195,10 +195,38 @@ def crm_ligar(lead_id):
         activity, owner = _activity(request.form.get("atividade", type=int))
         if owner.id != lead.id:
             abort(404)
+    from . import atividades
+
+    if activity is not None and atividades.cof_hold(activity, lead):
+        return jsonify(error=atividades.COF_HELD), 409
     try:
         return jsonify(_state(tel.dial(current_user.id, lead, activity)))
     except crm.Refused as refused:
         return jsonify(error=str(refused)), 409
+
+
+@bp.route("/crm/leads/<int:lead_id>/ligar/contato", methods=["POST"])
+def crm_contato_ligar(lead_id):
+    """Ícone de ligar ao lado do telefone (2.0.0-alfa.208): liga pela API4COM (ou só registra, quando quem liga é o
+    aparelho da pessoa) e deixa uma atividade concluída com a ligação. Se a ligação não sai, não fica atividade."""
+    lead = _lead(lead_id)
+    if not (crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead)):
+        abort(403)
+    if not lead.phone:
+        return jsonify(error="O lead está sem telefone."), 409
+    state = {"ok": True}
+    if tel.is_on(current_user.id):
+        try:
+            call = tel.dial(current_user.id, lead, None)
+        except crm.Refused as refused:
+            return jsonify(error=str(refused)), 409
+        call.activity_id = at.log_contact(lead, "ligacao", current_user.id).id
+        db.session.commit()
+        state = _state(call)
+    else:
+        at.log_contact(lead, "ligacao", current_user.id)
+        db.session.commit()
+    return jsonify(state)
 
 
 @bp.route("/crm/ligacoes/<int:call_id>/estado")

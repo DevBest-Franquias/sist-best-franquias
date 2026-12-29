@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.208] — 29/12/2026 · Prazo da COF: contato só depois dos 10 dias; ligar e mandar mensagem ao lado do telefone
+
+- **Atividade Prazo da COF**: Enviar mensagem e Ligar só aparecem quando termina o prazo de 10 dias. Antes disso, o card mostra a data e a
+  hora em que serão liberadas.
+- A atividade não vence mais antes do fim do prazo. As que já tinham mensagem enviada antes da hora voltam para a data certa.
+- **Dados do potencial franqueado**: ao lado do telefone, um ícone para ligar e outro para mandar mensagem pelo WhatsApp, com a lista das
+  mensagens cadastradas já preenchidas. Cada contato feito por ali fica registrado em Atividades concluídas, sem mudar a etapa do lead.
+
 ## [2.0.0-alfa.207] — 29/12/2026 · Formulário de qualificação: tempo de preenchimento
 
 - **Ficha do lead, seção 4**: ficam só os botões Enviar (WhatsApp) e Copiar, sem o texto do link, e sai a linha Enviado.

@@ -257,6 +257,9 @@ def crm_whatsapp(lead_id):
         abort(403)
     if activity and activity.is_open and not at.can_complete(activity, lead):
         abort(403)  # a mensagem muda o status da atividade: só o responsável por ela, líder ou admin
+    if activity is not None and at.cof_hold(activity, lead):
+        flash(at.COF_HELD, "error")
+        return redirect(back)
     if at.wa_locked(lead, activity):
         if request.method == "POST":
             abort(403)
@@ -279,6 +282,40 @@ def crm_whatsapp(lead_id):
         flash(str(refused), "error")
         return redirect(back)
     flash(message, "success")
+    if request.headers.get("X-Modal-Form") == "1":
+        return jsonify(whatsapp=url, location=back)
+    return redirect(url)
+
+
+@bp.route("/crm/leads/<int:lead_id>/mensagem", methods=["GET", "POST"])
+def crm_contato_mensagem(lead_id):
+    """Ícone do WhatsApp ao lado do telefone (2.0.0-alfa.208): a pessoa escolhe a mensagem, e o envio fica registrado como
+    uma atividade concluída."""
+    lead = _lead(lead_id)
+    back = _safe_back(url_for("v2.crm_lead", lead_id=lead.id))
+    if not (crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead)):
+        abort(403)
+    if at.wa_locked(lead):
+        flash(at.lock_tip(lead) + ".", "error")
+        return redirect(back)
+    if request.method == "GET":
+        return render_template("v2/contato_mensagem.html", lead=lead, back=back,
+                               messages=at.contact_messages(lead, current_user), **_common())
+    try:
+        if not lead.phone:
+            raise at.Refused("Este lead não tem telefone.")
+        chosen, _, pick = request.form.get("mensagem", "").partition(":")  # a variação que a pessoa viu na janela
+        template = db.session.get(V2Template, int(chosen)) if chosen.isdecimal() else None
+        if template is None:
+            raise at.Refused("Escolha a mensagem.")
+        url = at.wa_link(lead.phone, at.draw(template, None, lead, current_user,
+                                             int(pick) if pick.isdecimal() else None))
+    except at.Refused as refused:
+        flash(str(refused), "error")
+        return redirect(back)
+    at.log_contact(lead, "whatsapp", current_user.id, template)
+    db.session.commit()
+    flash("Mensagem registrada em Atividades concluídas.", "success")
     if request.headers.get("X-Modal-Form") == "1":
         return jsonify(whatsapp=url, location=back)
     return redirect(url)

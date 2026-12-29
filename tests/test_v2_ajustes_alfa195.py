@@ -1,6 +1,6 @@
 """2.0.0-alfa.195: Enviar pelo WhatsApp conclui a atividade Enviar COF, e a janela dela só tem as duas opções da COF."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -41,7 +41,7 @@ def test_whatsapp_conclui_a_atividade(app, r2):  # noqa: F811
         assert (act.done, act.cancelled, act.result, act.result_label) == (True, False, "realizada", "COF enviada")
         assert _prazos(lead_id) == 1
         prazo = V2Activity.query.filter(V2Activity.title == at.COF_NEXT["title"]).one()
-        assert prazo.owner_id == db.session.get(V2Lead, lead_id).closer_id and prazo.due_at == at.cof_due(prazo.owner_id)
+        assert prazo.owner_id == db.session.get(V2Lead, lead_id).closer_id and abs(prazo.due_at - at.cof_due(prazo.owner_id)) <= timedelta(minutes=1)
     page = closer.get(f"/v2/crm/leads/{lead_id}?funil=vendas").get_data(as_text=True)
     assert "Atividade concluída · lead movido para COF" in page
     _enviar(closer, envio_id, lead_id)  # de novo: nada muda
@@ -83,7 +83,7 @@ def test_sem_a_cof_gerada_so_a_segunda_opcao(app, r2):  # noqa: F811
 
 
 @pytest.mark.parametrize("sent,due", [
-    ("2026-12-29", "2027-01-08"),  # sexta comum
+    ("2026-12-29", "2027-01-08T16:30"),  # sexta comum: na hora em que o prazo termina (2.0.0-alfa.208)
     ("2026-12-30", "2027-01-11"),  # sábado: segunda
     ("2026-12-15", "2026-12-28"),  # Natal, numa sexta: segunda
     ("2027-04-11", "2027-04-22"),  # Tiradentes, numa quarta: quinta
@@ -92,7 +92,7 @@ def test_sem_a_cof_gerada_so_a_segunda_opcao(app, r2):  # noqa: F811
 def test_vencimento_no_proximo_dia_util(app, sent, due):  # 2.0.0-alfa.197
     with app.app_context():
         AppSetting.put("metas.feriados", "2027-01-14")
-        assert at.cof_due(None, datetime.fromisoformat(sent + "T16:30")) == datetime.fromisoformat(due + "T10:00")
+        assert at.cof_due(None, datetime.fromisoformat(sent + "T16:30")) == datetime.fromisoformat(due if "T" in due else due + "T10:00")
 
 
 def test_cof_enviada_nao_pergunta_a_proxima_atividade(app, r2):  # noqa: F811

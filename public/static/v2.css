@@ -2830,3 +2830,23 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .v2-time .is-out small { display: block; font-size: 12px; }
 .v2-cof-do .btn.v2-cof-link { border-color: var(--border-strong); background: transparent; color: var(--text-body); }
 .v2-cof-do .btn.v2-cof-link:hover { background: var(--surface-subtle); color: var(--text-strong); }
+
+/* Prazo da COF: mensagem e ligação travadas até os 10 dias (2.0.0-alfa.208) */
+.bp-held { display: inline-flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: 13px; line-height: 1.35; }
+.bp-held b { display: block; color: var(--text-body); font-weight: 600; }
+.bp-held .icon { flex: none; }
+
+/* Ligar e mandar mensagem ao lado do telefone (2.0.0-alfa.208) */
+.v2-dl .bp-fone { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.bp-fone-do { display: inline-flex; gap: 6px; margin: -4px 0; }
+.bp-fone-do > * { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 9px; background: var(--surface-brand-soft); color: var(--text-brand); cursor: pointer; }
+.bp-fone-do > a:hover { background: var(--tint-2); color: var(--text-brand); }
+.bp-fone-do > .is-wa { background: var(--success-soft); color: var(--success); }
+.bp-fone-do > a.is-wa:hover { background: var(--success); color: #fff; }
+.bp-fone-do > [disabled] { opacity: .45; cursor: not-allowed; }
+.bp-fone-do > [aria-disabled] { opacity: .5; pointer-events: none; }
+.bp-msgs { display: flex; flex-direction: column; gap: var(--space-2); max-height: min(58vh, 480px); overflow-y: auto; margin: var(--space-4) -8px 0 0; padding: 0 8px 0 0; border: 0; min-width: 0; }
+.bp-msgs .bp-ropt { flex: none; align-items: flex-start; margin: 0; }
+.bp-msgs .bp-ropt input { margin-top: 3px; }
+.bp-msgs .bp-ropt small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bp-msgs .bp-ropt:has(input:checked) small { display: block; white-space: pre-line; }

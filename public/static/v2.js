@@ -2027,14 +2027,27 @@ document.addEventListener("change", function (e) {
       document.removeEventListener("v2:modal", late);
       if (failed) setTimeout(closeResult, 0);
     });
-    post(link.dataset.dial, { atividade: link.dataset.dialAct })
-      .then(function (call) { if (mine === turn) { draw(call); watch(call.url, mine, 0); } })
+    post(link.dataset.dial, { atividade: link.dataset.dialAct || "" })
+      .then(function (call) {
+        if (mine === turn) { draw(call); watch(call.url, mine, 0); }
+        if (link.hasAttribute("data-dial-refresh")) window.bpRefresh(location.href);  // ao lado do telefone: já virou atividade concluída
+      })
       .catch(function (err) {
         failed = true;
         closeResult();
         if (mine === turn) show("Não ligou", err.message || "Não deu para confirmar a ligação. Confira o Webphone antes de tentar de novo.", true);
       })
       .then(function () { busy = false; link.removeAttribute("aria-disabled"); });
+  });
+  // 2.0.0-alfa.208: sem a API4COM, quem liga é o aparelho da pessoa; aqui só fica o registro
+  var logging = false;
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest("[data-dial-log]");
+    if (!link || logging) return;
+    logging = true;
+    post(link.dataset.dialLog).then(function () { window.bpRefresh(location.href); })
+      .catch(function (err) { show("Ligação", err.message || "Não deu para registrar a ligação. Agende uma atividade para registrar.", true); })
+      .then(function () { setTimeout(function () { logging = false; }, 3000); });
   });
   var auto = document.querySelector("[data-calls-sync]");
   if (auto) setTimeout(function () { post(auto.dataset.callsSync).catch(function () {}); }, 1500);

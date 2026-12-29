@@ -144,7 +144,9 @@ def _calls_context():
             return None
         return {"label": "Gerar COF", "url": url_for("v2.cof_nova", lead=lead.id, modal=1)}
 
-    return {"cof_step": cof_step, "dial_on": dial_on, "calls_sync": calls_sync, "call_label": telefonia.result_label,
+    from . import atividades
+
+    return {"cof_step": cof_step, "cof_hold": atividades.cof_hold, "cof_held": atividades.COF_HELD, "dial_on": dial_on, "calls_sync": calls_sync, "call_label": telefonia.result_label,
             "call_clock": telefonia.clock, "call_record": telefonia.record_state, "dialed": telefonia.dialed}
 
 
