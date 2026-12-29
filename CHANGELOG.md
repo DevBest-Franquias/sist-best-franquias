@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.154] — 28/12/2026 · Lista aberta em destaque no menu
+
+- **Menu lateral**: ao abrir a conta (foto ou nome), as notificações, a área ou as configurações, o resto do menu fica embaçado e a lista
+  aberta ganha destaque. Clicar fora ou apertar Esc fecha a lista e volta ao normal.
+
 ## [2.0.0-alfa.153] — 28/12/2026 · Movimento igual no sistema inteiro e funis de arrastar
 
 - **Pipeline SDR, Pipeline Closer e Funil de onboarding**: dá para arrastar o card de uma etapa para outra, com o mesmo movimento do

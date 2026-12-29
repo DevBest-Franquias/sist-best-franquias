@@ -2421,3 +2421,13 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 :is(.bp-seg .on, .bp-hchips button.on, .bp-ctabs button.on, .v2-fe-abas [aria-selected="true"], .v2-me-seg [aria-pressed="true"], .segmented-links a.is-active, .tabs .tab.is-active)::before { content: ""; position: absolute; left: 0; top: 0; z-index: -1; width: 100%; height: 100%; border-radius: inherit; background: var(--marca, var(--btn-primary-bg)); }
 .bp-comp .bp-ctabs button.on::before { top: auto; bottom: -2.5px; height: 2.5px; border-radius: 2px; }
 .v2-fe-abas [aria-selected="true"] { --marca: var(--surface-brand); }
+/* 2.0.0-alfa.154: com uma lista do menu aberta (conta, notificações, área ou configurações), o resto do menu fica embaçado. O
+   embaçado vai nos vizinhos, nunca em quem contém a lista. Os botões das outras listas seguem clicáveis; nos links, o clique só
+   fecha a lista */
+.v2-hello > *, .v2-side-scroll, .v2-side-scroll > *, .v2-side > .v2-ver-como, .v2-side > .v2-brand > * { transition: filter .18s ease, opacity .18s ease; }
+.v2-side:has(.v2-hello > details[open]) :is(.v2-hello > :not([open]), .v2-side-scroll, .v2-brand > *),
+.v2-side:has(.v2-area-side[open]) :is(.v2-hello > *, .v2-side-scroll > :not([open]), .v2-brand > *),
+.v2-side:has(.v2-cfg[open]) :is(.v2-hello > *, .v2-side-scroll, .v2-brand > :not([open])),
+.v2-side:has(.v2-hello > details[open], .v2-area-side[open], .v2-cfg[open]) > .v2-ver-como { filter: blur(4px); opacity: .45; }
+.v2-side:has(.v2-hello > details[open], .v2-area-side[open], .v2-cfg[open]) :is(.v2-nav, .v2-side-foot, .v2-brand > a) { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .v2-hello > *, .v2-side-scroll, .v2-side-scroll > *, .v2-side > .v2-ver-como, .v2-side > .v2-brand > * { transition: none; } }
