@@ -14,6 +14,7 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 - **Foco da ficha do lead**: mais espaço entre Próximo passo, título, data, status da confirmação e responsável.
 - **COF na ficha do closer**: mostra Pendente enquanto não foi gerada, Enviada enquanto espera a confirmação e Confirmada depois.
   Os status das seções 3, 4 e 5 ficam alinhados à direita.
+- **Janelas**: no modo noturno, ficam mais claras que o fundo e com contorno, para não se confundir com a tela atrás.
 
 ## [2.0.0-alfa.173] — 29/12/2026 · Gerar contrato mais enxuto
 

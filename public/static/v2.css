@@ -2631,3 +2631,12 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
 :is(#cof, #formulario, #contratos) > summary > .bp-bd { margin-left: auto; }
 :is(#cof, #formulario, #contratos) > summary > .bp-bd + .chev { margin-left: 0; }
 #formulario > summary > span:nth-of-type(2) { font-size: 13px; letter-spacing: -.01em; }
+
+/* Janelas destacadas do fundo (2.0.0-alfa.174): superfície mais clara, contorno e fundo mais escuro atrás */
+.dialog { border: 1px solid var(--border-strong); }
+:root[data-theme="dark"] .dialog {
+  --surface-card: #241F2E; --surface-brand-soft: #332848; --border-subtle: #3D364A; --border-strong: #534A64;
+  background: var(--surface-card); border-color: rgba(153, 102, 255, .5);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 30px 80px rgba(0, 0, 0, .7);
+}
+:root[data-theme="dark"] .dialog::backdrop { background: rgba(5, 2, 10, .72); }
