@@ -173,4 +173,6 @@ def test_ajustes_da_ficha(app):
         db.session.commit()
     page = admin.get(f"/v2/crm/leads/{lead.id}").get_data(as_text=True)
     assert f"{day:%d/%m/%Y} ({at.WEEKDAYS_LONG[day.weekday()].lower()}) às {day:%H:%M}" in page
+    done = page.split('id="concluidas"')[1].split("</section>")[0]
+    assert '<span class="bp-fown">' in done and "bp-fav" in done  # 2.0.0-alfa.180: o responsável embaixo, com a foto
     assert "bp-tcard is-act" in page and 'nxt">Próximo passo</span>' in page

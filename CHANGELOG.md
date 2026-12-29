@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.180] — 29/12/2026 · Confirmação no Agendamento de reunião e responsável com foto
+
+- **Ficha do lead → Agendamento de reunião**: embaixo da data aparece se a presença está aguardando confirmação, confirmada ou não confirmada,
+  igual à atividade no Foco.
+- **Ficha do lead → Atividades concluídas**: o nome de quem fez a atividade fica na linha de baixo, com a foto. Vale também nos Registros.
+
 ## [2.0.0-alfa.179] — 29/12/2026 · COF mais clara na ficha e na tela dela
 
 - **Ficha do closer → COF**: cada COF num quadro, com o botão "Abrir COF - número" e as datas de envio, recebimento e assinatura.

@@ -2685,3 +2685,7 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
 .v2-cof-card .is-wait { color: var(--warning-text); }
 .v2-cof-links { margin-top: var(--space-4); }
 label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
+
+/* 2.0.0-alfa.180: a confirmação de presença embaixo da data, na seção Agendamento de reunião */
+.bp-mline .bp-confirm { margin-top: 6px; }
+.bp-tcard .bp-fown { color: var(--text-muted); font-size: 12.5px; }

@@ -43,7 +43,9 @@
 <li data-k="act"><span class="bp-tdot {{ '' if a.cancelled else ('bad' if neg else 'ok') }}">{{ icon(type_icons[a.type], 15) }}</span>
   {#- 2.0.0-alfa.164: o ícone e o resultado no meio da altura do quadro -#}
   <div class="bp-tcard is-act"><div class="tx"><b>{{ a.title }}</b>
-  <small>{{ types[a.type] }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }} · {{ person(people, a.done_by or a.owner_id, 'BestPipe (automático)') }}</small>
+  <small>{{ types[a.type] }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }}</small>
+  {#- 2.0.0-alfa.180: quem fez, com a foto, na linha de baixo -#}
+  {% set who = people.get(a.done_by or a.owner_id) %}<span class="bp-fown">{% if who %}{{ avatar(who, 'v2-avatar bp-fav') }}{% endif %}{{ who.display_name if who else 'BestPipe (automático)' }}</span>
   {% for c in act_calls.get(a.id, []) %}<p class="v2-call-of">{{ icon('phone', 13) }}<span>{{ call_label(c) }}{% if c.duration %} · <b>{{ call_clock(c.duration) }}</b>{% endif %}</span>{{ call_rec(c) }}</p>{% endfor %}
   {% if a.note %}<p class="q">“{{ a.note }}”</p>{% endif %}
   {% if a.cancelled and a.result_label and a.result_label != 'Excluída' %}<small>{{ a.result_label }}</small>{% endif %}</div>
@@ -171,7 +173,7 @@
             <div class="bp-meet-top">{% if m.status != 'agendada' %}{{ meeting_badge(m) }}{% endif %}
               {%- if m.link and m.status == 'agendada' %}<a class="badge bp-meet-mode is-{{ m.mode }}" href="{{ m.link }}" target="_blank" rel="noopener" title="Abrir a sala em uma nova aba" aria-label="{{ modes[m.mode] }}: abrir a sala da reunião em uma nova aba">{{ mode_text }}{{ icon('external-link', 13) }}</a>
               {%- else %}<span class="badge bp-meet-mode is-{{ m.mode }}">{{ mode_text }}</span>{% endif %}</div>
-            <div class="bp-mline"><i class="bp-mico">{{ icon('calendar', 18) }}</i><span><small>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</small><b>{{ m.starts_at.strftime('%d/%m/%Y') }} ({{ (m.starts_at|semana)|lower }}) às {{ m.starts_at.strftime('%H:%M') }}</b></span></div>
+            <div class="bp-mline"><i class="bp-mico">{{ icon('calendar', 18) }}</i><span><small>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</small><b>{{ m.starts_at.strftime('%d/%m/%Y') }} ({{ (m.starts_at|semana)|lower }}) às {{ m.starts_at.strftime('%H:%M') }}</b>{{ confirm_chip(m, True) }}</span></div>
             <div class="bp-mline">{{ avatar(people.get(m.closer_id), 'v2-avatar bp-meet-av') }}<span><small>Closer</small><b>{{ person(people, m.closer_id) }}</b></span></div>
             {% if m.place %}<p class="bp-meet-place">{{ icon('map-pin', 14) }}<span>{{ m.place }}</span></p>{% endif %}
             {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}

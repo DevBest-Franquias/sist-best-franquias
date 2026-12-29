@@ -37,13 +37,20 @@ def _chip(client, lead):
     return found and found.group(1)
 
 
+def _box_chip(client, lead):
+    """2.0.0-alfa.180: o mesmo status na seção Agendamento de reunião."""
+    page = client.get(f"/v2/crm/leads/{lead.id}?funil=vendas").get_data(as_text=True)
+    found = re.search(r'bp-confirm is-(\w+)', page.split('id="agendamento"')[1].split("</details>")[0])
+    return found and found.group(1)
+
+
 def test_cliente_confirma_pelo_link(app):
     admin, lead, meeting_id = _setup(app)
     text = _message(admin, app, lead)
     assert "link ao lado para confirmar e " in text and "com Carla" in text and "{{" not in text
     path = _path(text)
     assert _path(_message(admin, app, lead)) == path  # o mesmo link a cada abertura
-    assert _chip(admin, lead) == "aguardando"
+    assert _chip(admin, lead) == _box_chip(admin, lead) == "aguardando"
     guest = app.test_client()
     page = guest.get(path)
     assert page.headers["X-Robots-Tag"] == "noindex, nofollow" and "Confirmando sua reunião" in page.get_data(as_text=True)
@@ -62,7 +69,7 @@ def test_cliente_confirma_pelo_link(app):
         assert act.done and act.result_label == "Confirmada via link"
         assert V2LeadEvent.query.filter(V2LeadEvent.lead_id == lead.id,
                                         V2LeadEvent.text.like("Presença confirmada pelo potencial%")).count() == 1
-    assert _chip(admin, lead) == "confirmada"
+    assert _chip(admin, lead) == _box_chip(admin, lead) == "confirmada"
     assert "bp-confirm is-confirmada" in admin.get("/v2/crm/atividades?funcao=closer").get_data(as_text=True)
 
 
