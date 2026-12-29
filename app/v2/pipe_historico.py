@@ -169,7 +169,7 @@ def collect(phone: str | None, email: str | None = None, remote: bool = True, pe
     long_ones = [a.id for a in activities if len(a.note_excerpt or "") >= 250 and a.id not in there][:MAX_FULL_NOTES]
     full = _full_notes(long_ones, deadline) if remote and long_ones else {}
     for a in activities:
-        what = CHANNELS.get(a.channel, "Atividade")
+        what = CHANNELS.get(pd.base_channel(a), "Atividade")
         if a.channel == "ligacao" and a.result in ("atendida", "nao_atendida"):
             what += f" {CALL_RESULTS[a.result].lower()}"
         length = f"{a.duration_seconds // 60}min{a.duration_seconds % 60:02d}" if a.duration_seconds else ""

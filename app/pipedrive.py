@@ -1157,6 +1157,25 @@ def _pipedrive_upload(channel: str) -> ActivityUpload:
     return upload
 
 
+_CALL_RECORD = re.compile(r"ligacao (?:para|de|recebida de) [+(]?\d")  # "Ligação para (51) 99999-9999 atendida às…"
+
+
+def base_channel(activity: PipedriveActivity) -> str | None:
+    """Canal em que a atividade conta nas bases. A API4COM às vezes escreve a ligação no próprio toque da cadência ("T1 - Ligação
+    1_Ligação para (51)… atendida às…"): não há outra atividade com ela, então o contato foi feito (2.0.0-alfa.209)."""
+    if activity.channel is None and activity.touch_number and _CALL_RECORD.search(_normalize(activity.subject or "")[0]):
+        return "ligacao"
+    return activity.channel
+
+
+def fix_base_touches() -> int:
+    """Conta nas bases os toques já copiados que trazem a ligação no título. Devolve quantos entraram; não faz commit."""
+    rows = (PipedriveActivity.query.outerjoin(Activity, Activity.pd_activity_id == PipedriveActivity.id)
+            .filter(PipedriveActivity.touch_number.isnot(None), PipedriveActivity.channel.is_(None),
+                    PipedriveActivity.done.is_(True), PipedriveActivity.person_id.isnot(None), Activity.id.is_(None)).all())
+    return sum(sync_base_activity(a) for a in rows if base_channel(a))
+
+
 def _base_phone(phones: list[str]) -> str | None:
     """Telefone em que a atividade conta nas bases: com mais de um no cadastro, o que está numa base (2.0.0-alfa.206)."""
     if len(phones) > 1:
@@ -1184,27 +1203,30 @@ def fix_base_phones() -> int:
     return moved
 
 
-def sync_base_activity(activity: PipedriveActivity) -> None:
-    """Mantém a cópia da atividade na tabela das bases (cruzada pelo telefone/e-mail)."""
+def sync_base_activity(activity: PipedriveActivity) -> bool:
+    """Mantém a cópia da atividade na tabela das bases (cruzada pelo telefone/e-mail).
+    Devolve se ela conta."""
     Activity.query.filter_by(pd_activity_id=activity.id).delete()
-    if (not activity.done or activity.channel not in CHANNELS or not activity.person_id or not activity.occurred_at
+    channel = base_channel(activity)
+    if (not activity.done or channel not in CHANNELS or not activity.person_id or not activity.occurred_at
             or activity.redial):
-        return
+        return False
     person = db.session.get(PipedrivePerson, activity.person_id)
     if person is None:
-        return
+        return False
     phone = _base_phone(person.phone_list)
     email = (person.email_list or [None])[0]
     if not phone and not email:
-        return
+        return False
     db.session.add(Activity(
-        upload_id=_pipedrive_upload(activity.channel).id,
-        channel=activity.channel,
+        upload_id=_pipedrive_upload(channel).id,
+        channel=channel,
         phone=phone,
         email=None if phone else email,
         contact_date=to_brasilia(activity.occurred_at).date(),
         pd_activity_id=activity.id,
     ))
+    return True
 
 
 # ------------------------------------------------------------------ webhook
@@ -1524,7 +1546,7 @@ def daily_sync() -> dict:
         persons.update(reread_phones(until - time.monotonic()))
     except PipedriveAPIError:
         db.session.rollback()  # não impede o resto da conferência: continua no dia seguinte
-    persons["base_fixed"] = fix_base_phones()
+    persons["base_fixed"] = fix_base_phones() + fix_base_touches()
     cleaned = purge_old_events()
     AppSetting.put("pipedrive.ultima_conferencia", utcnow().isoformat(timespec="seconds"))
     db.session.commit()

@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.209] — 29/12/2026 · Ligação escrita no próprio toque (T1, T2…) conta na base
+
+- **Correção**: quando a API4COM escreve a ligação dentro do toque da cadência ("T1 - Ligação 1_Ligação para…"), o contato da base aparecia
+  sem ligação. Agora conta. O que já estava copiado é corrigido na conferência diária ou em Conferência com o Pipedrive → Conferir agora.
+
 ## [2.0.0-alfa.208] — 29/12/2026 · Prazo da COF: contato só depois dos 10 dias; ligar e mandar mensagem ao lado do telefone
 
 - **Atividade Prazo da COF**: Enviar mensagem e Ligar só aparecem quando termina o prazo de 10 dias. Antes disso, o card mostra a data e a

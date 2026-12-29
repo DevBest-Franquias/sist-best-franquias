@@ -9,7 +9,7 @@ from app.models import (Activity, ActivityUpload, Base, Contact, PipedriveActivi
 
 from .conftest import login
 
-PHONE = "51996919943"
+PHONE = "51988880001"
 
 
 @pytest.fixture
@@ -53,6 +53,24 @@ def test_segundo_telefone_conta_na_base(app, contato):
     assert len(_counts(app)) == 2
 
 
+def test_ligacao_escrita_no_proprio_toque_conta(app, contato):
+    """A API4COM escreveu a ligação dentro do T1; o T2 é só a tarefa, com a ligação registrada à parte."""
+    titles = {1: "T1 - Ligação 1_Ligação para (51) 98888-0001 atendida às 19/11/2026 10:00:00 e encerrada às 19/11/2026 10:00:56",
+              2: "T2 - Ligação 2"}
+    with app.app_context():
+        _mirror(1, PHONE)
+        for i, title in titles.items():
+            pd.upsert_activity({"id": i, "subject": title, "type": "call", "person_id": 1, "owner_id": 5, "done": True,
+                                "add_time": "2026-11-19 17:52:00", "note": "duração: 00:00:56"})
+        db.session.commit()
+        assert PipedriveActivity.query.filter(PipedriveActivity.channel.isnot(None)).count() == 0  # números do time iguais
+        assert _counts(app) == [("ligacao", "2026-11-19")]
+        Activity.query.delete()  # copiada antes da correção
+        assert pd.fix_base_touches() == 1 and pd.fix_base_touches() == 0
+        db.session.commit()
+    assert _counts(app) == [("ligacao", "2026-11-19")]
+
+
 def test_atualizar_do_pipedrive(app, contato, monkeypatch):
     calls = []
 
@@ -61,7 +79,7 @@ def test_atualizar_do_pipedrive(app, contato, monkeypatch):
         if path == "/persons/search":
             return {"data": {"items": [{"item": {"id": 7}}] if params["term"] == PHONE[-8:] else []}}
         if path == "/persons/7":
-            return {"data": {"id": 7, "name": "Gil do Pipe", "phone": [{"value": "(51) 99691-9943"}]}}
+            return {"data": {"id": 7, "name": "Gil do Pipe", "phone": [{"value": "(51) 98888-0001"}]}}
         assert path == "/persons/7/activities"
         base = {"done": True, "add_time": "2025-03-02 15:00:00"}
         return {"data": [{"id": 70, "type": "call", "subject": "T1", **base}, {"id": 71, "type": "meeting", **base}]}
@@ -87,7 +105,7 @@ def test_atualizar_do_pipedrive(app, contato, monkeypatch):
 
 def test_quem_nao_esta_no_pipedrive(app, contato, monkeypatch):
     monkeypatch.setenv("PIPEDRIVE_API_TOKEN", "x")
-    outro = {"id": 8, "name": "Outra", "phone": [{"value": "11 99691-9943"}]}  # mesmo final, outro DDD
+    outro = {"id": 8, "name": "Outra", "phone": [{"value": "11 98888-0001"}]}  # mesmo final, outro DDD
     monkeypatch.setattr(pd, "_api_get", lambda path, params=None, timeout=15:
                         {"data": {"items": [{"item": {"id": 8}}]}} if path == "/persons/search" else {"data": outro})
     said = login(app, "admin").post(f"/v2/crm/contatos/{contato}/feitos", data={"acao": "pipedrive"},

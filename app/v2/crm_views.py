@@ -114,7 +114,7 @@ def crm_conferencia_pipedrive():
         else:
             flash(f"Conferido com o Pipedrive: {done['imported']} atividade(s) dos últimos dias, {done['deals']} negócio(s) e "
                   f"{done['fetched'] + done.get('phones_fixed', 0)} cadastro(s) trazidos ou corrigidos."
-                  + (f" {done['base_fixed']} atividade(s) passaram a contar no telefone que está na base." if done.get("base_fixed") else ""), "success")
+                  + (f" {done['base_fixed']} atividade(s) que faltavam passaram a contar nas bases." if done.get("base_fixed") else ""), "success")
         return redirect(url_for("v2.crm_conferencia_pipedrive"))
     return render_template("v2/crm_conferencia_pipedrive.html", check=no_pipe.check(), limit=no_pipe.LIST_LIMIT,
                            entities=[e for e in last_by_entity() if e["key"] in ("activity", "deal", "person")],

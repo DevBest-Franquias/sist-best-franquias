@@ -90,7 +90,7 @@ def refresh(contact: Contact) -> str:
         pd.sync_base_activity(activity)
     known = {i for (i,) in db.session.query(PipedriveActivity.id).filter(PipedriveActivity.id.in_(list(there) or [0]))}
     channels = dict(db.session.query(PipedriveActivityType.key, PipedriveActivityType.channel))
-    other = sum(1 for a in copied if a.done and a.channel not in CHANNELS)
+    other = sum(1 for a in copied if a.done and pd.base_channel(a) not in CHANNELS)
     for key, data in there.items():
         if key in known:
             continue
