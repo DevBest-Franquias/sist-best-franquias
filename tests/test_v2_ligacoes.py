@@ -380,7 +380,7 @@ def test_click_opens_the_result_and_already_counts(app, api, cena):
         assert "Ligação feita" in page and "Registrar resultado" in page
     cena["sdr"].post(cena["hook"], json=_notice(_ref(api), hangupCause="NUMBER_CHANGED"))
     assert cena["sdr"].get(call["url"]).get_json()["reason"] == "caixa"
-    with app.app_context():  # segunda ligação da mesma atividade não conta de novo
+    with app.app_context():  # segunda ligação da mesma atividade também conta (2.0.0-alfa.225)
         db.session.add(V2Call(ref="b2", user_id=cena["sdr1"], lead_id=cena["lead"], activity_id=cena["act"], status="encerrada",
                               phone="21987654321", source="bestpipe", started_at=now_br(), created_at=now_br()))
         db.session.commit()
@@ -388,7 +388,7 @@ def test_click_opens_the_result_and_already_counts(app, api, cena):
     while when.weekday() > 4:
         when += timedelta(days=1)
     cena["sdr"].post(url, data={"resultado": "ligar_depois", "prox_quando": when.strftime("%Y-%m-%dT%H:%M")})
-    assert _made(app, cena["sdr1"]) == {today: (1, 1)}
+    assert _made(app, cena["sdr1"]) == {today: (2, 1)}
     assert "Ligação feita" not in cena["sdr"].get(f"/v2/crm/leads/{cena['lead']}").get_data(as_text=True)
 
 

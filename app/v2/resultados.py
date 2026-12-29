@@ -2,10 +2,8 @@
 por dia e no mês, com metas (por dia ou por mês, uma principal) e o que cada função vê.
 
 De onde vem cada número (só dados da 2.0, nada do Pipedrive):
-- ligações realizadas: atividades de Ligação ou Ligação + WhatsApp em que o SDR clicou em Ligar (2.0.0-alfa.123: contam
-  no dia do primeiro clique, mesmo antes do resultado) ou, sem ligação por aqui, as que ele concluiu no dia;
-- ligações conectadas: as concluídas com resultado de conversa (agendou, pediu para falar depois, sem interesse,
-  número errado);
+- ligações realizadas e conectadas: a mesma conta do Painel (painel.clicks e painel.answered, 2.0.0-alfa.225): cada
+  clique em Ligar e cada ligação concluída com um resultado de Conectada;
 - contatos únicos: cada potencial franqueado conta uma vez por dia;
 - reuniões agendadas: v2_meeting criadas no dia, as primeiras e as reagendadas (2.0.0-alfa.224, como no Painel);
   reuniões reagendadas: só as seguintes de um lead que já tinha tido reunião;
@@ -24,11 +22,13 @@ from datetime import date, datetime, timedelta
 
 from ..goals import now_br
 from ..models import db
-from .models import V2Activity, V2Call, V2Document, V2Lead, V2LeadEvent, V2Meeting
+from . import painel
+from .models import V2Document, V2Lead, V2LeadEvent, V2Meeting
 
 IND = {
     "sdr": [
-        {"k": "calls", "l": "Ligações realizadas", "s": "Ligações realizadas"},
+        {"k": "calls", "l": "Ligações realizadas", "s": "Ligações realizadas",
+         "h": "Cada clique em Ligar, mesmo que seja o mesmo contato"},
         {"k": "conv", "l": "Ligações conectadas", "s": "Ligações conectadas",
          "h": "Ligações classificadas como conectadas (falamos com a pessoa)"},
         {"k": "uTry", "l": "Contatos únicos com tentativa de ligação", "s": "Contatos únicos com tentativa"},
@@ -54,7 +54,6 @@ GOALS0 = {"sdr": [{"ind": "show", "per": "mes", "qty": 20, "main": True}, {"ind"
                   {"ind": "rate", "per": "mes", "qty": 70}],
           "closer": [{"ind": "c_won", "per": "mes", "qty": 4, "main": True}, {"ind": "c_show", "per": "mes", "qty": 20},
                      {"ind": "c_cof", "per": "mes", "qty": 10}]}
-CONNECTED = ("agendou", "ligar_depois", "desligou", "sem_interesse", "invalido")
 MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
           "novembro", "dezembro"]
 WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
@@ -160,25 +159,12 @@ def compute(role: str, people: set[int], month: date) -> dict[date, dict]:
     if not people:
         return _finish(rows)
     if role == "sdr":
-        first = (db.session.query(db.func.min(V2Call.id).label("id")).filter(
-            V2Call.activity_id.isnot(None), V2Call.source == "bestpipe", V2Call.status != "falhou")
-            .group_by(V2Call.activity_id).subquery())
-        calls = db.session.query(V2Call.activity_id, V2Call.user_id, V2Call.started_at).join(
-            first, first.c.id == V2Call.id).subquery()
-        when = db.func.coalesce(calls.c.started_at, V2Activity.done_at)
-        who = db.func.coalesce(calls.c.user_id, V2Activity.done_by)
-        acts = (db.session.query(V2Activity, when).outerjoin(calls, calls.c.activity_id == V2Activity.id)
-                .filter(calls.c.user_id.isnot(None) | V2Activity.done.is_(True), when >= start, when < end,
-                        who.in_(people), V2Activity.type.in_(("ligacao", "ligacao_whatsapp")),
-                        ~V2Activity.kind.in_(("wa_wait", "wa_send", "meeting")) | V2Activity.kind.is_(None))
-                .all())
-        for a, at in acts:
-            row = rows[at.date()]
-            row["calls"] += 1
-            row["uTry"].add(a.lead_id)
-            if a.done and a.result in CONNECTED:
-                row["conv"] += 1
-                row["uConv"].add(a.lead_id)
+        for at, _who, lead_id in painel.clicks(people, start, end):
+            rows[at.date()]["calls"] += 1
+            rows[at.date()]["uTry"].add(lead_id)
+        for at, _who, lead_id in painel.answered(people, start, end):
+            rows[at.date()]["conv"] += 1
+            rows[at.date()]["uConv"].add(lead_id)
         for m in V2Meeting.query.filter(V2Meeting.created_at >= start, V2Meeting.created_at < end,
                                         V2Meeting.sdr_id.in_(people)):
             row = rows[m.created_at.date()]

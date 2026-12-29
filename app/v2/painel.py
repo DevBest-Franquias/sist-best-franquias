@@ -181,32 +181,48 @@ def compute(ids: set[int], start: date, end: date) -> Panel:
 
 
 def _calls(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
-    dialed = (V2Call.source == "bestpipe", V2Call.status != "falhou", V2Activity.type.in_(at.HAS_CALL))
-    clicks = (db.session.query(V2Call.started_at, V2Call.user_id, V2Activity.lead_id)
-              .join(V2Activity, V2Activity.id == V2Call.activity_id)
-              .filter(*dialed, V2Call.user_id.in_(ids), V2Call.started_at >= a, V2Call.started_at < b).all())
-    clicks += (db.session.query(V2Dial.at, V2Dial.user_id, V2Dial.lead_id)
-               .filter(V2Dial.user_id.in_(ids), V2Dial.at >= a, V2Dial.at < b).all())
-    for when, sdr, lead_id in clicks:
+    for when, sdr, lead_id in clicks(ids, a, b):
         for num in panel.targets(when, sdr, hour=True):
             num.tries += 1
             num.contacts.add(lead_id)
+    for when, sdr, _lead in answered(ids, a, b):
+        for num in panel.targets(when, sdr, hour=True):
+            num.answered += 1
+
+
+# As duas contas abaixo valem também para Metas e KPI's (resultados.py, 2.0.0-alfa.225)
+DIALED = (V2Call.source == "bestpipe", V2Call.status != "falhou", V2Activity.type.in_(at.HAS_CALL))
+
+
+def clicks(ids: set[int], a: datetime, b: datetime) -> list[tuple]:
+    """Tentativas: (quando, SDR, lead) de cada clique em Ligar, de "a" até antes de "b"."""
+    calls = (db.session.query(V2Call.started_at, V2Call.user_id, V2Activity.lead_id)
+             .join(V2Activity, V2Activity.id == V2Call.activity_id)
+             .filter(*DIALED, V2Call.user_id.in_(ids), V2Call.started_at >= a, V2Call.started_at < b).all())
+    return calls + (db.session.query(V2Dial.at, V2Dial.user_id, V2Dial.lead_id)
+                    .filter(V2Dial.user_id.in_(ids), V2Dial.at >= a, V2Dial.at < b).all())
+
+
+def answered(ids: set[int], a: datetime, b: datetime) -> list[tuple]:
+    """Atendidas: (quando, SDR, lead) de cada ligação concluída com um resultado de Conectada."""
     talked = (V2Activity.done.is_(True), V2Activity.done_at >= a, V2Activity.done_at < b, V2Activity.type.in_(at.HAS_CALL),
               V2Activity.kind.is_(None) | V2Activity.kind.notin_(("wa_wait", "wa_send", "meeting", at.CONTACT_KIND)),
               V2Activity.result.isnot(None), V2Activity.result.notin_(at.NO_TALK))
     last = {}  # atividade -> o último clique em Ligar dela
     for query in (db.session.query(V2Call.activity_id, V2Call.started_at, V2Call.user_id)
-                  .join(V2Activity, V2Activity.id == V2Call.activity_id).filter(*dialed, *talked),
+                  .join(V2Activity, V2Activity.id == V2Call.activity_id).filter(*DIALED, *talked),
                   db.session.query(V2Dial.activity_id, V2Dial.at, V2Dial.user_id)
                   .join(V2Activity, V2Activity.id == V2Dial.activity_id).filter(*talked)):
         for activity_id, when, who in query:
             if activity_id not in last or when > last[activity_id][0]:
                 last[activity_id] = (when, who)
-    for activity_id, done_at, done_by in db.session.query(V2Activity.id, V2Activity.done_at, V2Activity.done_by).filter(*talked):
+    out = []
+    for activity_id, lead_id, done_at, done_by in db.session.query(
+            V2Activity.id, V2Activity.lead_id, V2Activity.done_at, V2Activity.done_by).filter(*talked):
         when, who = last.get(activity_id, (done_at, done_by))
         if who in ids:
-            for num in panel.targets(when if when.date() == done_at.date() else done_at, who, hour=True):
-                num.answered += 1
+            out.append((when if when.date() == done_at.date() else done_at, who, lead_id))
+    return out
 
 
 def _meetings(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:

@@ -310,7 +310,7 @@ Menu **Metas e resultados**: SDR, Closer, Líder e Admin.
 **Tabela de indicadores por dia (SDR)** — cada linha é um dia, cada coluna um indicador:
 | Indicador | Como é contado |
 |---|---|
-| Ligações realizadas | Cada ligação feita pelo SDR no dia |
+| Ligações realizadas | Cada clique em **Ligar** no dia, mesmo que seja o mesmo contato (desde a 2.0.0-alfa.225, igual ao Painel) |
 | Ligações conectadas | Ligações classificadas como **Conectada** (conseguimos falar com a pessoa) |
 | Contatos únicos com tentativa de ligação | Potenciais franqueados diferentes que receberam ligação no dia |
 | Contatos únicos com conversa | Potenciais franqueados diferentes com conversa no dia |
