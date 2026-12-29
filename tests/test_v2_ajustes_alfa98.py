@@ -36,7 +36,14 @@ def test_link_da_gravacao_na_ficha(app):
     login(app, "carla").post(url, data={"gravacao": LINK, "gravacao_min": "45"})  # a closer da reunião
     assert _record(app, meeting_id) == LINK
     sec = section(admin)
-    assert f'href="{LINK}"' in sec and f'value="{LINK}"' in sec  # o campo continua, com o link
+    # 2.0.0-alfa.194: com o link salvo, o campo vai para a janela aberta pelo lápis
+    box, dialog = sec.split("</details>")[0], f'id="gravacao-{meeting_id}"'
+    assert f'href="{LINK}"' in box and 'name="gravacao"' not in box and f'data-dialog-open="gravacao-{meeting_id}"' in box
+    assert "Duração da reunião: <b>45min00</b>" in box
+    window = admin.get(page_url).get_data(as_text=True).split(dialog)[1].split("</dialog>")[0]
+    assert url in window and f'value="{LINK}"' in window and "Salvar link" in window
+    sdr_page = login(app, "sergio").get(page_url).get_data(as_text=True)  # o SDR vê a gravação, sem o lápis
+    assert f'href="{LINK}"' in sdr_page and dialog not in sdr_page and "Trocar o link" not in sdr_page
     assert login(app, "sergio").post(url, data={"gravacao": LINK + "2"}).status_code in (302, 403)  # o SDR não registra
     assert _record(app, meeting_id) == LINK
 

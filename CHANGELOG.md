@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.194] — 29/12/2026 · Trocar o link da gravação pelo lápis
+
+- **Ficha do lead → Agendamento de reunião**: com a gravação salva, o campo do link sai da tela. O lápis ao lado de **Ver gravação da
+  reunião** abre a janela para trocar o link; a duração continua à vista. Sem gravação ainda, o campo segue ali para informar.
+
 ## [2.0.0-alfa.193] — 29/12/2026 · Formato antes da confirmação em Foco
 
 - **Ficha do lead → Foco**: na atividade da reunião, Online/Presencial fica logo antes da confirmação, os dois na linha de baixo da data.

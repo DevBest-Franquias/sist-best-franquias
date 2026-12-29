@@ -185,12 +185,14 @@
             {% if m.note %}<div class="bp-meet-acts"><button type="button" class="btn btn-sm is-wide" data-dialog-open="comentarios-{{ m.id }}">{{ icon('message-circle', 14) }}{{ note_title(m) }}</button></div>{% endif %}
             {#- 2.0.0-alfa.95: gravação da reunião online; resumo da presencial, lido do Granola -#}
             {% if m.status == 'compareceu' %}
-              {% if m.record_seconds and not records(m) %}<p class="bp-rec-time">{{ icon('clock', 14) }}<span>Duração da reunião: <b>{{ call_clock(m.record_seconds) }}</b></span></p>{% endif %}
-              {% if m.record_link %}<div class="bp-meet-acts"><a class="btn btn-sm is-wide" href="{{ m.record_link }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Ver gravação da reunião</a></div>{% endif %}
+              {#- 2.0.0-alfa.194: com a gravação salva, o lápis ao lado abre a janela para trocar o link -#}
+              {% if m.record_link %}<div class="bp-meet-see"><a class="btn btn-sm" href="{{ m.record_link }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Ver gravação da reunião</a>{% if m.mode == 'online' and records(m) %}<button type="button" class="icon-btn" data-dialog-open="gravacao-{{ m.id }}" aria-label="Trocar o link da gravação" title="Trocar o link da gravação">{{ icon('pencil', 15) }}</button>{% endif %}</div>{% endif %}
+              {% if m.record_seconds and (m.record_link or not records(m)) %}<p class="bp-rec-time">{{ icon('clock', 14) }}<span>Duração da reunião: <b>{{ call_clock(m.record_seconds) }}</b></span></p>
+              {% elif m.record_link and m.mode == 'online' and records(m) %}<p class="bp-rec-time">{{ icon('clock', 14) }}<span>Duração da reunião: <b>falta informar</b> (use o lápis)</span></p>{% endif %}
               {% if m.summary_at %}<div class="bp-meet-acts"><a class="btn btn-sm is-wide" href="{{ url_for('v2.crm_meeting_summary', meeting_id=m.id) }}" target="_blank" rel="noopener">{{ icon('file-text', 14) }}Resumo da reunião</a></div>{% endif %}
               {% if m.no_record %}<div class="bp-recline bp-norec">{{ icon('circle-x', 14) }}<span>Reunião não gravada</span>{% if records(m) %}<button type="button" class="icon-btn" data-show-link aria-label="Informar o link da reunião" title="Informar o link da reunião">{{ icon('pencil', 14) }}</button>{% endif %}</div>{% endif %}
-              {#- 2.0.0-alfa.98: o campo do link fica sempre aqui, também na online registrada sem a gravação; 101: direto, sem sanfona -#}
-              {% if m.mode == 'online' and records(m) %}
+              {#- 2.0.0-alfa.98: enquanto não há gravação, o campo do link fica aqui; 101: direto, sem sanfona -#}
+              {% if m.mode == 'online' and records(m) and not m.record_link %}
               <form class="bp-meet-link"{{ ' hidden' if m.no_record }} method="post" action="{{ url_for('v2.crm_meeting_recording', meeting_id=m.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div data-held-url>{{ meet_rec(m) }}</div>
@@ -566,6 +568,17 @@
   <header class="dialog-head"><div><h2 id="comentarios-titulo-{{ m.id }}">{{ note_title(m) }}</h2><p class="muted">{{ lead.name }} · reunião de {{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
   {% set who = people.get(m.result_by) %}{% if who %}<p class="bp-cmt-by">{{ avatar(who, 'v2-avatar bp-fav') }}<span>{{ who.display_name }}{% if m.result_at %} · {{ m.result_at.strftime('%d/%m/%Y %H:%M') }}{% endif %}</span></p>{% endif %}
   <p class="bp-cmt">{{ m.note }}</p>
+</dialog>
+{% endfor %}
+
+{% for m in meetings if m.status == 'compareceu' and m.mode == 'online' and m.record_link and records(m) %}
+<dialog class="dialog dialog-md" id="gravacao-{{ m.id }}" aria-labelledby="gravacao-titulo-{{ m.id }}">
+  <header class="dialog-head"><div><h2 id="gravacao-titulo-{{ m.id }}">Trocar link da gravação</h2><p class="muted">{{ lead.name }} · reunião de {{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+  <form method="post" action="{{ url_for('v2.crm_meeting_recording', meeting_id=m.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ meet_rec(m) }}
+    <div class="form-actions bp-rec-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar link</button></div>
+  </form>
 </dialog>
 {% endfor %}
 

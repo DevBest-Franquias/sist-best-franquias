@@ -34,7 +34,9 @@ def test_sem_duracao_nao_salva(app, monkeypatch, status, route):
 
 def test_link_antigo_sem_duracao_pede_os_minutos(app):
     admin, lead_id, _url = _scene(app, record_link=OUTRO)
-    field = _section(admin, lead_id).split("data-rec-min")[1].split("</label>")[0]
+    assert "falta informar" in _section(admin, lead_id)  # 2.0.0-alfa.194: os minutos ficam na janela do lápis
+    page = admin.get(f"/v2/crm/leads/{lead_id}?funil=vendas").get_data(as_text=True)
+    field = page.split('id="gravacao-', 1)[1].split("data-rec-min")[1].split("</label>")[0]
     assert not field.startswith(" hidden") and " required" in field and "disabled" not in field
 
 

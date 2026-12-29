@@ -2748,3 +2748,12 @@ label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
 .bp-fwhere { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; color: var(--text-body); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
 .bp-fwhere .icon { flex: none; margin-top: 2px; color: var(--text-brand); }
 .bp-fchips { gap: 6px 8px; margin: 5px 0 2px; }
+
+/* 2.0.0-alfa.194: ver a gravação da reunião, com o lápis ao lado para trocar o link */
+.bp-meet-see { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.bp-meet-see .btn { flex: 1; min-width: 0; height: 40px; justify-content: center; }
+.bp-meet-see .icon-btn { flex: none; width: 40px; height: 40px; border-radius: 50%; }
+.bp-meet > .bp-rec-time { margin: 0; }
+dialog .bp-rec label.field > span:first-child { display: block; margin-bottom: 6px; }
+dialog .bp-rec [data-rec-min] { margin-top: 16px; }
+.form-actions.bp-rec-foot { margin-top: var(--space-6); }
