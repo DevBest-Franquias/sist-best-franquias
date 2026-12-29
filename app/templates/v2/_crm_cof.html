@@ -48,7 +48,7 @@
       <li class="{{ 'ok' if tp }}">{{ icon('timer', 14) }}<span>Tempo de preenchimento</span><small>{{ tp.total if tp else ('Não registrado' if f.qualificacao_preenchida_em else 'Aguardando') }}</small>{% if tp %}<button type="button" class="v2-form-time" data-dialog-open="formulario-tempo" title="Ver o tempo em cada etapa" aria-label="Ver o tempo em cada etapa">{{ icon('list', 14) }}</button>{% endif %}</li>
     </ul>
     {% if f.qualificacao_preenchida_em %}
-    <div class="v2-cof-btns">
+    <div class="v2-cof-do">
       <a class="btn btn-sm btn-primary" href="{{ url_for('v2.cof_respostas', envio_id=f.id) }}">{{ icon('file-text', 14) }}Ver respostas</a>
       <a class="btn btn-sm" href="{{ url_for('v2.cof_respostas_pdf', envio_id=f.id) }}">{{ icon('download', 14) }}Baixar PDF</a>
     </div>
@@ -93,7 +93,7 @@
     </ul>
     {% endif %}
     {% if f and f.qualificacao_preenchida_em %}
-    <div class="v2-cof-btns">
+    <div class="v2-cof-do">
       <a class="btn btn-sm {{ 'btn-primary' if not cof_ficha.documentos }}" href="{{ url_for('v2.cof_contrato_novo', envio=f.id, lead=lead.id) }}">{{ icon('file-text', 14) }}{{ 'Gerar contrato' if cof_ligado else 'Prévia de contrato' }}</a>
       <a class="btn btn-sm" href="{{ url_for('v2.cof_aditivo_novo', envio=f.id, lead=lead.id) }}">{{ icon('plus', 14) }}{{ 'Gerar aditivo' if cof_ligado else 'Prévia de aditivo' }}</a>
     </div>

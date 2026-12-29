@@ -12,6 +12,7 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 ## [2.0.0-alfa.214] — 29/12/2026 · Formulário de qualificação: agradecimento com o nome
 
 - Depois do envio, o quadro mostra **Obrigado, (nome). Formulário enviado!**, e o agradecimento deixa de se repetir no topo e na mensagem.
+- No lead, os botões **Ver respostas** e **Baixar PDF** (e os de Gerar contrato e Gerar aditivo) dividem a largura do quadro por igual, como os da COF.
 
 ## [2.0.0-alfa.213] — 29/12/2026 · Formulário de qualificação: estado civil, listas e endereço pelo CEP
 
