@@ -175,8 +175,8 @@
 {%- endmacro %}
 
 {#- Presença na reunião (2.0.0-alfa.93): Aguardando confirmação ou Confirmada, da reunião desta atividade -#}
-{% macro confirm_chip(meeting) -%}
-{% set st = confirm_status(meeting) %}{% if st %}<span class="bp-confirm is-{{ st }}"{% if st == 'confirmada' %} title="Presença confirmada em {{ meeting.confirmed_at.strftime('%d/%m às %H:%M') }}"{% endif %}>{{ icon('check' if st == 'confirmada' else 'clock', 14) }}{{ 'Confirmada' if st == 'confirmada' else 'Aguardando confirmação' }}</span>{% endif %}
+{% macro confirm_chip(meeting, small=False) -%}
+{% set st = confirm_status(meeting) %}{% if st %}<span class="bp-confirm is-{{ st }}{{ ' is-sm' if small }}"{% if st == 'confirmada' %} title="Presença confirmada em {{ meeting.confirmed_at.strftime('%d/%m às %H:%M') }}"{% endif %}>{{ icon('check' if st == 'confirmada' else 'clock', 12 if small else 14) }}{{ 'Confirmada' if st == 'confirmada' else 'Aguardando confirmação' }}</span>{% endif %}
 {%- endmacro %}
 
 {#- Ligar: pelo Webphone para quem conectou a API4COM; sem conexão, abre o discador do aparelho -#}

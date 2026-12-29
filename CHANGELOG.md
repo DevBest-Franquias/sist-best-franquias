@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.160] — 29/12/2026 · Card de confirmar presença mais compacto
+
+- **Confirmar presença na reunião**: no Foco, o status Aguardando confirmação fica pequeno, ao lado da data, e os botões voltam para a
+  mesma linha do título.
+
 ## [2.0.0-alfa.159] — 29/12/2026 · Resultado da ligação em verde e vermelho
 
 - **Concluir ligação**: Não conectada em vermelho, com um x, e Conectada em verde, com um check. A linha em volta de cada opção segue a cor

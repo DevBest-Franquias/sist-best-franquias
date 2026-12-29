@@ -2462,3 +2462,5 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 .bp-ropt:is(.is-no, .is-yes):not(.is-off):hover { border-color: color-mix(in srgb, var(--tom) 65%, transparent); }
 .bp-ropt:is(.is-no, .is-yes):has(input:checked) { border-color: color-mix(in srgb, var(--tom) 65%, transparent); background: var(--tom-fundo); }
 .bp-ropt:is(.is-no, .is-yes) input { accent-color: var(--tom); }
+.bp-confirm.is-sm { height: 22px; gap: 4px; padding: 0 9px 0 7px; font-size: 12px; vertical-align: middle; }
+.bp-fitem > .bp-fx.grow { flex: 1 1 236px; } /* o texto quebra antes de os botões descerem para outra linha */

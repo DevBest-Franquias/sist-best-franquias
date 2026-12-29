@@ -159,7 +159,8 @@ def test_presenca_na_atividade_de_confirmar(app):
     admin.post(f"{url}/reuniao", data=form)
     _page, focus = _focus(admin, lead_id, "sdr")
     item = focus.split("<b>Confirmar presença na reunião")[1].split("bp-fitem")[0]
-    assert item.index("Enviar mensagem") < item.index("Aguardando confirmação") < item.index("bp-fedit")
+    assert "bp-confirm is-aguardando is-sm" in item  # pequeno, ao lado da data (2.0.0-alfa.160)
+    assert item.index("Aguardando confirmação") < item.index("bp-fown") < item.index("Enviar mensagem") < item.index("bp-fedit")
     row = admin.get("/v2/crm/atividades?funcao=sdr").get_data(as_text=True).split("<b>Confirmar presença na reunião")[1]
     assert "Aguardando confirmação" in row.split('class="bp-ab"')[1].split("</div>")[0]
 

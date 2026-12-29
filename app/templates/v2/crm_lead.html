@@ -313,7 +313,9 @@
           <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}" title="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
           <div class="bp-fx grow">
             <b>{{ a.title }}{% if loop.first %}<span class="bp-bd brand nxt">Próximo passo</span>{% endif %}</b>
-            {% set waits = reply_status(a) == 'aguardando' %}<span>{% if st == 'late' and a.id not in dialed() %}<em class="late">{{ 'Prazo vencido' if waits else 'Atrasada' }}</em> · {% endif %}{{ 'Resposta até ' if waits }}{{ when_label(a.due_at, now) }}</span>
+            {% set waits = reply_status(a) == 'aguardando' %}<span>{% if st == 'late' and a.id not in dialed() %}<em class="late">{{ 'Prazo vencido' if waits else 'Atrasada' }}</em> · {% endif %}{{ 'Resposta até ' if waits }}{{ when_label(a.due_at, now) }}
+            {#- o SDR acompanha a presença na atividade de confirmar; pequeno, ao lado da data, para os botões caberem na linha (alfa.160) -#}
+            {%- if a.kind == 'confirm' %} {{ confirm_chip(meetings|selectattr('id', 'equalto', a.meeting_id)|first, True) }}{% endif %}</span>
             <span class="bp-fown">{{ avatar(people.get(a.owner_id), 'v2-avatar bp-fav') }}{{ person(people, a.owner_id) }}{% if a.owner_id == current_user.id %} (você){% endif %}</span>
           </div>
           {% if a.kind == 'meeting' %}
@@ -352,8 +354,6 @@
             {%- endif -%}
             {%- endif -%}
             {{ act_buttons(a, lead, back_url) }}
-            {#- 2.0.0-alfa.157: o SDR acompanha a presença também na atividade de confirmar -#}
-            {% if a.kind == 'confirm' %}{{ confirm_chip(meetings|selectattr('id', 'equalto', a.meeting_id)|first) }}{% endif %}
             {#- 2.0.0-alfa.135: editar ao lado dos botões, na mesma linha -#}
             {% if a.kind != 'wa_wait' and not waits %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
         </div>
