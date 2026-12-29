@@ -102,7 +102,7 @@ def _numbers(names: dict[str, str]) -> dict[str, float | None]:
 
 @bp.route("/gestao/metas/nova", methods=["GET", "POST"])
 def goal_new():
-    """Nova meta: a área, o indicador, o período e o valor da área e de cada colaborador."""
+    """Nova meta: a área, o objetivo, a descrição, o período e o indicador (valor) da área e de cada colaborador."""
     area = request.values.get("area", "")
     if request.method == "POST":
         if area not in kpis.AREAS:
@@ -121,11 +121,13 @@ def goal_new():
                     raise kpis.Refused("Escolha quem é a outra pessoa.")
                 values[f"u{other}"] = extra
             if not values:
-                raise kpis.Refused("Informe a meta da área ou de pelo menos um colaborador.")
+                raise kpis.Refused("Preencha o indicador da área ou de pelo menos um colaborador.")
             if end < start:
                 raise kpis.Refused("O último mês vem antes do primeiro.")
             kpi = kpis.find_or_create(area, request.form.get("indicador", ""), request.form.get("nome", ""),
                                       request.form.get("unidade", ""), request.form.get("sentido") == "menor")
+            if "descricao" in request.form:
+                kpi.note = kpis.note_of(request.form["descricao"])
             kpis.set_range(kpi, start, end, values, current_user.id)
         except kpis.Refused as refused:
             kpis.db.session.rollback()
@@ -143,6 +145,7 @@ def goal_new():
         area = chosen.area
     loaded = kpis.load(first.year)
     parts = {key: {**info, "metrics": kpis.METRICS[key], "manual": [v for v in loaded[key] if not v.measured],
+                   "notes": {v.row.metric: v.row.note for v in loaded[key] if v.measured},
                    "people": kpis.members(key)} for key, info in kpis.AREAS.items()}
     return render_template("v2/meta_nova.html", area=area if area in kpis.AREAS else "sdr", parts=parts, first=first,
                            months=[_shift(date(min(first.year, today.year), 1, 1), i)
@@ -150,6 +153,27 @@ def goal_new():
                            last=date(first.year, 12, 1), month_names=resultados.MONTHS, units=kpis.UNITS,
                            chosen=(f"m:{chosen.metric}" if chosen.metric else f"k:{chosen.id}") if chosen else "",
                            everyone=crm.team_choices())
+
+
+@bp.route("/gestao/metas/kpi", methods=["GET", "POST"])
+def goal_kpi_new():
+    """Novo KPI (2.0.0-alfa.177): um número da área para acompanhar todo mês, com ou sem meta."""
+    area, year = request.values.get("area", ""), request.values.get("ano", type=int)
+    if request.method == "POST":
+        if area not in kpis.AREAS:
+            abort(400)
+        try:
+            kpi = kpis.create_kpi(area, request.form.get("nome", ""), request.form.get("descricao", ""),
+                                  request.form.get("unidade", ""), request.form.get("sentido") == "menor")
+        except kpis.Refused as refused:
+            kpis.db.session.rollback()
+            flash(str(refused), "error")
+            return redirect(url_for("v2.goal_kpi_new", area=area, ano=year))
+        flash(f"KPI {kpi.name} criado em {kpis.AREAS[area]['label']}.", "success")
+        return redirect(define_url(area, year if year in YEARS else None, f"#kpi-{kpi.id}"))
+    area = area if area in kpis.AREAS else "sdr"
+    return render_template("v2/kpi_novo.html", area=area, areas=kpis.AREAS, units=kpis.UNITS, year=year,
+                           back=define_url(area, year))
 
 
 @bp.route("/gestao/metas/salvar", methods=["POST"])
@@ -180,20 +204,18 @@ def save_goals():
 
 @bp.route("/gestao/metas/<int:kpi_id>/editar", methods=["GET", "POST"])
 def goal_edit(kpi_id):
-    """Nome, unidade e sentido de um indicador lançado à mão."""
+    """Descrição de qualquer objetivo; nome, unidade e sentido dos que são lançados à mão."""
     kpi = _kpi(kpi_id)
     year = request.values.get("ano", type=int)
     if request.method == "POST":
         try:
-            kpis.edit(kpi, request.form.get("nome", ""), request.form.get("unidade", ""),
-                      request.form.get("sentido") == "menor")
+            kpis.edit(kpi, request.form.get("nome", ""), request.form.get("descricao", ""),
+                      request.form.get("unidade", ""), request.form.get("sentido") == "menor")
         except kpis.Refused as refused:
             flash(str(refused), "error")
             return redirect(url_for("v2.goal_edit", kpi_id=kpi.id, ano=year))
-        flash("Indicador atualizado.", "success")
+        flash(f"{kpi.name} atualizado.", "success")
         return redirect(define_url(kpi.area, year, f"#kpi-{kpi.id}"))
-    if kpi.metric:
-        abort(404)
     return render_template("v2/meta_editar.html", kpi=kpi, units=kpis.UNITS, year=year, back=define_url(kpi.area, year))
 
 

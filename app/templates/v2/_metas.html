@@ -6,8 +6,9 @@
 {% macro kpi_card(c, result_url='') -%}
 <article class="kp-card {{ c.st }}">
   <div class="kp-card-h"><h4>{{ c.label }}</h4>{{ kpi_tag(c) }}</div>
+  {% if c.note %}<p class="muted kp-note">{{ c.note }}</p>{% endif %}
   <p class="kp-val"><b>{{ c.big }}</b>{% if c.of %}<span>de {{ c.of }}</span>{% endif %}{% if c.pct is not none %}<em>{{ c.pct }}%</em>{% endif %}</p>
-  <div class="bp-gbar"><i style="width:{{ c.bar }}%"></i></div>
+  {% if c.of %}<div class="bp-gbar"><i style="width:{{ c.bar }}%"></i></div>{% endif %}
   <div class="kp-card-f"><small>{{ c.sub }}</small>{% if result_url and not c.measured %}<a class="btn btn-sm btn-ghost" href="{{ result_url }}" data-modal>{{ icon('pencil', 12) }}Lançar resultado</a>{% endif %}</div>
 </article>
 {%- endmacro %}

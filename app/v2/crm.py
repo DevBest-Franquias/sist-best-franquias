@@ -78,7 +78,12 @@ ORIGINS = ["Indicação", "Instagram", "Facebook Ads", "Google Ads", "Site", "Ev
 
 
 class Refused(ValueError):
-    """Movimento que as regras do funil não deixam fazer (a mensagem vai para a pessoa)."""
+    """Movimento que as regras do funil não deixam fazer (a mensagem vai para a pessoa). Com `field`, o nome do campo do
+    formulário que está errado: a mensagem aparece embaixo dele, em vermelho (2.0.0-alfa.177)."""
+
+    def __init__(self, message: str = "", field: str = ""):
+        super().__init__(message)
+        self.field = field
 
 
 class Duplicate(Refused):
@@ -1416,14 +1421,11 @@ def board(funnel: str, owner_id: int | None = None, search: str = "", full: str 
 
 
 def search_filter(query, search: str):
+    """Leads com o nome, o e-mail (2.0.0-alfa.177) ou o telefone digitado."""
+    from .busca_leads import match
+
     search = " ".join((search or "").split())[:80]
-    if not search:
-        return query
-    digits = re.sub(r"\D", "", search)
-    terms = [V2Lead.name.ilike(f"%{search}%")]
-    if len(digits) >= 4:
-        terms.append(V2Lead.phone.like(f"%{digits.lstrip('0')}%"))
-    return query.filter(or_(*terms))
+    return query.filter(match(search, V2Lead.name, V2Lead.email, V2Lead.phone)) if search else query
 
 
 CAN_SCHEDULE = ("tentativa", "retorno", "reagendar")  # etapas de onde a barra da ficha agenda a reunião

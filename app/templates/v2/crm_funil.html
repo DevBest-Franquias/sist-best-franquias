@@ -17,7 +17,7 @@ data-drag data-lead="{{ l.id }}" data-go="{{ mv.go }}" data-move="{{ url_for('v2
 </div>
 
 <form class="v2-toolbar v2-filters" method="get" role="search" data-live>
-  <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
+  <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome, e-mail ou telefone" aria-label="Filtrar por nome, e-mail ou telefone">
   {% if team %}<select data-people-pick name="pessoa" aria-label="{{ 'SDR' if sdr else ('Implantador' if onb else 'Closer') }}"><option value="">{{ 'Todos os SDRs' if sdr else ('Todos os implantadores' if onb else 'Todos os closers') }}</option>{% for u in choices %}{{ person_option(u, owner == u.id) }}{% endfor %}{% if sdr %}<option value="-1" {{ 'selected' if owner == -1 }}>Sem SDR</option>{% endif %}</select>{% endif %}
   <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
   {#- 2.0.0-alfa.54: Novo lead abre o cadastro aqui mesmo (sem passar pela lista de leads) -#}

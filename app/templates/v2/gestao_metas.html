@@ -18,7 +18,7 @@
     <a class="{{ 'on' if by == 'area' }}" href="{{ link('area') }}">{{ icon('layers', 15) }}Por área</a>
     <a class="{{ 'on' if by == 'colaborador' }}" href="{{ link('colaborador') }}">{{ icon('users', 15) }}Por colaborador</a>
   </div>
-  <a class="btn btn-primary kp-new" href="{{ url_for('v2.goal_new', area=area or none, mes=mes) }}" data-modal>{{ icon('plus', 16) }}Nova meta</a>
+  <div class="kp-new"><a class="btn" href="{{ url_for('v2.goal_kpi_new', area=area or none, ano=month.year) }}" data-modal>{{ icon('plus', 16) }}Novo KPI</a><a class="btn btn-primary" href="{{ url_for('v2.goal_new', area=area or none, mes=mes) }}" data-modal>{{ icon('plus', 16) }}Nova meta</a></div>
 </div>
 
 {% if person %}

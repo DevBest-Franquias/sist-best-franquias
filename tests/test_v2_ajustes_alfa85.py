@@ -81,8 +81,8 @@ def test_sdr_no_fim_dos_dados(app):
     admin, lead, _ = _setup(app)
     page = _focus(admin, lead.id, "sdr")[0]
     data = page.split("data-sec-view>")[1].split("</dl>")[0]
-    names = ["Nome", "Telefone", "E-mail", "Canal de origem", "SDR"]
-    assert [part.split("</dt>")[0] for part in data.split("<dt>")[1:]][:5] == names
+    names = ["Nome", "Telefone", "E-mail", "Canal de origem", "Base de leads", "SDR"]
+    assert [part.split("</dt>")[0] for part in data.split("<dt>")[1:]][:6] == names
     form = page.split("data-sec-form")[1].split("</form>")[0]
     assert form.index('name="origem"') < form.index('name="sdr"')
 

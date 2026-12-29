@@ -56,10 +56,10 @@ def register(app, blueprints) -> None:
             return {}
         from .. import version
 
-        from . import atividades, base_pipeline, crm
+        from . import atividades, base_pipeline, busca_leads, crm
 
         return {"v2_nav": nav, "app_version": version.NEXT, "legacy_version": version.LEGACY,
-                "build": version.build(), "manual_leads": crm.manual_leads,
+                "build": version.build(), "manual_leads": crm.manual_leads, "find_leads": busca_leads.search,
                 # Bases de leads → Pipeline SDR (2.0.0-alfa.75)
                 "pipeline_summary": base_pipeline.summary, "pipeline_by_base": base_pipeline.with_card_by_base, "pipeline_cards": base_pipeline.cards_by_contact,
                 "pipeline_cadences": atividades.cadences,  # cadência dos cards criados da base (2.0.0-alfa.129)

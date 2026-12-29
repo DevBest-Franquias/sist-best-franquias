@@ -406,6 +406,8 @@ NEW_COLUMNS = [
     ("v2_lead", "touch_count", "INTEGER NOT NULL DEFAULT 0"),
     ("v2_lead", "last_contact_on", "DATE"),
     ("v2_lead", "pd_deal_id", "INTEGER"),
+    ("v2_kpi", "note", "VARCHAR(300) NOT NULL DEFAULT ''"),
+    ("v2_kpi", "tracked", "BOOLEAN NOT NULL DEFAULT FALSE"),
     ("v2_lead", "pd_status", "VARCHAR(20)"),
     ("v2_lead", "pd_mark", "VARCHAR(40)"),
     ("v2_lead", "pd_stage", "VARCHAR(160)"),

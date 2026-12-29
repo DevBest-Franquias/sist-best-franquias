@@ -1,6 +1,7 @@
 """Dados do potencial franqueado na ficha, juntos com a base de leads (2.0.0-alfa.176).
 
-- Telefone novo que já está no sistema (em outro lead ou numa base de leads): não troca; o aviso mostra onde ele está.
+- Telefone novo que já está no sistema (em outro lead ou numa base de leads): não troca; o campo
+  fica em vermelho e diz de quem é.
 - Nome, telefone ou e-mail alterado: o contato dessa pessoa em Bases de leads muda junto. Antes de salvar, a tela avisa e
   pede a confirmação.
 - Base de leads trocada: o contato sai da base antiga e entra na nova, também com confirmação. Ele nunca é apagado.
@@ -68,14 +69,14 @@ def _own_contacts(lead: V2Lead, base: Base | None) -> tuple[list, Contact | None
 def _typed(lead: V2Lead, form) -> dict:
     name = normalize_name(form.get("nome"))[:255]
     if not name:
-        raise crm.Refused("Informe o nome do potencial franqueado.")
+        raise crm.Refused("Informe o nome do potencial franqueado.", "nome")
     phone = crm.typed_phone(form.get("telefone"))
     if not phone:
-        raise crm.Refused("Telefone inválido: use DDD + número (10 ou 11 dígitos).")
+        raise crm.Refused("Telefone inválido: use DDD + número (10 ou 11 dígitos).", "telefone")
     raw_email = (form.get("email") or "").strip()
     email = normalize_email(raw_email)
     if raw_email and not email:
-        raise crm.Refused("E-mail inválido.")
+        raise crm.Refused("E-mail inválido.", "email")
     category = form.get("categoria", lead.category)
     if category not in crm.CATEGORIES:
         raise crm.Refused("Escolha a categoria do lead (inbound ou outbound).")
@@ -90,12 +91,12 @@ def _chosen_base(form, current: Base | None) -> Base | None:
         return None
     base = db.session.get(Base, int(choice)) if choice.isdigit() else None
     if base is None:
-        raise crm.Refused("Essa base não existe mais. Escolha outra.")
+        raise crm.Refused("Essa base não existe mais. Escolha outra.", "base")
     return base if current is None or base.id != current.id else None
 
 
 def plan(lead: V2Lead, form) -> Plan:
-    """Confere os dados digitados e diz o que muda. Recusa telefone que já está no sistema (crm.Duplicate)."""
+    """Confere os dados digitados e diz o que muda. Recusa telefone que já está no sistema (crm.Refused)."""
     values = _typed(lead, form)
     base = home_base(lead)
     contacts, home = _own_contacts(lead, base)
@@ -105,13 +106,13 @@ def plan(lead: V2Lead, form) -> Plan:
         found = [item for item in crm.registered(values["phone"])
                  if (item["lead"].id != lead.id if item["lead"] else item["contact_id"] not in own)]
         if found:
-            raise crm.Duplicate(values["phone"], found)
+            raise crm.Refused(f"Esse telefone já é de {found[0]['name']}, em {found[0]['base']}. Use outro número.", "telefone")
     if result.new_base is not None:
         there = Contact.query.filter(Contact.base_id == result.new_base.id,
                                      Contact.phone.in_(crm._same_phones(values["phone"]))).first()
         if there is not None:
             raise crm.Refused(f"Esse telefone já está na base {result.new_base.name}, no nome de {there.full_name}. O lead "
-                              "não pode ser migrado para ela.")
+                              "não pode ser migrado para ela.", "base")
         # a origem de quem veio de uma base é o nome dela: acompanha a troca, se a pessoa não escolheu outra
         came_from = {"cadastro manual"} | ({base.name.lower()[:120]} if base is not None else set())
         if values["origin"] == lead.origin and (lead.origin or "").lower() in came_from | {""}:

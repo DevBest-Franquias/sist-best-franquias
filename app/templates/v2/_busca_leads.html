@@ -1,0 +1,21 @@
+{#- Resultado da busca de leads em Bases de leads (busca_leads.py) -#}
+<div data-live-area class="v2-find-area">
+  {% if found.text %}
+  {% if found.rows %}
+  <section class="card v2-find">
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Base de leads</th></tr></thead>
+      <tbody>{% for r in found.rows %}
+        <tr>
+          <td class="strong" data-label="Nome">{% if r.lead_id %}<a href="{{ url_for('v2.crm_lead', lead_id=r.lead_id) }}" title="Abrir lead">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+          <td data-label="E-mail">{{ r.email or '—' }}</td>
+          <td class="nowrap" data-label="Telefone">{{ r.phone|phone }}</td>
+          <td data-label="Base de leads">{% if r.base_id %}<a class="v2-origin-link" href="{{ url_for('v2_main.base_detail', base_id=r.base_id, q=r.search, _anchor='contatos') }}" title="Abrir o contato na base"><span>{{ r.base }}</span>{{ icon('external-link', 14) }}</a>{% else %}{{ r.base }}{% endif %}</td>
+        </tr>{% endfor %}
+      </tbody>
+    </table></div>
+    {% if found.more %}<p class="muted small">Mostrando os primeiros {{ found.rows|length }}. Digite mais para encontrar os outros.</p>{% endif %}
+  </section>
+  {% else %}<p class="bp-hint">{{ icon('info', 16) }}<span>{{ 'Digite pelo menos 3 letras ou números.' if found.short else 'Nenhum lead encontrado com "' ~ found.text ~ '".' }}</span></p>{% endif %}
+  {% endif %}
+</div>

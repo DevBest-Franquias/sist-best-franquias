@@ -1,16 +1,20 @@
 {% extends "v2/layout.html" %}
-{% block title %}Editar indicador{% endblock %}
+{% set what = 'KPI' if kpi.tracked else 'objetivo' %}
+{% block title %}Editar {{ what }}{% endblock %}
 {% block content %}
-<div class="bp-modal" data-modal-body>
-  <header class="dialog-head"><div><h2>Editar indicador</h2></div>
+<div class="bp-modal kp-modal" data-modal-body>
+  <header class="dialog-head"><div><h2>{{ kpi.name if kpi.metric else 'Editar ' ~ what }}</h2>{% if kpi.metric %}<p class="muted">Medido pelo BestPipe: o nome e a unidade não mudam.</p>{% endif %}</div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
   <form method="post" action="{{ url_for('v2.goal_edit', kpi_id=kpi.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ano" value="{{ year or '' }}">
-    <label class="field"><span>Nome do indicador</span><input name="nome" maxlength="80" value="{{ kpi.name }}" autocomplete="off" required></label>
+    {% if not kpi.metric %}<label class="field"><span>Nome do {{ what }}</span><input name="nome" maxlength="80" value="{{ kpi.name }}" autocomplete="off" required></label>{% endif %}
+    <label class="field"><span>Descrição {{ 'do KPI' if kpi.tracked else 'da meta' }}</span><textarea name="descricao" rows="2" maxlength="300">{{ kpi.note }}</textarea></label>
+    {% if not kpi.metric %}
     <div class="kp-two">
       <label class="field"><span>Unidade</span><select name="unidade">{% for u, text in units.items() %}<option value="{{ u }}" {{ 'selected' if u == kpi.unit }}>{{ text }}</option>{% endfor %}</select></label>
       <label class="field"><span>Resultado bom</span><select name="sentido"><option value="maior">Quanto maior, melhor</option><option value="menor" {{ 'selected' if kpi.lower }}>Quanto menor, melhor</option></select></label>
     </div>
+    {% endif %}
     <div class="form-actions"><a class="btn" href="{{ back }}" data-dialog-close>Cancelar</a><button class="btn btn-primary" type="submit">{{ icon('check', 15) }}Salvar</button></div>
   </form>
 </div>

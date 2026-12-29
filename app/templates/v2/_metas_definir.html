@@ -9,7 +9,7 @@
     <strong class="month-label">{{ year }}</strong>
     <a class="icon-btn" href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ver='definir', area=area, ano=year + 1) }}" aria-label="Próximo ano">{{ icon('chevron-right', 16) }}</a>
   </nav>
-  <a class="btn btn-primary kp-new" href="{{ url_for('v2.goal_new', area=area, ano=year) }}" data-modal>{{ icon('plus', 16) }}Nova meta</a>
+  <div class="kp-new"><a class="btn" href="{{ url_for('v2.goal_kpi_new', area=area, ano=year) }}" data-modal>{{ icon('plus', 16) }}Novo KPI</a><a class="btn btn-primary" href="{{ url_for('v2.goal_new', area=area, ano=year) }}" data-modal>{{ icon('plus', 16) }}Nova meta</a></div>
 </div>
 
 {% for v in views %}
@@ -17,12 +17,14 @@
 <section class="card v2-goals" id="kpi-{{ v.id }}">
   <div class="v2-goals-head">
     <h2>{{ v.name }}</h2>
+    {% if v.tracked %}<span class="bp-bd brand">KPI</span>{% endif %}
     <span class="bp-bd {{ 'brand' if v.measured }}">{{ 'Medido pelo BestPipe' if v.measured else 'Resultado lançado à mão' }}</span>
     <span class="kp-tools">
       <a class="btn btn-sm" href="{{ url_for('v2.goal_new', area=area, ano=year, kpi=v.id) }}" data-modal>{{ icon('calendar-range', 14) }}Preencher vários meses</a>
-      {% if not v.measured %}<a class="icon-btn" href="{{ url_for('v2.goal_edit', kpi_id=v.id, ano=year) }}" data-modal aria-label="Editar {{ v.name }}" title="Editar">{{ icon('pencil', 14) }}</a>{% endif %}
-      <form method="post" action="{{ url_for('v2.goal_delete', kpi_id=v.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ano" value="{{ year }}"><button class="icon-btn v2-danger-text" type="submit" aria-label="Excluir {{ v.name }}" title="Excluir" data-confirm="Excluir {{ v.name }} das metas de {{ info.label }}? As metas da área e dos colaboradores neste indicador saem da tela.">{{ icon('trash-2', 14) }}</button></form>
+      <a class="icon-btn" href="{{ url_for('v2.goal_edit', kpi_id=v.id, ano=year) }}" data-modal aria-label="Editar {{ v.name }}" title="Editar">{{ icon('pencil', 14) }}</a>
+      <form method="post" action="{{ url_for('v2.goal_delete', kpi_id=v.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ano" value="{{ year }}"><button class="icon-btn v2-danger-text" type="submit" aria-label="Excluir {{ v.name }}" title="Excluir" data-confirm="Excluir {{ v.name }} das metas de {{ info.label }}? As metas da área e dos colaboradores nele saem da tela.">{{ icon('trash-2', 14) }}</button></form>
     </span>
+    {% if v.row.note %}<p class="muted kp-note">{{ v.row.note }}</p>{% endif %}
   </div>
   <form method="post" action="{{ url_for('v2.save_goals') }}" class="v2-goals-form" data-goals data-keep{{ ' data-mean' if v.pct }}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -30,7 +32,7 @@
     <input type="hidden" name="kpi" value="{{ v.id }}">
     <div class="v2-scroll">
     <table class="v2-goals-table">
-      <thead><tr><th>{{ {'pct': 'Em %', 'brl': 'Em R$'}.get(v.row.unit, 'Quantidade') }}</th>{% for m in months %}<th class="num">{{ m }}</th>{% endfor %}<th class="num">{{ 'Média' if v.pct else 'Ano' }}</th></tr></thead>
+      <thead><tr><th>{{ {'pct': 'Em %', 'brl': 'Em R$'}.get(v.row.unit, 'Número') }}</th>{% for m in months %}<th class="num">{{ m }}</th>{% endfor %}<th class="num">{{ 'Média' if v.pct else 'Ano' }}</th></tr></thead>
       <tbody>
         {% for row in [{'key': '', 'name': 'Meta da área', 'user': none}] + people if not row.key or row.key in v.owners() or row.key.startswith('u') %}
         {% set values = v.months(row.key) %}
@@ -61,7 +63,7 @@
 <div class="card kp-none">
   <span class="kp-ico">{{ icon(info.icon, 22) }}</span>
   <h2>Nenhuma meta em {{ info.label }}</h2>
-  <p class="muted">Escolha um indicador e defina a meta da área e de cada colaborador.</p>
+  <p class="muted">Crie uma meta para a área e cada colaborador, ou um KPI para acompanhar todo mês.</p>
   <a class="btn btn-primary" href="{{ url_for('v2.goal_new', area=area, ano=year) }}" data-modal>{{ icon('plus', 16) }}Nova meta</a>
 </div>
 {% endfor %}

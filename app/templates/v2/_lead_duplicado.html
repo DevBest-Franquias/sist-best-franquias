@@ -8,7 +8,7 @@
 {%- endmacro %}
 {% set found = same.found[:5] %}
 <div class="bp-modal" data-modal-body>
-  <header class="dialog-head"><div><h2>{{ 'Telefone já cadastrado' if editando else 'Lead já cadastrado' }}</h2><p class="muted">O telefone <b>{{ same.phone|phone }}</b> já está no sistema. {% if editando %}Não é possível usar o mesmo número em {{ editando.name }}: nada foi alterado.{% else %}Não é possível cadastrar de novo.{% endif %}</p></div>
+  <header class="dialog-head"><div><h2>Lead já cadastrado</h2><p class="muted">O telefone <b>{{ same.phone|phone }}</b> já está no sistema. Não é possível cadastrar de novo.</p></div>
     {% if janela %}<button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button>{% endif %}</header>
   {% for item in found %}{% set lead = item.lead %}
   <section class="v2-dup">

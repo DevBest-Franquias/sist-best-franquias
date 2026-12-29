@@ -453,6 +453,9 @@ class V2Kpi(db.Model):
     metric = db.Column(db.String(20), nullable=False, default="")  # chave de kpis.METRIC; vazio: lançado à mão
     unit = db.Column(db.String(5), nullable=False, default="")  # chave de kpis.UNITS
     lower = db.Column(db.Boolean, nullable=False, default=False)  # quanto menor, melhor
+    note = db.Column(db.String(300), nullable=False, default="", server_default="")  # descrição da meta
+    # criado em Novo KPI: aparece todo mês, com ou sem meta
+    tracked = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     position = db.Column(db.Integer, nullable=False, default=0)
     active = db.Column(db.Boolean, nullable=False, default=True)  # excluído sai das telas e fica guardado
     created_at = db.Column(db.DateTime)

@@ -133,6 +133,14 @@ def crm_manual_leads():
                            **{k: v for k, v in _common().items() if k != "now"})
 
 
+@bp.route("/crm/bases/buscar")
+def crm_base_search():
+    """Só o resultado da busca de Bases de leads (2.0.0-alfa.177), sem recalcular os números das bases a cada letra."""
+    from . import busca_leads
+
+    return render_template("v2/_busca_leads.html", found=busca_leads.search(request.args.get("busca")))
+
+
 @bp.route("/crm/leads/novo", methods=["POST"])
 def crm_lead_new():
     if not (crm.can_open() and (crm.is_team() or crm.secoes.can("funil_sdr") or crm.secoes.can("crm"))):
@@ -711,12 +719,6 @@ def crm_edit(lead_id):
             for role in crm.OWNER_ROLES:
                 if role in request.form and crm.set_owner(lead, role, request.form.get(role), current_user.id):
                     changes.append(role)
-    except crm.Duplicate as same:  # o formulário fica como está; o aviso mostra onde o telefone já está (2.0.0-alfa.176)
-        db.session.rollback()
-        view = {"same": same, "can_see": crm.can_see, "stage_label": crm.stage_label, "editando": _lead(lead_id), **_common()}
-        if modal:
-            return jsonify({"dialog": render_template("v2/_lead_duplicado.html", janela=True, **view)})
-        return render_template("v2/lead_duplicado.html", **view)
     except dados_lead.NeedsConfirm as ask:
         view = {"plan": ask.plan, "lead": lead, "labels": dados_lead.LABELS, "individual": crm.INDIVIDUAL,
                 "sent": [(k, v) for k, v in request.form.items(multi=True) if k not in ("csrf_token", "confirmado")]}
@@ -724,6 +726,9 @@ def crm_edit(lead_id):
             return jsonify({"dialog": render_template("v2/_lead_dados_confirma.html", janela=True, **view)})
         return render_template("v2/lead_dados_confirma.html", **view)
     except crm.Refused as refused:
+        if modal and refused.field:  # a mensagem vai para baixo do campo, em vermelho; o formulário fica como está
+            db.session.rollback()
+            return jsonify({"errors": [str(refused)], "field": refused.field})
         flash(str(refused), "error")
     else:
         flash("Dados salvos." if changes else "Nada mudou nos dados.", "success")

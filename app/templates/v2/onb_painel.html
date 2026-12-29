@@ -6,7 +6,7 @@
 {% block content %}
 <div class="v2-head onb-top"><h1>Painel de implantação</h1></div>
 <form class="v2-toolbar v2-filters" method="get" role="search" data-live>
-  <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome ou telefone" aria-label="Filtrar por nome ou telefone">
+  <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome, e-mail ou telefone" aria-label="Filtrar por nome, e-mail ou telefone">
   {% if team %}<select data-people-pick name="pessoa" aria-label="Implantador"><option value="">Todos os implantadores</option>{% for u in choices %}{{ person_option(u, owner == u.id) }}{% endfor %}</select>{% endif %}
   <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
 </form>

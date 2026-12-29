@@ -29,7 +29,7 @@
 </div>
 
 <form class="v2-filters v2-leads-filters" method="get" role="search" data-live>
-  <input type="search" name="busca" value="{{ search }}" placeholder="Nome ou telefone" aria-label="Nome ou telefone">
+  <input type="search" name="busca" value="{{ search }}" placeholder="Nome, e-mail ou telefone" aria-label="Nome, e-mail ou telefone">
   <select name="funil" aria-label="Funil">
     <option value="">Todos os funis</option>
     {% for group, options in funnels %}<optgroup label="{{ group }}">{% for k, v in options %}<option value="{{ k }}" {{ 'selected' if funnel == k }}>{{ v }}</option>{% endfor %}</optgroup>{% endfor %}

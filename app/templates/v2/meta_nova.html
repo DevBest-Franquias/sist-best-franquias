@@ -13,29 +13,30 @@
       <select name="area" data-goal-area>{% for key, p in parts.items() %}<option value="{{ key }}" {{ 'selected' if key == area }}>{{ p.label }}</option>{% endfor %}</select></label>
     {% for key, p in parts.items() %}
     <fieldset class="kp-part" data-goal-part="{{ key }}" {{ 'hidden disabled' if key != area }}>
-      <label class="field"><span>Indicador</span>
+      <label class="field"><span>Objetivo</span>
         <select name="indicador" data-goal-ind required>
-          {% if p.metrics or p.manual %}<option value="">Escolha o indicador</option>{% endif %}
-          {% if p.metrics %}<optgroup label="Medidos pelo BestPipe">{% for x in p.metrics %}<option value="m:{{ x.k }}" {{ 'selected' if chosen == 'm:' ~ x.k }}>{{ x.l }}</option>{% endfor %}</optgroup>{% endif %}
-          {% if p.manual %}<optgroup label="Resultado lançado à mão">{% for v in p.manual %}<option value="k:{{ v.id }}" {{ 'selected' if chosen == 'k:' ~ v.id }}>{{ v.name }}</option>{% endfor %}</optgroup>{% endif %}
-          <option value="novo">Outro indicador</option>
+          {% if p.metrics or p.manual %}<option value="">Escolha o objetivo</option>{% endif %}
+          {% if p.metrics %}<optgroup label="Medidos pelo BestPipe">{% for x in p.metrics %}<option value="m:{{ x.k }}" data-unit="{{ 'pct' if x.pct }}" data-note="{{ p.notes.get(x.k, '') }}" {{ 'selected' if chosen == 'm:' ~ x.k }}>{{ x.l }}</option>{% endfor %}</optgroup>{% endif %}
+          {% if p.manual %}<optgroup label="Resultado lançado à mão">{% for v in p.manual %}<option value="k:{{ v.id }}" data-unit="{{ v.row.unit }}" data-note="{{ v.row.note }}" {{ 'selected' if chosen == 'k:' ~ v.id }}>{{ v.name }}</option>{% endfor %}</optgroup>{% endif %}
+          <option value="novo">Outro objetivo</option>
         </select></label>
       {% set new_only = not (p.metrics or p.manual) %}
       <div class="kp-custom" data-goal-custom {{ 'hidden' if not new_only }}>
-        <label class="field"><span>Nome do indicador</span><input name="nome" maxlength="80" autocomplete="off" placeholder="Ex.: {{ {'marketing': 'Leads gerados', 'ongoing': 'Visitas às unidades', 'onboarding': 'Treinamentos concluídos'}.get(key, 'Indicações recebidas') }}" required {{ 'disabled' if not new_only }}></label>
-        <div class="kp-two">
-          <label class="field"><span>Unidade</span><select name="unidade" {{ 'disabled' if not new_only }}>{% for u, text in units.items() %}<option value="{{ u }}">{{ text }}</option>{% endfor %}</select></label>
-          <label class="field"><span>Resultado bom</span><select name="sentido" {{ 'disabled' if not new_only }}><option value="maior">Quanto maior, melhor</option><option value="menor">Quanto menor, melhor</option></select></label>
-        </div>
+        <label class="field"><span>Nome do objetivo</span><input name="nome" maxlength="80" autocomplete="off" placeholder="Ex.: {{ {'marketing': 'Leads gerados', 'ongoing': 'Visitas às unidades', 'onboarding': 'Treinamentos concluídos'}.get(key, 'Indicações recebidas') }}" required {{ 'disabled' if not new_only }}></label>
+        <label class="field"><span>Resultado bom</span><select name="sentido" {{ 'disabled' if not new_only }}><option value="maior">Quanto maior, melhor</option><option value="menor">Quanto menor, melhor</option></select></label>
       </div>
     </fieldset>
     {% endfor %}
+    <label class="field"><span>Descrição da meta</span><textarea name="descricao" rows="2" maxlength="300" placeholder="Ex.: Realizar 40 reuniões com leads da base de reativação" data-goal-note></textarea></label>
     <div class="kp-two">
       <label class="field"><span>De</span><select name="de">{{ month_options(first) }}</select></label>
       <label class="field"><span>Até</span><select name="ate">{{ month_options(last) }}</select></label>
     </div>
-    <label class="field"><span>Meta da área por mês</span><input name="meta_area" inputmode="decimal" autocomplete="off" placeholder="Ex.: 40" data-goal-total></label>
-    <div class="kp-each-h"><b>Meta de cada colaborador por mês</b><button class="btn btn-sm" type="button" data-goal-split>Dividir igualmente</button></div>
+    <div class="field"><label for="goal-value">Indicador</label>
+      <div class="kp-value"><input id="goal-value" name="meta_area" inputmode="decimal" autocomplete="off" placeholder="Ex.: 40" data-goal-total>
+        <select name="unidade" aria-label="Unidade do indicador" data-goal-unit>{% for u, text in units.items() %}<option value="{{ u }}">{{ text }}</option>{% endfor %}</select></div>
+      <small class="muted" data-goal-unit-note hidden>A unidade segue o objetivo escolhido.</small></div>
+    <div class="kp-each-h"><b>Indicador de cada colaborador</b><button class="btn btn-sm" type="button" data-goal-split>Dividir igualmente</button></div>
     {% for key, p in parts.items() %}
     <fieldset class="kp-part kp-each" data-goal-part="{{ key }}" {{ 'hidden disabled' if key != area }}>
       {% for u in p.people %}<label class="kp-line">{{ avatar(u, 'v2-avatar bp-fav') }}<span class="grow">{{ u.display_name }}</span><input name="meta_u{{ u.id }}" inputmode="decimal" autocomplete="off" placeholder="Sem meta" aria-label="Meta de {{ u.display_name }}" data-goal-one></label>

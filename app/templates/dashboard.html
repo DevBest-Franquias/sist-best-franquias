@@ -29,6 +29,11 @@
     <div class="v2-stat-bar" role="progressbar" aria-label="Contatos já trabalhados" aria-valuenow="{{ totals.worked_percent|round }}" aria-valuemin="0" aria-valuemax="100"><i style="width: {{ totals.worked_percent|round(1) }}%"></i></div>
   </div>
 </div>
+{#- 2.0.0-alfa.177: busca de um lead em todas as bases -#}
+<form class="v2-find-form" method="get" role="search" data-live data-live-url="{{ url_for('v2.crm_base_search') }}">
+  <label class="v2-searchbar">{{ icon('search', 16) }}<input type="search" name="busca" value="{{ request.args.get('busca', '') }}" autocomplete="off" placeholder="Buscar lead por nome, e-mail ou telefone" aria-label="Buscar lead por nome, e-mail ou telefone"></label>
+</form>
+{% with found=find_leads(request.args.get('busca')) %}{% include "v2/_busca_leads.html" %}{% endwith %}
 {% else %}
 <section class="hero">
   <div class="hero-top">

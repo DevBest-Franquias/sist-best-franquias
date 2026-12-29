@@ -9,11 +9,23 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.177] — 29/12/2026 · Busca nas bases, criação de KPI e objetivo nas metas
+
+- **Bases de leads**: busca de um lead por nome, e-mail ou telefone em todas as bases de uma vez. A lista mostra esses três dados e a base
+  em que ele está; também acha os leads inseridos individualmente. A busca por nome não depende de acento.
+- **Pipelines SDR e Closer**, Onboarding e as listas de leads: o filtro também busca por e-mail, e o nome não depende de acento.
+- **Nova meta**: o campo Indicador passou a se chamar Objetivo (lista), com a **Descrição da meta** logo abaixo, que aparece no cartão e
+  em Definir metas. Meta da área por mês virou **Indicador**, com o número e a unidade ao lado: número, % ou R$.
+- Em porcentagem, Dividir igualmente vira Repetir para todos: 100% da área é 100% de cada colaborador.
+- **Novo KPI**: cria um número da área para acompanhar todo mês, com ou sem meta. O resultado é lançado à mão e, se quiser, ele também pode
+  ser o objetivo de uma meta.
+- **Ficha do lead**: ao salvar os dados, o erro de um campo aparece embaixo dele, em vermelho, com a borda do campo também em vermelho.
+
 ## [2.0.0-alfa.176] — 29/12/2026 · Dados do lead ligados à base de leads
 
 - **Ficha do lead → Dados do potencial franqueado**: mostra a base de leads, logo abaixo do canal de origem, e deixa trocar.
-- **Telefone**: se o número novo já está em outro lead ou em uma base de leads, a troca é barrada e o aviso mostra onde ele
-  está. O que foi digitado continua no formulário, para corrigir ou cancelar.
+- **Telefone**: se o número novo já está em outro lead ou em uma base de leads, a troca é barrada e a mensagem diz de quem é
+  e onde está. O que foi digitado continua no formulário, para corrigir ou cancelar.
 - **Nome, telefone e e-mail** de quem está em uma base: antes de salvar, avisa que o cadastro em Bases de leads também muda.
 - **Trocar a base**: avisa que o lead será migrado também em Bases de leads. O contato sai da base antiga e entra na nova.
 

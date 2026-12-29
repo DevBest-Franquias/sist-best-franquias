@@ -86,11 +86,26 @@
       box.querySelectorAll("input, select").forEach(function (f) { f.disabled = box.hidden; });
     });
   }
+  // o objetivo já existente traz a unidade (que não muda aqui) e a descrição; em Outro objetivo a pessoa escolhe
+  function objective(form) {
+    var pick = form.querySelector("fieldset:not([disabled]) [data-goal-ind]"), o = pick && pick.selectedOptions[0];
+    var unit = form.querySelector("[data-goal-unit]"), note = form.querySelector("[data-goal-note]"), known = !!o && o.dataset.unit !== undefined;
+    if (known) unit.value = o.dataset.unit;
+    unit.disabled = known;
+    form.querySelector("[data-goal-unit-note]").hidden = !known;
+    if (!note.value || note.value === note.dataset.filled) note.value = note.dataset.filled = known ? o.dataset.note : "";
+    units(form);
+  }
+  function units(form) {
+    var unit = form.querySelector("[data-goal-unit]").value;
+    form.querySelector("[data-goal-split]").textContent = unit === "pct" ? "Repetir para todos" : "Dividir igualmente";
+    form.querySelector("[data-goal-total]").placeholder = unit === "pct" ? "Ex.: 100" : unit === "brl" ? "Ex.: 5.000" : "Ex.: 40";
+  }
   function sum(form) {
     var note = form.querySelector("[data-goal-sum]"), total = 0, any = false;
     var area = parse(form.querySelector("[data-goal-total]").value);
     lines(form).concat([form.querySelector("[name=meta_outra]")]).forEach(function (i) { var v = parse(i.value); if (v != null && !isNaN(v)) { total += v; any = true; } });
-    note.hidden = !any;
+    note.hidden = !any || form.querySelector("[data-goal-unit]").value === "pct";  // porcentagem não se soma
     note.textContent = "Soma dos colaboradores: " + fmt(total) + (area ? " de " + fmt(area) : "");
   }
   document.addEventListener("change", function (event) {
@@ -100,10 +115,14 @@
       form.querySelectorAll("fieldset[data-goal-part]").forEach(function (part) {
         part.hidden = part.disabled = part.dataset.goalPart !== event.target.value;
       });
-      sum(form);
     }
     custom(form);
+    if (event.target.matches("[data-goal-area], [data-goal-ind]")) objective(form); else units(form);
+    sum(form);
   });
+  function start() { document.querySelectorAll("form[data-new-goal]").forEach(function (form) { custom(form); objective(form); }); }
+  document.addEventListener("v2:modal", start);
+  start();
   document.addEventListener("input", function (event) {
     if (event.target.matches("[data-goal-one], [data-goal-total]") && newForm(event.target)) sum(newForm(event.target));
   });
@@ -112,6 +131,11 @@
     if (!button) return;
     var form = newForm(button), field = form.querySelector("[data-goal-total]"), total = parse(field.value), list = lines(form);
     if (!total || !list.length) { field.focus(); return; }
+    if (form.querySelector("[data-goal-unit]").value === "pct") {  // 100% da área é 100% de cada um
+      list.forEach(function (input) { input.value = fmt(total); });
+      sum(form);
+      return;
+    }
     var whole = total % 1 === 0, each = whole ? Math.floor(total / list.length) : Math.round(total / list.length * 100) / 100;
     var rest = whole ? total - each * list.length : 0;  // o que sobra da divisão vai de um em um
     list.forEach(function (input, i) { input.value = fmt(each + (i < rest ? 1 : 0)); });

@@ -3,6 +3,8 @@
 Uma tela só (Liderança → Metas e KPI’s) para acompanhar e para definir. Cada área tem quantos indicadores quiser:
 - medidos pelo BestPipe (metric preenchido): SDR e closer por resultados.py; no Onboarding, os franqueados implantados;
 - lançados à mão (metric vazio): a pessoa dá o nome e a unidade, e lança o resultado de cada mês.
+Desde a 2.0.0-alfa.177 a tela Nova meta chama o indicador de Objetivo, com a descrição da meta (note), e Novo KPI cria um
+número para acompanhar todo mês, com ou sem meta (tracked).
 
 As metas ficam em v2_kpi (o indicador) e v2_kpi_goal (uma linha por mês e por dono). O dono (person) é "" para a área,
 "u<id>" para um colaborador e "n:<nome>" para a meta antiga de um nome que não é de nenhum usuário. As metas de antes
@@ -35,9 +37,10 @@ METRICS = {"marketing": [], "sdr": rs.IND["sdr"], "closer": rs.IND["closer"], "o
                            "h": "Entradas em Ganho no funil de onboarding"}]}
 METRIC = {x["k"]: x for items in METRICS.values() for x in items}
 rs.INDK.update({x["k"]: dict(x, role="onboarding") for x in METRICS["onboarding"]})  # total() e fmt() usam a mesma lista
-UNITS = {"": "Quantidade", "pct": "Porcentagem (%)", "brl": "Valor (R$)"}
+UNITS = {"": "Número", "pct": "Porcentagem (%)", "brl": "Valor (R$)"}
 MAX_KPIS = 30  # por área
 MAX_NAME = 80
+MAX_NOTE = 300
 
 
 class Refused(ValueError):
@@ -88,6 +91,10 @@ class View:
     @property
     def name(self) -> str:
         return self.row.name
+
+    @property
+    def tracked(self) -> bool:
+        return bool(self.row.tracked)
 
     @property
     def measured(self) -> bool:
@@ -196,9 +203,9 @@ class Period:
             sub = "" if number is not None else "Ainda não lançado"
         out = {"id": view.id, "label": view.name, "measured": view.measured, "big": text_of(unit, number),
                "of": text_of(unit, target) if target is not None else "", "target": target, "number": number,
-               "pct": None, "bar": 0, "st": "", "tag": "", "sub": sub}
+               "pct": None, "bar": 0, "st": "", "tag": "", "sub": sub, "note": view.row.note, "tracked": view.tracked}
         if target is None:
-            return out
+            return {**out, "tag": "Sem meta"} if view.tracked else out
         if self.future:
             return {**out, "tag": "Ainda não começou", "big": "—", "sub": "Meta definida para o mês"}
         if number is None:
@@ -223,13 +230,14 @@ class Period:
                 "sub": f"Esperado até hoje: {expected} · projeção do mês: {projection}"}
 
     def cards(self, views: list[View], person: str | None = None) -> list[dict]:
-        """Só os indicadores com meta no mês."""
-        return [c for c in (self.card(v, person) for v in views) if c["target"] is not None]
+        """Os indicadores com meta no mês e os KPIs, que aparecem mesmo sem meta (de uma pessoa, só se ela tem resultado)."""
+        return [c for c in (self.card(v, person) for v in views) if c["target"] is not None
+                or (c["tracked"] and (person is None or c["number"] is not None))]
 
     def table(self, area: str, views: list[View], people: list[dict]) -> dict:
         """Colaboradores × indicadores com meta no mês; depois deles, os outros números que o BestPipe mede."""
         i = self.month.month
-        shown = [v for v in views if v.area_target(i) is not None]
+        shown = [v for v in views if v.tracked or v.area_target(i) is not None]
         used = {v.row.metric for v in shown}
         others = [] if self.future else [x for x in METRICS[area] if x["k"] not in used]
         rows = []
@@ -288,18 +296,42 @@ def _put(kpi_id: int, person: str, year: int, month: int, user_id: int | None, *
     return True
 
 
-def _name(area: str, raw: str, skip: int | None = None) -> str:
+def _name(area: str, raw: str, skip: int | None = None, what: str = "objetivo") -> str:
     name = " ".join((raw or "").split())[:MAX_NAME]
     if not name:
-        raise Refused("Informe o nome do indicador.")
+        raise Refused(f"Informe o nome do {what}.")
     same = [k for k in V2Kpi.query.filter_by(area=area, active=True) if k.id != skip and rs.norm(k.name) == rs.norm(name)]
     if same or any(rs.norm(x["l"]) == rs.norm(name) for x in METRICS[area]):
-        raise Refused(f"{AREAS[area]['label']} já tem o indicador {name}: escolha ele na lista.")
+        raise Refused(f"{AREAS[area]['label']} já tem {name}: escolha na lista de objetivos em Nova meta.")
     return name
 
 
+def _add(area: str, **data) -> V2Kpi:
+    if V2Kpi.query.filter_by(area=area, active=True).count() >= MAX_KPIS:
+        raise Refused(f"Limite de {MAX_KPIS} objetivos e KPIs por área.")
+    last = db.session.query(db.func.max(V2Kpi.position)).filter_by(area=area).scalar() or 0
+    kpi = V2Kpi(area=area, position=last + 1, active=True, created_at=now_br(), **data)
+    db.session.add(kpi)
+    db.session.flush()
+    return kpi
+
+
+def note_of(raw: str | None) -> str:
+    return " ".join((raw or "").split())[:MAX_NOTE]
+
+
+def create_kpi(area: str, name: str, note: str = "", unit: str = "", lower: bool = False) -> V2Kpi:
+    """Novo KPI: acompanhado todo mês, com o resultado lançado à mão; a meta é opcional."""
+    if area not in AREAS:
+        raise Refused("Escolha a área.")
+    kpi = _add(area, name=_name(area, name, what="KPI"), metric="", unit=unit if unit in UNITS else "", lower=lower,
+               note=note_of(note), tracked=True)
+    db.session.commit()
+    return kpi
+
+
 def find_or_create(area: str, choice: str, name: str = "", unit: str = "", lower: bool = False) -> V2Kpi:
-    """Indicador escolhido em Nova meta: "m:<medido>", "k:<id>" (já criado na área) ou "novo"."""
+    """Objetivo escolhido em Nova meta: "m:<medido>", "k:<id>" (já criado na área) ou "novo"."""
     if area not in AREAS:
         raise Refused("Escolha a área.")
     kind, _, key = (choice or "").partition(":")
@@ -307,7 +339,7 @@ def find_or_create(area: str, choice: str, name: str = "", unit: str = "", lower
     if kind == "k" and key.isdigit():
         found = active.filter_by(id=int(key)).first()
         if found is None:
-            raise Refused("Este indicador não existe mais. Escolha outro.")
+            raise Refused("Este objetivo não existe mais. Escolha outro.")
         return found
     metric = next((x for x in METRICS[area] if x["k"] == key), None) if kind == "m" else None
     if metric:
@@ -318,15 +350,8 @@ def find_or_create(area: str, choice: str, name: str = "", unit: str = "", lower
     elif choice == "novo":
         data = {"name": _name(area, name), "metric": "", "unit": unit if unit in UNITS else "", "lower": lower}
     else:
-        raise Refused("Escolha o indicador.")
-    count = active.count()
-    if count >= MAX_KPIS:
-        raise Refused(f"Limite de {MAX_KPIS} indicadores por área.")
-    last = db.session.query(db.func.max(V2Kpi.position)).filter_by(area=area).scalar() or 0
-    kpi = V2Kpi(area=area, position=last + 1, active=True, created_at=now_br(), **data)
-    db.session.add(kpi)
-    db.session.flush()
-    return kpi
+        raise Refused("Escolha o objetivo.")
+    return _add(area, **data)
 
 
 def set_range(kpi: V2Kpi, start: date, end: date, values: dict[str, float], user_id: int | None) -> int:
@@ -362,11 +387,12 @@ def save_results(kpi: V2Kpi, month: date, values: dict[str, float | None], user_
     return changed
 
 
-def edit(kpi: V2Kpi, name: str, unit: str, lower: bool) -> None:
-    """Só o lançado à mão muda de nome e de unidade; o medido segue o nome do BestPipe."""
-    if kpi.metric:
-        raise Refused("Indicador medido pelo BestPipe: o nome e a unidade não mudam.")
-    kpi.name, kpi.unit, kpi.lower = _name(kpi.area, name, kpi.id), unit if unit in UNITS else "", lower
+def edit(kpi: V2Kpi, name: str, note: str, unit: str, lower: bool) -> None:
+    """A descrição muda em todos; o nome e a unidade, só no lançado à mão (o medido segue o BestPipe)."""
+    if not kpi.metric:
+        kpi.name = _name(kpi.area, name, kpi.id, "KPI" if kpi.tracked else "objetivo")
+        kpi.unit, kpi.lower = unit if unit in UNITS else "", lower
+    kpi.note = note_of(note)
     db.session.commit()
 
 

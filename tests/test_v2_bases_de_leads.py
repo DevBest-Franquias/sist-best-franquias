@@ -158,7 +158,7 @@ def test_leads_table_like_the_mockup(app, client):
     # 2.0.0-alfa.57: a tela Leads saiu. Os inseridos individualmente têm tela própria (em Bases de leads), com a
     # mesma tabela; os leads das bases ficam nos pipelines.
     page = client.get("/v2/crm/bases/inseridos").get_data(as_text=True)
-    for text_ in ("Buscar por nome ou telefone", "Novo lead", "<b>1</b> lead", "<th>Nome</th>",
+    for text_ in ("Buscar por nome, e-mail ou telefone", "Novo lead", "<b>1</b> lead", "<th>Nome</th>",
                   "<th>Funil · etapa</th>", "<th>Na etapa há</th>", "<th>Próximo passo</th>", "SDR · Lead novo",
                   "Aguardando iniciar o contato", "Lead Manual", "Indicação"):
         assert text_ in page, text_

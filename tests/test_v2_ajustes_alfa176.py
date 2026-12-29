@@ -70,11 +70,17 @@ def test_telefone_que_ja_existe_nao_troca(app):
     before = _state(app, ids)
     # só numa base, e com o 9 a menos: é o mesmo número
     for typed in ("(21) 98888-0002", "(21) 8888-0002"):
-        dialog = _save(client, ids["rui"], nome="Rui Costa", telefone=typed)["dialog"]
-        assert "Telefone já cadastrado" in dialog and "Clínicas" in dialog and "nada foi alterado" in dialog
+        answer = _save(client, ids["rui"], nome="Rui Costa", telefone=typed)
+        assert answer == {"errors": ["Esse telefone já é de Bia Souza, em Clínicas. Use outro número."], "field": "telefone"}
     # em outro lead, mesmo confirmando
-    dialog = _save(client, ids["rui"], nome="Rui Costa", telefone="21988880003", confirmado="1")["dialog"]
-    assert "Leo Dias" in dialog and f"/v2/crm/leads/{ids['avulso']}" in dialog
+    answer = _save(client, ids["rui"], nome="Rui Costa", telefone="21988880003", confirmado="1")
+    assert "já é de Leo Dias" in answer["errors"][0] and answer["field"] == "telefone"
+    # 2.0.0-alfa.177: o erro de cada campo vai para baixo dele
+    assert _save(client, ids["rui"], nome="Rui", telefone="123")["field"] == "telefone"
+    assert _save(client, ids["rui"], nome="", telefone="21988880001")["field"] == "nome"
+    assert _save(client, ids["rui"], nome="Rui", telefone="21988880001", email="x")["field"] == "email"
+    page = client.post(f"/v2/crm/leads/{ids['rui']}/dados", data={"nome": "Rui", "telefone": "21988880002"}, follow_redirects=True)
+    assert "já é de Bia Souza" in page.get_data(as_text=True)
     assert _state(app, ids) == before
 
 

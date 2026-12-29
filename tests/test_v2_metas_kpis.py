@@ -86,12 +86,12 @@ def test_meta_da_area_e_de_cada_colaborador(app, client):
 def test_recusas_nao_gravam_nada(app, client):
     add_user(app, "ana", pd_role="sdr")
     later = (_month() + timedelta(days=40)).replace(day=1)
-    assert "Informe a meta da área" in _new(client, "sdr", "m:meet")
+    assert "Preencha o indicador da área" in _new(client, "sdr", "m:meet")
     assert "Use números" in _new(client, "sdr", "m:meet", "abc")
-    assert "Escolha o indicador" in _new(client, "sdr", "m:c_won", "3")
+    assert "Escolha o objetivo" in _new(client, "sdr", "m:c_won", "3")
     assert "vem antes do primeiro" in _new(client, "sdr", "m:meet", "3", start=later, end=_month())
     assert "Informe o nome" in _new(client, "marketing", "novo", "3", nome=" ")
-    assert "já tem o indicador" in _new(client, "sdr", "novo", "3", nome="reunioes agendadas")
+    assert "já tem reunioes agendadas" in _new(client, "sdr", "novo", "3", nome="reunioes agendadas")
     assert "Escolha quem é a outra pessoa" in _new(client, "sdr", "m:meet", "", meta_outra="5")
     assert client.post(f"{URL}/nova", data={"area": "x"}).status_code == 400
     with app.app_context():
@@ -186,3 +186,55 @@ def test_metas_antigas_sao_trazidas(app):
         assert V2Document.query.filter_by(space="simulador").count() == 5  # o antigo continua guardado
     page = login(app, "admin").get(f"{URL}?ver=definir&area=sdr&ano=2026").get_data(as_text=True)
     assert "Bruno Lá" in page and "sem usuário" in page
+
+
+def test_objetivo_descricao_e_unidade(app, client):
+    """2.0.0-alfa.177: Objetivo, Descrição da meta e Indicador em número, % ou R$."""
+    ana = add_user(app, "ana", pd_role="sdr")
+    form = client.get(f"{URL}/nova?area=sdr").get_data(as_text=True).split("data-new-goal")[1].split("</form>")[0]
+    order = [form.index(x) for x in ("<span>Objetivo</span>", "<span>Descrição da meta</span>", "<span>De</span>", ">Indicador</label>")]
+    assert order == sorted(order) and "Meta da área por mês" not in form and "Porcentagem (%)" in form
+    _new(client, "sdr", "novo", "100", {ana: "100"}, nome="SLA de atendimento", unidade="pct", descricao="Responder  em 1 hora")
+    page = client.get(f"{URL}?area=sdr").get_data(as_text=True)
+    assert "de 100%</span>" in page and "Responder em 1 hora" in page
+    # objetivo medido: a unidade é a dele, e a descrição se edita depois
+    _new(client, "sdr", "m:meet", "40", unidade="pct", descricao="Leads do varejo")
+    with app.app_context():
+        meet = V2Kpi.query.filter_by(metric="meet").one()
+        assert (meet.unit, meet.note, meet.tracked) == ("", "Leads do varejo", False)
+        meet = meet.id
+    assert 'data-note="Leads do varejo"' in client.get(f"{URL}/nova?area=sdr").get_data(as_text=True)
+    modal = client.get(f"{URL}/{meet}/editar").get_data(as_text=True)
+    assert 'name="descricao"' in modal and 'name="nome"' not in modal
+    client.post(f"{URL}/{meet}/editar", data={"nome": "Outro", "unidade": "brl", "descricao": "Leads de clínicas"})
+    with app.app_context():
+        kpi = db.session.get(V2Kpi, meet)
+        assert (kpi.name, kpi.unit, kpi.note) == ("Reuniões agendadas", "", "Leads de clínicas")
+
+
+def test_novo_kpi(app, client):
+    """2.0.0-alfa.177: o KPI aparece todo mês, mesmo sem meta, e também pode ser o objetivo de uma meta."""
+    ana, month = add_user(app, "ana", pd_role="sdr"), _month()
+    assert "/v2/gestao/metas/kpi" in client.get(URL).get_data(as_text=True)
+    assert 'name="nome"' in client.get(f"{URL}/kpi?area=sdr").get_data(as_text=True)
+    data = {"area": "sdr", "nome": "SLA de resposta", "descricao": "Em até 1 hora", "unidade": "pct", "sentido": "maior"}
+    page = client.post(f"{URL}/kpi", data=data, follow_redirects=True).get_data(as_text=True)
+    assert "KPI SLA de resposta criado em SDR" in page and '<span class="bp-bd brand">KPI</span>' in page and "Em até 1 hora" in page
+    assert "já tem SLA de resposta" in client.post(f"{URL}/kpi", data=data, follow_redirects=True).get_data(as_text=True)
+    assert "Informe o nome do KPI" in client.post(f"{URL}/kpi", data={"area": "sdr"}, follow_redirects=True).get_data(as_text=True)
+    assert client.post(f"{URL}/kpi", data={"area": "x", "nome": "A"}).status_code == 400
+    with app.app_context():
+        kpi = V2Kpi.query.one().id
+    card = client.get(f"{URL}?area=sdr").get_data(as_text=True).split('class="kp-cards"')[1].split("</article>")[0]
+    assert "SLA de resposta" in card and "Sem meta" in card and "Ainda não lançado" in card and "Lançar resultado" in card
+    assert "SLA de resposta" not in client.get(f"{URL}?pessoa=u{ana}").get_data(as_text=True)
+    client.post(f"{URL}/{kpi}/resultado", data={"mes": f"{month:%Y-%m}", "r_area": "92,5", f"r_u{ana}": "90"})
+    assert "<b>92,5%</b>" in client.get(f"{URL}?area=sdr").get_data(as_text=True)
+    assert "<b>90%</b>" in client.get(f"{URL}?pessoa=u{ana}").get_data(as_text=True)
+    _new(client, "sdr", f"k:{kpi}", "95")
+    assert "de 95%</span>" in client.get(f"{URL}?area=sdr").get_data(as_text=True)
+    with app.app_context():
+        assert V2Kpi.query.count() == 1
+    assert login(app, "ana").post(f"{URL}/kpi", data=dict(data, nome="Outro")).status_code in (302, 403, 404)
+    with app.app_context():
+        assert V2Kpi.query.count() == 1

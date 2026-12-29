@@ -266,12 +266,13 @@
       if (qs === last) { form.classList.remove("is-loading"); return; }
       last = qs;
       var url = location.pathname + (qs ? "?" + qs : "");
+      var from = form.dataset.liveUrl ? form.dataset.liveUrl + (qs ? "?" + qs : "") : url;  // só o resultado, sem a tela toda
       if (current) current.abort();
       current = window.AbortController ? new AbortController() : null;
       form.classList.add("is-loading");
       area.classList.add("is-loading");
       area.setAttribute("aria-busy", "true");
-      fetch(url, { credentials: "same-origin", signal: current && current.signal, headers: { "X-Requested-With": "fetch" } })
+      fetch(from, { credentials: "same-origin", signal: current && current.signal, headers: { "X-Requested-With": "fetch" } })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
         .then(function (html) {
           var doc = new DOMParser().parseFromString(html, "text/html");
@@ -502,6 +503,33 @@
     if (last) last.parentNode.insertBefore(box, last); else form.appendChild(box);
     box.scrollIntoView({ block: "nearest" });
   }
+  // 2.0.0-alfa.177: o erro de um campo fica embaixo dele, em vermelho, com a borda também; some quando a pessoa corrige
+  function clearField(box) {
+    box.querySelectorAll(".bp-ferr").forEach(function (n) { n.remove(); });
+    box.querySelectorAll("[aria-invalid]").forEach(function (f) { f.removeAttribute("aria-invalid"); f.removeAttribute("aria-describedby"); });
+  }
+  function fieldNote(form, name, text) {
+    var input = form.elements[name], box = input && input.closest && input.closest(".field");
+    if (!box) return false;
+    clearField(box);
+    var note = document.createElement("small");
+    note.className = "bp-ferr";
+    note.id = "erro-" + name;
+    note.setAttribute("role", "alert");
+    note.textContent = text;
+    box.appendChild(note);
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", note.id);
+    input.focus({ preventScroll: true });
+    box.scrollIntoView({ block: "nearest" });
+    return true;
+  }
+  ["input", "change"].forEach(function (kind) {
+    document.addEventListener(kind, function (e) {
+      var box = e.target.getAttribute && e.target.getAttribute("aria-invalid") && e.target.closest(".field");
+      if (box && box.querySelector(".bp-ferr")) clearField(box);
+    });
+  });
   // Aviso que aparece por cima de tudo e some sozinho (no lugar da faixa no alto, que empurrava a tela)
   var toastTimer = null;
   function toast(items) {
@@ -734,6 +762,7 @@
     var locked = [];
     form.dataset.sending = "1";
     form.setAttribute("aria-busy", "true");
+    form.querySelectorAll(".bp-ferr").forEach(function (n) { clearField(n.parentNode); });
     form.querySelectorAll("button").forEach(function (b) {
       if (!b.disabled && b.type === "submit") { b.disabled = true; locked.push(b); }
     });
@@ -749,7 +778,9 @@
       .then(function (r) {
         if ((r.headers.get("Content-Type") || "").indexOf("application/json") === 0) {
           return r.json().then(function (answer) {
-            if (answer.errors) fail(answer.errors.join(" "));
+            if (answer.errors) {
+              if (answer.field && fieldNote(form, answer.field, answer.errors.join(" "))) fail(""); else fail(answer.errors.join(" "));
+            }
             else if (answer.modal) load(answer.modal);  // o próximo passo abre na mesma janela
             else if (answer.dialog) { fail(""); over(answer.dialog); }  // aviso por cima; o formulário fica como está
             else if (answer.location) goTo(answer.location, form);
@@ -1282,7 +1313,7 @@
   function secEdit(sec, on) {
     var form = sec.querySelector("[data-sec-form]"), view = sec.querySelector("[data-sec-view]"), pen = sec.querySelector("[data-sec-edit]");
     if (!form) return;
-    if (!on) form.reset();
+    if (!on) { form.reset(); form.querySelectorAll(".bp-ferr").forEach(function (n) { clearField(n.parentNode); }); }
     form.hidden = !on; if (view) view.hidden = on; if (pen) pen.hidden = on;
     if (on) { sec.open = true; var first = form.querySelector("input:not([type=hidden]):not([disabled]), select"); if (first) first.focus(); }
   }
