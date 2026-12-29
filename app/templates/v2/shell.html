@@ -82,16 +82,15 @@
           </form>
         </div>
       </details>
-      {% if nav.can_alerts %}
-      {% set n_alerts = alert_count() %}
-      <details class="bell" data-bell data-url="{{ url_for('alerts.new_alerts') }}" data-seen-url="{{ url_for('alerts.seen') }}">
+      {#- 2.0.0-alfa.167: o sino é de todos, com as notificações da pessoa; os alertas da prospecção, de quem tem a seção -#}
+      {% set n_alerts = nav.bell.count %}
+      <details class="bell" data-bell data-url="{{ url_for('v2.notices_json') }}" data-seen-url="{{ url_for('v2.notices_seen') }}" data-new-url="{{ url_for('v2.notices_new') }}" data-user="{{ current_user.id }}" data-notices="{{ nav.bell['items']|tojson|forceescape }}">
         <summary class="icon-btn" title="Notificações" aria-label="Notificações{{ ' (' ~ n_alerts ~ ' novas)' if n_alerts }}">{{ icon('bell', 16) }}{% if n_alerts %}<span class="nav-badge" data-bell-count>{{ n_alerts }}</span>{% endif %}</summary>
         <div class="bell-menu" role="dialog" aria-label="Notificações">
-          <div class="bell-head"><strong>Notificações</strong><a href="{{ url_for('alerts.index') }}">Ver todas{{ ' e limites' if current_user.is_admin }}</a></div>
+          <div class="bell-head"><strong>Notificações</strong>{% if nav.can_alerts %}<a href="{{ url_for('alerts.index') }}">Ver {{ 'alertas e limites' if current_user.is_admin else 'alertas' }}</a>{% endif %}</div>
           <div class="bell-body" data-bell-body><p class="muted">Carregando…</p></div>
         </div>
       </details>
-      {% endif %}
       <button type="button" class="icon-btn v2-menu-close" data-menu-close aria-label="Fechar o menu">{{ icon('x', 16) }}</button>
     </div>
     <div class="v2-side-scroll" data-side-scroll>

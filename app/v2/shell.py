@@ -212,6 +212,8 @@ def nav() -> dict:
     andamento da 2.0."""
     from . import andamento, menu
 
+    from . import avisos
+
     side = menu.sidebar()
     here = side["here"]
     config = [dict(t, icon=CONFIG_ICONS.get(t["key"], "settings"), active=t["key"] == here)
@@ -237,5 +239,5 @@ def nav() -> dict:
         sec["url"], sec["chosen"] = sec["items"][0]["url"], sec is area  # trocar de área abre a primeira tela dela
     return {"sections": sections, "area": area, "pipedrive": legacy, "config": config, "config_open": config_open, "header": header,
             "progress": andamento.progress() if can_progress else None,
-            "can_alerts": secoes.can("alertas"), "readonly": _readonly(),
+            "can_alerts": secoes.can("alertas"), "bell": avisos.bell(), "readonly": _readonly(),
             "can_versions": secoes.can("versoes"), "legacy_on": legacy_on()}

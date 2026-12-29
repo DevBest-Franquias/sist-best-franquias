@@ -515,13 +515,14 @@
       var line = document.createElement("div");
       line.className = "flash flash-" + i.kind;
       line.textContent = i.text;
+      if (i.link) { line.classList.add("has-link"); line.addEventListener("click", function () { location.href = i.link; }); }
       box.appendChild(line);
     });
     document.body.appendChild(box);
     if (box.showPopover) { box.setAttribute("popover", "manual"); box.showPopover(); }  // por cima da janela aberta
     box.addEventListener("click", function () { box.remove(); });
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { box.remove(); }, bad ? 9000 : 4500);
+    toastTimer = setTimeout(function () { box.remove(); }, items.some(function (i) { return i.link; }) ? 15000 : bad ? 9000 : 4500);
   }
   function flashes(from) {
     return Array.prototype.map.call(from.querySelectorAll("[data-flash]"), function (f) {
@@ -529,6 +530,41 @@
       return { text: f.textContent.trim(), kind: kind ? kind[1] : "info" };
     });
   }
+
+  // Notificações da pessoa (2.0.0-alfa.167): as novas aparecem num aviso na tela, uma vez em cada navegador, e no número
+  // do sino. Com a aba à vista, confere a cada 2 minutos e ao voltar para ela.
+  (function () {
+    var bell = document.querySelector("details[data-bell][data-new-url]"), checked = Date.now();
+    if (!bell) return;
+    var KEY = "bp.aviso." + bell.dataset.user;
+    function show(items) {
+      var last = 0;
+      try { last = parseInt(localStorage.getItem(KEY), 10) || 0; } catch (err) { /* sem armazenamento */ }
+      var fresh = items.filter(function (n) { return n.id > last; });
+      if (!fresh.length) return;
+      try { localStorage.setItem(KEY, fresh[0].id); } catch (err) { /* sem armazenamento */ }
+      toast(fresh.map(function (n) { return { text: n.title, kind: "success", link: n.link }; }));
+    }
+    function count(n) {
+      var badge = bell.querySelector("[data-bell-count]"), button = bell.querySelector("summary");
+      if (!n) { if (badge) badge.remove(); }
+      else {
+        if (!badge) { badge = document.createElement("span"); badge.className = "nav-badge"; badge.setAttribute("data-bell-count", ""); button.appendChild(badge); }
+        badge.textContent = n;
+      }
+      button.setAttribute("aria-label", "Notificações" + (n ? " (" + n + " novas)" : ""));
+    }
+    function check(wait) {
+      if (document.hidden || bell.open || Date.now() - checked < wait) return;
+      checked = Date.now();
+      fetch(bell.dataset.newUrl, { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) { if (data && data.items) { count(data.count); show(data.items); } }).catch(function () { /* tenta na próxima */ });
+    }
+    setTimeout(function () { if (!document.querySelector(".v2-toast")) show(JSON.parse(bell.dataset.notices || "[]")); }, 600);
+    setInterval(function () { check(110000); }, 120000);
+    document.addEventListener("visibilitychange", function () { check(20000); });
+    window.bpCheckNotices = check;
+  })();
 
   // Tela sem recarregar (2.0.0-alfa.145): depois de um envio, só o miolo da tela é trocado. Ficam como estavam a
   // rolagem, as seções abertas, as abas, os filtros e o que estava sendo digitado em outros formulários, e a animação

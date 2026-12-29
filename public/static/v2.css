@@ -2540,3 +2540,10 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 .bp-resend:hover, .bp-resend:focus-visible { color: var(--bp-wa); }
 .bp-resend:focus-visible { outline: 2px solid var(--focus-ring, var(--primary)); outline-offset: 2px; border-radius: 6px; }
 .bp-resend[disabled] { opacity: .5; }
+
+/* 2.0.0-alfa.167: notificações da pessoa no sino e no aviso */
+.bell-ok { border-left-color: var(--success); }
+.bell-item.is-read { border-left-color: transparent; }
+.bell-item.is-read strong { font-weight: 500; color: var(--text-body); }
+.v2-toast .has-link { text-decoration: underline; text-underline-offset: 3px; }
+.bp-fa > .bp-waf > .bp-resend, .bp-ab > .bp-waf > .bp-resend { margin: 0 8px; align-self: center; }

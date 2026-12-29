@@ -429,6 +429,19 @@ class V2Call(db.Model):
     created_at = db.Column(db.DateTime, nullable=False)
 
 
+class V2Notice(db.Model):
+    """Notificação de uma pessoa (avisos.py, 2.0.0-alfa.167): aparece no sino e num aviso na tela."""
+
+    __tablename__ = "v2_notice"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False, index=True)
+    title = db.Column(db.String(255), nullable=False)
+    link = db.Column(db.String(255), nullable=False, default="")
+    created_at = db.Column(db.DateTime, nullable=False)
+    seen_at = db.Column(db.DateTime)
+
+
 class V2PowerHour(db.Model):
     """Bloco de Power Hour (2.0.0-alfa.165): 60 minutos só para ligar. O resultado sai das ligações da API4COM feitas pela
     pessoa dentro do bloco (power_hour.py). Os blocos do sistema atual (power_hour) seguem lá, só lidos."""

@@ -16,7 +16,7 @@
     }
     items.forEach((a) => {
       const item = document.createElement(a.link ? "a" : "div");
-      item.className = "bell-item bell-" + a.level;
+      item.className = "bell-item bell-" + a.level + (a.read ? " is-read" : "");
       if (a.link) item.href = a.link;
       const title = document.createElement("strong");
       title.textContent = a.title;
@@ -31,7 +31,7 @@
     if (!bell.open) return;
     fetch(bell.dataset.url, { credentials: "same-origin" }).then((r) => r.json()).then((data) => {
       render(data.alerts);
-      const keys = data.alerts.map((a) => a.key);
+      const keys = data.alerts.filter((a) => !a.read).map((a) => a.key);
       const badge = bell.querySelector("[data-bell-count]");
       if (badge) badge.remove();
       if (!keys.length) return;

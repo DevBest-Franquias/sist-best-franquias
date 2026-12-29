@@ -166,7 +166,9 @@
 {#- Status da mensagem enviada pela atividade (2.0.0-alfa.87): Aguardando resposta, Respondido ou Não existe (o telefone não
     tem WhatsApp), com a explicação e, embaixo, Reenviar mensagem (2.0.0-alfa.166) -#}
 {% macro reply_chip(a, lead, back_url, can_change=True) -%}
-{% set st = reply_status(a) %}{% if st %}
+{% set st = reply_status(a) %}{% if st and a.kind == 'confirm' %}{#- só o link confirma: sem status para escolher (2.0.0-alfa.167) -#}
+{% if can_change %}{{ wa_button(a, lead, back_url, 12, True) }}{% endif %}
+{% elif st %}
 {% set names = {'aguardando': 'Aguardando resposta', 'respondido': 'Respondido', 'nao_existe': 'Não existe'} %}
 {% set ico = {'aguardando': 'hourglass', 'respondido': 'check', 'nao_existe': 'x'}[st] %}
 <span class="bp-replybox"><span class="bp-reply is-{{ st }}">

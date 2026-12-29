@@ -1135,7 +1135,8 @@ def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | 
         owner = crm._user_id(form.get("responsavel")) or owner
     if activity is not None and not (crm.is_team() and form.get("responsavel")):
         owner = activity.owner_id
-    if activity is not None and reply_status(activity) == "aguardando":
+    confirm = activity is not None and activity.kind == "confirm"  # aguarda o link, não uma resposta: pode reagendar
+    if activity is not None and not confirm and reply_status(activity) == "aguardando":
         raise Refused("A atividade está aguardando a resposta do cliente: mude o status para Respondido antes de reagendar.")
     error = op_error(due, owner)
     if error:
@@ -1151,7 +1152,8 @@ def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | 
     else:
         activity.type, activity.title, activity.due_at = type_, title, due
         activity.owner_id, activity.template_id = owner, template_id
-        activity.wait_from = activity.replied_at = activity.no_wa_at = None  # reagendada: começa de novo, sem mensagem enviada
+        if not confirm:
+            activity.wait_from = activity.replied_at = activity.no_wa_at = None  # começa de novo, sem mensagem enviada
         _log(lead, f"Reagendou {TYPES[type_]}: {title} para {when_label(due)}", user_id)
     lead.updated_at = now_br()
     db.session.commit()
@@ -1188,9 +1190,11 @@ def apply_cadence(lead: V2Lead, cadence: V2Cadence, user_id: int | None) -> V2Ac
 
 def reply_status(activity: V2Activity) -> str | None:
     """Status da mensagem enviada na atividade: aguardando, respondido, nao_existe (o telefone não tem WhatsApp) ou None
-    (nada enviado por ela)."""
+    (nada enviado por ela). Confirmar presença fica só aguardando: quem encerra é o link (2.0.0-alfa.167)."""
     if not activity.is_open or not (activity.wait_from or activity.kind == "wa_wait"):
         return None
+    if activity.kind == "confirm":
+        return "aguardando"
     return "nao_existe" if activity.no_wa_at else "respondido" if activity.replied_at else "aguardando"
 
 
@@ -1219,7 +1223,7 @@ def reply_tip(activity: V2Activity, lead: V2Lead) -> str:
 def set_reply(activity: V2Activity, lead: V2Lead, status: str, user_id: int) -> str:
     """Muda o status da mensagem enviada: respondido ou não existe (param o prazo), ou de volta para aguardando."""
     now, current = now_br(), reply_status(activity)
-    if current is None or status not in ("respondido", "aguardando", "nao_existe"):
+    if current is None or activity.kind == "confirm" or status not in ("respondido", "aguardando", "nao_existe"):
         raise Refused("Esta atividade não tem mensagem aguardando resposta.")
     if status == current:
         return "Nada mudou."
@@ -1322,6 +1326,8 @@ def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, 
         _log(lead, f"WhatsApp reenviado: {template.title}", user_id, kind="whatsapp")
         lead.updated_at = now
         db.session.commit()
+        if activity.kind == "confirm":
+            return "Mensagem reenviada · aguardando confirmação pelo link."
         return f"Mensagem reenviada · o prazo de resposta segue até {activity.due_at:%d/%m} às {activity.due_at:%H:%M}."
     if status == "aguardando":
         raise Refused("A mensagem desta atividade já foi enviada e está aguardando resposta.")
@@ -1350,6 +1356,8 @@ def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, 
                        "o lead vai automaticamente para Perdido.", None, kind="whatsapp")
         lead.updated_at = now
         db.session.commit()
+        if activity.kind == "confirm":
+            return "Mensagem registrada · aguardando confirmação pelo link."
         return f"Mensagem registrada · aguardando resposta até {due:%d/%m} às {due:%H:%M}."
     lead.updated_at = now
     db.session.commit()

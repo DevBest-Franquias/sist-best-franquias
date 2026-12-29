@@ -428,6 +428,10 @@ def _power_hour(conn) -> None:
     """2.0.0-alfa.165: tabela v2_power_hour (criada pelo create_all)."""
 
 
+def _notificacoes(conn) -> None:
+    """2.0.0-alfa.167: tabela v2_notice (criada pelo create_all)."""
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -459,6 +463,7 @@ MIGRATIONS = [
     (26, "2.0.0-alfa.147 · toda atividade em aberto com responsável", _atividades_com_responsavel),
     (27, "2.0.0-alfa.164 · mensagem padrão de cada atividade e as 50 variações", _variacoes_whatsapp),
     (28, "2.0.0-alfa.165 · Power Hour com as ligações da API4COM", _power_hour),
+    (29, "2.0.0-alfa.167 · notificações de cada pessoa no sino", _notificacoes),
 ]
 
 

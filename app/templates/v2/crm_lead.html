@@ -358,7 +358,7 @@
             {%- endif -%}
             {{ act_buttons(a, lead, back_url) }}
             {#- 2.0.0-alfa.135: editar ao lado dos botões, na mesma linha -#}
-            {% if a.kind != 'wa_wait' and not waits %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
+            {% if a.kind != 'wa_wait' and (not waits or a.kind == 'confirm') %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
         </div>
         {% else %}
           {% if has_activity %}<div class="bp-hint">{{ icon('info', 16) }}<span class="grow">Você não tem atividade aberta neste lead.</span>{% if can_act %}<button type="button" class="btn btn-sm" data-tab-go="atividade">{{ icon('plus', 14) }}Agendar próximo passo</button>{% endif %}</div>{% else %}

@@ -93,7 +93,9 @@ def test_com_reuniao_marcada_nao_perde_o_lead(app):
     confirm = [a for a in _open(app, lead.id) if a.kind == "confirm"][0]
     admin.post(f"/v2/crm/leads/{lead.id}/whatsapp", data={"atividade": confirm.id})
     page = admin.get(f"/v2/crm/leads/{lead.id}?funil=sdr").get_data(as_text=True)
-    assert "Aguardando resposta" in page and "automaticamente para Perdido" not in page
+    # só o link confirma: sem a lista de status, com o reenvio (2.0.0-alfa.167)
+    assert "Aguardando confirmação" in page and "Aguardando resposta" not in page and "Reenviar mensagem" in page
+    assert "automaticamente para Perdido" not in page
     _expire(app, confirm.id)
     assert _stage(app, lead.id)[0] == "reuniao" and _act(app, confirm.id)[3]
 
