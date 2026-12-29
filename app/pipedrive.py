@@ -34,6 +34,7 @@ from .models import (
     ActivityUpload,
     AppSetting,
     CallTitleRule,
+    Contact,
     DealOwnerChange,
     DealStageChange,
     DealStatusChange,
@@ -1156,6 +1157,33 @@ def _pipedrive_upload(channel: str) -> ActivityUpload:
     return upload
 
 
+def _base_phone(phones: list[str]) -> str | None:
+    """Telefone em que a atividade conta nas bases: com mais de um no cadastro, o que está numa base (2.0.0-alfa.205)."""
+    if len(phones) > 1:
+        there = {p for (p,) in db.session.query(Contact.phone).filter(Contact.phone.in_(phones))}
+        return next((p for p in phones if p in there), phones[0])
+    return phones[0] if phones else None
+
+
+def fix_base_phones() -> int:
+    """Pessoa com mais de um telefone: passa as atividades já copiadas para o número que está numa base. Sem isso o contato
+    aparecia sem nenhuma abordagem (2.0.0-alfa.205). Devolve quantas mudaram; não faz commit."""
+    people = {p.id: p.phone_list for p in PipedrivePerson.query.filter(PipedrivePerson.phones.contains(","))}
+    numbers, there, ids = sorted({n for phones in people.values() for n in phones}), set(), sorted(people)
+    for i in range(0, len(numbers), 500):
+        there.update(p for (p,) in db.session.query(Contact.phone).filter(Contact.phone.in_(numbers[i:i + 500])))
+    moved = 0
+    for i in range(0, len(ids), 500):
+        rows = (db.session.query(Activity, PipedriveActivity.person_id)
+                .join(PipedriveActivity, PipedriveActivity.id == Activity.pd_activity_id)
+                .filter(PipedriveActivity.person_id.in_(ids[i:i + 500])))
+        for row, person_id in rows:
+            if row.phone not in there and (phone := next((p for p in people[person_id] if p in there), None)):
+                row.phone, row.email = phone, None
+                moved += 1
+    return moved
+
+
 def sync_base_activity(activity: PipedriveActivity) -> None:
     """Mantém a cópia da atividade na tabela das bases (cruzada pelo telefone/e-mail)."""
     Activity.query.filter_by(pd_activity_id=activity.id).delete()
@@ -1165,7 +1193,7 @@ def sync_base_activity(activity: PipedriveActivity) -> None:
     person = db.session.get(PipedrivePerson, activity.person_id)
     if person is None:
         return
-    phone = (person.phone_list or [None])[0]
+    phone = _base_phone(person.phone_list)
     email = (person.email_list or [None])[0]
     if not phone and not email:
         return
@@ -1496,6 +1524,7 @@ def daily_sync() -> dict:
         persons.update(reread_phones(until - time.monotonic()))
     except PipedriveAPIError:
         db.session.rollback()  # não impede o resto da conferência: continua no dia seguinte
+    persons["base_fixed"] = fix_base_phones()
     cleaned = purge_old_events()
     AppSetting.put("pipedrive.ultima_conferencia", utcnow().isoformat(timespec="seconds"))
     db.session.commit()

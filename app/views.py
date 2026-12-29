@@ -29,6 +29,7 @@ from .models import (
     BaseFile,
     Contact,
     db,
+    manual_hash,
     utcnow,
 )
 from .normalize import (
@@ -420,7 +421,7 @@ def upload_activity():
 def activity_uploads():
     uploads = db.session.scalars(
         select(ActivityUpload)
-        .where(~ActivityUpload.file_hash.startswith(PIPEDRIVE_UPLOAD_PREFIX))
+        .where(~ActivityUpload.file_hash.startswith(PIPEDRIVE_UPLOAD_PREFIX), ~ActivityUpload.file_hash.startswith(manual_hash()))
         .order_by(ActivityUpload.uploaded_at.desc())
     ).all()
     return render_template("activity_uploads.html", uploads=uploads,
@@ -430,7 +431,7 @@ def activity_uploads():
 @bp.route("/atividades/<int:upload_id>/excluir", methods=["POST"])
 def activity_upload_delete(upload_id):
     upload = db.session.get(ActivityUpload, upload_id) or abort(404)
-    if upload.file_hash.startswith(PIPEDRIVE_UPLOAD_PREFIX):
+    if upload.file_hash.startswith((PIPEDRIVE_UPLOAD_PREFIX, manual_hash())):
         abort(404)  # atividades do Pipedrive são mantidas pelo espelho, não por envio
     if not upload.can_be_undone_by(current_user):
         hours = int(UNDO_WINDOW.total_seconds() // 3600)

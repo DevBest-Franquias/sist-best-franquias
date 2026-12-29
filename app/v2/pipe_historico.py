@@ -197,20 +197,26 @@ def collect(phone: str | None, email: str | None = None, remote: bool = True, pe
     return found
 
 
-def _activities(people: list[int], deadline: float) -> dict[int, dict]:
-    """Atividades concluídas da pessoa direto do Pipedrive. Se ele não responder, vale o que já está copiado."""
+def fetch_activities(people: list[int], deadline: float) -> dict[int, dict]:
+    """Atividades concluídas da pessoa, direto do Pipedrive."""
     out = {}
+    for person in people:
+        start = 0
+        while start is not None and time.monotonic() < deadline:
+            body = pd._api_get(f"/persons/{person}/activities", {"done": 1, "start": start, "limit": 100}, timeout=8)
+            out.update({a["id"]: a for a in body.get("data") or [] if a.get("id") and a.get("done")})
+            page = (body.get("additional_data") or {}).get("pagination") or {}
+            start = (page.get("next_start") or start + 100) if page.get("more_items_in_collection") else None
+    return out
+
+
+def _activities(people: list[int], deadline: float) -> dict[int, dict]:
+    """O mesmo, sem parar o histórico: se o Pipedrive não responder, vale o que já está copiado."""
     try:
-        for person in people:
-            start = 0
-            while start is not None and time.monotonic() < deadline:
-                body = pd._api_get(f"/persons/{person}/activities", {"done": 1, "start": start, "limit": 100}, timeout=8)
-                out.update({a["id"]: a for a in body.get("data") or [] if a.get("id") and a.get("done")})
-                page = (body.get("additional_data") or {}).get("pagination") or {}
-                start = (page.get("next_start") or start + 100) if page.get("more_items_in_collection") else None
+        return fetch_activities(people, deadline)
     except pd.PipedriveAPIError as exc:
         log.warning("histórico do Pipedrive: atividades só da cópia (%s)", exc)
-    return out
+        return {}
 
 
 def _full_notes(ids: list[int], deadline: float) -> dict[int, str]:

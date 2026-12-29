@@ -235,6 +235,12 @@ class Activity(db.Model):
 
 PIPEDRIVE_UPLOAD_PREFIX = "pipedrive:"  # file_hash dos "envios" automáticos do Pipedrive
 
+
+def manual_hash(channel: str = "", user_id: int | None = None) -> str:
+    """file_hash dos contatos registrados à mão numa base (2.0.0-alfa.205): um "envio" por canal e pessoa."""
+    return f"manual:{channel}:{user_id}" if channel else "manual:"
+
+
 CALL_RESULTS = {
     "atendida": "Atendida",
     "nao_atendida": "Não atendida",
