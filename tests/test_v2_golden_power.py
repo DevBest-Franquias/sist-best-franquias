@@ -1,4 +1,4 @@
-"""2.0.0-alfa.164: ligação reconhecida pelas bases e pelo Pipedrive, golden hour, Power Hour e atividades com calendário."""
+"""2.0.0-alfa.165: ligação reconhecida pelas bases e pelo Pipedrive, golden hour, Power Hour e atividades com calendário."""
 
 import secrets
 from datetime import datetime, time, timedelta

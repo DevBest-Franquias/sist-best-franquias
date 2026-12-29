@@ -1,5 +1,5 @@
 {% extends "v2/layout.html" %}
-{% from "v2/_crm.html" import person, meeting_badge, meet_rec, no_link, result_form, schedule_fields, act_buttons, call_button, reply_chip, confirm_chip, act_type_choice with context %}
+{% from "v2/_crm.html" import person, meeting_badge, meet_rec, no_link, result_form, schedule_fields, act_buttons, wa_button, call_button, reply_chip, confirm_chip, act_type_choice with context %}
 {% from "v2/_ligacoes.html" import call_rec with context %}
 {% from "v2/_qualificacao.html" import qual_summary, qual_head, rec_field, rec_view, waiting with context %}
 {% block title %}{{ project_name(lead) }}{% endblock %}
@@ -37,11 +37,13 @@
 {% macro act_entry(e) -%}
 {% set a = e.act %}{% set neg = not a.cancelled and a.result in neg_results %}
 <li data-k="act"><span class="bp-tdot {{ '' if a.cancelled else ('bad' if neg else 'ok') }}">{{ icon(type_icons[a.type], 15) }}</span>
-  <div class="bp-tcard"><div class="th"><b>{{ a.title }}</b>{% if a.cancelled %}<span class="bp-bd">{{ 'Excluída' if a.result_label == 'Excluída' else 'Cancelada' }}</span>{% else %}<span class="bp-bd {{ 'neg' if neg else 'green' }}">{{ icon('x' if neg else 'check', 12) }}{{ a.result_label or 'Concluída' }}</span>{% endif %}</div>
+  {#- 2.0.0-alfa.164: o ícone e o resultado no meio da altura do quadro -#}
+  <div class="bp-tcard is-act"><div class="tx"><b>{{ a.title }}</b>
   <small>{{ types[a.type] }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }} · {{ person(people, a.done_by or a.owner_id, 'BestPipe (automático)') }}</small>
   {% for c in act_calls.get(a.id, []) %}<p class="v2-call-of">{{ icon('phone', 13) }}<span>{{ call_label(c) }}{% if c.duration %} · <b>{{ call_clock(c.duration) }}</b>{% endif %}</span>{{ call_rec(c) }}</p>{% endfor %}
   {% if a.note %}<p class="q">“{{ a.note }}”</p>{% endif %}
-  {% if a.cancelled and a.result_label and a.result_label != 'Excluída' %}<small>{{ a.result_label }}</small>{% endif %}</div></li>
+  {% if a.cancelled and a.result_label and a.result_label != 'Excluída' %}<small>{{ a.result_label }}</small>{% endif %}</div>
+  {% if a.cancelled %}<span class="bp-bd">{{ 'Excluída' if a.result_label == 'Excluída' else 'Cancelada' }}</span>{% else %}<span class="bp-bd {{ 'neg' if neg else 'green' }}">{{ icon('x' if neg else 'check', 12) }}{{ a.result_label or 'Concluída' }}</span>{% endif %}</div></li>
 {%- endmacro %}
 {% macro note_entry(e, dated=False) -%}
 <li data-k="note"><span class="bp-tdot nt">{{ icon('sticky-note', 15) }}</span>
@@ -162,7 +164,7 @@
             <div class="bp-meet-top">{% if m.status != 'agendada' %}{{ meeting_badge(m) }}{% endif %}
               {%- if m.link and m.status == 'agendada' %}<a class="badge bp-meet-mode is-{{ m.mode }}" href="{{ m.link }}" target="_blank" rel="noopener" title="Abrir a sala em uma nova aba" aria-label="{{ modes[m.mode] }}: abrir a sala da reunião em uma nova aba">{{ mode_text }}{{ icon('external-link', 13) }}</a>
               {%- else %}<span class="badge bp-meet-mode is-{{ m.mode }}">{{ mode_text }}</span>{% endif %}</div>
-            <div class="bp-mline"><i class="bp-mico">{{ icon('calendar', 18) }}</i><span><small>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</small><b>{{ m.starts_at.strftime('%d/%m/%Y às %H:%M') }}</b></span></div>
+            <div class="bp-mline"><i class="bp-mico">{{ icon('calendar', 18) }}</i><span><small>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</small><b>{{ m.starts_at.strftime('%d/%m/%Y') }} ({{ (m.starts_at|semana)|lower }}) às {{ m.starts_at.strftime('%H:%M') }}</b></span></div>
             <div class="bp-mline">{{ avatar(people.get(m.closer_id), 'v2-avatar bp-meet-av') }}<span><small>Closer</small><b>{{ person(people, m.closer_id) }}</b></span></div>
             {% if m.place %}<p class="bp-meet-place">{{ icon('map-pin', 14) }}<span>{{ m.place }}</span></p>{% endif %}
             {% if m.note %}<p class="small">“{{ m.note }}”</p>{% endif %}
@@ -254,7 +256,7 @@
         {% set send = pending|selectattr('kind', 'equalto', 'wa_send')|first %}
         {#- o prazo da mensagem enviada aparece na própria atividade, no Foco (2.0.0-alfa.87) -#}
         {% if send and not wait %}
-        <div class="bp-hint">{{ icon('message-circle', 16) }}<span class="grow"><b>A T2 não conectou: envie o WhatsApp.</b> Ao enviar, começam a contar 2 dias úteis para a resposta. Sem resposta, o lead vai automaticamente para Perdido.</span>{% if can_complete(send, lead) %}<a class="btn btn-sm bp-wa" href="{{ url_for('v2.crm_whatsapp', lead_id=lead.id, atividade=send.id, voltar=back_url) }}" data-modal>{{ icon('message-circle', 14) }}Enviar mensagem</a>{% endif %}</div>
+        <div class="bp-hint">{{ icon('message-circle', 16) }}<span class="grow"><b>A T2 não conectou: envie o WhatsApp.</b> Ao enviar, começam a contar 2 dias úteis para a resposta. Sem resposta, o lead vai automaticamente para Perdido.</span>{% if can_complete(send, lead) %}{{ wa_button(send, lead, back_url, 14) }}{% endif %}</div>
         {% endif %}
       {% endif %}
       {% if not can_act %}<div class="bp-hint">{{ icon('eye', 16) }}<span>Você está vendo este lead em modo leitura{% if lead.onb_stage and not show.onb %}: ele já está no onboarding, com o implantador {{ person(people, lead.impl_id) }}{% elif lead.sales_stage and not show.sales %}: ele já está com o closer{% endif %}.</span></div>{% endif %}
@@ -286,7 +288,7 @@
             <label class="field">Quando <span class="req">*</span><input type="datetime-local" name="quando" required></label>
           </div>
           <label class="field">O que fazer <span class="req">*</span><input name="titulo" required maxlength="200" placeholder="Ex.: Ligar para apresentar a franquia"></label>
-          <label class="field" data-wa-only hidden>Mensagem de WhatsApp sugerida<select name="mensagem"><option value="">Nenhuma</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}</select></label>
+          <label class="field" data-wa-only hidden>Mensagem de WhatsApp<select name="mensagem"><option value="">Padrão da atividade</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}</select></label>
           <div class="bp-row"><span class="grow"></span><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar atividade</button></div>
         </form>
         {% endif %}
@@ -312,7 +314,8 @@
           {% endif %}
           <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}" title="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
           <div class="bp-fx grow">
-            <b>{{ a.title }}{% if loop.first %}<span class="bp-bd brand nxt">Próximo passo</span>{% endif %}</b>
+            {% if loop.first %}<span class="bp-bd brand nxt">Próximo passo</span>{% endif %}
+            <b>{{ a.title }}</b>
             {% set waits = reply_status(a) == 'aguardando' %}<span>{% if st == 'late' and a.id not in dialed() %}<em class="late">{{ 'Prazo vencido' if waits else 'Atrasada' }}</em> · {% endif %}{{ 'Resposta até ' if waits }}{{ when_label(a.due_at, now) }}
             {#- o SDR acompanha a presença na atividade de confirmar; pequeno, ao lado da data, para os botões caberem na linha (alfa.160) -#}
             {%- if a.kind == 'confirm' %} {{ confirm_chip(meetings|selectattr('id', 'equalto', a.meeting_id)|first, True) }}{% endif %}</span>

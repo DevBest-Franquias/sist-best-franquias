@@ -755,41 +755,6 @@
     box.querySelectorAll("input, select, textarea").forEach(function (f) { f.disabled = !on; });
   }
 
-  // vary: pequenas mudanças no texto do WhatsApp para as mensagens não saírem idênticas (como no protótipo)
-  var SYN = [["Oi", "Olá"], ["tudo bem", "tudo certo", "como vai"], ["rapidinho", "rapidamente", "em poucos minutos"],
-    ["Posso te ligar", "Consigo te ligar", "Posso te fazer uma ligação"], ["para explicar", "pra te explicar", "para te mostrar"],
-    ["conversarmos", "falarmos", "batermos um papo"], ["Passando para saber", "Passando aqui para saber", "Queria saber"],
-    ["conseguiu ver", "chegou a ver"], ["minha mensagem", "a mensagem que te enviei", "minha última mensagem"],
-    ["é só responder", "basta responder", "é só me chamar"], ["Confirmando", "Passando para confirmar"],
-    ["Posso contar com você", "Posso confirmar sua presença", "Fica confirmado"], ["demonstrou interesse", "mostrou interesse"],
-    ["vou encerrar", "vou finalizar"], ["Ainda faz sentido para você", "Isso ainda faz sentido para você", "Ainda tem interesse"],
-    ["quando for um bom momento", "qual o melhor horário"], ["negócio próprio", "próprio negócio"]];
-  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
-  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-  function vary(t) {
-    var links = [];  // endereço não varia: uma palavra trocada dentro dele quebraria o link (2.0.0-alfa.93)
-    t = t.replace(/https?:\/\/\S+/g, function (u) { links.push(u); return "\u0001" + (links.length - 1) + "\u0001"; });
-    var o = t.replace(/\{([^{}]*\|[^{}]*)\}/g, function (m, g) { return pick(g.split("|")); }), n = 0;
-    SYN.forEach(function (g) {
-      for (var i = 0; i < g.length; i++) {
-        var re = new RegExp("(^|[^\\p{L}])(" + escRe(g[i]) + ")(?![\\p{L}])", "iu"), mm = o.match(re);
-        if (mm) {
-          if (Math.random() < 0.65) {
-            var alt = pick(g.filter(function (x) { return x.toLowerCase() !== g[i].toLowerCase(); }));
-            alt = /^\p{Lu}/u.test(mm[2]) ? alt[0].toUpperCase() + alt.slice(1) : alt[0].toLowerCase() + alt.slice(1);
-            o = o.replace(re, function (x, a) { return a + alt; }); n++;
-          }
-          break;
-        }
-      }
-    });
-    if (Math.random() < 0.4 && /^(Oi|Olá|Bom dia|Boa tarde|Boa noite), /.test(o)) { o = o.replace(/^(Oi|Olá|Bom dia|Boa tarde|Boa noite), /, "$1 "); n++; }
-    if (Math.random() < 0.35 && /!(?=\s)/.test(o)) { o = o.replace(/!(?=\s)/, "."); n++; }
-    if (Math.random() < 0.3 && /\?$/.test(o)) { o = o.replace(/\?$/, "? Fico no aguardo."); n++; }
-    o = o.replace(/\u0001(\d+)\u0001/g, function (m, i) { return links[+i]; });
-    return { text: o, changes: n };
-  }
-
   // 2.0.0-alfa.79: WhatsApp no computador abre o app instalado (whatsapp://send), com o contato e o texto prontos, em
   // vez do wa.me (que no computador leva ao WhatsApp Web numa aba nova). Quem não tem o app escolhe "WhatsApp Web" no
   // seletor "Abrir no" (fica salvo no navegador). No celular, o wa.me já abre o app e segue igual.
@@ -832,6 +797,39 @@
     if (waUseApp()) { if (waLaunchApp(a.href)) e.preventDefault(); return; }
     if (!waMobile && waOpenWeb(a.href) !== null) e.preventDefault();
   });
+  // 2.0.0-alfa.164: Enviar mensagem vai direto ao WhatsApp. O sistema sorteia a variação, preenche e registra o envio; aqui
+  // só abre a conversa (app, ou WhatsApp Web para quem escolheu) e atualiza a tela. A aba do Web abre já no clique, senão
+  // o navegador bloqueia. Em captura, para rodar antes do envio comum de formulário.
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.matches || !form.matches("form[data-wa-go]")) return;
+    e.preventDefault();
+    if (form.dataset.sending) return;
+    var app = waMobile || waUseApp(), tab = app ? null : window.open("", "bp-whatsapp"), btn = form.querySelector("button");
+    if (!app && !tab) {
+      toast([{ text: "O navegador bloqueou a abertura do WhatsApp. Libere os pop-ups deste site e clique de novo.", kind: "error" }]);
+      return;
+    }
+    form.dataset.sending = "1"; btn.disabled = true;
+    var fail = function (text) {  // sem texto: só destrava (a próxima tela traz o aviso)
+      delete form.dataset.sending; btn.disabled = false;
+      try { if (tab && tab.location.href === "about:blank") tab.close(); } catch (err) { /* já era o WhatsApp */ }
+      if (text) toast([{ text: text, kind: "error" }]);
+    };
+    fetch(form.action, { method: "POST", credentials: "same-origin", headers: { "X-Modal-Form": "1" }, body: new URLSearchParams(new FormData(form)) })
+      .then(function (r) {
+        if (!r.ok || (r.headers.get("Content-Type") || "").indexOf("application/json") !== 0) throw new Error("resposta");
+        return r.json();
+      })
+      .then(function (answer) {
+        if (answer.errors) { fail(answer.errors.join(" ")); return; }
+        if (!answer.whatsapp) { fail(""); goTo(answer.location, form); return; }
+        if (app) waLaunchApp(answer.whatsapp);
+        else tab.location.href = "https://web.whatsapp.com/send?" + waQuery(waParts(answer.whatsapp));
+        setTimeout(function () { goTo(answer.location, form); }, app ? 900 : 0);  // não corta a abertura do app
+      })
+      .catch(function () { fail("Não deu para enviar. Confira a internet e tente de novo."); });
+  }, true);
   document.addEventListener("change", function (e) {
     if (!e.target.matches || !e.target.matches("[data-wa-where]")) return;
     try { localStorage.setItem(WA_KEY, e.target.value); } catch (err) { /* sem armazenamento */ }
@@ -1388,42 +1386,6 @@
       form.addEventListener("change", function (e) { if (e.target.name === "resultado") sync(); });
       sync();
     });
-    // WhatsApp: modelo → texto com variação; Enviar abre a conversa; Copiar copia o texto
-    root.querySelectorAll("form[data-wa-form]").forEach(function (form) {
-      var area = form.querySelector("[data-wa-textarea]"), note = form.querySelector("[data-wa-changes]"), how = form.querySelector("[data-wa-how]");
-      var gen = function () {
-        var c = form.querySelector("input[name=modelo]:checked");
-        if (!c) return;
-        var v = vary(c.dataset.waText || "");
-        area.value = v.text;
-        if (note) note.textContent = "Variação automática: " + v.changes + (v.changes === 1 ? " ajuste" : " ajustes") + " em relação ao modelo. Você pode editar antes de enviar.";
-      };
-      form.addEventListener("change", function (e) { if (e.target.name === "modelo") gen(); });
-      var again = form.querySelector("[data-wa-vary]"); if (again) again.addEventListener("click", gen);
-      gen();
-      form.querySelector("[data-wa-send]").addEventListener("click", function (e) {
-        how.value = "enviado";
-        var url = form.dataset.waBase + encodeURIComponent(area.value);
-        if (waUseApp()) {
-          // 2.0.0-alfa.79: abre o app do computador; o registro do envio sai logo depois, para não cortar a abertura
-          e.preventDefault();
-          waLaunchApp(url);
-          setTimeout(function () { form.requestSubmit(); }, 900);
-          return;
-        }
-        var w = waOpenWeb(url);
-        if (w === null && !window.confirm("O navegador bloqueou a abertura do WhatsApp. Registrar o envio mesmo assim?")) e.preventDefault();
-      });
-      form.querySelector("[data-wa-copy]").addEventListener("click", function (e) {
-        how.value = "copiado";
-        if (navigator.clipboard) {
-          e.preventDefault();
-          navigator.clipboard.writeText(area.value).then(function () { form.requestSubmit(); }, function () {
-            area.select(); window.alert("Não deu para copiar. Selecione o texto e copie manualmente.");
-          });
-        }
-      });
-    });
     // cadência: adicionar e remover passos
     root.querySelectorAll("form[data-steps]").forEach(function (form) {
       var body = form.querySelector("[data-steps-body]");
@@ -1883,7 +1845,7 @@
   });
 })();
 
-// Links que só trocam o conteúdo da mesma tela (mês e dia do calendário) e o relógio do Power Hour (2.0.0-alfa.164).
+// Links que só trocam o conteúdo da mesma tela (mês e dia do calendário) e o relógio do Power Hour (2.0.0-alfa.165).
 (function () {
   document.addEventListener("click", function (e) {
     var a = e.target.closest("a[data-soft]");

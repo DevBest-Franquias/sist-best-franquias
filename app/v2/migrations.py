@@ -397,8 +397,35 @@ def _atividades_com_responsavel(conn) -> None:
         " WHERE owner_id IS NULL AND done = :no AND cancelled = :no"), {"no": False})
 
 
+def _variacoes_whatsapp(conn) -> None:
+    """2.0.0-alfa.164: cria as mensagens das atividades que ainda não tinham (t7 a t12), põe o link da sala em Informações
+    da reunião (só se o texto for o original, que anuncia o link), faz as variações de todas e solta Confirmar presença e
+    Enviar WhatsApp da mensagem fixa, para valer a escolhida em Mensagens."""
+    from datetime import datetime
+
+    from .atividades import TEMPLATES_SEED
+    from .variacoes import generate
+
+    now = datetime.now()
+    for key, title, body in TEMPLATES_SEED:
+        if key in ("t7", "t8", "t9", "t10", "t11", "t12") and \
+                conn.execute(text("SELECT 1 FROM v2_template WHERE key = :k"), {"k": key}).first() is None:
+            conn.execute(text("INSERT INTO v2_template (key, title, text, updated_at) VALUES (:k, :t, :x, :u)"),
+                         {"k": key, "t": title, "x": body, "u": now})
+    for key, _title, body in TEMPLATES_SEED:
+        if key == "t6":
+            conn.execute(text("UPDATE v2_template SET text = :n WHERE key = 't6' AND text = :o"),
+                         {"n": body, "o": body.replace("\n\n{{link_reuniao}}", "")})
+    for template_id, body in conn.execute(text("SELECT id, text FROM v2_template")).all():
+        conn.execute(text("UPDATE v2_template SET variations_json = :v WHERE id = :i"),
+                     {"v": json.dumps(generate(body), ensure_ascii=False), "i": template_id})
+    for kind, key in (("wa_send", "t1"), ("confirm", "t3")):
+        conn.execute(text("UPDATE v2_activity SET template_id = NULL WHERE kind = :k AND done = :f AND template_id IN "
+                          "(SELECT id FROM v2_template WHERE key = :t)"), {"k": kind, "t": key, "f": False})
+
+
 def _power_hour(conn) -> None:
-    """2.0.0-alfa.164: tabela v2_power_hour (criada pelo create_all)."""
+    """2.0.0-alfa.165: tabela v2_power_hour (criada pelo create_all)."""
 
 
 MIGRATIONS = [
@@ -430,7 +457,8 @@ MIGRATIONS = [
     (24, "2.0.0-alfa.82 · ligações pela API4COM", _ligacoes),
     (25, "2.0.0-alfa.93 · mensagem Confirmação de reunião com o link de confirmação", _link_confirmacao),
     (26, "2.0.0-alfa.147 · toda atividade em aberto com responsável", _atividades_com_responsavel),
-    (27, "2.0.0-alfa.164 · Power Hour com as ligações da API4COM", _power_hour),
+    (27, "2.0.0-alfa.164 · mensagem padrão de cada atividade e as 50 variações", _variacoes_whatsapp),
+    (28, "2.0.0-alfa.165 · Power Hour com as ligações da API4COM", _power_hour),
 ]
 
 

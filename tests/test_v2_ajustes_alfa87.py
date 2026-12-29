@@ -50,17 +50,17 @@ def test_mensagem_enviada_fica_aguardando_e_vai_para_perdido(app):
     sdr, lead_id, act_id = _waiting(app)
     url = f"/v2/crm/leads/{lead_id}"
     page = sdr.get(url).get_data(as_text=True)
-    assert "Enviar mensagem</a>" in page and "Aguardando resposta" not in page
-    sdr.post(f"{url}/whatsapp", data={"atividade": act_id, "como": "enviado"})
+    assert "Enviar mensagem</button>" in page and "Aguardando resposta" not in page
+    sdr.post(f"{url}/whatsapp", data={"atividade": act_id})
     wait_from, replied, due, is_open = _act(app, act_id)
     assert wait_from and replied is None and is_open and due > now_br() + timedelta(days=1)
     for where in (url, "/v2/crm/atividades"):
         page = sdr.get(where).get_data(as_text=True)
         assert f"/v2/crm/atividades/{act_id}/resposta" in page and "Resposta até" in page
         assert "mude o status para &#34;Respondido&#34;" in page and "automaticamente para Perdido" in page
-        assert "Enviar mensagem</a>" not in page
+        assert "Enviar mensagem</button>" not in page
     # reenviar ou reagendar não renova o prazo
-    sdr.post(f"{url}/whatsapp", data={"atividade": act_id, "como": "enviado"})
+    sdr.post(f"{url}/whatsapp", data={"atividade": act_id})
     sdr.post(f"/v2/crm/atividades/{act_id}/editar", data={"tipo": "whatsapp", "titulo": "x",
                                                           "quando": (due + timedelta(days=7)).strftime("%Y-%m-%dT10:00")})
     assert _act(app, act_id)[2] == due
@@ -74,7 +74,7 @@ def test_respondido_para_o_prazo(app):
     status = f"/v2/crm/atividades/{act_id}/resposta"
     sdr.post(status, data={"status": "respondido"})
     assert _act(app, act_id)[1] is None  # nada enviado ainda
-    sdr.post(f"/v2/crm/leads/{lead_id}/whatsapp", data={"atividade": act_id, "como": "copiado"})
+    sdr.post(f"/v2/crm/leads/{lead_id}/whatsapp", data={"atividade": act_id})
     add_user(app, "sonia", pd_role="sdr")
     assert login(app, "sonia").post(status, data={"status": "respondido"}).status_code in (302, 403, 404)
     assert _act(app, act_id)[1] is None  # outra pessoa não muda
@@ -83,7 +83,7 @@ def test_respondido_para_o_prazo(app):
     _expire(app, act_id)
     assert _stage(app, lead_id)[0] == "retorno" and _act(app, act_id)[3]
     page = sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
-    assert "is-respondido" in page and "Enviar mensagem</a>" in page
+    assert "is-respondido" in page and "Enviar mensagem</button>" in page
     sdr.post(f"/v2/crm/atividades/{act_id}/concluir", data={"resultado": "sem_interesse"})
     assert _stage(app, lead_id) == ("perdido", "Sem interesse no momento")
 
@@ -91,7 +91,7 @@ def test_respondido_para_o_prazo(app):
 def test_com_reuniao_marcada_nao_perde_o_lead(app):
     admin, lead, _ = _setup(app)
     confirm = [a for a in _open(app, lead.id) if a.kind == "confirm"][0]
-    admin.post(f"/v2/crm/leads/{lead.id}/whatsapp", data={"atividade": confirm.id, "como": "enviado"})
+    admin.post(f"/v2/crm/leads/{lead.id}/whatsapp", data={"atividade": confirm.id})
     page = admin.get(f"/v2/crm/leads/{lead.id}?funil=sdr").get_data(as_text=True)
     assert "Aguardando resposta" in page and "automaticamente para Perdido" not in page
     _expire(app, confirm.id)

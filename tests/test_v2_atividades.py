@@ -96,14 +96,13 @@ def test_t1_t2_and_whatsapp_intensity(app):
     assert send.kind == "wa_send" and _lead(app, "Diego Prado").sdr_stage == "tentativa"
     with app.app_context():
         assert at.wa_count(sdr_id) == 0
-    # a ficha mostra o aviso e o envio; o WhatsApp abre com as mensagens preenchidas
+    # a ficha mostra o aviso e o envio; o botão vai direto para o WhatsApp, com a mensagem preenchida (2.0.0-alfa.164)
     page = sdr.get(url).get_data(as_text=True)
     assert "A T2 não conectou: envie o WhatsApp" in page
     wa = sdr.get(f"{url}/whatsapp?atividade={send.id}").get_data(as_text=True)
-    assert "WhatsApp para Diego" in wa and "data-wa-text" in wa and "https://wa.me/5521987653333?text=" in wa
-    with app.app_context():
-        template_id = V2Template.query.filter_by(key="t1").one().id
-    sdr.post(f"{url}/whatsapp", data={"atividade": send.id, "modelo": template_id, "como": "enviado"})
+    assert "WhatsApp para Diego" in wa and "data-wa-go" in wa and "Perdido" in wa
+    sent = sdr.post(f"{url}/whatsapp", data={"atividade": send.id})
+    assert sent.location.startswith("https://wa.me/5521987653333?text=")
     [wait] = _open(app, other.id)
     assert wait.kind == "wa_wait" and wait.due_at > now_br()
     # sem resposta no prazo: vai sozinho para Perdido

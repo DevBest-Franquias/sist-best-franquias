@@ -20,7 +20,7 @@
 </div>
 {%- endmacro %}
 
-{#- Power Hour (2.0.0-alfa.164): o relógio é do servidor, então continua em outra tela ou aparelho -#}
+{#- Power Hour (2.0.0-alfa.165): o relógio é do servidor, então continua em outra tela ou aparelho -#}
 {% macro power_form(on, back) -%}
 <form method="post" action="{{ url_for('v2.crm_ligacoes_power') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back }}"><input type="hidden" name="acao" value="{{ 'encerrar' if on else 'iniciar' }}">
   <button class="btn btn-sm {{ 'btn-ghost' if on else 'btn-primary' }}" type="submit">{{ 'Encerrar' if on else icon('clock', 14) ~ 'Começar bloco' }}</button></form>

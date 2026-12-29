@@ -1,7 +1,7 @@
 """2.0.0-alfa.93: confirmação de presença pelo link da reunião."""
 
-import html
 import re
+from urllib.parse import unquote
 
 from datetime import timedelta
 
@@ -18,8 +18,13 @@ from .test_v2_ajustes_alfa91 import _form
 def _message(client, app, lead):
     with app.app_context():
         act = V2Activity.query.filter_by(lead_id=lead.id, kind="confirm", done=False, cancelled=False).one().id
-    page = html.unescape(client.get(f"/v2/crm/leads/{lead.id}/whatsapp?atividade={act}").get_data(as_text=True))
-    return page.split("data-wa-textarea")[1].split("</textarea>")[0]
+        due = db.session.get(V2Activity, act).due_at
+    sent = client.post(f"/v2/crm/leads/{lead.id}/whatsapp", data={"atividade": act})
+    with app.app_context():  # volta a atividade ao que era, para dar para enviar de novo
+        row = db.session.get(V2Activity, act)
+        row.wait_from, row.due_at = None, due
+        db.session.commit()
+    return unquote(sent.location.split("?text=")[1])
 
 
 def _path(text):
@@ -35,7 +40,7 @@ def _chip(client, lead):
 def test_cliente_confirma_pelo_link(app):
     admin, lead, meeting_id = _setup(app)
     text = _message(admin, app, lead)
-    assert "Clique no link ao lado para confirmar e manter a agenda com Carla" in text
+    assert "link ao lado para confirmar e " in text and "com Carla" in text and "{{" not in text
     path = _path(text)
     assert _path(_message(admin, app, lead)) == path  # o mesmo link a cada abertura
     assert _chip(admin, lead) == "aguardando"

@@ -1,0 +1,17 @@
+{% extends "v2/layout.html" %}
+{% block title %}Variações de {{ template.title }}{% endblock %}
+{% block content %}
+<div class="bp-modal bp-modal-wide" data-modal-body>
+  <header class="dialog-head">
+    <div><h2>{{ template.title }}</h2><p class="muted">{{ items|length }} variações. Cada envio usa uma delas, sorteada, com as variáveis preenchidas.</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.crm_mensagens') }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
+  </header>
+  <ol class="bp-varlist">{% for text in items %}<li>{{ text }}</li>{% endfor %}</ol>
+  {% if team %}
+  <form method="post" action="{{ url_for('v2.crm_mensagem_variacoes', template_id=template.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-actions"><button class="btn btn-sm" type="submit">{{ icon('repeat', 14) }}Gerar outras</button></div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

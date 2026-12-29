@@ -98,7 +98,8 @@ CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_manual_leads": "b
                  "crm_ligacoes_desconectar": "atividades",
                  "crm_ligacoes_power": "atividades", "crm_ligacoes_power_agora": "atividades",
                  "crm_metas": "crm_metas", "crm_cadencias": "cadencias",
-                 "crm_mensagens": "mensagens", "crm_onboarding": "onboarding",
+                 "crm_mensagens": "mensagens", "crm_mensagens_atividades": "mensagens",
+                 "crm_mensagem_variacoes": "mensagens", "crm_onboarding": "onboarding",
                  "crm_onb_board": "onboarding", "crm_onb_move": "onboarding", "crm_onb_models": "onboarding",
                  "crm_onb_model_new": "onboarding", "crm_onb_model": "onboarding",
                  "crm_onb_model_save": "onboarding"}

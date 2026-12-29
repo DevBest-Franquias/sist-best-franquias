@@ -261,6 +261,10 @@ def create_app(config: dict | None = None) -> Flask:
         elif 300 <= response.status_code < 400:
             session["_flashes"] = messages
             answer = {"location": response.headers.get("Location")}
+        elif response.is_json:  # a rota já respondeu para a janela; os avisos ficam para a próxima tela
+            if messages:
+                session["_flashes"] = messages
+            return response
         else:
             return response
         response.set_data(json.dumps(answer))
@@ -432,6 +436,7 @@ NEW_COLUMNS = [
     ("v2_meeting", "granola_link", "VARCHAR(500)"),  # anotações da reunião presencial e o resumo lido delas
     ("v2_meeting", "summary", "TEXT"),
     ("v2_meeting", "summary_at", "TIMESTAMP"),
+    ("v2_template", "variations_json", "TEXT"),  # variações da mensagem de WhatsApp (2.0.0-alfa.164)
     ("v2_lead", "entrada", "VARCHAR(20)"),  # card criado direto em COF enviada (2.0.0-alfa.77)
     ("v2_lead", "cadence_id", "INTEGER"),  # cadência escolhida ao criar o card a partir da base (2.0.0-alfa.129)
     ("v2_com_splitc_planilhas", "janela", "INTEGER"),

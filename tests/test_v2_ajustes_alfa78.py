@@ -53,7 +53,7 @@ def test_whatsapp_escolhe_app_do_computador_ou_web(app):
     """2.0.0-alfa.79: o envio pelo WhatsApp tem o seletor "Abrir no" (app do computador ou WhatsApp Web)."""
     admin = login(app, "admin")
     lead, _ = _scheduled(app, admin)
-    page = admin.get(f"/v2/crm/leads/{lead.id}/whatsapp").get_data(as_text=True)
+    page = admin.get("/v2/crm/mensagens").get_data(as_text=True)
     assert "data-wa-where" in page and 'value="app"' in page and 'value="web"' in page
     js = admin.get("/static/v2.js").get_data(as_text=True)
     assert "whatsapp://send?" in js and "web.whatsapp.com/send?" in js

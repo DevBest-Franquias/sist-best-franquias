@@ -153,7 +153,7 @@ def transfer(base, ddds, quantity, distribute: bool, quotas: dict, user_id: int,
 
 
 def card_of(contact_id: int, sdr_id: int, user_id: int) -> V2Lead:
-    """Card em Lead novo de um contato só (2.0.0-alfa.164), do SDR que ligou para ele. Não faz commit."""
+    """Card em Lead novo de um contato só (2.0.0-alfa.165), do SDR que ligou para ele. Não faz commit."""
     contact = db.session.get(Contact, contact_id)
     names, now = crm.people(), now_br()
     origin = " ".join(db.session.get(Base, contact.base_id).name.split())[:120]

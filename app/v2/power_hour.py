@@ -1,4 +1,4 @@
-"""Golden hour e Power Hour da 2.0 (2.0.0-alfa.164), com as ligações da API4COM.
+"""Golden hour e Power Hour da 2.0 (2.0.0-alfa.165), com as ligações da API4COM.
 
 - Golden hour: a hora do dia em que mais atendem, nos últimos 30 dias.
 - Power Hour: bloco de 60 minutos só para ligar; o resultado são as ligações feitas pela pessoa dentro dele.
