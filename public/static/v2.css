@@ -2694,3 +2694,11 @@ label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
 .bp-cmt-by { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--text-muted); font-size: 13px; }
 .bp-cmt-by .bp-fav { flex: none; width: 24px; height: 24px; font-size: 11px; font-weight: 700; }
 .bp-cmt { margin: 0; padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: 16px; color: var(--text-strong); font-size: 14.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 2.0.0-alfa.182: COF gerada, com um botão de copiar para cada link */
+.v2-cof-copies { list-style: none; margin: var(--space-2) 0 0; padding: 0; border: 1px solid var(--border-subtle); border-radius: 16px; }
+.v2-cof-copies li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
+.v2-cof-copies li + li { border-top: 1px solid var(--border-subtle); }
+.v2-cof-copies b { min-width: 0; color: var(--text-strong); font-size: 14.5px; }
+.v2-cof-copies .btn { flex: none; margin: 0; }
+.bp-modal .v2-cof-copies + .v2-cof-actions { margin: var(--space-4) 0 0; }

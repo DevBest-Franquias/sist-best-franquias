@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.182] — 29/12/2026 · Janela "COF gerada" mais direta
+
+- **COF gerada**: saíram a mensagem de cima, os endereços dos links (ficam os botões Copiar) e a escolha de onde abrir o WhatsApp, que ali
+  abre sempre no app do computador. "Ver o PDF" virou "Ver a COF", em uma nova guia.
+
 ## [2.0.0-alfa.181] — 29/12/2026 · Comentários da reunião numa janela
 
 - **Ficha do lead → Agendamento de reunião**: o botão "Comentários do Closer" abre o texto numa janela, com quem escreveu e quando. Antes o

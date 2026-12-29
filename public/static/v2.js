@@ -861,7 +861,8 @@
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
     if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    if (waUseApp()) { if (waLaunchApp(a.href)) e.preventDefault(); return; }
+    // data-wa-app: sempre no app do computador, sem olhar a escolha salva (COF gerada, 2.0.0-alfa.182)
+    if (waUseApp() || (!waMobile && a.hasAttribute("data-wa-app"))) { if (waLaunchApp(a.href)) e.preventDefault(); return; }
     if (!waMobile && waOpenWeb(a.href) !== null) e.preventDefault();
   });
   // 2.0.0-alfa.164: Enviar mensagem vai direto ao WhatsApp. O sistema sorteia a variação, preenche e registra o envio; aqui
