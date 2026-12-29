@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.220] — 29/12/2026 · Atividades do SDR sem a faixa de intensidade do WhatsApp
+
+- **Atividades**: saiu a faixa Intensidade do WhatsApp (T2). A regra continua valendo, e o andamento de cada SDR segue em Mensagens, para
+  líderes e admins.
+
 ## [2.0.0-alfa.219] — 29/12/2026 · Metas e KPI’s no Onboarding; contrato só do mesmo tipo da COF, quando falta o PDF
 
 - **Onboarding → Metas e KPI’s**: tela nova no menu, com as metas do mês que a Liderança define para o Onboarding. Líderes e admins veem

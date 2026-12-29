@@ -88,21 +88,13 @@ def crm_atividades():
     stale = [lead for lead in at.stale_leads(owner) if at.lead_in_role(lead, role)]
     meeting_leads = crm.leads_by_id(m.lead_id for m in meetings)
     sdr = role == "sdr" and "sdr" in crm.secoes.functions_of(current_user)
-    wa = None
-    if sdr:
-        ready = [crm.leads_by_id([a.lead_id]).get(a.lead_id) for a in
-                 V2Activity.query.filter_by(owner_id=current_user.id, kind="wa_send", done=False, cancelled=False)
-                 .limit(3).all()]
-        total = at.wa_every()
-        count = min(at.wa_count(current_user.id), total)
-        wa = {"count": count, "total": total, "ready": [l for l in ready if l], "pct": round(count * 100 / total)}
     calendar = _calendar(owner, now, role)
     leads.update(calendar.pop("leads"))
     power = {"now": power_hour.state(current_user.id), "best": power_hour.golden(current_user.id).best} if sdr else None
     hour = now.hour
     return render_template("v2/crm_atividades.html", owner=owner, power=power, late=late, today=today,
                            upcoming=upcoming, meetings=meetings, meeting_leads=meeting_leads, stale=stale,
-                           leads=leads, wa=wa, now=now, ops=ops_people(role) if team else [],
+                           leads=leads, now=now, ops=ops_people(role) if team else [],
                            greeting="Bom dia" if hour < 12 else "Boa tarde" if hour < 18 else "Boa noite",
                            first_name=current_user.display_name.split()[0], time_in_stage=crm.time_in_stage,
                            **calendar, **common)

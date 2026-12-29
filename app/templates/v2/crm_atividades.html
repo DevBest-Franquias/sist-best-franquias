@@ -48,15 +48,6 @@
 <div class="bp-split">
 <div class="bp-split-a">
   {% if power %}{{ power_strip(power, here) }}{% endif %}
-  {% if wa %}
-  <div class="bp-hint {{ 'ok' if wa.ready }} bp-wabar">{{ icon('message-circle', 16) }}
-    <span class="grow"><b>Intensidade do WhatsApp (T2):</b> {{ wa.count }} de {{ wa.total }} tentativas de ligação da T2.
-      {% if wa.count >= wa.total - 1 %}A próxima T2 não conectada libera 1 envio de WhatsApp.{% else %}Faltam {{ wa.total - wa.count }} tentativas da T2 para liberar o próximo envio. Até lá, a T2 não conectada leva o lead para Perdido.{% endif %}
-      {% if wa.ready %}WhatsApp liberado para enviar: {% for l in wa.ready %}<a href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=lead_funnel) }}">{{ l.name.split()[0] }}</a>{{ ', ' if not loop.last else '.' }}{% endfor %}{% endif %}</span>
-    <span class="bp-gbar" aria-hidden="true"><i style="width:{{ wa.pct }}%"></i></span>
-  </div>
-  {% endif %}
-
   <div class="bp-tiles">
     <div class="bp-tile {{ 'red' if late }}"><b>{{ late|length }}</b><span>Atrasadas</span></div>
     <div class="bp-tile amber"><b>{{ today|length }}</b><span>Para hoje</span></div>
