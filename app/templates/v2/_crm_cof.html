@@ -1,20 +1,38 @@
 {#- Ficha do closer (2.0.0-alfa.170): 3 COF, 4 Formulário de qualificação e 5 Contrato e aditivos.
     Usa cofs, cof (cof_telas), cof_pode, cof_no_pipeline, cof_falta, cof_ligado e cof_ficha (cof_views.da_ficha). -#}
 {% macro linha(texto, quando) %}<li class="{{ 'ok' if quando }}">{{ icon('check-circle' if quando else 'clock', 14) }}<span>{{ texto }}</span><small>{{ cof.br(quando, '%d/%m/%Y às %H:%M') if quando else 'Aguardando' }}</small></li>{% endmacro %}
+{% set c = cof.atual(cofs) %}{% set feita = c and c.confirmado_em %}
 <details class="bp-sec" {{ 'open' if cofs or cof_falta }} id="cof">
-  <summary><span class="num">3</span><span>COF</span>{% set feita = cofs and cofs[0].confirmado_em %}<span class="bp-bd {{ 'green' if feita else ('amber' if cofs) }}">{{ 'Confirmada' if feita else ('Enviada' if cofs else 'Pendente') }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
+  <summary><span class="num">3</span><span>COF</span><span class="bp-bd {{ 'green' if feita else ('amber' if c) }}">{{ 'Confirmada' if feita else ('Pendente' if not c else ('Enviada' if c.foi_mandada else 'Não enviada')) }}</span><span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
   <div class="bp-sb v2-cof-lead">
-    {% for c in cofs %}{% set libera = cof.liberado(c.confirmado_em) %}
+    {#- 2.0.0-alfa.183: vale só a última COF. Enviar COF até o clique no WhatsApp; depois, Abrir COF -#}
+    {% for c in cofs if not c.cancelada_em %}{% set libera = cof.liberado(c.confirmado_em) %}
     <article class="v2-cof-card">
+      {% if c.foi_mandada or not cof_ligado %}
       <a class="btn btn-sm" href="{{ url_for('v2.cof_envio', envio_id=c.id) }}">{{ icon('external-link', 14) }}Abrir COF{{ ' - ' ~ c.id_cof if c.id_cof }}</a>
+      {% else %}
+      <a class="btn btn-sm btn-primary" href="{{ url_for('v2.cof_gerada', envio_id=c.id) }}" data-modal>{{ icon('send', 14) }}Enviar COF</a>
+      {% endif %}
       <dl>
-        <div><dt>Enviada em</dt><dd>{{ cof.br(c.enviado_em, '%d/%m/%Y') }}</dd></div>
+        {% if c.foi_mandada or not cof_ligado %}
+        <div><dt>Enviada em</dt><dd>{{ cof.br(c.mandado_em or c.enviado_em, '%d/%m/%Y') }}</dd></div>
         <div><dt>Recebimento</dt><dd>{% if c.confirmado_em %}<span class="is-ok">Confirmado em {{ cof.br(c.confirmado_em, '%d/%m/%Y') }}</span>{% else %}<span class="is-wait">Pendente</span>{% endif %}</dd></div>
         {% if libera %}<div><dt>Pode assinar a partir de</dt><dd>{{ cof.br(libera, '%d/%m/%Y') }}</dd></div>{% endif %}
+        {% else %}
+        {% if c.id_cof %}<div><dt>Número</dt><dd>{{ c.id_cof }}</dd></div>{% endif %}
+        <div><dt>Gerada em</dt><dd>{{ cof.br(c.enviado_em, '%d/%m/%Y') }}</dd></div>
+        <div><dt>Envio</dt><dd><span class="is-wait">Pendente</span></dd></div>
+        {% endif %}
       </dl>
     </article>
     {% endfor %}
-    {% if cof_pode and cof_no_pipeline %}<p><a class="btn btn-sm" href="{{ url_for('v2.cof_nova', lead=lead.id, modal=1) }}" data-modal>{{ icon('file-text', 14) }}{{ 'Gerar COF' if cof_ligado else 'Prévia de COF' }}</a></p>{% endif %}
+    {% for c in cofs if c.cancelada_em %}
+    <a class="v2-cof-old" href="{{ url_for('v2.cof_envio', envio_id=c.id) }}"><span>COF {{ c.id_cof or 'anterior' }}</span><span>Cancelada em {{ cof.br(c.cancelada_em, '%d/%m/%Y') }}</span></a>
+    {% endfor %}
+    {% if cof_pode and cof_no_pipeline %}
+    {% if c and cof_ligado %}<a class="v2-cof-again" href="{{ url_for('v2.cof_nova', lead=lead.id, modal=1) }}" data-modal>Gerar nova COF</a>
+    {% else %}<p><a class="btn btn-sm" href="{{ url_for('v2.cof_nova', lead=lead.id, modal=1) }}" data-modal>{{ icon('file-text', 14) }}{{ 'Gerar COF' if cof_ligado else 'Prévia de COF' }}</a></p>{% endif %}
+    {% endif %}
   </div>
 </details>
 

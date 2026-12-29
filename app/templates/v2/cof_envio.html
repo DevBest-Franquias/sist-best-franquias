@@ -9,16 +9,19 @@
     <span class="overline">{{ icon('clipboard-check', 14) }} COF {% if e.id_cof %}· {{ e.id_cof }}{% endif %}</span>
     <h1>{{ e.nome_completo }}</h1>
     <p class="v2-cof-tags">
-      <span>Recebimento {% if e.confirmado_em %}<span class="badge badge-success">Confirmado</span>{% else %}<span class="badge badge-warning">Pendente</span>{% endif %}</span>
+      <span>Recebimento {% if e.cancelada_em and not e.confirmado_em %}<span class="badge badge-neutral">Cancelada</span>{% elif e.confirmado_em %}<span class="badge badge-success">Confirmado</span>{% else %}<span class="badge badge-warning">Pendente</span>{% endif %}</span>
       {% if lead %}<a href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}">{{ icon('user', 13) }} Ver o lead</a>{% endif %}
     </p>
   </div>
   <div class="card v2-cof-release">
     <span class="overline">Liberado para assinar em</span>
-    <strong>{{ t.br(libera, '%d/%m/%Y') if libera else 'Aguardando confirmação' }}</strong>
+    <strong>{{ 'COF cancelada' if e.cancelada_em else (t.br(libera, '%d/%m/%Y') if libera else 'Aguardando confirmação') }}</strong>
   </div>
 </div>
 
+{% if e.cancelada_em %}
+<div class="bp-hint warn">{{ icon('circle-x', 16) }}<span><b>COF cancelada em {{ t.br(e.cancelada_em, '%d/%m/%Y') }}.</b> Uma nova foi gerada, e o link desta não funciona mais.{% if nova %} <a href="{{ url_for('v2.cof_envio', envio_id=nova.id) }}"><b>Abrir a COF válida{{ ' - ' ~ nova.id_cof if nova.id_cof }}</b></a>{% endif %}</span></div>
+{% endif %}
 {% if e.status == 'falha_envio' and e.erro_envio %}
 <div class="bp-hint err">{{ icon('alert-triangle', 16) }}<span><b>Falha no envio do e-mail.</b> {{ e.erro_envio }}</span></div>
 {% endif %}
@@ -37,7 +40,7 @@
     <div class="v2-msg-preview is-email" data-email-html>{{ envio_link.email.html|safe }}</div>
   </details>
   <div class="v2-cof-actions">
-    <a class="btn btn-primary btn-sm v2-wa" href="{{ envio_link.whatsapp }}" target="_blank" rel="noopener">{{ icon('message-circle', 14) }}Enviar pelo WhatsApp</a>
+    <form method="post" action="{{ url_for('v2.cof_whatsapp', envio_id=e.id) }}" class="v2-cof-email" data-wa-go><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary btn-sm v2-wa" type="submit">{{ icon('message-circle', 14) }}Enviar pelo WhatsApp</button></form>
     {% if envio_link.email_ativo %}<form method="post" action="{{ url_for('v2.cof_enviar_email', envio_id=e.id) }}" class="v2-cof-email"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm" type="submit" data-confirm="{{ 'Reenviar' if envio_link.email_enviado_em else 'Enviar' }} o e-mail da COF para {{ e.email }}?">{{ icon('mail', 14) }}{{ 'Reenviar por e-mail' if envio_link.email_enviado_em else 'Enviar por e-mail' }}</button></form>{% endif %}
     <button class="btn btn-sm" type="button" data-copy="{{ envio_link.mensagem }}">{{ icon('copy', 14) }}Copiar mensagem</button>
     <button class="btn btn-sm" type="button" data-copy-email title="Assunto: {{ envio_link.email.assunto }}">{{ icon('mail', 14) }}Copiar e-mail</button>
@@ -49,12 +52,12 @@
 
 <div class="v2-cof-actions">
   <a class="btn btn-sm" href="{{ url_for('v2.cof_pdf', envio_id=e.id) }}" target="_blank" rel="noopener">{{ icon('download', 14) }}PDF da COF enviada</a>
-  <a class="btn btn-ghost btn-sm" href="{{ url_for('cof_publico.cof', token=e.token) }}" target="_blank" rel="noopener" title="A página que o candidato abre pelo link da COF">{{ icon('external-link', 14) }}Página do candidato</a>
-  {% if form_ok or e.qualificacao_preenchida_em %}<a class="btn btn-ghost btn-sm" href="{{ url_for('cof_publico.qualificacao', token=e.token_qualificacao) }}" target="_blank" rel="noopener" title="O formulário de qualificação que o candidato preenche">{{ icon('external-link', 14) }}Formulário do candidato</a>{% endif %}
+  {% if not e.cancelada_em %}<a class="btn btn-ghost btn-sm" href="{{ url_for('cof_publico.cof', token=e.token) }}" target="_blank" rel="noopener" title="A página que o candidato abre pelo link da COF">{{ icon('external-link', 14) }}Página do candidato</a>{% endif %}
+  {% if (form_ok and not e.cancelada_em) or e.qualificacao_preenchida_em %}<a class="btn btn-ghost btn-sm" href="{{ url_for('cof_publico.qualificacao', token=e.token_qualificacao) }}" target="_blank" rel="noopener" title="O formulário de qualificação que o candidato preenche">{{ icon('external-link', 14) }}Formulário do candidato</a>{% endif %}
 </div>
 
-{% if not form_ok and not e.qualificacao_preenchida_em %}<div class="bp-hint">{{ icon('info', 16) }}<span>O formulário de qualificação só é enviado para leads que estão no pipeline do closer{% if not e.lead_id %}, e esta COF não está ligada a um lead do CRM{% endif %}.</span></div>{% endif %}
-{% if envio_link and current_user.is_master %}
+{% if not form_ok and not e.qualificacao_preenchida_em and not e.cancelada_em %}<div class="bp-hint">{{ icon('info', 16) }}<span>O formulário de qualificação só é enviado para leads que estão no pipeline do closer{% if not e.lead_id %}, e esta COF não está ligada a um lead do CRM{% endif %}.</span></div>{% endif %}
+{% if (envio_link or e.cancelada_em) and current_user.is_master %}
 <form class="v2-cof-delete" method="post" action="{{ url_for('v2.cof_excluir', envio_id=e.id) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <button class="btn btn-danger btn-sm" type="submit" data-confirm="Excluir a solicitação de {{ e.nome_completo }}? Ela some das listas e os links da COF e do formulário param de funcionar. O registro, o PDF e o histórico ficam guardados como prova de entrega.">{{ icon('trash', 14) }}Excluir solicitação</button>

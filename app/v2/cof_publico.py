@@ -109,7 +109,18 @@ def primeiro_nome(nome: str) -> str:
 def envio_por_token(token: str) -> V2CofEnvio | None:
     if not TOKEN_COF.match(token or ""):
         return None
-    return V2CofEnvio.query.filter_by(token=token).filter(V2CofEnvio.excluido_em.is_(None)).first()
+    return V2CofEnvio.query.filter_by(token=token).filter(V2CofEnvio.excluido_em.is_(None),
+                                                          V2CofEnvio.cancelada_em.is_(None)).first()
+
+
+def _sem_cof(token: str):
+    """O link não abre COF. Se ela foi cancelada por uma nova (2.0.0-alfa.183), o candidato é avisado."""
+    if TOKEN_COF.match(token or "") and V2CofEnvio.query.filter_by(token=token).filter(
+            V2CofEnvio.excluido_em.is_(None), V2CofEnvio.cancelada_em.isnot(None)).first() is not None:
+        return render_template("v2/cof_publico_aviso.html", titulo="Este link foi desativado",
+                               texto="Uma nova COF foi gerada para você e substitui esta. Use o link mais recente que "
+                                     "você recebeu ou fale com o seu consultor."), 410
+    abort(404)
 
 
 def envio_por_token_formulario(token: str) -> V2CofEnvio | None:
@@ -146,7 +157,8 @@ def confirmar(envio: V2CofEnvio):
         return envio.confirmado_em
     ip, ua = origem()
     agora = utcnow()
-    feito = (V2CofEnvio.query.filter(V2CofEnvio.id == envio.id, V2CofEnvio.confirmado_em.is_(None))
+    feito = (V2CofEnvio.query.filter(V2CofEnvio.id == envio.id, V2CofEnvio.confirmado_em.is_(None),
+                                     V2CofEnvio.cancelada_em.is_(None))
              .update({"confirmado_em": agora, "confirmado_ip": ip, "confirmado_user_agent": ua, "status": "confirmado",
                       "aberto_em": db.func.coalesce(V2CofEnvio.aberto_em, agora),
                       "aberto_ip": db.func.coalesce(V2CofEnvio.aberto_ip, ip),
@@ -239,7 +251,7 @@ def cof(token):
         return _muitas()
     envio = envio_por_token(token)
     if envio is None:
-        abort(404)
+        return _sem_cof(token)
     return render_template("v2/cof_publico_cof.html", envio=envio, previa=m == "previa", token=token,
                            nome=primeiro_nome(envio.nome_completo),
                            confirmado=extenso(envio.confirmado_em) if envio.confirmado_em else None)
@@ -265,7 +277,7 @@ def cof_confirmar(token):
         return _muitas()
     envio = envio_por_token(token)
     if envio is None:
-        abort(404)
+        return _sem_cof(token)
     if m == "previa":
         flash("Prévia: a confirmação não foi gravada. Com as páginas ligadas, o candidato passa a ver a COF.", "info")
         return redirect(url_for("cof_publico.cof", token=token))
@@ -280,7 +292,7 @@ def cof_pdf(token):
         return _muitas()
     envio = envio_por_token(token)
     if envio is None:
-        abort(404)
+        return _sem_cof(token)
     if not envio.confirmado_em:  # o PDF só sai depois da confirmação de recebimento
         return redirect(url_for("cof_publico.cof", token=token))
     if not cof_arquivos.configured():

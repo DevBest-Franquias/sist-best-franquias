@@ -109,6 +109,16 @@ class V2CofEnvio(db.Model):
     excluido_em = db.Column(db.DateTime)
     excluido_por = db.Column(db.String(36))
     lead_id = db.Column(db.Integer, index=True)  # V2Lead.id: novo no BestPipe (a COF enviada pela ficha do lead)
+    # 2.0.0-alfa.183: quando o time mandou o link (WhatsApp ou e-mail; enviado_em é quando a COF foi gerada) e, se uma
+    # nova COF foi gerada para o lead, quando esta foi cancelada e por qual
+    mandado_em = db.Column(db.DateTime)
+    cancelada_em = db.Column(db.DateTime)
+    substituida_por = db.Column(db.String(36))
+
+    @property
+    def foi_mandada(self) -> bool:
+        """O link já chegou ao candidato: o time mandou, ou ele abriu (link copiado)."""
+        return bool(self.mandado_em or self.aberto_em or self.confirmado_em)
 
 
 class V2CofEvento(db.Model):

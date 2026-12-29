@@ -1162,10 +1162,10 @@ COF_FIRST = "Gere a COF deste lead antes: o botão Gerar COF fica na ficha do le
 def cof_missing(lead: V2Lead) -> bool:
     """Falta gerar a COF do lead (2.0.0-alfa.99): sem ela, o card não chega em COF enviada nem pula para depois. Vale
     com o envio de COF ligado (desligado, o sistema só gera a prévia). Conta a COF que a ficha mostra: a ligada ao lead
-    ou a do mesmo e-mail ou telefone, fora as excluídas."""
+    ou a do mesmo e-mail ou telefone, fora as excluídas e as canceladas."""
     from . import cof_publico, cof_telas
 
-    return cof_publico.ligado() and not cof_telas.do_lead(lead)
+    return cof_publico.ligado() and cof_telas.atual(cof_telas.do_lead(lead)) is None
 
 
 def _needs_cof(lead: V2Lead, to: str) -> bool:

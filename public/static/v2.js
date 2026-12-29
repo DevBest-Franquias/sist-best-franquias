@@ -382,6 +382,22 @@
       function (x) { return x.offsetParent !== null; })[0];
     if (f && !(whenNative && f.tagName === "TEXTAREA")) f.focus();  // no celular, o teclado não cobre a janela ao abrir
   }
+  // 2.0.0-alfa.183: a tela já estava aberta quando saiu uma versão nova. O conteúdo buscado agora vem da nova, então o
+  // visual (CSS) também é trocado antes de mostrar; senão a janela aparece sem formatação.
+  function freshStyles(doc) {
+    var mine = document.querySelector('meta[name="app-build"]'), other = doc.querySelector('meta[name="app-build"]');
+    if (!mine || !other || mine.content === other.content) return Promise.resolve(doc);
+    mine.content = other.content;
+    return Promise.all(Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"][href*="/static/"]'), function (old) {
+      return new Promise(function (done) {
+        var css = old.cloneNode(), timer = setTimeout(done, 4000);
+        css.href = old.href.split("?")[0] + "?v=" + encodeURIComponent(other.content);
+        css.onload = function () { clearTimeout(timer); old.remove(); done(); };
+        css.onerror = function () { clearTimeout(timer); css.remove(); done(); };
+        old.parentNode.insertBefore(css, old.nextSibling);
+      });
+    })).then(function () { return doc; });
+  }
   var modalUrl = "";
   function load(url) {
     var d = shared(), again = d.open && url === modalUrl;  // a mesma janela com o conteúdo novo: não anima nem rola
@@ -389,8 +405,8 @@
     var frag = url.indexOf("#") > -1 ? url.slice(url.indexOf("#")) : "";
     fetch(url, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
       .then(function (r) { if (!r.ok) throw new Error(r.status); url = r.url || url; return r.text(); })
-      .then(function (html) {
-        var doc = new DOMParser().parseFromString(html, "text/html");
+      .then(function (html) { return freshStyles(new DOMParser().parseFromString(html, "text/html")); })
+      .then(function (doc) {
         var body = doc.querySelector("[data-modal-body]");
         if (!body) throw new Error("sem conteúdo");
         var at = again ? d.scrollTop : 0;
@@ -689,9 +705,10 @@
         if (new URL(r.url).pathname !== to.pathname) { location.assign(r.url); return null; }
         return r.text();
       })
-      .then(function (html) {
-        if (html === null) return;
-        var doc = new DOMParser().parseFromString(html, "text/html"), fresh = doc.querySelector("main.v2-page");
+      .then(function (html) { return html === null ? null : freshStyles(new DOMParser().parseFromString(html, "text/html")); })
+      .then(function (doc) {
+        if (doc === null) return;
+        var fresh = doc.querySelector("main.v2-page");
         if (!fresh || !swappable(doc)) throw new Error("tela");
         var notes = flashes(fresh);
         if (mine !== refreshing) { if (notes.length) toast(notes); return; }  // já há outra troca a caminho, mais nova
@@ -861,19 +878,19 @@
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
     if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    // data-wa-app: sempre no app do computador, sem olhar a escolha salva (COF gerada, 2.0.0-alfa.182)
-    if (waUseApp() || (!waMobile && a.hasAttribute("data-wa-app"))) { if (waLaunchApp(a.href)) e.preventDefault(); return; }
+    if (waUseApp()) { if (waLaunchApp(a.href)) e.preventDefault(); return; }
     if (!waMobile && waOpenWeb(a.href) !== null) e.preventDefault();
   });
   // 2.0.0-alfa.164: Enviar mensagem vai direto ao WhatsApp. O sistema sorteia a variação, preenche e registra o envio; aqui
   // só abre a conversa (app, ou WhatsApp Web para quem escolheu) e atualiza a tela. A aba do Web abre já no clique, senão
-  // o navegador bloqueia. Em captura, para rodar antes do envio comum de formulário.
+  // o navegador bloqueia. Em captura, para rodar antes do envio comum de formulário. data-wa-app: sempre no app do
+  // computador, sem olhar a escolha salva (COF gerada).
   document.addEventListener("submit", function (e) {
     var form = e.target;
     if (!form.matches || !form.matches("form[data-wa-go]")) return;
     e.preventDefault();
     if (form.dataset.sending) return;
-    var app = waMobile || waUseApp(), tab = app ? null : window.open("", "bp-whatsapp"), btn = form.querySelector("button");
+    var app = waMobile || waUseApp() || form.hasAttribute("data-wa-app"), tab = app ? null : window.open("", "bp-whatsapp"), btn = form.querySelector("button");
     if (!app && !tab) {
       toast([{ text: "O navegador bloqueou a abertura do WhatsApp. Libere os pop-ups deste site e clique de novo.", kind: "error" }]);
       return;

@@ -46,7 +46,7 @@
 <li data-k="act"><span class="bp-tdot {{ '' if a.cancelled else ('bad' if neg else 'ok') }}">{{ icon(type_icons[a.type], 15) }}</span>
   {#- 2.0.0-alfa.164: o ícone e o resultado no meio da altura do quadro -#}
   <div class="bp-tcard is-act"><div class="tx"><b>{{ a.title }}</b>
-  <small>{{ types[a.type] }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }}</small>
+  <small>{{ types[a.type] }} · {{ e.at.strftime('%d/%m/%Y') }} ({{ (e.at|semana)|lower }}) {{ e.at.strftime('%H:%M') }}</small>
   {#- 2.0.0-alfa.180: quem fez, com a foto, na linha de baixo -#}
   {% set who = people.get(a.done_by or a.owner_id) %}<span class="bp-fown">{% if who %}{{ avatar(who, 'v2-avatar bp-fav') }}{% endif %}{{ who.display_name if who else 'BestPipe (automático)' }}</span>
   {% for c in act_calls.get(a.id, []) %}<p class="v2-call-of">{{ icon('phone', 13) }}<span>{{ call_label(c) }}{% if c.duration %} · <b>{{ call_clock(c.duration) }}</b>{% endif %}</span>{{ call_rec(c) }}</p>{% endfor %}

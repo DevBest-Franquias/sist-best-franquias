@@ -4,7 +4,7 @@
 {% block content %}
 <div class="bp-modal" data-modal-body>
   <header class="dialog-head">
-    <div><h2>Gerar COF</h2><p class="muted">{{ lead.name }}</p></div>
+    <div><h2>{{ 'Gerar nova COF' if troca else 'Gerar COF' }}</h2><p class="muted">{{ lead.name }}</p></div>
     <a class="btn btn-ghost btn-sm" href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
   {% if not ligado %}<div class="bp-hint">{{ icon('info', 16) }}<span><b>Só prévia por enquanto.</b> O botão gera o PDF como o candidato receberia. Nada é gravado nem enviado.</span></div>{% endif %}

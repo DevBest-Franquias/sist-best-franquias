@@ -141,8 +141,9 @@ def test_criar_mandar_e_acompanhar(app, r2):
 
     page = closer.get(resp.headers["Location"]).get_data(as_text=True)
     assert "Mandar ao candidato" in page and f"/cof/{token}" in page and f"/qualificacao/{token_form}" in page
-    wa = re.search(r'href="(https://wa\.me/5521987654321\?text=[^"]+)"', page)
-    assert wa and f"/cof/{token}" in unquote(wa.group(1)) and "Olá, Paula!" in unquote(wa.group(1))
+    assert f'action="/v2/cof/envios/{envio_id}/whatsapp"' in page
+    wa = unquote(closer.post(f"/v2/cof/envios/{envio_id}/whatsapp").headers["Location"])
+    assert wa.startswith("https://wa.me/5521987654321?text=") and f"/cof/{token}" in wa and "Olá, Paula!" in wa
     assert "Excluir solicitação" not in page  # só o master
     assert f"/v2/cof/envios/{envio_id}" in closer.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     assert app.test_client().get(f"/cof/{token}").status_code == 200  # o link já funciona para o candidato

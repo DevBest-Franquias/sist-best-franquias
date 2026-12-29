@@ -47,7 +47,7 @@ LABELS = {"admins": "Pessoas", "modelos_cof": "Modelos de COF", "envios": "Envio
           "aditivos_gerados": "Aditivos gerados", "mensagens_padrao": "Mensagens padrão",
           "variaveis_mensagem": "Variáveis das mensagens"}
 # colunas que só existem aqui (não vêm de lá e a cópia não mexe)
-LOCAL_ONLY = {"user_id", "lead_id"}
+LOCAL_ONLY = {"user_id", "lead_id", "mandado_em", "cancelada_em", "substituida_por"}
 # conferidas uma a uma em cada envio
 ENVIO_CHECK = ["token", "id_cof", "pdf_sha256", "pdf_r2_key", "enviado_em", "aberto_em", "confirmado_em",
                "confirmado_ip", "status", "excluido_em"]

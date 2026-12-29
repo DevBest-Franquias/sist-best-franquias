@@ -509,6 +509,12 @@ def _metas_por_area(conn) -> None:
                          {"p": json.dumps(marked), "u": user_id})
 
 
+def _cof_mandada(conn) -> None:
+    """2.0.0-alfa.183: antes não se registrava quando o link era mandado; as COFs que já existem contam como mandadas no
+    dia em que foram geradas."""
+    conn.execute(text("UPDATE v2_cof_envio SET mandado_em = enviado_em WHERE mandado_em IS NULL"))
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -542,6 +548,7 @@ MIGRATIONS = [
     (28, "2.0.0-alfa.165 · Power Hour com as ligações da API4COM", _power_hour),
     (29, "2.0.0-alfa.167 · notificações de cada pessoa no sino", _notificacoes),
     (30, "2.0.0-alfa.169 · metas e KPI’s por área e por colaborador", _metas_por_area),
+    (31, "2.0.0-alfa.183 · COF: quando o link foi mandado ao candidato", _cof_mandada),
 ]
 
 

@@ -102,6 +102,9 @@ def envio_para_contrato(envio_id: str | None) -> V2CofEnvio | None:
     if not UUID.match(envio_id or ""):
         return None
     envio = db.session.get(V2CofEnvio, envio_id)
+    # COF cancelada: o formulário passou para a nova, então o contrato sai com os dados dela (2.0.0-alfa.183)
+    while envio is not None and envio.substituida_por and not envio.qualificacao_preenchida_em:
+        envio = db.session.get(V2CofEnvio, envio.substituida_por)
     return envio if envio is not None and envio.excluido_em is None else None
 
 
@@ -188,7 +191,8 @@ def campos_com_valores(modelo: V2CofModeloContrato, tipo: str, envio: V2CofEnvio
 def buscar_candidatos(q: str, limite: int = 20, so_com_formulario: bool = False) -> list[tuple[V2CofEnvio, str | None]]:
     """Candidatos por nome, e-mail ou CPF (sem busca, os mais recentes). Envios excluídos ficam de fora; com
     so_com_formulario, só quem já preencheu o formulário de qualificação (contrato, desde a 2.0.0-alfa.53)."""
-    query = V2CofEnvio.query.filter(V2CofEnvio.excluido_em.is_(None))
+    query = V2CofEnvio.query.filter(V2CofEnvio.excluido_em.is_(None), db.or_(
+        V2CofEnvio.cancelada_em.is_(None), V2CofEnvio.qualificacao_preenchida_em.isnot(None)))
     if so_com_formulario:
         query = query.filter(V2CofEnvio.qualificacao_preenchida_em.isnot(None))
     query = (query

@@ -9,6 +9,19 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.183] — 29/12/2026 · Enviar COF até o envio, e nova COF cancela a anterior
+
+- **Ficha do closer → COF**: a COF gerada mostra "Enviar COF" (a janela com o WhatsApp) até o clique em Enviar pelo WhatsApp ou o envio por
+  e-mail; depois, "Abrir COF - número". As COFs que já existiam contam como enviadas.
+- **Gerar nova COF**: para quem já tem COF, o botão vira um texto discreto e a janela avisa que a atual será cancelada. O link da anterior
+  para de funcionar e avisa o candidato para usar o mais recente; o registro e o PDF ficam guardados.
+- O formulário de qualificação continua o mesmo na nova COF: mesmo link e mesmas respostas.
+- **Janela COF gerada**: botões "Copiar" menores, alinhados à direita de cada link, e os de baixo ocupam a largura toda.
+  O nome do cliente fica no título, com o código da COF embaixo.
+- **Correção**: com a tela aberta durante a entrada de uma versão nova, as janelas apareciam sem formatação até atualizar a página. Agora o
+  visual é atualizado junto.
+- **Atividades concluídas**: o dia da semana aparece entre parênteses, depois da data.
+
 ## [2.0.0-alfa.182] — 29/12/2026 · Janela "COF gerada" mais direta
 
 - **COF gerada**: saíram a mensagem de cima, os endereços dos links (ficam os botões Copiar) e a escolha de onde abrir o WhatsApp, que ali

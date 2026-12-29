@@ -3,6 +3,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if lead %}<input type="hidden" name="lead" value="{{ lead.id }}">{% elif sem_lead %}<input type="hidden" name="sem_lead" value="1">{% endif %}
     {% if erros.geral %}<div class="bp-hint err" role="alert">{{ icon('alert-triangle', 16) }}<span>{{ erros.geral }}</span></div>{% endif %}
+    {% if troca %}<div class="bp-hint warn" role="note">{{ icon('alert-triangle', 16) }}<span><b>A COF atual{{ ' (' ~ troca.id_cof ~ ')' if troca.id_cof }} será cancelada.</b> O link dela para de funcionar e só a nova fica válida.{% if troca.confirmado_em %} O candidato já confirmou o recebimento dela: o prazo para assinar começa de novo quando ele confirmar a nova.{% endif %} O formulário de qualificação continua o mesmo.</span></div>{% endif %}
     {% if not disponiveis.values()|select|list %}
     <div class="bp-hint err">{{ icon('alert-triangle', 16) }}<span>Nenhum modelo de COF foi cadastrado ainda. O admin master precisa subir os PDFs em Modelos de COF.</span></div>
     {% endif %}
@@ -36,7 +37,7 @@
     <div class="form-actions">
       <a class="btn btn-sm" href="{{ url_for('v2.crm_lead', lead_id=lead.id) if lead else url_for('v2.cof_envios') }}"{% if modal %} data-dialog-close{% endif %}>Cancelar</a>
       {% if ligado %}
-      <button class="btn btn-primary btn-sm" type="submit" data-busy="Gerando...">{{ icon('send', 14) }}Gerar COF</button>
+      <button class="btn btn-primary btn-sm" type="submit" data-busy="Gerando...">{{ icon('send', 14) }}{{ 'Gerar nova COF' if troca else 'Gerar COF' }}</button>
       {% else %}
       <button class="btn btn-primary btn-sm" type="submit" formtarget="_blank">{{ icon('file-text', 14) }}Gerar prévia do PDF</button>
       {% endif %}

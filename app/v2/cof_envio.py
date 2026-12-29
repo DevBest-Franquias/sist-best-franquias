@@ -26,8 +26,8 @@ from ..models import db, utcnow
 from ..pipedrive import to_brasilia
 from . import cof_arquivos, cof_mensagens, cof_pdf
 from .cof_formulario import cpf_valido
-from .cof_models import V2CofEnvio, V2CofEvento, V2CofModelo, V2CofPessoa, new_id
-from .cof_telas import MODELO, NEGOCIACAO, STATUS_QUALIFICACAO, cpf as mascara_cpf, digits
+from .cof_models import V2CofEnvio, V2CofEvento, V2CofModelo, V2CofPessoa, V2CofResposta, new_id
+from .cof_telas import MODELO, NEGOCIACAO, STATUS_QUALIFICACAO, cpf as mascara_cpf, digits, do_lead
 
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
          "novembro", "dezembro"]
@@ -211,8 +211,8 @@ def gerar_token() -> str:
 
 
 def criar(dados: dict, pessoa: V2CofPessoa, origem: str = "painel", quem: tuple = (None, None),
-          lead_id: int | None = None) -> V2CofEnvio:
-    """Gera a COF, guarda o PDF no R2 e registra o envio (o link é mandado pelo time)."""
+          lead=None) -> V2CofEnvio:
+    """Gera a COF, guarda o PDF no R2 e registra o envio (o link é mandado pelo time). A COF anterior do lead é cancelada."""
     agora = utcnow()
     id_cof = cof_pdf.gerar_id_cof()
     while V2CofEnvio.query.filter_by(id_cof=id_cof).first() is not None:
@@ -227,7 +227,7 @@ def criar(dados: dict, pessoa: V2CofPessoa, origem: str = "painel", quem: tuple 
     envio = V2CofEnvio(id=envio_id, token=gerar_token(), nome_completo=dados["nome_completo"], cpf=dados["cpf"],
                        id_cof=id_cof, email=dados["email"], telefone=dados["telefone"], modelo_cof_id=modelo.id,
                        pdf_r2_key=chave, pdf_sha256=cof_pdf.sha256(pdf), enviado_por=pessoa.id, enviado_em=agora,
-                       status="enviado", origem=origem, lead_id=lead_id)
+                       status="enviado", origem=origem, lead_id=lead.id if lead is not None else None)
     db.session.add(envio)
     db.session.flush()
     cadastro = origem == "link_cadastro"
@@ -235,8 +235,53 @@ def criar(dados: dict, pessoa: V2CofPessoa, origem: str = "painel", quem: tuple 
         envio_id=envio.id, tipo="enviado", admin_id=None if cadastro else pessoa.id, ip=quem[0], user_agent=quem[1],
         detalhe=(f"Dados preenchidos pelo próprio candidato no link de cadastro de {pessoa.nome or pessoa.email}."
                  if cadastro else "Link gerado para envio manual."), criado_em=agora))
+    if lead is not None:
+        cancelar_anteriores(lead, envio, pessoa)
     db.session.commit()
     return envio
+
+
+def cancelar_anteriores(lead, nova: V2CofEnvio, pessoa: V2CofPessoa) -> int:
+    """2.0.0-alfa.183: só a última COF do lead vale. As anteriores são canceladas (o link para; o registro, o PDF e a
+    confirmação ficam) e o formulário de qualificação passa para a nova, com o mesmo link e as respostas, porque ele não
+    depende da COF. Quem chama faz o commit. Devolve quantas foram canceladas."""
+    ids = [c.id for c in do_lead(lead) if c.id != nova.id and c.lead_id in (None, lead.id)]
+    antigas = (V2CofEnvio.query.filter(V2CofEnvio.id.in_(ids)).order_by(V2CofEnvio.enviado_em.desc())
+               .with_for_update().populate_existing().all()) if ids else []
+    if not antigas:
+        return 0
+    _passar_formulario(max(antigas, key=lambda c: (bool(c.qualificacao_preenchida_em), bool(c.qualificacao_aberta_em),
+                                                   bool(c.qualificacao_enviada_em), c.enviado_em)), nova)
+    agora, total = utcnow(), 0
+    for antiga in antigas:
+        if antiga.cancelada_em is not None:
+            continue
+        antiga.cancelada_em, antiga.substituida_por, total = agora, nova.id, total + 1
+        db.session.add(V2CofEvento(envio_id=antiga.id, tipo="cancelada", admin_id=pessoa.id, criado_em=agora,
+                                   detalhe=f"Nova COF gerada: {nova.id_cof}. O link desta parou de funcionar."))
+    return total
+
+
+FORMULARIO = ("qualificacao_enviada_em", "qualificacao_aberta_em", "qualificacao_preenchida_em", "status_qualificacao")
+
+
+def _passar_formulario(antiga: V2CofEnvio, nova: V2CofEnvio) -> None:
+    # os tokens são únicos: a antiga fica com um novo, que ninguém recebeu, antes de a nova ficar com o dela
+    token, antiga.token_qualificacao = antiga.token_qualificacao, secrets.token_hex(32)
+    db.session.flush()
+    nova.token_qualificacao = token
+    for campo in FORMULARIO:
+        setattr(nova, campo, getattr(antiga, campo))
+        setattr(antiga, campo, "nao_enviada" if campo == "status_qualificacao" else None)
+    V2CofResposta.query.filter_by(envio_id=antiga.id).update({"envio_id": nova.id})
+
+
+def registrar_whatsapp(envio: V2CofEnvio, pessoa: V2CofPessoa) -> None:
+    """Clique em Enviar pelo WhatsApp: a COF conta como enviada ao candidato."""
+    agora = utcnow()
+    envio.mandado_em = envio.mandado_em or agora
+    db.session.add(V2CofEvento(envio_id=envio.id, tipo="whatsapp", admin_id=pessoa.id, criado_em=agora))
+    db.session.commit()
 
 
 # --- links e mensagem ------------------------------------------------------------------------------------------
@@ -294,10 +339,11 @@ def formulario_liberado(envio: V2CofEnvio) -> bool:
 
 
 def mensagem_whatsapp(envio: V2CofEnvio, tipo: str | None) -> str:
-    # sem o link do formulário (o parágrafo dele sai) quando o lead não está no pipeline
+    # sem o link do formulário (o parágrafo dele sai) quando o lead não está no pipeline ou já respondeu
     return cof_mensagens.aplicar(cof_mensagens.atual("whatsapp_cof")["texto"], envio.nome_completo, link(envio),
                                  MODELO.get(tipo) if tipo else None,
-                                 link_formulario(envio) if formulario_liberado(envio) else None,
+                                 link_formulario(envio) if formulario_liberado(envio) and not envio.qualificacao_preenchida_em
+                                 else None,
                                  cof_mensagens.variaveis())
 
 
@@ -332,6 +378,8 @@ def enviar_email(envio: V2CofEnvio, mensagem: dict, pessoa: V2CofPessoa) -> None
         email_envio.enviar(envio.email, envio.nome_completo, mensagem["assunto"], mensagem["html"])
     except email_envio.ErroEmail as exc:
         tipo, detalhe, erro = "falha", f"E-mail para {envio.email}: {exc}", exc
+    else:
+        envio.mandado_em = envio.mandado_em or utcnow()
     db.session.add(V2CofEvento(envio_id=envio.id, tipo=tipo, admin_id=pessoa.id, detalhe=detalhe, criado_em=utcnow()))
     db.session.commit()
     if erro:

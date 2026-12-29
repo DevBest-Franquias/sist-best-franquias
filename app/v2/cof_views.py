@@ -241,6 +241,7 @@ def _links(item, modelo, form_ok: bool) -> dict:
     """Links e mensagens que o time manda ao candidato."""
     from . import cof_envio, cof_mensagens, email_envio
 
+    form_ok = form_ok and not item.qualificacao_preenchida_em
     msg = cof_envio.mensagem_whatsapp(item, modelo.tipo if modelo else None)
     msg_form = cof_envio.mensagem_formulario(item) if form_ok else None
     return {"cof": cof_envio.link(item), "formulario": cof_envio.link_formulario(item) if form_ok else None,
@@ -255,7 +256,7 @@ def da_ficha(lead, cofs: list) -> dict:
     com o formulário preenchido; sem nenhuma, a mais recente."""
     from . import cof_envio, crm
 
-    item = next((c for c in cofs if c.qualificacao_preenchida_em), cofs[0] if cofs else None)
+    item = next((c for c in cofs if c.qualificacao_preenchida_em), cof_telas.atual(cofs))
     if item is None:
         return {"envio": None, "status": "Pendente", "cor": "", "link": None, "manda": False, "documentos": []}
     if item.qualificacao_preenchida_em:
@@ -306,13 +307,33 @@ def cof_gerada(envio_id):
     from . import cof_envio
 
     item = _envio(envio_id)
-    if not _ligado():
+    if not _ligado() or item.cancelada_em:
         abort(404)
     modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
     lead = _lead(item.lead_id)
     return render_template("v2/cof_gerada.html", e=item,
                            envio_link=_links(item, modelo, cof_envio.formulario_liberado(item)),
                            back=url_for("v2.crm_lead", lead_id=lead.id) if lead else url_for("v2.cof_envios"))
+
+
+@bp.route("/cof/envios/<envio_id>/whatsapp", methods=["POST"])
+def cof_whatsapp(envio_id):
+    """Enviar pelo WhatsApp (2.0.0-alfa.183): marca a COF como enviada ao candidato e abre a conversa."""
+    from flask import jsonify
+
+    from . import cof_envio
+
+    item = _envio(envio_id)
+    if not _ligado() or item.cancelada_em:
+        abort(404)
+    modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
+    url = _links(item, modelo, cof_envio.formulario_liberado(item))["whatsapp"]
+    cof_envio.registrar_whatsapp(item, cof_envio.pessoa_de(current_user))
+    lead = _lead(request.form.get("lead"))
+    back = url_for("v2.crm_lead", lead_id=lead.id, _anchor="cof") if lead else url_for("v2.cof_envio", envio_id=item.id)
+    if request.headers.get("X-Modal-Form") == "1":
+        return jsonify(whatsapp=url, location=back)
+    return redirect(url)
 
 
 @bp.route("/cof/envios/<envio_id>")
@@ -323,8 +344,10 @@ def cof_envio(envio_id):
     lead = _lead(item.lead_id)
     modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
     form_ok = cof_envio.formulario_liberado(item)  # formulário só para lead no pipeline (2.0.0-alfa.53)
-    envio_link = _links(item, modelo, form_ok) if _ligado() else None  # depois da virada: o que o time manda ao candidato
-    return render_template("v2/cof_envio.html", e=item, t=cof_telas, lead=lead, envio_link=envio_link,
+    # depois da virada: o que o time manda ao candidato (a cancelada não se manda mais)
+    envio_link = _links(item, modelo, form_ok) if _ligado() and not item.cancelada_em else None
+    nova = cof_telas.envio(item.substituida_por) if item.substituida_por else None
+    return render_template("v2/cof_envio.html", e=item, t=cof_telas, lead=lead, envio_link=envio_link, nova=nova,
                            novo=request.args.get("novo") == "1", form_ok=form_ok)
 
 
@@ -412,6 +435,8 @@ def cof_nova():
 
     ligado = _ligado()
     lead = _lead(request.values.get("lead"))
+    # 2.0.0-alfa.183: gerar outra cancela a que vale hoje; o formulário avisa antes
+    troca = cof_telas.atual(cof_telas.do_lead(lead)) if lead is not None and ligado else None
     # COF vinculada a um lead só para lead no pipeline (2.0.0-alfa.53): sem ele, a tela começa escolhendo o lead.
     # Sem vincular a um lead (2.0.0-alfa.72): direto para os dados do candidato.
     sem_lead = request.values.get("sem_lead") == "1"
@@ -442,7 +467,7 @@ def cof_nova():
         modal = lead is not None and a.get("modal") == "1"
         return render_template("v2/cof_gerar.html" if modal else "v2/cof_nova.html", dados=dados, erros={}, lead=lead,
                                ligado=ligado, disponiveis=cof_envio.disponiveis(), t=cof_telas, sem_lead=sem_lead,
-                               modal=modal)
+                               modal=modal, troca=troca)
 
     dados, erros = cof_envio.validar(request.form)
     if not erros:
@@ -455,7 +480,7 @@ def cof_nova():
                     f'inline; filename="Previa-COF-{cof_telas.arquivo(dados["nome_completo"])}.pdf"')
                 resp.headers["Cache-Control"] = "no-store"
                 return resp
-            envio = cof_envio.criar(dados, cof_envio.pessoa_de(current_user), lead_id=lead.id if lead else None)
+            envio = cof_envio.criar(dados, cof_envio.pessoa_de(current_user), lead=lead)
         except cof_envio.ErroEnvio as exc:
             erros["geral"] = str(exc)
         else:
@@ -467,6 +492,9 @@ def cof_nova():
                 novo, criado = crm.create_from_cof(envio, current_user.id)
                 card = (f" O card foi criado em {crm.SALES_LABEL['cof']}, no Pipeline do Closer." if criado else
                         f" Esse telefone já era do lead {novo.name} (#{novo.id}): a COF ficou vinculada a ele.")
+                if not criado and cof_envio.cancelar_anteriores(novo, envio, cof_envio.pessoa_de(current_user)):
+                    db.session.commit()
+                    card += " A COF anterior dele foi cancelada."
             flash("COF gerada. Agora mande o link ao candidato pelo WhatsApp ou copie." + card, "success")
             return redirect(url_for("v2.cof_envio", envio_id=envio.id, novo=1))
     if janela:  # a janela continua aberta, com o que foi preenchido e a lista do que corrigir (app/__init__.py)
@@ -475,7 +503,7 @@ def cof_nova():
         return "", 400
     shown = dict(dados, cpf=request.form.get("cpf", ""), telefone=request.form.get("telefone", ""))
     return render_template("v2/cof_nova.html", dados=shown, erros=erros, lead=lead, ligado=ligado,
-                           disponiveis=cof_envio.disponiveis(), t=cof_telas, sem_lead=sem_lead), 400
+                           disponiveis=cof_envio.disponiveis(), t=cof_telas, sem_lead=sem_lead, troca=troca), 400
 
 
 @bp.route("/cof/envios/<envio_id>/situacao", methods=["POST"])
@@ -514,7 +542,7 @@ def cof_enviar_email(envio_id):
     from . import cof_envio, email_envio
 
     item = _envio(envio_id)
-    if not _ligado() or not email_envio.ativo():
+    if not _ligado() or not email_envio.ativo() or item.cancelada_em:
         abort(404)
     modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
     mensagem = _email(item, modelo, cof_envio.formulario_liberado(item), assinatura=current_user.display_name)

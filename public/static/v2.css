@@ -2696,9 +2696,17 @@ label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
 .bp-cmt { margin: 0; padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: 16px; color: var(--text-strong); font-size: 14.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* 2.0.0-alfa.182: COF gerada, com um botão de copiar para cada link */
-.v2-cof-copies { list-style: none; margin: var(--space-2) 0 0; padding: 0; border: 1px solid var(--border-subtle); border-radius: 16px; }
-.v2-cof-copies li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
+.v2-cof-copies { list-style: none; margin: var(--space-4) 0 0; padding: 0; border: 1px solid var(--border-subtle); border-radius: 16px; }
+.v2-cof-copies li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 10px 8px 16px; }
 .v2-cof-copies li + li { border-top: 1px solid var(--border-subtle); }
 .v2-cof-copies b { min-width: 0; color: var(--text-strong); font-size: 14.5px; }
-.v2-cof-copies .btn { flex: none; margin: 0; }
+.v2-cof-copies .btn { flex: none; margin: 0; min-height: 0; height: 30px; padding: 0 12px; border-color: transparent; background: var(--tint-2); font-size: 13px; }
+.v2-cof-copies .btn:hover { background: var(--tint-3); color: var(--text-brand); }
 .bp-modal .v2-cof-copies + .v2-cof-actions { margin: var(--space-4) 0 0; }
+.bp-modal .v2-cof-copies + .v2-cof-actions .btn { flex: 1 1 auto; justify-content: center; margin: 0; }
+
+/* 2.0.0-alfa.183: COF cancelada, numa linha, e Gerar nova COF em texto discreto */
+.v2-cof-old { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 0 14px; color: var(--text-muted); font-size: 12.5px; text-decoration: none; }
+.v2-cof-old:hover { text-decoration: underline; }
+.v2-cof-again { align-self: center; padding: 4px 8px; color: var(--text-muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.v2-cof-again:hover { color: var(--text-brand); }

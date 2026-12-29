@@ -137,9 +137,9 @@ def _calls_context():
 
         if activity.kind != "cof" or not secoes.can("cof") or not cof_publico.ligado():
             return None
-        cofs = cof_telas.do_lead(lead)
-        if cofs:
-            return {"label": "Enviar COF", "url": url_for("v2.cof_gerada", envio_id=cofs[0].id)}
+        cof = cof_telas.atual(cof_telas.do_lead(lead))
+        if cof is not None:
+            return {"label": "Enviar COF", "url": url_for("v2.cof_gerada", envio_id=cof.id)}
         if not cof_envio.no_pipeline(lead):
             return None
         return {"label": "Gerar COF", "url": url_for("v2.cof_nova", lead=lead.id, modal=1)}

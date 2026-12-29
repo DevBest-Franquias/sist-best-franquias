@@ -104,7 +104,7 @@ def _query(f: dict):
     if f.get("rec") == "confirmado":
         query = query.filter(V2CofEnvio.confirmado_em.isnot(None))
     elif f.get("rec") == "pendente":
-        query = query.filter(V2CofEnvio.confirmado_em.is_(None))
+        query = query.filter(V2CofEnvio.confirmado_em.is_(None), V2CofEnvio.cancelada_em.is_(None))
     if f.get("modelo"):
         query = query.filter(V2CofModelo.tipo == f["modelo"])
     start, end = _day(f.get("de", "")), _day(f.get("ate", ""))
@@ -313,3 +313,8 @@ def do_lead(lead) -> list[V2CofEnvio]:
         rows = [r for r in rows if r.lead_id == lead.id or (lead.email and r.email.lower() == lead.email.lower())
                 or digits(r.telefone)[-len(phone):] == phone or digits(r.telefone)[-10:] == phone[-10:]]
     return rows
+
+
+def atual(cofs: list[V2CofEnvio]) -> V2CofEnvio | None:
+    """A COF que vale, das do lead: a última gerada, fora as canceladas (2.0.0-alfa.183)."""
+    return next((c for c in cofs if c.cancelada_em is None), None)

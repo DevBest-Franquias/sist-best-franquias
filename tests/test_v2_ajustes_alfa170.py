@@ -24,7 +24,7 @@ def _ficha(app, respostas):
         db.session.add(lead)
         db.session.flush()
         envio = db.session.get(V2CofEnvio, ENVIO_ID)
-        envio.lead_id, envio.token_qualificacao = lead.id, "q" * 43
+        envio.lead_id, envio.token_qualificacao, envio.mandado_em = lead.id, "q" * 43, now
         db.session.commit()
         return f"/v2/crm/leads/{lead.id}", lead.id
 
