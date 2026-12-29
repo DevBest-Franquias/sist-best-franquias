@@ -491,7 +491,7 @@ def _add_contact(base, lead: V2Lead) -> None:
 
 
 # Registros que não contam como trabalho no lead (cadastro, troca de responsável e correção de dados)
-_SETUP_EVENTS = ("criado", "responsavel", "dados")
+_SETUP_EVENTS = ("criado", "responsavel", "dados", "pd_ativ", "pd_neg", "pd_nota")  # pd_*: veio do Pipedrive (alfa.202)
 
 
 def delete_blocker(lead: V2Lead) -> str | None:
@@ -1183,7 +1183,7 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int, canc
 def held(lead: V2Lead) -> bool:
     """O closer já pode trabalhar o lead no funil de vendas: o potencial franqueado compareceu à reunião ou o card
     entrou direto em COF enviada (2.0.0-alfa.77: o time já apresentou o projeto ao vivo, sem reunião no sistema)."""
-    if lead.entrada == ENTRY_COF:
+    if lead.entrada in DIRECT_ENTRIES:
         return True
     meeting = last_meeting(lead)
     return meeting is not None and meeting.status == "compareceu"
@@ -1435,6 +1435,8 @@ class Column:
 
 MAX_CARDS = 60
 ENTRY_COF = "cof"  # V2Lead.entrada: card criado direto em COF enviada (Gerar COF sem vincular a um lead)
+ENTRY_PIPE = "pipedrive"  # contato levado da base direto ao Pipeline do Closer: a reunião aconteceu fora daqui (alfa.202)
+DIRECT_ENTRIES = (ENTRY_COF, ENTRY_PIPE)
 COF_ORIGIN = "Contato direto (COF)"
 NO_OWNER = -1  # filtro "Sem SDR" do Pipeline SDR (2.0.0-alfa.75)
 
@@ -1537,7 +1539,7 @@ def board_moves(funnel: str, leads: list[V2Lead], user) -> dict[int, dict]:
                 keys.append("reuniao:agendar")
             hold = {"reuniao": MEETING_HOLDS, SDR_WIN: "A reunião já foi realizada: o lead segue com o closer."}.get(lead.sdr_stage, "")
         elif funnel == "vendas":
-            ready = lead.entrada == ENTRY_COF or (lead.id in last and last[lead.id].status == "compareceu")
+            ready = lead.entrada in DIRECT_ENTRIES or (lead.id in last and last[lead.id].status == "compareceu")
             wait = cof_wait(lead, cofs.get(lead.id))
             keys = [k for k, _label in sales_targets(lead, ready, wait)]
             hold = ("O contrato já foi ganho: o lead segue no onboarding." if lead.onb_stage else

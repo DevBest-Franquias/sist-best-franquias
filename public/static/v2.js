@@ -1656,6 +1656,18 @@
   });
 })();
 
+/* Levar para o pipeline (2.0.0-alfa.202): a etapa escolhida diz se o card pede SDR ou closer */
+document.addEventListener("change", function (e) {
+  var sel = e.target;
+  if (!sel.matches || !sel.matches("select[data-entry-stage]") || !sel.form) return;
+  var funnel = sel.selectedOptions[0].dataset.funnel;
+  sel.form.querySelectorAll("[data-entry-for]").forEach(function (box) {
+    var on = box.dataset.entryFor === funnel;
+    box.hidden = !on;
+    box.querySelector("select").disabled = !on;
+  });
+});
+
 /* Menus de botão (<details class="v2-dropdown">, 2.0.0-alfa.60): fecham ao escolher, ao clicar fora e com Esc */
 (function () {
   function closeAll(except) {

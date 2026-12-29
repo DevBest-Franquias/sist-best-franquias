@@ -191,6 +191,7 @@
     </thead>
     <tbody>
       {% set cards = pipeline_cards(rows|map(attribute='Contact')) if g.v2_shell else {} %}
+      {% set can_send = g.v2_shell and pipeline_entries(current_user) %}
       {% for row in rows %}
       {% set c = row.Contact %}
       <tr>
@@ -207,6 +208,7 @@
         <td class="c-last {{ 'is-zero' if not row.last_contact }}">{{ row.last_contact|br_date }}</td>
         <td class="delete-col c-actions">
           <span class="row-icons">
+            {% if can_send and not card %}<a class="icon-btn icon-btn-quiet" data-modal href="{{ url_for('v2.crm_contact_pipeline', contact_id=c.id) }}" title="Levar para o pipeline" aria-label="Levar {{ c.full_name }} para o pipeline">{{ icon('kanban', 15) }}</a>{% endif %}
             <button type="button" class="icon-btn icon-btn-quiet" title="Editar contato" aria-label="Editar {{ c.full_name }}"
                     data-edit-contact data-action="{{ url_for('main.contact_edit', contact_id=c.id, next=request.full_path) }}"
                     data-name="{{ c.full_name }}" data-phone="{{ c.phone|phone }}" data-email="{{ c.email or '' }}">{{ icon('pencil', 15) }}</button>

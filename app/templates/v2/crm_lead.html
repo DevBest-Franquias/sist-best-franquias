@@ -56,7 +56,7 @@
 {%- endmacro %}
 {% macro note_entry(e, dated=False) -%}
 <li data-k="note"><span class="bp-tdot nt">{{ icon('sticky-note', 15) }}</span>
-  <div class="bp-note"><div class="nh"><b>{{ person(people, e.user_id, 'BestPipe') }}</b><small>{{ e.at.strftime('%d/%m/%Y %H:%M') }}</small></div>
+  <div class="bp-note"><div class="nh"><b>{{ person(people, e.user_id, 'Pipedrive' if e.kind == 'pd_nota' else 'BestPipe') }}</b><small>{{ e.at.strftime('%d/%m/%Y %H:%M') }}</small></div>
   {% if e.onb_step_id in step_titles %}<a class="bp-note-step" href="{{ url_for('v2.crm_onb_plan', lead_id=lead.id) }}#etapa-{{ e.onb_step_id }}">{{ icon('rocket', 12) }}{{ step_titles[e.onb_step_id] }}</a>{% endif %}
   <div class="nt">{{ e.text }}</div>
   {% if files.get(e.id) %}<div class="bp-files">{% for f in files[e.id] %}<a class="bp-file-chip" href="{{ url_for('v2.crm_lead_file', lead_id=lead.id, file_id=f.id) }}">{{ icon('paperclip', 12) }}{{ f.filename }} · {{ [1, (f.size / 1024)|round|int]|max }} KB</a>{% endfor %}</div>{% endif %}
@@ -101,7 +101,9 @@
   </header>
 
   {#- 2.0.0-alfa.175: o mesmo contato em negociação no Pipedrive -#}
-  {% if no_pipe and not onb_ctx %}<div class="bp-hint warn is-pipe">{{ icon('alert-triangle', 16) }}<span><b>Também está no Pipedrive:</b> {{ no_pipe.text }}. Confira antes de abordar.</span></div>{% endif %}
+  {% if no_pipe and not onb_ctx %}<div class="bp-hint warn is-pipe">{{ icon('alert-triangle', 16) }}<span><b>Também está no Pipedrive:</b> {{ no_pipe.text }}. Confira antes de abordar.</span>
+    <form method="post" action="{{ url_for('v2.crm_lead_pipe_history', lead_id=lead.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm" type="submit">{{ icon('history', 14) }}Trazer histórico</button></form></div>{% endif %}
   <div class="bp-db{{ ' is-onb' if onb_ctx }}">
     <aside class="bp-dleft" aria-label="Dados do lead">
       {#- Dados do potencial franqueado -#}
@@ -411,19 +413,20 @@
               {% for e in seg.events %}
               {% if e.kind == 'atividade' %}
                 {{ act_entry(e) }}
-              {% elif e.kind == 'nota' %}
+              {% elif e.kind in ('nota', 'pd_nota') %}
                 {{ note_entry(e, True) }}
               {% else %}
                 {% set won = e.kind == 'etapa' and ((e.funnel == 'sdr' and e.to_stage == 'realizada') or (e.funnel in ('vendas', 'onboarding') and e.to_stage == 'ganho')) %}
                 {% set lost = e.kind == 'etapa' and e.to_stage in ('perdido', 'perda') %}
-                <li data-k="{{ 'act' if e.kind in ('agenda', 'whatsapp', 'ligacao') else 'sys' }}"><span class="bp-tdot sm {{ 'ok' if won }} {{ 'bad' if lost }}">{{ icon({'agenda': 'calendar-plus', 'ligacao': 'phone', 'whatsapp': 'message-circle', 'etapa': 'arrow-right', 'criado': 'user-plus', 'responsavel': 'users', 'dados': 'pencil', 'reuniao': 'calendar', 'resultado': 'clipboard-check'}.get(e.kind, 'history'), 12) }}</span>
+                <li data-k="{{ 'act' if e.kind in ('agenda', 'whatsapp', 'ligacao', 'pd_ativ') else 'sys' }}"><span class="bp-tdot sm {{ 'ok' if won }} {{ 'bad' if lost }}">{{ icon({'agenda': 'calendar-plus', 'ligacao': 'phone', 'whatsapp': 'message-circle', 'etapa': 'arrow-right', 'criado': 'user-plus', 'responsavel': 'users', 'dados': 'pencil', 'reuniao': 'calendar', 'resultado': 'clipboard-check', 'pd_ativ': 'phone', 'pd_neg': 'briefcase'}.get(e.kind, 'history'), 12) }}</span>
                   <div class="bp-tsys"><span>
                     {% if won %}<span class="v2-mark is-won">{{ icon('check', 12) }}{{ 'Ganho do SDR' if e.funnel == 'sdr' else ('Onboarding concluído' if e.funnel == 'onboarding' else 'Contrato ganho') }}</span>{% elif lost %}<span class="v2-mark is-lost">{{ icon('x', 12) }}{{ 'Perdido' if e.funnel == 'sdr' else 'Perda' }}</span>{% endif %}
                     {% if e.kind == 'etapa' %}{% set labels = sdr_label if e.funnel == 'sdr' else (onb_label if e.funnel == 'onboarding' else sales_label) %}Moveu para <b>{{ labels.get(e.to_stage, '') if e.to_stage else 'fora do funil' }}</b> ({{ funnel_name.get(e.funnel, 'funil de vendas') }}){% if e.text %} · {{ e.text }}{% endif %}
                     {% elif e.kind == 'criado' %}Lead criado · #{{ lead.id }}{% if e.text %} · {{ e.text|replace('Criado à mão · ', '') }}{% endif %}
                     {% elif e.kind == 'responsavel' %}Responsável · {{ e.text }}
+                    {% elif e.kind in ('pd_ativ', 'pd_neg') %}<span class="bp-pre">{{ e.text }}</span>
                     {% else %}{{ e.text }}{% if e.kind == 'ligacao' and (e.user_id, e.at) in call_at %} {{ call_rec(call_at[(e.user_id, e.at)]) }}{% endif %}{% endif %}
-                  </span><small>{{ person(people, e.user_id, 'BestPipe (automático)') }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }}</small>{{ edit_date(e) }}</div></li>
+                  </span><small>{{ person(people, e.user_id, 'Pipedrive' if e.kind in ('pd_ativ', 'pd_neg') else 'BestPipe (automático)') }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }}</small>{{ edit_date(e) }}</div></li>
               {% endif %}
               {% endfor %}
             </ol>

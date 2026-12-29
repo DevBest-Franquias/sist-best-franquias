@@ -1,0 +1,36 @@
+{% extends "v2/layout.html" %}
+{#- Um contato da base para o pipeline comercial (2.0.0-alfa.202): abre numa janela (data-modal-body) -#}
+{% block title %}Levar para o pipeline{% endblock %}
+{% block content %}
+<div class="bp-modal" data-modal-body>
+  <header class="dialog-head"><div><h2>Levar para o pipeline</h2><p class="muted"><b>{{ contact.full_name }}</b> · {{ contact.phone|phone }}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
+  {% if card %}
+  <p>Esse contato já tem card.</p>
+  <div class="form-actions"><a class="btn btn-primary btn-sm" href="{{ url_for('v2.crm_lead', lead_id=card.id) }}">{{ icon('kanban', 14) }}Abrir card</a></div>
+  {% else %}
+  {% if mark and mark.open_deal %}<div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span><b>No Pipedrive:</b> {{ mark.text }}. Depois de levar, siga a negociação só por aqui.</span></div>{% endif %}
+  <form method="post" action="{{ url_for('v2.crm_contact_pipeline', contact_id=contact.id) }}" data-wait="Levando o contato e o histórico…">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field">Etapa <span class="req">*</span>
+      <select name="etapa" required data-entry-stage>
+        {% for funnel, title in [('sdr', 'Pipeline SDR'), ('vendas', 'Pipeline Closer')] %}{% set own = options|selectattr(0, 'equalto', funnel)|list %}
+        {% if own %}<optgroup label="{{ title }}">{% for f, key, label in own %}<option value="{{ key }}" data-funnel="{{ f }}">{{ label }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}
+      </select>
+      {% if options|selectattr(0, 'equalto', 'vendas')|list %}<small class="muted">Aguardando COF: a reunião já aconteceu. As etapas seguintes liberam com o envio da COF pelo BestPipe.</small>{% endif %}</label>
+    {% if team %}
+    <label class="field" data-entry-for="sdr">SDR
+      <select name="sdr"><option value="">Sem SDR (só em Lead novo)</option>{% for u in sdrs %}<option value="{{ u.id }}" {{ 'selected' if u.id == owner }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+    <label class="field" data-entry-for="vendas" hidden>Closer <span class="req">*</span>
+      <select name="closer" disabled required><option value="">Escolha o closer</option>{% for u in closers %}<option value="{{ u.id }}" {{ 'selected' if u.id == owner }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+    {% endif %}
+    {% if found['items'] %}
+    <label class="check"><input type="checkbox" name="historico" value="1" checked>
+      <span><b>Trazer o histórico do Pipedrive</b><br><small class="muted">{{ found.count(pipe.ACTIVITY) }} {{ 'atividade' if found.count(pipe.ACTIVITY) == 1 else 'atividades' }} e {{ found.count(pipe.DEAL) }} {{ 'registro' if found.count(pipe.DEAL) == 1 else 'registros' }} do negócio, mais as anotações. Entram nos Registros do card com a data original.</small></span></label>
+    {% else %}<p class="muted small">Nenhum histórico desse contato no Pipedrive.</p>{% endif %}
+    <div class="form-actions"><a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('kanban', 14) }}Levar para o pipeline</button></div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

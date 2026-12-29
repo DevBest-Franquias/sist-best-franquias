@@ -15,6 +15,8 @@ trabalhado" quando o telefone dele (ou o próprio contato) já tem card no CRM (
   desfeitos (o contato continua na base, sem card, e volta a ficar disponível).
 """
 
+from datetime import timedelta
+
 from sqlalchemy import case, func, or_, select
 
 from ..goals import now_br
@@ -210,6 +212,79 @@ def card_of(contact_id: int, sdr_id: int, user_id: int) -> V2Lead:
     db.session.add(V2LeadEvent(lead_id=lead.id, kind="criado", funnel="sdr", to_stage="novo", text=text,
                                user_id=user_id, at=now))
     return lead
+
+
+# etapas em que um contato da base pode entrar (2.0.0-alfa.202). Depois de Aguardando COF, só com a COF enviada por aqui
+SDR_ENTRIES = ("novo", "tentativa", "retorno", "reagendar")
+SALES_ENTRY = "aguarda_cof"
+RESUME = "Retomar contato"
+
+
+def entries(user) -> list[tuple[str, str, str]]:
+    """(funil, etapa, nome) que a pessoa pode escolher: o time, todas; SDR e closer, as do próprio pipeline."""
+    functions, team = crm.secoes.functions_of(user), crm.is_team(user)
+    out = [("sdr", k, crm.SDR_LABEL[k]) for k in SDR_ENTRIES] if team or "sdr" in functions else []
+    if team or "closer" in functions:
+        out.append(("vendas", SALES_ENTRY, crm.SALES_LABEL[SALES_ENTRY]))
+    return out
+
+
+def card_for(contact) -> V2Lead | None:
+    """Card que já existe para o contato (pelo contato ou pelo telefone, com ou sem o 9)."""
+    return (V2Lead.query.filter(or_(V2Lead.contact_id == contact.id, V2Lead.phone.in_(crm._same_phones(contact.phone))))
+            .order_by(V2Lead.id.desc()).first())
+
+
+def add_contact(contact, stage: str, sdr_id, closer_id, user, history=None) -> tuple[V2Lead, int]:
+    """Leva um contato da base para o pipeline comercial, na etapa em que a negociação está, com o histórico do Pipedrive
+    (pipe_historico.Found). Devolve (lead, registros trazidos)."""
+    from sqlalchemy.exc import IntegrityError
+
+    from .. import ver_como
+    from . import atividades, pipe_historico
+
+    funnel = next((f for f, key, _label in entries(user) if key == stage), None)
+    if funnel is None:
+        raise crm.Refused("Escolha a etapa em que o contato entra.", "etapa")
+    if card_for(contact) is not None:
+        raise crm.Refused(f"{contact.full_name} já tem card no Pipeline.")
+    me, team = ver_como.person_id(user.id), crm.is_team(user)
+    if not team:
+        sdr_id, closer_id = (me, None) if funnel == "sdr" else (None, me)
+    sdr = crm._pick(sdr_id, crm.sdr_choices(), "Escolha um SDR da lista.").id if sdr_id else None
+    closer = None
+    if funnel == "sdr" and stage != "novo" and sdr is None:
+        raise crm.Refused("Escolha o SDR que cuida do contato.", "sdr")
+    if funnel == "vendas":
+        closer = crm._pick(closer_id, crm.closer_choices(), "Escolha o closer que cuida do contato.").id
+    now, names = now_br(), crm.people()
+    origin = " ".join(db.session.get(Base, contact.base_id).name.split())[:120]
+    lead = V2Lead(name=contact.full_name[:255], phone=contact.phone, email=contact.email, category="outbound",
+                  origin=origin, base_id=contact.base_id, contact_id=contact.id, sdr_id=sdr, closer_id=closer,
+                  sdr_stage="novo" if funnel == "sdr" else crm.SDR_WIN, sdr_stage_at=now,
+                  entrada=crm.ENTRY_PIPE if funnel == "vendas" else None, created_at=now, created_by=user.id, updated_at=now)
+    db.session.add(lead)
+    try:
+        db.session.flush()
+    except IntegrityError:  # duas pessoas ao mesmo tempo
+        db.session.rollback()
+        raise crm.Refused("Esse contato já tem card no Pipeline.") from None
+    who = names.get(sdr if funnel == "sdr" else closer)
+    text = f"origem {origin} · contato levado da base para o pipeline"
+    text += f" · {'SDR' if funnel == 'sdr' else 'closer'} {who.display_name}" if who else ""
+    db.session.add(V2LeadEvent(lead_id=lead.id, kind="criado", funnel=funnel, to_stage="novo" if funnel == "sdr" else None,
+                               text=text, user_id=user.id, at=now))
+    brought = pipe_historico.save(lead, history) if history is not None else 0
+    if funnel == "vendas":
+        crm._set_sales(lead, stage, user.id, "Reunião realizada antes de entrar no BestPipe", now)
+        atividades.after_held(lead, None, user.id)
+    elif stage != "novo":
+        crm._set_sdr(lead, stage, user.id, "Etapa em que a negociação estava", now)
+    db.session.flush()
+    if stage != "novo" and not atividades.open_of(lead):  # card em andamento não fica sem próximo passo
+        atividades.create(lead, "ligacao_whatsapp", RESUME, now + timedelta(minutes=10), closer or sdr, user.id, auto=True)
+    db.session.commit()
+    return lead, brought
 
 
 def returnable_ids(leads) -> set[int]:

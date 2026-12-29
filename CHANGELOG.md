@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.202] — 29/12/2026 · Levar um contato da base para o pipeline, com o histórico do Pipedrive
+
+- **Bases de leads**: cada contato sem card tem o botão Levar para o pipeline. A pessoa escolhe a etapa em que a negociação está (Lead
+  novo, Tentativa de contato, Retorno de contato, Reagendar ou, com a reunião já realizada, Aguardando COF) e quem cuida. SDR e closer
+  levam para si; líderes e administradores escolhem.
+- **Histórico do Pipedrive**: atividades concluídas, mudanças de etapa, ganho ou perda e anotações entram nos Registros do card com a
+  data original. Não contam nas metas nem como trabalho feito no BestPipe.
+- **Ficha do lead**: quem já tem card e está no Pipedrive ganhou o botão Trazer histórico. Clicar de novo traz só o que falta.
+
 ## [2.0.0-alfa.201] — 29/12/2026 · COF: prazo contado do envio e etapas travadas até ele terminar
 
 - **Página da COF**: o candidato abre o link e vê o documento direto, sem o botão de confirmar o recebimento. A data e a hora do envio

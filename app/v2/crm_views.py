@@ -300,6 +300,57 @@ def crm_base_pipeline(base_id):
     return redirect(back)
 
 
+@bp.route("/crm/contatos/<int:contact_id>/pipeline", methods=["GET", "POST"])
+def crm_contact_pipeline(contact_id):
+    """Um contato da base vai para o pipeline comercial, com o histórico dele no Pipedrive (2.0.0-alfa.202)."""
+    from ..models import Contact
+    from . import base_pipeline, pipe_historico
+
+    contact = db.session.get(Contact, contact_id) or abort(404)
+    options = base_pipeline.entries(current_user)
+    if not crm.can_open() or not options:
+        abort(403)
+    back = url_for("v2_main.base_detail", base_id=contact.base_id)
+    came = urlsplit(request.referrer or "")  # volta para a mesma página e o mesmo filtro da base
+    if came.path == back and came.query:
+        back += f"?{came.query}"
+    if request.method == "GET":
+        found = pipe_historico.collect(contact.phone, contact.email, remote=False)
+        return render_template("v2/contato_pipeline.html", contact=contact, options=options, back=back,
+                               card=base_pipeline.card_for(contact), found=found, pipe=pipe_historico,
+                               mark=no_pipe.index().find(contact.phone, contact.email),
+                               owner=pipe_historico.owner_of(contact.phone, contact.email),
+                               sdrs=crm.sdr_choices(), closers=crm.closer_choices(), **_common())
+    history = pipe_historico.collect(contact.phone, contact.email) if request.form.get("historico") == "1" else None
+    try:
+        lead, brought = base_pipeline.add_contact(contact, request.form.get("etapa", ""), request.form.get("sdr"),
+                                                  request.form.get("closer"), current_user, history)
+    except crm.Refused as refused:
+        db.session.rollback()
+        flash(str(refused), "error")
+        return redirect(back)
+    text = f"{lead.name} agora está em {crm.stage_label(lead)}."
+    if history is not None and (brought or history.warning):
+        text += " " + pipe_historico.said(brought, history)
+    flash(text, "success")
+    return redirect(back)
+
+
+@bp.route("/crm/leads/<int:lead_id>/historico-pipedrive", methods=["POST"])
+def crm_lead_pipe_history(lead_id):
+    """Traz para um card que já existe o histórico do Pipedrive; de novo, só o que falta (2.0.0-alfa.202)."""
+    from . import pipe_historico
+
+    lead = _lead(lead_id)
+    found = pipe_historico.collect(lead.phone, lead.email)
+    # a linha fica travada até gravar: com dois cliques juntos, o segundo já vê o que o primeiro trouxe
+    lead = V2Lead.query.filter_by(id=lead.id).with_for_update().populate_existing().one()
+    brought = pipe_historico.save(lead, found)
+    db.session.commit()
+    flash(pipe_historico.said(brought, found), "error" if found.warning else "success")
+    return redirect(url_for("v2.crm_lead", lead_id=lead.id) + "#registros")
+
+
 @bp.route("/crm/funil-prospeccao/devolver", methods=["POST"])
 def crm_devolver_base():
     """Desfaz cards de Lead novo que vieram de uma base e ainda não foram trabalhados (voltam para a base)."""
@@ -384,10 +435,10 @@ def crm_lead(lead_id):
     files = {}
     for f in V2LeadFile.query.filter_by(lead_id=lead.id).order_by(V2LeadFile.id).all():
         files.setdefault(f.event_id, []).append(f)
-    acts_kinds = ("agenda", "whatsapp", "ligacao")
+    acts_kinds = ("agenda", "whatsapp", "ligacao", "pd_ativ")
     counts = {"all": len(items), "act": sum(1 for i in items if i.kind == "atividade" or i.kind in acts_kinds),
-              "note": sum(1 for i in items if i.kind == "nota"),
-              "sys": sum(1 for i in items if i.kind not in ("atividade", "nota") + acts_kinds)}
+              "note": sum(1 for i in items if i.kind in ("nota", "pd_nota")),
+              "sys": sum(1 for i in items if i.kind not in ("atividade", "nota", "pd_nota") + acts_kinds)}
     totals = crm.stage_totals(lead, funnel)
     bar_keys = BARS[funnel]
     current = {"sdr": lead.sdr_stage, "vendas": lead.sales_stage, "onboarding": lead.onb_stage}[funnel]
@@ -440,7 +491,7 @@ def crm_lead(lead_id):
                            # a próxima etapa pede a COF (2.0.0-alfa.99): a seção já vem aberta
                            cof_falta=lead.sales_stage in crm.BEFORE_COF and crm.held(lead) and crm.cof_missing(lead),
                            cof_ligado=cof_pode and cof_publico.ligado(), items=items, journey=crm.journey(items),
-                           finished=finished, notes=[i for i in items if i.kind == "nota"],
+                           finished=finished, notes=[i for i in items if i.kind in ("nota", "pd_nota")],
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,
                            sdr_targets=crm.sdr_targets(lead),
                            origin_place=crm.origin_place(lead) if current_user.is_admin else None,
