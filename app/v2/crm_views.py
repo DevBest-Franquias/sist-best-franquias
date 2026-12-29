@@ -319,6 +319,7 @@ def crm_lead(lead_id):
     done = atividades.closed_of(lead)
     calls = telefonia.of_lead(lead)
     items = sorted(events + [_Done(a, a.done_at or a.due_at) for a in done], key=lambda e: e.at, reverse=True)
+    finished = [i for i in items if i.kind == "atividade" and not i.act.cancelled]  # de qualquer responsável
     pending = atividades.shown_of(lead)  # cada um vê só as próprias atividades (2.0.0-alfa.147)
     files = {}
     for f in V2LeadFile.query.filter_by(lead_id=lead.id).order_by(V2LeadFile.id).all():
@@ -369,6 +370,7 @@ def crm_lead(lead_id):
                            # a próxima etapa pede a COF (2.0.0-alfa.99): a seção já vem aberta
                            cof_falta=lead.sales_stage == "reuniao" and crm.held(lead) and crm.cof_missing(lead),
                            cof_ligado=cof_pode and cof_publico.ligado(), items=items, journey=crm.journey(items),
+                           finished=finished, notes=[i for i in items if i.kind == "nota"],
                            meetings=meetings, open_meeting=crm.open_meeting(lead), funnel=funnel, bar=bar,
                            sdr_targets=crm.sdr_targets(lead),
                            origin_place=crm.origin_place(lead) if current_user.is_admin else None,

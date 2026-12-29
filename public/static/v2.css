@@ -2435,3 +2435,20 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 :root:not(.is-resizing), :root:not(.is-resizing) :where(:not(textarea, .v2-side-resize, [contenteditable="true"], [contenteditable="true"] *,
   input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="range"], [type="color"], [type="image"]))) {
   cursor: default !important; }
+/* 2.0.0-alfa.158: na ficha, Registros recolhido, com a setinha ao lado do título */
+.bp-regs > summary { list-style: none; border-radius: 10px; }
+.bp-regs > summary::-webkit-details-marker { display: none; }
+.bp-regs > summary .chev { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--text-muted); transition: transform .2s ease, background .2s ease; }
+.bp-regs > summary:hover .chev { background: var(--tint-1); color: var(--text-brand); }
+.bp-regs > summary:focus-visible { outline: 2px solid var(--text-brand); outline-offset: 4px; }
+.bp-regs[open] > summary .chev { transform: rotate(180deg); }
+.bp-regs[open] > summary, .bp-regs > .bp-hchips { margin-bottom: 12px; }
+.bp-tlsec > .bp-tline, .bp-none { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .bp-regs > summary .chev { transition: none; } }
+.bp-tline:has(> li:only-child)::before { display: none; }
+/* ficha curta (Registros fechado): a coluna da esquerda vai até o fim da tela */
+@media (min-width: 1001px) {
+  .v2-page.container:has(.bp-db) { display: flex; flex-direction: column; }
+  .v2-page > :has(> .bp-db) { flex: 1; display: flex; flex-direction: column; }
+  .bp-db { flex: 1; }
+}

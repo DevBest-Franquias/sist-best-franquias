@@ -33,6 +33,24 @@
 </details>
 {% endif %}
 {%- endmacro %}
+{#- Atividade encerrada e anotação: nas seções próprias e nos Registros (2.0.0-alfa.158) -#}
+{% macro act_entry(e) -%}
+{% set a = e.act %}{% set neg = not a.cancelled and a.result in neg_results %}
+<li data-k="act"><span class="bp-tdot {{ '' if a.cancelled else ('bad' if neg else 'ok') }}">{{ icon(type_icons[a.type], 15) }}</span>
+  <div class="bp-tcard"><div class="th"><b>{{ a.title }}</b>{% if a.cancelled %}<span class="bp-bd">{{ 'Excluída' if a.result_label == 'Excluída' else 'Cancelada' }}</span>{% else %}<span class="bp-bd {{ 'neg' if neg else 'green' }}">{{ icon('x' if neg else 'check', 12) }}{{ a.result_label or 'Concluída' }}</span>{% endif %}</div>
+  <small>{{ types[a.type] }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }} · {{ person(people, a.done_by or a.owner_id, 'BestPipe (automático)') }}</small>
+  {% for c in act_calls.get(a.id, []) %}<p class="v2-call-of">{{ icon('phone', 13) }}<span>{{ call_label(c) }}{% if c.duration %} · <b>{{ call_clock(c.duration) }}</b>{% endif %}</span>{{ call_rec(c) }}</p>{% endfor %}
+  {% if a.note %}<p class="q">“{{ a.note }}”</p>{% endif %}
+  {% if a.cancelled and a.result_label and a.result_label != 'Excluída' %}<small>{{ a.result_label }}</small>{% endif %}</div></li>
+{%- endmacro %}
+{% macro note_entry(e, dated=False) -%}
+<li data-k="note"><span class="bp-tdot nt">{{ icon('sticky-note', 15) }}</span>
+  <div class="bp-note"><div class="nh"><b>{{ person(people, e.user_id, 'BestPipe') }}</b><small>{{ e.at.strftime('%d/%m/%Y %H:%M') }}</small></div>
+  {% if e.onb_step_id in step_titles %}<a class="bp-note-step" href="{{ url_for('v2.crm_onb_plan', lead_id=lead.id) }}#etapa-{{ e.onb_step_id }}">{{ icon('rocket', 12) }}{{ step_titles[e.onb_step_id] }}</a>{% endif %}
+  <div class="nt">{{ e.text }}</div>
+  {% if files.get(e.id) %}<div class="bp-files">{% for f in files[e.id] %}<a class="bp-file-chip" href="{{ url_for('v2.crm_lead_file', lead_id=lead.id, file_id=f.id) }}">{{ icon('paperclip', 12) }}{{ f.filename }} · {{ [1, (f.size / 1024)|round|int]|max }} KB</a>{% endfor %}</div>{% endif %}
+  {% if dated %}{{ edit_date(e) }}{% endif %}</div></li>
+{%- endmacro %}
 
 {% block content %}
 <div class="bp-lead">
@@ -346,9 +364,22 @@
       </section>
       {% endif %}
 
+      {#- 2.0.0-alfa.158: tudo o que já foi feito no card, de qualquer responsável, e as anotações; os Registros ficam fechados -#}
+      <section class="bp-tlsec" id="concluidas">
+        <div class="bp-tlh"><h2>Atividades concluídas</h2><span class="bp-bd">{{ finished|length }}</span></div>
+        {% if finished %}<ol class="bp-tline">{% for e in finished %}{{ act_entry(e) }}{% endfor %}</ol>
+        {% else %}<p class="muted small bp-none">Nenhuma atividade concluída ainda.</p>{% endif %}
+      </section>
+      <section class="bp-tlsec" id="anotacoes">
+        <div class="bp-tlh"><h2>Anotações</h2><span class="bp-bd">{{ notes|length }}</span></div>
+        {% if notes %}<ol class="bp-tline">{% for e in notes %}{{ note_entry(e) }}{% endfor %}</ol>
+        {% else %}<p class="muted small bp-none">Nenhuma anotação ainda.</p>{% endif %}
+      </section>
+
       {#- registros, divididos nas fases da jornada (prospecção, closers, onboarding) -#}
       <section class="bp-tlsec" id="registros">
-        <div class="bp-tlh"><h2>Registros</h2><span class="bp-bd">{{ counts.all }}</span></div>
+        <details class="bp-regs">
+        <summary class="bp-tlh"><h2>Registros</h2><span class="bp-bd">{{ counts.all }}</span><span class="chev">{{ icon('chevron-down', 18) }}</span></summary>
         <div class="bp-hchips">
           <div role="tablist" aria-label="Filtrar registros" data-hfilter>
           {% for k, t in [('all', 'Tudo'), ('act', 'Atividades'), ('note', 'Anotações'), ('sys', 'Movimentações no card')] %}
@@ -369,20 +400,9 @@
             <ol class="bp-tline">
               {% for e in seg.events %}
               {% if e.kind == 'atividade' %}
-                {% set a = e.act %}{% set neg = not a.cancelled and a.result in neg_results %}
-                <li data-k="act"><span class="bp-tdot {{ '' if a.cancelled else ('bad' if neg else 'ok') }}">{{ icon(type_icons[a.type], 15) }}</span>
-                  <div class="bp-tcard"><div class="th"><b>{{ a.title }}</b>{% if a.cancelled %}<span class="bp-bd">{{ 'Excluída' if a.result_label == 'Excluída' else 'Cancelada' }}</span>{% else %}<span class="bp-bd {{ 'neg' if neg else 'green' }}">{{ icon('x' if neg else 'check', 12) }}{{ a.result_label or 'Concluída' }}</span>{% endif %}</div>
-                  <small>{{ types[a.type] }} · {{ e.at.strftime('%d/%m/%Y %H:%M') }} · {{ person(people, a.done_by or a.owner_id, 'BestPipe (automático)') }}</small>
-                  {% for c in act_calls.get(a.id, []) %}<p class="v2-call-of">{{ icon('phone', 13) }}<span>{{ call_label(c) }}{% if c.duration %} · <b>{{ call_clock(c.duration) }}</b>{% endif %}</span>{{ call_rec(c) }}</p>{% endfor %}
-                  {% if a.note %}<p class="q">“{{ a.note }}”</p>{% endif %}
-                  {% if a.cancelled and a.result_label and a.result_label != 'Excluída' %}<small>{{ a.result_label }}</small>{% endif %}</div></li>
+                {{ act_entry(e) }}
               {% elif e.kind == 'nota' %}
-                <li data-k="note"><span class="bp-tdot nt">{{ icon('sticky-note', 15) }}</span>
-                  <div class="bp-note"><div class="nh"><b>{{ person(people, e.user_id, 'BestPipe') }}</b><small>{{ e.at.strftime('%d/%m/%Y %H:%M') }}</small></div>
-                  {% if e.onb_step_id in step_titles %}<a class="bp-note-step" href="{{ url_for('v2.crm_onb_plan', lead_id=lead.id) }}#etapa-{{ e.onb_step_id }}">{{ icon('rocket', 12) }}{{ step_titles[e.onb_step_id] }}</a>{% endif %}
-                  <div class="nt">{{ e.text }}</div>
-                  {% if files.get(e.id) %}<div class="bp-files">{% for f in files[e.id] %}<a class="bp-file-chip" href="{{ url_for('v2.crm_lead_file', lead_id=lead.id, file_id=f.id) }}">{{ icon('paperclip', 12) }}{{ f.filename }} · {{ [1, (f.size / 1024)|round|int]|max }} KB</a>{% endfor %}</div>{% endif %}
-                  {{ edit_date(e) }}</div></li>
+                {{ note_entry(e, True) }}
               {% else %}
                 {% set won = e.kind == 'etapa' and ((e.funnel == 'sdr' and e.to_stage == 'realizada') or (e.funnel in ('vendas', 'onboarding') and e.to_stage == 'ganho')) %}
                 {% set lost = e.kind == 'etapa' and e.to_stage in ('perdido', 'perda') %}
@@ -402,6 +422,7 @@
           {% endfor %}
           <p class="muted small" data-hempty hidden>Nada por aqui ainda.</p>
         </div>
+        </details>
       </section>
     </div></div>
   </div>

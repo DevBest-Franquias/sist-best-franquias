@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.158] — 28/12/2026 · Atividades concluídas e anotações em destaque na ficha
+
+- **Ficha do lead**: abaixo do Foco entram Atividades concluídas (todas as finalizadas no card, de qualquer responsável) e Anotações.
+- **Registros**: fica recolhido e abre na setinha, com o histórico completo e os mesmos filtros.
+
 ## [2.0.0-alfa.157] — 28/12/2026 · Presença na atividade de confirmar
 
 - **Confirmar presença na reunião**: a atividade do SDR mostra o status Aguardando confirmação, como a reunião do closer, no Foco da ficha e

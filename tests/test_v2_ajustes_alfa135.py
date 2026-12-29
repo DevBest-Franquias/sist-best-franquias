@@ -7,6 +7,8 @@ from app.models import db
 from app.v2 import atividades as at
 from app.v2.models import V2Activity, V2Lead, V2Meeting
 
+from .conftest import login
+
 from .test_v2_ajustes_alfa85 import _focus
 from .test_v2_ajustes_alfa94 import _ready
 from .test_v2_atividades import _open
@@ -160,3 +162,24 @@ def test_presenca_na_atividade_de_confirmar(app):
     assert item.index("Enviar mensagem") < item.index("Aguardando confirmação") < item.index("bp-fedit")
     row = admin.get("/v2/crm/atividades?funcao=sdr").get_data(as_text=True).split("<b>Confirmar presença na reunião")[1]
     assert "Aguardando confirmação" in row.split('class="bp-ab"')[1].split("</div>")[0]
+
+
+def test_concluidas_e_anotacoes_acima_dos_registros(app):
+    """2.0.0-alfa.158: as finalizadas de qualquer responsável e as anotações à vista; Registros recolhido."""
+    admin, lead_id, url, form = _ready(app)
+    page = admin.get(url).get_data(as_text=True)
+    assert "Nenhuma atividade concluída ainda." in page and "Nenhuma anotação ainda." in page
+    t1 = _t1(app, lead_id)
+    admin.post(f"/v2/crm/atividades/{t1}/concluir", data={"resultado": "nao_con:caixa"})
+    admin.post(f"{url}/nota", data={"texto": "Prefere falar à tarde"})
+    admin.post(f"{url}/reuniao", data=form)
+    [meeting] = [a for a in _open(app, lead_id) if a.kind == "meeting"]
+    with app.app_context():  # uma cancelada fica só nos Registros
+        db.session.get(V2Activity, [a.id for a in _open(app, lead_id) if a.kind == "confirm"][0]).cancelled = True
+        db.session.commit()
+    page = login(app, "carla").get(f"{url}?funil=vendas").get_data(as_text=True)  # a closer vê a que o SDR fez
+    done, rest = page.split('id="concluidas"')[1].split('id="anotacoes"')
+    notes, records = rest.split('id="registros"')
+    assert "Não conectada · caixa postal" in done and "Confirmar presença" not in done and "Prefere falar" not in done
+    assert "Prefere falar à tarde" in notes and '<details class="bp-regs">' in records
+    assert "Prefere falar à tarde" in records and "Cancelada" in records and "data-hfilter" in records
