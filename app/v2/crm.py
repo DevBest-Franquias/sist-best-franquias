@@ -347,10 +347,10 @@ def create(form, user_id: int) -> V2Lead:
     if is_team() and "sdr" in form:
         sdrs = {u.id for u in sdrs_only()}
         sdr_id = _user_id(form.get("sdr"))
-        if sdrs and sdr_id not in sdrs:
-            raise Refused("Escolha o SDR responsável: só quem tem a função SDR em Usuários.")
         if not sdrs:
             sdr_id = None
+        elif form.get("sdr") and sdr_id not in sdrs:  # sem ninguém, cai na fila de Lead novo (2.0.0-alfa.187)
+            raise Refused("SDR responsável: só quem tem a função SDR em Usuários.")
     base = origin_base(form, user_id)
     origin = base.name if base is not None else (form.get("origem") or "Cadastro manual")
     now = now_br()

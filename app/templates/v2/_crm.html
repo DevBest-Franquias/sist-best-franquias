@@ -110,8 +110,8 @@
       <label class="field">Nome do potencial franqueado <span class="req">*</span><input name="nome" required maxlength="255" autocomplete="off"></label>
       <label class="field">Telefone <span class="req">*</span><input name="telefone" required inputmode="numeric" autocomplete="off" placeholder="(11) 98765-4321" maxlength="15" pattern="\(\d{2}\) \d{4,5}-\d{4}" title="DDD + número: 10 ou 11 dígitos" data-fone></label>
       <label class="field">E-mail<input name="email" type="email" maxlength="255"></label>
-      {#- 2.0.0-alfa.124: só quem tem a função SDR; quem cadastra já vem escolhido se for SDR -#}
-      {% if team %}{% set sdrs = lead_sdrs() %}<label class="field">SDR responsável{% if sdrs %} <span class="req">*</span>{% endif %}<select data-people-pick name="sdr" {{ 'required' if sdrs }}><option value="">{{ 'Escolha' if sdrs else 'Ninguém tem a função SDR' }}</option>{% for u in sdrs %}{{ person_option(u, u.id == current_user.id) }}{% endfor %}</select></label>{% endif %}
+      {#- 2.0.0-alfa.124: só quem tem a função SDR; quem cadastra já vem escolhido se for SDR. Opcional desde a alfa.187 -#}
+      {% if team %}{% set sdrs = lead_sdrs() %}<label class="field">SDR responsável<select data-people-pick name="sdr"><option value="">{{ 'Sem SDR (vai para a fila)' if sdrs else 'Ninguém tem a função SDR' }}</option>{% for u in sdrs %}{{ person_option(u, u.id == current_user.id) }}{% endfor %}</select></label>{% endif %}
       {% if fixed %}<label class="field v2-span-2">Origem<input class="v2-fixed" value="{{ fixed.name }}" readonly tabindex="-1"></label><input type="hidden" name="base" value="{{ fixed.id }}">
       {% else %}<label class="field v2-span-2">Origem <span class="req">*</span><select name="base" required data-base-origin>
         {% for value, name in origin_options() %}<option value="{{ value }}" {{ 'selected' if value == 'individual' }}>{{ name }}</option>{% endfor %}

@@ -54,13 +54,31 @@ def test_so_quem_tem_a_funcao_sdr(app):
     sdr, closer = add_user(app, "sergio", pd_role="sdr"), add_user(app, "carla", pd_role="closer")
     select = _form(client).split('name="sdr"')[1].split("</select>")[0]
     assert f'value="{sdr}"' in select and f'value="{closer}"' not in select and select.count("<option") == 2
-    for wrong in ("", str(closer)):
-        assert "função SDR" in _post(client, sdr=wrong)["errors"][0]
+    assert "função SDR" in _post(client, sdr=str(closer))["errors"][0]
     assert _leads(app) == 0
     assert _post(client, sdr=str(sdr))["location"]
     with app.app_context():
         lead = V2Lead.query.one()
         assert lead.sdr_id == sdr and lead.category == "outbound" and lead.base_id is None
+
+
+def test_sem_sdr_cai_na_fila_de_lead_novo(app):
+    """2.0.0-alfa.187: o SDR é opcional; o card fica em Lead novo e quem der o play fica com ele."""
+    client = login(app, "admin")
+    sdr = add_user(app, "sergio", pd_role="sdr")
+    form = _form(client)
+    assert "Sem SDR (vai para a fila)" in form and " required" not in form.split('name="sdr"')[1].split(">")[0]
+    assert _post(client, sdr="")["location"]
+    with app.app_context():
+        lead = V2Lead.query.one()
+        lead_id = lead.id
+        assert lead.sdr_id is None and lead.sdr_stage == "novo"
+    mine = login(app, "sergio")
+    assert "Ana Prado" in mine.get("/v2/crm/funil-prospeccao").get_data(as_text=True)
+    mine.post(f"/v2/crm/leads/{lead_id}/play")
+    with app.app_context():
+        lead = V2Lead.query.one()
+        assert (lead.sdr_id, lead.sdr_stage) == (sdr, "tentativa")
 
 
 def test_ninguem_com_a_funcao_sdr(app):
