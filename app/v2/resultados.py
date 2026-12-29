@@ -7,7 +7,8 @@ De onde vem cada número (só dados da 2.0, nada do Pipedrive):
 - ligações conectadas: as concluídas com resultado de conversa (agendou, pediu para falar depois, sem interesse,
   número errado);
 - contatos únicos: cada potencial franqueado conta uma vez por dia;
-- reuniões agendadas e reagendadas: v2_meeting criadas no dia (a primeira de um lead ou as seguintes);
+- reuniões agendadas: v2_meeting criadas no dia, as primeiras e as reagendadas (2.0.0-alfa.224, como no Painel);
+  reuniões reagendadas: só as seguintes de um lead que já tinha tido reunião;
 - reuniões realizadas: as marcadas como Compareceu, no dia da reunião;
 - comparecimento: realizadas ÷ reuniões que estavam marcadas para o dia (sem as canceladas);
 - COFs e contratos: entradas em COF enviada e em Ganho no funil de vendas, pelo registro do lead.
@@ -33,7 +34,7 @@ IND = {
         {"k": "uTry", "l": "Contatos únicos com tentativa de ligação", "s": "Contatos únicos com tentativa"},
         {"k": "uConv", "l": "Contatos únicos com conversa", "s": "Contatos únicos com conversa"},
         {"k": "meet", "l": "Reuniões agendadas", "s": "Reuniões agendadas",
-         "h": "Reuniões criadas no dia para algum closer"},
+         "h": "Reuniões criadas no dia, somando as reagendadas"},
         {"k": "resch", "l": "Reuniões reagendadas", "s": "Reuniões reagendadas", "h": "Reagendamentos criados no dia"},
         {"k": "show", "l": "Reuniões realizadas", "s": "Reuniões realizadas", "h": "Marcadas como Compareceu pelo closer"},
         {"k": "rate", "l": "Comparecimento (Show)", "s": "Comparecimento (Show)", "pct": True,
@@ -180,7 +181,9 @@ def compute(role: str, people: set[int], month: date) -> dict[date, dict]:
                 row["uConv"].add(a.lead_id)
         for m in V2Meeting.query.filter(V2Meeting.created_at >= start, V2Meeting.created_at < end,
                                         V2Meeting.sdr_id.in_(people)):
-            rows[m.created_at.date()]["resch" if m.rescheduled else "meet"] += 1
+            row = rows[m.created_at.date()]
+            row["meet"] += 1
+            row["resch"] += m.rescheduled
         for m in V2Meeting.query.filter(V2Meeting.starts_at >= start, V2Meeting.starts_at < end,
                                         V2Meeting.sdr_id.in_(people), V2Meeting.status != "cancelada"):
             row = rows[m.starts_at.date()]

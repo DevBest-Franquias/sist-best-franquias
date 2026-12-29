@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.224] — 29/12/2026 · Meta de Reuniões agendadas soma as reagendadas
+
+- Em **Metas e KPI's**, o indicador **Reuniões agendadas** passa a somar as reagendadas, igual ao total do Painel. Vale também para os
+  meses anteriores. **Reuniões reagendadas** continua como indicador à parte.
+
 ## [2.0.0-alfa.223] — 29/12/2026 · Painel do Comercial refeito do zero: a produção do SDR
 
 - O **Painel** antigo saiu. O novo mostra a produção do time de SDR (sem metas) em quatro análises, cada uma aberta pelo seu número:

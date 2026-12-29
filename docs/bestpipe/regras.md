@@ -314,7 +314,7 @@ Menu **Metas e resultados**: SDR, Closer, Líder e Admin.
 | Ligações conectadas | Ligações classificadas como **Conectada** (conseguimos falar com a pessoa) |
 | Contatos únicos com tentativa de ligação | Potenciais franqueados diferentes que receberam ligação no dia |
 | Contatos únicos com conversa | Potenciais franqueados diferentes com conversa no dia |
-| Reuniões agendadas | 1ª reunião criada no dia para algum closer |
+| Reuniões agendadas | Reuniões criadas no dia para algum closer, somando as reagendadas (desde a 2.0.0-alfa.224) |
 | Reuniões reagendadas | Novas reuniões criadas no dia para quem já tinha tido reunião (depois de no-show ou cancelamento) |
 | Reuniões realizadas | Reuniões **marcadas para aquele dia** que o closer registrou como **Compareceu** |
 | Comparecimento (Show) | Realizadas ÷ reuniões que estavam marcadas para aquele dia (canceladas não contam) |
