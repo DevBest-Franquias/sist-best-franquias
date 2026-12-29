@@ -208,7 +208,7 @@ def test_lead_page_like_the_image(app, client):
     page = sdr.get(url).get_data(as_text=True)
     for text in ("Dados do potencial franqueado", "SDR responsável", "Canal de origem", "Qualificação SDR",
                  "Gravação da ligação",
-                 "Agendamento de reunião",
+                 "Reunião",
                  "Anotação", "Anexar arquivo", "Salvar anotação", "Foco", "Registros",
                  "Movimentações no card", 'class="bp-steps"', "Lead novo", "Tentativa de contato",
                  "Retorno de contato", "Reunião agendada", "Reagendar", "v2-journey-step is-prospeccao"):

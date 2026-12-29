@@ -867,8 +867,8 @@ def sdr_targets(lead: V2Lead) -> list[tuple[str, str]]:
     return [(k, v) for k, v in SDR_STAGES if k not in ("novo", "reuniao", SDR_WIN, stage)]
 
 
-MEETING_HOLDS = ("Em Reunião agendada, a etapa só muda pela reunião: registre o resultado dela ou use Remarcar ou Cancelar em "
-                 "Agendamento de reunião.")
+MEETING_HOLDS = ("Em Reunião agendada, a etapa só muda pela reunião: registre o resultado dela ou use Remarcar ou Cancelar na "
+                 "seção Reunião da ficha.")
 
 
 def waiting(lead: V2Lead) -> bool:

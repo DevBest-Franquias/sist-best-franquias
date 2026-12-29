@@ -221,7 +221,7 @@ def test_ficha_nova_mostra_aguardando(app):
     base_id = _seed(app)
     sdr, lead_id = _start(app, login(app, "admin"), base_id, "")
     page = sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
-    for title in ("Qualificação SDR", "Agendamento de reunião"):
+    for title in ("Qualificação SDR", "Reunião"):
         section = page.split(f"<span>{title}</span>")[1].split("</details>")[0]
         assert "</svg><span>Aguardando</span>" in section and "Ligue pelo botão" not in section
     # perdido: não está mais aguardando nada

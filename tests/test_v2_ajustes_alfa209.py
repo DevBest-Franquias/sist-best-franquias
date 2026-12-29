@@ -28,7 +28,7 @@ def test_secoes_fechadas_com_o_status(app, r2):  # noqa: F811
         lead = db.session.get(V2Lead, lead_id)
         done = crm.qual_count(lead) == len(crm.QUAL_REQUIRED)
     found = _titulos(closer, lead_id)
-    assert found == {"qualificacao-sdr": ("Feita", "green") if done else ("Não realizada", ""),
+    assert found == {"qualificacao-sdr": ("Realizada", "green") if done else ("Não realizada", ""),
                      "agendamento": ("Realizada", "green"), "cof": ("Envio pendente", "red"),
                      "formulario": ("Pendente", "red"), "contratos": ("Pendente", "red"), "pagamento": ("Pendente", "red")}
 
@@ -49,7 +49,7 @@ def test_qualificacao(app):
         lead.set_fields({crm.QUAL_REQUIRED[0]: "Sim"})
         assert ficha_status.qualificacao(lead) == ("Pendente", "red")  # começou e não terminou
         lead.set_fields(dict.fromkeys(crm.QUAL_REQUIRED, "Sim"))
-        assert ficha_status.qualificacao(lead) == ("Feita", "green")
+        assert ficha_status.qualificacao(lead) == ("Realizada", "green")
 
 
 def test_agendamento(app):

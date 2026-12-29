@@ -800,7 +800,7 @@ def _summarize(meeting: V2Meeting) -> None:
         db.session.rollback()
         flash(f"O resumo da reunião não foi criado. {error}", "warning")
     else:
-        flash("Resumo da reunião criado. Ele fica em Agendamento de reunião, na ficha do lead.", "success")
+        flash("Resumo da reunião criado. Ele fica na seção Reunião da ficha do lead.", "success")
 
 
 @bp.route("/crm/reunioes/<int:meeting_id>/granola", methods=["POST"])

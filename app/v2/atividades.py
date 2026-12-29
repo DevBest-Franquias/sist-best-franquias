@@ -910,7 +910,7 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
         label = "Conectada · reunião agendada com o closer" if is_call else "Reunião agendada com o closer"
         out.append(Result("agendou", label, no_next=True, note=""))
         if is_call:
-            # só registram a ligação: a reunião marcada continua (para desmarcar, Cancelar no Agendamento de reunião)
+            # só registram a ligação: a reunião marcada continua (para desmarcar, Cancelar na seção Reunião)
             out.append(Result("desligou", f"Conectada · {HUNG_UP}", no_next=True, note=""))
             out.append(Result("sem_interesse", f"Conectada · {NOT_KEEN}", no_next=True, note=""))
             out.append(Result("nao_atendeu", "Não conectada", no_next=True, hint="Não conseguimos falar com a pessoa"))
@@ -1278,7 +1278,7 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     return message + t2_count_msg + "."
 
 
-MEETING_LOCKED = "A atividade segue a reunião: use Remarcar ou Cancelar em Agendamento de reunião, na ficha do lead."
+MEETING_LOCKED = "A atividade segue a reunião: use Remarcar ou Cancelar na seção Reunião da ficha do lead."
 
 
 def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | None = None) -> V2Activity:

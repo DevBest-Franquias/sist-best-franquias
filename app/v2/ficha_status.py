@@ -17,7 +17,7 @@ def qualificacao(lead: V2Lead) -> tuple[str, str]:
 
     count = crm.qual_count(lead)
     if count == len(crm.QUAL_REQUIRED):
-        return "Feita", "green"
+        return "Realizada", "green"
     return ("Não realizada", "") if not count and _past_meeting(lead) else ("Pendente", "red")
 
 

@@ -2610,7 +2610,7 @@ div.kp-line { grid-template-columns: minmax(0, 1fr) 120px; }
 .v2-cof-form .v2-cof-docs li small { display: block; }
 :is(#qualificacao-sdr, #agendamento, #cof, #formulario, #contratos, #pagamento) > summary > .bp-bd { margin-left: auto; }
 :is(#qualificacao-sdr, #agendamento, #cof, #formulario, #contratos, #pagamento) > summary > .bp-bd + .chev { margin-left: 0; }
-:is(#formulario, #agendamento) > summary > span:nth-of-type(2) { font-size: 13px; letter-spacing: -.01em; }
+#formulario > summary > span:nth-of-type(2) { font-size: 13px; letter-spacing: -.01em; }
 
 /* Janelas destacadas do fundo (2.0.0-alfa.174): superfície mais clara, contorno e fundo mais escuro atrás */
 .dialog { border: 1px solid var(--border-strong); }

@@ -32,5 +32,5 @@ def test_titulos_das_secoes_sem_contador(app):
     page = admin.get(f"/v2/crm/leads/{lead.id}?funil=vendas").get_data(as_text=True)
     head = lambda title: page.split(f"<span>{title}</span>")[1].split("</summary>")[0]  # noqa: E731
     assert "bp-bd" not in head("Dados do potencial franqueado")
-    for title in ("Qualificação SDR", "Agendamento de reunião"):  # 2.0.0-alfa.209: o status, sem número
+    for title in ("Qualificação SDR", "Reunião"):  # 2.0.0-alfa.209: o status, sem número
         assert not any(c.isdigit() for c in head(title).split('<span class="bp-bd')[1].split("</span>")[0].split(">")[1])
