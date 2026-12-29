@@ -171,11 +171,12 @@
           {% if not meetings %}{% if open_lead and not lead.sales_stage %}{{ waiting() }}{% else %}<p class="muted small">Nenhuma reunião agendada.</p>{% endif %}{% endif %}
           {% for m in meetings %}
           <div class="bp-meet is-{{ m.status }}">
-            {#- 2.0.0-alfa.101: o formato fica pequeno em cima, ao lado do status; na online ainda agendada ele abre a sala -#}
+            {#- 2.0.0-alfa.101: o formato fica pequeno em cima, antes do status (alfa.184); na online ainda agendada ele abre a sala -#}
             {% set mode_text %}{{ icon('video' if m.mode == 'online' else 'map-pin', 14) }}{{ modes[m.mode] }}{% endset %}
-            <div class="bp-meet-top">{% if m.status != 'agendada' %}{{ meeting_badge(m) }}{% endif %}
+            <div class="bp-meet-top">
               {%- if m.link and m.status == 'agendada' %}<a class="badge bp-meet-mode is-{{ m.mode }}" href="{{ m.link }}" target="_blank" rel="noopener" title="Abrir a sala em uma nova aba" aria-label="{{ modes[m.mode] }}: abrir a sala da reunião em uma nova aba">{{ mode_text }}{{ icon('external-link', 13) }}</a>
-              {%- else %}<span class="badge bp-meet-mode is-{{ m.mode }}">{{ mode_text }}</span>{% endif %}</div>
+              {%- else %}<span class="badge bp-meet-mode is-{{ m.mode }}">{{ mode_text }}</span>{% endif %}
+              {%- if m.status != 'agendada' %}{{ meeting_badge(m) }}{% endif %}</div>
             <div class="bp-mline"><i class="bp-mico">{{ icon('calendar', 18) }}</i><span><small>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</small><b>{{ m.starts_at.strftime('%d/%m/%Y') }} ({{ (m.starts_at|semana)|lower }}) às {{ m.starts_at.strftime('%H:%M') }}</b>{{ confirm_chip(m, True) }}</span></div>
             <div class="bp-mline">{{ avatar(people.get(m.closer_id), 'v2-avatar bp-meet-av') }}<span><small>Closer</small><b>{{ person(people, m.closer_id) }}</b></span></div>
             {% if m.place %}<p class="bp-meet-place">{{ icon('map-pin', 14) }}<span>{{ m.place }}</span></p>{% endif %}

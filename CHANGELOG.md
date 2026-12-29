@@ -12,6 +12,7 @@ A linha `Commit:` só existe nas versões de antes dessa automação, para a mar
 ## [2.0.0-alfa.184] — 29/12/2026 · Foco sem a etiqueta "Próximo passo"
 
 - **Ficha do lead → Foco**: saiu a etiqueta "Próximo passo" de cima da primeira atividade.
+- **Ficha do lead → Agendamento de reunião**: Online ou Presencial aparece antes do resultado (ex.: Compareceu).
 
 ## [2.0.0-alfa.183] — 29/12/2026 · Enviar COF até o envio, e nova COF cancela a anterior
 
