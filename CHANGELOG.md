@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.168] — 29/12/2026 · Dois telefones no mesmo campo do Pipedrive
+
+- **Telefones do Pipedrive**: quando o campo tem dois números juntos ("11 9... / 21 9..."), os dois passam a valer. Antes, nenhum entrava, e a
+  ligação aparecia em Números sem cadastro. O segundo número sem DDD usa o do primeiro.
+- As pessoas já copiadas têm o telefone conferido de novo, uma vez: na conferência diária ou na hora, no botão **Conferir telefones** da
+  Integração com o Pipedrive.
+
 ## [2.0.0-alfa.167] — 29/12/2026 · Confirmar presença só pelo link, com notificação
 
 - **Confirmar presença na reunião**: depois do primeiro envio, fica com o status Aguardando confirmação, sem a lista Aguardando resposta,

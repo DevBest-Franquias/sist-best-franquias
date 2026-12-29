@@ -186,7 +186,7 @@
     </form>
     <form method="post" action="{{ url_for('integration_admin.fetch_phones') }}" data-wait="Buscando os telefones das pessoas no Pipedrive…" data-wait-detail="Pode levar até 1 minuto." >
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn" type="submit" {{ 'disabled' if not has_token or not missing_persons }}>{{ icon('phone', 16) }}Buscar telefones ({{ missing_persons|num }} pendentes)</button>
+      <button class="btn" type="submit" {{ 'disabled' if not has_token or (phones_reread and not missing_persons) }}>{{ icon('phone', 16) }}{% if missing_persons or phones_reread %}Buscar telefones ({{ missing_persons|num }} pendentes){% else %}Conferir telefones{% endif %}</button>
     </form>
   </div>
   <p class="hint">Os telefones das pessoas ligam as ligações às suas bases ("% da base trabalhada"). {{ person_count|num }} pessoa(s) já conhecidas.
