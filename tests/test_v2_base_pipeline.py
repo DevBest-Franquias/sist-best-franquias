@@ -229,3 +229,42 @@ def test_ficha_nova_mostra_aguardando(app):
     sdr.post(f"/v2/crm/atividades/{act[0]}/concluir", data={"resultado": "sem_interesse"})
     page = sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     assert "<span>Aguardando</span>" not in page and "Nenhuma reunião agendada." in page
+
+
+def _abordados(app, *rows):
+    """(canal, telefone, e-mail) de atividades antigas."""
+    from datetime import date
+
+    from app.models import Activity, ActivityUpload
+
+    with app.app_context():
+        upload = ActivityUpload(channel="ligacao", filename="Pipedrive", file_hash="pipedrive:ligacao")
+        db.session.add(upload)
+        db.session.flush()
+        for channel, phone, email in rows:
+            db.session.add(Activity(upload_id=upload.id, channel=channel, phone=phone, email=email,
+                                    contact_date=date(2026, 11, 3)))
+        db.session.commit()
+
+
+def test_quem_ja_foi_abordado_nao_vira_card_de_novo(app):
+    """2.0.0-alfa.171: o trabalho da época do Pipedrive fica de fora, a não ser que o time peça."""
+    base_id = _seed(app)
+    _abordados(app, ("ligacao", PHONES[0], None), ("ligacao", PHONES[0], None), ("whatsapp", None, "p1@x.com"),
+               ("email", PHONES[2], None), ("ligacao", PHONES[5], None))  # e-mail não conta; o último já tem card
+    with app.app_context():
+        s = base_pipeline.summary(base_id)
+        assert (s["total"], s["with_card"], s["fresh"], s["again"], s["touched"]) == (6, 1, 3, 2, 3)
+        assert s["ddds"] == [("11", 2, 0), ("21", 1, 2)]
+    admin = login(app, "admin")
+    page = admin.get(f"/v2/comercial/bases/bases/{base_id}").get_data(as_text=True)
+    assert "3 de 6 já receberam ligação ou WhatsApp" in page and "Incluir quem já foi abordado (2)" in page
+    url = f"/v2/crm/bases-de-leads/{base_id}/pipeline"
+    said = admin.post(url, data={"quantidade": "4", "distribuir": "nao"}, follow_redirects=True).get_data(as_text=True)
+    assert "Só há 3 contato(s) sem card e nunca abordados" in said and _leads(app, base_id) == []
+    admin.post(url, data={"quantidade": "3", "distribuir": "nao"})
+    assert {l.phone for l in _leads(app, base_id)} == {PHONES[2], PHONES[3], PHONES[4]}
+    said = admin.post(url, data={"quantidade": "1", "distribuir": "nao"}, follow_redirects=True).get_data(as_text=True)
+    assert "já foram abordados" in said and len(_leads(app, base_id)) == 3
+    admin.post(url, data={"quantidade": "2", "distribuir": "nao", "ja_abordados": "1"})
+    assert len(_leads(app, base_id)) == 5

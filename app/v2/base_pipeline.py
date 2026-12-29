@@ -7,14 +7,17 @@ trabalhado" quando o telefone dele (ou o próprio contato) já tem card no CRM (
   na ordem da pirâmide da base (A, depois B, depois C, depois o resto) viram leads em Lead novo, com o nome, o
   telefone e o e-mail do contato. Sem SDR (o time direciona depois) ou já repartidos entre os SDRs, com quantos
   para cada (a soma tem de dar o total), um para cada por vez.
+- Já abordado (2.0.0-alfa.171): contato que já recebeu ligação, WhatsApp ou LinkedIn (tabela activity: época do
+  Pipedrive, planilhas e Fila). Fica fora do Criar cards, para ninguém ser abordado de novo, a não ser que o time marque
+  para incluir. E-mail não conta, porque o disparo vai para a base inteira.
 - Devolver para a base: os cards que vieram de uma base e ainda estão parados em Lead novo, sem nada feito, são
   desfeitos (o contato continua na base, sem card, e volta a ficar disponível).
 """
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 
 from ..goals import now_br
-from ..models import Base, Contact, db
+from ..models import Activity, Base, Contact, db
 from . import crm
 from .models import V2Cadence, V2Call, V2Lead, V2LeadEvent
 
@@ -27,22 +30,44 @@ def _has_card():
     return select(V2Lead.id).where(or_(V2Lead.phone == Contact.phone, V2Lead.contact_id == Contact.id)).exists()
 
 
-def _free(base_id: int, ddds=()):
+def _touched():
+    """Condição "o contato já foi abordado". O e-mail só identifica atividade que veio sem telefone, como em metrics.py."""
+    human = Activity.channel != "email"
+    return or_(select(Activity.id).where(Activity.phone == Contact.phone, human).exists(),
+               select(Activity.id).where(Activity.phone.is_(None), Activity.email == Contact.email, human).exists())
+
+
+def _free(base_id: int, ddds=(), touched: bool = False):
     query = Contact.query.filter(Contact.base_id == base_id, ~_has_card())
+    if not touched:
+        query = query.filter(~_touched())
     if ddds:
         query = query.filter(or_(*[Contact.phone.like(f"{d}%") for d in ddds]))
     return query
 
 
 def summary(base_id: int) -> dict:
-    """Quantos contatos a base tem, quantos já têm card e quantos estão livres, com os livres por DDD."""
-    total = db.session.scalar(select(func.count(Contact.id)).where(Contact.base_id == base_id)) or 0
+    """Quantos contatos a base tem, quantos já têm card, quantos já foram abordados e quantos estão livres. Dos sem card,
+    por DDD: (DDD, nunca abordados, já abordados)."""
     ddd = func.substr(Contact.phone, 1, 2)
-    by_ddd = dict(db.session.query(ddd, func.count(Contact.id))
-                  .filter(Contact.base_id == base_id, ~_has_card()).group_by(ddd).all())
-    free = sum(by_ddd.values())
-    return {"total": total, "free": free, "with_card": total - free, "ddds": sorted(by_ddd.items()),
-            "pct": 100.0 * (total - free) / total if total else 0.0}
+    rows = (db.session.query(ddd, case((_has_card(), 1), else_=0).label("card"),
+                             case((_touched(), 1), else_=0).label("touched"), Contact.id)
+            .filter(Contact.base_id == base_id).subquery())
+    total = with_card = approached = fresh = again = 0
+    ddds: dict[str, list[int]] = {}
+    for code, card, touched, n in db.session.query(rows.c[0], rows.c.card, rows.c.touched, func.count()).group_by(
+            rows.c[0], rows.c.card, rows.c.touched):
+        total += n
+        approached += n if touched else 0
+        if card:
+            with_card += n
+            continue
+        ddds.setdefault(code, [0, 0])[1 if touched else 0] += n
+        fresh, again = fresh + (0 if touched else n), again + (n if touched else 0)
+    return {"total": total, "free": fresh + again, "fresh": fresh, "again": again, "with_card": with_card,
+            "touched": approached, "ddds": [(code, *ddds[code]) for code in sorted(ddds)],
+            "pct": 100.0 * with_card / total if total else 0.0,
+            "touched_pct": 100.0 * approached / total if total else 0.0}
 
 
 def with_card_by_base() -> dict[int, int]:
@@ -85,21 +110,25 @@ def chosen_cadence(value) -> V2Cadence | None:
 
 
 def transfer(base, ddds, quantity, distribute: bool, quotas: dict, user_id: int,
-             cadence: V2Cadence | None = None) -> dict[int | None, int]:
+             cadence: V2Cadence | None = None, touched: bool = False) -> dict[int | None, int]:
     """Cria os cards em Lead novo. Devolve quantos ficaram com cada SDR (None = sem SDR). A cadência começa quando o
-    SDR dá o play no card (2.0.0-alfa.129)."""
+    SDR dá o play no card (2.0.0-alfa.129). Quem já foi abordado só entra com touched."""
     from ..priority import contact_tiers
 
     # DDD escolhido sem contato livre não vira "todos os DDDs": a conta dá zero e o pedido é recusado
     ddds = sorted({str(d).strip() for d in ddds if str(d).strip().isdigit() and len(str(d).strip()) == 2})
     quantity = _int(quantity)
-    available = _free(base.id, ddds).count()
+    available = _free(base.id, ddds, touched).count()
     if available == 0:
+        if not touched and _free(base.id, ddds, True).count():
+            raise crm.Refused("Todos os contatos sem card" + (" desses DDDs" if ddds else " desta base")
+                              + " já foram abordados. Marque a opção de incluir se quiser abordar de novo.")
         raise crm.Refused("Não há contatos sem card nesta base" + (" nesses DDDs." if ddds else "."))
     if quantity < 1:
         raise crm.Refused("Informe quantos leads vão para o Pipeline.")
     if quantity > available:
-        raise crm.Refused(f"Só há {available} contato(s) sem card{' nesses DDDs' if ddds else ''}.")
+        raise crm.Refused(f"Só há {available} contato(s) sem card{'' if touched else ' e nunca abordados'}"
+                          f"{' nesses DDDs' if ddds else ''}.")
     owners: list[int | None] = [None] * quantity
     if distribute:
         sdrs = {u.id: u for u in crm.sdr_choices()}
@@ -126,7 +155,7 @@ def transfer(base, ddds, quantity, distribute: bool, quotas: dict, user_id: int,
                     del left[uid]
 
     tiers = contact_tiers(base)
-    contacts = sorted(_free(base.id, ddds).all(),
+    contacts = sorted(_free(base.id, ddds, touched).all(),
                       key=lambda c: (TIER_ORDER.get(getattr(tiers.get(c.id), "key", ""), 3), c.id))[:quantity]
     names = crm.people()
     now = now_br()

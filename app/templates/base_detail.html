@@ -36,9 +36,14 @@
     {% if g.v2_shell %}{% set ps = pipeline_summary(base.id) %}
     {#- 2.0.0-alfa.75: trabalhado = já tem card no Pipeline (pelo telefone) -#}
     <div class="glass">
-      <span class="overline">{{ icon('activity', 14) }}Trabalhado</span>
+      <span class="overline">{{ icon('kanban', 14) }}No Pipeline</span>
       <span class="glass-value">{{ ps.pct|pct }}</span>
       <span class="glass-note">{{ ps.with_card|num }} de {{ ps.total|num }} contatos já têm card no Pipeline · {{ ps.free|num }} sem card</span>
+    </div>
+    <div class="glass">
+      <span class="overline">{{ icon('phone', 14) }}Já abordados</span>
+      <span class="glass-value">{{ ps.touched_pct|pct }}</span>
+      <span class="glass-note">{{ ps.touched|num }} de {{ ps.total|num }} já receberam ligação ou WhatsApp · {{ ps.fresh|num }} sem card e nunca abordados</span>
     </div>
     {% else %}
     <div class="glass">
@@ -395,10 +400,12 @@
     <div class="v2-pipe-form">
       <fieldset class="field">
         <legend>DDD <small class="muted">(nenhum marcado: todos os DDDs)</small></legend>
-        <div class="v2-pipe-ddds">{% for ddd, n in ps.ddds %}<label class="v2-pipe-ddd"><input type="checkbox" name="ddd" value="{{ ddd }}" data-count="{{ n }}"><span><b>{{ ddd }}</b><small>{{ n|num }}</small></span></label>{% endfor %}</div>
+        <div class="v2-pipe-ddds">{% for ddd, n, again in ps.ddds %}<label class="v2-pipe-ddd"><input type="checkbox" name="ddd" value="{{ ddd }}" data-count="{{ n }}" data-again="{{ again }}"><span><b>{{ ddd }}</b><small>{{ n|num }}</small></span></label>{% endfor %}</div>
       </fieldset>
+      {#- 2.0.0-alfa.171: quem já foi abordado (época do Pipedrive) fica de fora, a não ser que o time peça -#}
+      {% if ps.again %}<label class="check v2-pipe-again"><input type="checkbox" name="ja_abordados" value="1" data-pipe-again><span>Incluir quem já foi abordado ({{ ps.again|num }})<small class="muted">Já receberam ligação ou WhatsApp e não têm card. Sem marcar, ficam de fora.</small></span></label>{% endif %}
       <label class="field">Quantos leads vão virar card?
-        <span class="v2-pipe-qty"><input type="number" name="quantidade" min="1" max="{{ ps.free }}" required inputmode="numeric" data-pipe-qty><small class="muted">de <b data-pipe-max data-all="{{ ps.free }}">{{ ps.free|num }}</b> disponíveis</small><button type="button" class="btn btn-ghost btn-sm" data-pipe-all>Todos</button></span>
+        <span class="v2-pipe-qty"><input type="number" name="quantidade" min="1" max="{{ ps.fresh }}" required inputmode="numeric" data-pipe-qty><small class="muted">de <b data-pipe-max data-all="{{ ps.fresh }}" data-again="{{ ps.again }}">{{ ps.fresh|num }}</b> disponíveis</small><button type="button" class="btn btn-ghost btn-sm" data-pipe-all>Todos</button></span>
       </label>
       {#- 2.0.0-alfa.129: a cadência se escolhe aqui (saiu da ficha do lead) -#}
       <label class="field"><span>Cadência <span class="req">*</span></span>

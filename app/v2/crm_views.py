@@ -229,7 +229,8 @@ def crm_base_pipeline(base_id):
     try:
         cadence = base_pipeline.chosen_cadence(request.form.get("cadencia"))
         given = base_pipeline.transfer(base, request.form.getlist("ddd"), request.form.get("quantidade"),
-                                       request.form.get("distribuir") == "sim", quotas, current_user.id, cadence)
+                                       request.form.get("distribuir") == "sim", quotas, current_user.id, cadence,
+                                       touched=request.form.get("ja_abordados") == "1")
     except crm.Refused as refused:
         flash(str(refused), "error")
         return redirect(back)

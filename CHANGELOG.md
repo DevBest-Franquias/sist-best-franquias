@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.171] — 29/12/2026 · Quem já foi abordado não vira card de novo
+
+- **Criar cards no Pipeline**: contato que já recebeu ligação ou WhatsApp (na época do Pipedrive, por planilha ou pela Fila) fica de fora. Para
+  abordar de novo, é preciso marcar **Incluir quem já foi abordado**. E-mail não conta como abordagem.
+- **Tela da base**: quadro **Já abordados**, com quantos contatos já foram abordados e quantos nunca foram e ainda não têm card.
+
 ## [2.0.0-alfa.170] — 29/12/2026 · Formulário de qualificação e contrato na ficha do closer
 
 - Ficha do lead no Pipeline do Closer: a COF virou a seção 3, e entraram mais duas.

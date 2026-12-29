@@ -1928,6 +1928,10 @@ dialog { overscroll-behavior: contain; }
 .v2-pipe-ddd input:checked + span { background: var(--btn-primary-bg); border-color: transparent; color: #fff; }
 .v2-pipe-ddd input:checked + span small { color: rgba(255, 255, 255, .8); }
 .v2-pipe-ddd input:focus-visible + span { outline: 2px solid var(--focus-ring, var(--accent)); }
+.v2-pipe-ddd input:disabled + span { opacity: .45; cursor: default; }
+.v2-pipe-again { align-items: flex-start; margin: 0; font-weight: 600; }
+.v2-pipe-again input { flex: none; margin-top: 3px; }
+.v2-pipe-again small { display: block; font-weight: 400; }
 .v2-pipe-qty { display: flex; align-items: center; gap: 10px; font-weight: 400; }
 .v2-pipe-qty input { width: 140px; }
 .v2-pipe-sdrs { display: flex; flex-direction: column; gap: 8px; padding: var(--space-3); border-radius: 14px; border: 1px solid var(--border-subtle); background: var(--tint-1); }

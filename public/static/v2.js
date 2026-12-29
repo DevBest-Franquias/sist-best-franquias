@@ -1631,9 +1631,18 @@
   function refresh(form) {
     var boxes = form.querySelectorAll('input[name="ddd"]');
     var marked = 0, any = false;
-    boxes.forEach(function (b) { if (b.checked) { any = true; marked += Number(b.dataset.count); } });
+    // quem já foi abordado só entra na conta com a opção marcada (2.0.0-alfa.171)
+    var againBox = form.querySelector("[data-pipe-again]"), again = !!againBox && againBox.checked;
+    function count(d, base) { return Number(base) + (again ? Number(d.again) : 0); }
+    boxes.forEach(function (b) {
+      var n = count(b.dataset, b.dataset.count);
+      b.disabled = !n;
+      if (!n) b.checked = false;
+      b.parentNode.querySelector("small").textContent = n.toLocaleString("pt-BR");
+      if (b.checked) { any = true; marked += n; }
+    });
     var maxEl = form.querySelector("[data-pipe-max]");
-    var max = any ? marked : Number(maxEl.dataset.all);
+    var max = any ? marked : count(maxEl.dataset, maxEl.dataset.all);
     maxEl.textContent = max.toLocaleString("pt-BR");
     var qty = form.querySelector("[data-pipe-qty]");
     qty.max = max;
