@@ -298,7 +298,7 @@ def cof_formulario_whatsapp(envio_id):
     """Enviar o formulário de qualificação por WhatsApp, da ficha do lead: marca como enviado e abre a conversa."""
     from flask import jsonify
 
-    from . import cof_envio, cof_mensagens, crm
+    from . import atividades, cof_envio, cof_mensagens, crm
 
     item, lead = _envio(envio_id), _lead(request.form.get("lead"))
     if not _ligado() or lead is None or not crm.can_see(lead) or item.id not in {c.id for c in cof_telas.do_lead(lead)}:
@@ -313,6 +313,8 @@ def cof_formulario_whatsapp(envio_id):
               "O formulário só é enviado para leads que estão no pipeline do closer.", "error")
         return redirect(back)
     url = cof_mensagens.link_whatsapp(phone, cof_envio.mensagem_formulario(item))
+    atividades.message_sent(lead, current_user.id, again=item.status_qualificacao != "nao_enviada")
+    db.session.commit()
     if item.status_qualificacao == "nao_enviada":
         cof_envio.alterar_situacao(item, "status_qualificacao", "enviada", cof_envio.pessoa_de(current_user))
     if request.headers.get("X-Modal-Form") == "1":
@@ -359,9 +361,10 @@ def cof_whatsapp(envio_id):
         abort(404)
     modelo = db.session.get(cof_telas.V2CofModelo, item.modelo_cof_id)
     url = _whatsapp(item, modelo, _lead_da_cof(item, request.form.get("lead")))
+    lead, dono = _lead(request.form.get("lead")), _lead(item.lead_id)
+    if dono or lead:
+        atividades.message_sent(dono or lead, current_user.id, again=item.mandado_em is not None)
     cof_envio.registrar_whatsapp(item, cof_envio.pessoa_de(current_user))
-    lead = _lead(request.form.get("lead"))
-    dono = _lead(item.lead_id)
     try:  # 2.0.0-alfa.195: o envio já conclui a atividade Enviar COF
         feito = atividades.cof_enviada(dono, current_user.id) if dono else None
     except (atividades.Refused, crm.Refused) as refused:

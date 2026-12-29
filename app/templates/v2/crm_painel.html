@@ -40,13 +40,19 @@
   </form>
 </div>
 
-{#- os quatro números do período: cada um abre a sua análise embaixo -#}
+{#- os cinco números do período: cada um abre a sua análise embaixo -#}
 <nav class="pn-tiles" aria-label="Análises">
   <a href="{{ link(parte='ligacoes') }}" class="pn-tile {{ 'on' if section == 'ligacoes' }}" {% if section == 'ligacoes' %}aria-current="true"{% endif %}>
     <span class="pn-name">{{ icon('phone', 16) }}Ligações</span>
     <span class="pn-big"><b>{{ n.tries|num }}</b> {{ 'tentativa' if n.tries == 1 else 'tentativas' }}</span>
     <span class="pn-line">Contatos diferentes<b>{{ n.people|num }}</b></span>
     <span class="pn-line">Atendidas<b>{{ n.answered|num }}{% if n.answer_rate is not none %} ({{ n.answer_rate }}%){% endif %}</b></span>
+  </a>
+  <a href="{{ link(parte='mensagens') }}" class="pn-tile {{ 'on' if section == 'mensagens' }}" {% if section == 'mensagens' %}aria-current="true"{% endif %}>
+    <span class="pn-name">{{ icon('message-circle', 16) }}Mensagens enviadas</span>
+    <span class="pn-big"><b>{{ n.sent|num }}</b> {{ 'mensagem' if n.sent == 1 else 'mensagens' }}</span>
+    <span class="pn-line">Contatos diferentes<b>{{ n.text_people|num }}</b></span>
+    <span class="pn-line">Reenviadas<b>{{ n.resent|num }}</b></span>
   </a>
   <a href="{{ link(parte='agendadas') }}" class="pn-tile {{ 'on' if section == 'agendadas' }}" {% if section == 'agendadas' %}aria-current="true"{% endif %}>
     <span class="pn-name">{{ icon('calendar-plus', 16) }}Reuniões agendadas</span>
@@ -76,6 +82,7 @@
 
 {% set rules = {
   'ligacoes': 'Tentativa é cada clique em Ligar numa atividade de Ligação ou Ligação + WhatsApp, mesmo que seja o mesmo contato. Atendida é a ligação concluída com um resultado de Conectada. Quem liga sem a API4COM passou a ter as tentativas contadas em 29/12/2026.',
+  'mensagens': 'Cada clique em Enviar, Enviar mensagem ou Reenviar mensagem, os botões que abrem o WhatsApp, numa atividade da cadência ou fora dela.',
   'agendadas': 'Conta no dia em que a reunião foi criada. Reagendada é a segunda reunião em diante do mesmo lead.',
   'realizadas': 'Reuniões que o closer marcou como Compareceu, no dia da reunião.',
   'noshow': 'Por reunião: das que já passaram da data, quantas não aconteceram. Por lead: quem teve reunião, nunca compareceu e foi para Perdido, no dia em que foi, sobre os leads com desfecho (esses mais os que compareceram).'} %}

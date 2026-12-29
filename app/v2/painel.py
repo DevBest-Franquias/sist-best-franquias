@@ -6,6 +6,8 @@ O que conta em cada número:
 - contatos diferentes: potenciais franqueados com pelo menos uma tentativa, contados uma vez no dia (ou no período);
 - ligação atendida: atividade de ligação concluída com um dos resultados de Conectada, na hora do clique em Ligar (ou na do
   resultado, se não houve clique no mesmo dia);
+- mensagens enviadas (2.0.0-alfa.226): cada clique num botão que abre o WhatsApp com a mensagem (Enviar, Enviar mensagem e
+  Reenviar mensagem), em v2_message;
 - reuniões agendadas (a primeira do lead) e reagendadas (as seguintes): no dia em que foram criadas;
 - reuniões realizadas: as que o closer marcou como Compareceu, no dia da reunião;
 - no show por reunião: das reuniões cuja data já passou, as que não aconteceram, no dia da reunião. Sem resultado ainda, a
@@ -25,11 +27,11 @@ from ..goals import now_br
 from ..models import User, db
 from . import atividades as at
 from . import secoes
-from .models import V2Activity, V2Call, V2Dial, V2Lead, V2Meeting
+from .models import V2Activity, V2Call, V2Dial, V2Lead, V2Meeting, V2Message
 
 PERIODS = {"hoje": "Hoje", "ontem": "Ontem", "semana": "Esta semana", "mes": "Este mês", "mes_passado": "Mês passado",
            "ano": "Este ano"}
-SECTIONS = ("ligacoes", "agendadas", "realizadas", "noshow")
+SECTIONS = ("ligacoes", "mensagens", "agendadas", "realizadas", "noshow")
 MONTHLY_FROM = 62  # com mais dias que isso, a evolução é mês a mês
 MAX_DAYS = 732
 HOURS = (8, 19)  # faixa sempre visível no hora a hora; ligação fora dela alarga
@@ -66,6 +68,9 @@ class Num:
     tries: int = 0
     contacts: set = field(default_factory=set)
     answered: int = 0
+    sent: int = 0  # mensagens enviadas
+    resent: int = 0  # dessas, as reenviadas
+    texted: set = field(default_factory=set)
     first: int = 0  # reuniões agendadas
     again: int = 0  # reagendadas
     held: int = 0
@@ -83,6 +88,10 @@ class Num:
     @property
     def answer_rate(self) -> int | None:
         return _rate(self.answered, self.tries) if self.answered <= self.tries else None
+
+    @property
+    def text_people(self) -> int:
+        return len(self.texted)
 
     @property
     def booked(self) -> int:
@@ -175,6 +184,7 @@ def compute(ids: set[int], start: date, end: date) -> Panel:
     if ids:
         a, b = datetime.combine(start, time.min), datetime.combine(end + timedelta(days=1), time.min)
         _calls(panel, ids, a, b)
+        _messages(panel, ids, a, b)
         _meetings(panel, ids, a, b)
         _leads(panel, ids, a, b)
     return panel
@@ -223,6 +233,14 @@ def answered(ids: set[int], a: datetime, b: datetime) -> list[tuple]:
         if who in ids:
             out.append((when if when.date() == done_at.date() else done_at, who, lead_id))
     return out
+
+
+def _messages(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
+    for m in V2Message.query.filter(V2Message.user_id.in_(ids), V2Message.at >= a, V2Message.at < b):
+        for num in panel.targets(m.at, m.user_id):
+            num.sent += 1
+            num.resent += m.again
+            num.texted.add(m.lead_id)
 
 
 def _meetings(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
@@ -282,6 +300,7 @@ def top(values) -> int:
 COLUMNS = {
     "ligacoes": (("tries", "Tentativas", False), ("people", "Contatos diferentes", False), ("answered", "Atendidas", False),
                  ("answer_rate", "Taxa de atendimento", True)),
+    "mensagens": (("sent", "Enviadas", False), ("text_people", "Contatos diferentes", False), ("resent", "Reenviadas", False)),
     "agendadas": (("booked", "Total", False), ("first", "Agendadas", False), ("again", "Reagendadas", False)),
     "realizadas": (("held", "Realizadas", False), ("past", "Reuniões que passaram", False), ("show", "Comparecimento", True)),
     "noshow": (("noshow", "No show por reunião", True), ("past", "Reuniões que passaram", False),
@@ -290,12 +309,18 @@ COLUMNS = {
 }
 CHARTS = {
     "ligacoes": (("", (("tries", "Tentativas", "a"), ("answered", "Atendidas", "b"))),),
+    "mensagens": (("", (("sent", "Enviadas", "a"),)),),
     "agendadas": (("", (("first", "Agendadas", "a"), ("again", "Reagendadas", "c"))),),
     "realizadas": (("", (("held", "Realizadas", "b"),)),),
     "noshow": (("Por reunião", (("past", "Reuniões que passaram", "a"), ("missed", "Não aconteceram", "d"))),
                ("Por lead", (("leads", "Leads com desfecho", "a"), ("lead_lost", "Perdidos sem comparecer", "d")))),
 }
-MAIN = {"ligacoes": "tries", "agendadas": "booked", "realizadas": "held", "noshow": "noshow"}  # o que ordena os SDRs
+MAIN = {"ligacoes": "tries", "mensagens": "sent", "agendadas": "booked", "realizadas": "held", "noshow": "noshow"}
+# MAIN: o número que ordena os SDRs
+
+
+def _people(n: int) -> str:
+    return f"{n} contato{'' if n == 1 else 's'}"
 
 
 def cell(section: str, num: Num | None) -> tuple[str, str] | None:
@@ -303,7 +328,9 @@ def cell(section: str, num: Num | None) -> tuple[str, str] | None:
     if num is None:
         return None
     if section == "ligacoes" and (num.tries or num.answered):
-        return str(num.tries), f"{num.people} contatos · {num.answered} atend."
+        return str(num.tries), f"{_people(num.people)} · {num.answered} atend."
+    if section == "mensagens" and num.sent:
+        return str(num.sent), _people(num.text_people)
     if section == "agendadas" and num.booked:
         return str(num.booked), f"{num.first} ag. · {num.again} reag."
     if section == "realizadas" and num.past:

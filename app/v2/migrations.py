@@ -633,6 +633,18 @@ def _cliques_em_ligar(conn) -> None:
     """2.0.0-alfa.223: tabela v2_dial (criada pelo create_all)."""
 
 
+def _mensagens_enviadas(conn) -> None:
+    """2.0.0-alfa.226: tabela v2_message (criada pelo create_all), com as mensagens já registradas nos leads: as das
+    atividades (registro do lead) e as do ícone ao lado do telefone (atividade concluída)."""
+    conn.execute(text(
+        "INSERT INTO v2_message (user_id, lead_id, at, again) "
+        "SELECT user_id, lead_id, at, text LIKE 'WhatsApp reenviado: %' FROM v2_lead_event WHERE kind = 'whatsapp' "
+        "AND user_id IS NOT NULL AND (text LIKE 'WhatsApp enviado: %' OR text LIKE 'WhatsApp reenviado: %')"))
+    conn.execute(text(
+        "INSERT INTO v2_message (user_id, lead_id, at, again) SELECT done_by, lead_id, done_at, :off FROM v2_activity "
+        "WHERE kind = 'contato' AND type = 'whatsapp' AND done_by IS NOT NULL AND done_at IS NOT NULL"), {"off": False})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -673,6 +685,7 @@ MIGRATIONS = [
     (35, "2.0.0-alfa.219 · Metas e KPI’s no menu do Onboarding", _metas_do_onboarding),
     (36, "2.0.0-alfa.222 · assunto do e-mail da COF com o nome do candidato", _assunto_com_nome),
     (37, "2.0.0-alfa.223 · cliques em Ligar de quem liga pelo aparelho", _cliques_em_ligar),
+    (38, "2.0.0-alfa.226 · mensagens de WhatsApp enviadas", _mensagens_enviadas),
 ]
 
 

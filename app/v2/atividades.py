@@ -30,7 +30,7 @@ from ..goals import now_br
 from ..models import User, db
 from ..pipedrive import to_brasilia
 from . import variacoes
-from .models import V2Activity, V2Cadence, V2Document, V2Lead, V2LeadEvent, V2Meeting, V2Template
+from .models import V2Activity, V2Cadence, V2Document, V2Lead, V2LeadEvent, V2Meeting, V2Message, V2Template
 
 TYPES = {"ligacao": "Ligação", "whatsapp": "WhatsApp", "ligacao_whatsapp": "Ligação + WhatsApp",
          "video": "Videoconferência"}
@@ -1532,6 +1532,8 @@ def log_contact(lead: V2Lead, type_: str, user_id: int, template: V2Template | N
                           done=True, done_at=now, done_by=user_id, result="contato",
                           result_label="Mensagem enviada" if type_ == "whatsapp" else "Ligação feita")
     db.session.add(activity)
+    if type_ == "whatsapp":
+        message_sent(lead, user_id)
     lead.updated_at = now
     db.session.flush()
     return activity
@@ -1550,6 +1552,11 @@ def wa_link(phone: str, text: str) -> str:
     return f"https://wa.me/{digits}?text={quote(text)}"
 
 
+def message_sent(lead: V2Lead, user_id: int, again: bool = False) -> None:
+    """Clique que abre o WhatsApp com a mensagem: conta em Mensagens enviadas, no Painel (2.0.0-alfa.226)."""
+    db.session.add(V2Message(user_id=user_id, lead_id=lead.id, at=now_br(), again=bool(again)))
+
+
 def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, user_id: int, again: bool = False) -> str:
     """Registra o envio. Na atividade de envio liberada pela intensidade: conclui e abre o prazo de 2 dias úteis.
     `again` (2.0.0-alfa.166): reenvio de quem está Aguardando resposta, que não renova o prazo."""
@@ -1558,6 +1565,7 @@ def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, 
         raise Refused("Esta atividade não tem mensagem para reenviar.")
     if again and status == "aguardando":
         _log(lead, f"WhatsApp reenviado: {template.title}", user_id, kind="whatsapp")
+        message_sent(lead, user_id, again=True)
         lead.updated_at = now
         db.session.commit()
         if activity.kind == "confirm":
@@ -1566,6 +1574,7 @@ def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, 
     if status == "aguardando":
         raise Refused("A mensagem desta atividade já foi enviada e está aguardando resposta.")
     _log(lead, f"WhatsApp {'reenviado' if again else 'enviado'}: {template.title}", user_id, kind="whatsapp")
+    message_sent(lead, user_id, again)
     if activity.kind == "wa_send" and activity.is_open:
         due = wa_deadline(lead.sdr_id, now)
         activity.done, activity.done_at, activity.done_by = True, now, user_id

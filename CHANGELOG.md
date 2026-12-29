@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.226] — 29/12/2026 · Painel: Mensagens enviadas
+
+- O **Painel** do Comercial ganha **Mensagens enviadas**, ao lado de Ligações: conta cada clique nos botões que abrem o WhatsApp (Enviar,
+  Enviar mensagem e Reenviar mensagem), na cadência ou fora dela. Por SDR e dia a dia, com contatos diferentes e reenviadas.
+- As mensagens enviadas antes desta versão entram na conta, pelos registros dos leads (tabela `v2_message`).
+
 ## [2.0.0-alfa.225] — 29/12/2026 · Metas de ligações com a mesma conta do Painel
 
 - Em **Metas e KPI's**, **Ligações realizadas** passa a contar cada clique em Ligar (antes, uma vez por atividade), e **Ligações

@@ -442,6 +442,19 @@ class V2Dial(db.Model):
     at = db.Column(db.DateTime, nullable=False, index=True)  # horário de Brasília
 
 
+class V2Message(db.Model):
+    """Mensagem de WhatsApp enviada: cada clique num botão que abre a conversa com o potencial franqueado (2.0.0-alfa.226).
+    A migração trouxe as de antes, pelos registros dos leads."""
+
+    __tablename__ = "v2_message"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False, index=True)  # User.id
+    lead_id = db.Column(db.Integer, nullable=False, index=True)  # V2Lead.id
+    at = db.Column(db.DateTime, nullable=False, index=True)  # horário de Brasília
+    again = db.Column(db.Boolean, nullable=False, default=False)  # Reenviar
+
+
 class V2Notice(db.Model):
     """Notificação de uma pessoa (avisos.py, 2.0.0-alfa.167): aparece no sino e num aviso na tela."""
 
