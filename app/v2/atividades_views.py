@@ -300,17 +300,23 @@ def crm_contato_mensagem(lead_id):
         return redirect(back)
     if request.method == "GET":
         return render_template("v2/contato_mensagem.html", lead=lead, back=back,
-                               messages=at.contact_messages(lead, current_user), **_common())
+                               messages=at.contact_messages(lead, current_user),
+                               variables=at.contact_variables(lead, current_user), **_common())
     try:
         if not lead.phone:
             raise at.Refused("Este lead não tem telefone.")
         chosen, _, pick = request.form.get("mensagem", "").partition(":")  # a variação que a pessoa viu na janela
         template = db.session.get(V2Template, int(chosen)) if chosen.isdecimal() else None
-        if template is None:
+        if "texto" in request.form:  # 2.0.0-alfa.218: vai o texto que ficou na janela, editado ou escrito do zero
+            text = at.contact_text(request.form["texto"], lead, current_user)
+        elif template is None:
             raise at.Refused("Escolha a mensagem.")
-        url = at.wa_link(lead.phone, at.draw(template, None, lead, current_user,
-                                             int(pick) if pick.isdecimal() else None))
+        else:
+            text = at.draw(template, None, lead, current_user, int(pick) if pick.isdecimal() else None)
+        url = at.wa_link(lead.phone, text)
     except at.Refused as refused:
+        if request.headers.get("X-Modal-Form") == "1":  # a janela fica aberta, com o texto
+            return jsonify(errors=[str(refused)])
         flash(str(refused), "error")
         return redirect(back)
     at.log_contact(lead, "whatsapp", current_user.id, template)

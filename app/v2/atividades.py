@@ -1485,20 +1485,47 @@ def _filled(text: str, values: dict) -> tuple[str, str]:
 CONTACT_KIND = "contato"
 
 
+CONTACT_OPTIONS = 6  # quantas variações de cada mensagem vão para a janela (botão Outra variação)
+
+
 def contact_messages(lead: V2Lead, sender) -> list[dict]:
-    """As mensagens cadastradas, com a variação que vai sair e os dados do lead; `missing`: por que ainda não dá para mandar."""
+    """As mensagens cadastradas, com algumas variações já preenchidas com os dados do lead; `missing`: por que ainda não dá
+    para mandar."""
     values, out = variables(lead, sender=sender), []
     for template in sorted(templates(), key=lambda t: t.title.casefold()):
-        options = variations(template)
-        pick = random.randrange(len(options))
-        text, missing = _filled(options[pick], values)
-        out.append({"id": f"{template.id}:{pick}", "title": template.title, "text": text, "missing": missing})
+        found = variations(template)
+        picks = random.sample(range(len(found)), min(CONTACT_OPTIONS, len(found)))
+        filled = [_filled(found[i], values) for i in picks]
+        missing = filled[0][1]
+        out.append({"id": f"{template.id}:{picks[0]}", "title": template.title, "missing": missing,
+                    "vars": template_vars(template.text), "options": [] if missing else [text for text, gap in filled if not gap]})
     return sorted(out, key=lambda m: bool(m["missing"]))
+
+
+def contact_variables(lead: V2Lead, sender) -> list[dict]:
+    """As variáveis com o valor neste lead (vazio: o lead ainda não tem). As que ele tem vêm primeiro."""
+    values = variables(lead, sender=sender)
+    out = [{"name": name, "label": label.split(" (")[0], "value": values.get(name, "")} for name, label in VARS]
+    return sorted(out, key=lambda v: not v["value"])
+
+
+def contact_text(text: str, lead: V2Lead, sender) -> str:
+    """O texto que a pessoa deixou na janela. Variável digitada à mão também é preenchida."""
+    text = (text or "").replace("\r\n", "\n").strip()
+    if not text:
+        raise Refused("Escolha uma mensagem ou escreva o texto.")
+    if len(text) > 4000:
+        raise Refused("A mensagem passou de 4.000 letras. Diminua o texto.")
+    ready, missing = _filled(text, variables(lead, sender=sender))
+    if missing:
+        raise Refused(f"O texto usa {missing}, e este lead ainda não tem.")
+    return ready
 
 
 def log_contact(lead: V2Lead, type_: str, user_id: int, template: V2Template | None = None) -> V2Activity:
     now = now_br()
-    title = f"WhatsApp: {template.title}" if template is not None else "Ligação para o potencial franqueado"
+    title = (f"WhatsApp: {template.title}" if template is not None else
+             "WhatsApp para o potencial franqueado" if type_ == "whatsapp" else "Ligação para o potencial franqueado")
     activity = V2Activity(lead_id=lead.id, owner_id=ver_como.person_id(user_id), type=type_, title=title[:MAX_TITLE],
                           due_at=now.replace(second=0, microsecond=0), kind=CONTACT_KIND,
                           template_id=template.id if template is not None else None, created_at=now, created_by=user_id,

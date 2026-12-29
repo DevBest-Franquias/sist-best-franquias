@@ -9,6 +9,21 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.218] — 29/12/2026 · Enviar mensagem com o texto ao lado, para editar; contrato sem PDF não é escolhido
+
+- **Enviar mensagem** (ícone do WhatsApp ao lado do telefone): a lista de mensagens fica de um lado e, do outro, a escolhida aparece
+  inteira, já com os dados do lead, para editar antes de enviar. Também dá para escrever do zero.
+- **Outra variação** troca o texto por outro com o mesmo sentido.
+- **Variáveis**: aparecem embaixo do texto, com destaque nas que a mensagem usa. Clicar insere o dado do lead onde está o cursor; as que o
+  lead ainda não tem ficam apagadas.
+- Se algo impede o envio, a janela continua aberta com o texto.
+- **Ícone de ligar**: com o mouse em cima, fica roxo cheio, com a mesma força do verde da mensagem.
+- **Gerar contrato**: o tipo que ainda não tem contrato em PDF fica apagado, não dá para clicar e o motivo aparece com o mouse em cima.
+  Ele é liberado sozinho quando o PDF for enviado em Modelos.
+- **Gerar contrato** e **Gerar aditivo**: saiu o "Envio de COF" de cima do título.
+- **Confira as variáveis**: saíram os textos verdes de onde veio cada dado e o "Nada pendente.". Embaixo do campo só aparece Falta preencher, e
+  no rodapé, quantos campos ficarão vazios.
+
 ## [2.0.0-alfa.217] — 29/12/2026 · Pagamento: quantidade de parcelas
 
 - Quando a forma de pagamento é parcelada, na entrada ou no restante, abre a **Quantidade de parcelas** (de 2 a 24), com o valor de cada

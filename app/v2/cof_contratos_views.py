@@ -63,7 +63,8 @@ def _qs(envio, ficha) -> dict:
 def _form(envio, sem, tipo_param, q, base=None, erro=None, enviados=None, status=200):
     """Passos 1 (candidato), 2 (tipo) e 3 (variáveis) de "Gerar contrato"."""
     ctx = {"envio": envio, "sem": sem, "q": q, "erro": erro, "ligado": _ligado(), "t": cof_telas, "doc": "contrato", "ficha": _ficha(),
-           "novo_ep": "v2.cof_contrato_novo", "lista_ep": "v2.cof_contratos", "extra_qs": {}, "so_formulario": True}
+           "novo_ep": "v2.cof_contrato_novo", "lista_ep": "v2.cof_contratos", "extra_qs": {}, "so_formulario": True,
+           "sem_pdf": [t for t in regras.TIPOS if regras.modelo_atual(t) is None]}
     if envio is None and not sem:
         candidatos = regras.buscar_candidatos(q, so_com_formulario=True)
         return render_template("v2/cof_contrato_novo.html", candidatos=candidatos, closers=_closers(candidatos),

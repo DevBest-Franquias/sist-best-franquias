@@ -1410,17 +1410,15 @@ a.v2-cof-model.is-on { border-color: var(--text-brand); background: var(--surfac
 .v2-contrato-conf { position: relative; display: flex; align-items: center; gap: 4px; margin: 0 0 var(--space-3); }
 .v2-contrato-conf .bp-tip { position: static; }
 .v2-contrato-conf .bp-tip-box { top: calc(100% + 4px); bottom: auto; left: 0; right: auto; width: 420px; max-width: 100%; }
-.v2-contrato-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-4); }
+.v2-contrato-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .v2-contrato-campo { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .v2-contrato-campo.is-wide { grid-column: 1 / -1; }
 .v2-contrato-campo label { font-weight: 600; margin: 0; }
 .v2-contrato-campo textarea { width: 100%; }
 .v2-contrato > .card { margin: 0; }
 .v2-contrato-campo.is-missing input, .v2-contrato-campo.is-missing select, .v2-contrato-campo.is-missing textarea { border-color: var(--warning-text, var(--warning)); background: var(--warning-soft); }
-.v2-contrato-origem { font-size: var(--fs-caption); }
-.v2-contrato-origem.is-falta { font-weight: 600; color: var(--warning-text, inherit); }
-.v2-contrato-origem.is-plataforma { color: var(--success); }
-.v2-contrato-origem.is-manual { color: var(--text-muted, inherit); }
+.v2-contrato-falta { font-size: var(--fs-caption); font-weight: 600; color: var(--warning-text, inherit); }
+.v2-contrato-falta[hidden] { display: none; }
 @media (max-width: 640px) { .v2-contrato-campos { grid-template-columns: minmax(0, 1fr); } }
 .v2-contrato-previa { margin-top: var(--space-4); padding: var(--space-3); border-radius: var(--radius-md, 10px); background: var(--surface-brand-soft, var(--surface-subtle)); }
 .v2-contrato-previa .overline { margin: 0; }
@@ -2838,16 +2836,11 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .v2-dl .bp-fone { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .bp-fone-do { display: inline-flex; gap: 6px; margin: -4px 0; }
 .bp-fone-do > * { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 9px; background: var(--surface-brand-soft); color: var(--text-brand); cursor: pointer; }
-.bp-fone-do > a:hover { background: var(--tint-2); color: var(--text-brand); }
+.bp-fone-do > :is(a, button):not(.is-wa, [disabled], [aria-disabled]):hover { background: var(--btn-primary-bg); color: #fff; }
 .bp-fone-do > .is-wa { background: var(--success-soft); color: var(--success); }
 .bp-fone-do > a.is-wa:hover { background: var(--success); color: #fff; }
 .bp-fone-do > [disabled] { opacity: .45; cursor: not-allowed; }
 .bp-fone-do > [aria-disabled] { opacity: .5; pointer-events: none; }
-.bp-msgs { display: flex; flex-direction: column; gap: var(--space-2); max-height: min(58vh, 480px); overflow-y: auto; margin: var(--space-4) -8px 0 0; padding: 0 8px 0 0; border: 0; min-width: 0; }
-.bp-msgs .bp-ropt { flex: none; align-items: flex-start; margin: 0; }
-.bp-msgs .bp-ropt input { margin-top: 3px; }
-.bp-msgs .bp-ropt small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.bp-msgs .bp-ropt:has(input:checked) small { display: block; white-space: pre-line; }
 
 /* Pagamento: entrada e restante em quadros separados (2.0.0-alfa.215) */
 .v2-pay { display: grid; gap: 14px; }
@@ -2879,3 +2872,37 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 /* Pagamento: quantidade de parcelas e valor de cada uma (2.0.0-alfa.217) */
 .v2-pay-parts { margin-top: 14px; }
 .v2-pay-each { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--text-muted); }
+
+/* Enviar mensagem: a lista de um lado e, do outro, o texto inteiro para editar (2.0.0-alfa.218) */
+.bp-msg2 { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-5); margin-top: var(--space-5); }
+.bp-msg2-list { position: relative; margin: 0; padding: 0; border: 0; min-width: 0; min-height: 320px; }
+.bp-msg2-list > legend, .bp-msg2-h > label, .bp-msg2-l { padding: 0; font-size: 13px; font-weight: 600; color: var(--text-strong); }
+.bp-msg2-list > legend { float: left; width: 100%; height: 32px; margin: 0; line-height: 32px; }
+.bp-msg2-list > legend + div { clear: both; }
+.bp-msg2-h { display: flex; align-items: center; justify-content: space-between; height: 32px; margin: 0 0 var(--space-2); }
+.bp-msg2-h > * { margin: 0; }
+.bp-msg2-list > div { display: flex; flex-direction: column; gap: 6px; padding-right: 8px; overflow-y: auto; }
+.bp-msg2-list .bp-ropt { flex: none; gap: 10px; margin: 0; padding: 9px 12px; font-size: 13.5px; line-height: 1.35; }
+.bp-msg2-list .bp-ropt input { margin: 0; }
+.bp-msg2-text { display: flex; flex-direction: column; min-width: 0; }
+.bp-msg2-text textarea { width: 100%; min-height: 220px; margin: 0; line-height: 1.55; resize: vertical; }
+.bp-msg2-l { margin: var(--space-4) 0 0; }
+.bp-msg2-l > span { margin-left: 4px; font-weight: 400; color: var(--text-muted); }
+.bp-msg2-text .bp-vars > button { cursor: pointer; }
+.bp-msg2-text .bp-vars > button:disabled { opacity: .45; cursor: not-allowed; }
+@media (min-width: 721px) {
+  /* a lista rola na altura do texto, sem esticar a janela */
+  .bp-msg2-list > div { position: absolute; inset: 40px 0 0; }
+}
+@media (max-width: 720px) {
+  .bp-msg2 { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .bp-msg2-list { min-height: 0; }
+  .bp-msg2-list > div { max-height: 170px; }
+  .bp-msg2-text textarea { min-height: 0; height: 170px; }
+}
+
+/* Gerar contrato: tipo ainda sem PDF (2.0.0-alfa.218) */
+.v2-cof-model.is-off { position: relative; cursor: not-allowed; border-style: dashed; }
+.v2-cof-model.is-off > span:first-child { opacity: .5; }
+.v2-cof-model.is-off > .bp-tip-box { display: block; right: auto; left: 0; }
+.v2-cof-model.is-off:is(:hover, :focus-visible) > .bp-tip-box { opacity: 1; visibility: visible; }

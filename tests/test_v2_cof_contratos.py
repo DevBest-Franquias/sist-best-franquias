@@ -204,6 +204,12 @@ def test_previa_antes_da_virada(app, r2):
     assert "foi atualizado enquanto você preenchia" in velho.get_data(as_text=True)
     sem_modelo = closer.get(f"/v2/cof/contratos/novo?envio={ENVIO_ID}&tipo=sala_comercial").get_data(as_text=True)
     assert "Ainda não há modelo de contrato Sala comercial" in sem_modelo
+    # 2.0.0-alfa.218: o tipo sem PDF não é clicável e diz o motivo
+    page = closer.get(f"/v2/cof/contratos/novo?envio={ENVIO_ID}").get_data(as_text=True)
+    assert "tipo=sala_comercial" not in page and "tipo=home_office" in page
+    assert "Ainda não há contrato em PDF para Sala comercial/Loja física." in page and page.count("is-off") == 1
+    # só a pendência aparece embaixo do campo
+    assert "Nada pendente" not in page and "Do envio da COF" not in page and 'hidden>Falta preencher<' in page
     assert closer.post("/v2/cof/contratos/x/excluir").status_code in (302, 403)
 
 

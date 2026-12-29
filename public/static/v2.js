@@ -996,7 +996,7 @@
     if (!form.matches || !form.matches("form[data-wa-go]")) return;
     e.preventDefault();
     if (form.dataset.sending) return;
-    var app = waMobile || waUseApp() || form.hasAttribute("data-wa-app"), tab = app ? null : window.open("", "bp-whatsapp"), btn = form.querySelector("button");
+    var app = waMobile || waUseApp() || form.hasAttribute("data-wa-app"), tab = app ? null : window.open("", "bp-whatsapp"), btn = form.querySelector("button[type=submit]") || form.querySelector("button");
     if (!app && !tab) {
       toast([{ text: "O navegador bloqueou a abertura do WhatsApp. Libere os pop-ups deste site e clique de novo.", kind: "error" }]);
       return;
@@ -1021,6 +1021,29 @@
       })
       .catch(function () { fail("Não deu para enviar. Confira a internet e tente de novo."); });
   }, true);
+  // 2.0.0-alfa.218: janela Enviar mensagem. A escolhida aparece inteira ao lado, para editar; Outra variação troca o texto e
+  // as variáveis entram onde está o cursor, já com o valor do lead. Em destaque, as que a mensagem escolhida usa.
+  function waWrite(form, step) {
+    var c = form.querySelector("input[name=mensagem]:checked"), area = form.querySelector("textarea[name=texto]");
+    if (!c) return;
+    var all = JSON.parse(c.dataset.waOptions || "[]"), i = step ? ((+c.dataset.at || 0) + step) % all.length : +c.dataset.at || 0;
+    var used = (c.dataset.waVars || "").split(" ");
+    c.dataset.at = i; area.value = all[i] || ""; area.scrollTop = 0;
+    form.querySelector("[data-wa-another]").hidden = all.length < 2;
+    form.querySelectorAll("[data-wa-var]").forEach(function (b) { b.classList.toggle("brand", used.indexOf(b.dataset.waVar) >= 0); });
+  }
+  document.addEventListener("change", function (e) {
+    var form = e.target.name === "mensagem" && e.target.closest("form[data-wa-write]");
+    if (form) waWrite(form, 0);
+  });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("form[data-wa-write] :is([data-wa-another], [data-wa-var])");
+    if (!b) return;
+    if (b.hasAttribute("data-wa-another")) { waWrite(b.form, 1); return; }
+    var area = b.form.querySelector("textarea[name=texto]");
+    var from = area.selectionStart, to = area.selectionEnd;
+    area.focus(); area.setRangeText(b.dataset.value, from, to, "end");
+  });
   document.addEventListener("change", function (e) {
     if (!e.target.matches || !e.target.matches("[data-wa-where]")) return;
     try { localStorage.setItem(WA_KEY, e.target.value); } catch (err) { /* sem armazenamento */ }

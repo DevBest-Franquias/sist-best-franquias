@@ -1,25 +1,38 @@
 {% extends "v2/layout.html" %}
 {% block title %}Mensagem para {{ lead.name }}{% endblock %}
-{#- Ícone do WhatsApp ao lado do telefone (2.0.0-alfa.208): escolhe a mensagem e abre o WhatsApp com ela pronta -#}
+{#- Ícone do WhatsApp ao lado do telefone (2.0.0-alfa.208). Desde a 2.0.0-alfa.218: as mensagens de um lado e, do outro, o
+    texto inteiro, que dá para editar, com as variáveis -#}
 {% block content %}
-<div class="bp-modal" data-modal-body>
+<div class="bp-modal bp-modal-wide" data-modal-body>
   <header class="dialog-head">
     <div><h2>Enviar mensagem</h2><p class="muted">{{ lead.name }} · {{ lead.phone|phone }}</p></div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
-  {% if messages|rejectattr('missing')|list %}
-  <form method="post" action="{{ url_for('v2.crm_contato_mensagem', lead_id=lead.id) }}" data-wa-go>
+  <form method="post" action="{{ url_for('v2.crm_contato_mensagem', lead_id=lead.id) }}" data-wa-go data-wa-write>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back }}">
-    <fieldset class="bp-msgs"><legend class="visually-hidden">Mensagem</legend>
-      {% for m in messages %}
-      <label class="bp-ropt{{ ' is-off' if m.missing }}"><input type="radio" name="mensagem" value="{{ m.id }}" required{{ ' disabled' if m.missing }}>
-        <span><b>{{ m.title }}</b><small>{% if m.missing %}Falta {{ m.missing }}{% else %}{{ m.text }}{% endif %}</small></span></label>
-      {% endfor %}
-    </fieldset>
+    <div class="bp-msg2">
+      {% if messages %}
+      <fieldset class="bp-msg2-list"><legend>Mensagens</legend>
+        <div>
+        {% for m in messages %}
+        <label class="bp-ropt{{ ' is-off' if m.missing }}"><input type="radio" name="mensagem" value="{{ m.id }}"{{ ' disabled' if m.missing }} data-wa-options="{{ m.options|tojson|forceescape }}" data-wa-vars="{{ m.vars|join(' ') }}">
+          <span>{{ m.title }}{% if m.missing %}<small>Falta {{ m.missing }}</small>{% endif %}</span></label>
+        {% endfor %}
+        </div>
+      </fieldset>
+      {% endif %}
+      <div class="bp-msg2-text">
+        <div class="bp-msg2-h"><label for="wa-texto">Texto que será enviado</label><button type="button" class="btn btn-ghost btn-sm" data-wa-another hidden>{{ icon('sparkles', 14) }}Outra variação</button></div>
+        <textarea id="wa-texto" name="texto" rows="9" required maxlength="4000" placeholder="{{ 'Escolha uma mensagem na lista ou escreva aqui.' if messages else 'Escreva a mensagem aqui.' }}"></textarea>
+        <p class="bp-msg2-l" id="wa-vars">Variáveis <span>clique para inserir no texto</span></p>
+        <div class="bp-vars" role="group" aria-labelledby="wa-vars">
+          {% for v in variables %}<button type="button" class="bp-bd" data-wa-var="{{ v.name }}" data-value="{{ v.value }}" title="{{ v.value or 'Este lead ainda não tem' }}"{{ ' disabled' if not v.value }}>{{ v.label }}</button>{% endfor %}
+        </div>
+      </div>
+    </div>
     <div class="form-actions">
       <button class="btn btn-sm bp-wa" type="submit">{{ icon('message-circle', 14) }}Enviar mensagem</button>
     </div>
   </form>
-  {% else %}<p class="muted">Nenhuma mensagem pronta para este lead. Cadastre em Mensagens.</p>{% endif %}
 </div>
 {% endblock %}

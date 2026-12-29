@@ -140,8 +140,7 @@ def test_mensagem_ao_lado_do_telefone(app, r2):  # noqa: F811
         two.variations_json = '["Oi, {{primeiro_nome}}!", "Olá, {{primeiro_nome}}!"]'
         db.session.commit()
     page = closer.get(url).get_data(as_text=True)
-    assert (f"Oi, {first}!" in page and f'value="{ids["Oi"]}:0"' in page) or (
-        f"Olá, {first}!" in page and f'value="{ids["Oi"]}:1"' in page)  # a que aparece é a que sai
+    assert f"Oi, {first}!" in page and f'name="mensagem" value="{ids["Oi"]}:' in page
     assert "Falta o link da reunião online" in page
     for bad in (ids["Sala"], ""):  # falta dado no lead, ou nada escolhido
         assert "whatsapp" not in (closer.post(url, data={"mensagem": bad}, headers=head).get_json(silent=True) or {})
