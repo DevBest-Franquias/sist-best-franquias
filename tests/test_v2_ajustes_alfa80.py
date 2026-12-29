@@ -35,6 +35,8 @@ def test_reuniao_no_foco_com_qualificacao_e_local(app, mode, place, link, want, 
     assert 'data-dialog-open="qualificacao"' in item and "Qualificação SDR" in item
     for text in want:
         assert text in item
+    chips = item.split("bp-fchips")[1].split('class="bp-fown"')[0]  # 2.0.0-alfa.192: formato e, depois, a presença
+    assert chips.index("bp-meet-mode") < chips.index("bp-confirm")
     for text in not_want:
         assert text not in item
 

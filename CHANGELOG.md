@@ -9,6 +9,10 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.192] — 29/12/2026 · Formato antes da confirmação em Foco
+
+- **Ficha do lead → Foco**: na atividade da reunião, Online/Presencial fica logo antes da confirmação, os dois na linha de baixo da data.
+
 ## [2.0.0-alfa.191] — 29/12/2026 · Confirmação ao lado do formato da reunião
 
 - **Ficha do lead → Agendamento de reunião**: a confirmação da presença fica ao lado de Online/Presencial, e a data desce um pouco.

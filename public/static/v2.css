@@ -2748,3 +2748,4 @@ label.field .v2-copy input:not([type=checkbox]):not([type=radio]) { margin: 0; }
 .bp-fwhen .bp-meet-mode { gap: 4px; padding: 2px 9px; font-size: 12px; }
 .bp-fwhere { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; color: var(--text-body); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
 .bp-fwhere .icon { flex: none; margin-top: 2px; color: var(--text-brand); }
+.bp-fchips { gap: 6px 8px; margin: 5px 0 2px; }
