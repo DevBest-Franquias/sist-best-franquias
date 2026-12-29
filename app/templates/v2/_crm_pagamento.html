@@ -6,28 +6,35 @@
   <summary><span class="num">6</span><span>Pagamento</span><span class="bp-bd {{ pagamento.cor }}">{{ pagamento.status }}</span>{% if pagamento.filled %}<button type="button" class="bp-sec-edit" data-sec-edit title="Editar o pagamento" aria-label="Editar o pagamento">{{ icon('pencil', 14) }}</button>{% endif %}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
   {% if pagamento.filled %}
   <div class="bp-sb" data-sec-view>
-    <div class="v2-cof-card v2-pay">
-      <dl>
-        {{ linha('Entrada', t.pag_entrada_valor if t.pag_entrada == 'Sim' and t.pag_entrada_valor else ('Sim, falta o valor' if t.pag_entrada == 'Sim' else t.pag_entrada)) }}
+    {#- 2.0.0-alfa.215: entrada e restante em quadros separados, na leitura e no preenchimento -#}
+    <div class="v2-pay">
+      <dl class="v2-pay-total">{{ linha('Valor negociado na taxa de franquia', t.pag_negociado_valor) }}</dl>
+      <section class="v2-pay-box"><h3>Entrada</h3><dl>
+        {{ linha('Valor' if t.pag_entrada == 'Sim' and t.pag_entrada_valor else 'Terá entrada?', t.pag_entrada_valor if t.pag_entrada == 'Sim' and t.pag_entrada_valor else ('Sim, falta o valor' if t.pag_entrada == 'Sim' else t.pag_entrada)) }}
         {% if t.pag_entrada == 'Sim' %}{{ linha('Forma de pagamento', t.pag_entrada_forma) }}{% endif %}
-      </dl>
-      <dl>
-        {{ linha('Valor restante', t.pag_restante_valor) }}
+      </dl></section>
+      <section class="v2-pay-box"><h3>Restante da taxa de franquia</h3><dl>
+        {{ linha('Valor', t.pag_restante_valor) }}
         {{ linha('Forma de pagamento', t.pag_restante_forma) }}
-      </dl>
+      </dl></section>
       {% if t.pag_obs %}<div class="v2-pay-obs"><span>Observações extras</span><p>{{ t.pag_obs }}</p></div>{% endif %}
     </div>
   </div>
   {% endif %}
   <form class="bp-sb v2-pay-form" method="post" action="{{ url_for('v2.crm_pagamento', lead_id=lead.id) }}" data-sec-form {{ 'hidden' if pagamento.filled }}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field">Valor negociado na taxa de franquia<input name="pag_negociado_valor" value="{{ t.pag_negociado_valor }}" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="R$ 0,00" data-money></label>
+    <section class="v2-pay-box"><h3>Entrada</h3><div>
     <fieldset class="field"><legend>Terá entrada?</legend><div class="bp-yesno">{% for v in ('Sim', 'Não') %}<label><input type="radio" name="pag_entrada" value="{{ v }}" {{ 'checked' if t.pag_entrada == v }}><span>{{ v }}</span></label>{% endfor %}</div></fieldset>
     <div class="v2-pay-in" data-pay-in {{ 'hidden' if t.pag_entrada != 'Sim' }}>
       <label class="field">Valor da entrada<input name="pag_entrada_valor" value="{{ t.pag_entrada_valor }}" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="R$ 0,00" data-money></label>
       <label class="field">Forma de pagamento{{ formas('pag_entrada_forma', pagamento.formas_entrada, t.pag_entrada_forma) }}</label>
     </div>
-    <label class="field">Valor restante da taxa de franquia<input name="pag_restante_valor" value="{{ t.pag_restante_valor }}" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="R$ 0,00" data-money></label>
+    </div></section>
+    <section class="v2-pay-box"><h3>Restante da taxa de franquia</h3><div>
+    <label class="field">Valor restante<input name="pag_restante_valor" value="{{ t.pag_restante_valor }}" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="R$ 0,00" data-money></label>
     <label class="field">Forma de pagamento{{ formas('pag_restante_forma', pagamento.formas_restante, t.pag_restante_forma) }}</label>
+    </div></section>
     <label class="field">Observações extras<textarea name="pag_obs" rows="3" maxlength="{{ pagamento.max_obs }}">{{ t.pag_obs }}</textarea></label>
     <div class="form-actions bp-form-foot">{% if pagamento.filled %}<button class="btn btn-sm" type="button" data-sec-cancel>Cancelar</button>{% endif %}<button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar pagamento</button></div>
   </form>

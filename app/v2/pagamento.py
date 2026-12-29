@@ -1,5 +1,5 @@
-"""Pagamento da taxa de franquia, na ficha do lead no Pipeline Closer (2.0.0-alfa.205): entrada, valor restante, formas de
-pagamento e observações. Fica em V2Lead.data (chaves pag_*) e pode ser salvo aos poucos."""
+"""Pagamento da taxa de franquia, na ficha do lead no Pipeline Closer (2.0.0-alfa.205): valor negociado, entrada, valor
+restante, formas de pagamento e observações. Fica em V2Lead.data (chaves pag_*) e pode ser salvo aos poucos."""
 
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ RESTANTE_FORMAS = ("Pix à vista", "Pix programado", "Crédito à vista", "Créd
                    "Crédito parcelado (recorrência)", "Boleto à vista", "Boleto parcelado (parcelas iguais)",
                    "Boleto parcelado (gradativo)")
 # chave, nome, tipo (ou as opções)
-FIELDS = (("pag_entrada", "Terá entrada?", ("Sim", "Não")),
+FIELDS = (("pag_negociado_valor", "Valor negociado na taxa de franquia", "money"),  # 2.0.0-alfa.215
+          ("pag_entrada", "Terá entrada?", ("Sim", "Não")),
           ("pag_entrada_valor", "Valor da entrada", "money"),
           ("pag_entrada_forma", "Forma de pagamento da entrada", ENTRADA_FORMAS),
           ("pag_restante_valor", "Valor restante da taxa de franquia", "money"),
