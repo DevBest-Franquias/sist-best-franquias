@@ -53,6 +53,7 @@
     <span class="pn-name">{{ icon('message-circle', 16) }}Mensagens enviadas</span>
     <span class="pn-big"><b>{{ n.sent|num }}</b> {{ 'mensagem' if n.sent == 1 else 'mensagens' }}</span>
     <span class="pn-line">Contatos diferentes<b>{{ n.text_people|num }}</b></span>
+    <span class="pn-line">Contatos novos<b>{{ with_rate(n, 'text_new') }}</b></span>
     <span class="pn-line">Reenviadas<b>{{ n.resent|num }}</b></span>
   </a>
   <a href="{{ link(parte='agendadas') }}" class="pn-tile {{ 'on' if section == 'agendadas' }}" {% if section == 'agendadas' %}aria-current="true"{% endif %}>
@@ -83,7 +84,7 @@
 
 {% set rules = {
   'ligacoes': 'Tentativa é cada clique em Ligar numa atividade de Ligação ou Ligação + WhatsApp, mesmo que seja o mesmo contato. Contato novo é o lead que recebeu a primeira tentativa de ligação; o % é sobre os contatos diferentes. Atendida é a ligação concluída com um resultado de Conectada; o % é sobre as tentativas. Quem liga sem a API4COM passou a ter as tentativas contadas em 29/12/2026.',
-  'mensagens': 'Cada clique em Enviar, Enviar mensagem ou Reenviar mensagem, os botões que abrem o WhatsApp, numa atividade da cadência ou fora dela.',
+  'mensagens': 'Cada clique em Enviar, Enviar mensagem ou Reenviar mensagem, os botões que abrem o WhatsApp, numa atividade da cadência ou fora dela. Contato novo é o lead que recebeu a primeira mensagem; o % é sobre os contatos diferentes.',
   'agendadas': 'Conta no dia em que a reunião foi criada. Reagendada é a segunda reunião em diante do mesmo lead.',
   'realizadas': 'Reuniões que o closer marcou como Compareceu, no dia da reunião.',
   'noshow': 'Por reunião: das que já passaram da data, quantas não aconteceram. Por lead: quem teve reunião, nunca compareceu e foi para Perdido, no dia em que foi, sobre os leads com desfecho (esses mais os que compareceram).'} %}

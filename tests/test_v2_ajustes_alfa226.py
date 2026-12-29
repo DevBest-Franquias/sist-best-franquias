@@ -52,6 +52,6 @@ def test_mensagens_de_antes_entram_pela_migracao(app, time_sdr):  # noqa: F811
         db.session.commit()
         p = pn.compute({ana}, DIA, DIA + timedelta(days=1))
         assert (p.total.sent, p.total.resent, p.total.text_people) == (3, 1, 1)
-        assert pn.cell("mensagens", p.by_slot[DIA]) == ("3", "1 contato")
+        assert pn.cell("mensagens", p.by_slot[DIA]) == ("3", "1 contato", "novos: 1 (100%)")
     page = login(app, "admin").get("/v2/crm/?parte=mensagens&periodo=datas&de=2026-03-09&ate=2026-03-13").get_data(as_text=True)
     assert "Mensagens enviadas" in page and "10/03 (ter)|Enviadas: 3" in page and "Hora a hora" not in page

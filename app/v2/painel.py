@@ -9,7 +9,7 @@ O que conta em cada número:
 - ligação atendida: atividade de ligação concluída com um dos resultados de Conectada, na hora do clique em Ligar (ou na do
   resultado, se não houve clique no mesmo dia);
 - mensagens enviadas (2.0.0-alfa.226): cada clique num botão que abre o WhatsApp com a mensagem (Enviar, Enviar mensagem e
-  Reenviar mensagem), em v2_message;
+  Reenviar mensagem), em v2_message. Contato novo nelas é quem recebeu a primeira mensagem, de quem a mandou (2.0.0-alfa.228);
 - reuniões agendadas (a primeira do lead) e reagendadas (as seguintes): no dia em que foram criadas;
 - reuniões realizadas: as que o closer marcou como Compareceu, no dia da reunião;
 - no show por reunião: das reuniões cuja data já passou, as que não aconteceram, no dia da reunião. Sem resultado ainda, a
@@ -74,6 +74,7 @@ class Num:
     sent: int = 0  # mensagens enviadas
     resent: int = 0  # dessas, as reenviadas
     texted: set = field(default_factory=set)
+    text_new: int = 0  # contatos que nunca tinham recebido mensagem
     first: int = 0  # reuniões agendadas
     again: int = 0  # reagendadas
     held: int = 0
@@ -99,6 +100,10 @@ class Num:
     @property
     def text_people(self) -> int:
         return len(self.texted)
+
+    @property
+    def text_new_rate(self) -> int | None:
+        return _rate(self.text_new, self.text_people)
 
     @property
     def booked(self) -> int:
@@ -271,11 +276,18 @@ def answered(ids: set[int], a: datetime, b: datetime) -> list[tuple]:
 
 
 def _messages(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
+    # a primeira mensagem de cada lead, de qualquer pessoa
+    firsts = dict(db.session.query(V2Message.lead_id, func.min(V2Message.at)).filter(V2Message.at < b)
+                  .group_by(V2Message.lead_id).having(func.min(V2Message.at) >= a).all())
     for m in V2Message.query.filter(V2Message.user_id.in_(ids), V2Message.at >= a, V2Message.at < b):
+        new = firsts.get(m.lead_id) == m.at
+        if new:
+            del firsts[m.lead_id]
         for num in panel.targets(m.at, m.user_id):
             num.sent += 1
             num.resent += m.again
             num.texted.add(m.lead_id)
+            num.text_new += new
 
 
 def _meetings(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
@@ -335,7 +347,8 @@ def top(values) -> int:
 COLUMNS = {
     "ligacoes": (("tries", "Tentativas", False), ("people", "Contatos diferentes", False), ("new", "Contatos novos", False),
                  ("new_rate", "% de novos", True), ("answered", "Atendidas", False), ("answer_rate", "% de atendidas", True)),
-    "mensagens": (("sent", "Enviadas", False), ("text_people", "Contatos diferentes", False), ("resent", "Reenviadas", False)),
+    "mensagens": (("sent", "Enviadas", False), ("text_people", "Contatos diferentes", False),
+                  ("text_new", "Contatos novos", False), ("text_new_rate", "% de novos", True), ("resent", "Reenviadas", False)),
     "agendadas": (("booked", "Total", False), ("first", "Agendadas", False), ("again", "Reagendadas", False)),
     "realizadas": (("held", "Realizadas", False), ("past", "Reuniões que passaram", False), ("show", "Comparecimento", True)),
     "noshow": (("noshow", "No show por reunião", True), ("past", "Reuniões que passaram", False),
@@ -345,7 +358,8 @@ COLUMNS = {
 CHARTS = {
     "ligacoes": (("Ligações", (("tries", "Tentativas", "a"), ("answered", "Atendidas", "b"))),
                  ("Contatos", (("people", "Contatos diferentes", "a"), ("new", "Contatos novos", "c")))),
-    "mensagens": (("", (("sent", "Enviadas", "a"),)),),
+    "mensagens": (("Mensagens", (("sent", "Enviadas", "a"),)),
+                  ("Contatos", (("text_people", "Contatos diferentes", "a"), ("text_new", "Contatos novos", "c")))),
     "agendadas": (("", (("first", "Agendadas", "a"), ("again", "Reagendadas", "c"))),),
     "realizadas": (("", (("held", "Realizadas", "b"),)),),
     "noshow": (("Por reunião", (("past", "Reuniões que passaram", "a"), ("missed", "Não aconteceram", "d"))),
@@ -359,7 +373,7 @@ def _people(n: int) -> str:
     return f"{n} contato{'' if n == 1 else 's'}"
 
 
-RATES = {"answered": "answer_rate", "new": "new_rate"}  # número que leva o % ao lado
+RATES = {"answered": "answer_rate", "new": "new_rate", "text_new": "text_new_rate"}  # número que leva o % ao lado
 
 
 def with_rate(num: Num, name: str) -> str:
@@ -380,7 +394,7 @@ def cell(section: str, num: Num | None) -> tuple[str, ...] | None:
         return (str(num.tries), _people(num.people), f"novos: {with_rate(num, 'new')}",
                 f"atend.: {with_rate(num, 'answered')}")
     if section == "mensagens" and num.sent:
-        return str(num.sent), _people(num.text_people)
+        return str(num.sent), _people(num.text_people), f"novos: {with_rate(num, 'text_new')}"
     if section == "agendadas" and num.booked:
         return str(num.booked), f"{num.first} ag. · {num.again} reag."
     if section == "realizadas" and num.past:
