@@ -655,7 +655,7 @@ class Result:
 
 def _no_talk(funnel: str) -> Result:
     """Não conectada fora da tentativa do SDR: segue na etapa, com nova tentativa que a pessoa pode ajustar."""
-    return Result("nao_atendeu", "Não conectada", funnel=funnel, hint="Não conseguimos falar com ninguém",
+    return Result("nao_atendeu", "Não conectada", funnel=funnel, hint="Não conseguimos falar com a pessoa",
                   next={"type": "ligacao", "days": 1, "title": "Nova tentativa de contato"})
 
 
@@ -671,7 +671,7 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
             # só registram a ligação: a reunião marcada continua (para desmarcar, Cancelar no Agendamento de reunião)
             out.append(Result("desligou", f"Conectada · {HUNG_UP}", no_next=True, note=""))
             out.append(Result("sem_interesse", f"Conectada · {NOT_KEEN}", no_next=True, note=""))
-            out.append(Result("nao_atendeu", "Não conectada", no_next=True, hint="Não conseguimos falar com ninguém"))
+            out.append(Result("nao_atendeu", "Não conectada", no_next=True, hint="Não conseguimos falar com a pessoa"))
         return out
     if kind == "wa_wait":
         out.append(Result("agendou", "Respondeu · reunião agendada com o closer", to="reuniao", meet=True,
@@ -702,10 +702,9 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
     if stage not in ("tentativa", "retorno", "reagendar"):
         return out
     if is_call:
-        nao = Result("nao_con", "Não conectada", auto=True, hint="Não conseguimos falar com ninguém")
-        if stage == "tentativa" and kind == "t1":
-            nao.hint += " · cria a T2 - Segunda tentativa de ligação"
-        elif stage == "tentativa" and kind == "t2":
+        nao = Result("nao_con", "Não conectada", auto=True, hint="Não conseguimos falar com a pessoa")
+        # 2.0.0-alfa.159: a próxima tentativa já aparece em Próximo passo; aqui, só o que ele não mostra
+        if stage == "tentativa" and kind == "t2":
             total, count = wa_every(), wa_count(lead.sdr_id) + 1
             if count >= total:
                 nao.hint += (f" · {total} de {total} tentativas da T2: WhatsApp liberado, cria a atividade de "
@@ -716,8 +715,6 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
                              f"(faltam {total - count})")
         elif next_cadence_step(activity) is not None:
             nao.hint += " · segue para o próximo passo da cadência, já agendado"
-        else:
-            nao.hint += " · cria a próxima tentativa (regra manhã/tarde)"
         out.append(nao)
     prefix = "Conectada · " if is_call else ""
     out.append(Result("agendou", f"{prefix}reunião agendada com o closer" if prefix else

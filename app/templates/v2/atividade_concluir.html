@@ -35,7 +35,7 @@
     <fieldset class="field">
       <legend{{ ' class=visually-hidden' if lost }}>Resultado <span class="req">*</span></legend>
       {% macro option(r, value, label, sub, reason='') -%}
-        <label class="bp-ropt {{ 'neg' if r.to in ('perdido', 'perda') }}{{ ' is-off' if r.blocked }}">
+        <label class="bp-ropt {{ ('is-no ' if reason else 'is-yes ') if lost }}{{ 'neg' if r.to in ('perdido', 'perda') }}{{ ' is-off' if r.blocked }}">
           <input type="radio" name="resultado" value="{{ value }}" required data-res="{{ r.id }}" {{ 'data-reason=%s'|format(reason) if reason }} {{ 'data-meet' if r.meet }} {{ 'disabled' if r.blocked }} {{ 'checked' if results|length == 1 }}>
           <span><b>{{ label }}</b>{% if sub and r.note != '' %}<small>{% if r.blocked %}{{ r.blocked }}{% elif r.note %}{{ r.note }}{% else %}{% if r.hint %}{{ r.hint }} · {% endif %}{% if r.to %}Move para {{ stage_name(r) }}{% if r.loss %} ({{ r.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}{% endif %}</small>{% endif %}</span>
         </label>
@@ -43,9 +43,9 @@
       {#- 2.0.0-alfa.123: ligação separada em Não conectada (com o motivo) e Conectada -#}
       <div class="bp-res" role="radiogroup" aria-label="Resultado">
         {% if lost %}
-        <p class="bp-res-h">{{ lost.label }}<small>{% if lost.hint %}{{ lost.hint }} · {% endif %}{% if lost.to %}Move para {{ stage_name(lost) }}{% if lost.loss %} ({{ lost.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}</small></p>
+        <p class="bp-res-h is-no"><span>{{ icon('x', 16) }}{{ lost.label }}</span><small>{{ lost.hint }}{% if lost.to %} · Move para {{ stage_name(lost) }}{% if lost.loss %} ({{ lost.loss }}){% endif %}{% endif %}</small></p>
         <div class="bp-res-why">{% for k, v in reasons.items() %}{{ option(lost, lost.id ~ ':' ~ k, v, False, k) }}{% endfor %}</div>
-        <p class="bp-res-h">Conectada<small>Falamos com a pessoa</small></p>
+        <p class="bp-res-h is-yes"><span>{{ icon('check', 16) }}Conectada</span><small>Falamos com a pessoa</small></p>
         {% endif %}
         {% for r in results if r is not sameas lost %}
         {% set name = r.label|replace('Conectada · ', '') if lost else r.label %}

@@ -183,3 +183,14 @@ def test_concluidas_e_anotacoes_acima_dos_registros(app):
     assert "Não conectada · caixa postal" in done and "Confirmar presença" not in done and "Prefere falar" not in done
     assert "Prefere falar à tarde" in notes and '<details class="bp-regs">' in records
     assert "Prefere falar à tarde" in records and "Cancelada" in records and "data-hfilter" in records
+
+
+def test_cores_do_resultado_da_ligacao(app):
+    """2.0.0-alfa.159: Não conectada em vermelho e Conectada em verde, nas opções também."""
+    admin, lead_id, _url, _form = _ready(app)
+    page = admin.get(f"/v2/crm/atividades/{_t1(app, lead_id)}/concluir").get_data(as_text=True)
+    lost, talked = page.split('bp-res-h is-no"')[1].split('bp-res-h is-yes"')
+    head = lost.split("</p>")[0]
+    assert "<small>Não conseguimos falar com a pessoa</small>" in head
+    assert lost.count("bp-ropt is-no") == 4 and "bp-ropt is-yes" not in lost
+    assert talked.count("bp-ropt is-yes") == 5 and "bp-ropt is-no" not in talked

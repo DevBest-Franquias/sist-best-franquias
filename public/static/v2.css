@@ -2452,3 +2452,13 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
   .v2-page > :has(> .bp-db) { flex: 1; display: flex; flex-direction: column; }
   .bp-db { flex: 1; }
 }
+/* 2.0.0-alfa.159: resultado da ligação em vermelho (não conectada) e verde (conectada), em tom suave */
+.bp-res .is-no { --tom: var(--danger); --tom-fundo: var(--danger-soft); }
+.bp-res .is-yes { --tom: var(--success); --tom-fundo: var(--success-soft); }
+.bp-res-h > span { display: inline-flex; align-items: center; gap: 6px; }
+.bp-res-h:is(.is-no, .is-yes) > span { color: color-mix(in srgb, var(--tom) 82%, var(--text-strong)); }
+.bp-res-h:is(.is-no, .is-yes) .icon { flex: none; stroke-width: 2.75; }
+.bp-ropt:is(.is-no, .is-yes) { border-color: color-mix(in srgb, var(--tom) 38%, transparent); }
+.bp-ropt:is(.is-no, .is-yes):not(.is-off):hover { border-color: color-mix(in srgb, var(--tom) 65%, transparent); }
+.bp-ropt:is(.is-no, .is-yes):has(input:checked) { border-color: color-mix(in srgb, var(--tom) 65%, transparent); background: var(--tom-fundo); }
+.bp-ropt:is(.is-no, .is-yes) input { accent-color: var(--tom); }

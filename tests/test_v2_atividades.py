@@ -69,7 +69,7 @@ def test_t1_t2_and_whatsapp_intensity(app):
     assert t1.kind == "t1" and t1.owner_id == sdr_id and t1.title.startswith("T1")
     # concluir: a T1 que não conecta cria a T2 (regra manhã/tarde), o lead fica em Tentativa
     page = sdr.get(f"/v2/crm/atividades/{t1.id}/concluir").get_data(as_text=True)
-    assert "data-modal-body" in page and "Não conectada" in page and "cria a T2" in page
+    assert "data-modal-body" in page and "Não conectada" in page and "T2 - Segunda tentativa de ligação" in page
     sdr.post(f"/v2/crm/atividades/{t1.id}/concluir", data={"resultado": "nao_con"})
     [t2] = _open(app, lead.id)
     assert t2.kind == "t2" and _lead(app, "Carla Souza").sdr_stage == "tentativa"
