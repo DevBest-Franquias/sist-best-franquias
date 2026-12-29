@@ -9,6 +9,7 @@
   <input type="search" name="busca" value="{{ search }}" placeholder="Filtrar por nome, e-mail ou telefone" aria-label="Filtrar por nome, e-mail ou telefone">
   {% if team %}<select data-people-pick name="pessoa" aria-label="Implantador"><option value="">Todos os implantadores</option>{% for u in choices %}{{ person_option(u, owner == u.id) }}{% endfor %}</select>{% endif %}
   <button class="btn btn-sm v2-filter-go" type="submit">{{ icon('search', 14) }}Filtrar</button>
+  <a class="btn btn-sm" href="{{ url_for('v2.crm_onboarding') }}">{{ icon('history', 14) }}Concluídos e perdidos</a>
 </form>
 
 <div data-live-area>
@@ -61,6 +62,6 @@
   </section>
   {% endfor %}
 </div>
-{% if not total %}<p class="muted">{% if search or owner %}Nenhum franqueado com esse filtro.{% else %}O franqueado aparece aqui, na semana 1, quando o closer marca o contrato como ganho e escolhe o implantador.{% endif %}</p>{% endif %}
+{% if not total %}<p class="muted">{% if search or owner %}Nenhum franqueado com esse filtro.{% else %}O franqueado aparece aqui, na semana 1, quando o closer marca o contrato como ganho e escolhe o implantador. <a href="{{ url_for('v2.crm_onb_models') }}">Ver o cronograma padrão</a>{% endif %}</p>{% endif %}
 </div>
 {% endblock %}

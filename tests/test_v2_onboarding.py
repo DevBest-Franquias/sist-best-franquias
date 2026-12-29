@@ -78,7 +78,7 @@ def test_onboarding_from_signed_contract_to_ongoing(app, client):
     assert impl.get("/v2/crm/atividades").status_code == 200
     assert impl.get("/v2/crm/funil-vendas").status_code in (302, 403, 404)  # sem o funil de vendas
     page = impl.get(url).get_data(as_text=True)
-    assert "Início do onboarding" in page and "Em implantação" in page and "Cliente · onboarding" in page
+    assert "Semana 1" in page and "Semana 4" in page and "Cliente · onboarding" in page
 
     # resultados: atividade feita (fica na etapa, follow-up em 2 dias) → implantação iniciada → concluído
     impl.post(f"/v2/crm/atividades/{welcome.id}/concluir", data={

@@ -10,7 +10,7 @@
       <a class="icon-btn" href="{{ url_for('v2.crm_onb_board') if crm_can('onboarding') else url_for('v2.crm_lead', lead_id=lead.id) }}" aria-label="Fechar">{{ icon('x', 18) }}</a>
       <div class="grow">
         <h1>{{ project_name(lead) }}</h1>
-        <p class="muted small">{{ 'Unidade a definir · ' if not u.onb_unidade }}{{ onb_label[lead.onb_stage] }} · semana {{ plan.week }} no painel</p>
+        <p class="muted small">{{ 'Unidade a definir · ' if not u.onb_unidade }}{{ 'Semana ' ~ plan.week if lead.onb_stage in ('inicio', 'implantacao') else onb_label[lead.onb_stage] }}</p>
       </div>
       {% if can_edit %}<button type="button" class="btn btn-sm" data-dialog-open="ajustar">{{ icon('settings', 14) }}Ajustar</button>
       <a class="btn btn-primary btn-sm" href="{{ url_for('v2.crm_onb_step_new', plan_id=plan.id, semana=plan.week) }}" data-modal>{{ icon('plus', 14) }}Nova etapa</a>{% endif %}
@@ -36,7 +36,7 @@
 
 {% if can_edit %}
 <dialog class="dialog dialog-md" id="ajustar" aria-labelledby="ajustar-titulo">
-  <header class="dialog-head"><div><h2 id="ajustar-titulo">Ajustar cronograma</h2><p class="muted">{{ lead.name }} · modelo {{ plan.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
+  <header class="dialog-head"><div><h2 id="ajustar-titulo">Ajustar cronograma</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
   <form method="post" action="{{ url_for('v2.crm_onb_plan_save', lead_id=lead.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="v2-form-grid">
@@ -47,12 +47,17 @@
     <p class="muted small">Mudar o início anda todas as etapas junto. Feriado da cidade, emenda ou recesso entra em Metas, no quadro Dias úteis e feriados.</p>
     <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button></div>
   </form>
-  <form class="onb-swap" method="post" action="{{ url_for('v2.crm_onb_plan_save', lead_id=lead.id) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="acao" value="modelo">
-    <label class="field">Trocar pelo modelo<select name="modelo">{% for m in models %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></label>
-    <button class="btn btn-sm" type="submit" data-confirm="Trocar todas as etapas deste cronograma pelas do modelo escolhido?">Aplicar modelo</button>
-    <p class="muted small">Só dá para trocar enquanto nenhuma etapa foi concluída ou anotada.</p>
-  </form>
+  {#- 2.0.0-alfa.192: um cronograma padrão só, editado por aqui (a tela de modelos saiu do menu) -#}
+  <section class="onb-swap">
+    <h3>Cronograma padrão</h3>
+    <p class="muted small">É o que cada franqueado novo recebe. Mudar o padrão não mexe nos cronogramas em andamento.</p>
+    <div class="form-actions">
+      <a class="btn btn-sm" href="{{ url_for('v2.crm_onb_models') }}">{{ icon('pencil' if edit_model else 'eye', 14) }}{{ 'Editar o padrão' if edit_model else 'Ver o padrão' }}</a>
+      <form method="post" action="{{ url_for('v2.crm_onb_plan_save', lead_id=lead.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="acao" value="modelo">
+        <button class="btn btn-sm" type="submit" data-confirm="Trocar todas as etapas deste cronograma pelas do padrão?">Refazer este pelo padrão</button></form>
+    </div>
+    <p class="muted small">Só dá para refazer enquanto nenhuma etapa foi concluída ou anotada.</p>
+  </section>
 </dialog>
 {% endif %}
 {% endblock %}

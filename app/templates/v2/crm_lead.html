@@ -83,8 +83,8 @@
           {% if b.can and b.key == 'reuniao' and sdr_ctx %}
           <button type="button" class="{{ 'cur' if b.current else ('done' if b.done) }}{{ ' is-long' if b.label|length > 26 }}" data-dialog-open="agendar" title="{{ b.label }}{% if b.full %} · {{ b.full }}{% endif %}">{{ b.label }}</button>
           {% elif b.can %}
-          <form method="post" action="{{ move_url }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="etapa" value="{{ b.key }}">
+          <form method="post" action="{{ url_for('v2.crm_onb_move', lead_id=lead.id) if onb_ctx else move_url }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if onb_ctx %}<input type="hidden" name="ficha" value="1">{% endif %}<input type="hidden" name="{{ 'semana' if onb_ctx else 'etapa' }}" value="{{ b.key }}">
             <button type="submit" class="{{ 'done' if b.done }}{{ ' is-long' if b.label|length > 26 }}" title="Mover para {{ b.label }}{% if b.full %} · {{ b.full }} nesta etapa{% endif %}">{{ b.label }}</button>
           </form>
           {% else %}

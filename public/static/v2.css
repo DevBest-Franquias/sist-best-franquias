@@ -1808,8 +1808,7 @@ button.onb-chk:hover { border-color: var(--success); color: var(--success); }
 .bp-facts-who .v2-avatar { flex: none; width: 26px; height: 26px; font-size: 12px; }
 .bp-modal .dialog-head .overline { margin: 0 0 4px; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
 .onb-swap { margin-top: var(--space-5); padding-top: var(--space-2); border-top: 1px solid var(--border-subtle); }
-.onb-swap .btn { margin-top: var(--space-3); }
-.onb-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--space-3); }
+.onb-swap .form-actions { margin: var(--space-3) 0; }
 @media (max-width: 760px) {
   .onb-page { padding: 16px 16px 40px; }
   .onb-page.is-flat { padding: 0; }

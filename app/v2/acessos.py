@@ -20,7 +20,7 @@ LEVELS = {"editar": "Editor", "ver": "Visualizador"}
 # Só com crachá de administrador (as telas conferem o crachá; marcar aqui não abriria)
 ADMIN_ONLY = {"usuarios", "dados", "integracao"}
 # Telas que ficam dentro de outra (não estão no menu, mas entram na lista logo depois dela)
-INSIDE = {"bases": ["envios"]}
+INSIDE = {"bases": ["envios"], "onboarding.implantacao": ["onboarding.modelos", "onboarding.funil"]}
 CONFIG = [("usuarios", "Usuários"), ("dados", "Dados e integrações"), ("versoes", "Versões"), ("andamento", "Backlog"),
           ("alertas", "Alertas (sino)")]
 # Ações que gravam e não são uma tela do menu: a sessão de onde elas saem

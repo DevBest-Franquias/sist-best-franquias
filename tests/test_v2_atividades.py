@@ -418,7 +418,7 @@ def test_activities_inside_sdr_closer_and_onboarding(app, client):
     mine = page(impl)
     assert "Marcar a implantacao" in mine and 'is-active" href="/v2/crm/atividades?funcao=onboarding"' in mine
     # o implantador acha as atividades no menu do Onboarding; o SDR não vê o item do Onboarding
-    assert ">Funil de onboarding<" in mine and ">Atividades<" in mine.split('class="v2-nav"')[1].split("</nav>")[0]
+    assert ">Painel de implantação<" in mine and ">Atividades<" in mine.split('class="v2-nav"')[1].split("</nav>")[0]
     assert "funcao=onboarding" not in page(sdr).split('class="v2-nav"')[1].split("</nav>")[0]
 
 

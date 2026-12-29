@@ -8,7 +8,7 @@
   <header class="dialog-head">
     <div>{% if step and lead %}<p class="overline">Semana {{ week }} · {{ project_name(lead) }}</p>{% endif %}
       <h2>{{ step.title if step else 'Nova etapa' }}</h2>
-      {% if not (step and lead) %}<p class="muted">{{ project_name(lead) if lead else 'Modelo ' ~ plan.name }} · semana {{ week }}</p>{% endif %}</div>
+      {% if not (step and lead) %}<p class="muted">{{ project_name(lead) if lead else 'Cronograma padrão' }} · semana {{ week }}</p>{% endif %}</div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
   </header>
   {% if step and lead %}

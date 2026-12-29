@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.192] — 29/12/2026 · Onboarding mais enxuto, com as etapas por semana
+
+- **Menu do Onboarding**: ficam só Painel de implantação e Atividades. Saíram Funil de onboarding, Modelos de cronograma e Painel do Pipedrive.
+  Os onboardings concluídos e perdidos abrem por um botão no painel.
+- **Ficha do franqueado em implantação**: as etapas do alto são as do painel (Semana 1, 2, 3 e 4); clicar em uma move o card no painel.
+- **Cronograma padrão**: agora é um só, editado em Ajustar, dentro do cronograma. De lá também dá para refazer o cronograma pelo padrão.
+
 ## [2.0.0-alfa.190] — 29/12/2026 · Formato e local na atividade da reunião
 
 - **Ficha do lead → Foco**: a atividade da reunião mostra **Online** ou **Presencial** ao lado da data. Na presencial, o local completo
