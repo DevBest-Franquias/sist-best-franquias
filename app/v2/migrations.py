@@ -645,6 +645,18 @@ def _mensagens_enviadas(conn) -> None:
         "WHERE kind = 'contato' AND type = 'whatsapp' AND done_by IS NOT NULL AND done_at IS NOT NULL"), {"off": False})
 
 
+def _reunioes_antecipadas(conn) -> None:
+    """Reunião remarcada para uma data anterior estava como no-show de quem pediu. A antiga e a nova têm o mesmo instante
+    gravado (fim de uma, criação da outra). Os registros do lead ficam como foram escritos."""
+    rows = conn.execute(text(
+        "SELECT DISTINCT o.id FROM v2_meeting o JOIN v2_meeting n ON n.lead_id = o.lead_id AND n.created_at = o.result_at "
+        "AND n.id > o.id WHERE o.status IN ('noshow_lead', 'noshow_closer') AND n.starts_at < o.starts_at")).fetchall()
+    for (meeting_id,) in rows:
+        conn.execute(text("UPDATE v2_meeting SET status = 'antecipada' WHERE id = :i"), {"i": meeting_id})
+        conn.execute(text("UPDATE v2_activity SET result_label = 'Reunião antecipada' WHERE meeting_id = :i "
+                          "AND kind = 'meeting' AND cancelled"), {"i": meeting_id})
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -686,6 +698,7 @@ MIGRATIONS = [
     (36, "2.0.0-alfa.222 · assunto do e-mail da COF com o nome do candidato", _assunto_com_nome),
     (37, "2.0.0-alfa.223 · cliques em Ligar de quem liga pelo aparelho", _cliques_em_ligar),
     (38, "2.0.0-alfa.226 · mensagens de WhatsApp enviadas", _mensagens_enviadas),
+    (39, "2.0.0-alfa.264 · reunião remarcada para antes é Reunião antecipada, não no-show", _reunioes_antecipadas),
 ]
 
 

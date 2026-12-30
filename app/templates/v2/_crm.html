@@ -4,7 +4,7 @@
 {%- endmacro %}
 
 {% macro meeting_badge(m) -%}
-<span class="badge nowrap {{ 'badge-success' if m.status == 'compareceu' else ('badge-danger' if m.status in ('noshow_lead', 'noshow_closer') else ('badge-neutral' if m.status == 'cancelada' else 'badge-warning')) }}">{{ meeting_status[m.status] }}</span>
+<span class="badge nowrap {{ 'badge-success' if m.status == 'compareceu' else ('badge-danger' if m.status in ('noshow_lead', 'noshow_closer') else ('badge-neutral' if m.status in ('cancelada', 'antecipada') else 'badge-warning')) }}">{{ meeting_status[m.status] }}</span>
 {%- endmacro %}
 
 {#- Link da reunião gravada, com a duração lida do link ao colar (2.0.0-alfa.101, v2.js). Se não der para ler, a pessoa
@@ -183,7 +183,7 @@
 {#- 2.0.0-alfa.263: lista suspensa, sem nada escolhido -#}
 <div class="bp-asked">
   <label class="field">Quem pediu para {{ what }}? <span class="req">*</span><select data-list name="quem" required><option value="">Selecione</option><option value="lead">Potencial franqueado</option><option value="closer">Closer</option></select></label>
-  <p class="muted small">A reunião de {{ meeting.starts_at.strftime('%d/%m/%Y às %H:%M') }} fica como no-show de quem pediu.{{ ' ' ~ then if then }}</p>
+  <p class="muted small">A reunião de {{ meeting.starts_at.strftime('%d/%m/%Y às %H:%M') }} fica como no-show de quem pediu{{ '. ' ~ then if then else ', ou como Reunião antecipada se a nova data for antes dela.' }}</p>
 </div>
 {%- endmacro %}
 

@@ -57,9 +57,11 @@ ONB_WELCOME = "Boas-vindas ao franqueado: iniciar o onboarding"
 
 MEETING_STATUS = {"agendada": "Agendada", "compareceu": "Compareceu",
                   "noshow_lead": "No-show do potencial franqueado", "noshow_closer": "No-show do closer",
-                  "cancelada": "Cancelada"}
+                  "cancelada": "Cancelada", "antecipada": "Reunião antecipada"}
+OFF = ("cancelada", "antecipada")  # não ocupam a data: a antecipada foi remarcada para antes (2.0.0-alfa.264) e vale a nova
 NO_SHOW = ("noshow_lead", "noshow_closer")
 ASKED_BY = {"lead": "noshow_lead", "closer": "noshow_closer"}  # quem pediu para remarcar ou cancelar
+ASKED_NAME = {"lead": "potencial franqueado", "closer": "closer"}
 RESULTS = ("compareceu", "noshow_lead", "noshow_closer")
 MODES = {"online": "Online", "presencial": "Presencial"}
 CATEGORIES = {"outbound": "Outbound", "inbound": "Inbound"}
@@ -1004,7 +1006,7 @@ def schedule(lead: V2Lead, form, user_id: int, commit: bool = True, activity=Non
              replacing: V2Meeting | None = None) -> V2Meeting:
     """Agenda a reunião. O lead vai para Reunião agendada nos dois funis. A qualificação do SDR
     não é exigida (2.0.0-alfa.152): dá para preencher antes ou depois. Com `replacing` (Remarcar reunião, 2.0.0-alfa.91), a reunião que estava
-    marcada vira no-show de quem pediu (`quem`: lead ou closer, 2.0.0-alfa.245) e o lead continua em Reunião agendada, agora com a nova."""
+    marcada vira no-show de quem pediu (`quem`: lead ou closer, 2.0.0-alfa.245), ou Reunião antecipada se a nova for antes, e o lead continua em Reunião agendada, agora com a nova."""
     from . import atividades
 
     current = open_meeting(lead)
@@ -1046,10 +1048,12 @@ def schedule(lead: V2Lead, form, user_id: int, commit: bool = True, activity=Non
         lead.email = email
     again = V2Meeting.query.filter_by(lead_id=lead.id).count() > 0
     if replacing is not None:
-        replacing.status, replacing.result_at, replacing.result_by = no_show, now, user_id
+        earlier = when < replacing.starts_at  # 2.0.0-alfa.264: remarcada para antes não é no-show de ninguém
+        replacing.status, replacing.result_at, replacing.result_by = "antecipada" if earlier else no_show, now, user_id
         atividades.on_meeting_replaced(replacing, status=replacing.status)
         _log(lead, "resultado", funnel="vendas", user_id=user_id, at=now,
-             text=f"Reunião de {replacing.starts_at:%d/%m %H:%M}: {MEETING_STATUS[replacing.status]} · remarcada")
+             text=f"Reunião de {replacing.starts_at:%d/%m %H:%M} antecipada · pedido do {ASKED_NAME[form['quem']]}" if earlier else
+             f"Reunião de {replacing.starts_at:%d/%m %H:%M}: {MEETING_STATUS[replacing.status]} · remarcada")
     meeting = V2Meeting(lead_id=lead.id, sdr_id=lead.sdr_id or ver_como.person_id(user_id), closer_id=closer_id, starts_at=when,
                         mode=mode, link=link[:500] if mode == "online" else None, place=place, rescheduled=again,
                         status="agendada", created_at=now, created_by=user_id)

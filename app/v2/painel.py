@@ -29,7 +29,7 @@ from sqlalchemy import func
 from ..goals import now_br
 from ..models import User, db
 from . import atividades as at
-from . import secoes
+from . import crm, secoes
 from .models import V2Activity, V2Call, V2Dial, V2Meeting, V2Message
 
 PERIODS = {"hoje": "Hoje", "ontem": "Ontem", "semana": "Esta semana", "mes": "Este mês", "mes_passado": "Mês passado",
@@ -198,7 +198,7 @@ def for_today(ids: set[int]) -> int:
     """Reuniões com data de hoje, já feitas ou por fazer, sem as canceladas. Não depende do período escolhido (2.0.0-alfa.231)."""
     start = datetime.combine(now_br().date(), time.min)
     return V2Meeting.query.filter(V2Meeting.sdr_id.in_(ids), V2Meeting.starts_at >= start,
-                                  V2Meeting.starts_at < start + timedelta(days=1), V2Meeting.status != "cancelada").count()
+                                  V2Meeting.starts_at < start + timedelta(days=1), V2Meeting.status.notin_(crm.OFF)).count()
 
 
 def _calls(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
@@ -306,7 +306,8 @@ def _meetings(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
                 num.first += 1
     kinds = {"compareceu": "held", "noshow_lead": "no_lead", "noshow_closer": "no_closer", "cancelada": "canceled",
              "agendada": "pending"}
-    for m in (V2Meeting.query.filter(V2Meeting.sdr_id.in_(ids), V2Meeting.starts_at >= a, V2Meeting.starts_at < b)
+    for m in (V2Meeting.query.filter(V2Meeting.sdr_id.in_(ids), V2Meeting.starts_at >= a, V2Meeting.starts_at < b,
+                                       V2Meeting.status != "antecipada")  # conta só na nova data (2.0.0-alfa.264)
               .order_by(V2Meeting.starts_at)):
         if m.status != "cancelada":
             for num in panel.targets(m.starts_at, m.sdr_id):

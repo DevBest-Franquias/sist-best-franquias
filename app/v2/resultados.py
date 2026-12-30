@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta
 
 from ..goals import now_br
 from ..models import db
-from . import painel
+from . import crm, painel
 from .models import V2Document, V2Lead, V2LeadEvent, V2Meeting
 
 IND = {
@@ -171,7 +171,7 @@ def compute(role: str, people: set[int], month: date) -> dict[date, dict]:
             row["meet"] += 1
             row["resch"] += m.rescheduled
         for m in V2Meeting.query.filter(V2Meeting.starts_at >= start, V2Meeting.starts_at < end,
-                                        V2Meeting.sdr_id.in_(people), V2Meeting.status != "cancelada"):
+                                        V2Meeting.sdr_id.in_(people), V2Meeting.status.notin_(crm.OFF)):
             row = rows[m.starts_at.date()]
             if m.status == "compareceu":
                 row["show"] += 1
@@ -179,7 +179,7 @@ def compute(role: str, people: set[int], month: date) -> dict[date, dict]:
                 row["rate"] = row["rate"] + Rate(1 if m.status == "compareceu" else 0, 1)
     else:
         for m in V2Meeting.query.filter(V2Meeting.starts_at >= start, V2Meeting.starts_at < end,
-                                        V2Meeting.closer_id.in_(people), V2Meeting.status != "cancelada"):
+                                        V2Meeting.closer_id.in_(people), V2Meeting.status.notin_(crm.OFF)):
             row = rows[m.starts_at.date()]
             row["c_meet"] += 1
             if m.status == "compareceu":
