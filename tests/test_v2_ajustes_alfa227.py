@@ -27,17 +27,17 @@ def test_contato_novo_e_a_primeira_tentativa_do_lead(app, time_sdr):  # noqa: F8
         db.session.commit()
         p = pn.compute({ana, bia}, DIA, DIA)
         r = p.by_sdr[ana]
-        assert (r.tries, r.people, r.new, r.new_rate, r.answered, r.answer_rate) == (5, 4, 1, 25, 1, 20)
+        assert (r.tries, r.people, r.new, r.new_rate, r.answered, r.answer_rate) == (5, 4, 1, 20, 1, 20)
         assert (p.by_sdr[bia].people, p.by_sdr[bia].new) == (1, 1)
-        assert (p.total.people, p.total.new, p.total.new_rate) == (4, 2, 50)
-        assert pn.cell("ligacoes", r) == ("5", "4 contatos", "novos: 1 (25%)", "atend.: 1 (20%)")
+        assert (p.total.people, p.total.new, p.total.new_rate) == (4, 2, 33)
+        assert pn.cell("ligacoes", r) == ("5", "4 contatos", "novos: 1 (20%)", "atend.: 1 (20%)")
         p = pn.compute({ana}, antes, depois)
         assert p.total.new == 2 and p.by_slot[antes].new == 1 and p.by_slot[depois].new == 0
         assert (pn.with_rate(pn.Num(), "answered"), pn.with_rate(pn.Num(answered=2, tries=1), "answered")) == ("0 (0%)", "2")
         assert pn.with_rate(pn.Num(answered=1200, tries=4800), "answered") == "1.200 (25%)"
     page = login(app, "admin").get("/v2/crm/?periodo=datas&de=2026-03-09&ate=2026-03-13").get_data(as_text=True)
-    assert "Contatos novos<b>3 (75%)</b>" in page and "Atendidas<b>1 (12%)</b>" in page
-    assert "10/03 (ter)|Contatos diferentes: 4|Contatos novos: 2 (50%)" in page and "% de atendidas" in page
+    assert "Contatos novos<b>3 (38%)</b>" in page and "Atendidas<b>1 (12%)</b>" in page
+    assert "10/03 (ter)|Contatos únicos: 4|Contatos novos: 2 (33%)" in page and "% de atendidas" in page
 
 
 def test_discagem_pelo_icone_do_telefone_e_contato_novo(app, time_sdr):  # noqa: F811

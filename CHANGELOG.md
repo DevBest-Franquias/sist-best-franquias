@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.253] — 30/12/2026 · Painel: a tabela Por SDR com todos os números
+
+- **Por SDR** mostra tudo de uma vez, nesta ordem: tentativas, contatos únicos, contatos novos e atendidas (com o % das tentativas),
+  mensagens enviadas, novas agendadas, reagendadas, total agendadas, reuniões para o dia, realizadas e % de no show. As colunas da
+  análise aberta em cima ficam destacadas.
+- **Novas agendadas** é o novo nome de "Agendadas" (a primeira reunião do lead) e **Contatos únicos**, o de "Contatos diferentes".
+- O % de **contatos novos** nas ligações passa a ser das tentativas, como o de atendidas. Antes, era dos contatos.
+
 ## [2.0.0-alfa.252] — 30/12/2026 · Card sem a bolinha de atrasada
 
 - Sai a bolinha vermelha dos cards dos pipelines. A atividade atrasada continua em vermelho, com a palavra **Atrasada**.

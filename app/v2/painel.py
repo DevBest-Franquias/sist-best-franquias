@@ -3,14 +3,16 @@
 O que conta em cada número (ligações e mensagens, só as feitas por quem tem a função SDR; decisão de 30/12/2026):
 - tentativa de ligação: cada clique em Ligar numa atividade de Ligação ou Ligação + WhatsApp, mesmo que seja o mesmo contato.
   Quem usa a API4COM tem a ligação em v2_call (a que não saiu, com erro, não conta); quem liga pelo aparelho, o clique em v2_dial;
-- contatos diferentes: potenciais franqueados com pelo menos uma tentativa, contados uma vez no dia (ou no período);
+- contatos únicos (antes, "diferentes"): potenciais franqueados com pelo menos uma tentativa, contados uma vez no dia (ou no período);
 - contatos novos (2.0.0-alfa.227): desses, os que receberam a primeira tentativa de ligação da vida, de quem a fez. Quem já tinha
-  ligação concluída sem o clique registrado (pelo aparelho, antes da 2.0.0-alfa.223) não é novo;
+  ligação concluída sem o clique registrado (pelo aparelho, antes da 2.0.0-alfa.223) não é novo. O % é das tentativas, como o de
+  atendidas (2.0.0-alfa.253; antes, dos contatos);
 - ligação atendida: atividade de ligação concluída com um dos resultados de Conectada, na hora do clique em Ligar (ou na do
   resultado, se não houve clique no mesmo dia);
 - mensagens enviadas (2.0.0-alfa.226): cada clique num botão que abre o WhatsApp com a mensagem (Enviar, Enviar mensagem e
   Reenviar mensagem), em v2_message. Contato novo nelas é quem recebeu a primeira mensagem, de quem a mandou (2.0.0-alfa.228);
-- reuniões agendadas (a primeira do lead) e reagendadas (as seguintes): no dia em que foram criadas;
+- novas agendadas (a primeira reunião do lead) e reagendadas (as seguintes): no dia em que foram criadas;
+- reuniões para o dia: as com data nele, já feitas ou por fazer, sem as canceladas;
 - reuniões realizadas: as que o closer marcou como Compareceu, no dia da reunião;
 - no show, sempre por reunião (o por lead saiu na 2.0.0-alfa.232): das reuniões cuja data já passou, as que não aconteceram, no
   dia da reunião. Sem resultado ainda, a reunião fica de fora e aparece à parte;
@@ -74,8 +76,9 @@ class Num:
     resent: int = 0  # dessas, as reenviadas
     texted: set = field(default_factory=set)
     text_new: int = 0  # contatos que nunca tinham recebido mensagem
-    first: int = 0  # reuniões agendadas
+    first: int = 0  # novas agendadas: a primeira reunião do lead
     again: int = 0  # reagendadas
+    due: int = 0  # com data no dia, menos as canceladas
     held: int = 0
     no_lead: int = 0  # a reunião não aconteceu: o lead faltou, desmarcou ou remarcou
     no_closer: int = 0
@@ -93,7 +96,7 @@ class Num:
 
     @property
     def new_rate(self) -> int | None:
-        return _rate(self.new, self.people)
+        return _rate(self.new, self.tries)
 
     @property
     def text_people(self) -> int:
@@ -304,6 +307,9 @@ def _meetings(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
              "agendada": "pending"}
     for m in (V2Meeting.query.filter(V2Meeting.sdr_id.in_(ids), V2Meeting.starts_at >= a, V2Meeting.starts_at < b)
               .order_by(V2Meeting.starts_at)):
+        if m.status != "cancelada":
+            for num in panel.targets(m.starts_at, m.sdr_id):
+                num.due += 1
         kind = kinds[m.status]
         if m.status != "compareceu" and m.starts_at > now:  # a hora ainda não chegou
             if m.status != "agendada":
@@ -326,21 +332,35 @@ def top(values) -> int:
 # colunas da tabela (campo, título, se é taxa) e séries do gráfico (campo, nome, cor em v2.css)
 
 COLUMNS = {
-    "ligacoes": (("tries", "Tentativas", False), ("people", "Contatos diferentes", False), ("new", "Contatos novos", False),
+    "ligacoes": (("tries", "Tentativas", False), ("people", "Contatos únicos", False), ("new", "Contatos novos", False),
                  ("new_rate", "% de novos", True), ("answered", "Atendidas", False), ("answer_rate", "% de atendidas", True)),
-    "mensagens": (("sent", "Enviadas", False), ("text_people", "Contatos diferentes", False),
+    "mensagens": (("sent", "Enviadas", False), ("text_people", "Contatos únicos", False),
                   ("text_new", "Contatos novos", False), ("text_new_rate", "% de novos", True), ("resent", "Reenviadas", False)),
-    "agendadas": (("booked", "Total", False), ("first", "Agendadas", False), ("again", "Reagendadas", False)),
+    "agendadas": (("booked", "Total", False), ("first", "Novas agendadas", False), ("again", "Reagendadas", False)),
     "realizadas": (("held", "Realizadas", False), ("past", "Reuniões que passaram", False), ("show", "Comparecimento", True)),
     "noshow": (("noshow", "No show", True), ("ahead", "Pendentes", False), ("held", "Realizadas", False),
                ("missed", "Não realizadas", False)),
 }
+# a tabela Por SDR, igual em todas as análises (2.0.0-alfa.253): grupo -> (campo, título, análise que destaca a coluna, o que é)
+TABLE = (
+    ("Ligações", (("tries", "Tentativas", "ligacoes", "Cliques em Ligar"),
+                  ("people", "Contatos únicos", "ligacoes", "Leads com pelo menos uma tentativa"),
+                  ("new", "Contatos novos", "ligacoes", "Leads que receberam a primeira tentativa, com o % das tentativas"),
+                  ("answered", "Atendidas", "ligacoes", "Ligações com resultado de Conectada, com o % das tentativas"))),
+    ("Mensagens", (("sent", "Enviadas", "mensagens", "Cliques que abrem o WhatsApp com a mensagem"),)),
+    ("Reuniões", (("first", "Novas agendadas", "agendadas", "Leads que tiveram a primeira reunião agendada"),
+                  ("again", "Reagendadas", "agendadas", "Da segunda reunião em diante do mesmo lead"),
+                  ("booked", "Total agendadas", "agendadas", "Novas agendadas mais reagendadas"),
+                  ("due", "Para o dia", "realizadas", "Reuniões com data no dia ou período escolhido, menos as canceladas"),
+                  ("held", "Realizadas", "realizadas", "O closer marcou Compareceu"),
+                  ("noshow", "% de no show", "noshow", "Das reuniões que já passaram do horário, as que não aconteceram"))),
+)
 CHARTS = {
     "ligacoes": (("Ligações", (("tries", "Tentativas", "a"), ("answered", "Atendidas", "b"))),
-                 ("Contatos", (("people", "Contatos diferentes", "a"), ("new", "Contatos novos", "c")))),
+                 ("Contatos", (("people", "Contatos únicos", "a"), ("new", "Contatos novos", "c")))),
     "mensagens": (("Mensagens", (("sent", "Enviadas", "a"),)),
-                  ("Contatos", (("text_people", "Contatos diferentes", "a"), ("text_new", "Contatos novos", "c")))),
-    "agendadas": (("", (("first", "Agendadas", "a"), ("again", "Reagendadas", "c"))),),
+                  ("Contatos", (("text_people", "Contatos únicos", "a"), ("text_new", "Contatos novos", "c")))),
+    "agendadas": (("", (("first", "Novas agendadas", "a"), ("again", "Reagendadas", "c"))),),
     "realizadas": (("", (("held", "Realizadas", "b"),)),),
     "noshow": (("", (("held", "Realizadas", "a"), ("missed", "Não realizadas", "d"))),),
 }
@@ -375,7 +395,7 @@ def cell(section: str, num: Num | None) -> tuple[str, ...] | None:
     if section == "mensagens" and num.sent:
         return str(num.sent), _people(num.text_people), f"novos: {with_rate(num, 'text_new')}"
     if section == "agendadas" and num.booked:
-        return str(num.booked), f"{num.first} ag. · {num.again} reag."
+        return str(num.booked), f"{num.first} novas · {num.again} reag."
     if section == "realizadas" and num.past:
         return str(num.held), f"de {num.past}"
     if section == "noshow" and (num.past or num.ahead):

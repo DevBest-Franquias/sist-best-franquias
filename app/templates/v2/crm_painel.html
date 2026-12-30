@@ -44,21 +44,21 @@
   <a href="{{ link(parte='ligacoes') }}" class="pn-tile {{ 'on' if section == 'ligacoes' }}" {% if section == 'ligacoes' %}aria-current="true"{% endif %}>
     <span class="pn-name">{{ icon('phone', 16) }}Ligações</span>
     <span class="pn-big"><b>{{ n.tries|num }}</b> {{ 'tentativa' if n.tries == 1 else 'tentativas' }}</span>
-    <span class="pn-line">Contatos diferentes<b>{{ n.people|num }}</b></span>
+    <span class="pn-line">Contatos únicos<b>{{ n.people|num }}</b></span>
     <span class="pn-line">Contatos novos<b>{{ with_rate(n, 'new') }}</b></span>
     <span class="pn-line">Atendidas<b>{{ with_rate(n, 'answered') }}</b></span>
   </a>
   <a href="{{ link(parte='mensagens') }}" class="pn-tile {{ 'on' if section == 'mensagens' }}" {% if section == 'mensagens' %}aria-current="true"{% endif %}>
     <span class="pn-name">{{ icon('message-circle', 16) }}Mensagens enviadas</span>
     <span class="pn-big"><b>{{ n.sent|num }}</b> {{ 'mensagem' if n.sent == 1 else 'mensagens' }}</span>
-    <span class="pn-line">Contatos diferentes<b>{{ n.text_people|num }}</b></span>
+    <span class="pn-line">Contatos únicos<b>{{ n.text_people|num }}</b></span>
     <span class="pn-line">Contatos novos<b>{{ with_rate(n, 'text_new') }}</b></span>
     <span class="pn-line">Reenviadas<b>{{ n.resent|num }}</b></span>
   </a>
   <a href="{{ link(parte='agendadas') }}" class="pn-tile {{ 'on' if section == 'agendadas' }}" {% if section == 'agendadas' %}aria-current="true"{% endif %}>
     <span class="pn-name">{{ icon('calendar-plus', 16) }}Reuniões agendadas</span>
     <span class="pn-big"><b>{{ n.booked|num }}</b> no total</span>
-    <span class="pn-line">Agendadas<b>{{ n.first|num }}</b></span>
+    <span class="pn-line">Novas agendadas<b>{{ n.first|num }}</b></span>
     <span class="pn-line">Reagendadas<b>{{ n.again|num }}</b></span>
   </a>
   <a href="{{ link(parte='realizadas') }}" class="pn-tile {{ 'on' if section == 'realizadas' }}" {% if section == 'realizadas' %}aria-current="true"{% endif %}>
@@ -82,21 +82,24 @@
 {% endif %}
 
 {% set rules = {
-  'ligacoes': 'Tentativa é cada clique em Ligar numa atividade de Ligação ou Ligação + WhatsApp, mesmo que seja o mesmo contato. Contato novo é o lead que recebeu a primeira tentativa de ligação; o % é sobre os contatos diferentes. Atendida é a ligação concluída com um resultado de Conectada; o % é sobre as tentativas. Quem liga sem a API4COM passou a ter as tentativas contadas em 29/12/2026.',
-  'mensagens': 'Cada clique em Enviar, Enviar mensagem ou Reenviar mensagem, os botões que abrem o WhatsApp, numa atividade da cadência ou fora dela, feito por quem é SDR. Contato novo é o lead que recebeu a primeira mensagem; o % é sobre os contatos diferentes.',
-  'agendadas': 'Conta no dia em que a reunião foi criada. Reagendada é a segunda reunião em diante do mesmo lead.',
+  'ligacoes': 'Tentativa é cada clique em Ligar numa atividade de Ligação ou Ligação + WhatsApp, mesmo que seja o mesmo contato. Contato novo é o lead que recebeu a primeira tentativa de ligação e atendida é a ligação concluída com um resultado de Conectada; os dois % são sobre as tentativas. Quem liga sem a API4COM passou a ter as tentativas contadas em 29/12/2026.',
+  'mensagens': 'Cada clique em Enviar, Enviar mensagem ou Reenviar mensagem, os botões que abrem o WhatsApp, numa atividade da cadência ou fora dela, feito por quem é SDR. Contato novo é o lead que recebeu a primeira mensagem; o % é sobre os contatos únicos.',
+  'agendadas': 'Conta no dia em que a reunião foi criada. Nova agendada é a primeira reunião do lead. Reagendada é a segunda reunião em diante do mesmo lead.',
   'realizadas': 'Reuniões que o closer marcou como Compareceu, no dia da reunião.',
   'noshow': 'Das reuniões que já passaram do horário, quantas não aconteceram (faltas, remarcadas e canceladas). Pendentes são as de hoje que ainda não chegaram no horário.'} %}
 <section class="bp-panel">
   <div class="bp-ph"><h3>Por SDR {{ tip(rules[section]) }}</h3></div>
-  <div class="table-wrap"><table data-no-stack class="table pn-table">
-    <thead><tr><th scope="col">SDR</th>{% for _k, title, _p in columns %}<th scope="col" class="num">{{ title }}</th>{% endfor %}</tr></thead>
-    <tbody>
-    {% for u in rows %}{% set r = d.by_sdr.get(u.id, empty) %}
-      <tr><th scope="row"><span class="pn-who">{{ avatar(u) }}{% if team and not chosen %}<a href="{{ link(sdr=u.id) }}">{{ u.display_name }}</a>{% else %}{{ u.display_name }}{% endif %}</span></th>
-      {% for k, _t, pct in columns %}<td class="num">{% if loop.first %}<span class="pn-lead"><b>{{ val(r, k, pct) }}</b><i aria-hidden="true"><i style="width: {{ ((r|attr(k) or 0) * 100 / high)|round(1) if high else 0 }}%"></i></i></span>{% else %}{{ val(r, k, pct) }}{% endif %}</td>{% endfor %}</tr>
+  {#- 2.0.0-alfa.253: uma linha por SDR com tudo; as colunas da análise aberta ficam destacadas -#}
+  {% macro sdr_cells(r) %}{% for _g, cols in table %}{% for k, _t, part, _h in cols %}<td class="num{{ ' is-first' if loop.first }}{{ ' is-on' if part == section }}">{{ val(r, k, True) if k == 'noshow' else with_rate(r, k) }}</td>{% endfor %}{% endfor %}{% endmacro %}
+  <div class="table-wrap"><table data-no-stack class="table pn-table pn-all">
+    <thead>
+      <tr><th scope="col" rowspan="2">SDR</th>{% for group, cols in table %}<th scope="colgroup" colspan="{{ cols|length }}" class="is-first">{{ group }}</th>{% endfor %}</tr>
+      <tr>{% for _g, cols in table %}{% for k, title, part, help in cols %}<th scope="col" class="num{{ ' is-first' if loop.first }}{{ ' is-on' if part == section }}" title="{{ help }}">{{ 'Para o período' if k == 'due' and not d.one_day else title }}</th>{% endfor %}{% endfor %}</tr>
+    </thead>
+    <tbody>{% for u in rows %}
+      <tr><th scope="row"><span class="pn-who">{{ avatar(u) }}{% if team and not chosen %}<a href="{{ link(sdr=u.id) }}">{{ u.display_name }}</a>{% else %}{{ u.display_name }}{% endif %}</span></th>{{ sdr_cells(d.by_sdr.get(u.id, empty)) }}</tr>
     {% endfor %}</tbody>
-    {% if rows|length > 1 %}<tfoot><tr><th scope="row">Time</th>{% for k, _t, pct in columns %}<td class="num">{{ val(n, k, pct) }}</td>{% endfor %}</tr></tfoot>{% endif %}
+    {% if rows|length > 1 %}<tfoot><tr><th scope="row">Time</th>{{ sdr_cells(n) }}</tr></tfoot>{% endif %}
   </table></div>
 </section>
 

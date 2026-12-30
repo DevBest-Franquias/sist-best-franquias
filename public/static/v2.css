@@ -2963,10 +2963,6 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .pn-grid td small { font-size: 12px; font-weight: 400; color: var(--text-muted); }
 .pn-who { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .pn-who .v2-avatar { flex: none; width: 28px; height: 28px; font-size: 12px; }
-.pn-lead { display: inline-flex; flex-direction: row-reverse; align-items: center; gap: 10px; }
-.pn-lead b { min-width: 34px; color: var(--text-strong); }
-.pn-lead > i { width: 96px; height: 6px; border-radius: 3px; background: var(--tint-1); overflow: hidden; }
-.pn-lead > i > i { display: block; height: 100%; border-radius: 3px; background: var(--pn-a); }
 .pn-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-body); }
 .pn-legend li { display: flex; align-items: center; gap: 6px; }
 .pn-legend i { width: 10px; height: 10px; border-radius: 3px; }
@@ -3016,7 +3012,6 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
   .pn-custom { position: static; }
   .pn-custom form { left: 0; width: auto; }
   .pn-form .bp-pick, .pn-form select { width: 100%; }
-  .pn-lead > i { display: none; }
   .pn-table th, .pn-table td { padding: 10px 8px; }
   .pn-table th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-card); }
   .pn-table .pn-who .v2-avatar { display: none; }
@@ -3120,3 +3115,17 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .v2-deal { gap: 11px; padding: 14px; }
 .v2-deal-meta { row-gap: 10px; }
 .v2-deal-meta > .v2-deal-foot { margin-top: 3px; padding-top: 12px; }
+
+/* 2.0.0-alfa.253: Por SDR com todos os números, em três grupos; as colunas da análise aberta, destacadas */
+.pn-all { min-width: 900px; }
+.pn-all :is(th, td), .pn-all :is(th, td).num { padding: 14px 8px; font-variant-numeric: normal; }
+.pn-all thead th { vertical-align: bottom; font-size: 12px; line-height: 1.3; letter-spacing: normal; text-transform: none; }
+.pn-all thead th[scope="colgroup"] { padding-bottom: 6px; border-bottom: 0; font-size: 13px; font-weight: 700; text-align: left; color: var(--text-strong); }
+.pn-all thead tr + tr th { padding-top: 6px; }
+.pn-all :is(th, td).is-first { border-left: 1px solid var(--border-subtle); padding-left: 12px; }
+.pn-all tr > .num:last-child { min-width: 62px; }
+.pn-all td { white-space: nowrap; color: var(--text-strong); }
+.pn-all .is-on { background: var(--tint-1); }
+.pn-all thead th.is-on { border-radius: 0; color: var(--text-brand); }
+.pn-all tbody :is(th, td) { vertical-align: middle; }
+.pn-all .pn-who { vertical-align: middle; }

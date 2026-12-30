@@ -27,4 +27,4 @@ def test_contato_novo_e_quem_recebeu_a_primeira_mensagem(app, time_sdr):  # noqa
         p = pn.compute({ana}, antes, depois)
         assert p.total.text_new == 2 and p.by_slot[antes].text_new == 1 and p.by_slot[depois].text_new == 0
     page = login(app, "admin").get("/v2/crm/?parte=mensagens&periodo=datas&de=2026-03-09&ate=2026-03-13").get_data(as_text=True)
-    assert "Contatos novos<b>3 (100%)</b>" in page and "10/03 (ter)|Contatos diferentes: 3|Contatos novos: 2 (67%)" in page
+    assert "Contatos novos<b>3 (100%)</b>" in page and "10/03 (ter)|Contatos únicos: 3|Contatos novos: 2 (67%)" in page
