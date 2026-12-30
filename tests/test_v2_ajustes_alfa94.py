@@ -139,7 +139,7 @@ def test_caixa_da_reuniao_e_resumo(app):
         closer_id = db.session.get(V2Meeting, meeting_id).closer_id
     admin.post(f"/v2/crm/reunioes/{meeting_id}/remarcar", data={
         "quando": _fmt(_business(4)), "closer": closer_id, "tipo": "online", "link": "https://meet.example.com/y",
-        "email": "x@x.com"})
+        "email": "x@x.com", "quem": "lead"})
     with app.app_context():
         assert db.session.get(V2Meeting, meeting_id).status == "noshow_lead"
         assert db.session.get(V2Lead, lead.id).sdr_stage == "reuniao"

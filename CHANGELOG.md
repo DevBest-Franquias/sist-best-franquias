@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.245] — 30/12/2026 · Remarcar reunião: quem pediu; copiar o link de confirmação
+
+- A janela **Remarcar reunião** pergunta quem pediu para remarcar: o **potencial franqueado** ou o **closer** (obrigatório). A reunião que
+  estava marcada fica como no-show de quem pediu, na ficha do lead, nos registros e no Painel. Antes, era sempre do potencial franqueado.
+- **Copiar link de confirmação** na seção Reunião da ficha do lead, embaixo de Aguardando confirmação. Some quando a presença é confirmada
+  ou o horário passa.
+
 ## [2.0.0-alfa.244] — 30/12/2026 · Calendário: horários passados bloqueados desde a abertura
 
 - O calendário de data e hora abre com **hoje** já marcado. Os horários que passaram ficam bloqueados desde a primeira abertura, e a lista

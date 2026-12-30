@@ -30,8 +30,10 @@ TOKEN = re.compile(r"^[A-Za-z0-9_-]{22}$")
 def link(meeting: V2Meeting) -> str:
     """Endereço de confirmação da reunião (a chave nasce no primeiro uso)."""
     if not meeting.confirm_token:
-        meeting.confirm_token = secrets.token_urlsafe(16)
+        # duas telas ao mesmo tempo: vale a primeira chave, para nenhum link copiado parar de funcionar
+        V2Meeting.query.filter_by(id=meeting.id, confirm_token=None).update({"confirm_token": secrets.token_urlsafe(16)})
         db.session.commit()
+        db.session.refresh(meeting)
     return url_for("reuniao_publica.pagina", token=meeting.confirm_token, _external=True)
 
 
@@ -45,6 +47,11 @@ def status(meeting: V2Meeting | None) -> str | None:
     if meeting.id in _marked():
         return "nao"
     return "aguardando" if meeting.starts_at > now_br() else None
+
+
+def to_copy(meeting: V2Meeting) -> str | None:
+    """Link para copiar na ficha do lead (2.0.0-alfa.245), enquanto ele ainda serve para confirmar."""
+    return link(meeting) if status(meeting) in ("aguardando", "nao") and meeting.starts_at > now_br() else None
 
 
 def _marked() -> set[int]:

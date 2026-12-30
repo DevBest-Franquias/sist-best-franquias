@@ -185,7 +185,8 @@
             {% set mode_text %}{{ icon('video' if m.mode == 'online' else 'map-pin', 14) }}{{ modes[m.mode] }}{% endset %}
             <div class="bp-meet-top">
               <span class="badge bp-meet-mode is-{{ m.mode }}">{{ mode_text }}</span>
-              {%- if m.status != 'agendada' %}{{ meeting_badge(m) }}{% endif %}{#- alfa.191: a presença ao lado do formato -#}{{ confirm_chip(m, True) }}</div>
+              {%- if m.status != 'agendada' %}{{ meeting_badge(m) }}{% endif %}{#- alfa.191: a presença ao lado do formato -#}{{ confirm_chip(m, True) }}
+              {%- set to_confirm = confirm_link(m) %}{% if to_confirm %}<button type="button" class="bp-meet-copy" data-copy="{{ to_confirm }}">{{ icon('copy', 13) }}Copiar link de confirmação</button>{% endif %}</div>
             <div class="bp-mline"><i class="bp-mico">{{ icon('calendar', 18) }}</i><span><small>{{ 'Data e hora da reunião agendada' if loop.first else 'Data e hora da reunião reagendada' }}</small><b>{{ m.starts_at.strftime('%d/%m/%Y') }} ({{ (m.starts_at|semana)|lower }}) às {{ m.starts_at.strftime('%H:%M') }}</b></span></div>
             {#- 2.0.0-alfa.243: onde é a reunião: o botão da sala na online, o local cadastrado na presencial -#}
             {% if m.mode == 'online' and m.link and m.status == 'agendada' %}
@@ -507,7 +508,15 @@
   <form method="post" action="{{ url_for('v2.crm_meeting_reschedule', meeting_id=open_meeting.id) }}" data-schedule>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <header class="dialog-head"><div><h2 id="remarcar-titulo">Remarcar reunião</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
-    <div class="bp-hint warn">{{ icon('alert-triangle', 16) }}<span>A reunião de <b>{{ open_meeting.starts_at.strftime('%d/%m/%Y às %H:%M') }}</b> ficará marcada como no-show do potencial franqueado.</span></div>
+    {#- 2.0.0-alfa.245: o no-show da reunião que estava marcada é de quem pediu -#}
+    <fieldset class="field bp-types bp-asked">
+      <legend>Quem pediu para remarcar? <span class="req">*</span></legend>
+      <div class="bp-g2">
+        <label class="bp-type"><input type="radio" name="quem" value="lead" required><span>{{ icon('user', 16) }}Potencial franqueado</span></label>
+        <label class="bp-type"><input type="radio" name="quem" value="closer" required><span>{{ avatar(people.get(open_meeting.closer_id), 'v2-avatar bp-asked-av') }}Closer</span></label>
+      </div>
+      <p class="muted small">A reunião de {{ open_meeting.starts_at.strftime('%d/%m/%Y às %H:%M') }} fica como no-show de quem pediu.</p>
+    </fieldset>
     {{ schedule_fields(lead, closers, modes, now, skip=open_meeting.id) }}
     <div class="form-actions bp-form-foot"><button type="button" class="btn btn-sm" data-dialog-close>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Remarcar</button></div>
   </form>

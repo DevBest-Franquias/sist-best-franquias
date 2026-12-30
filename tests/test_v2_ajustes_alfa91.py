@@ -13,7 +13,7 @@ def _form(app, days=4, **extra):
     with app.app_context():
         closer = User.query.filter_by(username="carla").one().id
     return {"quando": _fmt(_business(days)), "closer": closer, "tipo": "online", "link": "https://meet.exemplo/nova",
-            "email": "x@x.com", **extra}
+            "email": "x@x.com", "quem": "lead", **extra}
 
 
 def test_remarcar_reuniao(app):

@@ -756,14 +756,14 @@ def on_meeting(lead: V2Lead, meeting: V2Meeting, user_id: int | None, keep: int 
                kind="confirm", meeting_id=meeting.id, auto=True, fit=False)
 
 
-def on_meeting_replaced(meeting: V2Meeting, why: str = "Encerrada: reunião remarcada") -> None:
-    """Reunião remarcada (2.0.0-alfa.91) ou cancelada (2.0.0-alfa.92): a atividade da reunião antiga é cancelada como no-show do potencial franqueado
+def on_meeting_replaced(meeting: V2Meeting, why: str = "Encerrada: reunião remarcada", status: str = "noshow_lead") -> None:
+    """Reunião remarcada (2.0.0-alfa.91) ou cancelada (2.0.0-alfa.92): a atividade da reunião antiga é cancelada com o no-show dela
     e a confirmação de presença dela, encerrada."""
     from . import crm
 
     for activity in V2Activity.query.filter_by(meeting_id=meeting.id, done=False, cancelled=False):
         activity.cancelled, activity.done_at = True, now_br()
-        activity.result_label = crm.MEETING_STATUS["noshow_lead"] if activity.kind == "meeting" else why
+        activity.result_label = crm.MEETING_STATUS[status] if activity.kind == "meeting" else why
 
 
 MEETING_LABEL = {"compareceu": "Compareceu", "noshow_lead": "Não compareceu · No-show potencial franqueado",

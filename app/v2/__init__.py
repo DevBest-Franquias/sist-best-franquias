@@ -165,7 +165,7 @@ def photo_context():
 def meeting_context():
     from . import confirmacao
 
-    return {"meeting_of": confirmacao.of_activity, "confirm_status": confirmacao.status}
+    return {"meeting_of": confirmacao.of_activity, "confirm_status": confirmacao.status, "confirm_link": confirmacao.to_copy}
 
 
 @bp.route("/")
