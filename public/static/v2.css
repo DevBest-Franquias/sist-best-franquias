@@ -2194,7 +2194,6 @@ form:has([name=sem_gravacao]:checked) [data-save=none] { display: inline; }
 /* linhas do card: foto e ícone do mesmo tamanho e os textos começando na mesma coluna (2.0.0-alfa.128) */
 .v2-col[id^="etapa-"] .v2-deal-meta > span:not(.v2-deal-mode) { position: relative; align-items: flex-start; gap: 6px; line-height: 18px; }
 .v2-col[id^="etapa-"] .v2-deal-meta > span:not(.v2-deal-mode) > svg { flex: none; width: 18px; height: 18px; padding: 1px; }
-.v2-col[id^="etapa-"] .v2-deal-meta > .v2-next .v2-next-dot { position: absolute; left: 12px; top: -1px; margin: 0; }
 .v2-play { flex: none; margin: -2px -2px -2px 0; }
 .v2-play button::after { content: ""; position: absolute; inset: -9px; } /* área de toque maior que o botão */
 .v2-play button { position: relative; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--btn-primary-bg); color: #fff; cursor: pointer; transition: transform .15s ease, filter .15s ease; }
@@ -3117,8 +3116,7 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .bp-fitem > .bp-chkf { margin-top: 1px; }
 .bp-fitem.first > .bp-chkf { margin-top: 3px; }
 
-/* 2.0.0-alfa.251: mais respiro entre as linhas do card dos pipelines; a bolinha de atrasada, no canto do ícone */
+/* 2.0.0-alfa.251: mais respiro entre as linhas do card dos pipelines */
 .v2-deal { gap: 11px; padding: 14px; }
 .v2-deal-meta { row-gap: 10px; }
 .v2-deal-meta > .v2-deal-foot { margin-top: 3px; padding-top: 12px; }
-.v2-col[id^="etapa-"] .v2-deal-meta > .v2-deal-foot .v2-next-dot { top: 11px; }

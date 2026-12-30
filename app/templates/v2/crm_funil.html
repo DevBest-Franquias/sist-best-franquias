@@ -72,7 +72,7 @@ data-drag data-lead="{{ l.id }}" data-go="{{ mv.go }}" data-move="{{ url_for('v2
           {% if m %}<span class="v2-deal-foot {{ 'text-danger' if m.starts_at <= now }}">{{ icon('calendar', 12) }}{{ m.starts_at|semana }}, {{ m.starts_at.strftime('%d/%m %H:%M') }}{{ ' · registrar' if m.starts_at <= now }}</span>
           {% elif col.key in ('perdido', 'perda') %}<span>{{ icon('circle-x', 12) }}{{ (l.lost_reason if sdr else (l.onb_lost_reason if onb else l.sales_lost_reason)) or 'Perdido' }}</span>
           {% elif col.key == 'ganho' %}<span>{{ icon('trophy', 12) }}{{ 'Onboarding concluído' if onb else 'Ganho' }}</span>
-          {% elif nexts.get(l.id) %}{% set a = nexts[l.id] %}{% set st = act_state(a, now) %}<span class="v2-deal-foot v2-next {{ 'is-late' if st == 'late' }}{{ ' is-today' if st == 'today' }}">{% if st == 'late' %}<span class="v2-next-dot" aria-hidden="true"></span>{% endif %}{{ icon(type_icons[a.type], 12) }}{{ act_line(a, now) }}</span>
+          {% elif nexts.get(l.id) %}{% set a = nexts[l.id] %}{% set st = act_state(a, now) %}<span class="v2-deal-foot v2-next {{ 'is-late' if st == 'late' }}{{ ' is-today' if st == 'today' }}">{{ icon(type_icons[a.type], 12) }}{{ act_line(a, now) }}</span>
           {% endif %}
         </span>
       </{{ 'div' if parado else 'a' }}>
