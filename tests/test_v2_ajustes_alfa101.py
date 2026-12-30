@@ -136,13 +136,15 @@ def test_campo_direto_e_formato_pequeno(app):
     assert f"{url}/gravacao" in sec and "Informar a gravação" not in sec  # sem sanfona: ainda dentro da seção
     top = sec.split('class="bp-meet-top"')[1].split("</div>")[0]
     assert crm.MEETING_STATUS["compareceu"] in top and "</svg>Online</span>" in top and "Reunião online" not in sec
+    assert "Abrir link da sala" not in sec  # só enquanto a reunião está agendada
     assert top.index("</svg>Online</span>") < top.index(crm.MEETING_STATUS["compareceu"])  # 2.0.0-alfa.184
     with app.app_context():
         meeting = V2Meeting.query.filter_by(lead_id=lead_id).one()
         meeting.mode, meeting.link, meeting.place = "presencial", None, "Escritório Best · 30º andar · sala 5"
         db.session.commit()
     sec = section()
-    assert "</svg>Presencial</span>" in sec and "Escritório Best · 30º andar · sala 5" in sec and f"{url}/granola" in sec
+    assert sec.index("Data e hora da reunião") < sec.index("Local da reunião") < sec.index("<small>Closer</small>")  # 2.0.0-alfa.243
+    assert "</svg>Presencial</span>" in sec and "<b>Escritório Best</b><span class=\"bp-mwhere\">30º andar · sala 5</span>" in sec and f"{url}/granola" in sec
 
 
 def test_gravacao_da_ligacao_do_sdr(app):

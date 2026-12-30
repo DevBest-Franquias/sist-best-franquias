@@ -83,7 +83,7 @@
 
 {% set rules = {
   'ligacoes': 'Tentativa é cada clique em Ligar numa atividade de Ligação ou Ligação + WhatsApp, mesmo que seja o mesmo contato. Contato novo é o lead que recebeu a primeira tentativa de ligação; o % é sobre os contatos diferentes. Atendida é a ligação concluída com um resultado de Conectada; o % é sobre as tentativas. Quem liga sem a API4COM passou a ter as tentativas contadas em 29/12/2026.',
-  'mensagens': 'Cada clique em Enviar, Enviar mensagem ou Reenviar mensagem, os botões que abrem o WhatsApp, numa atividade da cadência ou fora dela. Contato novo é o lead que recebeu a primeira mensagem; o % é sobre os contatos diferentes. Quem não é SDR e mandou mensagem pelo sistema, como um líder ou admin, aparece com o próprio nome; as do closer para os leads dele ficam fora.',
+  'mensagens': 'Cada clique em Enviar, Enviar mensagem ou Reenviar mensagem, os botões que abrem o WhatsApp, numa atividade da cadência ou fora dela, feito por quem é SDR. Contato novo é o lead que recebeu a primeira mensagem; o % é sobre os contatos diferentes.',
   'agendadas': 'Conta no dia em que a reunião foi criada. Reagendada é a segunda reunião em diante do mesmo lead.',
   'realizadas': 'Reuniões que o closer marcou como Compareceu, no dia da reunião.',
   'noshow': 'Das reuniões que já passaram do horário, quantas não aconteceram (faltas, remarcadas e canceladas). Pendentes são as de hoje que ainda não chegaram no horário.'} %}
@@ -93,7 +93,7 @@
     <thead><tr><th scope="col">SDR</th>{% for _k, title, _p in columns %}<th scope="col" class="num">{{ title }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% for u in rows %}{% set r = d.by_sdr.get(u.id, empty) %}
-      <tr><th scope="row"><span class="pn-who">{{ avatar(u) }}{% if team and not chosen and u not in helpers %}<a href="{{ link(sdr=u.id) }}">{{ u.display_name }}</a>{% else %}{{ u.display_name }}{% endif %}</span></th>
+      <tr><th scope="row"><span class="pn-who">{{ avatar(u) }}{% if team and not chosen %}<a href="{{ link(sdr=u.id) }}">{{ u.display_name }}</a>{% else %}{{ u.display_name }}{% endif %}</span></th>
       {% for k, _t, pct in columns %}<td class="num">{% if loop.first %}<span class="pn-lead"><b>{{ val(r, k, pct) }}</b><i aria-hidden="true"><i style="width: {{ ((r|attr(k) or 0) * 100 / high)|round(1) if high else 0 }}%"></i></i></span>{% else %}{{ val(r, k, pct) }}{% endif %}</td>{% endfor %}</tr>
     {% endfor %}</tbody>
     {% if rows|length > 1 %}<tfoot><tr><th scope="row">Time</th>{% for k, _t, pct in columns %}<td class="num">{{ val(n, k, pct) }}</td>{% endfor %}</tr></tfoot>{% endif %}

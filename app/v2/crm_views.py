@@ -12,7 +12,7 @@ from flask_login import current_user
 
 from .. import ver_como
 from ..goals import today_br
-from ..models import User, db
+from ..models import db
 from ..pipedrive import to_brasilia
 from . import atividades, bp, crm, duracao_reuniao, fotos, no_pipe, onboarding, resumo_reuniao, telefonia
 from .models import V2Lead, V2LeadEvent, V2LeadFile, V2Meeting
@@ -59,14 +59,9 @@ def crm_painel():
         people = [u for u in people if u.id == current_user.id]
     chosen = next((u for u in people if u.id == request.args.get("sdr", type=int)), None)
     shown = [chosen] if chosen else people
-    data = painel.compute({u.id for u in shown}, start, end, others=crm.is_team() and chosen is None)
+    data = painel.compute({u.id for u in shown}, start, end)
     main = painel.MAIN[section]
     rows = [u for u in shown if u.active or u.id in data.by_sdr]
-    helpers = []
-    if section == "mensagens":  # 2.0.0-alfa.242: quem não é SDR e mandou mensagem no período também aparece
-        extra = set(data.by_sdr) - {u.id for u in shown}
-        helpers = User.query.filter(User.id.in_(extra)).order_by(User.name).all() if extra else []
-        rows += helpers
     rows.sort(key=lambda u: -(getattr(data.by_sdr[u.id], main) or 0) if u.id in data.by_sdr else 0)
     here = {"periodo": key, "sdr": chosen.id if chosen else None, "parte": section,
             "de": start.isoformat() if key == "datas" else None, "ate": end.isoformat() if key == "datas" else None}
@@ -78,7 +73,7 @@ def crm_painel():
     waiting = data.waiting if section in ("realizadas", "noshow") else []
     return render_template("v2/crm_painel.html", d=data, n=data.total, section=section, period=key, periods=painel.PERIODS,
                            columns=painel.COLUMNS[section], charts=painel.slot_charts(data, section), slots=data.slots(section), cell=painel.cell, with_rate=painel.with_rate,
-                           team_hours=team_hours, sdr_hours=sdr_hours, rows=rows, helpers=helpers, choices=[u for u in people if u.active],
+                           team_hours=team_hours, sdr_hours=sdr_hours, rows=rows, choices=[u for u in people if u.active],
                            chosen=chosen, link=link, today=today_br(), empty=painel.Num(), waiting=waiting, for_today=painel.for_today({u.id for u in shown}),
                            high=max([getattr(x, main) or 0 for x in data.by_sdr.values()], default=0),
                            leads=crm.leads_by_id([m.lead_id for m in waiting]), **_common())

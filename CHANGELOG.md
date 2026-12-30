@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.243] — 30/12/2026 · Reunião com o botão da sala ou o local; mensagens só dos SDRs
+
+- Ficha do lead, seção **Reunião**, entre a data e o closer: na online, o botão **Abrir link da sala**; na presencial, o **local** cadastrado
+  (andar e sala, ou nome e endereço).
+- **Mensagens enviadas** volta a contar só as de quem tem a função SDR, como as ligações. Desfaz essa parte da 2.0.0-alfa.242; o bloqueio de
+  atividade em data passada continua.
+
 ## [2.0.0-alfa.242] — 30/12/2026 · Mensagens de quem não é SDR contam no Painel; atividade só para a frente
 
 - **Mensagens enviadas** contava só os cliques de quem tem a função SDR. Agora entram também as de líder e admin, no nome de quem enviou,

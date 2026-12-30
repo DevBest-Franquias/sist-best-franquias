@@ -1,12 +1,10 @@
-"""2.0.0-alfa.242: a mensagem mandada por quem não é SDR conta em Mensagens enviadas, no nome de quem mandou; e atividade não se agenda
-para dia e hora que já passaram."""
+"""2.0.0-alfa.242: atividade não se agenda para dia e hora que já passaram; e, no Painel, mensagem só de quem é SDR."""
 from datetime import timedelta
 
-from app.models import User, db
+from app.models import db
 from app.v2 import atividades as at
 from app.v2 import crm
-from app.v2 import painel as pn
-from app.v2.models import V2Activity, V2Lead, V2Message
+from app.v2.models import V2Activity, V2Message
 
 from .conftest import login
 from .test_v2 import add_user
@@ -14,32 +12,22 @@ from .test_v2_arrastar_funis import _new
 from .test_v2_atividades import _business, _fmt
 
 
-def test_mensagem_do_admin_conta_e_a_do_closer_nao(app):
-    ana, caio = add_user(app, "ana", pd_role="sdr"), add_user(app, "caio", pd_role="closer")
-    admin = login(app, "admin")
-    lead_id = _new(app, sdr_id=ana, sdr_stage="retorno", closer_id=caio)  # em Tentativa o WhatsApp é travado
+def test_mensagem_conta_so_a_de_quem_e_sdr(app):
+    """2.0.0-alfa.243: a do admin fica registrada no lead, mas não entra no Painel."""
+    ana = add_user(app, "ana", pd_role="sdr")
+    lead_id = _new(app, sdr_id=ana, sdr_stage="retorno")
     with app.app_context():
-        lead = db.session.get(V2Lead, lead_id)
-        act = V2Activity(lead_id=lead_id, owner_id=ana, type="whatsapp", title="Mandar mensagem", due_at=crm.now_br(), created_at=crm.now_br())
-        db.session.add_all([act, V2Message(user_id=caio, lead_id=lead_id, at=crm.now_br())])  # o closer, no lead dele
+        for title in ("Um", "Dois"):
+            db.session.add(V2Activity(lead_id=lead_id, owner_id=ana, type="whatsapp", title=title, due_at=crm.now_br(), created_at=crm.now_br()))
         db.session.commit()
-        act_id, me, today = act.id, User.query.filter_by(username="admin").one().id, crm.now_br().date()
-        assert lead.closer_id == caio
-    answer = admin.post(f"/v2/crm/leads/{lead_id}/whatsapp", data={"atividade": act_id}, headers={"X-Modal-Form": "1"}).get_json()
-    assert answer["whatsapp"].startswith("https://wa.me/")
+        first, second = [a.id for a in V2Activity.query.filter_by(lead_id=lead_id).order_by(V2Activity.id)]
+    admin, sdr = login(app, "admin"), login(app, "ana")
+    for client, act, seen in ((admin, first, "<b>0</b> mensagens"), (sdr, second, "<b>1</b> mensagem")):
+        answer = client.post(f"/v2/crm/leads/{lead_id}/whatsapp", data={"atividade": act}, headers={"X-Modal-Form": "1"}).get_json()
+        assert answer["whatsapp"].startswith("https://wa.me/")
+        assert seen in admin.get("/v2/crm/?parte=mensagens").get_data(as_text=True)
     with app.app_context():
-        assert pn.compute({ana}, today, today).total.sent == 0  # só a SDR
-        team = pn.compute({ana}, today, today, others=True)
-        assert team.total.sent == 1 and set(team.by_sdr) == {me} and team.by_sdr[me].sent == 1
-
-    def table(page):
-        return page.split("<h3>Por SDR")[1].split("</table>")[0]
-
-    page = admin.get("/v2/crm/?parte=mensagens").get_data(as_text=True)
-    assert "<b>1</b> mensagem" in page and table(page).count("<tr><th scope=\"row\">") >= 3 and "sdr=" + str(me) not in table(page)
-    assert table(admin.get("/v2/crm/?parte=ligacoes").get_data(as_text=True)).count("pn-who") == 1  # nas outras análises, só os SDRs
-    assert "<b>0</b> mensagens" in admin.get(f"/v2/crm/?parte=mensagens&sdr={ana}").get_data(as_text=True)
-    assert "<b>0</b> mensagens" in login(app, "ana").get("/v2/crm/?parte=mensagens").get_data(as_text=True)
+        assert V2Message.query.filter_by(lead_id=lead_id).count() == 2
 
 
 def test_atividade_nao_se_agenda_para_tras(app):

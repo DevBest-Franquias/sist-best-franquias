@@ -127,7 +127,7 @@ def test_caixa_da_reuniao_e_resumo(app):
     page = admin.get(f"/v2/crm/leads/{lead.id}?funil=vendas").get_data(as_text=True)
     box = page.split('id="agendamento"')[1].split("</details>")[0]
     assert "Status da reunião" in box and "Registrar o que aconteceu" not in box and "btn-primary" not in box
-    assert box.count("bp-mline") == 2 and f'data-dialog-open="resultado-{meeting_id}"' in box  # data e closer; o formato subiu (alfa.101)
+    assert box.count("bp-mline") == 3 and f'data-dialog-open="resultado-{meeting_id}"' in box  # data, sala (alfa.243) e closer
     summary = page.split('id="qualificacao"')[1].split("data-qual-form")[0]
     assert "de 5 respostas" not in summary
     with app.app_context():  # remarcar não pede a gravação de novo: o lead já está na etapa
