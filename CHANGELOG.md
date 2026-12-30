@@ -9,6 +9,17 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.261] — 30/12/2026 · As mesmas classificações em toda ligação da prospecção
+
+- Toda ligação até a reunião acontecer tem as classificações da primeira tentativa, com os mesmos nomes e na mesma ordem, também na
+  atividade criada à mão e com a reunião já marcada. Saíram **Reunião mantida** e **Pediu para reagendar** das ligações. As ligações
+  do closer depois da reunião e as do onboarding continuam com as opções das etapas delas.
+- Com reunião marcada, a classificação só registra a ligação e a reunião continua; **não desejou seguir** leva para Reagendar, como antes.
+- Ligação criada à mão não mostra a **Qualificação SDR** nem o **Agendamento da reunião**. A data e o closer só são pedidos ao escolher
+  **Reunião agendada com o closer**, quando ainda não há reunião.
+- Nas demais, a qualificação some quando já está preenchida, e o agendamento, quando há uma videoconferência em aberto.
+- Nova atividade: **Quando** e **O que fazer** ficam lado a lado.
+
 ## [2.0.0-alfa.260] — 30/12/2026 · Resultado da ligação só depois que ela termina; detalhes da atividade concluída
 
 - **Salvar resultado** só libera quando a ligação termina e fica registrada, com a duração e se foi atendida. Durante a chamada dá para

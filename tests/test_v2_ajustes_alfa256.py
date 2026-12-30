@@ -13,8 +13,17 @@ def _state(app, lead_id, act_id):
         return db.session.get(V2Activity, act_id).done, lead.sdr_stage, crm.qual_count(lead)
 
 
+def _clear(app, lead_id):
+    """Sem a qualificação: preenchida, ela não aparece mais na janela (2.0.0-alfa.261)."""
+    with app.app_context():
+        lead = db.session.get(V2Lead, lead_id)
+        lead.set_fields({k: v for k, v in lead.fields().items() if k not in QUAL})
+        db.session.commit()
+
+
 def test_janela_traz_a_qualificacao_aberta_e_a_nova_ordem(app):
     admin, lead_id, _url, _form = _ready(app)
+    _clear(app, lead_id)
     url = f"/v2/crm/atividades/{_t1(app, lead_id)}/concluir"
     for page in (admin.get(f"{url}?ligacao=1"), admin.get(url)):
         body = page.get_data(as_text=True).split("data-modal-body")[1]
@@ -28,10 +37,7 @@ def test_janela_traz_a_qualificacao_aberta_e_a_nova_ordem(app):
 def test_obrigatoria_em_reuniao_agendada_e_em_nao_desejou_seguir(app):
     admin, lead_id, _url, form = _ready(app)
     act = _t1(app, lead_id)
-    with app.app_context():
-        lead = db.session.get(V2Lead, lead_id)
-        lead.set_fields({k: v for k, v in lead.fields().items() if k not in QUAL})
-        db.session.commit()
+    _clear(app, lead_id)
     url, some = f"/v2/crm/atividades/{act}/concluir", {"q_vendas": "Sim", "q_atual": "Banco"}
     for data in ({**form, "resultado": "agendou"}, {"resultado": "sem_interesse"}):
         page = admin.post(url, data={**data, **some}, follow_redirects=True).get_data(as_text=True)
@@ -47,6 +53,7 @@ def test_obrigatoria_em_reuniao_agendada_e_em_nao_desejou_seguir(app):
 def test_opcional_nos_outros_resultados(app):
     admin, lead_id, _url, _form = _ready(app)
     act = _t1(app, lead_id)
+    _clear(app, lead_id)
     admin.post(f"/v2/crm/atividades/{act}/concluir", data={"resultado": "desligou", "q_atual": "Outro banco"})
     with app.app_context():
         assert db.session.get(V2Activity, act).done and db.session.get(V2Lead, lead_id).fields()["q_atual"] == "Outro banco"

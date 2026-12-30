@@ -325,12 +325,12 @@
         <form class="bp-cbody" data-panel="atividade" hidden method="post" action="{{ url_for('v2.crm_atividade_nova') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lead" value="{{ lead.id }}"><input type="hidden" name="voltar" value="{{ back_url }}">
           {{ act_type_choice(types, type_icons, has_wa) }}
-          <div class="bp-g2">
+          <div class="bp-actrow">
             {% if team %}{#- 2.0.0-alfa.235: obrigatório; já vem quem cuida do lead, e sem ninguém a pessoa escolhe -#}
             {% set owner = lead.impl_id if lead.onb_stage else (lead.closer_id if lead.sales_stage else lead.sdr_id) %}<label class="field">Responsável <span class="req">*</span><select data-people-pick name="responsavel" required><option value="">Escolha o responsável</option>{% for u in users %}{{ person_option(u, u.id == owner) }}{% endfor %}</select></label>{% endif %}
             <label class="field">Quando <span class="req">*</span><input type="datetime-local" name="quando" required min="{{ now.strftime('%Y-%m-%dT%H:%M') }}"></label>
+            <label class="field">O que fazer <span class="req">*</span><input name="titulo" required maxlength="200" placeholder="Ex.: Ligar para apresentar a franquia"></label>
           </div>
-          <label class="field">O que fazer <span class="req">*</span><input name="titulo" required maxlength="200" placeholder="Ex.: Ligar para apresentar a franquia"></label>
           <label class="field" data-wa-only hidden>Template da mensagem<select name="mensagem"><option value="livre">Texto livre</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}</select></label>
           <div class="bp-row"><span class="grow"></span><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar atividade</button></div>
         </form>

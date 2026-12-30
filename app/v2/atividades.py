@@ -903,20 +903,64 @@ def _no_talk(funnel: str) -> Result:
                   next={"type": "ligacao", "days": 1, "title": "Nova tentativa de contato"})
 
 
-def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
+BACK_TO_SDR = 'Move automaticamente para "Reagendar" e volta para o SDR'
+
+
+def _call_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
+    """Ligação da prospecção (2.0.0-alfa.261): as classificações são sempre as mesmas, na mesma ordem, em qualquer etapa e também
+    na atividade criada à mão. A etapa só muda o que acontece com o lead depois de cada uma."""
+    from . import crm
+
     stage, kind = lead.sdr_stage, activity.kind
-    is_call = activity.type in HAS_CALL and kind != "wa_wait"
+    no = Result("nao_con", "Não conectada", hint="Não conseguimos falar com a pessoa")
+    booked = Result("agendou", "Conectada · reunião agendada com o closer", no_next=True)
+    refused = Result("sem_interesse", f"Conectada · {NOT_KEEN}")
+    later = Result("ligar_depois", "Conectada · pediu para retornar contato")
+    hung = Result("desligou", f"Conectada · {HUNG_UP}")
+    wrong = Result("invalido", "Conectada · número errado / não é a pessoa")
+    found = [no, booked, refused, later, hung, wrong]
+    if stage in ("tentativa", "retorno", "reagendar"):
+        no.auto = hung.auto = booked.meet = later.ret = True
+        booked.to, later.to, refused.to, wrong.to = "reuniao", "retorno", "perdido", "perdido"
+        refused.loss, wrong.loss = "Sem interesse no momento", "Contato inválido"
+        # 2.0.0-alfa.159: a próxima tentativa já aparece em Próximo passo; aqui, só o que ele não mostra
+        if stage == "tentativa" and kind == "t2":
+            total, count = wa_every(), wa_count(lead.sdr_id) + 1
+            if count >= total:
+                no.hint += f" · {total} de {total} tentativas da T2: WhatsApp liberado, cria a atividade de envio"
+            else:
+                no.to, no.loss, no.auto = "perdido", "Não atende / sem retorno", False
+                no.hint += f" · {count} de {total} tentativas da T2: WhatsApp não liberado (faltam {total - count})"
+        elif next_cadence_step(activity) is not None:
+            no.hint += " · segue para o próximo passo da cadência, já agendado"
+        if not activity.manual:  # 2.0.0-alfa.256: na criada à mão, a qualificação não aparece nem é cobrada
+            booked.qual = refused.qual = True
+        return found
+    # reunião já marcada (ou lead já com o closer, ganho ou perdido): só registra a ligação, e a reunião continua. Para remarcar ou
+    # desmarcar, os botões da seção Reunião
+    for result in found:
+        result.no_next, result.note = True, ""
+    if stage in ("reuniao", "realizada"):
+        later.no_next, later.ret = False, True  # combina o retorno, sem mexer na reunião
+        if stage == "reuniao" and before_meeting(activity, lead) and not activity.manual:
+            booked.qual = refused.qual = True
+        elif stage == "reuniao":
+            meeting = crm.open_meeting(lead)
+            if meeting is not None and not crm.meeting_passed(meeting):
+                refused.to, refused.note, refused.no_next = "reagendar", BACK_TO_SDR, False
+                refused.next = {"type": "ligacao", "hours": 1, "title": "Retomar contato (sem interesse na reunião)"}
+    elif stage == "novo":
+        booked.blocked = "Antes, mova o lead para Tentativa de contato"
+    return found
+
+
+def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
+    """Atividade da prospecção sem ligação (WhatsApp, videoconferência, confirmação de presença)."""
+    stage, kind = lead.sdr_stage, activity.kind
     out = []
     if stage in ("reuniao", "realizada") and before_meeting(activity, lead):
         # 2.0.0-alfa.135: a reunião já foi agendada por fora desta atividade; aqui só se registra o que aconteceu nela
-        label = "Conectada · reunião agendada com o closer" if is_call else "Reunião agendada com o closer"
-        out.append(Result("agendou", label, no_next=True, note=""))
-        if is_call:
-            # só registram a ligação: a reunião marcada continua (para desmarcar, Cancelar na seção Reunião)
-            out.append(Result("desligou", f"Conectada · {HUNG_UP}", no_next=True, note=""))
-            out.append(Result("sem_interesse", f"Conectada · {NOT_KEEN}", no_next=True, note=""))
-            out.append(Result("nao_atendeu", "Não conectada", no_next=True, hint="Não conseguimos falar com a pessoa"))
-        return out
+        return [Result("agendou", "Reunião agendada com o closer", no_next=True, note="")]
     if kind == "wa_wait":
         out.append(Result("agendou", "Respondeu · reunião agendada com o closer", to="reuniao", meet=True,
                           no_next=True))
@@ -931,55 +975,20 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
     if kind == "confirm" or stage == "reuniao":
         # 2.0.0-alfa.78: pedir para reagendar e sem interesse levam o lead de volta para o SDR, em Reagendar (a
         # reunião é cancelada); "número inválido" saiu daqui
-        back = 'Move automaticamente para "Reagendar" e volta para o SDR'
         again = Result("reagendar", "Potencial franqueado pediu para reagendar (antes da reunião)", to="reagendar",
-                       next={"type": "ligacao", "hours": 1, "title": "Reagendar reunião"}, note=back)
+                       next={"type": "ligacao", "hours": 1, "title": "Reagendar reunião"}, note=BACK_TO_SDR)
         if kind == "confirm":
             return [Result("confirmou", BY_LINK, no_next=True, blocked=ONLY_LINK), again,
                     Result("nao_confirmou", "Não confirmada", no_next=True, note="A reunião continua marcada")]
-        if is_call:
-            out.append(_no_talk("sdr"))
-        out.append(Result("mantida", "Conectada · reunião mantida" if is_call else "Conversa feita, reunião mantida",
-                          no_next=True))
-        out.append(again)
-        if is_call:
-            out.append(Result("desligou", f"Conectada · {HUNG_UP}", auto=True))
-        out.append(Result("sem_interesse", f"Conectada · {NOT_KEEN}" if is_call else "Sem interesse", to="reagendar",
-                          note=back, next={"type": "ligacao", "hours": 1,
-                                           "title": "Retomar contato (sem interesse na reunião)"}))
-        return out
+        return [Result("mantida", "Conversa feita, reunião mantida", no_next=True), again,
+                Result("sem_interesse", "Sem interesse", to="reagendar", note=BACK_TO_SDR,
+                       next={"type": "ligacao", "hours": 1, "title": "Retomar contato (sem interesse na reunião)"})]
     if stage not in ("tentativa", "retorno", "reagendar"):
         return out
-    if is_call:
-        nao = Result("nao_con", "Não conectada", auto=True, hint="Não conseguimos falar com a pessoa")
-        # 2.0.0-alfa.159: a próxima tentativa já aparece em Próximo passo; aqui, só o que ele não mostra
-        if stage == "tentativa" and kind == "t2":
-            total, count = wa_every(), wa_count(lead.sdr_id) + 1
-            if count >= total:
-                nao.hint += (f" · {total} de {total} tentativas da T2: WhatsApp liberado, cria a atividade de "
-                             "envio")
-            else:
-                nao.to, nao.loss, nao.auto = "perdido", "Não atende / sem retorno", False
-                nao.hint += (f" · {count} de {total} tentativas da T2: WhatsApp não liberado "
-                             f"(faltam {total - count})")
-        elif next_cadence_step(activity) is not None:
-            nao.hint += " · segue para o próximo passo da cadência, já agendado"
-        out.append(nao)
-    prefix = "Conectada · " if is_call else ""
-    out.append(Result("agendou", f"{prefix}reunião agendada com o closer" if prefix else
-                      "Reunião agendada com o closer", to="reuniao", meet=True, no_next=True))
-    out.append(Result("ligar_depois", f"{prefix}pediu para retornar contato" if prefix else "Pediu para falar depois",
-                      to="retorno", ret=True))
-    if is_call:
-        out.append(Result("desligou", f"{prefix}{HUNG_UP}", auto=True))
-    out.append(Result("sem_interesse", f"{prefix}{NOT_KEEN}" if prefix else "Sem interesse", to="perdido",
-                      loss="Sem interesse no momento"))
-    out.append(Result("invalido", f"{prefix}número errado / não é a pessoa" if prefix else
-                      "Número inválido / não é a pessoa", to="perdido", loss="Contato inválido"))
-    for result in out:
-        if result.label and result.label[0].islower():
-            result.label = result.label[0].upper() + result.label[1:]
-    return out
+    return [Result("agendou", "Reunião agendada com o closer", to="reuniao", meet=True, no_next=True),
+            Result("ligar_depois", "Pediu para falar depois", to="retorno", ret=True),
+            Result("sem_interesse", "Sem interesse", to="perdido", loss="Sem interesse no momento"),
+            Result("invalido", "Número inválido / não é a pessoa", to="perdido", loss="Contato inválido")]
 
 
 def _sales_results(lead: V2Lead) -> list[Result]:
@@ -1072,38 +1081,37 @@ def funnel_of(activity: V2Activity, lead: V2Lead) -> str:
 
 
 def results_for(activity: V2Activity, lead: V2Lead) -> list[Result]:
+    from . import crm
+
     if activity.kind == "meeting":
         return []
     if activity.kind == COF_KIND and lead.sales_stage and lead.sales_stage not in ("ganho", "perda"):
         return _cof_results(lead)
     funnel = funnel_of(activity, lead)
+    is_call = activity.type in HAS_CALL and activity.kind not in ("wa_wait", "wa_send", "confirm")
+    if is_call and (funnel == "sdr" or lead.sales_stage == "reuniao" and not crm.held(lead)):  # antes de a reunião acontecer
+        return _call_results(activity, lead)
     if funnel in ("onboarding", "vendas"):
         found = _onb_results(lead) if funnel == "onboarding" else _sales_results(lead)
         return ([_no_talk(funnel)] if activity.type in HAS_CALL else []) + found
     # 2.0.0-alfa.106: atividade do SDR que ficou aberta depois da parte dele (reunião realizada, por exemplo) não tem
     # resultado de prospecção: só se marca como feita, sem mexer na etapa
-    found = _sdr_results(activity, lead) or [Result("feita", "Atividade feita", no_next=True)]
-    return _with_report(found) if activity.type in HAS_CALL and activity.kind not in ("wa_wait", "confirm") else found
-
-
-def _with_report(results: list[Result]) -> list[Result]:
-    """Resultados da ligação do SDR (2.0.0-alfa.256): com reunião agendada ou sem interesse depois de ouvir a proposta, a
-    qualificação é obrigatória. O "não desejou seguir" vem logo depois da primeira opção de Conectada."""
-    for result in results:
-        result.qual = result.id in ("agendou", "sem_interesse")
-    refused = next((r for r in results if r.id == "sem_interesse"), None)
-    first = next((i for i, r in enumerate(results) if r.id in ("agendou", "mantida")), None)
-    if refused is not None and first is not None:
-        results.remove(refused)
-        results.insert(first + 1, refused)
-    return results
+    return _sdr_results(activity, lead) or [Result("feita", "Atividade feita", no_next=True)]
 
 
 def asks_report(results: list[Result], lead: V2Lead) -> bool:
-    """A janela do resultado traz a Qualificação SDR aberta, para quem trabalha a prospecção do lead."""
+    """A janela do resultado traz a Qualificação SDR aberta, para quem trabalha a prospecção do lead, enquanto ela não estiver
+    preenchida (2.0.0-alfa.261)."""
     from . import crm
 
-    return any(r.qual for r in results) and crm.can_work_sdr(lead)
+    return any(r.qual for r in results) and crm.qual_missing(lead) > 0 and crm.can_work_sdr(lead)
+
+
+def shows_schedule(activity: V2Activity, lead: V2Lead, results: list[Result]) -> bool:
+    """Agendamento da reunião já à vista na janela (2.0.0-alfa.261): não na ligação criada à mão, nem com uma videoconferência em
+    aberto. Nesses casos, os campos só aparecem ao escolher Reunião agendada com o closer."""
+    return (any(r.meet and r.qual for r in results) and not activity.manual
+            and not any(a.type == "video" for a in open_of(lead)))
 
 
 def stage_name(result: Result) -> str:
@@ -1115,6 +1123,8 @@ def stage_name(result: Result) -> str:
 def _owner_for(result: Result, activity: V2Activity, lead: V2Lead) -> int | None:
     if result.funnel == "onboarding":
         return lead.impl_id or activity.owner_id
+    if result.ret and lead.sdr_stage in ("reuniao", "realizada"):
+        return activity.owner_id or lead.sdr_id  # o retorno é de quem combinou: pode ser o closer
     return lead.closer_id if result.funnel == "vendas" else (lead.sdr_id or activity.owner_id)
 
 

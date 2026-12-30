@@ -185,7 +185,8 @@ def crm_atividade_concluir(activity_id):
     suggestions = {r.id: at.suggestion(r, activity, lead) for r in results}
     meeting = db.session.get(V2Meeting, activity.meeting_id) if activity.meeting_id else None
     return render_template("v2/atividade_concluir.html", activity=activity, lead=lead, results=results,
-                           dialing=dialing, call=call, call_on=call_on, report=at.asks_report(results, lead), data=lead.fields(),
+                           dialing=dialing, call=call, call_on=call_on, report=at.asks_report(results, lead),
+                           plan=at.shows_schedule(activity, lead, results), data=lead.fields(),
                            qual_fields=crm.QUAL_FIELDS, reasons=at.REASONS, no_talk=at.NO_TALK,
                            suggestions=suggestions, stage_name=at.stage_name, back=back, meeting=meeting,
                            closers=crm.closers_only(), modes=crm.MODES,

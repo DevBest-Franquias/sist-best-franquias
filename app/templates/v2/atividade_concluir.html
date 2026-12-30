@@ -41,16 +41,16 @@
       <header><h3 id="relatorio-titulo">{{ icon('clipboard-check', 17) }}Qualificação SDR</h3><span class="bp-bd amber" data-report-must hidden>Obrigatória neste resultado</span></header>
       <div class="bp-qform">{{ qual_answers(data, qual_fields) }}</div>
     </section>
-    {% if meets %}
-    <section class="bp-report" data-meet-fields aria-labelledby="agendar-aqui-titulo">
+    {% endif %}
+    {% if plan %}
+    <section class="bp-report" data-meet-fields data-meet-fixed aria-labelledby="agendar-aqui-titulo">
       <header><h3 id="agendar-aqui-titulo">{{ icon('calendar-plus', 17) }}Agendamento da reunião</h3><span class="bp-bd amber" data-report-must hidden>Obrigatório neste resultado</span></header>
       {{ schedule_fields(lead, closers, modes, now) }}
     </section>
     {% endif %}
-    {% endif %}
 
     {#- 2.0.0-alfa.260: a classificação vem por último, depois da qualificação e do agendamento -#}
-    {% if report %}<section class="bp-report-end" aria-labelledby="classificacao-titulo">
+    {% if report or plan %}<section class="bp-report-end" aria-labelledby="classificacao-titulo">
       <header><h3 id="classificacao-titulo">{{ icon('phone', 17) }}Classificação da ligação</h3></header>{% endif %}
     <fieldset class="field">
       <legend{{ ' class=visually-hidden' if lost or activity.kind == 'cof' }}>Resultado <span class="req">*</span></legend>
@@ -74,7 +74,7 @@
       </div>
     </fieldset>
 
-    {% if meets and not report %}
+    {% if meets and not plan %}
     <div class="bp-meetbox" data-meet-fields hidden>
       <p class="overline">Agendamento da reunião</p>
       {{ schedule_fields(lead, closers, modes, now, required=False) }}
@@ -110,7 +110,7 @@
     </div>
     {% endif %}
     {% endfor %}
-    {% if report %}</section>{% endif %}
+    {% if report or plan %}</section>{% endif %}
 
     <div class="form-actions">
       {% if not dialing %}<a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>{% endif %}

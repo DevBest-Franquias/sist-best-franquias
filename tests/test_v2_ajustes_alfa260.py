@@ -9,6 +9,7 @@ from .conftest import login
 from .test_v2 import add_user
 from .test_v2_ajustes_alfa94 import _ready
 from .test_v2_ajustes_alfa135 import _t1
+from .test_v2_ajustes_alfa256 import _clear
 from .test_v2_crm import QUAL
 
 
@@ -19,6 +20,7 @@ def _details(client, act_id):
 def test_detalhes_com_ligacao_reuniao_e_respostas(app):
     admin, lead_id, _url, form = _ready(app)
     act_id = _t1(app, lead_id)
+    _clear(app, lead_id)
     assert admin.get(f"/v2/crm/atividades/{act_id}/detalhes").status_code == 302  # aberta: não há o que mostrar
     with app.app_context():
         owner, at = db.session.get(V2Activity, act_id).owner_id, now_br() - timedelta(minutes=20)

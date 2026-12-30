@@ -1707,6 +1707,7 @@
     // concluir atividade: o resultado escolhido mostra o próximo passo e, em "reunião agendada", os campos da reunião
     root.querySelectorAll("form[data-complete]").forEach(function (form) {
       var meet = form.querySelector("[data-meet-fields]"), report = form.querySelector("[data-report]");
+      var fixed = !!meet && meet.hasAttribute("data-meet-fixed");
       var sync = function () {
         var c = form.querySelector("input[name=resultado]:checked");
         form.querySelectorAll("[data-next-for]").forEach(function (box) { setEnabled(box, !!c && box.dataset.nextFor === c.dataset.res); });
@@ -1718,8 +1719,8 @@
         }
         if (meet) {
           var on = !!c && c.hasAttribute("data-meet");
-          setEnabled(meet, on || !!report && !c);
-          if (report) {  // com a qualificação na janela, o agendamento fica sempre à vista; em outro resultado, desligado
+          setEnabled(meet, on || fixed && !c);
+          if (fixed) {  // nas tentativas da cadência, o agendamento fica sempre à vista; em outro resultado, desligado
             meet.hidden = false;
             meet.classList.toggle("is-off", !!c && !on);
             demand(meet, on);

@@ -14,6 +14,9 @@ from .test_v2_ajustes_alfa94 import _ready
 from .test_v2_atividades import _open
 from .test_v2_crm import QUAL
 
+# 2.0.0-alfa.261: as mesmas em toda ligação da prospecção
+CALL_RESULTS = ["nao_con", "agendou", "sem_interesse", "ligar_depois", "desligou", "invalido"]
+
 
 def _t1(app, lead_id):
     with app.app_context():
@@ -43,7 +46,7 @@ def test_nao_conectada_depois_da_reuniao_nao_cria_outra(app):
     admin, lead_id, url, form = _ready(app)
     t1 = _t1(app, lead_id)
     admin.post(f"{url}/reuniao", data=form)
-    admin.post(f"/v2/crm/atividades/{t1}/concluir", data={"resultado": "nao_atendeu:ocupado"})
+    admin.post(f"/v2/crm/atividades/{t1}/concluir", data={"resultado": "nao_con:ocupado"})
     with app.app_context():
         assert db.session.get(V2Activity, t1).done and db.session.get(V2Lead, lead_id).sdr_stage == "reuniao"
     assert {a.kind for a in _open(app, lead_id)} == {"meeting", "confirm"}
@@ -106,7 +109,7 @@ def test_mesma_pessoa_sdr_e_closer(app):
     admin.post(f"{url}/reuniao", data=form)
     with app.app_context():
         found = at.results_for(db.session.get(V2Activity, t1), db.session.get(V2Lead, lead_id))
-        assert [r.id for r in found] == ["agendou", "sem_interesse", "desligou", "nao_atendeu"]
+        assert [r.id for r in found] == CALL_RESULTS
 
 
 def test_editar_ao_lado_do_botao(app):
@@ -146,7 +149,7 @@ def test_conectada_com_a_reuniao_marcada_so_registra(app):
     t1 = _t1(app, lead_id)
     admin.post(f"{url}/reuniao", data=form)
     page = admin.get(f"/v2/crm/atividades/{t1}/concluir").get_data(as_text=True)
-    assert "A reunião já está marcada" not in page and page.split(">Conectada<")[1].count("bp-ropt") == 3
+    assert "A reunião já está marcada" not in page and page.split(">Conectada<")[1].count("bp-ropt") == 5
     admin.post(f"/v2/crm/atividades/{t1}/concluir", data={**QUAL, "resultado": "sem_interesse"})
     with app.app_context():
         assert db.session.get(V2Lead, lead_id).sdr_stage == "reuniao"

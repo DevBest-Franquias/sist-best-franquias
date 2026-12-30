@@ -3212,3 +3212,7 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
   .bp-tcard.is-open { padding-right: 38px; }
   .bp-act-go { position: absolute; top: 14px; right: 12px; }
 }
+/* 2.0.0-alfa.261: responsável, quando e o que fazer na mesma linha; o que não couber desce e ocupa a largura toda */
+.bp-actrow { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+.bp-actrow > .field { flex: 1 1 220px; min-width: 0; }
+.bp-cbody > .bp-actrow { row-gap: var(--space-3); }
