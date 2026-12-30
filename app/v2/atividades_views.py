@@ -146,6 +146,8 @@ def _calendar(owner, now, role) -> dict:
 
 @bp.route("/crm/atividades/<int:activity_id>/concluir", methods=["GET", "POST"])
 def crm_atividade_concluir(activity_id):
+    from . import telefonia
+
     activity, lead = _activity(activity_id)
     back = _safe_back(url_for("v2.crm_lead", lead_id=lead.id))
     dialing = request.method == "GET" and request.args.get("ligacao") == "1"
@@ -153,6 +155,9 @@ def crm_atividade_concluir(activity_id):
         if request.method == "POST":
             abort(403)
         flash("Somente o responsável pode concluir esta atividade.", "error")
+        return redirect(back)
+    if request.method == "POST" and not activity.is_open:  # outra pessoa já concluiu: a janela fecha com o aviso
+        flash("Essa atividade já foi concluída.", "info")
         return redirect(back)
     if request.method == "POST":
         try:
@@ -165,11 +170,14 @@ def crm_atividade_concluir(activity_id):
         return redirect(back)
     if activity.kind == "wa_send":
         return redirect(url_for("v2.crm_whatsapp", lead_id=lead.id, atividade=activity.id, voltar=back))
+    # 2.0.0-alfa.256: ligação feita pela API4COM só sai da janela classificada, também ao abrir pela bolinha
+    dialing = dialing or activity.id in telefonia.dialed()
     results = at.results_for(activity, lead)
     suggestions = {r.id: at.suggestion(r, activity, lead) for r in results}
     meeting = db.session.get(V2Meeting, activity.meeting_id) if activity.meeting_id else None
     return render_template("v2/atividade_concluir.html", activity=activity, lead=lead, results=results,
-                           dialing=dialing, qual_open=crm.qual_missing(lead), reasons=at.REASONS, no_talk=at.NO_TALK,
+                           dialing=dialing, report=at.asks_report(results, lead), data=lead.fields(),
+                           qual_fields=crm.QUAL_FIELDS, reasons=at.REASONS, no_talk=at.NO_TALK,
                            suggestions=suggestions, stage_name=at.stage_name, back=back, meeting=meeting,
                            closers=crm.closers_only(), modes=crm.MODES,
                            picks={"implantador": ("Implantador do onboarding", crm.implantador_choices()),

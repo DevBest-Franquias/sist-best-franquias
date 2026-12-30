@@ -364,8 +364,9 @@ def test_click_opens_the_result_and_already_counts(app, api, cena):
     url = f"/v2/crm/atividades/{cena['act']}/concluir"
     assert f'data-dial-result="{url}?ligacao=1"' in page and "Ligação feita" not in page
     modal = cena["sdr"].get(f"{url}?ligacao=1").get_data(as_text=True)
-    assert "Resultado da ligação" in modal and "data-call-live" in modal and "Registrar depois" in modal
-    assert "Preencher qualificação" in modal
+    assert "Resultado da ligação" in modal and "data-call-live" in modal
+    assert "data-locked" in modal and "Registrar depois" not in modal and "data-dialog-close" not in modal.split("data-modal-body")[1]
+    assert "Preencher qualificação" not in modal and "data-report" in modal  # o relatório já aberto (2.0.0-alfa.256)
     for key in ("nao", "caixa", "ocupado", "fora"):
         assert f'value="nao_con:{key}"' in modal
     assert "Reunião agendada com o closer" in modal and "Conectada · " not in modal
@@ -378,6 +379,10 @@ def test_click_opens_the_result_and_already_counts(app, api, cena):
     for path in (f"/v2/crm/leads/{cena['lead']}", "/v2/crm/atividades"):
         page = cena["sdr"].get(path).get_data(as_text=True)
         assert "Ligação feita" in page and "Registrar resultado" in page
+        assert f'data-dial-act="{cena["act"]}"' not in page  # uma ligação por atividade (2.0.0-alfa.256)
+    assert "data-locked" in cena["sdr"].get(url).get_data(as_text=True)
+    again = _dial(cena)
+    assert again.status_code == 409 and "já foi feita" in again.get_json()["error"] and len(api.sent("POST", "/calls")) == 1
     cena["sdr"].post(cena["hook"], json=_notice(_ref(api), hangupCause="NUMBER_CHANGED"))
     assert cena["sdr"].get(call["url"]).get_json()["reason"] == "caixa"
     with app.app_context():  # segunda ligação da mesma atividade também conta (2.0.0-alfa.225)
@@ -389,6 +394,7 @@ def test_click_opens_the_result_and_already_counts(app, api, cena):
         when += timedelta(days=1)
     cena["sdr"].post(url, data={"resultado": "ligar_depois", "prox_quando": when.strftime("%Y-%m-%dT%H:%M")})
     assert _made(app, cena["sdr1"]) == {today: (2, 1)}
+    assert "atividade nova" in _dial(cena).get_json()["error"]
     assert "Ligação feita" not in cena["sdr"].get(f"/v2/crm/leads/{cena['lead']}").get_data(as_text=True)
 
 

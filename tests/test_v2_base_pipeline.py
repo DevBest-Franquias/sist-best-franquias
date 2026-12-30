@@ -9,6 +9,7 @@ from app.v2.models import V2Activity, V2Cadence, V2Lead, V2LeadEvent
 
 from .conftest import login
 from .test_v2 import add_user
+from .test_v2_crm import QUAL
 
 PHONES = ["21999990001", "21999990002", "21999990003", "11999990004", "11999990005", "31999990006"]
 
@@ -184,7 +185,7 @@ def test_play_comeca_a_cadencia_escolhida(app):
     acts = _acts(app, lead_id)
     assert len(acts) == 3 and [a[3] for a in acts] == [False, True, True]
     # conectou e não tem interesse: o que sobra da cadência é encerrado
-    sdr.post(f"/v2/crm/atividades/{acts[1][0]}/concluir", data={"resultado": "sem_interesse"})
+    sdr.post(f"/v2/crm/atividades/{acts[1][0]}/concluir", data={**QUAL, "resultado": "sem_interesse"})
     assert not any(a[3] for a in _acts(app, lead_id))
 
 
@@ -226,7 +227,7 @@ def test_ficha_nova_mostra_as_acoes(app):
         assert f"{action}</button>" in section and "<span>Aguardando</span>" not in section and "Ligue pelo botão" not in section
     # perdido: não está mais aguardando nada
     [act] = _acts(app, lead_id)
-    sdr.post(f"/v2/crm/atividades/{act[0]}/concluir", data={"resultado": "sem_interesse"})
+    sdr.post(f"/v2/crm/atividades/{act[0]}/concluir", data={**QUAL, "resultado": "sem_interesse"})
     page = sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     assert "<span>Aguardando</span>" not in page and "Nenhuma reunião agendada." in page
 

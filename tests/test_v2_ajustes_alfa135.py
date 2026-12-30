@@ -12,6 +12,7 @@ from .conftest import login
 from .test_v2_ajustes_alfa85 import _focus
 from .test_v2_ajustes_alfa94 import _ready
 from .test_v2_atividades import _open
+from .test_v2_crm import QUAL
 
 
 def _t1(app, lead_id):
@@ -30,7 +31,7 @@ def test_ligacao_continua_aberta_ate_o_check(app):
     window = admin.get(done).get_data(as_text=True)
     assert "Reunião agendada com o closer" in window and "Não conectada" in window
     assert "pediu para reagendar" not in window and 'name="closer"' not in window  # não pede a reunião de novo
-    admin.post(done, data={"resultado": "agendou", "obs": "Falei com ela"})
+    admin.post(done, data={**QUAL, "resultado": "agendou", "obs": "Falei com ela"})
     with app.app_context():
         act, lead = db.session.get(V2Activity, t1), db.session.get(V2Lead, lead_id)
         assert act.done and not act.cancelled and act.result == "agendou"
@@ -51,7 +52,7 @@ def test_nao_conectada_depois_da_reuniao_nao_cria_outra(app):
 def test_agendar_pelo_check_conclui_a_atividade(app):
     admin, lead_id, _url, form = _ready(app)
     t1 = _t1(app, lead_id)
-    admin.post(f"/v2/crm/atividades/{t1}/concluir", data={**form, "resultado": "agendou"})
+    admin.post(f"/v2/crm/atividades/{t1}/concluir", data={**form, **QUAL, "resultado": "agendou"})
     with app.app_context():
         assert db.session.get(V2Activity, t1).done and db.session.get(V2Lead, lead_id).sdr_stage == "reuniao"
     assert {a.kind for a in _open(app, lead_id)} == {"meeting", "confirm"}
@@ -105,7 +106,7 @@ def test_mesma_pessoa_sdr_e_closer(app):
     admin.post(f"{url}/reuniao", data=form)
     with app.app_context():
         found = at.results_for(db.session.get(V2Activity, t1), db.session.get(V2Lead, lead_id))
-        assert [r.id for r in found] == ["agendou", "desligou", "sem_interesse", "nao_atendeu"]
+        assert [r.id for r in found] == ["agendou", "sem_interesse", "desligou", "nao_atendeu"]
 
 
 def test_editar_ao_lado_do_botao(app):
@@ -135,7 +136,7 @@ def test_conectada_com_mais_opcoes(app):
     with app.app_context():
         lead = db.session.get(V2Lead, lead_id)
         assert (again.type, again.kind, lead.sdr_stage, at.wa_count(lead.sdr_id)) == ("ligacao", None, "tentativa", count)
-    admin.post(f"/v2/crm/atividades/{again.id}/concluir", data={"resultado": "sem_interesse"})
+    admin.post(f"/v2/crm/atividades/{again.id}/concluir", data={**QUAL, "resultado": "sem_interesse"})
     with app.app_context():
         assert db.session.get(V2Lead, lead_id).sdr_stage == "perdido"
 
@@ -146,7 +147,7 @@ def test_conectada_com_a_reuniao_marcada_so_registra(app):
     admin.post(f"{url}/reuniao", data=form)
     page = admin.get(f"/v2/crm/atividades/{t1}/concluir").get_data(as_text=True)
     assert "A reunião já está marcada" not in page and page.split(">Conectada<")[1].count("bp-ropt") == 3
-    admin.post(f"/v2/crm/atividades/{t1}/concluir", data={"resultado": "sem_interesse"})
+    admin.post(f"/v2/crm/atividades/{t1}/concluir", data={**QUAL, "resultado": "sem_interesse"})
     with app.app_context():
         assert db.session.get(V2Lead, lead_id).sdr_stage == "reuniao"
         assert V2Meeting.query.filter_by(lead_id=lead_id).one().status == "agendada"

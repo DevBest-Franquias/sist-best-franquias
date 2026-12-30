@@ -70,3 +70,16 @@
 </div>
 {% endif %}
 {%- endmacro %}
+
+{#- Perguntas da Qualificação SDR: na janela da ficha e, desde a 2.0.0-alfa.256, na do resultado da ligação -#}
+{% macro qual_answers(data, fields) -%}
+{% for key, label, kind in fields %}
+{% if kind == 'yesno' %}
+<fieldset class="field"><legend>{{ label }} <span class="req">*</span></legend><div class="bp-yesno">{% for v in ('Sim', 'Não') %}<label><input type="radio" name="{{ key }}" value="{{ v }}" data-qual-req {{ 'checked' if data.get(key) == v }}><span>{{ v }}</span></label>{% endfor %}</div></fieldset>
+{% elif kind == 'textarea' %}
+<label class="field"><span>{{ label }}{% if key != 's2_info' %} <span class="req">*</span>{% else %} <small class="muted">(opcional)</small>{% endif %}</span><textarea name="{{ key }}" rows="3" maxlength="2000"{{ ' data-qual-req' if key != 's2_info' }}>{{ data.get(key) or '' }}</textarea></label>
+{% else %}
+<label class="field"><span>{{ label }} <span class="req">*</span></span><input name="{{ key }}" value="{{ data.get(key) or '' }}" maxlength="300" data-qual-req></label>
+{% endif %}
+{% endfor %}
+{%- endmacro %}

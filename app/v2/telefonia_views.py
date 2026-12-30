@@ -199,6 +199,11 @@ def crm_ligar(lead_id):
 
     if activity is not None and atividades.cof_hold(activity, lead):
         return jsonify(error=atividades.COF_HELD), 409
+    # 2.0.0-alfa.256: uma ligação por atividade; para ligar de novo, só com uma atividade nova
+    if activity is not None and not activity.is_open:
+        return jsonify(error="Essa atividade já foi concluída. Crie uma atividade nova para ligar de novo."), 409
+    if activity is not None and activity.id in tel.dialed():
+        return jsonify(error="A ligação desta atividade já foi feita. Atualize a página e registre o resultado."), 409
     try:
         return jsonify(_state(tel.dial(current_user.id, lead, activity)))
     except crm.Refused as refused:

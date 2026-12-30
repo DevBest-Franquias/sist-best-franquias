@@ -1,11 +1,13 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person, result_form, schedule_fields with context %}
+{% from "v2/_qualificacao.html" import qual_answers with context %}
 {% block title %}Concluir atividade{% endblock %}
 {% block content %}
-<div class="bp-modal" data-modal-body>
+{#- 2.0.0-alfa.256: ligação feita só sai daqui classificada: sem X, sem Registrar depois e sem Esc (v2.js) -#}
+<div class="bp-modal" data-modal-body{{ ' data-locked' if dialing }}>
   <header class="dialog-head">
     <div><h2>{{ 'Resultado da ligação' if dialing else 'Concluir atividade' }}</h2></div>
-    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
+    {% if not dialing %}<a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>{% endif %}
   </header>
 
   {#- 2.0.0-alfa.156: na ligação, a janela vai direto ao resultado, sem o quadro da atividade nem o título Resultado -#}
@@ -36,7 +38,7 @@
       <legend{{ ' class=visually-hidden' if lost or activity.kind == 'cof' }}>Resultado <span class="req">*</span></legend>
       {% macro option(r, value, label, sub, reason='') -%}
         <label class="bp-ropt {{ ('is-no ' if reason else 'is-yes ') if lost }}{{ 'neg' if r.to in ('perdido', 'perda') }}{{ ' is-off' if r.blocked }}">
-          <input type="radio" name="resultado" value="{{ value }}" required data-res="{{ r.id }}" {{ 'data-reason=%s'|format(reason) if reason }} {{ 'data-meet' if r.meet }} {{ 'disabled' if r.blocked }} {{ 'checked' if results|length == 1 }}>
+          <input type="radio" name="resultado" value="{{ value }}" required data-res="{{ r.id }}" {{ 'data-reason=%s'|format(reason) if reason }} {{ 'data-meet' if r.meet }} {{ 'data-qual' if r.qual and report }} {{ 'disabled' if r.blocked }} {{ 'checked' if results|length == 1 }}>
           <span><b>{{ label }}</b>{% if sub and r.note != '' %}<small>{% if r.blocked %}{{ r.blocked }}{% elif r.note %}{{ r.note }}{% else %}{% if r.hint %}{{ r.hint }} · {% endif %}{% if r.to %}Move para {{ stage_name(r) }}{% if r.loss %} ({{ r.loss }}){% endif %}{% else %}Continua na etapa atual{% endif %}{% endif %}</small>{% endif %}</span>
         </label>
       {%- endmacro %}
@@ -54,7 +56,8 @@
       </div>
     </fieldset>
 
-    {% if results|selectattr('meet')|list %}
+    {% set meets = results|selectattr('meet')|list %}
+    {% if meets and not report %}
     <div class="bp-meetbox" data-meet-fields hidden>
       <p class="overline">Agendamento da reunião</p>
       {{ schedule_fields(lead, closers, modes, now, required=False) }}
@@ -91,10 +94,22 @@
     {% endif %}
     {% endfor %}
 
+    {% if report %}
+    {#- 2.0.0-alfa.256: a qualificação se preenche aqui mesmo, durante a ligação, sem trocar de janela -#}
+    <section class="bp-report" data-report aria-labelledby="relatorio-titulo">
+      <header><h3 id="relatorio-titulo">{{ icon('clipboard-check', 17) }}Qualificação SDR</h3><span class="bp-bd amber" data-report-must hidden>Obrigatória neste resultado</span></header>
+      <div class="bp-qform">{{ qual_answers(data, qual_fields) }}</div>
+    </section>
+    {% if meets %}
+    <section class="bp-report" data-meet-fields aria-labelledby="agendar-aqui-titulo">
+      <header><h3 id="agendar-aqui-titulo">{{ icon('calendar-plus', 17) }}Agendamento da reunião</h3><span class="bp-bd amber" data-report-must hidden>Obrigatório neste resultado</span></header>
+      {{ schedule_fields(lead, closers, modes, now) }}
+    </section>
+    {% endif %}
+    {% endif %}
+
     <div class="form-actions">
-      {#- na ficha abre a qualificação na mesma tela, com a chamada ativa; de outra tela, vai para a ficha -#}
-      {% if dialing and qual_open and results|selectattr('meet')|list %}<a class="btn btn-sm" href="{{ url_for('v2.crm_lead', lead_id=lead.id) }}" data-dialog-open="qualificacao" data-atividade="{{ activity.id }}">{{ icon('clipboard-check', 13) }}Preencher qualificação</a>{% endif %}
-      <a class="btn btn-sm" href="{{ back }}" data-dialog-close>{{ 'Registrar depois' if dialing else 'Cancelar' }}</a>
+      {% if not dialing %}<a class="btn btn-sm" href="{{ back }}" data-dialog-close>Cancelar</a>{% endif %}
       <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}{{ 'Salvar resultado' if dialing else 'Concluir' }}</button>
     </div>
   </form>

@@ -705,7 +705,7 @@ def _recording_seconds(lead: V2Lead, link: str, measured) -> int | None:
     return seconds if 0 < seconds <= 86400 else None
 
 
-def save_qualification(lead: V2Lead, form, user_id: int, activity=None) -> int:
+def save_qualification(lead: V2Lead, form, user_id: int, activity=None, commit: bool = True) -> int:
     """Respostas da conversa com o potencial franqueado (o closer vê em forma de resumo)."""
     data = lead.fields()
     changed = 0
@@ -739,7 +739,8 @@ def save_qualification(lead: V2Lead, form, user_id: int, activity=None) -> int:
         lead.updated_at = now_br()
         _log(lead, "dados", text=f"Qualificação do SDR: {qual_count(lead)} de {len(QUAL_REQUIRED)} respostas",
              user_id=user_id, activity=activity)
-        db.session.commit()
+        if commit:
+            db.session.commit()
     return changed
 
 

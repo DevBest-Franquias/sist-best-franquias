@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.256] — 30/12/2026 · Ligação: classificação, qualificação e agendamento numa janela só
+
+- A janela da ligação traz, abaixo da classificação, a **Qualificação SDR** já aberta e, em seguida, o **Agendamento da reunião**. Saiu
+  o botão que levava para outra janela, e **Salvar resultado** grava tudo junto.
+- A qualificação é **obrigatória** em "Reunião agendada com o closer" e em "Atendeu, ouviu a proposta e não desejou seguir". O
+  agendamento, só em "Reunião agendada com o closer".
+- "Atendeu, ouviu a proposta e não desejou seguir" passou a ser a **segunda opção** de Conectada.
+- Ligação feita pela **API4COM** precisa ser classificada: a janela não fecha antes de salvar o resultado. Se a ligação não sai, ela
+  fecha sozinha.
+- É **uma ligação por atividade**: depois de ligar, o botão Ligar sai e fica só Registrar resultado. Para ligar de novo, é preciso uma
+  atividade nova.
+
 ## [2.0.0-alfa.255] — 30/12/2026 · Líder e admin abrem o card em Lead novo
 
 - **Líder e admin** abrem o card em Lead novo. No topo da ficha ficam o **SDR responsável**, com **Trocar SDR**, e o **Iniciar contato**,

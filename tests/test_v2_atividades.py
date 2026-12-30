@@ -136,13 +136,14 @@ def test_schedule_meeting_from_activity(app):
     when = _fmt(_business(3))
     meeting = {"resultado": "agendou", "quando": when, "closer": closer_id, "tipo": "online",
                "link": "https://meet.example.com/a", "email": "carla@exemplo.com"}
-    # agenda sem a qualificação (2.0.0-alfa.152), que ainda dá para preencher depois
+    # pelo resultado da ligação, a qualificação vai junto e é obrigatória (2.0.0-alfa.256)
+    sdr.post(f"/v2/crm/atividades/{t1.id}/concluir", data=meeting)
     with app.app_context():
         assert crm.qual_missing(db.session.get(V2Lead, lead.id)) == 5
-    sdr.post(f"/v2/crm/atividades/{t1.id}/concluir", data=meeting)
+        assert db.session.get(V2Lead, lead.id).sdr_stage == "tentativa"
+    sdr.post(f"/v2/crm/atividades/{t1.id}/concluir", data={**meeting, **QUAL})
     lead = _lead(app, "Carla Souza")
     assert lead.sdr_stage == "reuniao" and lead.sales_stage == "reuniao" and lead.closer_id == closer_id
-    sdr.post(f"{url}/qualificacao", data=QUAL)
     with app.app_context():
         assert crm.qual_missing(db.session.get(V2Lead, lead.id)) == 0
     kinds = {a.kind: a for a in _open(app, lead.id)}

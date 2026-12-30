@@ -12,6 +12,7 @@ from app.v2.models import V2Activity, V2Lead
 from .conftest import login
 from .test_v2_ajustes_alfa85 import _setup
 from .test_v2_atividades import _new_lead, _open, add_user
+from .test_v2_crm import QUAL
 
 
 def _waiting(app, name="sergio"):
@@ -85,7 +86,7 @@ def test_respondido_para_o_prazo(app):
     page = sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
     foco = page.split('id="foco"')[1]
     assert "is-respondido" in foco and "Enviar mensagem</button>" not in foco  # 2.0.0-alfa.246: já respondeu
-    sdr.post(f"/v2/crm/atividades/{act_id}/concluir", data={"resultado": "sem_interesse"})
+    sdr.post(f"/v2/crm/atividades/{act_id}/concluir", data={**QUAL, "resultado": "sem_interesse"})
     assert _stage(app, lead_id) == ("perdido", "Sem interesse no momento")
 
 

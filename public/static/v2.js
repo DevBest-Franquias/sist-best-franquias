@@ -611,6 +611,20 @@
     if (ask && !window.confirm(ask.dataset.confirm)) e.preventDefault();
   });
 
+  // 2.0.0-alfa.256: janela da ligação feita: o Esc não fecha, só salvar o resultado
+  function lockedModal() { var d = topModal(); return d && d.querySelector("[data-locked]") ? d : null; }
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var d = lockedModal(), form = d && d.querySelector("form[data-complete]");
+    if (!d) return;
+    if (form && !e.defaultPrevented) {
+      formNote(form, "Classifique a ligação e salve o resultado para fechar esta janela.", "error");
+      form.querySelector(".bp-form-note").scrollIntoView({ block: "center" });
+    }
+    e.preventDefault();
+  });
+  document.addEventListener("cancel", function (e) { if (e.target === lockedModal()) e.preventDefault(); }, true);
+
   // 2.0.0-alfa.89: formulário dentro de uma janela. Se o sistema recusar algo, o aviso aparece na própria janela, que
   // continua aberta e preenchida; se der certo, abre a tela de sempre. Sem JavaScript, o envio é o normal.
   function formNote(form, text, kind) {
@@ -1692,18 +1706,29 @@
     });
     // concluir atividade: o resultado escolhido mostra o próximo passo e, em "reunião agendada", os campos da reunião
     root.querySelectorAll("form[data-complete]").forEach(function (form) {
-      var meet = form.querySelector("[data-meet-fields]");
+      var meet = form.querySelector("[data-meet-fields]"), report = form.querySelector("[data-report]");
       var sync = function () {
         var c = form.querySelector("input[name=resultado]:checked");
         form.querySelectorAll("[data-next-for]").forEach(function (box) { setEnabled(box, !!c && box.dataset.nextFor === c.dataset.res); });
+        var demand = function (box, must) { box.classList.toggle("is-must", must); box.querySelector("[data-report-must]").hidden = !must; };
+        if (report) {  // 2.0.0-alfa.256: reunião agendada e não desejou seguir pedem a qualificação completa
+          var must = !!c && c.hasAttribute("data-qual");
+          demand(report, must);
+          report.querySelectorAll("[data-qual-req]").forEach(function (f) { f.required = must; });
+        }
         if (meet) {
           var on = !!c && c.hasAttribute("data-meet");
-          setEnabled(meet, on);
+          setEnabled(meet, on || !!report && !c);
+          if (report) {  // com a qualificação na janela, o agendamento fica sempre à vista; em outro resultado, desligado
+            meet.hidden = false;
+            meet.classList.toggle("is-off", !!c && !on);
+            demand(meet, on);
+          }
           meet.querySelectorAll("[name=quando], [name=closer], [name=email]").forEach(function (f) { f.required = on; });
           var mode = meet.querySelector("[data-mode]"); if (mode) mode.dispatchEvent(new Event("change"));
         }
       };
-      form.addEventListener("change", function (e) { if (e.target.name === "resultado") sync(); });
+      form.addEventListener("change", function (e) { if (e.target.name === "resultado") { formNote(form, ""); sync(); } });
       sync();
     });
     // cadência: adicionar e remover passos

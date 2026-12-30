@@ -893,6 +893,7 @@ class Result:
     pick: str | None = None  # quem a pessoa escolhe ao concluir: "implantador" (ganho) ou "consultor" (onboarding)
     note: str | None = None  # texto de baixo no lugar de "Move para …" (2.0.0-alfa.78)
     blocked: str = ""  # por que ainda não dá para escolher (2.0.0-alfa.99)
+    qual: bool = False  # ligação que só se registra com a Qualificação SDR respondida (2.0.0-alfa.256)
 
 
 def _no_talk(funnel: str) -> Result:
@@ -1080,7 +1081,28 @@ def results_for(activity: V2Activity, lead: V2Lead) -> list[Result]:
         return ([_no_talk(funnel)] if activity.type in HAS_CALL else []) + found
     # 2.0.0-alfa.106: atividade do SDR que ficou aberta depois da parte dele (reunião realizada, por exemplo) não tem
     # resultado de prospecção: só se marca como feita, sem mexer na etapa
-    return _sdr_results(activity, lead) or [Result("feita", "Atividade feita", no_next=True)]
+    found = _sdr_results(activity, lead) or [Result("feita", "Atividade feita", no_next=True)]
+    return _with_report(found) if activity.type in HAS_CALL and activity.kind not in ("wa_wait", "confirm") else found
+
+
+def _with_report(results: list[Result]) -> list[Result]:
+    """Resultados da ligação do SDR (2.0.0-alfa.256): com reunião agendada ou sem interesse depois de ouvir a proposta, a
+    qualificação é obrigatória. O "não desejou seguir" vem logo depois da primeira opção de Conectada."""
+    for result in results:
+        result.qual = result.id in ("agendou", "sem_interesse")
+    refused = next((r for r in results if r.id == "sem_interesse"), None)
+    first = next((i for i, r in enumerate(results) if r.id in ("agendou", "mantida")), None)
+    if refused is not None and first is not None:
+        results.remove(refused)
+        results.insert(first + 1, refused)
+    return results
+
+
+def asks_report(results: list[Result], lead: V2Lead) -> bool:
+    """A janela do resultado traz a Qualificação SDR aberta, para quem trabalha a prospecção do lead."""
+    from . import crm
+
+    return any(r.qual for r in results) and crm.can_work_sdr(lead)
 
 
 def stage_name(result: Result) -> str:
@@ -1223,6 +1245,12 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     if result.blocked:
         raise Refused(result.blocked)
     note = (form.get("obs") or "").strip()[:MAX_NOTE]
+    if asks_report(list(options.values()), lead):  # vai junto com o resultado: se ele for recusado, nada é gravado
+        crm.save_qualification(lead, form, user_id, activity=activity, commit=False)
+        missing = crm.qual_missing(lead)
+        if result.qual and missing:
+            raise Refused("Preencha a Qualificação SDR para salvar este resultado: "
+                          + ("falta 1 resposta." if missing == 1 else f"faltam {missing} respostas."))
     sug = suggestion(result, activity, lead)
     next_spec = None
     if sug is not None and not sug.get("auto"):
