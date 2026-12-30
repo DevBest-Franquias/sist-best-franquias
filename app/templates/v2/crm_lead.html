@@ -298,7 +298,8 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lead" value="{{ lead.id }}"><input type="hidden" name="voltar" value="{{ back_url }}">
           {{ act_type_choice(types, type_icons, has_wa) }}
           <div class="bp-g2">
-            {% if team %}<label class="field">Responsável<select data-people-pick name="responsavel">{% for u in users %}{{ person_option(u, u.id == (lead.impl_id if lead.onb_stage else (lead.closer_id if lead.sales_stage else lead.sdr_id))) }}{% endfor %}</select></label>{% endif %}
+            {% if team %}{#- 2.0.0-alfa.235: obrigatório; já vem quem cuida do lead, e sem ninguém a pessoa escolhe -#}
+            {% set owner = lead.impl_id if lead.onb_stage else (lead.closer_id if lead.sales_stage else lead.sdr_id) %}<label class="field">Responsável <span class="req">*</span><select data-people-pick name="responsavel" required><option value="">Escolha o responsável</option>{% for u in users %}{{ person_option(u, u.id == owner) }}{% endfor %}</select></label>{% endif %}
             <label class="field">Quando <span class="req">*</span><input type="datetime-local" name="quando" required></label>
           </div>
           <label class="field">O que fazer <span class="req">*</span><input name="titulo" required maxlength="200" placeholder="Ex.: Ligar para apresentar a franquia"></label>
@@ -327,7 +328,9 @@
           <span class="bp-chk-none" aria-hidden="true"></span>
           {% endif %}
           <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}" title="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
-          <div class="bp-fx grow">
+          {#- 2.0.0-alfa.235: os botões ficam ao lado do texto ou, sem espaço, embaixo dele, à esquerda -#}
+          <div class="bp-fbody grow">
+          <div class="bp-fx{{ ' is-row' if a.kind != 'meeting' }}">
             <b>{{ a.title }}</b>
             {% set waits = reply_status(a) == 'aguardando' %}<span class="bp-fwhen"><span>{% if st == 'late' and a.id not in dialed() %}<em class="late">{{ 'Prazo vencido' if waits else 'Atrasada' }}</em> · {% endif %}{{ 'Resposta até ' if waits }}{{ when_label(a.due_at, now) }}</span>
             {#- a presença, pequena e ao lado da data: na atividade de confirmar (alfa.160) e na da reunião (alfa.169) -#}
@@ -371,6 +374,7 @@
             {{ act_buttons(a, lead, back_url) }}
             {#- 2.0.0-alfa.135: editar ao lado dos botões, na mesma linha -#}
             {% if a.kind != 'wa_wait' and (not waits or a.kind == 'confirm') %}<a class="icon-btn bp-fedit" href="{{ url_for('v2.crm_atividade_editar', activity_id=a.id, voltar=back_url) }}" data-modal aria-label="Editar ou reagendar" title="Editar ou reagendar">{{ icon('pencil', 14) }}</a>{% endif %}</div>{% endif %}
+          </div>
         </div>
         {% else %}
           {% if has_activity %}<div class="bp-hint">{{ icon('info', 16) }}<span class="grow">Você não tem atividade aberta neste lead.</span>{% if can_act %}<button type="button" class="btn btn-sm" data-tab-go="atividade">{{ icon('plus', 14) }}Agendar próximo passo</button>{% endif %}</div>{% else %}

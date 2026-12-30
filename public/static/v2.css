@@ -2423,7 +2423,6 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 .bp-ropt:is(.is-no, .is-yes):has(input:checked) { border-color: color-mix(in srgb, var(--tom) 65%, transparent); background: var(--tom-fundo); }
 .bp-ropt:is(.is-no, .is-yes) input { accent-color: var(--tom); }
 .bp-confirm.is-sm { height: 22px; gap: 4px; padding: 0 9px 0 7px; font-size: 12px; vertical-align: middle; }
-.bp-fitem > .bp-fx.grow { flex: 1 1 236px; } /* o texto quebra antes de os botões descerem para outra linha */
 /* 2.0.0-alfa.161: no card de Reunião agendada, a confirmação de presença abaixo de Online/Presencial */
 .v2-deal-meta > .v2-deal-conf { flex-basis: 100%; }
 .bp-confirm.is-nao { background: var(--surface-subtle); color: var(--text-muted); }
@@ -2446,7 +2445,6 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 .bp-tplc .bp-ph h3 { min-width: 0; flex: 1; padding-top: 5px; }
 .bp-tplc .bp-ph .bp-row { flex: none; }
 .v2-head + .form-actions + .bp-panel { margin-top: var(--space-3); }
-@media (max-width: 480px) { .bp-fitem > .bp-fx.grow { flex-basis: 180px; } }
 /* a linha do tempo não aparece através do ícone */
 .bp-tline > li[data-k="act"] > .bp-tdot.ok { background: linear-gradient(var(--success-soft), var(--success-soft)), var(--surface-card); }
 .bp-tline > li[data-k="act"] > .bp-tdot.bad { background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--surface-card); }
@@ -3021,3 +3019,19 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 /* Metas e KPI's (2.0.0-alfa.233): as abas embaixo do título, à esquerda */
 .v2-head:has(+ .kp-tabs) { margin-bottom: 12px; }
 .kp-tabs { margin-bottom: var(--space-5); }
+
+/* Atividade em Foco (2.0.0-alfa.235): botões ao lado do texto ou, sem espaço, embaixo dele, à esquerda; data e responsável juntos */
+.bp-fitem { align-items: flex-start; flex-wrap: nowrap; }
+.bp-fitem > .bp-chk, .bp-fitem > .bp-chk-none { margin-top: 1px; }
+.bp-fitem.first > .bp-chk, .bp-fitem.first > .bp-chk-none { margin-top: 3px; }
+.bp-fbody { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.bp-fbody > .bp-fx { flex: 1 1 236px; }
+.bp-fbody > .bp-fa { margin: 0; justify-content: flex-start; }
+.bp-fx.is-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.bp-fx.is-row > b { flex: 1 0 100%; }
+@media (max-width: 560px) {
+  .bp-fitem { flex-wrap: wrap; }
+  .bp-fbody { display: contents; }
+  .bp-fbody > .bp-fx { flex-basis: 180px; }
+  .bp-fbody > .bp-fa { flex: 1 1 100%; }
+}

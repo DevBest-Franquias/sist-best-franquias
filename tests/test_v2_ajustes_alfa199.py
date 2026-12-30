@@ -67,7 +67,7 @@ def test_agendar_whatsapp_pede_uma_mensagem_manual(app):
     field = form.split('name="mensagem"')[1].split("</select>")[0]
     assert "required" in field and "Escolha a mensagem" in field and "Encerramento da cadência" in field
     assert "Confirmação de reunião" not in field
-    data = {"lead": lead.id, "tipo": "whatsapp", "titulo": "Mandar material", "quando": _fmt(_business(2))}
+    data = {"lead": lead.id, "responsavel": lead.sdr_id or 1, "tipo": "whatsapp", "titulo": "Mandar material", "quando": _fmt(_business(2))}
     answer = admin.post("/v2/crm/atividades/nova", data=data, headers={"X-Modal-Form": "1"}).get_json()
     assert "Escolha a mensagem de WhatsApp" in answer["errors"][0]
     with app.app_context():

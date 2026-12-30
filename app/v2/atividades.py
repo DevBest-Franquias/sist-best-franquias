@@ -1297,8 +1297,11 @@ def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | 
     # quem não é do time agenda para si (2.0.0-alfa.147: antes, com a reunião marcada, a do SDR ia para o closer)
     seen = ver_como.person_id(None)  # o admin master, na visão de outra pessoa, agenda para ela
     owner = seen or (crm.owner_of(lead) if crm.is_team() else None) or user_id
-    if crm.is_team() and form.get("responsavel"):
-        owner = crm._user_id(form.get("responsavel")) or owner
+    if crm.is_team():
+        picked = crm._user_id(form.get("responsavel"))
+        if activity is None and not picked and seen is None:  # 2.0.0-alfa.235: o time sempre diz de quem é a atividade
+            raise Refused("Escolha o responsável pela atividade.")
+        owner = picked or owner
     if activity is not None and not (crm.is_team() and form.get("responsavel")):
         owner = activity.owner_id
     confirm = activity is not None and activity.kind == "confirm"  # aguarda o link, não uma resposta: pode reagendar

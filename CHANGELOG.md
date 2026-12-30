@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.235] — 29/12/2026 · Lead: atividade em Foco mais compacta e responsável obrigatório
+
+- Os botões da atividade ficam embaixo do texto, à esquerda, sem o vazio que sobrava no cartão; com espaço, seguem ao lado do texto.
+- A data e o responsável passam para a mesma linha.
+- **Responsável** é obrigatório ao criar uma atividade. Já vem preenchido com quem cuida do lead; sem ninguém, é preciso escolher (antes,
+  o sistema marcava a primeira pessoa da lista).
+
 ## [2.0.0-alfa.234] — 29/12/2026 · Metas e KPI's: Acompanhar sem Criar meta
 
 - Saiu o link **Criar meta** da aba Acompanhar (das áreas sem meta no mês). Metas se criam em Definir metas.
