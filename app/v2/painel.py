@@ -204,6 +204,13 @@ def compute(ids: set[int], start: date, end: date) -> Panel:
     return panel
 
 
+def for_today(ids: set[int]) -> int:
+    """Reuniões com data de hoje, já feitas ou por fazer, sem as canceladas. Não depende do período escolhido (2.0.0-alfa.231)."""
+    start = datetime.combine(now_br().date(), time.min)
+    return V2Meeting.query.filter(V2Meeting.sdr_id.in_(ids), V2Meeting.starts_at >= start,
+                                  V2Meeting.starts_at < start + timedelta(days=1), V2Meeting.status != "cancelada").count()
+
+
 def tv() -> dict:
     """Dashboard TV (Liderança, 2.0.0-alfa.230): hoje e o mês até agora, com os números do Painel."""
     now = now_br()

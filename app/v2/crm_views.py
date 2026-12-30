@@ -74,7 +74,7 @@ def crm_painel():
     return render_template("v2/crm_painel.html", d=data, n=data.total, section=section, period=key, periods=painel.PERIODS,
                            columns=painel.COLUMNS[section], charts=painel.slot_charts(data, section), slots=data.slots(section), cell=painel.cell, with_rate=painel.with_rate,
                            team_hours=team_hours, sdr_hours=sdr_hours, rows=rows, choices=[u for u in people if u.active],
-                           chosen=chosen, link=link, today=today_br(), empty=painel.Num(), waiting=waiting,
+                           chosen=chosen, link=link, today=today_br(), empty=painel.Num(), waiting=waiting, for_today=painel.for_today({u.id for u in shown}),
                            high=max([getattr(x, main) or 0 for x in data.by_sdr.values()], default=0),
                            leads=crm.leads_by_id([m.lead_id for m in waiting]), **_common())
 

@@ -58,8 +58,7 @@
   <a href="{{ link(parte='realizadas') }}" class="pn-tile {{ 'on' if section == 'realizadas' }}" {% if section == 'realizadas' %}aria-current="true"{% endif %}>
     <span class="pn-name">{{ icon('check-circle', 16) }}Reuniões realizadas</span>
     <span class="pn-big"><b>{{ n.held|num }}</b> {{ 'compareceu' if n.held == 1 else 'compareceram' }}</span>
-    <span class="pn-line">Reuniões que passaram<b>{{ n.past|num }}</b></span>
-    <span class="pn-line">Comparecimento<b>{{ val(n, 'show', True) }}</b></span>
+    <span class="pn-line">Reuniões para hoje<b>{{ for_today|num }}</b></span>
   </a>
   <a href="{{ link(parte='noshow') }}" class="pn-tile {{ 'on' if section == 'noshow' }}" {% if section == 'noshow' %}aria-current="true"{% endif %}>
     <span class="pn-name">{{ icon('user-x', 16) }}No show</span>
