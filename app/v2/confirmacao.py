@@ -38,15 +38,15 @@ def link(meeting: V2Meeting) -> str:
 
 
 def status(meeting: V2Meeting | None) -> str | None:
-    """Situação para o time: confirmada (só pelo link), nao (o SDR marcou Não confirmada), aguardando ou None (reunião
-    encerrada, ou já começou sem confirmação)."""
+    """Situação para o time: confirmada (só pelo link), nao (o SDR marcou Não confirmada ou o horário chegou sem
+    confirmação, 2.0.0-alfa.250), aguardando ou None (reunião encerrada)."""
     if meeting is None or meeting.status != "agendada":
         return None
     if meeting.confirmed_at:
         return "confirmada"
     if meeting.id in _marked():
         return "nao"
-    return "aguardando" if meeting.starts_at > now_br() else None
+    return "aguardando" if meeting.starts_at > now_br() else "nao"
 
 
 def to_copy(meeting: V2Meeting) -> str | None:

@@ -545,7 +545,7 @@
 {#- 2.0.0-alfa.186: testes e cadastros errados, em qualquer etapa; quem desistiu é Perdido, não exclusão -#}
 <dialog class="dialog dialog-sm" id="excluir-lead" aria-labelledby="excluir-lead-titulo">
   <form method="post" action="{{ url_for('v2.crm_lead_delete_any', lead_id=lead.id) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="funil" value="{{ funnel }}">
     <header class="dialog-head"><div><h2 id="excluir-lead-titulo">Excluir o lead</h2><p class="muted">{{ lead.name }}</p></div><button type="button" class="btn btn-ghost btn-sm" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</button></header>
     <p>O lead sai dos pipelines e das métricas, com todos os registros{% if delete_summary %} e {{ delete_summary|join(', ') }}{% endif %}. Use só para testes e cadastros errados: se a pessoa desistiu, marque como Perdido.</p>
     <p class="muted small">COF e contrato não são apagados: continuam na tela COF. O contato continua na base de origem, e as ligações feitas continuam contando.</p>

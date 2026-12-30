@@ -248,7 +248,10 @@ def crm_lead_delete_any(lead_id):
         flash("Marque a confirmação para excluir o lead.", "error")
         return _back(lead)
     name = lead.name
-    board = "v2.crm_onb_board" if lead.onb_stage else "v2.crm_vendas" if lead.sales_stage else "v2.crm_sdr"
+    # 2.0.0-alfa.250: volta para o pipeline em que a ficha estava aberta; sem ele, o da etapa do lead
+    boards = {"sdr": "v2.crm_sdr", "vendas": "v2.crm_vendas", "onboarding": "v2.crm_onb_board"}
+    board = boards.get(request.form.get("funil")) or \
+        boards["onboarding" if lead.onb_stage else "vendas" if lead.sales_stage else "sdr"]
     crm.delete_any(lead)
     current_app.logger.info("Lead %s excluído por %s", lead_id, current_user.id)
     flash(f"Lead {name} excluído.", "success")
@@ -494,11 +497,16 @@ KEPT_FUNNEL = "v2_lead_funil"
 def _kept_funnel(lead: V2Lead) -> str | None:
     """Pipeline em que a ficha estava, quando a pessoa volta para ela depois de uma ação feita nela (agendar,
     concluir atividade, salvar dados…): a ação redireciona para a ficha sem o ?funil=."""
-    kept = session.get(KEPT_FUNNEL) or {}
     came_from = urlsplit(request.referrer or "").path
-    if kept.get("id") == lead.id and came_from.rstrip("/").endswith(f"/crm/leads/{lead.id}"):
-        return kept.get("funil")
+    if came_from.rstrip("/").endswith(f"/crm/leads/{lead.id}"):
+        return dict(_kept()).get(lead.id)
     return None
+
+
+def _kept() -> list:
+    """[lead, pipeline] das últimas fichas abertas: cada aba do navegador continua no pipeline dela (2.0.0-alfa.250)."""
+    kept = session.get(KEPT_FUNNEL)
+    return kept if isinstance(kept, list) else []
 
 
 @bp.route("/crm/leads/<int:lead_id>")
@@ -523,7 +531,7 @@ def crm_lead(lead_id):
     who = {"sdr": "sdr", "vendas": "sales", "onboarding": "onb"}
     if wanted in passed and passed[wanted] and (team or show[who[wanted]]):
         funnel = wanted
-    session[KEPT_FUNNEL] = {"id": lead.id, "funil": funnel}
+    session[KEPT_FUNNEL] = [*(k for k in _kept() if k[0] != lead.id), [lead.id, funnel]][-10:]
     events = crm.events(lead)
     done = atividades.closed_of(lead)
     calls = telefonia.of_lead(lead)

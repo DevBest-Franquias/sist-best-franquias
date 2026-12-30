@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.250] — 30/12/2026 · Excluir o lead volta para o pipeline em que você estava; presença sempre visível
+
+- **Excluir** pela ficha volta para o pipeline em que ela estava aberta (SDR, Closer ou Onboarding). Antes, ia para o da etapa do lead: com
+  reunião agendada, sempre o do Closer.
+- Com fichas abertas em **várias abas** do navegador, cada uma continua no pipeline dela depois de uma ação.
+- **Presença na reunião:** chegou o horário sem confirmação, a ficha do lead e Atividades mostram **Não confirmada**, como o card do pipeline.
+  Antes, o selo sumia e não dava para saber.
+
 ## [2.0.0-alfa.249] — 30/12/2026 · Registrar a reunião também pelo Pipeline SDR
 
 - Passou o horário da reunião sem resultado: o closer dela, os líderes e os admins veem a **bolinha** na atividade, o aviso com **Registrar** e
