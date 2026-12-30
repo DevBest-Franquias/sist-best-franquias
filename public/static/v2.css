@@ -3065,9 +3065,7 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 
 /* 2.0.0-alfa.245: Remarcar reunião pergunta quem pediu */
 .bp-asked { margin: 0 0 var(--space-4); }
-.bp-asked .bp-g2 { gap: 10px 16px; margin: 0; }
 .bp-asked .small { margin: 8px 0 0; }
-.bp-asked .bp-asked-av { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; color: #fff; font-size: 11px; }
 .bp-meet-copy { display: inline-flex; align-items: center; gap: 6px; flex-basis: 100%; padding: 2px 0; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 12.5px; cursor: pointer; }
 .bp-meet-copy:hover { color: var(--text-brand); }
 

@@ -13,7 +13,7 @@ def test_remarcar_pergunta_quem_pediu(app):
     url = f"/v2/crm/reunioes/{old_id}/remarcar"
     page = admin.get(f"/v2/crm/leads/{lead.id}").get_data(as_text=True)
     box = page.split('id="remarcar"')[1].split("</dialog>")[0]
-    assert "Quem pediu para remarcar?" in box and box.count('name="quem"') == 2 and "checked" not in box
+    assert "Quem pediu para remarcar?" in box and box.count('name="quem"') == 1 and '<option value="">Selecione</option>' in box and "selected" not in box.split('name="quem"')[1].split("</select>")[0]
     for wrong in ("", "sdr"):
         answer = admin.post(url, data=_form(app, quem=wrong), follow_redirects=True).get_data(as_text=True)
         assert "Informe quem pediu para remarcar" in answer

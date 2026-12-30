@@ -9,6 +9,10 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.263] — 30/12/2026 · Quem pediu para remarcar em lista suspensa
+
+- Em **Remarcar reunião** e **Cancelar reunião**, quem pediu vira uma lista suspensa, que começa em **Selecione**.
+
 ## [2.0.0-alfa.262] — 30/12/2026 · Atendida é só a ligação classificada como Conectada
 
 - **Painel** e **Metas e KPI's**: Atendidas conta só as ligações que o SDR classificou como **Conectada**. Antes, contava qualquer

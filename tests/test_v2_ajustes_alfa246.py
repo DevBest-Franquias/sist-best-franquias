@@ -11,7 +11,7 @@ def test_cancelar_pergunta_quem_pediu(app):
     admin, lead, meeting_id = _setup(app)
     page = admin.get(f"/v2/crm/leads/{lead.id}").get_data(as_text=True)
     box = page.split('id="cancelar-reuniao"')[1].split("</dialog>")[0]
-    assert "Quem pediu para cancelar?" in box and box.count('name="quem"') == 2 and "volta para o SDR" in box
+    assert "Quem pediu para cancelar?" in box and box.count('name="quem"') == 1 and '<option value="">Selecione</option>' in box and "volta para o SDR" in box
     url = f"/v2/crm/reunioes/{meeting_id}/cancelar"
     assert "Informe quem pediu para cancelar" in admin.post(url, data={"obs": "x"}, follow_redirects=True).get_data(as_text=True)
     with app.app_context():

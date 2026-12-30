@@ -180,14 +180,11 @@
 
 {#- Remarcar (2.0.0-alfa.245) e cancelar (alfa.246): o no-show da reunião que estava marcada é de quem pediu -#}
 {% macro asked_by(meeting, what, then='') -%}
-<fieldset class="field bp-types bp-asked">
-  <legend>Quem pediu para {{ what }}? <span class="req">*</span></legend>
-  <div class="bp-g2">
-    <label class="bp-type"><input type="radio" name="quem" value="lead" required><span>{{ icon('user', 16) }}Potencial franqueado</span></label>
-    <label class="bp-type"><input type="radio" name="quem" value="closer" required><span>{{ avatar(people.get(meeting.closer_id), 'v2-avatar bp-asked-av') }}Closer</span></label>
-  </div>
+{#- 2.0.0-alfa.263: lista suspensa, sem nada escolhido -#}
+<div class="bp-asked">
+  <label class="field">Quem pediu para {{ what }}? <span class="req">*</span><select data-list name="quem" required><option value="">Selecione</option><option value="lead">Potencial franqueado</option><option value="closer">Closer</option></select></label>
   <p class="muted small">A reunião de {{ meeting.starts_at.strftime('%d/%m/%Y às %H:%M') }} fica como no-show de quem pediu.{{ ' ' ~ then if then }}</p>
-</fieldset>
+</div>
 {%- endmacro %}
 
 {#- Ligar: pelo Webphone para quem conectou a API4COM; sem conexão, abre o discador do aparelho -#}
