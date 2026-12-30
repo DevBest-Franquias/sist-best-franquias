@@ -48,7 +48,7 @@ def _common() -> dict:
             "act_state": at.state, "act_line": at.line, "when_label": at.when_label, "people": crm.people(),
             "team": crm.is_team(), "sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL,
             "stage_label": crm.stage_label, "wa_locked": at.wa_locked, "lock_tip": at.lock_tip,
-            "reply_status": at.reply_status, "reply_tip": at.reply_tip,
+            "reply_status": at.reply_status, "answered": at.answered, "reply_tip": at.reply_tip,
             "crm_can": crm.secoes.can}
 
 
@@ -176,6 +176,19 @@ def crm_atividade_concluir(activity_id):
                                   "consultor": ("Consultor estratégico (Ongoing)", crm.consultor_choices())},
                            can_record=crm.can_record(meeting) if meeting else False,
                            meeting_status=crm.MEETING_STATUS, **_common())
+
+
+@bp.route("/crm/atividades/<int:activity_id>/encerrar", methods=["POST"])
+def crm_atividade_encerrar(activity_id):
+    """Bolinha do WhatsApp já respondido: encerra direto, sem a janela do resultado (2.0.0-alfa.247)."""
+    activity, lead = _activity(activity_id)
+    if not at.can_complete(activity, lead):
+        abort(403)
+    try:
+        flash(at.close_answered(activity, lead, current_user.id), "success")
+    except at.Refused as refused:
+        flash(str(refused), "error")
+    return redirect(_safe_back(url_for("v2.crm_lead", lead_id=lead.id)))
 
 
 @bp.route("/crm/atividades/nova", methods=["GET", "POST"])

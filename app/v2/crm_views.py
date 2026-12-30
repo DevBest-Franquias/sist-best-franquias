@@ -616,7 +616,7 @@ def crm_lead(lead_id):
                            neg_results=NEG_RESULTS,
                            users=crm.team_choices(), can_complete=atividades.can_complete,
                            wa_locked=atividades.wa_locked, lock_tip=atividades.lock_tip,
-                           reply_status=atividades.reply_status, reply_tip=atividades.reply_tip,
+                           reply_status=atividades.reply_status, answered=atividades.answered, reply_tip=atividades.reply_tip,
                            duration=atividades.duration, **_common())
 
 

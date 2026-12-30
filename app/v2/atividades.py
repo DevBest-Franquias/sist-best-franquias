@@ -1188,6 +1188,23 @@ def can_report(activity: V2Activity, lead: V2Lead, dialing: bool = False) -> boo
         crm.can_work_sdr(lead) or crm.can_work_sales(lead) or crm.can_work_onb(lead))
 
 
+def answered(activity: V2Activity) -> bool:
+    """WhatsApp já em Respondido: a bolinha encerra na hora, sem perguntar o resultado (2.0.0-alfa.247). Com ligação junto ou
+    na de enviar a COF, ainda há o que registrar."""
+    return activity.type == "whatsapp" and activity.kind != COF_KIND and reply_status(activity) == "respondido"
+
+
+def close_answered(activity: V2Activity, lead: V2Lead, user_id: int) -> str:
+    if not answered(activity):
+        raise Refused("Essa atividade não está mais em Respondido. Atualize a página.")
+    now = now_br()
+    activity.done, activity.done_at, activity.done_by = True, now, user_id
+    activity.result, activity.result_label = "feita", "Respondido"
+    lead.updated_at = now
+    db.session.commit()
+    return "Atividade encerrada." if open_of(lead) else "Atividade encerrada. O lead ficou sem próximo passo: agende uma atividade."
+
+
 def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     """Conclui a atividade com o resultado escolhido. Devolve a mensagem para a pessoa."""
     from . import crm

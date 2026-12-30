@@ -1,6 +1,6 @@
 {% extends "v2/layout.html" %}
 {% set lead_funnel = {'sdr': 'sdr', 'closer': 'vendas'}.get(role) %}{#- a ficha abre no pipeline desta tela (2.0.0-alfa.68) -#}
-{% from "v2/_crm.html" import person, act_buttons, confirm_chip with context %}
+{% from "v2/_crm.html" import person, act_buttons, check_act, confirm_chip with context %}
 {% from "v2/_ligacoes.html" import power_strip with context %}
 {% block title %}Atividades{% endblock %}
 {% set here = request.full_path.rstrip('?') %}
@@ -12,7 +12,7 @@
   {% elif a.kind == 'meeting' %}
   <a class="bp-chk" href="{{ url_for('v2.crm_lead', lead_id=l.id, funil=lead_funnel) }}#agendamento" aria-label="Abrir a reunião de {{ l.name }}">{{ icon('check', 15) }}</a>
   {% else %}
-  <a class="bp-chk" href="{{ url_for('v2.crm_atividade_concluir', activity_id=a.id, voltar=here) }}" data-modal aria-label="Concluir: {{ a.title }}">{{ icon('check', 15) }}</a>
+  {{ check_act(a, here) }}
   {% endif %}
   <span class="bp-ai" role="img" aria-label="{{ types[a.type] }}">{{ icon(type_icons[a.type], 16) }}</span>
   {#- 2.0.0-alfa.78: a data vem antes do título (antes ficava no canto direito, escondida) -#}
