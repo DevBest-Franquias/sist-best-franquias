@@ -856,15 +856,21 @@ def last_meeting(lead: V2Lead) -> V2Meeting | None:
     return V2Meeting.query.filter_by(lead_id=lead.id).order_by(V2Meeting.id.desc()).first()
 
 
-def sdr_targets(lead: V2Lead) -> list[tuple[str, str]]:
-    """Etapas para onde o SDR pode mandar o lead agora (Reunião agendada é só pelo agendamento)."""
+ONLY_AFTER_MEETING = "O lead só vai para Reagendar depois de ter tido uma reunião agendada."
+
+
+def sdr_targets(lead: V2Lead, met: bool | None = None) -> list[tuple[str, str]]:
+    """Etapas para onde o SDR pode mandar o lead agora (Reunião agendada é só pelo agendamento; Reagendar, só para quem já
+    teve reunião agendada, 2.0.0-alfa.240). met: o lead já teve reunião; sem informar, olha no banco."""
     stage = lead.sdr_stage
     if stage == "novo":
         return [("tentativa", SDR_LABEL["tentativa"])]
     if stage in ("reuniao", SDR_WIN):
         # 2.0.0-alfa.135: de Reunião agendada só se sai pela reunião (MEETING_HOLDS); reunião realizada é o ganho do SDR
         return []
-    return [(k, v) for k, v in SDR_STAGES if k not in ("novo", "reuniao", SDR_WIN, stage)]
+    if met is None:
+        met = db.session.query(V2Meeting.id).filter_by(lead_id=lead.id).first() is not None
+    return [(k, v) for k, v in SDR_STAGES if k not in ("novo", "reuniao", SDR_WIN, stage) and (met or k != "reagendar")]
 
 
 MEETING_HOLDS = ("Em Reunião agendada, a etapa só muda pela reunião: registre o resultado dela ou use Remarcar ou Cancelar na "
@@ -935,6 +941,8 @@ def move_sdr(lead: V2Lead, to: str, user_id: int, reason: str = "", note: str = 
     elif to not in dict(sdr_targets(lead)):
         if lead.sdr_stage == "novo":
             raise Refused("De Lead novo o lead só vai para Tentativa de contato.")
+        if to == "reagendar" and lead.sdr_stage != to:
+            raise Refused(ONLY_AFTER_MEETING)
         raise Refused("O lead não pode ir para essa etapa agora.")
     if to == "perdido":
         if reason not in SDR_LOST:
@@ -1526,14 +1534,16 @@ def board_moves(funnel: str, leads: list[V2Lead], user) -> dict[int, dict]:
         cofs = cof_telas.atuais(leads)
     moves = {}
     for lead in leads:
-        hold, keys = "", []
+        hold, keys, why = "", [], {}  # why: etapa -> por que o card não vai para ela
         if funnel == "sdr" and waiting(lead):
             hold = play_blocker(lead, user) or ""
             keys = [] if hold else ["tentativa"]
         elif not can(lead):
             continue
         elif funnel == "sdr":
-            keys = [k for k, _label in sdr_targets(lead)]
+            keys = [k for k, _label in sdr_targets(lead, lead.id in last)]
+            if lead.id not in last and lead.sdr_stage in ("tentativa", "retorno", "perdido"):
+                why["reagendar"] = ONLY_AFTER_MEETING
             open_now = lead.id in last and last[lead.id].status == "agendada"
             if lead.sdr_stage in CAN_SCHEDULE and not open_now:
                 keys.append("reuniao:agendar")
@@ -1547,7 +1557,7 @@ def board_moves(funnel: str, leads: list[V2Lead], user) -> dict[int, dict]:
                     wait or (ONLY_FORWARD if _goes_back(lead, "cof") else ""))
         else:
             keys = [k for k, _label in onb_targets(lead)]
-        moves[lead.id] = {"go": " ".join(f"{k}:{windows[k]}" if k in windows else k for k in keys), "hold": hold}
+        moves[lead.id] = {"go": " ".join(f"{k}:{windows[k]}" if k in windows else k for k in keys), "hold": hold, "why": why}
     return moves
 
 

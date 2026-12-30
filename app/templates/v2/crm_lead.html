@@ -10,6 +10,11 @@
 {% set onb_ctx = funnel == 'onboarding' %}
 {% set closed = not open_lead %}
 {% set can_schedule = show.sdr and lead.sdr_stage in ('tentativa', 'retorno', 'reagendar') and not open_meeting %}
+{#- 2.0.0-alfa.240: Iniciar qualificação e Agendar reunião também nas seções da esquerda, no lugar de Aguardando; vão com a
+    mesma atividade do Foco, para o registro dizer onde a ação aconteceu -#}
+{% set side_acts = can_schedule and sdr_ctx and not lead.sales_stage %}
+{% set focus_act = namespace(id='') %}
+{% if side_acts %}{% for a in pending if not focus_act.id and a.kind != 'meeting' and can_complete(a, lead) %}{% set focus_act.id = a.id %}{% endfor %}{% endif %}
 {#- 2.0.0-alfa.136: para o admin, o canal de origem abre o contato dentro da base, em Bases de leads (alfa.138: em todos os leads) -#}
 {% macro origin_text() -%}
 {% if origin_place %}{% set o = origin_place %}<a class="v2-origin-link" href="{{ url_for('v2_main.base_detail', base_id=o.base_id, q=o.search, _anchor='contatos') if o.base_id else url_for('v2.crm_manual_leads', busca=o.search) }}" title="{{ ('Abrir o contato na base de leads' if o.search else 'Abrir a base de leads (o contato não está mais nela)') if o.base_id else 'Abrir em Inseridos individualmente no sistema' }}"><span>{{ lead.origin or ('Base de leads' if o.base_id else 'Inserido individualmente') }}</span>{{ icon('external-link', 14) }}</a>{% else %}{{ lead.origin or '—' }}{% endif %}
@@ -157,15 +162,15 @@
       <details class="bp-sec" id="qualificacao-sdr">
         <summary><span class="num">1</span><span>Qualificação SDR</span>{{ sec_badge(status_qual) }}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
         <div class="bp-sb">
-          {#- 2.0.0-alfa.65: preencher e editar ficam no card da atividade do SDR (métrica de em qual atividade acontece);
-              aqui fica só o resumo, depois de preenchida -#}
           {% if data.get('qual_at') %}
           <div><button type="button" class="btn btn-sm" data-dialog-open="qualificacao" data-qual-mode="ver">{{ icon('list', 14) }}Ver qualificação</button></div>
+          {% elif side_acts %}
+          <div><button type="button" class="btn btn-sm" data-dialog-open="qualificacao" data-atividade="{{ focus_act.id }}">{{ icon('clipboard-check', 14) }}Iniciar qualificação</button></div>
           {% elif show.sdr and lead.sales_stage and not lead.onb_stage %}
           {#- 2.0.0-alfa.152: reunião agendada sem a qualificação; na atividade o botão some depois de agendar -#}
           <div><button type="button" class="btn btn-sm" data-dialog-open="qualificacao">{{ icon('clipboard-check', 14) }}Preencher qualificação</button></div>
           {% endif %}
-          {{ rec_view(data, qual_call, show.sdr, live_call, open_lead) }}
+          {{ rec_view(data, qual_call, show.sdr, live_call, open_lead, not side_acts) }}
         </div>
       </details>
 
@@ -173,7 +178,7 @@
       <details class="bp-sec" id="agendamento">
         <summary><span class="num">2</span><span>Reunião</span>{{ sec_badge(status_meet) }}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
         <div class="bp-sb">
-          {% if not meetings %}{% if open_lead and not lead.sales_stage %}{{ waiting() }}{% else %}<p class="muted small">Nenhuma reunião agendada.</p>{% endif %}{% endif %}
+          {% if not meetings %}{% if side_acts %}<div><button type="button" class="btn btn-sm" data-dialog-open="agendar" data-atividade="{{ focus_act.id }}">{{ icon('calendar-plus', 14) }}Agendar reunião</button></div>{% elif open_lead and not lead.sales_stage %}{{ waiting() }}{% else %}<p class="muted small">Nenhuma reunião agendada.</p>{% endif %}{% endif %}
           {% for m in meetings %}
           <div class="bp-meet is-{{ m.status }}">
             {#- 2.0.0-alfa.101: o formato fica pequeno em cima, antes do status (alfa.184); na online ainda agendada ele abre a sala -#}
@@ -363,7 +368,7 @@
             {%- if a.id in qual_acts -%}
             <button type="button" class="btn btn-sm bp-qdone{{ ' part' if qual_left }}" data-dialog-open="qualificacao" data-atividade="{{ a.id }}"{% if not qual_left %} data-qual-mode="ver"{% endif %}>{{ icon('clipboard-check' if qual_left else 'check', 13) }}{{ 'Continuar qualificação' if qual_left else 'Qualificação feita' }}</button>
             {%- elif not data.get('qual_at') -%}
-            <button type="button" class="btn btn-sm btn-primary" data-dialog-open="qualificacao" data-atividade="{{ a.id }}">{{ icon('clipboard-check', 13) }}Iniciar qualificação</button>
+            <button type="button" class="btn btn-sm" data-dialog-open="qualificacao" data-atividade="{{ a.id }}">{{ icon('clipboard-check', 13) }}Iniciar qualificação</button>
             {%- elif qual_left -%}
             <button type="button" class="btn btn-sm" data-dialog-open="qualificacao" data-atividade="{{ a.id }}">{{ icon('clipboard-check', 13) }}Continuar qualificação</button>
             {%- endif -%}

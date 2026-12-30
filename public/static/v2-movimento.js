@@ -135,7 +135,7 @@
     if (!g.card.isConnected) { done(); return; }
     if (cancel) place(g.card, g.from.key, g.from.next);
     else {
-      if (g.no) note(g.card.dataset.hold || "Daqui o lead não vai direto para " + colName(g.no) + ".");
+      if (g.no) note(g.card.getAttribute("data-why-" + g.no) || g.card.dataset.hold || "Daqui o lead não vai direto para " + colName(g.no) + ".");
       save(g.card, g.from);
     }
     if (late) reload();

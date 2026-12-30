@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.240] — 30/12/2026 · Ficha do lead: ações nas seções da esquerda e regra do Reagendar
+
+- Em **Qualificação SDR** e **Reunião**, no lugar de "Aguardando", aparecem os botões **Iniciar qualificação** e **Agendar reunião**. Eles
+  continuam no Foco.
+- **Iniciar qualificação** passa a ter o fundo transparente, igual aos outros botões.
+- **Reagendar** só recebe lead que já teve reunião agendada. De Tentativa de contato, Retorno de contato ou Perdido, sem reunião nenhuma, a
+  etapa fica bloqueada na ficha e no quadro, com o motivo.
+
 ## [2.0.0-alfa.239] — 30/12/2026 · Painel: períodos recolhidos
 
 - No Painel do Comercial, aparece só o período em uso. A **setinha** ao lado abre os outros para o lado, na mesma linha, e recolhe de novo.

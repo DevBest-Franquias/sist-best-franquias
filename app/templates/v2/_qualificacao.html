@@ -52,11 +52,11 @@
     o link. Sem a duração guardada, o navegador lê do próprio áudio (v2.js) -#}
 {% macro waiting(text='Aguardando') -%}<p class="bp-wait">{{ icon('clock', 14) }}<span>{{ text }}</span></p>{%- endmacro %}
 
-{% macro rec_view(data, call, can_edit, live, open_lead) -%}
+{% macro rec_view(data, call, can_edit, live, open_lead, wait=True) -%}
 {%- set own = url_for('v2.crm_ligar_gravacao', call_id=call.id) if call and call.record_url else '' -%}
 {%- set link = data.get('s2_grav') or own -%}
 {%- set secs = data.get('s2_grav_seg') if data.get('s2_grav') else (call.duration if own) -%}
-{% if link or live or (call and call.duration) or not (open_lead and data.get('qual_at')) %}
+{% if link or live or (call and call.duration) or (wait and not (open_lead and data.get('qual_at'))) %}
 <div class="bp-recview">
   {% if link %}
   <div class="bp-recline"><a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Gravação da ligação do SDR</a>

@@ -554,7 +554,9 @@ def crm_lead(lead_id):
                                                   crm.CAN_SCHEDULE
                                                   and crm.open_meeting(lead) is None)),
             "why": (cof_wait if k in crm.AFTER_COF else crm.ONLY_FORWARD if i < index and current != "perda" else "")
-            if funnel == "vendas" and can_move and k not in targets and k != current else ""}
+            if funnel == "vendas" and can_move and k not in targets and k != current else
+            crm.ONLY_AFTER_MEETING if (funnel, k) == ("sdr", "reagendar") and k not in targets and current in ("tentativa", "retorno")
+            else ""}
            for i, k in enumerate(bar_keys)]
     # no onboarding, as etapas são as semanas do painel de implantação (2.0.0-alfa.192)
     if funnel == "onboarding" and (plan := onboarding.ensure_plan(lead)) is not None and lead.onb_stage in crm.ONB_OPEN:

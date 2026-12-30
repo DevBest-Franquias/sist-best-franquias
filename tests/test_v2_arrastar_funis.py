@@ -48,7 +48,7 @@ def test_sdr_arrasta_com_as_regras_da_ficha(app):
     assert "location" in sdr.post(card["move"], data={"etapa": "tentativa"}, headers=token).get_json()
     card = _card(sdr, "sdr", lead_id)
     # Perdido pede o motivo e Reunião agendada pede data e closer: abrem a janela da ficha
-    assert card["go"].split() == ["retorno", "reagendar", "perdido:perdido", "reuniao:agendar"]
+    assert card["go"].split() == ["retorno", "perdido:perdido", "reuniao:agendar"]  # Reagendar: só depois de ter reunião (alfa.240)
     page = sdr.get(card["ficha"].replace("&amp;", "&")).get_data(as_text=True)
     assert 'data-dialog-open="perdido"' in page and 'data-dialog-open="agendar"' in page
     assert "location" in sdr.post(card["move"], data={"etapa": "retorno"}, headers=token).get_json()

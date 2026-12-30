@@ -216,14 +216,14 @@ def test_ultimo_passo_e_cadencia_padrao(app):
         assert [a[1] for a in _acts(app, lead.id)] == ["t1"]
 
 
-def test_ficha_nova_mostra_aguardando(app):
-    """2.0.0-alfa.129: Qualificação SDR e Agendamento de reunião sem nada mostram só o relógio e Aguardando."""
+def test_ficha_nova_mostra_as_acoes(app):
+    """2.0.0-alfa.129: sem reunião e sem qualificação. 2.0.0-alfa.240: as ações no lugar de Aguardando."""
     base_id = _seed(app)
     sdr, lead_id = _start(app, login(app, "admin"), base_id, "")
     page = sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
-    for title in ("Qualificação SDR", "Reunião"):
+    for title, action in (("Qualificação SDR", "Iniciar qualificação"), ("Reunião", "Agendar reunião")):
         section = page.split(f"<span>{title}</span>")[1].split("</details>")[0]
-        assert "</svg><span>Aguardando</span>" in section and "Ligue pelo botão" not in section
+        assert f"{action}</button>" in section and "<span>Aguardando</span>" not in section and "Ligue pelo botão" not in section
     # perdido: não está mais aguardando nada
     [act] = _acts(app, lead_id)
     sdr.post(f"/v2/crm/atividades/{act[0]}/concluir", data={"resultado": "sem_interesse"})

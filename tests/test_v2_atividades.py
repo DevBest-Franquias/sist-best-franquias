@@ -467,7 +467,9 @@ def test_acoes_do_sdr_na_atividade_e_retorno_numerado(app):
     assert f'data-dialog-open="qualificacao" data-atividade="{t1.id}"' in focus
     assert f'data-dialog-open="agendar" data-atividade="{t1.id}"' in focus
     side = page.split('class="bp-dleft"')[1].split("</aside>")[0]
-    assert "Preencher qualificação" not in side and 'data-dialog-open="agendar"' not in side
+    # 2.0.0-alfa.240: os dois também nas seções da esquerda, no lugar de Aguardando, com a mesma atividade
+    assert f'class="btn btn-sm" data-dialog-open="qualificacao" data-atividade="{t1.id}"' in side and "Preencher qualificação" not in side
+    assert f'class="btn btn-sm" data-dialog-open="agendar" data-atividade="{t1.id}"' in side and "<span>Aguardando</span>" not in side
     assert page.count('<input type="hidden" name="atividade" value="">') == 2  # nas janelas de qualificação e agendar
 
     answers = {"q_vendas": "Sim", "q_atual": "Vendas", "q_fin": "Não", "q_empreender": "Sim", "q_desafio": "Renda",
