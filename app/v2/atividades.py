@@ -42,6 +42,10 @@ HAS_WA = {"whatsapp", "ligacao_whatsapp"}
 BY_LINK = "Confirmada via link"  # só o link confirma a presença (2.0.0-alfa.162)
 ONLY_LINK = "Marcada automaticamente quando o potencial franqueado abre o link"
 NO_TALK = ("nao_con", "nao_atendeu")  # tentativa do SDR (cria a próxima sozinha) | demais etapas
+# Conectada: só o que a pessoa classificou assim conta como ligação atendida (2.0.0-alfa.262). Mantida e reagendar saíram das ligações
+# na 261 e continuam valendo nas antigas; as da segunda linha são do funil de vendas. Fora: Atividade feita e o que o sistema encerra
+CONNECTED = ("agendou", "sem_interesse", "ligar_depois", "desligou", "invalido", "mantida", "reagendar",
+             "realizada", "cfe", "alinhado", "contrato", "assinou", "seguir", "desistiu")
 NEG_RESULTS = ("nao_con", "nao_confirmou", "nao_atendeu", "wa_nao", "meet_noshow_lead", "meet_noshow_closer")  # em vermelho
 REASONS = {"nao": "Não atendeu", "caixa": "Caixa postal", "ocupado": "Ocupado",
            "fora": "Desligado ou fora de área"}

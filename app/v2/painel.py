@@ -253,10 +253,11 @@ def _first_clicks(b: datetime) -> dict[int, datetime]:
 
 
 def answered(ids: set[int], a: datetime, b: datetime) -> list[tuple]:
-    """Atendidas: (quando, SDR, lead) de cada ligação concluída com um resultado de Conectada."""
+    """Atendidas: (quando, SDR, lead) de cada ligação que o SDR classificou como Conectada. O que a API4COM diz da
+    chamada não entra aqui."""
     talked = (V2Activity.done.is_(True), V2Activity.done_at >= a, V2Activity.done_at < b, V2Activity.type.in_(at.HAS_CALL),
               V2Activity.kind.is_(None) | V2Activity.kind.notin_(("wa_wait", "wa_send", "meeting", at.CONTACT_KIND)),
-              V2Activity.result.isnot(None), V2Activity.result.notin_(at.NO_TALK))
+              V2Activity.result.in_(at.CONNECTED))
     last = {}  # atividade -> o último clique em Ligar dela
     for query in (db.session.query(V2Call.activity_id, V2Call.started_at, V2Call.user_id)
                   .join(V2Activity, V2Activity.id == V2Call.activity_id).filter(*DIALED, *talked),

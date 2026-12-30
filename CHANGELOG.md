@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.262] — 30/12/2026 · Atendida é só a ligação classificada como Conectada
+
+- **Painel** e **Metas e KPI's**: Atendidas conta só as ligações que o SDR classificou como **Conectada**. Antes, contava qualquer
+  resultado diferente de Não conectada, como **Atividade feita** e a atividade encerrada sozinha por falta de resposta no WhatsApp.
+- O status da API4COM continua fora dessa conta.
+
 ## [2.0.0-alfa.261] — 30/12/2026 · As mesmas classificações em toda ligação da prospecção
 
 - Toda ligação até a reunião acontecer tem as classificações da primeira tentativa, com os mesmos nomes e na mesma ordem, também na
