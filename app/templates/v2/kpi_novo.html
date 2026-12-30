@@ -2,7 +2,7 @@
 {% block title %}Novo KPI{% endblock %}
 {% block content %}
 <div class="bp-modal kp-modal" data-modal-body>
-  <header class="dialog-head"><div><h2>Novo KPI</h2><p class="muted">Um número da área para acompanhar todo mês, com ou sem meta.</p></div>
+  <header class="dialog-head"><div><h2>Novo KPI</h2><p class="muted">Um número da área para acompanhar todo mês.</p></div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
   <form method="post" action="{{ url_for('v2.goal_kpi_new') }}" data-new-goal>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ano" value="{{ year or '' }}">

@@ -328,7 +328,7 @@ def note_of(raw: str | None) -> str:
 
 
 def create_kpi(area: str, name: str, note: str = "", unit: str = "", lower: bool = False) -> V2Kpi:
-    """Novo KPI: acompanhado todo mês, com o resultado lançado à mão; a meta é opcional."""
+    """Novo KPI: acompanhado todo mês, com o resultado lançado à mão. A tela exige o indicador (set_range)."""
     if area not in AREAS:
         raise Refused("Escolha a área.")
     kpi = _add(area, name=_name(area, name, what="KPI"), metric="", unit=unit if unit in UNITS else "", lower=lower,

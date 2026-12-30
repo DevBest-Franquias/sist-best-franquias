@@ -103,7 +103,7 @@ def _numbers(names: dict[str, str]) -> dict[str, float | None]:
     return out
 
 
-def _indicators() -> tuple[date | None, date | None, dict[str, float]]:
+def _indicators() -> tuple[date, date, dict[str, float]]:
     """Período e indicador do time ("") e de cada colaborador, iguais em Nova meta e Novo KPI (2.0.0-alfa.266)."""
     start, end = _month(request.form.get("de")), _month(request.form.get("ate"))
     active = {u.id for u in crm.team_choices()}
@@ -114,9 +114,11 @@ def _indicators() -> tuple[date | None, date | None, dict[str, float]]:
         if other not in active:
             raise kpis.Refused("Escolha quem é a outra pessoa.")
         values[f"u{other}"] = extra
-    if values and (start is None or end is None):
+    if not values:  # no KPI, obrigatório desde a 2.0.0-alfa.267
+        raise kpis.Refused("Preencha o indicador da área ou de pelo menos um colaborador.")
+    if start is None or end is None:
         raise kpis.Refused("Escolha o período.")
-    if values and end < start:
+    if end < start:
         raise kpis.Refused("O último mês vem antes do primeiro.")
     return start, end, values
 
@@ -145,8 +147,6 @@ def goal_new():
             abort(400)
         try:
             start, end, values = _indicators()
-            if not values:
-                raise kpis.Refused("Preencha o indicador da área ou de pelo menos um colaborador.")
             kpi = kpis.find_or_create(area, request.form.get("indicador", ""), request.form.get("nome", ""),
                                       request.form.get("unidade", ""), request.form.get("sentido") == "menor")
             if "descricao" in request.form:
@@ -172,8 +172,8 @@ def goal_new():
 
 @bp.route("/gestao/metas/kpi", methods=["GET", "POST"])
 def goal_kpi_new():
-    """Novo KPI (2.0.0-alfa.177): um número da área para acompanhar todo mês, com ou sem meta. O indicador do time e o
-    de cada colaborador já podem ser preenchidos aqui, como em Nova meta (2.0.0-alfa.266)."""
+    """Novo KPI (2.0.0-alfa.177): um número da área para acompanhar todo mês, com o indicador do time ou de
+    pelo menos um colaborador (obrigatório desde a 2.0.0-alfa.267). Nos meses fora do período ele aparece sem meta."""
     area, year = request.values.get("area", ""), request.values.get("ano", type=int)
     if request.method == "POST":
         if area not in kpis.AREAS:
@@ -182,15 +182,13 @@ def goal_kpi_new():
             start, end, values = _indicators()  # antes de criar: um valor errado não deixa o KPI pela metade
             kpi = kpis.create_kpi(area, request.form.get("nome", ""), request.form.get("descricao", ""),
                                   request.form.get("unidade", ""), request.form.get("sentido") == "menor")
-            if values:
-                kpis.set_range(kpi, start, end, values, current_user.id)
-                year = start.year
+            kpis.set_range(kpi, start, end, values, current_user.id)
         except kpis.Refused as refused:
             kpis.db.session.rollback()
             flash(str(refused), "error")
             return redirect(url_for("v2.goal_kpi_new", area=area, ano=year))
         flash(f"KPI {kpi.name} criado em {kpis.AREAS[area]['label']}.", "success")
-        return redirect(define_url(area, year if year in YEARS else None, f"#kpi-{kpi.id}"))
+        return redirect(define_url(area, start.year, f"#kpi-{kpi.id}"))
     area = area if area in kpis.AREAS else "sdr"
     return render_template("v2/kpi_novo.html", area=area, year=year, back=define_url(area, year),
                            **_indicator_fields({k: {**info, "people": kpis.members(k)} for k, info in kpis.AREAS.items()},

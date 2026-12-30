@@ -218,10 +218,15 @@ def test_novo_kpi(app, client):
     assert "/v2/gestao/metas/kpi" in client.get(f"{URL}?ver=definir").get_data(as_text=True)
     assert 'name="nome"' in client.get(f"{URL}/kpi?area=sdr").get_data(as_text=True)
     data = {"area": "sdr", "nome": "SLA de resposta", "descricao": "Em até 1 hora", "unidade": "pct", "sentido": "maior"}
+    assert "Preencha o indicador da área" in client.post(f"{URL}/kpi", data=data, follow_redirects=True).get_data(as_text=True)
+    with app.app_context():
+        assert V2Kpi.query.count() == 0  # 2.0.0-alfa.267: sem número, não cria
+    ahead = f"{month + timedelta(days=32):%Y-%m}"  # a meta começa no mês que vem: neste mês o KPI aparece sem meta
+    data |= {"de": ahead, "ate": ahead, "meta_area": "90"}
     page = client.post(f"{URL}/kpi", data=data, follow_redirects=True).get_data(as_text=True)
     assert "KPI SLA de resposta criado em SDR" in page and '<span class="bp-bd brand">KPI</span>' in page and "Em até 1 hora" in page
     assert "já tem SLA de resposta" in client.post(f"{URL}/kpi", data=data, follow_redirects=True).get_data(as_text=True)
-    assert "Informe o nome do KPI" in client.post(f"{URL}/kpi", data={"area": "sdr"}, follow_redirects=True).get_data(as_text=True)
+    assert "Informe o nome do KPI" in client.post(f"{URL}/kpi", data=data | {"nome": ""}, follow_redirects=True).get_data(as_text=True)
     assert client.post(f"{URL}/kpi", data={"area": "x", "nome": "A"}).status_code == 400
     with app.app_context():
         kpi = V2Kpi.query.one().id
