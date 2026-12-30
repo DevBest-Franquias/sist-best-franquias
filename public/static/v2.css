@@ -3116,3 +3116,9 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .bp-chkf .bp-chk { padding: 0; cursor: pointer; }
 .bp-fitem > .bp-chkf { margin-top: 1px; }
 .bp-fitem.first > .bp-chkf { margin-top: 3px; }
+
+/* 2.0.0-alfa.251: mais respiro entre as linhas do card dos pipelines; a bolinha de atrasada, no canto do ícone */
+.v2-deal { gap: 11px; padding: 14px; }
+.v2-deal-meta { row-gap: 10px; }
+.v2-deal-meta > .v2-deal-foot { margin-top: 3px; padding-top: 12px; }
+.v2-col[id^="etapa-"] .v2-deal-meta > .v2-deal-foot .v2-next-dot { top: 11px; }
