@@ -1,0 +1,9 @@
+{#- Página Reuniões agendadas da Dashboard TV: o velocímetro do time e o número de cada SDR -#}
+{% from "v2/tv/_velocimetro.html" import dial, state, row %}
+{% set g = data.g %}
+<div class="tv-calls is-{{ g.level }}">{{ dial(g) }}
+  <div class="tv-side">{{ state(g) }}
+    <dl>{{ row('Onde deveríamos estar', g.ideal, 'ideal') }}{{ row('Falta para a meta do dia', [g.goal - g.done, 0]|max) }}</dl>
+    {% if data.rows %}<ul class="tv-people {{ 'is-many' if data.rows|length > 4 }}" aria-label="Por SDR">{% for u, n in data.rows[:10] %}<li>{{ avatar(u) }}<span>{{ u.display_name }}</span><b>{{ n|num }}</b></li>{% endfor %}</ul>{% endif %}
+  </div>
+</div>

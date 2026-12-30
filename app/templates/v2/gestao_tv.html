@@ -18,10 +18,10 @@
   <footer class="tv-foot"><img class="only-light" src="{{ url_for('static', filename='brand/logo-roxoescuro.png') }}" alt="Best Franquias"><img class="only-dark" src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias"><span class="tv-dots" data-tv-dots></span></footer>
 </section></div>
 <section class="bp-panel tv-config">
-  <div class="bp-ph"><h3>Página 1: Ligações</h3></div>
-  <form method="post" action="{{ url_for('v2.tv_save_calls') }}">
+  <div class="bp-ph"><h3>Metas do dia, do time</h3></div>
+  <form method="post" action="{{ url_for('v2.tv_save_goals') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label class="field">Meta de ligações do time por dia<input name="meta" inputmode="numeric" required maxlength="5" value="{{ calls_goal }}"></label>
+    {% for key, name, value in goals %}<label class="field">{{ name }}<input name="{{ key }}" inputmode="numeric" required maxlength="5" value="{{ value }}"></label>{% endfor %}
     <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button>
   </form>
   <p class="muted small">O time deveria estar na parte da meta que cabe às horas já trabalhadas, das 9h às 18h, sem contar das 12h às 13h.</p>

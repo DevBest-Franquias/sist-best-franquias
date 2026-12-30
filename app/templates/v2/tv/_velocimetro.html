@@ -1,0 +1,15 @@
+{#- Velocímetro da Dashboard TV: o feito (ponteiro) e onde o time deveria estar a esta hora (marca). g: tv.Gauge -#}
+{% macro dial(g) %}
+<div class="tv-gauge" data-tv-gauge style="--v: {{ g.share(g.done) }}; --i: {{ g.share(g.ideal or 0) }}">
+    <svg viewBox="0 0 400 214" role="img" aria-label="{{ g.done }} de {{ g.goal }} {{ g.noun[1] }}{% if g.ideal is not none %}; deveriam ser {{ g.ideal }} a esta hora{% endif %}">
+      <path class="tv-track" d="M40 200A160 160 0 0 1 360 200" pathLength="100"/>
+      <path class="tv-fill" d="M40 200A160 160 0 0 1 360 200" pathLength="100"/>
+      {% for value, x, y in g.scale %}<text class="tv-scale" x="{{ x }}" y="{{ y + 4 }}">{{ value|num }}</text>{% endfor %}
+      {% if g.ideal %}<g class="tv-ideal"><path d="M200 20v40"/><path class="tv-tip" d="M200 22l-9 -15h18z"/></g>{% endif %}
+      <g class="tv-needle"><path d="M194 200L200 98L206 200z"/></g><circle class="tv-hub" cx="200" cy="200" r="11"/>
+    </svg>
+    <p class="tv-done"><b>{{ g.done|num }}</b><span>de {{ g.goal|num }} {{ g.noun[1] }}</span></p>
+  </div>
+{% endmacro %}
+{% macro state(g) %}<p class="tv-state">{{ icon({'ok': 'check-circle', 'off': 'clock'}.get(g.level, 'alert-triangle'), 24) }}<span><b>{{ g.title }}</b>{% if g.detail %}<small>{{ g.detail }}</small>{% endif %}</span></p>{% endmacro %}
+{% macro row(name, value, mark='') %}<div><dt>{% if mark %}<i class="is-{{ mark }}"></i>{% endif %}{{ name }}</dt><dd>{{ '—' if value is none else value|num }}</dd></div>{% endmacro %}

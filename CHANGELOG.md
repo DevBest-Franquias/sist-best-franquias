@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.237] — 30/12/2026 · Dashboard TV: página Reuniões agendadas
+
+- Página 2 da TV, **Reuniões agendadas hoje**: o velocímetro do time no mesmo ritmo das 9h às 18h, e quantas cada SDR agendou. Conta as
+  agendadas e as reagendadas, como no Painel do Comercial.
+- Com duas páginas, a TV passa a trocar sozinha a cada 20 segundos.
+- As metas do dia das duas páginas ficam juntas, embaixo do quadro.
+
 ## [2.0.0-alfa.236] — 30/12/2026 · Dashboard TV: páginas em carrossel, começando por Ligações
 
 - A **Dashboard TV** passa a ter páginas que trocam sozinhas a cada 20 segundos, com **Tela cheia** e números novos a cada minuto. Com uma

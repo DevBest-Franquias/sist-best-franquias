@@ -25,7 +25,7 @@ CONFIG = [("usuarios", "Usuários"), ("dados", "Dados e integrações"), ("verso
           ("alertas", "Alertas (sino)")]
 # Ações que gravam e não são uma tela do menu: a sessão de onde elas saem
 WRITE_KEYS = {"v2.save_goals": "gestao.metas", "v2.save_goal_vis": "gestao.metas", "v2.save_scenario": "gestao.metas",
-              "v2.tv_save_calls": "gestao.tv"}
+              "v2.tv_save_goals": "gestao.tv"}
 # Ações nos leads (ficha, mover, registrar): valem as sessões do CRM
 CRM_SECTIONS = {"crm", "funil_sdr", "funil_vendas", "reunioes", "onboarding", "atividades"}
 

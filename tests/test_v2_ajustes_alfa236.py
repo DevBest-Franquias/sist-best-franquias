@@ -43,10 +43,10 @@ def test_pagina_e_meta(app, time_sdr, monkeypatch):  # noqa: F811
     admin = login(app, "admin")
     html = admin.get("/v2/gestao/tv").get_data(as_text=True)
     assert 'data-tv-page="ligacoes"' in html and "3 de 80 ligações; deveriam ser 10 a esta hora" in html and "7 ligações atrás" in html
-    page = admin.post("/v2/gestao/tv/ligacoes", data={"meta": "160"}, follow_redirects=True).get_data(as_text=True)
-    assert "160 ligações por dia" in page and "3 de 160 ligações; deveriam ser 20" in page
+    page = admin.post("/v2/gestao/tv/metas", data={"ligacoes": "160", "agendadas": "6"}, follow_redirects=True).get_data(as_text=True)
+    assert "Metas da TV salvas" in page and "3 de 160 ligações; deveriam ser 20" in page
     for wrong in ("", "0", "abc", "-5", "99999", "10,5"):
-        assert "Informe a meta" in admin.post("/v2/gestao/tv/ligacoes", data={"meta": wrong}, follow_redirects=True).get_data(as_text=True)
-    assert login(app, "ana").post("/v2/gestao/tv/ligacoes", data={"meta": "1"}).status_code in (302, 403, 404)
+        assert "Informe cada meta" in admin.post("/v2/gestao/tv/metas", data={"ligacoes": "90", "agendadas": wrong}, follow_redirects=True).get_data(as_text=True)
+    assert login(app, "ana").post("/v2/gestao/tv/metas", data={"ligacoes": "1", "agendadas": "1"}).status_code in (302, 403, 404)
     with app.app_context():
-        assert tv.call_goal() == 160
+        assert (tv.goal_of("ligacoes"), tv.goal_of("agendadas")) == (160, 6)

@@ -286,10 +286,15 @@ def _messages(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
             num.text_new += new
 
 
+def booked(ids: set[int], a: datetime, b: datetime) -> list[tuple]:
+    """Reuniões agendadas e reagendadas: (quando foi criada, SDR, se é reagendada)."""
+    return (db.session.query(V2Meeting.created_at, V2Meeting.sdr_id, V2Meeting.rescheduled)
+            .filter(V2Meeting.sdr_id.in_(ids), V2Meeting.created_at >= a, V2Meeting.created_at < b).all())
+
+
 def _meetings(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
     now = now_br()
-    for when, sdr, again in (db.session.query(V2Meeting.created_at, V2Meeting.sdr_id, V2Meeting.rescheduled)
-                             .filter(V2Meeting.sdr_id.in_(ids), V2Meeting.created_at >= a, V2Meeting.created_at < b)):
+    for when, sdr, again in booked(ids, a, b):
         for num in panel.targets(when, sdr):
             if again:
                 num.again += 1

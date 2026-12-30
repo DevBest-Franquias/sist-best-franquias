@@ -3084,8 +3084,14 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .tv-side dt i { width: .6cqw; height: 1.9cqw; border-radius: 99px; background: var(--text-strong); }
 .tv-side dt i.is-ideal { background: var(--text-brand); }
 .tv-side dd { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 2.6cqw; line-height: 1.1; color: var(--text-strong); }
+.tv-people { display: grid; gap: .9cqw 2cqw; margin: 0; padding: 0; list-style: none; }
+.tv-people.is-many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tv-people li { display: flex; align-items: center; gap: 1cqw; font-size: 1.7cqw; font-weight: 600; color: var(--text-strong); }
+.tv-people li span:not(.v2-avatar) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-people b { font-family: var(--font-display); font-weight: 800; font-size: 2.2cqw; }
+.tv-people .v2-avatar { width: 3cqw; height: 3cqw; font-size: 1.4cqw; }
 .tv-config form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .tv-config .field { margin: 0; }
-.tv-config .field input { width: 260px; max-width: 100%; }
+.tv-config .field input { width: 220px; max-width: 100%; }
 .tv-config p { margin: 10px 0 0; }
 @media (prefers-reduced-motion: reduce) { .tv-page, .tv-gauge .tv-fill, .tv-needle, .tv-ideal { transition: none; } }
