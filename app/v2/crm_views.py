@@ -487,7 +487,6 @@ SDR_BAR = ["novo", "tentativa", "retorno", "reagendar", "reuniao", "realizada"] 
 SALES_BAR = ["reuniao", "aguarda_cof", "cof", "apto_cfe", "alinhamentos", "assinatura"]
 ONB_BAR = ["inicio", "implantacao"]
 BARS = {"sdr": SDR_BAR, "vendas": SALES_BAR, "onboarding": ONB_BAR}
-NEG_RESULTS = ("nao_con", "nao_confirmou", "nao_atendeu", "wa_nao", "meet_noshow_lead", "meet_noshow_closer")
 
 
 KEPT_FUNNEL = "v2_lead_funil"
@@ -621,7 +620,7 @@ def crm_lead(lead_id):
                            templates=atividades.templates(),
                            can_act=(show["sdr"] or show["sales"] or show["onb"]) and (team or show["onb"]
                                                                                        or not lead.onb_stage),
-                           neg_results=NEG_RESULTS,
+                           neg_results=atividades.NEG_RESULTS,
                            users=crm.team_choices(), can_complete=atividades.can_complete,
                            wa_locked=atividades.wa_locked, lock_tip=atividades.lock_tip,
                            reply_status=atividades.reply_status, answered=atividades.answered, reply_tip=atividades.reply_tip,

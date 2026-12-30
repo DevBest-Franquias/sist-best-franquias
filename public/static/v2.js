@@ -2129,6 +2129,22 @@ document.addEventListener("change", function (e) {
   }
   document.addEventListener("v2:modal", function () { setTimeout(place, 0); });
   document.addEventListener("close", place, true);
+  // 2.0.0-alfa.260: o resultado só se salva com a ligação terminada e registrada
+  var current = null;
+  function gate() {
+    var slot = document.querySelector("dialog[open] [data-call-live]"), form = slot && slot.parentNode.querySelector("form[data-complete]");
+    if (!form) return;
+    var state = slot.dataset.callState, mine = current && current.finish && current.finish.split("?")[0] === form.getAttribute("action");
+    var wait = mine ? !current.ended : state === "" && busy || state === "on" && !!slot.dataset.callUrl;
+    form.querySelector("button[type=submit]").disabled = wait;
+    form.querySelector("[data-call-gate]").hidden = !wait;
+  }
+  document.addEventListener("v2:modal", function () { setTimeout(function () {  // a janela abre logo depois do aviso
+    var slot = document.querySelector("dialog[open] [data-call-live]");
+    gate();
+    if (!slot || !slot.dataset.callUrl || busy || dock) return;
+    watch(slot.dataset.callUrl, ++turn, -1);  // página recarregada no meio da ligação: volta a acompanhar
+  }, 0); });
   function openResult(url) {
     var a = el("a");
     a.href = url + "&voltar=" + encodeURIComponent(location.pathname + location.search);
@@ -2183,6 +2199,8 @@ document.addEventListener("change", function (e) {
     }
     show(call.lead || "Ligação", call.label + (call.clock ? " · " + call.clock : "")
       + (call.talking !== null ? " · " + time(call.talking) : ""), false, buttons);
+    current = call;
+    gate();
     suggest(call);
   }
   function watch(url, mine, n) {
@@ -2196,7 +2214,7 @@ document.addEventListener("change", function (e) {
           if (!call.ended) watch(url, mine, n + 1);
         })
         .catch(function () { if (mine === turn && n < 400) watch(url, mine, n + 5); });
-    }, n < 20 ? 3000 : 10000);
+    }, n < 0 ? 0 : n < 20 ? 3000 : document.querySelector("dialog[open] [data-call-live]") ? 5000 : 10000);
   }
   function closeResult() {
     var slot = document.querySelector("dialog[open] [data-call-live]");
@@ -2210,6 +2228,7 @@ document.addEventListener("change", function (e) {
     e.preventDefault();
     if (busy) return;
     busy = true;
+    current = null;
     clearTimeout(timer);
     var mine = ++turn;
     link.setAttribute("aria-disabled", "true");

@@ -172,7 +172,7 @@ def crm_ligacoes_power_agora():
 # ------------------------------------------------------------------ chamada em andamento (respostas em JSON)
 
 def _state(call: V2Call) -> dict:
-    ended = call.status not in tel.OPEN or tel.is_stuck(call)
+    ended = not tel.ongoing(call)
     lead = db.session.get(V2Lead, call.lead_id) if call.lead_id else None
     activity = db.session.get(at.V2Activity, call.activity_id) if call.activity_id else None
     finish = (url_for("v2.crm_atividade_concluir", activity_id=activity.id, ligacao=1)
@@ -256,7 +256,9 @@ def crm_contato_ligar(lead_id):
 
 @bp.route("/crm/ligacoes/<int:call_id>/estado")
 def crm_ligar_estado(call_id):
-    return jsonify(_state(_own(call_id)))
+    call = _own(call_id)
+    tel.check_end(call)
+    return jsonify(_state(call))
 
 
 @bp.route("/crm/ligacoes/<int:call_id>/desligar", methods=["POST"])

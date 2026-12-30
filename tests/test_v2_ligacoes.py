@@ -432,3 +432,59 @@ def test_closer_marks_not_answered_and_gets_a_new_try(app, cena):
         new = V2Activity.query.filter_by(lead_id=cena["lead"], done=False, cancelled=False).one()
         assert (new.title, new.owner_id, db.session.get(V2Lead, cena["lead"]).sales_stage) == (
             "Nova tentativa de contato", cena["sdr2"], "cof")
+
+
+def test_result_waits_for_the_end_of_the_call(app, api, cena):
+    """2.0.0-alfa.260: com a ligação em andamento, o resultado não é salvo; o aviso de fim libera."""
+    url, done = f"/v2/crm/atividades/{cena['act']}/concluir", {"resultado": "nao_con:nao"}
+
+    def finished():
+        with app.app_context():
+            return db.session.get(V2Activity, cena["act"]).done
+
+    call = _dial(cena).get_json()
+    page = cena["sdr"].get(url).get_data(as_text=True)
+    assert 'data-call-state="on"' in page and f'data-call-url="{call["url"]}"' in page
+    cena["sdr"].post(cena["hook"], json=_notice(_ref(api), "channel-answer"))
+    answer = cena["sdr"].post(url, data=done, headers={"X-Modal-Form": "1"}).get_json()
+    assert "ainda está em andamento" in answer["errors"][0] and not finished()
+    assert not api.sent("GET", "/calls")  # no primeiro minuto, só espera o aviso
+    cena["sdr"].post(cena["hook"], json=_notice(_ref(api)))
+    assert 'data-call-state="fim"' in cena["sdr"].get(url).get_data(as_text=True)
+    cena["sdr"].post(url, data=done)
+    assert finished()
+
+
+def test_lost_end_notice_is_found_in_the_list(app, api, cena):
+    """Sem o aviso de fim, a lista da API4COM diz que a ligação terminou, conferida no máximo uma vez por minuto."""
+    call = _dial(cena).get_json()
+    ref = _ref(api)
+    cena["sdr"].post(cena["hook"], json=_notice(ref, "channel-answer"))
+    with app.app_context():
+        saved = db.session.get(V2Call, call["id"])
+        saved.started_at -= timedelta(minutes=3)
+        db.session.get(V2CallUser, cena["sdr1"]).synced_at = now_br() - timedelta(minutes=2)
+        db.session.commit()
+    before = len(api.sent("GET", "/calls"))
+    for _ in range(3):  # ainda falando
+        assert not cena["sdr"].get(call["url"]).get_json()["ended"]
+    assert len(api.sent("GET", "/calls")) == before + 1
+    api.rows = [_row("uuid-9", minutes=3, metadata={"gateway": "bestpipe", "callRef": ref})]
+    with app.app_context():
+        db.session.get(V2CallUser, cena["sdr1"]).synced_at = now_br() - timedelta(minutes=2)
+        db.session.commit()
+    state = cena["sdr"].get(call["url"]).get_json()
+    assert state["ended"] and state["clock"] == "1min05"
+    cena["sdr"].post(f"/v2/crm/atividades/{cena['act']}/concluir", data={"resultado": "desligou"})
+    with app.app_context():
+        assert db.session.get(V2Activity, cena["act"]).done
+
+
+def test_call_that_never_rings_does_not_hold_the_window(app, api, cena):
+    api.errors["POST", "/calls"] = 0  # a API4COM não respondeu
+    call = _dial(cena).get_json()
+    with app.app_context():
+        db.session.get(V2Call, call["id"]).started_at -= timedelta(minutes=4)
+        db.session.commit()
+    state = cena["sdr"].get(call["url"]).get_json()
+    assert state["ended"] and state["label"] == "Sem retorno da API4COM"

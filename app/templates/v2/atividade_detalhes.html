@@ -1,0 +1,63 @@
+{% extends "v2/layout.html" %}
+{% from "v2/_crm.html" import person with context %}
+{% from "v2/_ligacoes.html" import call_rec with context %}
+{% from "v2/_qualificacao.html" import qual_view with context %}
+{% block title %}Detalhes da atividade{% endblock %}
+{% set neg = activity.result in neg_results %}
+{% macro who(id) %}<dd class="bp-facts-who">{% if id in people %}{{ avatar(people[id], 'v2-avatar') }}{% endif %}<span>{{ person(people, id, 'BestPipe (automático)') }}</span></dd>{% endmacro %}
+{% macro day(d) %}{{ d.strftime('%d/%m/%Y') }} ({{ (d|semana)|lower }}) {{ d.strftime('%H:%M') }}{% endmacro %}
+{% block content %}
+{#- 2.0.0-alfa.260: a atividade encerrada abre só para leitura, com o que foi feito e salvo nela -#}
+<div class="bp-modal bp-actd" data-modal-body>
+  <header class="dialog-head">
+    <div><h2>{{ activity.title }}</h2><p class="muted">{{ types[activity.type] }} · {{ project_name(lead) }}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a>
+  </header>
+
+  {% if activity.cancelled %}<p class="bp-actd-res">{{ icon('circle-x', 18) }}<span>{{ activity.result_label or 'Cancelada' }}</span></p>
+  {% else %}<p class="bp-actd-res {{ 'is-no' if neg else 'is-yes' }}">{{ icon('x' if neg else 'check', 18) }}<span>{{ activity.result_label or 'Concluída' }}</span></p>{% endif %}
+
+  <div class="bp-facts"><dl>
+    <div><dt>{{ 'Encerrada por' if activity.cancelled else 'Feita por' }}</dt>{{ who(activity.done_by or activity.owner_id) }}</div>
+    {% if activity.done_at %}<div><dt>{{ 'Encerrada em' if activity.cancelled else 'Concluída em' }}</dt><dd>{{ day(activity.done_at) }}</dd></div>{% endif %}
+    {#- com mensagem enviada, o prazo vira o da resposta: não é mais a data em que a atividade estava marcada -#}
+    {% if not activity.wait_from %}<div><dt>Marcada para</dt><dd>{{ day(activity.due_at) }}</dd></div>{% endif %}
+  </dl></div>
+
+  {% if activity.note %}<section class="bp-actd-sec"><h3>{{ icon('sticky-note', 16) }}Observação</h3><p class="bp-actd-note">{{ activity.note }}</p></section>{% endif %}
+
+  {% if calls %}<section class="bp-actd-sec"><h3>{{ icon('phone', 16) }}{{ 'Ligação' if calls|length == 1 else 'Ligações' }}</h3>
+    {% for c in calls %}<div class="bp-actd-row"><div><b>{{ call_label(c) }}{% if c.duration %} · {{ call_clock(c.duration) }}{% endif %}</b><small>{{ day(c.started_at) }} · {{ c.phone|phone }}</small></div>{{ call_rec(c) }}</div>{% endfor %}
+  </section>{% endif %}
+
+  {% if activity.wait_from or activity.no_wa_at or activity.replied_at or (activity.type in has_wa and (template or activity.free_text)) %}
+  <section class="bp-actd-sec"><h3>{{ icon('message-circle', 16) }}WhatsApp</h3>
+    <div class="bp-facts"><dl>
+      {% if template or activity.free_text %}<div><dt>Mensagem</dt><dd>{{ 'Texto livre' if activity.free_text else template.title }}</dd></div>{% endif %}
+      {% if activity.wait_from %}<div><dt>Enviada em</dt><dd>{{ day(activity.wait_from) }}</dd></div>{% endif %}
+      {% if activity.no_wa_at %}<div><dt>Situação</dt><dd>O telefone não tem WhatsApp</dd></div>
+      {% elif activity.replied_at %}<div><dt>Respondida em</dt><dd>{{ day(activity.replied_at) }}</dd></div>{% endif %}
+    </dl></div></section>{% endif %}
+
+  {% if meeting %}<section class="bp-actd-sec"><h3>{{ icon('calendar', 16) }}{{ 'Reunião' if activity.meeting_id else 'Reunião agendada' }}</h3>
+    <div class="bp-facts"><dl>
+      <div><dt>Data e hora</dt><dd>{{ day(meeting.starts_at) }}</dd></div>
+      <div><dt>Closer</dt>{{ who(meeting.closer_id) }}</div>
+      <div><dt>Tipo</dt><dd>{{ modes[meeting.mode] }}{% if meeting.place %}<small>{{ meeting.place }}</small>{% endif %}</dd></div>
+      <div><dt>Situação hoje</dt><dd>{{ meeting_status[meeting.status] }}</dd></div>
+    </dl></div>
+    {% if activity.meeting_id and meeting.note and meeting.note != activity.note %}<p class="bp-actd-note">{{ meeting.note }}</p>{% endif %}
+    {% if activity.meeting_id and meeting.record_link %}<p><a class="btn btn-sm" href="{{ meeting.record_link }}" target="_blank" rel="noopener noreferrer">{{ icon('play', 14) }}Ver gravação</a></p>{% endif %}
+  </section>{% endif %}
+
+  {% if saved.stage or next_ %}<section class="bp-actd-sec"><h3>{{ icon('arrow-right', 16) }}O que aconteceu depois</h3>
+    <div class="bp-facts"><dl>
+      {% if saved.stage %}<div><dt>Lead movido para</dt><dd>{{ saved.stage }}</dd></div>{% endif %}
+      {% if next_ %}<div><dt>Próxima atividade</dt><dd>{{ next_.title }}<small>{{ day(next_due) }}</small></dd></div>{% endif %}
+    </dl></div></section>{% endif %}
+
+  {% if answers %}<section class="bp-actd-sec"><h3>{{ icon('clipboard-check', 16) }}Qualificação SDR</h3>
+    {% if now_answers %}<p class="muted small">Respostas atuais do lead: nesta data ainda não ficava uma cópia na atividade.</p>{% endif %}
+    {{ qual_view(answers, qual_fields) }}</section>{% endif %}
+</div>
+{% endblock %}

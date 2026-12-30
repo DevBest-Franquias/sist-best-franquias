@@ -739,9 +739,16 @@ def save_qualification(lead: V2Lead, form, user_id: int, activity=None, commit: 
         lead.updated_at = now_br()
         _log(lead, "dados", text=f"Qualificação do SDR: {qual_count(lead)} de {len(QUAL_REQUIRED)} respostas",
              user_id=user_id, activity=activity)
+        if activity is not None:
+            activity.save_detail(qual=qual_answers(lead))
         if commit:
             db.session.commit()
     return changed
+
+
+def qual_answers(lead: V2Lead) -> dict:
+    data = lead.fields()
+    return {key: data.get(key) or "" for key, _label, _kind in QUAL_FIELDS}
 
 
 # ------------------------------------------------------------------ direcionar leads para os SDRs

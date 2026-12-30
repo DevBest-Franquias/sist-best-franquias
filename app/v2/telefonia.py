@@ -41,6 +41,8 @@ SYNC_OVERLAP = timedelta(hours=4)  # lê de novo o fim da busca anterior: chamad
 SYNC_PAGES = 10
 RECORD_FRESH = timedelta(minutes=10)  # link recebido, mas o áudio ainda pode estar sendo gerado
 STUCK_AFTER = timedelta(hours=3)  # sem aviso de fim: a ligação deixa de aparecer como em andamento
+RING_MAX = timedelta(minutes=3)  # chamando há mais que isso, sem aviso nenhum: a API4COM não vai mais responder
+CHECK_EVERY = timedelta(minutes=1)  # ligação em andamento: confere na lista da API4COM se ela já terminou
 
 CAUSES = {"NORMAL_CLEARING": "Atendida", "NO_ANSWER": "Não atendida", "USER_BUSY": "Ocupado",
           "UNALLOCATED_NUMBER": "Número não existe", "NUMBER_CHANGED": "Caixa postal",
@@ -391,12 +393,12 @@ def lead_by_phone(phone: str | None, user_id: int) -> V2Lead | None:
     return _best_lead(V2Lead.query.filter(V2Lead.phone.in_(phone_variants(phone))).all(), phone, user_id)
 
 
-def sync(user_id: int, force: bool = False) -> int:
+def sync(user_id: int, force: bool = False, every: timedelta = SYNC_EVERY) -> int:
     """Traz da lista da API4COM as ligações da pessoa que ainda não estão aqui. No máximo uma vez a cada 5 minutos."""
     now = now_br()
     claimed = V2CallUser.query.filter(
         V2CallUser.user_id == user_id, V2CallUser.active.is_(True),
-        *([] if force else [or_(V2CallUser.synced_at.is_(None), V2CallUser.synced_at < now - SYNC_EVERY)])
+        *([] if force else [or_(V2CallUser.synced_at.is_(None), V2CallUser.synced_at < now - every)])
     ).update({"synced_at": now}, synchronize_session=False)
     db.session.commit()
     if not claimed:
@@ -555,7 +557,32 @@ def clock(seconds: int | None) -> str:
 
 
 def is_stuck(call: V2Call) -> bool:
-    return call.status in OPEN and call.started_at < now_br() - STUCK_AFTER
+    limit = STUCK_AFTER if call.status == "falando" else RING_MAX
+    return call.status in OPEN and call.started_at < now_br() - limit
+
+
+def ongoing(call: V2Call) -> bool:
+    """A ligação ainda não terminou (ou o fim ainda não ficou registrado aqui)."""
+    return call.status in OPEN and not is_stuck(call)
+
+
+def last_of(activity: V2Activity) -> V2Call | None:
+    """A ligação feita pelo botão Ligar da atividade."""
+    return (V2Call.query.filter(V2Call.activity_id == activity.id, V2Call.source == "bestpipe", V2Call.status != "falhou")
+            .order_by(V2Call.id.desc()).first())
+
+
+def check_end(call: V2Call) -> bool:
+    """Ainda em andamento? (2.0.0-alfa.260) O aviso de fim da API4COM pode se perder: depois do primeiro minuto, confere
+    também na lista de chamadas dela, no máximo uma vez por minuto."""
+    if ongoing(call) and call.started_at < now_br() - CHECK_EVERY:
+        call_id = call.id
+        try:
+            sync(call.user_id, every=CHECK_EVERY)
+        except (ApiError, Refused):
+            db.session.rollback()
+        call = db.session.get(V2Call, call_id, populate_existing=True)
+    return ongoing(call)
 
 
 def dialed() -> dict[int, set[int]]:

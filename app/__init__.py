@@ -424,6 +424,7 @@ NEW_COLUMNS = [
     ("v2_activity", "no_wa_at", "TIMESTAMP"),  # telefone sem WhatsApp (2.0.0-alfa.166)
     ("v2_activity", "manual", "BOOLEAN NOT NULL DEFAULT false"),  # agendada à mão (2.0.0-alfa.258)
     ("v2_activity", "free_text", "BOOLEAN NOT NULL DEFAULT false"),  # WhatsApp sem mensagem pronta (2.0.0-alfa.258)
+    ("v2_activity", "saved_json", "TEXT"),  # o que foi salvo ao concluir (2.0.0-alfa.260)
     ("v2_lead", "onb_stage", "VARCHAR(20)"),
     ("v2_lead", "onb_stage_at", "TIMESTAMP"),
     ("v2_lead", "onb_lost_reason", "VARCHAR(80)"),

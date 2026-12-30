@@ -18,8 +18,9 @@ def test_janela_traz_a_qualificacao_aberta_e_a_nova_ordem(app):
     url = f"/v2/crm/atividades/{_t1(app, lead_id)}/concluir"
     for page in (admin.get(f"{url}?ligacao=1"), admin.get(url)):
         body = page.get_data(as_text=True).split("data-modal-body")[1]
-        order = ["Reunião agendada com o closer", "ouviu a proposta", "Pediu para retornar", "desligou logo", "Número errado",
-                 "data-report", 'name="q_vendas"', 'name="s2_info"', "data-meet-fields", 'name="closer"', "form-actions"]
+        order = ["data-report", 'name="q_vendas"', 'name="s2_info"', "data-meet-fields", 'name="closer"', "Classificação da ligação",
+                 "Reunião agendada com o closer", "ouviu a proposta", "Pediu para retornar", "desligou logo", "Número errado",
+                 "form-actions"]  # a classificação por último desde a 2.0.0-alfa.260
         spots = [body.index(text) for text in order]
         assert spots == sorted(spots) and body.count(" data-qual ") == 2
 

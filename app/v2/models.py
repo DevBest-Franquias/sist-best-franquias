@@ -299,12 +299,21 @@ class V2Activity(db.Model):
     note = db.Column(db.Text)
     manual = db.Column(db.Boolean, nullable=False, default=False)  # agendada à mão por uma pessoa (2.0.0-alfa.258)
     free_text = db.Column(db.Boolean, nullable=False, default=False)  # Texto livre: o WhatsApp abre sem mensagem pronta
+    # 2.0.0-alfa.260: cópia do que foi salvo ao concluir (respostas, etapa e próximo passo), para a janela dos detalhes
+    saved_json = db.Column(db.Text)
     created_at = db.Column(db.DateTime, nullable=False)
     created_by = db.Column(db.Integer)
 
     @property
     def is_open(self) -> bool:
         return not self.done and not self.cancelled
+
+    @property
+    def saved(self) -> dict:
+        return json.loads(self.saved_json) if self.saved_json else {}
+
+    def save_detail(self, **more) -> None:
+        self.saved_json = json.dumps({**self.saved, **more}, ensure_ascii=False)
 
 
 class V2Cadence(db.Model):

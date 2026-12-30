@@ -21,6 +21,11 @@
     {% else %}<small>Sem gravação</small>{% endif %}
   </div>
 </section>
+{{ qual_view(data, fields) }}
+{%- endmacro %}
+
+{#- Só as respostas, para leitura (também nos detalhes da atividade, 2.0.0-alfa.260) -#}
+{% macro qual_view(data, fields) -%}
 <div class="v2-qual-body">
   <div class="v2-qual-yn">
     {% for key, label, kind in fields if kind == 'yesno' %}{% set v = data.get(key) %}

@@ -9,6 +9,18 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.260] — 30/12/2026 · Resultado da ligação só depois que ela termina; detalhes da atividade concluída
+
+- **Salvar resultado** só libera quando a ligação termina e fica registrada, com a duração e se foi atendida. Durante a chamada dá para
+  preencher tudo, e o botão avisa que está esperando. A gravação entra sozinha alguns minutos depois, como antes.
+- Se o aviso de fim da API4COM não chega, o sistema confere na lista de chamadas dela, uma vez por minuto.
+- Ordem da janela: chamada, **Qualificação SDR**, **Agendamento da reunião** e, por último, a **Classificação da ligação**.
+- Ao recarregar a página no meio da ligação, a chamada volta a aparecer na janela.
+- **Atividade concluída abre**: um clique no quadro, em Atividades concluídas ou nos Registros, mostra o resultado, quem fez e quando,
+  a ligação com a gravação, a mensagem, a reunião agendada, a observação, o próximo passo e as respostas da Qualificação SDR.
+- As respostas, a etapa e o próximo passo passam a ficar copiados na atividade (coluna nova `saved_json`). Nas atividades de antes,
+  a qualificação mostrada é a atual do lead, com esse aviso.
+
 ## [2.0.0-alfa.259] — 30/12/2026 · WhatsApp liberado nas atividades agendadas à mão
 
 - Em **Tentativa de contato**, a atividade de WhatsApp ou Ligação + WhatsApp agendada à mão tem o **Enviar mensagem liberado**, sem

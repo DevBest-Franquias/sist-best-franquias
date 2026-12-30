@@ -42,6 +42,7 @@ HAS_WA = {"whatsapp", "ligacao_whatsapp"}
 BY_LINK = "Confirmada via link"  # só o link confirma a presença (2.0.0-alfa.162)
 ONLY_LINK = "Marcada automaticamente quando o potencial franqueado abre o link"
 NO_TALK = ("nao_con", "nao_atendeu")  # tentativa do SDR (cria a próxima sozinha) | demais etapas
+NEG_RESULTS = ("nao_con", "nao_confirmou", "nao_atendeu", "wa_nao", "meet_noshow_lead", "meet_noshow_closer")  # em vermelho
 REASONS = {"nao": "Não atendeu", "caixa": "Caixa postal", "ocupado": "Ocupado",
            "fora": "Desligado ou fora de área"}
 # Ligação conectada que não rendeu (2.0.0-alfa.156)
@@ -1320,9 +1321,20 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
                          template_id=next_spec["template"] if next_spec["type"] in HAS_WA else None,
                          fit=not form.get("prox_quando"))
     lead.updated_at = now
+    stage_now = _stage_of(lead, result.funnel)
+    # 5) cópia do que foi salvo, para abrir a atividade depois (2.0.0-alfa.260)
+    detail = {}
+    if result.qual and "qual" not in activity.saved:  # já estava preenchida antes desta ligação
+        detail["qual"] = crm.qual_answers(lead)
+    if stage_now != stage_before:
+        detail["stage"] = crm.FUNNEL_LABELS[result.funnel].get(stage_now, stage_now)
+    if created is not None:
+        detail["next"] = {"title": created.title, "type": created.type, "due": created.due_at.strftime("%Y-%m-%dT%H:%M"),
+                          "owner": created.owner_id}
+    if detail:
+        activity.save_detail(**detail)
     db.session.commit()
     message = "Atividade concluída"
-    stage_now = _stage_of(lead, result.funnel)
     if stage_now != stage_before:
         labels = crm.FUNNEL_LABELS[result.funnel]
         message += f" · lead movido para {labels.get(stage_now, stage_now)}"

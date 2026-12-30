@@ -51,14 +51,14 @@
 {% set a = e.act %}{% set neg = not a.cancelled and a.result in neg_results %}
 <li data-k="act"><span class="bp-tdot {{ '' if a.cancelled else ('bad' if neg else 'ok') }}">{{ icon(type_icons[a.type], 15) }}</span>
   {#- 2.0.0-alfa.164: o ícone e o resultado no meio da altura do quadro -#}
-  <div class="bp-tcard is-act"><div class="tx"><b>{{ a.title }}</b>
+  <div class="bp-tcard is-act is-open"><div class="tx"><b><a class="bp-act-open" data-modal href="{{ url_for('v2.crm_atividade_detalhes', activity_id=a.id, voltar=back_url) }}" aria-label="Ver detalhes: {{ a.title }}">{{ a.title }}</a></b>
   <small>{{ types[a.type] }} · {{ e.at.strftime('%d/%m/%Y') }} ({{ (e.at|semana)|lower }}) {{ e.at.strftime('%H:%M') }}</small>
   {#- 2.0.0-alfa.180: quem fez, com a foto, na linha de baixo -#}
   {% set who = people.get(a.done_by or a.owner_id) %}<span class="bp-fown">{% if who %}{{ avatar(who, 'v2-avatar bp-fav') }}{% endif %}{{ who.display_name if who else 'BestPipe (automático)' }}</span>
   {% for c in act_calls.get(a.id, []) %}<p class="v2-call-of">{{ icon('phone', 13) }}<span>{{ call_label(c) }}{% if c.duration %} · <b>{{ call_clock(c.duration) }}</b>{% endif %}</span>{{ call_rec(c) }}</p>{% endfor %}
   {% if a.note %}<p class="q">“{{ a.note }}”</p>{% endif %}
   {% if a.cancelled and a.result_label and a.result_label != 'Excluída' %}<small>{{ a.result_label }}</small>{% endif %}</div>
-  {% if a.cancelled %}<span class="bp-bd">{{ 'Excluída' if a.result_label == 'Excluída' else 'Cancelada' }}</span>{% else %}<span class="bp-bd {{ 'neg' if neg else 'green' }}">{{ icon('x' if neg else 'check', 12) }}{{ a.result_label or 'Concluída' }}</span>{% endif %}</div></li>
+  {% if a.cancelled %}<span class="bp-bd">{{ 'Excluída' if a.result_label == 'Excluída' else 'Cancelada' }}</span>{% else %}<span class="bp-bd {{ 'neg' if neg else 'green' }}">{{ icon('x' if neg else 'check', 12) }}{{ a.result_label or 'Concluída' }}</span>{% endif %}<span class="bp-act-go">{{ icon('chevron-right', 16) }}</span></div></li>
 {%- endmacro %}
 {% macro note_entry(e, dated=False) -%}
 <li data-k="note"><span class="bp-tdot nt">{{ icon('sticky-note', 15) }}</span>

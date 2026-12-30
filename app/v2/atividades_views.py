@@ -11,7 +11,10 @@ from flask_login import current_user
 from ..models import db
 from . import atividades as at
 from . import bp, crm, power_hour
-from .models import V2Activity, V2Cadence, V2CallUser, V2Lead, V2Meeting, V2Template
+from .models import V2Activity, V2Cadence, V2CallUser, V2Lead, V2LeadEvent, V2Meeting, V2Template
+
+
+CALL_ON = "A ligação ainda está em andamento. Desligue e aguarde alguns segundos para salvar o resultado."
 
 
 def _safe_back(default: str) -> str:
@@ -159,6 +162,12 @@ def crm_atividade_concluir(activity_id):
     if not activity.is_open:  # já concluída (em outra aba ou por outra pessoa): a janela fecha com o aviso
         flash("Essa atividade já foi concluída.", "info")
         return redirect(back)
+    # 2.0.0-alfa.260: com a ligação em andamento ainda não há o que registrar (duração, atendida ou não, gravação)
+    call = telefonia.last_of(activity)
+    call_on = call is not None and (telefonia.check_end(call) if request.method == "POST" else telefonia.ongoing(call))
+    if request.method == "POST" and call_on:
+        flash(CALL_ON, "error")
+        return redirect(back)
     if request.method == "POST":
         try:
             message = at.complete(activity, lead, request.form, current_user.id)
@@ -176,7 +185,7 @@ def crm_atividade_concluir(activity_id):
     suggestions = {r.id: at.suggestion(r, activity, lead) for r in results}
     meeting = db.session.get(V2Meeting, activity.meeting_id) if activity.meeting_id else None
     return render_template("v2/atividade_concluir.html", activity=activity, lead=lead, results=results,
-                           dialing=dialing, report=at.asks_report(results, lead), data=lead.fields(),
+                           dialing=dialing, call=call, call_on=call_on, report=at.asks_report(results, lead), data=lead.fields(),
                            qual_fields=crm.QUAL_FIELDS, reasons=at.REASONS, no_talk=at.NO_TALK,
                            suggestions=suggestions, stage_name=at.stage_name, back=back, meeting=meeting,
                            closers=crm.closers_only(), modes=crm.MODES,
@@ -184,6 +193,36 @@ def crm_atividade_concluir(activity_id):
                                   "consultor": ("Consultor estratégico (Ongoing)", crm.consultor_choices())},
                            can_record=crm.can_record(meeting) if meeting else False,
                            meeting_status=crm.MEETING_STATUS, **_common())
+
+
+@bp.route("/crm/atividades/<int:activity_id>/detalhes")
+def crm_atividade_detalhes(activity_id):
+    """O que foi feito e salvo numa atividade já encerrada, só para leitura (2.0.0-alfa.260)."""
+    from . import telefonia
+
+    activity, lead = _activity(activity_id)
+    back = _safe_back(url_for("v2.crm_lead", lead_id=lead.id))
+    if activity.is_open:
+        return redirect(back)
+    saved, meeting = activity.saved, None
+    if activity.meeting_id:
+        meeting = db.session.get(V2Meeting, activity.meeting_id)
+    else:  # reunião agendada por esta atividade: o registro e a reunião são gravados no mesmo instante
+        event = (V2LeadEvent.query.filter_by(lead_id=lead.id, activity_id=activity.id, kind="reuniao")
+                 .order_by(V2LeadEvent.id.desc()).first())
+        if event is not None:
+            meeting = V2Meeting.query.filter_by(lead_id=lead.id, created_at=event.at).first()
+    answers = saved.get("qual")
+    now_answers = answers is None and activity.id in crm.qual_activities(lead)  # de antes da cópia: as atuais do lead
+    if now_answers:
+        answers = crm.qual_answers(lead)
+    next_ = saved.get("next")
+    calls = telefonia.of_activities(telefonia.of_lead(lead), at.closed_of(lead)).get(activity.id, [])
+    return render_template("v2/atividade_detalhes.html", activity=activity, lead=lead, back=back, saved=saved, meeting=meeting,
+                           answers=answers, now_answers=now_answers, qual_fields=crm.QUAL_FIELDS, calls=calls,
+                           next_=next_, next_due=crm.parse_when(next_["due"]) if next_ else None, modes=crm.MODES,
+                           template=db.session.get(V2Template, activity.template_id) if activity.template_id else None,
+                           meeting_status=crm.MEETING_STATUS, neg_results=at.NEG_RESULTS, **_common())
 
 
 @bp.route("/crm/atividades/<int:activity_id>/encerrar", methods=["POST"])
