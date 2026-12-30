@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.233] — 29/12/2026 · Metas e KPI's: abas embaixo do título
+
+- As abas Acompanhar, Definir metas e Simulador de produtividade ficam embaixo do título, à esquerda.
+- **Novo KPI** e **Nova meta** aparecem só em Definir metas. Em Acompanhar, saiu também o link Definir metas de cada área.
+
 ## [2.0.0-alfa.232] — 29/12/2026 · Painel: No show só por reunião
 
 - O **No show** passa a ser só por reunião; a conta por lead saiu do cartão, das tabelas e do gráfico.

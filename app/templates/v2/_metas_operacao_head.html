@@ -5,11 +5,13 @@
     <span class="overline">{{ icon('target', 14) }} Liderança</span>
     <h1>Metas e KPI’s</h1>
   </div>
-  {% if tabs|length > 1 %}
+</div>
+{% if tabs|length > 1 %}
+<div class="kp-tabs">
   <div class="bp-seg" role="tablist" aria-label="Metas e KPI’s">
     {% for key, label, ic, url in tabs %}
     <a role="tab" class="{{ 'on' if op_tab == key }}" aria-selected="{{ 'true' if op_tab == key else 'false' }}" href="{{ url }}">{{ icon(ic, 15) }}{{ label }}</a>
     {% endfor %}
   </div>
-  {% endif %}
 </div>
+{% endif %}

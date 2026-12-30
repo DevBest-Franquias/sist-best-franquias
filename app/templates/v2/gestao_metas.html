@@ -18,7 +18,6 @@
     <a class="{{ 'on' if by == 'area' }}" href="{{ link('area') }}">{{ icon('layers', 15) }}Por área</a>
     <a class="{{ 'on' if by == 'colaborador' }}" href="{{ link('colaborador') }}">{{ icon('users', 15) }}Por colaborador</a>
   </div>
-  <div class="kp-new"><a class="btn" href="{{ url_for('v2.goal_kpi_new', area=area or none, ano=month.year) }}" data-modal>{{ icon('plus', 16) }}Novo KPI</a><a class="btn btn-primary" href="{{ url_for('v2.goal_new', area=area or none, mes=mes) }}" data-modal>{{ icon('plus', 16) }}Nova meta</a></div>
 </div>
 
 {% if person %}
@@ -43,10 +42,7 @@
     <span class="kp-ico">{{ icon(p.icon, 18) }}</span>
     <h2>{{ p.label }}</h2>
     {% if not person and p.n %}<span class="muted">{{ p.n }} {{ 'colaborador' if p.n == 1 else 'colaboradores' }}</span>{% endif %}
-    <span class="kp-links">
-      {% if p.key in ('sdr', 'closer') and crm_can('crm_metas') %}<a href="{{ url_for('v2.crm_metas', funcao=p.key, mes=mes, pessoa=person.user.id if person and person.user else none) }}">Detalhe por dia</a>{% endif %}
-      <a href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ver='definir', area=p.key, ano=month.year) }}">Definir metas</a>
-    </span>
+    {% if p.key in ('sdr', 'closer') and crm_can('crm_metas') %}<span class="kp-links"><a href="{{ url_for('v2.crm_metas', funcao=p.key, mes=mes, pessoa=person.user.id if person and person.user else none) }}">Detalhe por dia</a></span>{% endif %}
   </header>
   {% if by == 'colaborador' and not person %}
     {% if p.each %}

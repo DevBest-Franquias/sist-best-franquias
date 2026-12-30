@@ -215,7 +215,7 @@ def test_objetivo_descricao_e_unidade(app, client):
 def test_novo_kpi(app, client):
     """2.0.0-alfa.177: o KPI aparece todo mês, mesmo sem meta, e também pode ser o objetivo de uma meta."""
     ana, month = add_user(app, "ana", pd_role="sdr"), _month()
-    assert "/v2/gestao/metas/kpi" in client.get(URL).get_data(as_text=True)
+    assert "/v2/gestao/metas/kpi" in client.get(f"{URL}?ver=definir").get_data(as_text=True)
     assert 'name="nome"' in client.get(f"{URL}/kpi?area=sdr").get_data(as_text=True)
     data = {"area": "sdr", "nome": "SLA de resposta", "descricao": "Em até 1 hora", "unidade": "pct", "sentido": "maior"}
     page = client.post(f"{URL}/kpi", data=data, follow_redirects=True).get_data(as_text=True)

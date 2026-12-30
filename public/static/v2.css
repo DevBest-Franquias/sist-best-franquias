@@ -3019,3 +3019,7 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
   .pn-table th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-card); }
   .pn-table .pn-who .v2-avatar { display: none; }
 }
+
+/* Metas e KPI's (2.0.0-alfa.233): as abas embaixo do título, à esquerda */
+.v2-head:has(+ .kp-tabs) { margin-bottom: 12px; }
+.kp-tabs { margin-bottom: var(--space-5); }
