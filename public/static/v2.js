@@ -1532,7 +1532,55 @@
     url.dispatchEvent(new Event("input", {bubbles: true}));  // apaga a duração lida e o aviso de erro
     meet.querySelector("[data-show-link]").focus();
   });
+  // Dashboard TV (2.0.0-alfa.236): as páginas passam sozinhas, os números vêm a cada minuto e a tela cheia não deixa a TV apagar
+  function tvBoard(tv) {
+    var find = function (name) { return tv.querySelector("[data-tv-" + name + "]"); };
+    var turn = (+tv.dataset.seconds || 20) * 1000, at = 0, since = Date.now(), lock = null, jobs = [];
+    var pages = function () { return tv.querySelectorAll("[data-tv-page]"); };
+    var show = function (n) {
+      var all = pages(), dots = find("dots"); at = all.length ? (n + all.length) % all.length : 0; since = Date.now();
+      all.forEach(function (p, i) { p.classList.toggle("is-on", i === at); if (i === at) p.removeAttribute("aria-hidden"); else p.setAttribute("aria-hidden", "true"); });
+      dots.innerHTML = "";
+      if (all.length > 1) all.forEach(function (p, i) {
+        var dot = document.createElement("button"); dot.type = "button"; dot.className = i === at ? "is-on" : "";
+        dot.setAttribute("aria-label", "Página " + (i + 1)); dot.addEventListener("click", function () { show(i); }); dots.appendChild(dot);
+      });
+    };
+    var tick = function () {
+      find("clock").textContent = new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+      if (pages().length > 1 && Date.now() - since >= turn) show(at + 1);
+    };
+    var refresh = function () {
+      fetch(location.href, { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error("resposta"); return r.text(); }).then(function (html) {
+        var fresh = new DOMParser().parseFromString(html, "text/html").querySelector("[data-tv-pages]");
+        if (!fresh) throw new Error("sessão");  // caiu no login
+        fresh = document.importNode(fresh, true);
+        var key = pages()[at] && pages()[at].dataset.tvPage, news = [];
+        fresh.querySelectorAll("[data-tv-page]").forEach(function (p, i) {
+          p.classList.toggle("is-on", p.dataset.tvPage === key); if (p.dataset.tvPage === key) at = i;
+          var gauge = p.querySelector("[data-tv-gauge]"), old = tv.querySelector('[data-tv-page="' + p.dataset.tvPage + '"] [data-tv-gauge]');
+          if (gauge && old) { news.push([gauge, gauge.getAttribute("style")]); gauge.setAttribute("style", old.getAttribute("style")); }  // o ponteiro anda do número antigo para o novo
+        });
+        find("pages").replaceWith(fresh); fresh.getBoundingClientRect();
+        news.forEach(function (x) { x[0].setAttribute("style", x[1]); });
+        if (!key || !tv.querySelector(".tv-page.is-on")) show(0);
+        find("off").hidden = true;
+      }).catch(function () { find("off").hidden = false; });
+    };
+    var awake = function () {
+      if (document.fullscreenElement !== tv) { if (lock) lock.release(); lock = null; return; }
+      if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { lock = l; }).catch(function () { /* o aparelho não deixa */ });
+    };
+    var alive = function (job) { return function () { if (tv.isConnected) job(); else jobs.forEach(clearInterval); }; };  // saiu da tela
+    show(0); tick();
+    jobs.push(setInterval(alive(tick), 1000), setInterval(alive(refresh), 60000));
+    tv.addEventListener("fullscreenchange", awake);
+    document.addEventListener("visibilitychange", function () { if (tv.isConnected && !document.hidden) awake(); });
+    var full = document.querySelector("[data-tv-full]");
+    if (full) full.addEventListener("click", function () { if (tv.requestFullscreen) tv.requestFullscreen(); });
+  }
   function init(root) {
+    root.querySelectorAll("[data-tv]").forEach(tvBoard);
     root.querySelectorAll("[data-audio-clock]").forEach(function (b) {
       audioSeconds(b.dataset.audioClock, function (s) { if (s) b.textContent = clockText(s); });
     });

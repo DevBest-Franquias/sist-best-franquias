@@ -131,7 +131,7 @@ def section_of(endpoint: str | None, view_args: dict | None = None) -> str | Non
             if tab == "base":
                 return "bases"  # gestão de base nativa: mesma seção das Bases
             return tab if tab in LABELS else None  # aba que não existe: a rota responde 404
-        if name in ("save_scenario", "save_goals", "save_goal_vis") or name.startswith("goal_"):
+        if name in ("save_scenario", "save_goals", "save_goal_vis", "tv_save_calls") or name.startswith("goal_"):
             return "gestao"
         if name == "bestpipe_files":
             return "bestpipe"

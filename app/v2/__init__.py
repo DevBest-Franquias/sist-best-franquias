@@ -503,6 +503,12 @@ def _gestao_metas() -> dict:
     return metas_views.page()
 
 
+def _gestao_tv() -> dict:
+    from . import tv
+
+    return tv.page()
+
+
 def _pipeline_painel(*words: str):
     def build() -> dict:
         pipeline = espelho.find_pipeline(*words)
@@ -518,6 +524,7 @@ VIEWS = {
     ("gestao", "painel"): _gestao_painel,
     ("gestao", "simulador"): _gestao_simulador,
     ("gestao", "metas"): _gestao_metas,
+    ("gestao", "tv"): _gestao_tv,
     ("onboarding", "painel"): _pipeline_painel("onboard", "implanta"),
     ("ongoing", "painel"): _pipeline_painel("ongoing", "acompanhamento"),
 }
@@ -625,6 +632,7 @@ from . import onboarding_views  # noqa: E402,F401 (implantação do franqueado: 
 from . import lead_bases_views  # noqa: E402,F401 (Bases de leads da 2.0, no mesmo blueprint)
 from . import avisos  # noqa: E402,F401 (notificações de cada pessoa, no sino)
 from . import metas_views  # noqa: E402,F401 (metas e KPI’s de cada área)
+from . import tv  # noqa: E402,F401 (páginas da Dashboard TV)
 from . import atividades_views  # noqa: E402,F401 (atividades, cadências, mensagens e metas do CRM)
 from . import telefonia_views  # noqa: E402,F401 (ligações pela API4COM)
 from . import cof_views  # noqa: E402,F401 (envio de COF: dados trazidos do envio-cof, 2.0.0-alfa.19)

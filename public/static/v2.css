@@ -3035,3 +3035,57 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
   .bp-fbody > .bp-fx { flex-basis: 180px; }
   .bp-fbody > .bp-fa { flex: 1 1 100%; }
 }
+
+/* Dashboard TV (2.0.0-alfa.236): quadro 16:9 com tudo proporcional à largura dele, na prévia e na tela cheia */
+.tv-wrap { overflow-x: auto; margin-bottom: var(--space-5); }
+.tv { position: relative; container-type: size; min-width: 340px; aspect-ratio: 16 / 9; border: 1px solid var(--border-subtle); border-radius: 20px; overflow: hidden; background: var(--surface-card); }
+.tv:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; border: 0; border-radius: 0; }
+.tv-page { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 3cqw 3.6cqw 6cqw; opacity: 0; visibility: hidden; transition: opacity .6s, visibility .6s; }
+.tv-page.is-on { opacity: 1; visibility: visible; }
+.tv-page > h2 { display: flex; align-items: center; gap: 1.2cqw; margin: 0; font-size: 3cqw; line-height: 1.15; }
+.tv-page > h2 .icon { width: 3cqw; height: 3cqw; color: var(--text-brand); }
+.tv-corner { position: absolute; top: 3cqw; right: 3.6cqw; display: flex; align-items: center; gap: 1.6cqw; }
+.tv-corner b { font-family: var(--font-display); font-weight: 800; font-size: 3cqw; line-height: 1.15; color: var(--text-strong); }
+.tv-off { padding: .4cqw 1.2cqw; border-radius: 99px; background: var(--warning-soft); color: var(--warning-text); font-size: 1.3cqw; font-weight: 600; }
+.tv-foot { position: absolute; left: 3.6cqw; right: 3.6cqw; bottom: 2.2cqw; display: flex; align-items: center; justify-content: space-between; }
+.tv-foot img { height: 2.8cqw; width: auto; }
+.tv-dots { display: flex; gap: .8cqw; }
+.tv-dots button { position: relative; width: 1.1cqw; height: 1.1cqw; padding: 0; border: 0; border-radius: 99px; overflow: hidden; background: var(--tint-2); cursor: pointer; }
+.tv-dots .is-on { width: 5cqw; }
+.tv-dots .is-on::after { content: ""; position: absolute; inset: 0; background: var(--text-brand); transform-origin: left; animation: tv-turn var(--turn) linear both; }
+@keyframes tv-turn { from { transform: scaleX(0); } }
+/* página Ligações */
+.tv-calls { --tone: var(--success); flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: center; gap: 4cqw; }
+.tv-calls.is-warn { --tone: var(--warning); }
+.tv-calls.is-bad { --tone: var(--danger); }
+.tv-calls.is-off { --tone: var(--text-muted); }
+.tv-page:not(.is-on) .tv-gauge { --v: 0 !important; }
+.tv-gauge svg { display: block; width: 100%; overflow: visible; }
+.tv-gauge path { fill: none; }
+.tv-gauge .tv-track, .tv-gauge .tv-fill { stroke-width: 34; stroke: var(--tint-1); }
+.tv-gauge .tv-fill { stroke: var(--tone); stroke-dasharray: var(--v) 200; transition: stroke-dasharray 1.4s cubic-bezier(.2, .7, .2, 1); }
+.tv-scale { font-size: 12px; font-weight: 600; text-anchor: middle; fill: var(--text-muted); }
+.tv-needle, .tv-ideal { transform-origin: 200px 200px; transition: transform 1.4s cubic-bezier(.2, .7, .2, 1); }
+.tv-needle { transform: rotate(calc(var(--v) * 1.8deg - 90deg)); }
+.tv-ideal { transform: rotate(calc(var(--i) * 1.8deg - 90deg)); }
+.tv-gauge .tv-needle path, .tv-hub { fill: var(--text-strong); }
+.tv-gauge .tv-ideal path { stroke: var(--text-brand); stroke-width: 4; }
+.tv-gauge .tv-ideal .tv-tip { stroke: none; fill: var(--text-brand); }
+.tv-done { display: flex; align-items: baseline; justify-content: center; gap: 1.2cqw; margin: 1.2cqw 0 0; font-size: 2cqw; line-height: 1; color: var(--text-muted); }
+.tv-done b { font-family: var(--font-display); font-weight: 800; font-size: 7cqw; color: var(--text-strong); }
+.tv-side { display: flex; flex-direction: column; gap: 2.6cqw; }
+.tv-state { display: flex; align-items: flex-start; gap: 1.2cqw; margin: 0; }
+.tv-state .icon { flex: none; width: 3.2cqw; height: 3.2cqw; margin-top: .2cqw; color: var(--tone); }
+.tv-state b { display: block; font-family: var(--font-display); font-weight: 800; font-size: 3cqw; line-height: 1.15; color: var(--text-strong); }
+.tv-state small { display: block; margin-top: .5cqw; font-size: 1.6cqw; line-height: 1.35; color: var(--text-muted); }
+.tv-side dl { margin: 0; }
+.tv-side dl > div { display: flex; align-items: center; justify-content: space-between; gap: 1cqw; padding: 1.1cqw 0; border-top: 1px solid var(--border-subtle); }
+.tv-side dt { display: flex; align-items: center; gap: .9cqw; font-size: 1.6cqw; color: var(--text-body); }
+.tv-side dt i { width: .6cqw; height: 1.9cqw; border-radius: 99px; background: var(--text-strong); }
+.tv-side dt i.is-ideal { background: var(--text-brand); }
+.tv-side dd { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 2.6cqw; line-height: 1.1; color: var(--text-strong); }
+.tv-config form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.tv-config .field { margin: 0; }
+.tv-config .field input { width: 260px; max-width: 100%; }
+.tv-config p { margin: 10px 0 0; }
+@media (prefers-reduced-motion: reduce) { .tv-page, .tv-gauge .tv-fill, .tv-needle, .tv-ideal { transition: none; } }

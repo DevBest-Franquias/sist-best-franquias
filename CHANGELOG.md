@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.236] — 30/12/2026 · Dashboard TV: páginas em carrossel, começando por Ligações
+
+- A **Dashboard TV** passa a ter páginas que trocam sozinhas a cada 20 segundos, com **Tela cheia** e números novos a cada minuto. Com uma
+  página só, ela fica fixa.
+- Página 1, **Ligações**: velocímetro com as ligações do time hoje, a marca de onde deveriam estar a esta hora e a meta do dia.
+  - O ritmo divide a meta por igual pelas 8 horas de trabalho (9h às 18h, sem contar das 12h às 13h).
+  - A meta do dia se muda na própria tela, embaixo do quadro. Ligação é contada como no Painel do Comercial.
+
 ## [2.0.0-alfa.235] — 29/12/2026 · Lead: atividade em Foco mais compacta e responsável obrigatório
 
 - Os botões da atividade ficam embaixo do texto, à esquerda, sem o vazio que sobrava no cartão; com espaço, seguem ao lado do texto.

@@ -1,6 +1,29 @@
-{#- Dashboard TV: vazia de propósito até o conteúdo ser decidido (2.0.0-alfa.232) -#}
+{#- Dashboard TV (2.0.0-alfa.236): páginas em carrossel (app/v2/tv.py). Os tamanhos acompanham a largura do quadro (cqw em v2.css),
+    então a prévia e a tela cheia têm o mesmo desenho. O v2.js troca as páginas e busca os números a cada minuto. -#}
 {% extends "v2/layout.html" %}
 {% block title %}Dashboard TV{% endblock %}
 {% block content %}
-<div class="v2-head bp-head"><div class="grow"><h1>Dashboard TV</h1></div></div>
+<div class="v2-head bp-head">
+  <div class="grow"><h1>Dashboard TV</h1><p class="muted">{% if pages|length > 1 %}Cada página fica {{ seconds }} segundos na tela. {% endif %}Os números se atualizam sozinhos a cada minuto.</p></div>
+  <button type="button" class="btn btn-primary" data-tv-full>{{ icon('maximize', 16) }}Tela cheia</button>
+</div>
+<div class="tv-wrap"><section class="tv" data-tv data-seconds="{{ seconds }}" aria-label="Dashboard TV" style="--turn: {{ seconds }}s">
+  <div class="tv-pages" data-tv-pages>
+    {% for p in pages %}<article class="tv-page {{ 'is-on' if loop.first }}" data-tv-page="{{ p.key }}" {{ 'aria-hidden=true' if not loop.first }}>
+      <h2>{{ icon(p.icon, 24) }}{{ p.title }}</h2>
+      {% with data = p.data %}{% include "v2/tv/" ~ p.key ~ ".html" %}{% endwith %}
+    </article>{% endfor %}
+  </div>
+  <span class="tv-corner"><span class="tv-off" data-tv-off hidden>Sem conexão</span><b data-tv-clock>{{ now.strftime('%H:%M') }}</b></span>
+  <footer class="tv-foot"><img class="only-light" src="{{ url_for('static', filename='brand/logo-roxoescuro.png') }}" alt="Best Franquias"><img class="only-dark" src="{{ url_for('static', filename='brand/logo-branco.png') }}" alt="Best Franquias"><span class="tv-dots" data-tv-dots></span></footer>
+</section></div>
+<section class="bp-panel tv-config">
+  <div class="bp-ph"><h3>Página 1: Ligações</h3></div>
+  <form method="post" action="{{ url_for('v2.tv_save_calls') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field">Meta de ligações do time por dia<input name="meta" inputmode="numeric" required maxlength="5" value="{{ calls_goal }}"></label>
+    <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar</button>
+  </form>
+  <p class="muted small">O time deveria estar na parte da meta que cabe às horas já trabalhadas, das 9h às 18h, sem contar das 12h às 13h.</p>
+</section>
 {% endblock %}
