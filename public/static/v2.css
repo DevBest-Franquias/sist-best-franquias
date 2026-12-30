@@ -2920,6 +2920,15 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .pn-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: 0; }
 .pn-form > :is(.bp-pick, .bp-people, select) { min-width: 180px; }
 .pn-filters .bp-seg a { padding: 0 12px; }
+.pn-periods .pn-more { width: 34px; padding: 0; justify-content: center; }  /* os outros períodos abrem para o lado (2.0.0-alfa.239) */
+.pn-periods .pn-more:hover { background: var(--surface-card); }
+.pn-periods .pn-more svg { transition: transform .2s ease; }
+.pn-periods.is-open .pn-more svg { transform: rotate(180deg); }
+.pn-periods:not(.is-open) .pn-more ~ * { display: none; }
+.pn-periods.is-open .pn-more ~ * { animation: pn-aside .2s ease; }
+@keyframes pn-aside { from { opacity: 0; transform: translateX(-10px); } }
+@media (prefers-reduced-motion: reduce) { .pn-periods.is-open .pn-more ~ *, .pn-periods .pn-more svg { animation: none; transition: none; } }
+.pn-custom:first-child form { right: auto; left: 0; }
 .pn-custom { position: relative; }  /* Personalizado (2.0.0-alfa.229): as datas abrem embaixo dele */
 .pn-custom summary { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: var(--radius-pill); font-weight: 600; font-size: 14px; color: var(--text-body); white-space: nowrap; list-style: none; }
 .pn-custom summary::-webkit-details-marker { display: none; }

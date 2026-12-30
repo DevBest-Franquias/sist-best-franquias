@@ -16,15 +16,21 @@
 {% if not choices and not rows %}
 <section class="bp-panel"><p class="muted">{{ 'Ninguém tem a função SDR em Usuários.' if team else 'Por enquanto, o Painel mostra só os números dos SDRs.' }}</p></section>
 {% else %}
-<div class="pn-filters">
-  <div class="bp-seg" role="group" aria-label="Período">{% for k, v in periods.items() %}<a class="{{ 'on' if k == period }}" {% if k == period %}aria-current="true"{% endif %} href="{{ link(periodo=k, de=None, ate=None) }}">{{ v }}</a>{% endfor %}
-    <details class="pn-custom" data-pop><summary class="{{ 'on' if period == 'datas' }}">{{ icon('calendar', 14) }}{% if period == 'datas' %}{{ d.start.strftime('%d/%m/%y') }}{% if not d.one_day %} a {{ d.end.strftime('%d/%m/%y') }}{% endif %}{% else %}Personalizado{% endif %}</summary>
+{% macro one(k, v) %}<a class="{{ 'on' if k == period }}" {% if k == period %}aria-current="true"{% endif %} href="{{ link(periodo=k, de=None, ate=None) }}">{{ v }}</a>{% endmacro %}
+{% macro custom() %}<details class="pn-custom" data-pop><summary class="{{ 'on' if period == 'datas' }}">{{ icon('calendar', 14) }}{% if period == 'datas' %}{{ d.start.strftime('%d/%m/%y') }}{% if not d.one_day %} a {{ d.end.strftime('%d/%m/%y') }}{% endif %}{% else %}Personalizado{% endif %}</summary>
       <form method="get" action="{{ url_for('v2.crm_painel') }}">
         <input type="hidden" name="parte" value="{{ section }}"><input type="hidden" name="periodo" value="datas">{% if chosen %}<input type="hidden" name="sdr" value="{{ chosen.id }}">{% endif %}
         <label class="field">De<input type="date" name="de" value="{{ d.start.isoformat() }}" max="{{ today.isoformat() }}" required></label>
         <label class="field">Até<input type="date" name="ate" value="{{ d.end.isoformat() }}" max="{{ today.isoformat() }}" required></label>
         <button class="btn btn-primary btn-sm" type="submit">Aplicar</button>
-      </form></details></div>
+      </form></details>{% endmacro %}
+<div class="pn-filters">
+  {#- só o período em uso aparece; a setinha abre os outros para o lado (2.0.0-alfa.239) -#}
+  <div class="bp-seg pn-periods" role="group" aria-label="Período" data-pn-periods>
+    {% if period == 'datas' %}{{ custom() }}{% else %}{{ one(period, periods[period]) }}{% endif %}
+    <button type="button" class="pn-more" data-pn-more aria-expanded="false" aria-label="Outros períodos" title="Outros períodos">{{ icon('chevron-right', 16) }}</button>
+    {% for k, v in periods.items() if k != period %}{{ one(k, v) }}{% endfor %}{% if period != 'datas' %}{{ custom() }}{% endif %}
+  </div>
   {% if team %}<form method="get" action="{{ url_for('v2.crm_painel') }}" class="pn-form">
     <input type="hidden" name="parte" value="{{ section }}"><input type="hidden" name="periodo" value="{{ period }}">
     {% if period == 'datas' %}<input type="hidden" name="de" value="{{ d.start.isoformat() }}"><input type="hidden" name="ate" value="{{ d.end.isoformat() }}">{% endif %}

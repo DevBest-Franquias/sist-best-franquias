@@ -139,6 +139,12 @@ def test_tela_por_perfil(app, time_sdr):
     # 2.0.0-alfa.229: as datas ficam na opção Personalizado, que mostra o período escolhido e segue ao trocar de SDR
     assert "09/03/26 a 13/03/26</summary>" in page and '<input type="hidden" name="de" value="2026-03-09">' in page
     assert "Personalizado</summary>" in admin.get("/v2/crm/").get_data(as_text=True)
+    # 2.0.0-alfa.239: o período em uso vem antes da setinha; os outros, depois dela
+    for q, first in (("", "Hoje"), ("?periodo=mes", "Este mês"), (f"?{datas}", "09/03/26 a 13/03/26")):
+        bar = admin.get(f"/v2/crm/{q}").get_data(as_text=True).split("data-pn-periods>")[1].split('class="pn-tiles"')[0]
+        before, after = bar.split("data-pn-more", 1)
+        assert first in before and before.count("<a ") + before.count("<details") == 1 and "Mês passado" in after
+        assert after.count("periodo=") >= 5 and bar.count('class="pn-custom"') == 1
     # o SDR só vê os próprios números, mesmo pedindo os de outro
     page = login(app, "ana").get(f"/v2/crm/?{datas}&sdr={bia}").get_data(as_text=True)
     assert "A sua produção" in page and "Bia Lima" not in page and "Tentativas: 1" not in page
