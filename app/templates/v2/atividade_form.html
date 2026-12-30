@@ -23,9 +23,8 @@
       <label class="field">Quando <span class="req">*</span><input type="datetime-local" name="quando" required value="{{ default_when }}" {{ 'data-from' if activity else 'min' }}="{{ now.strftime('%Y-%m-%dT%H:%M') }}"></label>
     </div>
     <label class="field">O que fazer <span class="req">*</span><input name="titulo" required maxlength="200" value="{{ activity.title if activity else '' }}" placeholder="Ex.: Ligar para apresentar a franquia"></label>
-{#- 2.0.0-alfa.199: na nova, a pessoa escolhe uma das mensagens usadas manualmente -#}
-    {% set pick = not activity and templates %}
-    <label class="field" data-wa-only hidden>Mensagem de WhatsApp{% if pick %} <span class="req">*</span>{% endif %}<select data-list name="mensagem" {{ 'required' if pick }}><option value="">{{ 'Escolha a mensagem' if pick else 'Padrão da atividade' ~ (' (' ~ standard.title ~ ')' if standard else '') }}</option>{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if activity and activity.template_id == t.id }}>{{ t.title }}</option>{% endfor %}</select></label>
+    {#- 2.0.0-alfa.258: na agendada à mão, Texto livre (abre a conversa sem nada escrito) ou um dos templates -#}
+    <label class="field" data-wa-only hidden>Template da mensagem<select data-list name="mensagem">{% if not activity or activity.manual %}<option value="livre">Texto livre</option>{% else %}<option value="">{{ 'Padrão da atividade' ~ (' (' ~ standard.title ~ ')' if standard else '') }}</option>{% endif %}{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if activity and activity.template_id == t.id }}>{{ t.title }}</option>{% endfor %}</select></label>
     <p class="muted small bp-form-note">{{ icon('clock', 12) }}<span>Fora do horário de operação do responsável, a atividade não é agendada. O horário fica em Cadências.</span></p>
     <div class="form-actions bp-form-foot">
       {% if activity %}<button class="btn btn-danger btn-sm" type="submit" name="excluir" value="1" formnovalidate data-confirm="Excluir esta atividade?">{{ icon('trash', 14) }}Excluir</button><span class="grow"></span>{% endif %}

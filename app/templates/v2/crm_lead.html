@@ -331,7 +331,7 @@
             <label class="field">Quando <span class="req">*</span><input type="datetime-local" name="quando" required min="{{ now.strftime('%Y-%m-%dT%H:%M') }}"></label>
           </div>
           <label class="field">O que fazer <span class="req">*</span><input name="titulo" required maxlength="200" placeholder="Ex.: Ligar para apresentar a franquia"></label>
-          <label class="field" data-wa-only hidden>Mensagem de WhatsApp<select name="mensagem"><option value="">Padrão da atividade</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}</select></label>
+          <label class="field" data-wa-only hidden>Template da mensagem<select name="mensagem"><option value="livre">Texto livre</option>{% for t in templates %}<option value="{{ t.id }}">{{ t.title }}</option>{% endfor %}</select></label>
           <div class="bp-row"><span class="grow"></span><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Agendar atividade</button></div>
         </form>
         {% endif %}
@@ -385,7 +385,8 @@
           {#- 2.0.0-alfa.112: o SDR liga para os leads dele mesmo quando a atividade é de outra pessoa (concluir segue com o dono) -#}
           {% if not mine and show.sdr and a.type in has_call and lead.phone and a.kind not in ('confirm', 'meeting') %}<div class="bp-fa">{{ call_button(a, lead, back_url) }}</div>{% endif %}
           {% if mine and a.kind != 'meeting' %}<div class="bp-fa">
-            {%- if show.sdr and sdr_ctx and not lead.sales_stage and a.kind != 'meeting' -%}
+            {%- if show.sdr and sdr_ctx and not lead.sales_stage and a.kind != 'meeting' and not (a.manual and a.type in has_call) -%}
+            {#- 2.0.0-alfa.258: a ligação agendada à mão não traz qualificação nem agendamento; seguem nas seções da esquerda -#}
             {#- 2.0.0-alfa.65: as ações do SDR moram na atividade; o id dela vai junto e fica no registro -#}
             {#- 2.0.0-alfa.68: na atividade em que a qualificação foi feita, "Qualificação feita" (abre a qualificação) -#}
             {%- if a.id in qual_acts -%}

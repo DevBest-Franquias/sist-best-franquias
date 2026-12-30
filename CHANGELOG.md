@@ -9,6 +9,14 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.258] — 30/12/2026 · Atividade agendada à mão: Texto livre no WhatsApp e ligação sem botões a mais
+
+- Ao agendar à mão uma atividade de WhatsApp ou Ligação + WhatsApp, o campo agora se chama **Template da mensagem**, e a primeira opção é
+  **Texto livre**: o botão Enviar mensagem só abre a conversa, sem nada escrito. Os templates seguem na mesma lista.
+- Na ficha, o campo vinha com "Padrão da atividade", que o sistema recusava ao salvar. Essa opção saiu.
+- A atividade de **Ligação** ou **Ligação + WhatsApp** agendada à mão não mostra mais Iniciar qualificação nem Agendar reunião. Os dois
+  continuam nas seções da esquerda da ficha.
+
 ## [2.0.0-alfa.257] — 30/12/2026 · Ligação sem classificação: a janela reabre ao recarregar
 
 - Quem recarrega a página sem classificar a ligação volta para a **mesma janela**, que reabre sozinha com o que já estava preenchido na

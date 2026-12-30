@@ -1336,6 +1336,9 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
 MEETING_LOCKED = "A atividade segue a reunião: use Remarcar ou Cancelar na seção Reunião da ficha do lead."
 
 
+FREE_TEXT = "livre"  # opção Texto livre em Template da mensagem (2.0.0-alfa.258)
+
+
 def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | None = None) -> V2Activity:
     """Agendar (ou editar) uma atividade à mão: tipo, o que fazer, quando e, para o time, o responsável."""
     from . import crm
@@ -1368,17 +1371,19 @@ def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | 
     error = op_error(due, owner)
     if error:
         raise Refused(error)
-    template_id = None
+    template_id, free = None, type_ in HAS_WA and form.get("mensagem") == FREE_TEXT and (activity is None or activity.manual)
     if type_ in HAS_WA and form.get("mensagem"):
         try:
             template_id = int(form.get("mensagem"))
         except ValueError:
             template_id = None
     if activity is None:
-        if type_ in HAS_WA and db.session.get(V2Template, template_id or 0) is None and manual_templates():
+        if type_ in HAS_WA and not free and db.session.get(V2Template, template_id or 0) is None and manual_templates():
             raise Refused("Escolha a mensagem de WhatsApp da atividade.")  # 2.0.0-alfa.199
         activity = create(lead, type_, title, due, owner, user_id, template_id=template_id, fit=False)
+        activity.manual, activity.free_text = True, free
     else:
+        activity.free_text = free
         activity.type, activity.title, activity.due_at = type_, title, due
         activity.owner_id, activity.template_id = owner, template_id
         if not confirm:
@@ -1610,7 +1615,7 @@ def wa_link(phone: str, text: str) -> str:
     digits = re.sub(r"\D", "", phone or "")
     if not digits.startswith("55"):
         digits = "55" + digits
-    return f"https://wa.me/{digits}?text={quote(text)}"
+    return f"https://wa.me/{digits}" + (f"?text={quote(text)}" if text else "")
 
 
 def message_sent(lead: V2Lead, user_id: int, again: bool = False) -> None:
@@ -1618,14 +1623,15 @@ def message_sent(lead: V2Lead, user_id: int, again: bool = False) -> None:
     db.session.add(V2Message(user_id=user_id, lead_id=lead.id, at=now_br(), again=bool(again)))
 
 
-def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, user_id: int, again: bool = False) -> str:
+def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template | None, user_id: int, again: bool = False) -> str:
     """Registra o envio. Na atividade de envio liberada pela intensidade: conclui e abre o prazo de 2 dias úteis.
     `again` (2.0.0-alfa.166): reenvio de quem está Aguardando resposta, que não renova o prazo."""
     now, status = now_br(), reply_status(activity)
+    title = template.title if template is not None else "Texto livre"
     if again and status is None:
         raise Refused("Esta atividade não tem mensagem para reenviar.")
     if again and status == "aguardando":
-        _log(lead, f"WhatsApp reenviado: {template.title}", user_id, kind="whatsapp")
+        _log(lead, f"WhatsApp reenviado: {title}", user_id, kind="whatsapp")
         message_sent(lead, user_id, again=True)
         lead.updated_at = now
         db.session.commit()
@@ -1634,7 +1640,7 @@ def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template, 
         return f"Mensagem reenviada · o prazo de resposta segue até {activity.due_at:%d/%m} às {activity.due_at:%H:%M}."
     if status == "aguardando":
         raise Refused("A mensagem desta atividade já foi enviada e está aguardando resposta.")
-    _log(lead, f"WhatsApp {'reenviado' if again else 'enviado'}: {template.title}", user_id, kind="whatsapp")
+    _log(lead, f"WhatsApp {'reenviado' if again else 'enviado'}: {title}", user_id, kind="whatsapp")
     message_sent(lead, user_id, again)
     if activity.kind == "wa_send" and activity.is_open:
         due = wa_deadline(lead.sdr_id, now)

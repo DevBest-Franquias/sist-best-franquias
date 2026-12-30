@@ -297,6 +297,8 @@ class V2Activity(db.Model):
     result = db.Column(db.String(30), index=True)
     result_label = db.Column(db.String(200))
     note = db.Column(db.Text)
+    manual = db.Column(db.Boolean, nullable=False, default=False)  # agendada à mão por uma pessoa (2.0.0-alfa.258)
+    free_text = db.Column(db.Boolean, nullable=False, default=False)  # Texto livre: o WhatsApp abre sem mensagem pronta
     created_at = db.Column(db.DateTime, nullable=False)
     created_by = db.Column(db.Integer)
 

@@ -282,16 +282,17 @@ def crm_whatsapp(lead_id):
         return redirect(back)
     if activity is None:
         abort(404)  # a mensagem é sempre a de uma atividade
-    template = at.template_for(activity, lead)
+    template = None if activity.free_text else at.template_for(activity, lead)
     if request.method == "GET":
         return render_template("v2/whatsapp.html", lead=lead, activity=activity, template=template, back=back,
                                loses=at.loses_without_reply(activity, lead), **_common())
     try:
-        if template is None:
+        if template is None and not activity.free_text:
             raise at.Refused("Nenhuma mensagem de WhatsApp cadastrada. Cadastre em Mensagens.")
         if not lead.phone:
             raise at.Refused("Este lead não tem telefone.")
-        url = at.wa_link(lead.phone, at.draw(template, activity, lead, current_user))
+        # Texto livre (2.0.0-alfa.258): só abre a conversa, sem nada escrito
+        url = at.wa_link(lead.phone, at.draw(template, activity, lead, current_user) if template is not None else "")
         message = at.register_whatsapp(lead, activity, template, current_user.id, again=request.form.get("reenviar") == "1")
     except at.Refused as refused:
         flash(str(refused), "error")
