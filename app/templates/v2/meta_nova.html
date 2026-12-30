@@ -1,6 +1,5 @@
 {% extends "v2/layout.html" %}
 {% block title %}Nova meta{% endblock %}
-{% macro month_options(chosen) %}{% for m in months %}<option value="{{ m.strftime('%Y-%m') }}" {{ 'selected' if m == chosen }}>{{ month_names[m.month - 1]|capitalize }} de {{ m.year }}</option>{% endfor %}{% endmacro %}
 {% block content %}
 <div class="bp-modal kp-modal" data-modal-body>
   <header class="dialog-head">
@@ -28,23 +27,7 @@
     </fieldset>
     {% endfor %}
     <label class="field"><span>Descrição da meta</span><textarea name="descricao" rows="2" maxlength="300" placeholder="Ex.: Realizar 40 reuniões com leads da base de reativação" data-goal-note></textarea></label>
-    <div class="kp-two">
-      <label class="field"><span>De</span><select name="de">{{ month_options(first) }}</select></label>
-      <label class="field"><span>Até</span><select name="ate">{{ month_options(last) }}</select></label>
-    </div>
-    <div class="field"><label for="goal-value">Indicador</label>
-      <div class="kp-value"><input id="goal-value" name="meta_area" inputmode="decimal" autocomplete="off" placeholder="Ex.: 40" data-goal-total>
-        <select name="unidade" aria-label="Unidade do indicador" data-goal-unit>{% for u, text in units.items() %}<option value="{{ u }}">{{ text }}</option>{% endfor %}</select></div>
-      <small class="muted" data-goal-unit-note hidden>A unidade segue o objetivo escolhido.</small></div>
-    <div class="kp-each-h"><b>Indicador de cada colaborador</b><button class="btn btn-sm" type="button" data-goal-split>Dividir igualmente</button></div>
-    {% for key, p in parts.items() %}
-    <fieldset class="kp-part kp-each" data-goal-part="{{ key }}" {{ 'hidden disabled' if key != area }}>
-      {% for u in p.people %}<label class="kp-line">{{ avatar(u, 'v2-avatar bp-fav') }}<span class="grow">{{ u.display_name }}</span><input name="meta_u{{ u.id }}" inputmode="decimal" autocomplete="off" placeholder="Sem meta" aria-label="Meta de {{ u.display_name }}" data-goal-one></label>
-      {% else %}<p class="muted small">Ninguém tem a função desta área em Usuários. Escolha a pessoa abaixo.</p>{% endfor %}
-    </fieldset>
-    {% endfor %}
-    <div class="kp-line"><select name="outra" class="grow" data-people-pick aria-label="Outra pessoa"><option value="">Outra pessoa</option>{% for u in everyone %}{{ person_option(u) }}{% endfor %}</select><input name="meta_outra" inputmode="decimal" autocomplete="off" placeholder="Sem meta" aria-label="Meta da outra pessoa" data-goal-one></div>
-    <p class="muted small" data-goal-sum hidden></p>
+    {% include "v2/_meta_valores.html" %}
     <div class="form-actions">
       <a class="btn" href="{{ url_for('v2.block_tab', block='gestao', tab='metas', ver='definir', area=area) }}" data-dialog-close>Cancelar</a>
       <button class="btn btn-primary" type="submit">{{ icon('check', 15) }}Salvar meta</button>

@@ -238,3 +238,25 @@ def test_novo_kpi(app, client):
     assert login(app, "ana").post(f"{URL}/kpi", data=dict(data, nome="Outro")).status_code in (302, 403, 404)
     with app.app_context():
         assert V2Kpi.query.count() == 1
+
+
+def test_novo_kpi_com_indicadores(app, client):
+    """2.0.0-alfa.266: Novo KPI tem o período e os indicadores do time e de cada colaborador, como Nova meta."""
+    ana, bia = add_user(app, "ana", pd_role="sdr"), add_user(app, "bia", pd_role="closer")
+    page = client.get(f"{URL}/kpi?area=sdr").get_data(as_text=True)
+    for name in ("de", "ate", "meta_area", f"meta_u{ana}", "unidade", "sentido", "outra", "meta_outra"):
+        assert page.count(f'name="{name}"') == 1, name
+    assert "v2-metas.js" in page and "data-new-goal" in page
+    data = {"area": "sdr", "nome": "Show", "unidade": "pct", "sentido": "maior", "de": "2027-01", "ate": "2027-03", "meta_area": "80",
+            f"meta_u{ana}": "70", "outra": bia, "meta_outra": "60,5"}
+    for wrong, text in (({"meta_area": "abc"}, "Use números"), ({"ate": "2026-12"}, "antes do primeiro"), ({"de": ""}, "Escolha o período"),
+                        ({"outra": ""}, "outra pessoa")):
+        assert text in client.post(f"{URL}/kpi", data=data | wrong, follow_redirects=True).get_data(as_text=True)
+    with app.app_context():
+        assert V2Kpi.query.count() == 0  # um erro não deixa o KPI criado
+    assert "ano=2027" in client.post(f"{URL}/kpi", data=data).headers["Location"]
+    with app.app_context():
+        kpi = V2Kpi.query.one()
+        assert (kpi.name, kpi.unit, kpi.tracked) == ("Show", "pct", True)
+        goals = {(g.person, g.month): g.target for g in V2KpiGoal.query.filter_by(kpi_id=kpi.id, year=2027)}
+    assert goals == {(p, m): v for p, v in (("", 80), (f"u{ana}", 70), (f"u{bia}", 60.5)) for m in (1, 2, 3)}

@@ -4,16 +4,18 @@
 <div class="bp-modal kp-modal" data-modal-body>
   <header class="dialog-head"><div><h2>Novo KPI</h2><p class="muted">Um número da área para acompanhar todo mês, com ou sem meta.</p></div>
     <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
-  <form method="post" action="{{ url_for('v2.goal_kpi_new') }}">
+  <form method="post" action="{{ url_for('v2.goal_kpi_new') }}" data-new-goal>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ano" value="{{ year or '' }}">
-    <label class="field"><span>Área</span><select name="area">{% for key, a in areas.items() %}<option value="{{ key }}" {{ 'selected' if key == area }}>{{ a.label }}</option>{% endfor %}</select></label>
-    <label class="field"><span>Nome do KPI</span><input name="nome" maxlength="80" autocomplete="off" placeholder="Ex.: SLA de atendimento" required></label>
-    <label class="field"><span>Descrição do KPI</span><textarea name="descricao" rows="2" maxlength="300" placeholder="Ex.: Leads respondidos em até 1 hora"></textarea></label>
+    <label class="field"><span>Área</span><select name="area" data-goal-area>{% for key, p in parts.items() %}<option value="{{ key }}" {{ 'selected' if key == area }}>{{ p.label }}</option>{% endfor %}</select></label>
     <div class="kp-two">
-      <label class="field"><span>Unidade</span><select name="unidade">{% for u, text in units.items() %}<option value="{{ u }}">{{ text }}</option>{% endfor %}</select></label>
+      <label class="field"><span>Nome do KPI</span><input name="nome" maxlength="80" autocomplete="off" placeholder="Ex.: SLA de atendimento" required></label>
       <label class="field"><span>Resultado bom</span><select name="sentido"><option value="maior">Quanto maior, melhor</option><option value="menor">Quanto menor, melhor</option></select></label>
     </div>
+    <label class="field"><span>Descrição do KPI</span><textarea name="descricao" rows="2" maxlength="300" placeholder="Ex.: Leads respondidos em até 1 hora" data-goal-note></textarea></label>
+    {% include "v2/_meta_valores.html" %}
     <div class="form-actions"><a class="btn" href="{{ back }}" data-dialog-close>Cancelar</a><button class="btn btn-primary" type="submit">{{ icon('check', 15) }}Salvar KPI</button></div>
   </form>
 </div>
 {% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='v2-metas.js') }}" data-swap></script>{% endblock %}
