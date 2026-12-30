@@ -425,7 +425,7 @@
       if (when.value === last) return;
       last = when.value;
       var mine = ++turn;
-      if (pick.value) want = pick.value;
+      want = pick.value || pick.dataset.closerDraft || want;
       say(""); when.setCustomValidity("");
       if (!last) { state(base, false); return; }
       state("Conferindo a agenda…", false);
@@ -1759,6 +1759,61 @@
     });
   }
   init(document);
+
+  // 2.0.0-alfa.257: recarregar a página não tira ninguém da classificação da ligação: a janela reabre nesta aba, com o que
+  // já estava preenchido. Só reabre se o sistema confirma que a ligação foi feita e segue sem resultado.
+  var DUE = "bp.ligacao.pendente";
+  function due(value) {
+    try {
+      if (value === undefined) return JSON.parse(sessionStorage.getItem(DUE) || "null");
+      if (value) sessionStorage.setItem(DUE, JSON.stringify(value)); else sessionStorage.removeItem(DUE);
+    } catch (err) { /* navegador sem armazenamento: não reabre */ }
+    return null;
+  }
+  function keepDraft(form) {
+    var fields = [], back = form.querySelector("[name=voltar]");
+    new FormData(form).forEach(function (v, k) { if (k !== "csrf_token" && k !== "voltar") fields.push([k, v]); });
+    due({ url: form.getAttribute("action"), back: back ? back.value : "", fields: fields });
+  }
+  function useDraft(form, fields) {
+    var fire = function (f) { ["input", "change"].forEach(function (t) { f.dispatchEvent(new Event(t, { bubbles: true })); }); };
+    var put = function (pair) {
+      form.querySelectorAll('[name="' + pair[0] + '"]:not(:disabled)').forEach(function (f) {
+        if (f.type === "radio") { if (f.value === pair[1] && !f.checked) { f.checked = true; fire(f); } }
+        else if (f.value !== pair[1]) { f.value = pair[1]; fire(f); }
+      });
+    };
+    var first = function (p) { return p[0] === "resultado"; };  // o resultado liga os campos dele
+    var closer = fields.filter(function (p) { return p[0] === "closer" && p[1]; })[0], pick = form.querySelector("[data-closer-pick]");
+    if (closer && pick) pick.dataset.closerDraft = closer[1];  // a lista chega depois de conferir a agenda
+    fields.filter(first).forEach(put);
+    fields.filter(function (p) { return !first(p) && p[0] !== "closer"; }).forEach(put);
+  }
+  document.addEventListener("v2:modal", function (e) {
+    var form = e.target.querySelector("[data-locked] form[data-complete]"), old = due();
+    if (!form) return;
+    if (old && old.url === form.getAttribute("action")) useDraft(form, old.fields);
+    keepDraft(form);
+  });
+  ["input", "change"].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var form = e.target.closest && e.target.closest("[data-locked] form[data-complete]");
+      if (form) keepDraft(form);
+    });
+  });
+  document.addEventListener("close", function (e) {
+    if (e.target.querySelector && e.target.querySelector("[data-locked]")) due(null);
+  }, true);
+  (function () {
+    var old = due();
+    if (!old) return;
+    var url = old.url + (old.back ? "?voltar=" + encodeURIComponent(old.back) : "");
+    fetch(url, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) { return r.text().then(function (html) {
+        if (r.ok && html.indexOf("data-locked") > -1) load(url);
+        else if (r.ok && r.url.indexOf("/login") < 0) due(null);  // já classificada, ou a ligação não saiu
+      }); }).catch(function () {});
+  })();
 })();
 
 /* Telefone com máscara (2.0.0-alfa.55): só números, até 11 dígitos; os 2 primeiros são o DDD.

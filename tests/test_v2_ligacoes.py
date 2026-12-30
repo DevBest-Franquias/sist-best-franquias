@@ -395,6 +395,7 @@ def test_click_opens_the_result_and_already_counts(app, api, cena):
     cena["sdr"].post(url, data={"resultado": "ligar_depois", "prox_quando": when.strftime("%Y-%m-%dT%H:%M")})
     assert _made(app, cena["sdr1"]) == {today: (2, 1)}
     assert "atividade nova" in _dial(cena).get_json()["error"]
+    assert "data-locked" not in cena["sdr"].get(url, follow_redirects=True).get_data(as_text=True)  # não reabre (alfa.257)
     assert "Ligação feita" not in cena["sdr"].get(f"/v2/crm/leads/{cena['lead']}").get_data(as_text=True)
 
 

@@ -156,7 +156,7 @@ def crm_atividade_concluir(activity_id):
             abort(403)
         flash("Somente o responsável pode concluir esta atividade.", "error")
         return redirect(back)
-    if request.method == "POST" and not activity.is_open:  # outra pessoa já concluiu: a janela fecha com o aviso
+    if not activity.is_open:  # já concluída (em outra aba ou por outra pessoa): a janela fecha com o aviso
         flash("Essa atividade já foi concluída.", "info")
         return redirect(back)
     if request.method == "POST":

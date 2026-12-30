@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.257] — 30/12/2026 · Ligação sem classificação: a janela reabre ao recarregar
+
+- Quem recarrega a página sem classificar a ligação volta para a **mesma janela**, que reabre sozinha com o que já estava preenchido na
+  classificação, na qualificação e no agendamento.
+- Se a ligação já foi classificada em outra aba, ou não saiu, a janela não reabre.
+
 ## [2.0.0-alfa.256] — 30/12/2026 · Ligação: classificação, qualificação e agendamento numa janela só
 
 - A janela da ligação traz, abaixo da classificação, a **Qualificação SDR** já aberta e, em seguida, o **Agendamento da reunião**. Saiu
