@@ -5,8 +5,9 @@
 {% block title %}{{ project_name(lead) }}{% endblock %}
 {% set back_url = url_for('v2.crm_lead', lead_id=lead.id) %}
 {% set sdr_ctx = funnel == 'sdr' %}
-{#- 2.0.0-alfa.85: o resultado da reunião é do closer; no pipeline do SDR nada disso aparece (nem para líder e admin) -#}
-{% macro records(m) %}{{ '1' if not sdr_ctx and can_record(m) }}{% endmacro %}
+{#- 2.0.0-alfa.85: o resultado da reunião é do closer; no pipeline do SDR nada disso aparece antes da reunião (nem para líder e admin).
+    2.0.0-alfa.249: passou o horário sem resultado, quem pode registrar vê em qualquer pipeline -#}
+{% macro records(m) %}{{ '1' if can_record(m) and (not sdr_ctx or (m.status == 'agendada' and m.starts_at <= now)) }}{% endmacro %}
 {% set onb_ctx = funnel == 'onboarding' %}
 {% set closed = not open_lead %}
 {% set can_schedule = show.sdr and lead.sdr_stage in ('tentativa', 'retorno', 'reagendar') and not open_meeting %}
