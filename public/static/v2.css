@@ -3034,8 +3034,6 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .bp-fbody { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .bp-fbody > .bp-fx { flex: 1 1 236px; }
 .bp-fbody > .bp-fa { margin: 0; justify-content: flex-start; }
-.bp-fx.is-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-.bp-fx.is-row > b { flex: 1 0 100%; }
 @media (max-width: 560px) {
   .bp-fitem { flex-wrap: wrap; }
   .bp-fbody { display: contents; }

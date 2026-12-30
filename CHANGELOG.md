@@ -9,6 +9,10 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.248] — 30/12/2026 · Foco: responsável embaixo da data
+
+- Na ficha do lead, em **Foco**, o responsável pela atividade fica embaixo da data em todas as atividades, como já era na reunião.
+
 ## [2.0.0-alfa.247] — 30/12/2026 · WhatsApp respondido: a bolinha encerra direto
 
 - Na atividade de **WhatsApp** em **Respondido**, clicar na bolinha encerra a atividade na hora, sem a janela do resultado, na ficha do lead e
