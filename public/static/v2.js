@@ -1089,7 +1089,7 @@
   }
   function whenField(input) {
     if (input.dataset.when) return;
-    input.dataset.when = "1";
+    input.dataset.when = Date.now();
     var wrap = document.createElement("span"), btn = document.createElement("button");
     wrap.className = "bp-when-field";
     btn.type = "button"; btn.className = "bp-when-btn";
@@ -1117,7 +1117,11 @@
   }
   function openWhen(input, btn, name) {
     if (whenOpen) whenOpen.close();
-    var min = input.min || "", max = input.max || "", now = new Date(), today = isoDay(now);
+    var min = input.dataset.from || input.min || "", max = input.max || "", now = new Date(), today = isoDay(now);
+    if (min) {  // o "agora" de quando a tela abriu, mais o tempo que ela ficou aberta (2.0.0-alfa.242)
+      var from = new Date(+new Date(min) + Date.now() - input.dataset.when);
+      min = isoDay(from) + "T" + two(from.getHours()) + ":" + two(from.getMinutes());
+    }
     var day = input.value.slice(0, 10), time = input.value.slice(11, 16);
     var start = dayOf(day || (min && min.slice(0, 10) > today ? min : today));
     var view = new Date(start.getFullYear(), start.getMonth(), 1);
@@ -1171,9 +1175,13 @@
       foot.textContent = good ? whenText(day + "T" + time) : full ? (min && day + "T" + time < min.slice(0, 16) ? "Esse horário já passou." : "Escolha um horário até agora.")
         : day ? "Agora escolha o horário." : time ? "Agora escolha o dia." : "Escolha o dia e o horário.";
     };
+    var showFree = function () {  // sem horário escolhido, a lista começa no primeiro que ainda dá
+      var free = slots.querySelector("button:not(:disabled)");
+      if (!time && free && free !== slots.firstChild) slots.scrollTop = free.offsetTop - slots.offsetTop;
+    };
     var pickDay = function (iso, focus) {
       day = iso; view = new Date(dayOf(iso).getFullYear(), dayOf(iso).getMonth(), 1);
-      paintDays(); paintSlots(); paintFoot();
+      paintDays(); paintSlots(); paintFoot(); showFree();
       if (focus) { var b = days.querySelector('[data-day="' + iso + '"]'); if (b) b.focus(); }
     };
     var close = function (keep) {

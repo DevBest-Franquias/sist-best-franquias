@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.242] — 30/12/2026 · Mensagens de quem não é SDR contam no Painel; atividade só para a frente
+
+- **Mensagens enviadas** contava só os cliques de quem tem a função SDR. Agora entram também as de líder e admin, no nome de quem enviou,
+  inclusive as que já tinham sido registradas. As mensagens do closer para os leads dele continuam fora.
+- **Atividade não se agenda para trás:** o calendário bloqueia os dias e horários que já passaram, e o sistema recusa se a data ficar para trás.
+  Vale ao criar, ao reagendar e no próximo passo. A atrasada pode ter o texto ou o responsável corrigido sem trocar a data.
+
 ## [2.0.0-alfa.241] — 30/12/2026 · Anotações com a foto de quem anotou
 
 - Na ficha do lead, cada anotação mostra a foto da pessoa antes do nome, em **Anotações** e nos **Registros**.

@@ -9,7 +9,9 @@ O que conta em cada número:
 - ligação atendida: atividade de ligação concluída com um dos resultados de Conectada, na hora do clique em Ligar (ou na do
   resultado, se não houve clique no mesmo dia);
 - mensagens enviadas (2.0.0-alfa.226): cada clique num botão que abre o WhatsApp com a mensagem (Enviar, Enviar mensagem e
-  Reenviar mensagem), em v2_message. Contato novo nelas é quem recebeu a primeira mensagem, de quem a mandou (2.0.0-alfa.228);
+  Reenviar mensagem), em v2_message. Contato novo nelas é quem recebeu a primeira mensagem, de quem a mandou (2.0.0-alfa.228).
+  No total do time entram também as de quem não é SDR (líder ou admin), no nome dessa pessoa (2.0.0-alfa.242); ficam fora só as
+  que o closer, o implantador ou o consultor do lead mandou para ele;
 - reuniões agendadas (a primeira do lead) e reagendadas (as seguintes): no dia em que foram criadas;
 - reuniões realizadas: as que o closer marcou como Compareceu, no dia da reunião;
 - no show, sempre por reunião (o por lead saiu na 2.0.0-alfa.232): das reuniões cuja data já passou, as que não aconteceram, no
@@ -22,13 +24,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func
+from sqlalchemy import and_, func
 
 from ..goals import now_br
 from ..models import User, db
 from . import atividades as at
 from . import secoes
-from .models import V2Activity, V2Call, V2Dial, V2Meeting, V2Message
+from .models import V2Activity, V2Call, V2Dial, V2Lead, V2Meeting, V2Message
 
 PERIODS = {"hoje": "Hoje", "ontem": "Ontem", "semana": "Esta semana", "mes": "Este mês", "mes_passado": "Mês passado",
            "ano": "Este ano"}
@@ -181,12 +183,13 @@ def sdrs() -> list[User]:
     return [u for u in User.query.order_by(User.name, User.username).all() if "sdr" in secoes.functions_of(u)]
 
 
-def compute(ids: set[int], start: date, end: date) -> Panel:
+def compute(ids: set[int], start: date, end: date, others: bool = False) -> Panel:
+    """others: soma as mensagens enviadas por quem não é SDR (só na visão do time inteiro)."""
     panel = Panel(start, end)
     if ids:
         a, b = datetime.combine(start, time.min), datetime.combine(end + timedelta(days=1), time.min)
         _calls(panel, ids, a, b)
-        _messages(panel, ids, a, b)
+        _messages(panel, ids, a, b, others)
         _meetings(panel, ids, a, b)
     return panel
 
@@ -271,11 +274,14 @@ def answered(ids: set[int], a: datetime, b: datetime) -> list[tuple]:
     return out
 
 
-def _messages(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
+def _messages(panel: Panel, ids: set[int], a: datetime, b: datetime, others: bool = False) -> None:
     # a primeira mensagem de cada lead, de qualquer pessoa
     firsts = dict(db.session.query(V2Message.lead_id, func.min(V2Message.at)).filter(V2Message.at < b)
                   .group_by(V2Message.lead_id).having(func.min(V2Message.at) >= a).all())
-    for m in V2Message.query.filter(V2Message.user_id.in_(ids), V2Message.at >= a, V2Message.at < b):
+    who = V2Message.user_id.in_(ids)
+    if others:
+        who |= and_(*(func.coalesce(c, 0) != V2Message.user_id for c in (V2Lead.closer_id, V2Lead.impl_id, V2Lead.consultor_id)))
+    for m in V2Message.query.outerjoin(V2Lead, V2Lead.id == V2Message.lead_id).filter(who, V2Message.at >= a, V2Message.at < b):
         new = firsts.get(m.lead_id) == m.at
         if new:
             del firsts[m.lead_id]

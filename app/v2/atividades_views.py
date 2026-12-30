@@ -44,7 +44,7 @@ def _team_only():
 
 
 def _common() -> dict:
-    return {"types": at.TYPES, "type_icons": at.TYPE_ICONS, "has_wa": at.HAS_WA, "has_call": at.HAS_CALL,
+    return {"now": crm.now_br(), "types": at.TYPES, "type_icons": at.TYPE_ICONS, "has_wa": at.HAS_WA, "has_call": at.HAS_CALL,
             "act_state": at.state, "act_line": at.line, "when_label": at.when_label, "people": crm.people(),
             "team": crm.is_team(), "sdr_label": crm.SDR_LABEL, "sales_label": crm.SALES_LABEL,
             "stage_label": crm.stage_label, "wa_locked": at.wa_locked, "lock_tip": at.lock_tip,
@@ -94,7 +94,7 @@ def crm_atividades():
     hour = now.hour
     return render_template("v2/crm_atividades.html", owner=owner, power=power, late=late, today=today,
                            upcoming=upcoming, meetings=meetings, meeting_leads=meeting_leads, stale=stale,
-                           leads=leads, now=now, ops=ops_people(role) if team else [],
+                           leads=leads, ops=ops_people(role) if team else [],
                            greeting="Bom dia" if hour < 12 else "Boa tarde" if hour < 18 else "Boa noite",
                            first_name=current_user.display_name.split()[0], time_in_stage=crm.time_in_stage,
                            **calendar, **common)
@@ -171,7 +171,7 @@ def crm_atividade_concluir(activity_id):
     return render_template("v2/atividade_concluir.html", activity=activity, lead=lead, results=results,
                            dialing=dialing, qual_open=crm.qual_missing(lead), reasons=at.REASONS, no_talk=at.NO_TALK,
                            suggestions=suggestions, stage_name=at.stage_name, back=back, meeting=meeting,
-                           closers=crm.closers_only(), modes=crm.MODES, now=crm.now_br(),
+                           closers=crm.closers_only(), modes=crm.MODES,
                            picks={"implantador": ("Implantador do onboarding", crm.implantador_choices()),
                                   "consultor": ("Consultor estratégico (Ongoing)", crm.consultor_choices())},
                            can_record=crm.can_record(meeting) if meeting else False,
@@ -199,9 +199,11 @@ def crm_atividade_nova():
         return redirect(back)
     day = request.args.get("dia", "")
     leads = [] if lead else crm.visible().filter(at.open_filter()).order_by(V2Lead.name).limit(500).all()
-    default_when = ""
-    if day:
-        default_when = f"{day}T10:00"
+    start, now = at.parse_when(f"{day}T10:00"), crm.now_br()
+    if start and start < now:  # hoje depois das 10h: a próxima meia hora; dia que já passou: a pessoa escolhe
+        soon = now.replace(minute=0, second=0, microsecond=0) + timedelta(minutes=30 if now.minute < 30 else 60)
+        start = soon if start.date() == now.date() == soon.date() else None
+    default_when = start.strftime("%Y-%m-%dT%H:%M") if start else ""
     return render_template("v2/atividade_form.html", lead=lead, leads=leads, activity=None, back=back,
                            default_when=default_when, templates=at.manual_templates(), users=crm.team_choices(), owner_of=crm.owner_of,
                            why=request.args.get("motivo", ""), **_common())

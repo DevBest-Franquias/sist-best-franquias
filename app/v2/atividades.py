@@ -1162,6 +1162,14 @@ def parse_when(value) -> datetime | None:
         return None
 
 
+PAST = "Esse dia e horário já passaram: escolha uma data e hora a partir de agora."
+
+
+def is_past(when: datetime) -> bool:
+    """Antes do minuto atual (2.0.0-alfa.242): nenhuma atividade se agenda para trás."""
+    return when < now_br().replace(second=0, microsecond=0)
+
+
 def can_complete(activity: V2Activity, lead: V2Lead) -> bool:
     from . import crm
 
@@ -1209,6 +1217,8 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
                           "Defina o próximo passo: o lead não pode ficar sem atividade.")
         if sug.get("need") and due <= now_br():
             raise Refused("O retorno de contato precisa ser em uma data e hora futuras.")
+        if form.get("prox_quando") and is_past(due):
+            raise Refused(PAST)
         owner = _owner_for(result, activity, lead)
         error = op_error(due, owner) if form.get("prox_quando") else ""
         if error:
@@ -1294,6 +1304,9 @@ def schedule_from_form(lead: V2Lead, form, user_id: int, activity: V2Activity | 
     due = parse_when(form.get("quando"))
     if not title or due is None:
         raise Refused("Informe o que fazer e quando.")
+    # a atrasada pode ser editada (título, responsável) sem trocar a data
+    if is_past(due) and (activity is None or due != activity.due_at.replace(second=0, microsecond=0)):
+        raise Refused(PAST)
     # quem não é do time agenda para si (2.0.0-alfa.147: antes, com a reunião marcada, a do SDR ia para o closer)
     seen = ver_como.person_id(None)  # o admin master, na visão de outra pessoa, agenda para ela
     owner = seen or (crm.owner_of(lead) if crm.is_team() else None) or user_id
