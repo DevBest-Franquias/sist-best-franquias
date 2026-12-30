@@ -6,7 +6,8 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from ..goals import now_br
-from . import bp, crm, kpis, metas, resultados
+from ..models import db
+from . import bp, crm, kpis, metas, resultados, tv
 from .models import V2Kpi
 
 YEARS = range(2000, 2101)
@@ -45,6 +46,8 @@ def page() -> dict:
     area = request.args.get("area") if request.args.get("area") in kpis.AREAS else ""
     common = {"areas": kpis.AREAS, "area": area, "slug": kpis.slug, "text_of": kpis.text_of,
               "month_names": resultados.MONTHS, "today": today, "crm_can": crm.secoes.can}
+    if request.args.get("ver") == "diarias":
+        return {**common, "op_tab": "diarias", "day_goals": tv.goals()}
     if request.args.get("ver") == "definir":
         year = request.args.get("ano", type=int) or today.year
         if year not in YEARS:
@@ -174,6 +177,17 @@ def goal_kpi_new():
     area = area if area in kpis.AREAS else "sdr"
     return render_template("v2/kpi_novo.html", area=area, areas=kpis.AREAS, units=kpis.UNITS, year=year,
                            back=define_url(area, year))
+
+
+@bp.route("/gestao/metas/diarias", methods=["POST"])
+def save_goals_day():
+    """Metas diárias do time (2.0.0-alfa.238), usadas na Dashboard TV."""
+    if tv.save_goals(request.form):
+        db.session.commit()
+        flash("Metas diárias salvas.", "success")
+    else:
+        flash("Informe cada meta do dia com um número inteiro, por exemplo 80.", "error")
+    return redirect(url_for("v2.block_tab", block="gestao", tab="metas", ver="diarias"))
 
 
 @bp.route("/gestao/metas/salvar", methods=["POST"])

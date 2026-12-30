@@ -93,6 +93,7 @@ def _op_tabs() -> list[tuple]:
     here = {"block": "gestao", "tab": "metas"}
     return [("acompanhar", "Acompanhar", "bar-chart", url_for("v2.block_tab", **here)),
             ("definir", "Definir metas", "target", url_for("v2.block_tab", **here, ver="definir")),
+            ("diarias", "Metas diárias", "calendar", url_for("v2.block_tab", **here, ver="diarias")),
             ("simulador", "Simulador de produtividade", "calculator",
              url_for("v2.block_tab", block="gestao", tab="simulador"))]
 
@@ -632,7 +633,6 @@ from . import onboarding_views  # noqa: E402,F401 (implantação do franqueado: 
 from . import lead_bases_views  # noqa: E402,F401 (Bases de leads da 2.0, no mesmo blueprint)
 from . import avisos  # noqa: E402,F401 (notificações de cada pessoa, no sino)
 from . import metas_views  # noqa: E402,F401 (metas e KPI’s de cada área)
-from . import tv  # noqa: E402,F401 (páginas da Dashboard TV)
 from . import atividades_views  # noqa: E402,F401 (atividades, cadências, mensagens e metas do CRM)
 from . import telefonia_views  # noqa: E402,F401 (ligações pela API4COM)
 from . import cof_views  # noqa: E402,F401 (envio de COF: dados trazidos do envio-cof, 2.0.0-alfa.19)

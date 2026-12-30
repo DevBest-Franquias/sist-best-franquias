@@ -11,16 +11,14 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 
-from flask import flash, redirect, request, url_for
-
 from ..goals import holidays, is_workday, now_br
-from ..models import AppSetting, db
-from . import bp, painel
+from ..models import AppSetting
+from . import painel
 
 SECONDS = 20
 SHIFT = ((9, 12), (13, 18))  # expediente, sem a hora do almoço
 MAX_GOAL = 5000
-# metas do time por dia, definidas na própria tela: página -> (chave em app_setting, valor inicial, nome)
+# metas do time por dia, definidas em Metas e KPI’s → Metas diárias: página -> (chave em app_setting, valor inicial, nome)
 GOALS = {"ligacoes": ("v2.tv_ligacoes_dia", 80, "Ligações"),
          "agendadas": ("v2.tv_agendadas_dia", 5, "Reuniões agendadas")}
 CALLS, MEETINGS = ("ligação", "ligações"), ("reunião", "reuniões")
@@ -30,6 +28,20 @@ def goal_of(key: str) -> int:
     setting, initial, _name = GOALS[key]
     raw = AppSetting.get(setting)
     return int(raw) if raw and raw.isdigit() and 0 < int(raw) <= MAX_GOAL else initial
+
+
+def goals() -> list[tuple[str, str, int]]:
+    return [(key, name, goal_of(key)) for key, (_setting, _initial, name) in GOALS.items()]
+
+
+def save_goals(form) -> bool:
+    """Grava as metas do dia; com um valor errado, não grava nenhuma. Quem chama confirma no banco."""
+    values = {key: (form.get(key) or "").strip().replace(".", "") for key in GOALS}
+    if not all(raw.isdigit() and 0 < int(raw) <= MAX_GOAL for raw in values.values()):
+        return False
+    for key, raw in values.items():
+        AppSetting.put(GOALS[key][0], int(raw))
+    return True
 
 
 def expected(goal: int, now: datetime) -> int:
@@ -122,18 +134,4 @@ PAGES = (("ligacoes", "Ligações de hoje", "phone", _ligacoes),
 def page() -> dict:
     now = now_br()
     return {"pages": [{"key": key, "title": title, "icon": icon, "data": build(now)} for key, title, icon, build in PAGES],
-            "seconds": SECONDS, "now": now, "goals": [(key, name, goal_of(key)) for key, (_s, _i, name) in GOALS.items()]}
-
-
-@bp.route("/gestao/tv/metas", methods=["POST"])
-def tv_save_goals():
-    """As metas do dia de todas as páginas, num formulário só; um valor errado não grava nenhuma."""
-    values = {key: (request.form.get(key) or "").strip().replace(".", "") for key in GOALS}
-    if all(raw.isdigit() and 0 < int(raw) <= MAX_GOAL for raw in values.values()):
-        for key, raw in values.items():
-            AppSetting.put(GOALS[key][0], int(raw))
-        db.session.commit()
-        flash("Metas da TV salvas.", "success")
-    else:
-        flash("Informe cada meta do dia com um número inteiro, por exemplo 80.", "error")
-    return redirect(url_for("v2.block_tab", block="gestao", tab="tv"))
+            "seconds": SECONDS, "now": now}

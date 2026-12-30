@@ -1,0 +1,11 @@
+{#- Aba Metas diárias (2.0.0-alfa.238): as metas do time por dia, usadas na Dashboard TV (tv.GOALS) -#}
+<section class="bp-panel kp-day">
+  <div class="bp-ph"><h3>SDR</h3></div>
+  <p class="muted">A meta de cada dia do time inteiro. Ela aparece na <a href="{{ url_for('v2.block_tab', block='gestao', tab='tv') }}">Dashboard TV</a>.</p>
+  <form method="post" action="{{ url_for('v2.save_goals_day') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for key, name, value in day_goals %}<label class="field">{{ name }} por dia<input name="{{ key }}" inputmode="numeric" required maxlength="5" value="{{ value }}"></label>{% endfor %}
+    <button class="btn btn-primary" type="submit">{{ icon('check', 16) }}Salvar</button>
+  </form>
+  <p class="muted small">Na TV, o time deveria estar na parte da meta que cabe às horas já trabalhadas, das 9h às 18h, sem contar das 12h às 13h.</p>
+</section>

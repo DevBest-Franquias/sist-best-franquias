@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.238] — 30/12/2026 · Metas e KPI's: aba Metas diárias
+
+- As metas do dia da Dashboard TV (ligações e reuniões agendadas) saíram da tela da TV e foram para a nova aba **Metas diárias**, em
+  Metas e KPI's. Os valores salvos continuam.
+
 ## [2.0.0-alfa.237] — 30/12/2026 · Dashboard TV: página Reuniões agendadas
 
 - Página 2 da TV, **Reuniões agendadas hoje**: o velocímetro do time no mesmo ritmo das 9h às 18h, e quantas cada SDR agendou. Conta as

@@ -3090,8 +3090,10 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .tv-people li span:not(.v2-avatar) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-people b { font-family: var(--font-display); font-weight: 800; font-size: 2.2cqw; }
 .tv-people .v2-avatar { width: 3cqw; height: 3cqw; font-size: 1.4cqw; }
-.tv-config form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-.tv-config .field { margin: 0; }
-.tv-config .field input { width: 220px; max-width: 100%; }
-.tv-config p { margin: 10px 0 0; }
 @media (prefers-reduced-motion: reduce) { .tv-page, .tv-gauge .tv-fill, .tv-needle, .tv-ideal { transition: none; } }
+/* Metas diárias (2.0.0-alfa.238), em Metas e KPI's */
+.kp-day > p { margin: 0 0 var(--space-4); }
+.kp-day form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+.kp-day .field { margin: 0; flex: 0 1 240px; }
+.kp-day form + p { margin: var(--space-4) 0 0; }
+@media (max-width: 480px) { .kp-day .field, .kp-day form .btn { flex: 1 1 100%; } }

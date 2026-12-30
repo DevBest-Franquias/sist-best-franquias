@@ -1,9 +1,9 @@
 {% extends "v2/layout.html" %}
 {% from "v2/_metas.html" import kpi_card, people_table with context %}
-{% block title %}{{ 'Definir metas' if op_tab == 'definir' else 'Metas e KPI’s' }}{% endblock %}
+{% block title %}{{ {'definir': 'Definir metas', 'diarias': 'Metas diárias'}.get(op_tab, 'Metas e KPI’s') }}{% endblock %}
 {% block content %}
 {% include "v2/_metas_operacao_head.html" %}
-{% if op_tab == 'definir' %}{% include "v2/_metas_definir.html" %}{% else %}
+{% if op_tab == 'definir' %}{% include "v2/_metas_definir.html" %}{% elif op_tab == 'diarias' %}{% include "v2/_metas_diarias.html" %}{% else %}
 {% set mes = month.strftime('%Y-%m') %}
 {% macro link(por=none, a=none) -%}{{ url_for('v2.block_tab', block='gestao', tab='metas', mes=mes, por='colaborador' if (por or by) == 'colaborador' else none, area=(a if a is not none else area) or none) }}{%- endmacro %}
 
