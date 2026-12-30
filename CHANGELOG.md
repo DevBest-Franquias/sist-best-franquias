@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.244] — 30/12/2026 · Calendário: horários passados bloqueados desde a abertura
+
+- O calendário de data e hora abre com **hoje** já marcado. Os horários que passaram ficam bloqueados desde a primeira abertura, e a lista
+  já mostra o próximo horário livre. Antes, isso só acontecia depois de clicar num dia. Vale para atividades e reuniões.
+
 ## [2.0.0-alfa.243] — 30/12/2026 · Reunião com o botão da sala ou o local; mensagens só dos SDRs
 
 - Ficha do lead, seção **Reunião**, entre a data e o closer: na online, o botão **Abrir link da sala**; na presencial, o **local** cadastrado

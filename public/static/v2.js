@@ -1141,6 +1141,7 @@
     var days = box.querySelector(".bp-when-days"), slots = box.querySelector(".bp-when-slots"), typed = box.querySelector(".bp-when-time input");
     var foot = box.querySelector(".bp-when-foot span"), ok = box.querySelector("[data-ok]");
     var dayOk = function (iso) { return (!min || iso >= min.slice(0, 10)) && (!max || iso <= max.slice(0, 10)); };
+    if (!day && dayOk(isoDay(start))) day = isoDay(start);  // abre já em hoje, com os horários que passaram bloqueados (2.0.0-alfa.244)
     var whenOk = function (d, t) { var v = d + "T" + t; return (!min || v >= min.slice(0, 16)) && (!max || v <= max.slice(0, 16)); };
     var timeOk = function (t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(t); };
     var paintDays = function () {
@@ -1241,6 +1242,7 @@
     paintDays(); paintSlots(); paintFoot(); place();
     var near = Math.round(((+time.slice(0, 2) * 60 + +time.slice(3)) / 30) - 14);  // a lista abre perto do horário escolhido
     var on = slots.children[time ? Math.max(0, Math.min(near, slots.children.length - 1)) : 4]; slots.scrollTop = on.offsetTop - slots.offsetTop - 40;
+    showFree();
     var f = days.querySelector('[tabindex="0"]'); if (f) f.focus({ preventScroll: true });
     document.addEventListener("pointerdown", outside, true);
     window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
