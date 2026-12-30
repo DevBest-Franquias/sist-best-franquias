@@ -9,6 +9,10 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.265] — 30/12/2026 · Período da nova meta
+
+- **Nova meta**: a lista **Até** só mostra do mês escolhido em **De** em diante. Se De passar do mês que estava em Até, Até vai junto.
+
 ## [2.0.0-alfa.264] — 30/12/2026 · Reunião antecipada
 
 - Reunião remarcada para uma data e hora **anterior** à que estava marcada fica como **Reunião antecipada**, e não como no-show.

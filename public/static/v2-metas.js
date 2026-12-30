@@ -96,6 +96,15 @@
     if (!note.value || note.value === note.dataset.filled) note.value = note.dataset.filled = known ? o.dataset.note : "";
     units(form);
   }
+  // 2.0.0-alfa.265: Até só mostra do mês de De em diante. As opções saem da lista (o Safari não esconde option).
+  function until(form) {
+    var from = form.querySelector("[name=de]"), to = form.querySelector("[name=ate]"), chosen = to.value;
+    to.textContent = "";
+    Array.prototype.forEach.call(from.options, function (o) {
+      if (o.value >= from.value) to.add(new Option(o.text, o.value, false, o.value === chosen));
+    });
+    if (chosen < from.value) to.selectedIndex = 0;
+  }
   function units(form) {
     var unit = form.querySelector("[data-goal-unit]").value;
     form.querySelector("[data-goal-split]").textContent = unit === "pct" ? "Repetir para todos" : "Dividir igualmente";
@@ -116,11 +125,12 @@
         part.hidden = part.disabled = part.dataset.goalPart !== event.target.value;
       });
     }
+    if (event.target.name === "de") until(form);
     custom(form);
     if (event.target.matches("[data-goal-area], [data-goal-ind]")) objective(form); else units(form);
     sum(form);
   });
-  function start() { document.querySelectorAll("form[data-new-goal]").forEach(function (form) { custom(form); objective(form); }); }
+  function start() { document.querySelectorAll("form[data-new-goal]").forEach(function (form) { until(form); custom(form); objective(form); }); }
   document.addEventListener("v2:modal", start);
   start();
   document.addEventListener("input", function (event) {
