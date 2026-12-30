@@ -61,7 +61,7 @@
 {%- endmacro %}
 {% macro note_entry(e, dated=False) -%}
 <li data-k="note"><span class="bp-tdot nt">{{ icon('sticky-note', 15) }}</span>
-  <div class="bp-note"><div class="nh"><b>{{ person(people, e.user_id, 'Pipedrive' if e.kind == 'pd_nota' else 'BestPipe') }}</b><small>{{ e.at.strftime('%d/%m/%Y %H:%M') }}</small></div>
+  <div class="bp-note"><div class="nh">{% if people.get(e.user_id) %}{{ avatar(people[e.user_id], 'v2-avatar bp-fav') }}{% endif %}<b>{{ person(people, e.user_id, 'Pipedrive' if e.kind == 'pd_nota' else 'BestPipe') }}</b><small>{{ e.at.strftime('%d/%m/%Y %H:%M') }}</small></div>
   {% if e.onb_step_id in step_titles %}<a class="bp-note-step" href="{{ url_for('v2.crm_onb_plan', lead_id=lead.id) }}#etapa-{{ e.onb_step_id }}">{{ icon('rocket', 12) }}{{ step_titles[e.onb_step_id] }}</a>{% endif %}
   <div class="nt">{{ e.text }}</div>
   {% if files.get(e.id) %}<div class="bp-files">{% for f in files[e.id] %}<a class="bp-file-chip" href="{{ url_for('v2.crm_lead_file', lead_id=lead.id, file_id=f.id) }}">{{ icon('paperclip', 12) }}{{ f.filename }} · {{ [1, (f.size / 1024)|round|int]|max }} KB</a>{% endfor %}</div>{% endif %}

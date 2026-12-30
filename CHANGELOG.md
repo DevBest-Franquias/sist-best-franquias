@@ -9,6 +9,10 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.241] — 30/12/2026 · Anotações com a foto de quem anotou
+
+- Na ficha do lead, cada anotação mostra a foto da pessoa antes do nome, em **Anotações** e nos **Registros**.
+
 ## [2.0.0-alfa.240] — 30/12/2026 · Ficha do lead: ações nas seções da esquerda e regra do Reagendar
 
 - Em **Qualificação SDR** e **Reunião**, no lugar de "Aguardando", aparecem os botões **Iniciar qualificação** e **Agendar reunião**. Eles
