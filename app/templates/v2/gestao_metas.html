@@ -61,7 +61,7 @@
     {% else %}<p class="bp-hint">{{ icon('info', 16) }}<span>Nenhuma meta de colaborador em {{ p.label }} neste mês{{ '; só a da área' if p.has }}.</span></p>{% endif %}
   {% else %}
     {% if p.cards %}<div class="kp-cards">{% for c in p.cards %}{{ kpi_card(c, url_for('v2.goal_result', kpi_id=c.id, mes=mes, area=area or none)) }}{% endfor %}</div>
-    {% else %}<p class="bp-hint">{{ icon('info', 16) }}<span>Nenhuma meta de {{ month_names[month.month - 1] }} de {{ month.year }} {{ 'para ' ~ person.name if person else 'em ' ~ p.label }}. <a href="{{ url_for('v2.goal_new', area=p.key, mes=mes) }}" data-modal>Criar meta</a></span></p>{% endif %}
+    {% else %}<p class="bp-hint">{{ icon('info', 16) }}<span>Nenhuma meta de {{ month_names[month.month - 1] }} de {{ month.year }} {{ 'para ' ~ person.name if person else 'em ' ~ p.label }}.</span></p>{% endif %}
     {% if not person %}{{ people_table(p.key, p.label, p.table, month) }}{% endif %}
   {% endif %}
 </section>
@@ -71,7 +71,7 @@
 {% if empty %}
 <section class="kp-area">
   <header class="kp-area-h"><h2 class="kp-empty-t">{{ 'Áreas' if empty|length > 1 else 'Área' }} sem meta em {{ month_names[month.month - 1] }}</h2></header>
-  <div class="kp-empty">{% for p in empty %}<a href="{{ url_for('v2.goal_new', area=p.key, mes=mes) }}" data-modal><span class="kp-ico">{{ icon(p.icon, 16) }}</span><b>{{ p.label }}</b><span>{{ icon('plus', 13) }}Criar meta</span></a>{% endfor %}</div>
+  <div class="kp-empty">{% for p in empty %}<div><span class="kp-ico">{{ icon(p.icon, 16) }}</span><b>{{ p.label }}</b></div>{% endfor %}</div>
 </section>
 {% endif %}
 {% endif %}

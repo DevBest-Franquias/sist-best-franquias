@@ -2560,9 +2560,7 @@ fieldset.field > :is(.bp-yesno, .bp-typegrid) { margin-top: 0; }
 .v2-goals-table th:last-child { padding-left: var(--space-3); }
 .v2-avatar.kp-av { width: 56px; height: 56px; font-size: 22px; }
 .kp-empty { display: flex; flex-wrap: wrap; gap: 10px; }
-.kp-empty a { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border: 1px solid var(--border-subtle); border-radius: 18px; color: var(--text-strong); text-decoration: none; }
-.kp-empty a > span:last-child { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--text-brand); }
-.kp-empty a:hover { background: var(--tint-1); }
+.kp-empty > div { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border: 1px solid var(--border-subtle); border-radius: 18px; color: var(--text-strong); }
 .kp-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .kp-tools form { margin: 0; }
 .kp-none { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 20px; text-align: center; }
