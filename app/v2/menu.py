@@ -113,7 +113,7 @@ _PAGES = [
     Page("gestao.metas", "Metas e KPI’s", "target", "v2.block_tab", _block("gestao", "metas"), "gestao", "gestao",
          "Metas e resultados de cada área e de cada colaborador"),
     Page("gestao.tv", "Dashboard TV", "tv", "v2.block_tab", _block("gestao", "tv"), "gestao", "gestao",
-         "A produção do dia do Comercial em tela cheia, para a TV do escritório"),
+         "Tela para a TV do escritório (conteúdo ainda a definir)"),
     Page("marketing.painel", "Painel", "megaphone", "v2.block_tab", _block("marketing"), "marketing", "marketing"),
     Page("marketing.copy", "Guia de copy e contratos", "file-text", "v2.block_tab", _block("marketing", "copy"),
          "marketing", "marketing", "Sistema próprio, em integração"),

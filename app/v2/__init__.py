@@ -503,12 +503,6 @@ def _gestao_metas() -> dict:
     return metas_views.page()
 
 
-def _gestao_tv() -> dict:
-    from . import painel
-
-    return painel.tv()
-
-
 def _pipeline_painel(*words: str):
     def build() -> dict:
         pipeline = espelho.find_pipeline(*words)
@@ -524,7 +518,6 @@ VIEWS = {
     ("gestao", "painel"): _gestao_painel,
     ("gestao", "simulador"): _gestao_simulador,
     ("gestao", "metas"): _gestao_metas,
-    ("gestao", "tv"): _gestao_tv,
     ("onboarding", "painel"): _pipeline_painel("onboard", "implanta"),
     ("ongoing", "painel"): _pipeline_painel("ongoing", "acompanhamento"),
 }

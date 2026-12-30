@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.232] — 29/12/2026 · Painel: No show só por reunião
+
+- O **No show** passa a ser só por reunião; a conta por lead saiu do cartão, das tabelas e do gráfico.
+- O cartão mostra **Reuniões pendentes** (as de hoje cujo horário ainda não chegou), **realizadas** e **não realizadas**.
+- A **Dashboard TV** volta a ficar vazia, até o conteúdo dela ser decidido.
+
 ## [2.0.0-alfa.231] — 29/12/2026 · Painel: Reuniões para hoje
 
 - No cartão **Reuniões realizadas**, entra **Reuniões para hoje** (as marcadas para o dia, sem as canceladas) no lugar de Reuniões que

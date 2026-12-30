@@ -12,10 +12,9 @@ O que conta em cada número:
   Reenviar mensagem), em v2_message. Contato novo nelas é quem recebeu a primeira mensagem, de quem a mandou (2.0.0-alfa.228);
 - reuniões agendadas (a primeira do lead) e reagendadas (as seguintes): no dia em que foram criadas;
 - reuniões realizadas: as que o closer marcou como Compareceu, no dia da reunião;
-- no show por reunião: das reuniões cuja data já passou, as que não aconteceram, no dia da reunião. Sem resultado ainda, a
-  reunião fica de fora e aparece à parte;
-- no show por lead: leads com reunião que nunca compareceram e foram para Perdido (no dia em que foram), sobre eles mais os que
-  compareceram (no dia da primeira reunião realizada).
+- no show, sempre por reunião (o por lead saiu na 2.0.0-alfa.232): das reuniões cuja data já passou, as que não aconteceram, no
+  dia da reunião. Sem resultado ainda, a reunião fica de fora e aparece à parte;
+- reuniões pendentes: as de hoje cujo horário ainda não chegou (o período termina sempre em hoje).
 """
 
 from __future__ import annotations
@@ -29,7 +28,7 @@ from ..goals import now_br
 from ..models import User, db
 from . import atividades as at
 from . import secoes
-from .models import V2Activity, V2Call, V2Dial, V2Lead, V2Meeting, V2Message
+from .models import V2Activity, V2Call, V2Dial, V2Meeting, V2Message
 
 PERIODS = {"hoje": "Hoje", "ontem": "Ontem", "semana": "Esta semana", "mes": "Este mês", "mes_passado": "Mês passado",
            "ano": "Este ano"}
@@ -38,8 +37,6 @@ MONTHLY_FROM = 62  # com mais dias que isso, a evolução é mês a mês
 MAX_DAYS = 732
 HOURS = (8, 19)  # faixa sempre visível no hora a hora; ligação fora dela alarga
 WEEKDAYS = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
-LONG_MONTHS = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
-               "novembro", "dezembro")
 MONTHS = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 
 
@@ -84,8 +81,7 @@ class Num:
     no_closer: int = 0
     canceled: int = 0
     pending: int = 0  # passou da data e ninguém registrou o resultado
-    lead_held: int = 0
-    lead_lost: int = 0
+    ahead: int = 0  # é hoje e o horário ainda não chegou
 
     @property
     def people(self) -> int:
@@ -126,14 +122,6 @@ class Num:
     @property
     def show(self) -> int | None:
         return _rate(self.held, self.past)
-
-    @property
-    def leads(self) -> int:
-        return self.lead_held + self.lead_lost
-
-    @property
-    def lead_noshow(self) -> int | None:
-        return _rate(self.lead_lost, self.leads)
 
 
 @dataclass
@@ -200,7 +188,6 @@ def compute(ids: set[int], start: date, end: date) -> Panel:
         _calls(panel, ids, a, b)
         _messages(panel, ids, a, b)
         _meetings(panel, ids, a, b)
-        _leads(panel, ids, a, b)
     return panel
 
 
@@ -209,20 +196,6 @@ def for_today(ids: set[int]) -> int:
     start = datetime.combine(now_br().date(), time.min)
     return V2Meeting.query.filter(V2Meeting.sdr_id.in_(ids), V2Meeting.starts_at >= start,
                                   V2Meeting.starts_at < start + timedelta(days=1), V2Meeting.status != "cancelada").count()
-
-
-def tv() -> dict:
-    """Dashboard TV (Liderança, 2.0.0-alfa.230): hoje e o mês até agora, com os números do Painel."""
-    now = now_br()
-    today = now.date()
-    people = [u for u in sdrs() if u.active]
-    ids = {u.id for u in people}
-    day, month = compute(ids, today, today), compute(ids, today.replace(day=1), today)
-    none = Num()
-    rows = [(u, day.by_sdr.get(u.id, none), month.by_sdr.get(u.id, none)) for u in people]
-    rows.sort(key=lambda r: (-r[2].held, -r[1].tries, r[0].display_name.lower()))
-    return {"now": now, "weekday": at.WEEKDAYS_LONG[today.weekday()], "month_label": LONG_MONTHS[today.month - 1],
-            "day": day.total, "month": month.total, "rows": rows, "hours": hour_charts(day, [])[0], "with_rate": with_rate}
 
 
 def _calls(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
@@ -326,35 +299,15 @@ def _meetings(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
              "agendada": "pending"}
     for m in (V2Meeting.query.filter(V2Meeting.sdr_id.in_(ids), V2Meeting.starts_at >= a, V2Meeting.starts_at < b)
               .order_by(V2Meeting.starts_at)):
-        if m.status != "compareceu" and m.starts_at > now:
-            continue  # a data ainda não passou
-        if m.status == "agendada":
+        kind = kinds[m.status]
+        if m.status != "compareceu" and m.starts_at > now:  # a hora ainda não chegou
+            if m.status != "agendada":
+                continue
+            kind = "ahead"
+        elif m.status == "agendada":
             panel.waiting.append(m)
         for num in panel.targets(m.starts_at, m.sdr_id):
-            setattr(num, kinds[m.status], getattr(num, kinds[m.status]) + 1)
-
-
-def _leads(panel: Panel, ids: set[int], a: datetime, b: datetime) -> None:
-    held = V2Meeting.status == "compareceu"
-    first = (db.session.query(V2Meeting.lead_id, func.min(V2Meeting.starts_at).label("at")).filter(held)
-             .group_by(V2Meeting.lead_id).subquery())
-    seen = set()
-    for lead_id, when, sdr in (db.session.query(V2Meeting.lead_id, V2Meeting.starts_at, V2Meeting.sdr_id)
-                               .join(first, (first.c.lead_id == V2Meeting.lead_id) & (first.c.at == V2Meeting.starts_at))
-                               .filter(held, V2Meeting.starts_at >= a, V2Meeting.starts_at < b)):
-        if sdr in ids and lead_id not in seen:
-            seen.add(lead_id)
-            for num in panel.targets(when, sdr):
-                num.lead_held += 1
-    # a última reunião de cada lead diz de qual SDR é o no show
-    latest = db.session.query(func.max(V2Meeting.id)).group_by(V2Meeting.lead_id)
-    came = db.session.query(V2Meeting.lead_id).filter(held)
-    for when, sdr in (db.session.query(V2Lead.sdr_stage_at, V2Meeting.sdr_id)
-                      .join(V2Meeting, V2Meeting.lead_id == V2Lead.id)
-                      .filter(V2Meeting.id.in_(latest), V2Meeting.sdr_id.in_(ids), V2Lead.sdr_stage == "perdido",
-                              V2Lead.sdr_stage_at >= a, V2Lead.sdr_stage_at < b, V2Lead.id.notin_(came))):
-        for num in panel.targets(when, sdr):
-            num.lead_lost += 1
+            setattr(num, kind, getattr(num, kind) + 1)
 
 
 def top(values) -> int:
@@ -374,9 +327,8 @@ COLUMNS = {
                   ("text_new", "Contatos novos", False), ("text_new_rate", "% de novos", True), ("resent", "Reenviadas", False)),
     "agendadas": (("booked", "Total", False), ("first", "Agendadas", False), ("again", "Reagendadas", False)),
     "realizadas": (("held", "Realizadas", False), ("past", "Reuniões que passaram", False), ("show", "Comparecimento", True)),
-    "noshow": (("noshow", "No show por reunião", True), ("past", "Reuniões que passaram", False),
-               ("missed", "Não aconteceram", False), ("lead_noshow", "No show por lead", True), ("leads", "Leads com desfecho", False),
-               ("lead_lost", "Perdidos sem comparecer", False)),
+    "noshow": (("noshow", "No show", True), ("ahead", "Pendentes", False), ("held", "Realizadas", False),
+               ("missed", "Não realizadas", False)),
 }
 CHARTS = {
     "ligacoes": (("Ligações", (("tries", "Tentativas", "a"), ("answered", "Atendidas", "b"))),
@@ -385,8 +337,7 @@ CHARTS = {
                   ("Contatos", (("text_people", "Contatos diferentes", "a"), ("text_new", "Contatos novos", "c")))),
     "agendadas": (("", (("first", "Agendadas", "a"), ("again", "Reagendadas", "c"))),),
     "realizadas": (("", (("held", "Realizadas", "b"),)),),
-    "noshow": (("Por reunião", (("past", "Reuniões que passaram", "a"), ("missed", "Não aconteceram", "d"))),
-               ("Por lead", (("leads", "Leads com desfecho", "a"), ("lead_lost", "Perdidos sem comparecer", "d")))),
+    "noshow": (("", (("held", "Realizadas", "a"), ("missed", "Não realizadas", "d"))),),
 }
 MAIN = {"ligacoes": "tries", "mensagens": "sent", "agendadas": "booked", "realizadas": "held", "noshow": "noshow"}
 # MAIN: o número que ordena os SDRs
@@ -422,9 +373,9 @@ def cell(section: str, num: Num | None) -> tuple[str, ...] | None:
         return str(num.booked), f"{num.first} ag. · {num.again} reag."
     if section == "realizadas" and num.past:
         return str(num.held), f"de {num.past}"
-    if section == "noshow" and (num.past or num.leads):
-        parts = ([f"{num.missed} de {num.past}"] if num.past else []) + ([f"leads: {num.lead_lost} de {num.leads}"] if num.leads else [])
-        return f"{num.noshow}%" if num.past else "—", " · ".join(parts)
+    if section == "noshow" and (num.past or num.ahead):
+        parts = ([f"{num.missed} de {num.past}"] if num.past else []) + ([f"pendentes: {num.ahead}"] if num.ahead else [])
+        return f"{num.noshow}%" if num.past else "—", *parts
     return None
 
 

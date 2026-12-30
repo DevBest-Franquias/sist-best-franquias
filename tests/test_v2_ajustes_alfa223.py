@@ -100,12 +100,11 @@ def test_reunioes_e_no_show(app, time_sdr):
         assert (t.first, t.again, t.booked) == (5, 1, 6) and t.held == 1
         assert (t.past, t.missed, t.noshow, t.show) == (4, 3, 75, 25)
         assert t.pending == 1 and len(p.waiting) == 1
-        assert (t.lead_held, t.lead_lost, t.lead_noshow) == (1, 0, 0)
-        assert pn.cell("noshow", p.by_sdr[ana]) == ("75%", "3 de 4 · leads: 0 de 1")
+        assert t.ahead == 0 and pn.cell("noshow", p.by_sdr[ana]) == ("75%", "3 de 4")
         assert pn.cell("realizadas", p.by_sdr[ana]) == ("1", "de 4") and pn.cell("realizadas", p.by_sdr[bia]) is None
         assert pn.cell("agendadas", p.by_sdr[ana]) == ("4", "3 ag. · 1 reag.") and pn.cell("ligacoes", p.by_sdr[ana]) is None
-        abril = pn.compute({ana, bia}, date(2026, 4, 1), date(2026, 4, 30)).total  # entra no mês em que foi para Perdido
-        assert (abril.lead_lost, abril.leads, abril.lead_noshow, abril.past) == (1, 1, 100, 0)
+        abril = pn.compute({ana, bia}, date(2026, 4, 1), date(2026, 4, 30)).total  # ir para Perdido não conta: é só por reunião
+        assert (abril.past, abril.noshow) == (0, None)
 
 
 def test_periodos_e_escala():

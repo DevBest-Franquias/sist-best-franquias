@@ -1,4 +1,4 @@
-{#- Gráfico de barras do Painel do Comercial, usado também na Dashboard TV -#}
+{#- Gráfico de barras do Painel do Comercial -#}
 {% macro legend(series) %}<ul class="pn-legend">{% for _name, title, c in series %}<li><i class="is-{{ c }}"></i>{{ title }}</li>{% endfor %}</ul>{% endmacro %}
 {#- numbers: escreve o valor em cima das barras (só com poucas colunas) -#}
 {% macro plot(b, label, numbers=False, mini=False) %}
