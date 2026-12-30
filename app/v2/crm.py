@@ -879,7 +879,8 @@ MEETING_HOLDS = ("Em Reunião agendada, a etapa só muda pela reunião: registre
 
 
 def waiting(lead: V2Lead) -> bool:
-    """Card em Lead novo: a ficha só abre depois do play, que leva para Tentativa de contato (2.0.0-alfa.125)."""
+    """Card em Lead novo: para o SDR, a ficha só abre depois do play, que leva para Tentativa de contato (2.0.0-alfa.125).
+    Líder e admin abrem antes, para trocar o SDR (2.0.0-alfa.255)."""
     return lead.sdr_stage == "novo" and not lead.sales_stage and not lead.onb_stage
 
 

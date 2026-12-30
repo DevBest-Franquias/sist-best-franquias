@@ -118,7 +118,7 @@
         {% if show.sdr or show.onb %}
         {#- 2.0.0-alfa.97: os dados ficam só para leitura; o lápis no título da seção abre o formulário para editar e salvar.
             2.0.0-alfa.130: os responsáveis (SDR primeiro) vêm depois dos dados do franqueado -#}
-        <dl class="bp-sb v2-dl" data-sec-view><dt>Nome</dt><dd>{{ lead.name }}</dd><dt>Telefone</dt><dd class="bp-fone">{{ lead.phone|phone }}{% if can_act and lead.phone %}{{ phone_actions(lead) }}{% endif %}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd>{% if not onb_ctx %}<dt>Canal de origem</dt><dd>{{ origin_text() }}</dd><dt>Base de leads</dt><dd>{{ base_text() }}</dd><dt>SDR</dt><dd class="bp-who">{% if lead.sdr_id in people %}{{ avatar(people[lead.sdr_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% endif %}{% if lead.closer_id %}<dt>Closer</dt><dd class="bp-who">{% if lead.closer_id in people %}{{ avatar(people[lead.closer_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.closer_id) }}</dd>{% endif %}{% if lead.impl_id %}<dt>Implantador</dt><dd class="bp-who">{% if lead.impl_id in people %}{{ avatar(people[lead.impl_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.impl_id) }}</dd>{% endif %}{% if lead.consultor_id %}<dt>Consultor estratégico</dt><dd class="bp-who">{% if lead.consultor_id in people %}{{ avatar(people[lead.consultor_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.consultor_id) }}</dd>{% endif %}</dl>
+        <dl class="bp-sb v2-dl" data-sec-view><dt>Nome</dt><dd>{{ lead.name }}</dd><dt>Telefone</dt><dd class="bp-fone">{{ lead.phone|phone }}{% if can_act and lead.phone and not is_new %}{{ phone_actions(lead) }}{% endif %}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd>{% if not onb_ctx %}<dt>Canal de origem</dt><dd>{{ origin_text() }}</dd><dt>Base de leads</dt><dd>{{ base_text() }}</dd><dt>SDR</dt><dd class="bp-who">{% if lead.sdr_id in people %}{{ avatar(people[lead.sdr_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% endif %}{% if lead.closer_id %}<dt>Closer</dt><dd class="bp-who">{% if lead.closer_id in people %}{{ avatar(people[lead.closer_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.closer_id) }}</dd>{% endif %}{% if lead.impl_id %}<dt>Implantador</dt><dd class="bp-who">{% if lead.impl_id in people %}{{ avatar(people[lead.impl_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.impl_id) }}</dd>{% endif %}{% if lead.consultor_id %}<dt>Consultor estratégico</dt><dd class="bp-who">{% if lead.consultor_id in people %}{{ avatar(people[lead.consultor_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.consultor_id) }}</dd>{% endif %}</dl>
         <form class="bp-sb" method="post" action="{{ url_for('v2.crm_edit', lead_id=lead.id) }}" data-sec-form hidden>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <label class="field">Nome do potencial franqueado<input name="nome" value="{{ lead.name }}" required maxlength="255"></label>
@@ -137,7 +137,7 @@
           <div class="form-actions bp-form-foot"><button class="btn btn-sm" type="button" data-sec-cancel>Cancelar</button><button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }}Salvar dados</button></div>
         </form>
         {% else %}
-        <dl class="bp-sb v2-dl" data-sec-view><dt>Nome</dt><dd>{{ lead.name }}</dd><dt>Telefone</dt><dd class="bp-fone">{{ lead.phone|phone }}{% if can_act and lead.phone %}{{ phone_actions(lead) }}{% endif %}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd>{% if not onb_ctx %}<dt>Canal de origem</dt><dd>{{ origin_text() }}</dd><dt>Base de leads</dt><dd>{{ base_text() }}</dd><dt>SDR</dt><dd class="bp-who">{% if lead.sdr_id in people %}{{ avatar(people[lead.sdr_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% endif %}{% if lead.closer_id %}<dt>Closer</dt><dd class="bp-who">{% if lead.closer_id in people %}{{ avatar(people[lead.closer_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.closer_id) }}</dd>{% endif %}{% if lead.impl_id %}<dt>Implantador</dt><dd class="bp-who">{% if lead.impl_id in people %}{{ avatar(people[lead.impl_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.impl_id) }}</dd>{% endif %}{% if lead.consultor_id %}<dt>Consultor estratégico</dt><dd class="bp-who">{% if lead.consultor_id in people %}{{ avatar(people[lead.consultor_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.consultor_id) }}</dd>{% endif %}</dl>
+        <dl class="bp-sb v2-dl" data-sec-view><dt>Nome</dt><dd>{{ lead.name }}</dd><dt>Telefone</dt><dd class="bp-fone">{{ lead.phone|phone }}{% if can_act and lead.phone and not is_new %}{{ phone_actions(lead) }}{% endif %}</dd><dt>E-mail</dt><dd>{{ lead.email or '—' }}</dd>{% if not onb_ctx %}<dt>Canal de origem</dt><dd>{{ origin_text() }}</dd><dt>Base de leads</dt><dd>{{ base_text() }}</dd><dt>SDR</dt><dd class="bp-who">{% if lead.sdr_id in people %}{{ avatar(people[lead.sdr_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.sdr_id, 'sem SDR') }}</dd>{% endif %}{% if lead.closer_id %}<dt>Closer</dt><dd class="bp-who">{% if lead.closer_id in people %}{{ avatar(people[lead.closer_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.closer_id) }}</dd>{% endif %}{% if lead.impl_id %}<dt>Implantador</dt><dd class="bp-who">{% if lead.impl_id in people %}{{ avatar(people[lead.impl_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.impl_id) }}</dd>{% endif %}{% if lead.consultor_id %}<dt>Consultor estratégico</dt><dd class="bp-who">{% if lead.consultor_id in people %}{{ avatar(people[lead.consultor_id], 'v2-avatar bp-who-av') }}{% endif %}{{ person(people, lead.consultor_id) }}</dd>{% endif %}</dl>
         {% endif %}
       </details>
 
@@ -160,6 +160,7 @@
       {#- 2.0.0-alfa.209: as seções numeradas vêm fechadas, com o status no título (ficha_status.py) -#}
       {% macro sec_badge(s) %}<span class="bp-bd {{ s[1] }}">{{ s[0] }}</span>{% endmacro %}
       {#- 1 Qualificação SDR -#}
+      {% if not is_new %}
       <details class="bp-sec" id="qualificacao-sdr">
         <summary><span class="num">1</span><span>Qualificação SDR</span>{{ sec_badge(status_qual) }}<span class="chev">{{ icon('chevron-down', 16) }}</span></summary>
         <div class="bp-sb">
@@ -235,6 +236,7 @@
           {% if meetings and can_schedule %}<button type="button" class="btn btn-sm btn-primary bp-meet-again" data-dialog-open="agendar">{{ icon('calendar-plus', 14) }}Reagendar reunião</button>{% endif %}
         </div>
       </details>
+      {% endif %}
 
       {#- a COF é do closer: no funil do SDR a seção não aparece (2.0.0-alfa.74, nem com COF já enviada) -#}
       {%- if funnel != 'sdr' and (cofs or (cof_pode and cof_no_pipeline)) %}
@@ -286,9 +288,24 @@
       {% endif %}
       {% if not can_act %}<div class="bp-hint">{{ icon('eye', 16) }}<span>Você está vendo este lead em modo leitura{% if lead.onb_stage and not show.onb %}: ele já está no onboarding, com o implantador {{ person(people, lead.impl_id) }}{% elif lead.sales_stage and not show.sales %}: ele já está com o closer{% endif %}.</span></div>{% endif %}
 
+      {#- 2.0.0-alfa.255: em Lead novo, líder e admin trocam o SDR aqui; o contato (ligar, atividade, qualificar) começa no play -#}
+      {% if is_new %}
+      <section class="bp-panel bp-new">
+        <form method="post" action="{{ url_for('v2.crm_owner', lead_id=lead.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="papel" value="sdr">
+          <label class="field">SDR responsável<select data-people-pick name="pessoa"><option value="">Ninguém</option>{% for u in sdrs %}{{ person_option(u, lead.sdr_id == u.id) }}{% endfor %}{% if lead.sdr_id in people and lead.sdr_id not in sdrs|map(attribute='id')|list %}{{ person_option(people[lead.sdr_id], true) }}{% endif %}</select></label>
+          <button class="btn" type="submit">{{ icon('repeat', 15) }}Trocar SDR</button>
+        </form>
+        <form method="post" action="{{ url_for('v2.crm_play', lead_id=lead.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ back_url }}">
+          <button class="btn btn-primary" type="submit" {% if play_blocker %}disabled title="{{ play_blocker }}"{% else %}title="Vai para Tentativa de contato"{% endif %}>{{ icon('play', 14) }}Iniciar contato</button>
+        </form>
+      </section>
+      {% endif %}
+
       {#- registrar: anotação ou atividade -#}
       {% if can_act %}
-      {% set act_tab = open_lead %}
+      {% set act_tab = open_lead and not is_new %}
       <section class="bp-comp" data-tabs>
         <div class="bp-ctabs" role="tablist" aria-label="Registrar">
           <button type="button" role="tab" class="on" aria-selected="true" data-tab="nota">{{ icon('sticky-note', 16) }}Anotação</button>
@@ -322,7 +339,7 @@
       {% endif %}
 
       {#- foco: atividades em aberto -#}
-      {% if open_lead %}
+      {% if open_lead and (pending or not is_new) %}
       <section class="bp-tlsec" id="foco">
         <div class="bp-tlh"><h2>Foco</h2>
           <span class="grow"></span>

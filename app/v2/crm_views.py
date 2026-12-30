@@ -28,7 +28,7 @@ def _lead(lead_id: int) -> V2Lead:
 
 
 def _back(lead: V2Lead, anchor: str = ""):
-    if crm.waiting(lead):  # em Lead novo a ficha não abre
+    if crm.waiting(lead) and not crm.is_team():  # em Lead novo a ficha só abre para líder e admin
         return redirect(url_for("v2.crm_sdr"))
     return redirect(url_for("v2.crm_lead", lead_id=lead.id) + anchor)
 
@@ -174,7 +174,7 @@ def crm_lead_new():
         flash(f"Lead {lead.name} criado em Lead novo, na base {base}.", "success")
         return redirect(voltar)
     flash(f"Lead {lead.name} criado em Lead novo.", "success")
-    return _back(lead)
+    return redirect(url_for("v2.crm_sdr")) if crm.waiting(lead) else _back(lead)  # em Lead novo, volta para o pipeline
 
 
 @bp.route("/crm/leads/novo", methods=["GET"])
@@ -511,7 +511,8 @@ def _kept() -> list:
 @bp.route("/crm/leads/<int:lead_id>")
 def crm_lead(lead_id):
     lead = _lead(lead_id)
-    if crm.waiting(lead):
+    is_new = crm.waiting(lead)
+    if is_new and not crm.is_team():
         flash(f"{lead.name} está em Lead novo. Dê o play no card para iniciar o contato e abrir a ficha.", "info")
         return redirect(url_for("v2.crm_sdr", busca=lead.phone or lead.name))
     atividades.safe_expire()
@@ -557,7 +558,7 @@ def crm_lead(lead_id):
     bar = [{"key": k, "label": labels[k], "time": atividades.duration(totals[k]).split(" ")[0] if k in totals else "",
             "full": atividades.duration(totals[k]) if k in totals else "", "current": k == current,
             "done": i < index and k in totals,
-            "can": can_move and (k in targets or (funnel == "sdr" and k == "reuniao" and current in
+            "can": can_move and not is_new and (k in targets or (funnel == "sdr" and k == "reuniao" and current in
                                                   crm.CAN_SCHEDULE
                                                   and crm.open_meeting(lead) is None)),
             "why": (cof_wait if k in crm.AFTER_COF else crm.ONLY_FORWARD if i < index and current != "perda" else "")
@@ -616,7 +617,7 @@ def crm_lead(lead_id):
                            qual_left=crm.qual_missing(lead), qual_acts=qual_acts, qual_call=telefonia.of_qualification(lead, qual_acts),
                            act_calls=telefonia.of_activities(calls, done), talked=telefonia.talked(calls),
                            live_call=next((c for c in calls if telefonia.record_state(c) == "andamento"), None), call_at={(c.user_id, c.started_at): c for c in calls}, cliente_count=sum(1 for v in cliente_req if v),
-                           origins=origins, open_lead=open_lead,
+                           origins=origins, open_lead=open_lead, is_new=is_new, play_blocker=crm.play_blocker(lead, current_user) if is_new else None,
                            templates=atividades.templates(),
                            can_act=(show["sdr"] or show["sales"] or show["onb"]) and (team or show["onb"]
                                                                                        or not lead.onb_stage),

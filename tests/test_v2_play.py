@@ -44,10 +44,9 @@ def test_card_nao_abre_e_mostra_a_base_e_o_play(app):
     first, second = [c.split("</div>")[0] for c in page.split('class="v2-deal is-waiting"')[1:]]
     assert first.index("Ana Prado") < first.index("SDR: ") < first.index("Feira")  # a base por último (alfa.127)
     assert "Feira" in first and "Inseridos individualmente no sistema" in second
-    # pelo endereço a ficha também não abre, nem para o admin
-    for who in (client, login(app, "admin")):
-        answer = who.get(f"/v2/crm/leads/{lead}")
-        assert answer.status_code == 302 and answer.headers["Location"].startswith(BOARD)
+    # pelo endereço a ficha também não abre para o SDR; líder e admin abrem desde a 2.0.0-alfa.255
+    answer = client.get(f"/v2/crm/leads/{lead}")
+    assert answer.status_code == 302 and answer.headers["Location"].startswith(BOARD)
 
 
 def test_play_leva_para_tentativa_e_abre_a_ficha(app):

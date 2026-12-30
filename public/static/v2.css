@@ -3138,3 +3138,23 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
   .pn-menu { right: 0; top: calc(100% + 6px); }
 }
 @media (prefers-reduced-motion: reduce) { .pn-drop summary > .icon { transition: none; } }
+
+/* 2.0.0-alfa.255: card em Lead novo que líder e admin abrem (o link do nome ocupa o card) e a troca do SDR no topo da ficha */
+.v2-deal.is-waiting:has(.v2-deal-open) { position: relative; cursor: pointer; }
+.v2-deal.is-waiting:has(.v2-deal-open):hover { border-color: var(--purple-400); }
+.v2-deal-open { color: inherit; text-decoration: none; }
+.v2-deal-open::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: var(--radius-m); }
+.v2-deal-open:focus-visible { outline: none; }
+.v2-deal-open:focus-visible::after { outline: 2px solid var(--purple-400); outline-offset: 2px; }
+.v2-deal .v2-play { position: relative; z-index: 2; }
+.v2-col.is-picking .v2-deal-open { pointer-events: none; }
+.bp-panel.bp-new { display: flex; flex-flow: row wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.bp-new form { display: flex; flex-flow: row wrap; align-items: flex-end; gap: 12px; margin: 0; }
+.bp-new form:first-child { flex: 1 1 320px; }
+.bp-new .field { flex: 1 1 150px; min-width: 0; max-width: 260px; margin: 0; padding: 0; }
+.bp-new .btn { height: 44px; margin: 0; }
+@media (max-width: 560px) {
+  .bp-new form, .bp-panel.bp-new form:first-child { flex: 1 1 100%; }
+  .bp-new .field { flex: 1 1 100%; max-width: none; }
+  .bp-new .btn { flex: 1; justify-content: center; }
+}
