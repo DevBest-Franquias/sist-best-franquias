@@ -19,25 +19,23 @@ def _new(app, admin, lead_id, tipo, titulo, **extra):
         return V2Activity.query.filter_by(title=titulo).one()
 
 
-def _unlock(admin, url):
-    """Em Tentativa de contato o WhatsApp fica travado; em Retorno de contato, não."""
-    admin.post(f"{url}/etapa", data={"etapa": "retorno"})
-
-
 def _item(focus, title):
     return focus.split(f"<b>{title}</b>")[1].split('class="bp-fitem')[0]
 
 
 def test_texto_livre_abre_a_conversa_sem_mensagem(app):
+    """Em Tentativa de contato: a agendada à mão não espera a T2 (2.0.0-alfa.259)."""
     admin, lead_id, url, _form = _ready(app)
     page, _ = _focus(admin, lead_id, "sdr")
     form = page.split('data-panel="atividade" hidden')[1].split("</form>")[0]
     field = form.split("Template da mensagem")[1].split("</select>")[0]
     assert field.split("<option")[1].startswith(' value="livre">Texto livre<') and "Padrão da atividade" not in field
-    _unlock(admin, url)
+    assert "WhatsApp bloqueado nesta etapa" in page  # o ícone ao lado do telefone segue a regra da T2
     for tipo, titulo in (("whatsapp", "Mandar oi"), ("ligacao_whatsapp", "Ligar e mandar oi")):
         act = _new(app, admin, lead_id, tipo, titulo, mensagem="livre")
         assert act.manual and act.free_text and act.template_id is None
+        item = _item(_focus(admin, lead_id, "sdr")[1], titulo)
+        assert "data-wa-go" in item and "disabled" not in item
         answer = admin.post(f"{url}/whatsapp", data={"atividade": act.id}, headers=HEAD).get_json()
         assert answer["whatsapp"].startswith("https://wa.me/55") and "?" not in answer["whatsapp"]
         with app.app_context():
@@ -51,7 +49,6 @@ def test_troca_entre_texto_livre_e_template(app):
     admin, lead_id, url, _form = _ready(app)
     [auto] = [a for a in _open(app, lead_id) if a.kind == "t1"]  # a criada pelo sistema não ganha Texto livre
     assert "Texto livre" not in admin.get(f"/v2/crm/atividades/{auto.id}/editar").get_data(as_text=True)
-    _unlock(admin, url)
     act = _new(app, admin, lead_id, "whatsapp", "Mandar material", mensagem="livre")
     assert "Texto livre" in admin.get(f"/v2/crm/atividades/{act.id}/editar").get_data(as_text=True)
     with app.app_context():

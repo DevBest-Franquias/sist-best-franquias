@@ -1477,8 +1477,9 @@ def set_reply(activity: V2Activity, lead: V2Lead, status: str, user_id: int) -> 
 
 def wa_locked(lead: V2Lead, activity: V2Activity | None = None) -> bool:
     """No funil de prospecção, enquanto o lead não respondeu (Lead novo e Tentativa de contato), o contato é só por
-    ligação: o WhatsApp só sai pela atividade de envio liberada pela intensidade de mensagens."""
-    if activity is not None and (activity.kind == "wa_send" or reply_status(activity)):
+    ligação: o WhatsApp só sai pela atividade de envio liberada pela intensidade de mensagens ou pela que a pessoa
+    agendou à mão (2.0.0-alfa.259)."""
+    if activity is not None and (activity.kind == "wa_send" or activity.manual or reply_status(activity)):
         return False
     return not lead.sales_stage and lead.sdr_stage in ("novo", "tentativa")
 
