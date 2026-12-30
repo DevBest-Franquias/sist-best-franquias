@@ -59,7 +59,7 @@ MEETING_STATUS = {"agendada": "Agendada", "compareceu": "Compareceu",
                   "noshow_lead": "No-show do potencial franqueado", "noshow_closer": "No-show do closer",
                   "cancelada": "Cancelada"}
 NO_SHOW = ("noshow_lead", "noshow_closer")
-ASKED_BY = {"lead": "noshow_lead", "closer": "noshow_closer"}  # quem pediu para remarcar (2.0.0-alfa.245)
+ASKED_BY = {"lead": "noshow_lead", "closer": "noshow_closer"}  # quem pediu para remarcar ou cancelar
 RESULTS = ("compareceu", "noshow_lead", "noshow_closer")
 MODES = {"online": "Online", "presencial": "Presencial"}
 CATEGORIES = {"outbound": "Outbound", "inbound": "Inbound"}
@@ -1002,8 +1002,7 @@ def schedule(lead: V2Lead, form, user_id: int, commit: bool = True, activity=Non
     if replacing is not None:
         if current is None or current.id != replacing.id:
             raise Refused("Essa reunião já tem resultado. Atualize a página.")
-        if form.get("quem") not in ASKED_BY:
-            raise Refused("Informe quem pediu para remarcar: o potencial franqueado ou o closer.")
+        no_show = asked_by(form, "remarcar")
     elif lead.sdr_stage in ("novo", "perdido") or current is not None:
         raise Refused("Só dá para agendar a partir de Tentativa de contato, Retorno de contato ou Reagendar.")
     if lead.sales_stage and lead.sales_stage not in BEFORE_COF:
@@ -1038,7 +1037,7 @@ def schedule(lead: V2Lead, form, user_id: int, commit: bool = True, activity=Non
         lead.email = email
     again = V2Meeting.query.filter_by(lead_id=lead.id).count() > 0
     if replacing is not None:
-        replacing.status, replacing.result_at, replacing.result_by = ASKED_BY[form["quem"]], now, user_id
+        replacing.status, replacing.result_at, replacing.result_by = no_show, now, user_id
         atividades.on_meeting_replaced(replacing, status=replacing.status)
         _log(lead, "resultado", funnel="vendas", user_id=user_id, at=now,
              text=f"Reunião de {replacing.starts_at:%d/%m %H:%M}: {MEETING_STATUS[replacing.status]} · remarcada")
@@ -1085,10 +1084,17 @@ def meeting_passed(meeting: V2Meeting) -> bool:
     return meeting.starts_at <= now_br()
 
 
-def cancel_meeting(meeting: V2Meeting, note: str, user_id: int) -> None:
-    """Cancelar reunião (2.0.0-alfa.92): no-show do potencial franqueado sem marcar outra. A atividade da reunião é
+def asked_by(form, what: str) -> str:
+    """No-show de quem pediu para remarcar (2.0.0-alfa.245) ou cancelar (2.0.0-alfa.246)."""
+    if form.get("quem") not in ASKED_BY:
+        raise Refused(f"Informe quem pediu para {what}: o potencial franqueado ou o closer.")
+    return ASKED_BY[form["quem"]]
+
+
+def cancel_meeting(meeting: V2Meeting, form, user_id: int) -> None:
+    """Cancelar reunião (2.0.0-alfa.92): no-show de quem pediu, sem marcar outra. A atividade da reunião é
     cancelada, o lead sai do funil de vendas e volta para o SDR, em Reagendar."""
-    record_result(meeting, "noshow_lead", note, user_id, cancelled=True)
+    record_result(meeting, asked_by(form, "cancelar"), form.get("obs", ""), user_id, cancelled=True)
 
 
 MAX_PASTED_LINK = 3000  # o do SharePoint é limpo antes de guardar, em até 500 (duracao_reuniao.clean)
@@ -1165,7 +1171,7 @@ def record_result(meeting: V2Meeting, status: str, note: str, user_id: int, canc
 
     lead = db.session.get(V2Lead, meeting.lead_id)
     if cancelled:
-        atividades.on_meeting_replaced(meeting, "Encerrada: reunião cancelada")
+        atividades.on_meeting_replaced(meeting, "Encerrada: reunião cancelada", status)
     else:
         atividades.on_meeting_result(lead, meeting, status, user_id)
     meeting.status, meeting.result_at, meeting.result_by = status, now, user_id

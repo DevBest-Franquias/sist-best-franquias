@@ -83,7 +83,8 @@ def test_respondido_para_o_prazo(app):
     _expire(app, act_id)
     assert _stage(app, lead_id)[0] == "retorno" and _act(app, act_id)[3]
     page = sdr.get(f"/v2/crm/leads/{lead_id}").get_data(as_text=True)
-    assert "is-respondido" in page and "Enviar mensagem</button>" in page
+    foco = page.split('id="foco"')[1]
+    assert "is-respondido" in foco and "Enviar mensagem</button>" not in foco  # 2.0.0-alfa.246: já respondeu
     sdr.post(f"/v2/crm/atividades/{act_id}/concluir", data={"resultado": "sem_interesse"})
     assert _stage(app, lead_id) == ("perdido", "Sem interesse no momento")
 

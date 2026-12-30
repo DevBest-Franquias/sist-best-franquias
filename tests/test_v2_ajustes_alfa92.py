@@ -27,7 +27,7 @@ def test_cancelar_reuniao(app):
     login(app, "outro").post(f"/v2/crm/reunioes/{meeting_id}/cancelar")
     with app.app_context():
         assert db.session.get(V2Meeting, meeting_id).status == "agendada"
-    sdr.post(f"/v2/crm/reunioes/{meeting_id}/cancelar", data={"obs": "Viagem"})
+    sdr.post(f"/v2/crm/reunioes/{meeting_id}/cancelar", data={"quem": "lead", "obs": "Viagem"})
     with app.app_context():
         meeting, saved = db.session.get(V2Meeting, meeting_id), db.session.get(V2Lead, lead.id)
         assert (meeting.status, meeting.note) == ("noshow_lead", "Viagem")

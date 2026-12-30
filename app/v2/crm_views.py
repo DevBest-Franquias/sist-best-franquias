@@ -765,7 +765,7 @@ def crm_meeting_cancel(meeting_id):
         abort(403)
     try:
         _refuse_passed(meeting)
-        crm.cancel_meeting(meeting, request.form.get("obs", ""), current_user.id)
+        crm.cancel_meeting(meeting, request.form, current_user.id)
     except crm.Refused as refused:
         flash(str(refused), "error")
     else:

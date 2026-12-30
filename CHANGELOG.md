@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.246] — 30/12/2026 · Cancelar reunião: quem pediu; Respondido sem Enviar mensagem
+
+- A janela **Cancelar reunião** também pergunta quem pediu: o **potencial franqueado** ou o **closer** (obrigatório). O no-show fica dessa
+  pessoa na ficha do lead, nos registros, na atividade de reagendar do SDR e no Painel.
+- Atividade com a mensagem em **Respondido** não mostra mais o botão Enviar mensagem. Voltando para Aguardando resposta, aparece o Reenviar.
+
 ## [2.0.0-alfa.245] — 30/12/2026 · Remarcar reunião: quem pediu; copiar o link de confirmação
 
 - A janela **Remarcar reunião** pergunta quem pediu para remarcar: o **potencial franqueado** ou o **closer** (obrigatório). A reunião que

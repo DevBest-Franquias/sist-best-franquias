@@ -178,6 +178,18 @@
 {% set st = confirm_status(meeting) %}{% if st %}<span class="bp-confirm is-{{ st }}{{ ' is-sm' if small }}"{% if st == 'confirmada' %} title="Presença confirmada em {{ meeting.confirmed_at.strftime('%d/%m às %H:%M') }}"{% endif %}>{{ icon({'confirmada': 'check', 'nao': 'x'}.get(st, 'clock'), 12 if small else 14) }}{{ {'confirmada': 'Confirmada', 'nao': 'Não confirmada'}.get(st, 'Aguardando confirmação') }}</span>{% endif %}
 {%- endmacro %}
 
+{#- Remarcar (2.0.0-alfa.245) e cancelar (alfa.246): o no-show da reunião que estava marcada é de quem pediu -#}
+{% macro asked_by(meeting, what, then='') -%}
+<fieldset class="field bp-types bp-asked">
+  <legend>Quem pediu para {{ what }}? <span class="req">*</span></legend>
+  <div class="bp-g2">
+    <label class="bp-type"><input type="radio" name="quem" value="lead" required><span>{{ icon('user', 16) }}Potencial franqueado</span></label>
+    <label class="bp-type"><input type="radio" name="quem" value="closer" required><span>{{ avatar(people.get(meeting.closer_id), 'v2-avatar bp-asked-av') }}Closer</span></label>
+  </div>
+  <p class="muted small">A reunião de {{ meeting.starts_at.strftime('%d/%m/%Y às %H:%M') }} fica como no-show de quem pediu.{{ ' ' ~ then if then }}</p>
+</fieldset>
+{%- endmacro %}
+
 {#- Ligar: pelo Webphone para quem conectou a API4COM; sem conexão, abre o discador do aparelho -#}
 {% macro call_button(a, lead, back_url='') -%}
 {#- 2.0.0-alfa.123: clicou em Ligar, a atividade já conta como realizada; falta só o resultado -#}
@@ -207,7 +219,7 @@
 {% set step = cof_step(a, lead) %}
 {% if hold %}<span class="bp-held" title="{{ cof_held }}">{{ icon('lock', 13) }}<span>Mensagem e ligação liberadas<b>{{ hold if hold.startswith('10 dias') else 'em ' ~ hold }}</b></span></span>
 {% elif step %}<a class="btn btn-sm btn-primary" href="{{ step.url }}" data-modal>{{ icon('file-text', 13) }}{{ step.label }}</a>
-{% elif a.type in has_wa and reply_status(a) not in ('aguardando', 'nao_existe') %}
+{% elif a.type in has_wa and not reply_status(a) %}{#- 2.0.0-alfa.246: enviada, fica só o status, também em Respondido -#}
   {% if wa_locked(lead, a) %}<button type="button" class="btn btn-sm bp-wa" disabled title="{{ lock_tip(lead) }}">{{ icon('lock', 13) }}Enviar mensagem</button>
   {% else %}{{ wa_button(a, lead, back_url) }}{% endif %}
 {% endif %}

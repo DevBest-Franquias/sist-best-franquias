@@ -18,7 +18,7 @@ def test_reagendar_em_agendamento_de_reuniao(app):
     assert "Reagendar reunião" not in _box(admin, url)[0]  # com reunião marcada, Remarcar e Cancelar
     with app.app_context():
         meeting_id = V2Meeting.query.filter_by(lead_id=lead_id).one().id
-    admin.post(f"/v2/crm/reunioes/{meeting_id}/cancelar", data={"obs": "Viagem"})
+    admin.post(f"/v2/crm/reunioes/{meeting_id}/cancelar", data={"quem": "lead", "obs": "Viagem"})
     with app.app_context():  # sem nenhuma atividade no Foco
         V2Activity.query.filter_by(lead_id=lead_id, done=False).update({"cancelled": True})
         db.session.commit()

@@ -72,7 +72,7 @@ def test_mensagem_antiga_nao_perde_o_lead_que_volta_para_reagendar(app):
         db.session.commit()
     with app.app_context():
         meeting_id = V2Meeting.query.filter_by(lead_id=lead_id).one().id
-    admin.post(f"/v2/crm/reunioes/{meeting_id}/cancelar", data={"obs": "Viagem"})
+    admin.post(f"/v2/crm/reunioes/{meeting_id}/cancelar", data={"quem": "lead", "obs": "Viagem"})
     with app.app_context():
         lead = db.session.get(V2Lead, lead_id)
         assert lead.sdr_stage == "reagendar" and at.expire_whatsapp() == 0
