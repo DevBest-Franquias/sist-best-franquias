@@ -69,11 +69,11 @@ def crm_painel():
     def link(**change):
         return url_for("v2.crm_painel", **{**here, **change})
 
-    team_hours, sdr_hours = painel.hour_charts(data, rows) if section == "ligacoes" else (None, [])
+    hours = painel.hour_chart(data, rows, people) if section == "ligacoes" else None
     waiting = data.waiting if section in ("realizadas", "noshow") else []
     return render_template("v2/crm_painel.html", d=data, n=data.total, section=section, period=key, periods=painel.PERIODS,
                            columns=painel.COLUMNS[section], table=painel.TABLE, charts=painel.slot_charts(data, section), slots=data.slots(section), cell=painel.cell, with_rate=painel.with_rate,
-                           team_hours=team_hours, sdr_hours=sdr_hours, rows=rows, choices=[u for u in people if u.active],
+                           hours=hours, rows=rows, choices=[u for u in people if u.active],
                            chosen=chosen, link=link, today=today_br(), empty=painel.Num(), waiting=waiting, for_today=painel.for_today({u.id for u in shown}),
                            leads=crm.leads_by_id([m.lead_id for m in waiting]), **_common())
 

@@ -150,28 +150,6 @@
   document.addEventListener("click", function (e) { closePops(e.target); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePops(null, true); });
 
-  // 2.0.0-alfa.239: períodos do Painel, abertos para o lado pela setinha; clicar fora ou Esc recolhe
-  function periods(box, open) {
-    var more = box.querySelector("[data-pn-more]"), text = open ? "Recolher períodos" : "Outros períodos";
-    box.classList.toggle("is-open", open);
-    more.setAttribute("aria-expanded", String(open));
-    more.setAttribute("aria-label", text);
-    more.title = text;
-  }
-  document.addEventListener("click", function (e) {
-    var more = e.target.closest && e.target.closest("[data-pn-more]");
-    document.querySelectorAll("[data-pn-periods]").forEach(function (box) {
-      if (more && box.contains(more)) periods(box, !box.classList.contains("is-open"));
-      else if (!box.contains(e.target)) periods(box, false);
-    });
-  });
-  document.addEventListener("keydown", function (e) {
-    var box = e.key === "Escape" && document.querySelector("[data-pn-periods].is-open");
-    if (!box) return;
-    if (box.contains(document.activeElement)) box.querySelector("[data-pn-more]").focus();
-    periods(box, false);
-  });
-
   // conta da pessoa (foto no topo): fecha ao clicar fora e com Esc; Tema marca o modo em uso
   var meMenu = document.querySelector("[data-me-menu]");
   if (meMenu) {

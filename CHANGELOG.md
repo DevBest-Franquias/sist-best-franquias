@@ -9,6 +9,13 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.254] — 30/12/2026 · Painel: Hora a hora com uma barra por SDR; filtros lado a lado
+
+- Em cada hora aparece uma barra para **cada SDR**, com a cor dele e a quantidade de tentativas em cima. Ao passar o mouse, também as
+  atendidas de cada um e o total do time. Os gráficos pequenos de baixo saíram.
+- Com um SDR só (escolhido no filtro), o gráfico continua com tentativas e atendidas.
+- Os filtros de **período** e de **SDR** ficam lado a lado, à esquerda, no mesmo visual, e a lista dos dois abre para baixo.
+
 ## [2.0.0-alfa.253] — 30/12/2026 · Painel: a tabela Por SDR com todos os números
 
 - **Por SDR** mostra tudo de uma vez, nesta ordem: tentativas, contatos únicos, contatos novos e atendidas (com o % das tentativas),

@@ -1,14 +1,28 @@
 {#- Gráfico de barras do Painel do Comercial -#}
 {% macro legend(series) %}<ul class="pn-legend">{% for _name, title, c in series %}<li><i class="is-{{ c }}"></i>{{ title }}</li>{% endfor %}</ul>{% endmacro %}
 {#- numbers: escreve o valor em cima das barras (só com poucas colunas) -#}
-{% macro plot(b, label, numbers=False, mini=False) %}
-<div class="pn-plot{{ ' is-mini' if mini }}{{ ' has-n' if numbers }}" role="group" aria-label="{{ label }}">
+{% macro plot(b, label, numbers=False) %}
+<div class="pn-plot{{ ' has-n' if numbers }}" role="group" aria-label="{{ label }}">
   <div class="pn-axis" aria-hidden="true"><span>{{ b.top|num }}</span><span>{{ (b.top // 2)|num }}</span><span>0</span></div>
   <div class="pn-scroll"><div class="pn-cols" style="--cols: {{ b.rows|length }}">
     {% for short, long, n in b.rows %}
     <div class="pn-col" tabindex="0" data-pn-tip="{{ b.tip(long, n) }}" aria-label="{{ b.tip(long, n)|replace('|', ', ') }}">
       <div class="pn-bars">{% for name, _t, c in b.series %}{% set v = n|attr(name) %}<i class="is-{{ c }}" style="height: {{ b.height(n, name) }}%">{% if numbers and v %}<b>{{ v }}</b>{% endif %}</i>{% endfor %}</div>
-      <span class="pn-x{{ ' is-skip' if mini and loop.index0 % 3 }}">{{ short }}</span>
+      <span class="pn-x">{{ short }}</span>
+    </div>
+    {% endfor %}
+  </div></div>
+</div>
+{% endmacro %}
+{#- uma barra por pessoa em cada coluna, com o número em cima -#}
+{% macro people_plot(b, label) %}
+<div class="pn-plot is-people" role="group" aria-label="{{ label }}" style="--n: {{ b.people|length }}">
+  <div class="pn-axis" aria-hidden="true"><span>{{ b.top|num }}</span><span>{{ (b.top // 2)|num }}</span><span>0</span></div>
+  <div class="pn-scroll"><div class="pn-cols" style="--cols: {{ b.rows|length }}">
+    {% for short, tip, cells in b.rows %}
+    <div class="pn-col" tabindex="0" data-pn-tip="{{ tip|join('|') }}" aria-label="{{ tip|join(', ') }}">
+      <div class="pn-bars">{% for c, v, h in cells %}<i class="is-{{ c }}" style="height: {{ h }}%">{% if v %}<b>{{ v }}</b>{% endif %}</i>{% endfor %}</div>
+      <span class="pn-x">{{ short }}</span>
     </div>
     {% endfor %}
   </div></div>

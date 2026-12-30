@@ -134,17 +134,20 @@ def test_tela_por_perfil(app, time_sdr):
             assert page.status_code == 200 and "Por SDR" in page.get_data(as_text=True)
     page = admin.get(f"/v2/crm/?{datas}").get_data(as_text=True)
     assert "Hora a hora" in page and "Dia a dia" in page and "Ana Souza" in page and "Bia Lima" in page
-    assert "10h às 11h|Tentativas: 1|Atendidas: 0" in page and "meta" not in page.split('class="pn-tiles"')[1].split("</main>")[0].lower()
+    assert "10h às 11h|Ana Souza: 0 · atendidas: 0 (0%)|Bia Lima: 1 · atendidas: 0 (0%)|Time: 1" in page
+    assert "meta" not in page.split('class="pn-tiles"')[1].split("</main>")[0].lower()
     assert "Esquecida" in admin.get(f"/v2/crm/?parte=noshow&{datas}").get_data(as_text=True)
     # 2.0.0-alfa.229: as datas ficam na opção Personalizado, que mostra o período escolhido e segue ao trocar de SDR
-    assert "09/03/26 a 13/03/26</summary>" in page and '<input type="hidden" name="de" value="2026-03-09">' in page
-    assert "Personalizado</summary>" in admin.get("/v2/crm/").get_data(as_text=True)
-    # 2.0.0-alfa.239: o período em uso vem antes da setinha; os outros, depois dela
+    assert "<b>09/03/26 a 13/03/26</b>" in page
+    # 2.0.0-alfa.254: período e SDR lado a lado, no mesmo botão, com o escolhido nele e a lista embaixo
     for q, first in (("", "Hoje"), ("?periodo=mes", "Este mês"), (f"?{datas}", "09/03/26 a 13/03/26")):
-        bar = admin.get(f"/v2/crm/{q}").get_data(as_text=True).split("data-pn-periods>")[1].split('class="pn-tiles"')[0]
-        before, after = bar.split("data-pn-more", 1)
-        assert first in before and before.count("<a ") + before.count("<details") == 1 and "Mês passado" in after
-        assert after.count("periodo=") >= 5 and bar.count('class="pn-custom"') == 1
+        bar = admin.get(f"/v2/crm/{q}").get_data(as_text=True).split('class="pn-filters"')[1].split('class="pn-tiles"')[0]
+        when, who = bar.split('class="pn-drop"')[1:]
+        assert f"<b>{first}</b>" in when and when.count("<a ") == len(pn.PERIODS) and "Personalizado" in when
+        assert "<b>Todos os SDRs</b>" in who and who.count("<a ") == 3 and f"sdr={bia}" in who
+        assert q != f"?{datas}" or "de=2026-03-09" in who  # trocar de SDR mantém o período
+    bar = admin.get(f"/v2/crm/?{datas}&sdr={bia}").get_data(as_text=True).split('class="pn-filters"')[1]
+    assert "<b>Bia Lima</b>" in bar and f'name="sdr" value="{bia}"' in bar  # e trocar o período mantém o SDR
     # o SDR só vê os próprios números, mesmo pedindo os de outro
     page = login(app, "ana").get(f"/v2/crm/?{datas}&sdr={bia}").get_data(as_text=True)
     assert "A sua produção" in page and "Bia Lima" not in page and "Tentativas: 1" not in page

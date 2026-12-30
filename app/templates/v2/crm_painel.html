@@ -1,7 +1,7 @@
 {#- Painel do Comercial (2.0.0-alfa.223): produção dos SDRs. Regras de cada número em app/v2/painel.py -#}
 {% extends "v2/layout.html" %}
 {% from "v2/_crm.html" import person with context %}
-{% from "v2/_painel.html" import legend, plot %}
+{% from "v2/_painel.html" import legend, people_plot, plot %}
 {% block title %}Painel{% endblock %}
 
 {% macro val(num, name, pct) %}{% set v = num[name] if num is mapping else num|attr(name) %}{{ '—' if v is none else (v ~ '%' if pct else v|num) }}{% endmacro %}
@@ -16,27 +16,26 @@
 {% if not choices and not rows %}
 <section class="bp-panel"><p class="muted">{{ 'Ninguém tem a função SDR em Usuários.' if team else 'Por enquanto, o Painel mostra só os números dos SDRs.' }}</p></section>
 {% else %}
-{% macro one(k, v) %}<a class="{{ 'on' if k == period }}" {% if k == period %}aria-current="true"{% endif %} href="{{ link(periodo=k, de=None, ate=None) }}">{{ v }}</a>{% endmacro %}
-{% macro custom() %}<details class="pn-custom" data-pop><summary class="{{ 'on' if period == 'datas' }}">{{ icon('calendar', 14) }}{% if period == 'datas' %}{{ d.start.strftime('%d/%m/%y') }}{% if not d.one_day %} a {{ d.end.strftime('%d/%m/%y') }}{% endif %}{% else %}Personalizado{% endif %}</summary>
+{#- 2.0.0-alfa.254: período e SDR lado a lado, no mesmo botão, com a lista abrindo para baixo -#}
+{% macro drop(label, current) %}<details class="pn-drop" data-pop><summary aria-label="{{ label }}: {{ current }}"><b>{{ current }}</b>{{ icon('chevron-down', 16) }}</summary><div class="pn-menu">{{ caller() }}</div></details>{% endmacro %}
+{% macro option(url, on) %}<a class="{{ 'on' if on }}" {% if on %}aria-current="true"{% endif %} href="{{ url }}">{{ caller() }}{% if on %}{{ icon('check', 15) }}{% endif %}</a>{% endmacro %}
+{% set custom = period == 'datas' %}
+{% set shown = (d.start.strftime('%d/%m/%y') ~ ('' if d.one_day else ' a ' ~ d.end.strftime('%d/%m/%y'))) if custom else periods[period] %}
+<div class="pn-filters">
+  {% call drop('Período', shown) %}
+    {% for k, v in periods.items() %}{% call option(link(periodo=k, de=None, ate=None), k == period) %}<span>{{ v }}</span>{% endcall %}{% endfor %}
+    <details class="pn-custom" {{ 'open' if custom }}><summary class="{{ 'on' if custom }}"><span>Personalizado</span>{{ icon('chevron-down', 15) }}</summary>
       <form method="get" action="{{ url_for('v2.crm_painel') }}">
         <input type="hidden" name="parte" value="{{ section }}"><input type="hidden" name="periodo" value="datas">{% if chosen %}<input type="hidden" name="sdr" value="{{ chosen.id }}">{% endif %}
         <label class="field">De<input type="date" name="de" value="{{ d.start.isoformat() }}" max="{{ today.isoformat() }}" required></label>
         <label class="field">Até<input type="date" name="ate" value="{{ d.end.isoformat() }}" max="{{ today.isoformat() }}" required></label>
         <button class="btn btn-primary btn-sm" type="submit">Aplicar</button>
-      </form></details>{% endmacro %}
-<div class="pn-filters">
-  {#- só o período em uso aparece; a setinha abre os outros para o lado (2.0.0-alfa.239) -#}
-  <div class="bp-seg pn-periods" role="group" aria-label="Período" data-pn-periods>
-    {% if period == 'datas' %}{{ custom() }}{% else %}{{ one(period, periods[period]) }}{% endif %}
-    <button type="button" class="pn-more" data-pn-more aria-expanded="false" aria-label="Outros períodos" title="Outros períodos">{{ icon('chevron-right', 16) }}</button>
-    {% for k, v in periods.items() if k != period %}{{ one(k, v) }}{% endfor %}{% if period != 'datas' %}{{ custom() }}{% endif %}
-  </div>
-  {% if team %}<form method="get" action="{{ url_for('v2.crm_painel') }}" class="pn-form">
-    <input type="hidden" name="parte" value="{{ section }}"><input type="hidden" name="periodo" value="{{ period }}">
-    {% if period == 'datas' %}<input type="hidden" name="de" value="{{ d.start.isoformat() }}"><input type="hidden" name="ate" value="{{ d.end.isoformat() }}">{% endif %}
-    <select data-people-pick name="sdr" aria-label="SDR" onchange="this.form.submit()"><option value="">Todos os SDRs</option>{% for u in choices %}{{ person_option(u, chosen and chosen.id == u.id) }}{% endfor %}</select>
-    <noscript><button class="btn btn-sm" type="submit">Ver</button></noscript>
-  </form>{% endif %}
+      </form></details>
+  {% endcall %}
+  {% if team %}{% call drop('SDR', chosen.display_name if chosen else 'Todos os SDRs') %}
+    {% call option(link(sdr=None), not chosen) %}<span>Todos os SDRs</span>{% endcall %}
+    {% for u in choices %}{% call option(link(sdr=u.id), chosen and chosen.id == u.id) %}{{ avatar(u) }}<span>{{ u.display_name }}</span>{% endcall %}{% endfor %}
+  {% endcall %}{% endif %}
 </div>
 
 {#- os cinco números do período: cada um abre a sua análise embaixo -#}
@@ -107,12 +106,14 @@
 <section class="bp-panel" data-pn-views>
   <div class="bp-ph"><h3>Hora a hora</h3>{{ views([('grafico', 'Gráfico'), ('tabela', 'Tabela')]) }}</div>
   <div data-pn-pane="grafico">
-    {{ legend(team_hours.series) }}
-    {{ plot(team_hours, 'Tentativas e atendidas por hora', numbers=True) }}
-    {% if rows|length > 1 %}
-    <div class="pn-minis">{% for u, b in sdr_hours %}{% set r = d.by_sdr.get(u.id, empty) %}
-      <figure><figcaption><span class="pn-who">{{ avatar(u) }}{{ u.display_name }}</span><small class="muted">{{ r.tries|num }} tent. · {{ with_rate(r, 'answered') }} atend.</small></figcaption>{{ plot(b, 'Hora a hora de ' ~ u.display_name, mini=True) }}</figure>
-    {% endfor %}</div>
+    {% if hours.people is defined %}
+    {#- 2.0.0-alfa.254: uma barra para cada SDR, na cor dele, no lugar do gráfico do time e dos pequenos -#}
+    <p class="muted small">Tentativas de cada SDR em cada hora. Passe o mouse para ver as atendidas.</p>
+    <ul class="pn-legend">{% for u, c in hours.people %}<li><i class="is-{{ c }}"></i>{{ u.display_name }}</li>{% endfor %}</ul>
+    {{ people_plot(hours, 'Tentativas de cada SDR por hora') }}
+    {% else %}
+    {{ legend(hours.series) }}
+    {{ plot(hours, 'Tentativas e atendidas por hora', numbers=True) }}
     {% endif %}
   </div>
   <div data-pn-pane="tabela" hidden>

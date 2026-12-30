@@ -427,10 +427,33 @@ def slot_charts(panel: Panel, section: str) -> list[tuple[str, Bars]]:
     return [(title, bars(series, rows)) for title, series in CHARTS[section]]
 
 
-def hour_charts(panel: Panel, people: list[User]) -> tuple[Bars, list[tuple[User, Bars]]]:
-    """O time e cada SDR, estes na mesma escala para dar para comparar."""
-    series = CHARTS["ligacoes"][0][1]
-    label = lambda h: (f"{h:02d}h", f"{h:02d}h às {(h + 1) % 24:02d}h")  # noqa: E731
-    high = top(max(n.tries, n.answered) for n in panel.by_hour_sdr.values())
-    return (bars(series, [(*label(h), panel.by_hour.get(h)) for h in panel.hours]),
-            [(u, bars(series, [(*label(h), panel.by_hour_sdr.get((h, u.id))) for h in panel.hours], high)) for u in people])
+@dataclass
+class PeopleBars:
+    """Hora a hora com uma barra para cada SDR (2.0.0-alfa.254)."""
+    people: list  # (pessoa, cor em v2.css)
+    rows: list  # (rótulo, linhas da dica, [(cor, tentativas, altura em %)])
+    top: int
+
+
+COLORS = 6  # cores de SDR em v2.css (s1 a s6); do sétimo em diante, cinza
+
+
+def hour_chart(panel: Panel, people: list[User], everyone: list[User]) -> Bars | PeopleBars:
+    """Com uma pessoa só, tentativas e atendidas; com mais, as tentativas de cada uma, na cor dela em qualquer período."""
+    span = lambda h: f"{h:02d}h às {(h + 1) % 24:02d}h"  # noqa: E731
+    if len(people) < 2:
+        return bars(CHARTS["ligacoes"][0][1], [(f"{h:02d}h", span(h), panel.by_hour.get(h)) for h in panel.hours])
+    order = [u.id for u in sorted(everyone, key=lambda u: (not u.active, u.id))]
+    shown = sorted(people, key=lambda u: order.index(u.id))
+    colors = {u.id: f"s{order.index(u.id) + 1}" if order.index(u.id) < COLORS else "s0" for u in shown}
+    high = top(n.tries for n in panel.by_hour_sdr.values())
+
+    def line(name: str, num: Num) -> str:
+        return f"{name}: {num.tries} · atendidas: {with_rate(num, 'answered')}"
+
+    rows = []
+    for h in panel.hours:
+        nums = [(u, panel.by_hour_sdr.get((h, u.id), Num())) for u in shown]
+        tip = [span(h), *(line(u.display_name.replace("|", " "), n) for u, n in nums), line("Time", panel.by_hour.get(h, Num()))]
+        rows.append((f"{h:02d}h", tip, [(colors[u.id], n.tries, round(n.tries * 100 / high, 2)) for u, n in nums]))
+    return PeopleBars([(u, colors[u.id]) for u in shown], rows, high)
