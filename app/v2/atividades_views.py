@@ -10,8 +10,8 @@ from flask_login import current_user
 
 from ..models import db
 from . import atividades as at
-from . import bp, crm, power_hour
-from .models import V2Activity, V2Cadence, V2CallUser, V2Lead, V2LeadEvent, V2Meeting, V2Template
+from . import bp, cadencia, crm, power_hour
+from .models import V2Activity, V2Cadence, V2CadenceTask, V2CallUser, V2Lead, V2LeadEvent, V2Meeting, V2Template
 
 
 CALL_ON = "A ligação ainda está em andamento. Desligue e aguarde alguns segundos para salvar o resultado."
@@ -398,14 +398,70 @@ def crm_atividade_resposta(activity_id):
 
 # ------------------------------------------------------------------ Cadências e horário de operação
 
+def _pipeline(value) -> str:
+    return value if value in cadencia.PIPELINES else "sdr"
+
+
 @bp.route("/crm/cadencias")
 def crm_cadencias():
+    """Atividades da cadência de cada pipeline, por etapa (2.0.0-alfa.268); embaixo, as cadências anteriores e o horário."""
     cadence_id = request.args.get("editar", type=int)
     editing = db.session.get(V2Cadence, cadence_id) if cadence_id else None
     people = ops_people()
-    return render_template("v2/crm_cadencias.html", cadences=at.cadences(), templates=at.templates(),
+    pipe = _pipeline(request.args.get("pipeline"))
+    return render_template("v2/crm_cadencias.html", cadences=at.cadences(), templates=at.templates(), cad=cadencia, pipe=pipe,
+                           board=cadencia.board(pipe, crm.is_team()),
                            editing=editing, new=request.args.get("nova") == "1", ops=people, op_of=at.op_of,
                            op_summary=at.op_summary, weekdays=at.WEEKDAYS, wa_every=at.wa_every(), **_common())
+
+
+@bp.route("/crm/cadencias/atividade", methods=["GET", "POST"])
+def crm_cadencia_atividade():
+    """Janela de Nova atividade da cadência e de edição (id)."""
+    _team_only()
+    task_id = request.values.get("id", type=int)
+    task = db.session.get(V2CadenceTask, task_id) or abort(404) if task_id else None
+    if request.method == "POST":
+        try:
+            saved = cadencia.save(task, request.form, current_user.id)
+        except at.Refused as refused:
+            db.session.rollback()
+            flash(str(refused), "error")
+            return redirect(url_for("v2.crm_cadencia_atividade", id=task_id, pipeline=_pipeline(request.form.get("pipeline"))))
+        flash(f"{saved.title}: atividade {'atualizada' if task_id else 'criada'}.", "success")
+        return redirect(url_for("v2.crm_cadencias", pipeline=saved.funnel))
+    after = db.session.get(V2CadenceTask, request.args.get("depois", type=int) or 0)
+    pipe = task.funnel if task else after.funnel if after else _pipeline(request.args.get("pipeline"))
+    return render_template("v2/cadencia_atividade.html", task=task, pipe=pipe, after=after, stage=request.args.get("etapa", ""),
+                           cad=cadencia, others={k: [t for t in cadencia.tasks(k) if t.id != task_id] for k in cadencia.PIPELINES},
+                           templates=at.templates(), choices=crm.team_choices(), **_common())
+
+
+@bp.route("/crm/cadencias/atividade/<int:task_id>/situacao", methods=["POST"])
+def crm_cadencia_situacao(task_id):
+    _team_only()
+    task = db.session.get(V2CadenceTask, task_id) or abort(404)
+    try:
+        cadencia.set_status(task, request.form.get("situacao", ""), current_user.id)
+    except at.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        flash(f"{task.title}: {cadencia.STATUS[task.status].lower()}.", "success")
+    return redirect(url_for("v2.crm_cadencias", pipeline=task.funnel))
+
+
+@bp.route("/crm/cadencias/atividade/<int:task_id>/excluir", methods=["POST"])
+def crm_cadencia_atividade_excluir(task_id):
+    _team_only()
+    task = db.session.get(V2CadenceTask, task_id) or abort(404)
+    pipe = task.funnel
+    try:
+        cadencia.delete(task)
+    except at.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        flash("Atividade da cadência excluída. As que já foram criadas nos leads continuam.", "success")
+    return redirect(url_for("v2.crm_cadencias", pipeline=pipe))
 
 
 @bp.route("/crm/cadencias/salvar", methods=["POST"])
@@ -637,6 +693,8 @@ def data_export():
             "atividades": [row(a, act_cols) for a in V2Activity.query.order_by(V2Activity.id)],
             "reunioes": [row(m, meet_cols) for m in V2Meeting.query.order_by(V2Meeting.id)],
             "cadencias": [{"id": c.id, "nome": c.name, "padrao": c.is_default, "passos": c.steps} for c in at.cadences()],
+            "atividades_da_cadencia": [row(t, ["id", "funnel", "type", "title", "template_id", "owner_rule", "owner_id", "trigger",
+                                               "stage", "after_id", "days", "time_rule", "time_value", "status"]) for t in cadencia.tasks()],
             "mensagens": [{"id": t.id, "titulo": t.title, "texto": t.text} for t in at.templates()]}
     body = json.dumps(data, ensure_ascii=False, indent=1)
     name = f"bestpipe-dados-{crm.now_br():%Y-%m-%d}.json"

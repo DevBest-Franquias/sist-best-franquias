@@ -9,6 +9,15 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.268] — 31/12/2026 · Cadência por atividade
+
+- **Cadências** passa a ser o cadastro das atividades que o sistema cria sozinho, por pipeline (SDR, Closer e Onboarding) e por etapa do Kanban.
+- Cada atividade tem tipo, mensagem, responsável (quem fez a ação, SDR, closer, implantador ou um usuário), prazo **D + número** e horário (certo, o mesmo da criação, minutos depois, início do expediente ou turno contrário).
+- É criada quando o lead entra em uma etapa ou quando outra atividade da cadência é encerrada. Se o lead sai da etapa, a sequência para.
+- Situação **Em teste** (só quando um administrador ou líder age), **Ativa** ou **Pausada**.
+- Mensagem da cadência sem resposta em 2 dias úteis: a atividade é encerrada e a próxima é criada, sem levar o lead para Perdido.
+- As automações e cadências que já existiam continuam iguais.
+
 ## [2.0.0-alfa.267] — 30/12/2026 · Indicador obrigatório no KPI
 
 - **Novo KPI** só é salvo com o indicador do time ou de pelo menos um colaborador, como na Nova meta. Os KPIs já criados sem número continuam como estão.

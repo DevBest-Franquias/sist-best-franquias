@@ -2,10 +2,39 @@
 {% block title %}Cadências{% endblock %}
 {% block content %}
 <div class="v2-head bp-head">
-  <div class="grow"><h1>Cadências</h1><p class="muted">Sequências de atividades que o sistema cria para o SDR.</p></div>
-  {% if team and not (editing or new) %}<a class="btn btn-sm" href="{{ url_for('v2.crm_cadencias', nova=1) }}">{{ icon('plus', 14) }}Nova cadência</a>{% endif %}
+  <div class="grow"><h1>Cadências</h1><p class="muted">Atividades padronizadas que o sistema cria sozinho em cada pipeline.</p></div>
+  {% if team %}<a class="btn btn-primary btn-sm" href="{{ url_for('v2.crm_cadencia_atividade', pipeline=pipe) }}" data-modal>{{ icon('plus', 14) }}Nova atividade</a>{% endif %}
 </div>
 
+<div class="cad-top"><nav class="bp-seg" aria-label="Pipeline">{% for key, label in cad.PIPELINES.items() %}<a class="{{ 'on' if key == pipe }}" {{ 'aria-current=page' if key == pipe }} href="{{ url_for('v2.crm_cadencias', pipeline=key) }}">{{ label }}</a>{% endfor %}</nav></div>
+{% if team %}<div class="bp-hint">{{ icon('info', 16) }}<span><b>Em teste</b>: a atividade só é criada quando um administrador ou líder move o lead ou encerra a atividade anterior. <b>Ativa</b>: vale para todos.</span></div>{% endif %}
+
+<section class="bp-panel cad-board">
+  {% for st in board %}
+  <div class="cad-stage">
+    <div class="cad-stage-h"><h3>{{ st.label }}</h3>{% if st.auto %}<span class="muted small">O sistema já cria: {{ st.auto }}</span>{% endif %}
+      {% if team %}<a class="icon-btn" href="{{ url_for('v2.crm_cadencia_atividade', pipeline=pipe, etapa=st.key) }}" data-modal aria-label="Nova atividade em {{ st.label }}" title="Nova atividade nesta etapa">{{ icon('plus', 15) }}</a>{% endif %}</div>
+    {% for t, depth in st.rows %}
+    <div class="cad-row{{ ' is-after' if depth }}{{ ' is-off' if t.status == 'pausada' }}" style="--n:{{ [depth, 6]|min }}">
+      <span class="cad-ico" title="{{ types[t.type] }}">{{ icon(type_icons[t.type], 16) }}</span>
+      <div class="grow"><b>{{ t.title }}</b><span class="muted small">{{ cad.when_text(t) }} · {{ cad.owner_text(t, people) }}{% if depth %} · depois de encerrar a anterior{% endif %}</span></div>
+      {% if team %}
+      <form method="post" action="{{ url_for('v2.crm_cadencia_situacao', task_id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select class="cad-st is-{{ t.status }}" name="situacao" aria-label="Situação de {{ t.title }}" onchange="this.form.submit()">{% for key, label in cad.STATUS.items() %}<option value="{{ key }}" {{ 'selected' if key == t.status }}>{{ label }}</option>{% endfor %}</select></form>
+      <span class="cad-btns">
+        <a class="icon-btn" href="{{ url_for('v2.crm_cadencia_atividade', depois=t.id) }}" data-modal aria-label="Nova atividade depois de {{ t.title }}" title="Nova atividade depois desta">{{ icon('plus', 15) }}</a>
+        <a class="icon-btn" href="{{ url_for('v2.crm_cadencia_atividade', id=t.id) }}" data-modal aria-label="Editar {{ t.title }}" title="Editar">{{ icon('pencil', 14) }}</a>
+        <form method="post" action="{{ url_for('v2.crm_cadencia_atividade_excluir', task_id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" aria-label="Excluir {{ t.title }}" title="Excluir" data-confirm="Excluir {{ t.title }} da cadência?">{{ icon('trash', 14) }}</button></form>
+      </span>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</section>
+
+<details class="bp-more cad-old" {{ 'open' if editing or new }}>
+<summary>{{ icon('history', 14) }}Cadências anteriores ({{ cadences|length }})</summary>
+<p class="muted small">Continuam funcionando como antes, junto com as atividades de cima.{% if team and not (editing or new) %} <a href="{{ url_for('v2.crm_cadencias', nova=1) }}">Nova cadência</a>{% endif %}</p>
 <div class="bp-hint">{{ icon('info', 16) }}<span><b>Cadência de tentativas de ligação (automática):</b> ao mover um lead de Lead novo para <b>Tentativa de contato</b>, o sistema cria a <b>T1 - Primeira tentativa de ligação</b>. Se a T1 não conectar, cria a <b>T2 - Segunda tentativa de ligação</b> na mesma etapa: T1 feita de manhã → T2 à tarde do mesmo dia; T1 feita à tarde → T2 na manhã do próximo dia de operação. Na T2 vale a <b>intensidade de mensagens</b>: se a T2 não conectar e completar as tentativas configuradas ({{ wa_every }} hoje), o sistema cria a atividade <b>Enviar WhatsApp</b> na mesma etapa; se não completar, o lead vai para <b>Perdido</b>. Depois do envio, contam 2 dias úteis do SDR: sem resposta, o lead vai sozinho para <b>Perdido</b>. Tudo respeita o horário de operação de cada colaborador.</span></div>
 
 {% if team and (editing or new) %}
@@ -59,6 +88,8 @@
   {% if not c.is_default %}<p class="muted small">Escolhida em Bases de leads → Criar cards no Pipeline. Começa quando o SDR dá o play no card: todos os passos são agendados de uma vez.</p>{% endif %}
 </section>
 {% endfor %}
+
+</details>
 
 <section class="bp-panel" id="horario">
   <div class="bp-ph"><h3>Horário de operação</h3><span class="muted small">As atividades automáticas e os prazos respeitam o horário de cada pessoa</span></div>

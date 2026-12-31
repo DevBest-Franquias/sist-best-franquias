@@ -301,6 +301,9 @@ class V2Activity(db.Model):
     free_text = db.Column(db.Boolean, nullable=False, default=False)  # Texto livre: o WhatsApp abre sem mensagem pronta
     # 2.0.0-alfa.260: cópia do que foi salvo ao concluir (respostas, etapa e próximo passo), para a janela dos detalhes
     saved_json = db.Column(db.Text)
+    # 2.0.0-alfa.268: criada pela cadência: qual atividade cadastrada e em que etapa ("sdr:tentativa") a sequência começou
+    cadence_task_id = db.Column(db.Integer)
+    cadence_stage = db.Column(db.String(40))
     created_at = db.Column(db.DateTime, nullable=False)
     created_by = db.Column(db.Integer)
 
@@ -314,6 +317,32 @@ class V2Activity(db.Model):
 
     def save_detail(self, **more) -> None:
         self.saved_json = json.dumps({**self.saved, **more}, ensure_ascii=False)
+
+
+class V2CadenceTask(db.Model):
+    """Atividade padronizada da cadência (2.0.0-alfa.268): o que o sistema cria, para quem, quando e o que a dispara
+    (cadencia.py)."""
+
+    __tablename__ = "v2_cadence_task"
+
+    id = db.Column(db.Integer, primary_key=True)
+    funnel = db.Column(db.String(20), nullable=False, index=True)  # sdr | vendas | onboarding
+    type = db.Column(db.String(20), nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    template_id = db.Column(db.Integer)
+    owner_rule = db.Column(db.String(20), nullable=False)  # quem | sdr | closer | implantador | pessoa
+    owner_id = db.Column(db.Integer)  # só com owner_rule = pessoa
+    trigger = db.Column(db.String(20), nullable=False)  # etapa | atividade
+    stage = db.Column(db.String(20))
+    after_id = db.Column(db.Integer, index=True)  # V2CadenceTask.id
+    days = db.Column(db.Integer, nullable=False, default=0)
+    time_rule = db.Column(db.String(20), nullable=False)  # fixo | mesmo | depois | inicio | turno
+    time_value = db.Column(db.String(10), nullable=False, default="")  # "10:00" (fixo) ou minutos (depois)
+    status = db.Column(db.String(20), nullable=False, default="teste")  # teste | ativa | pausada
+    created_at = db.Column(db.DateTime, nullable=False)
+    created_by = db.Column(db.Integer)
+    updated_at = db.Column(db.DateTime)
+    updated_by = db.Column(db.Integer)
 
 
 class V2Cadence(db.Model):

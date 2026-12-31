@@ -30,7 +30,7 @@ from ..goals import now_br
 from ..models import User, db
 from ..pipedrive import to_brasilia
 from . import variacoes
-from .models import V2Activity, V2Cadence, V2Document, V2Lead, V2LeadEvent, V2Meeting, V2Message, V2Template
+from .models import V2Activity, V2Cadence, V2CadenceTask, V2Document, V2Lead, V2LeadEvent, V2Meeting, V2Message, V2Template
 
 TYPES = {"ligacao": "Ligação", "whatsapp": "WhatsApp", "ligacao_whatsapp": "Ligação + WhatsApp",
          "video": "Videoconferência"}
@@ -465,6 +465,10 @@ def save_slots(form, user_id: int) -> None:
         if changed:
             cadence.steps_json = json.dumps(steps, ensure_ascii=False)
             cadence.updated_at, cadence.updated_by = now_br(), user_id
+    for task in V2CadenceTask.query.filter(V2CadenceTask.type.in_(HAS_WA)):
+        value = form.get(f"msg_task_{task.id}", type=int)
+        if value in ids and value != task.template_id:
+            task.template_id, task.updated_at, task.updated_by = value, now_br(), user_id
     db.session.commit()
 
 
@@ -488,6 +492,13 @@ def message_links() -> list[dict]:
                 rows.append({"name": step.get("title") or "Passo", "who": "SDR",
                              "when": f"Cadência {cadence.name}, dia {int(step.get('day') or 0)}",
                              "field": f"msg_cad_{cadence.id}_{index}", "template": own, "text": own.text if own else ""})
+    from . import cadencia
+
+    for task in cadencia.tasks():
+        if task.type in HAS_WA and task.status == "ativa":  # em teste, a mensagem segue livre para as atividades à mão
+            own = by_id.get(task.template_id) or chosen["outras"]
+            rows.append({"name": task.title, "who": cadencia.PIPELINES[task.funnel], "when": f"Cadência, {cadencia.when_text(task)}",
+                         "field": f"msg_task_{task.id}", "template": own, "text": own.text if own else ""})
     return rows
 
 
@@ -630,9 +641,13 @@ def closed_of(lead: V2Lead) -> list[V2Activity]:
             .order_by(V2Activity.done_at.desc()).all())
 
 
-def cancel_open(lead: V2Lead, why: str, *, kinds=None, owner_id: int | None = None, exclude_kinds=()) -> int:
+def cancel_open(lead: V2Lead, why: str, *, kinds=None, owner_id: int | None = None, exclude_kinds=(),
+                keep_stage: str | None = None) -> int:
+    """keep_stage: as que a cadência acabou de criar na etapa para onde o lead foi ("sdr:reagendar") ficam."""
     now, count = now_br(), 0
     for activity in open_of(lead):
+        if keep_stage and activity.cadence_stage == keep_stage:
+            continue
         if (kinds is not None and activity.kind not in kinds) or activity.kind in exclude_kinds:
             continue
         if owner_id is not None and activity.owner_id != owner_id:
@@ -659,7 +674,7 @@ def close_rest(lead: V2Lead, why: str, current: int | None = None) -> None:
 
 def before_meeting(activity: V2Activity, lead: V2Lead) -> bool:
     """Atividade que já existia (ou mensagem que já tinha saído) quando uma reunião do lead foi agendada."""
-    if activity.kind in ("meeting", "confirm"):
+    if activity.kind in ("meeting", "confirm") or (activity.cadence_stage or "").startswith(("sdr:reuniao", "sdr:realizada", "vendas:")):
         return False
     since = activity.wait_from or activity.created_at
     return since is not None and db.session.query(
@@ -708,6 +723,17 @@ def _t2_step() -> dict:
 # ------------------------------------------------------------------ ganchos nas mudanças do funil (crm.py)
 
 def on_stage(lead: V2Lead, funnel: str, from_stage: str | None, to_stage: str | None, user_id: int | None) -> None:
+    from . import cadencia
+
+    changed = from_stage != to_stage
+    if changed and from_stage and (funnel, to_stage) != ("sdr", "reuniao"):  # em reuniao, on_meeting cuida
+        cadencia.leave(lead, f"{funnel}:{from_stage}")
+    _on_stage(lead, funnel, from_stage, to_stage, user_id)
+    if changed and to_stage:
+        cadencia.enter(lead, funnel, to_stage, user_id)
+
+
+def _on_stage(lead: V2Lead, funnel: str, from_stage: str | None, to_stage: str | None, user_id: int | None) -> None:
     if funnel == "sdr":
         if from_stage == "novo" and to_stage == "tentativa":
             db.session.flush()
@@ -729,7 +755,7 @@ def on_stage(lead: V2Lead, funnel: str, from_stage: str | None, to_stage: str | 
             cancel_open(lead, "Encerrada: contrato assinado" if to_stage == "ganho" else "Cancelada: lead perdido")
         if to_stage is None and lead.closer_id:
             cancel_open(lead, "Encerrada: saiu do funil de vendas", owner_id=lead.closer_id,
-                        exclude_kinds=("meeting",))
+                        exclude_kinds=("meeting",), keep_stage=f"sdr:{lead.sdr_stage}")
 
 
 def confirm_due(starts_at: datetime, now: datetime | None = None) -> datetime | None:
@@ -746,8 +772,12 @@ def confirm_due(starts_at: datetime, now: datetime | None = None) -> datetime | 
 def on_meeting(lead: V2Lead, meeting: V2Meeting, user_id: int | None, keep: int | None = None) -> None:
     """Reunião agendada: cria a reunião do closer e a confirmação do SDR. As atividades abertas seguem até alguém
     marcar o check (2.0.0-alfa.135). keep: a atividade em que a reunião foi agendada."""
+    from . import cadencia
+
     db.session.flush()
     close_rest(lead, "Encerrada: reunião agendada", keep)
+    for stage in ("tentativa", "retorno", "reagendar"):
+        cadencia.leave(lead, f"sdr:{stage}", keep)
     first = lead.name.split()[0] if lead.name else "o potencial franqueado"
     # 2.0.0-alfa.91: da segunda reunião em diante, a atividade diz que é remarcação e qual
     before = V2Meeting.query.filter(V2Meeting.lead_id == lead.id, V2Meeting.id != meeting.id).count()
@@ -989,7 +1019,9 @@ def _sdr_results(activity: V2Activity, lead: V2Lead) -> list[Result]:
                        next={"type": "ligacao", "hours": 1, "title": "Retomar contato (sem interesse na reunião)"})]
     if stage not in ("tentativa", "retorno", "reagendar"):
         return out
-    return [Result("agendou", "Reunião agendada com o closer", to="reuniao", meet=True, no_next=True),
+    # 2.0.0-alfa.268: na da cadência dá para encerrar e seguir na etapa, e a próxima da sequência é criada
+    done = [Result("feita", "Atividade feita, segue na mesma etapa")] if activity.cadence_task_id else []
+    return done + [Result("agendou", "Reunião agendada com o closer", to="reuniao", meet=True, no_next=True),
             Result("ligar_depois", "Pediu para falar depois", to="retorno", ret=True),
             Result("sem_interesse", "Sem interesse", to="perdido", loss="Sem interesse no momento"),
             Result("invalido", "Número inválido / não é a pessoa", to="perdido", loss="Contato inválido")]
@@ -1160,6 +1192,11 @@ def return_title(lead: V2Lead) -> str:
 
 def suggestion(result: Result, activity: V2Activity, lead: V2Lead) -> dict | None:
     """Próximo passo sugerido pelo resultado (o formulário mostra e a pessoa pode mudar, menos no automático)."""
+    from . import cadencia
+
+    planned = cadencia.follow(result, activity, lead)
+    if planned is not None:
+        return planned or None
     if result.no_next or (result.to in ("perdido", "perda", "ganho")):
         return None
     owner = _owner_for(result, activity, lead)
@@ -1232,19 +1269,22 @@ def answered(activity: V2Activity) -> bool:
 
 
 def close_answered(activity: V2Activity, lead: V2Lead, user_id: int) -> str:
+    from . import cadencia
+
     if not answered(activity):
         raise Refused("Essa atividade não está mais em Respondido. Atualize a página.")
     now = now_br()
     activity.done, activity.done_at, activity.done_by = True, now, user_id
     activity.result, activity.result_label = "feita", "Respondido"
     lead.updated_at = now
+    cadencia.on_close(activity, lead, user_id)
     db.session.commit()
     return "Atividade encerrada." if open_of(lead) else "Atividade encerrada. O lead ficou sem próximo passo: agende uma atividade."
 
 
 def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
     """Conclui a atividade com o resultado escolhido. Devolve a mensagem para a pessoa."""
-    from . import crm
+    from . import cadencia, crm
 
     if not activity.is_open:
         raise Refused("Essa atividade já foi concluída.")
@@ -1326,7 +1366,12 @@ def complete(activity: V2Activity, lead: V2Lead, form, user_id: int) -> str:
         lead_open = lead.onb_stage in crm.ONB_OPEN
     else:
         lead_open = lead.sdr_stage != "perdido" and lead.sales_stage not in ("ganho", "perda")
-    if sug is not None and sug.get("auto") and lead_open:
+    planned = [] if result.ret else cadencia.on_close(activity, lead, user_id)  # a sequência da cadência (2.0.0-alfa.268)
+    if planned:
+        created = planned[0]
+    elif sug is not None and sug.get("cad"):
+        pass  # as da nova etapa já foram criadas quando o lead entrou nela
+    elif sug is not None and sug.get("auto") and lead_open:
         owner = sug.get("owner") or lead.sdr_id or activity.owner_id
         created = create(lead, sug["type"], sug["title"], sug["due"], owner, user_id, kind=sug.get("kind"),
                          template_id=sug.get("template"), auto=True, fit=False)
@@ -1461,7 +1506,9 @@ def reply_status(activity: V2Activity) -> str | None:
 def loses_without_reply(activity: V2Activity, lead: V2Lead) -> bool:
     """Sem resposta no prazo, o lead vai sozinho para Perdido? Só na prospecção do SDR: com reunião marcada, com o
     closer ou no onboarding, o lead já avançou e a falta de uma resposta não pode tirá-lo do funil."""
-    if lead.sales_stage or lead.onb_stage or activity.kind in ("confirm", "meeting"):
+    from . import cadencia
+
+    if lead.sales_stage or lead.onb_stage or activity.kind in ("confirm", "meeting") or cadencia.continues(activity, lead):
         return False
     if lead.sdr_stage == "tentativa":
         return True
@@ -1474,7 +1521,11 @@ def reply_tip(activity: V2Activity, lead: V2Lead) -> str:
     if reply_status(activity) == "nao_existe":
         return ("Este telefone não tem WhatsApp, e o prazo de resposta parou. Fale por ligação e conclua a atividade com o "
                 "resultado. Se corrigir o telefone do lead, use Reenviar mensagem.")
+    from . import cadencia
+
     text = 'Caso o cliente responda a mensagem, mude o status para "Respondido".'
+    if cadencia.continues(activity, lead):
+        return text + " Sem isso, em 2 dias úteis a atividade é encerrada sozinha e a cadência segue."
     if loses_without_reply(activity, lead):
         return text + " Sem isso, em 2 dias úteis o lead vai automaticamente para Perdido, como sem resposta."
     return text + " O prazo de resposta é de 2 dias úteis."
@@ -1504,8 +1555,8 @@ def set_reply(activity: V2Activity, lead: V2Lead, status: str, user_id: int) -> 
 def wa_locked(lead: V2Lead, activity: V2Activity | None = None) -> bool:
     """No funil de prospecção, enquanto o lead não respondeu (Lead novo e Tentativa de contato), o contato é só por
     ligação: o WhatsApp só sai pela atividade de envio liberada pela intensidade de mensagens ou pela que a pessoa
-    agendou à mão (2.0.0-alfa.259)."""
-    if activity is not None and (activity.kind == "wa_send" or activity.manual or reply_status(activity)):
+    agendou à mão (2.0.0-alfa.259) ou a cadência criou (2.0.0-alfa.268)."""
+    if activity is not None and (activity.kind == "wa_send" or activity.manual or activity.cadence_task_id or reply_status(activity)):
         return False
     return not lead.sales_stage and lead.sdr_stage in ("novo", "tentativa")
 
@@ -1702,8 +1753,9 @@ def register_whatsapp(lead: V2Lead, activity: V2Activity, template: V2Template |
 
 
 def expire_whatsapp() -> int:
-    """Mensagem sem resposta em 2 dias úteis: o lead que está na prospecção do SDR vai sozinho para Perdido."""
-    from . import crm
+    """Mensagem sem resposta em 2 dias úteis: o lead que está na prospecção do SDR vai sozinho para Perdido. Se a cadência
+    ainda tem o que fazer na etapa, só a atividade é encerrada, e a sequência segue (2.0.0-alfa.268)."""
+    from . import cadencia, crm
 
     now = now_br()
     waiting = (V2Activity.query.filter((V2Activity.kind == "wa_wait") | V2Activity.wait_from.isnot(None),
@@ -1712,7 +1764,15 @@ def expire_whatsapp() -> int:
     count = 0
     for activity in waiting:
         lead = db.session.get(V2Lead, activity.lead_id)
-        if lead is None or not loses_without_reply(activity, lead):
+        if lead is None:
+            continue
+        if cadencia.continues(activity, lead):
+            activity.done, activity.done_at = True, now
+            activity.result, activity.result_label = "wa_nao", "Sem resposta em 2 dias úteis (automático)"
+            cadencia.on_close(activity, lead, activity.created_by)
+            count += 1
+            continue
+        if not loses_without_reply(activity, lead):
             continue
         activity.done, activity.done_at = True, now
         activity.result, activity.result_label = "wa_nao", "Sem resposta em 2 dias úteis (automático)"

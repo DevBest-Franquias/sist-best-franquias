@@ -3214,3 +3214,41 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .bp-actrow { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
 .bp-actrow > .field { flex: 1 1 220px; min-width: 0; }
 .bp-cbody > .bp-actrow { row-gap: var(--space-3); }
+
+/* Cadências por atividade, nas etapas de cada pipeline (2.0.0-alfa.268) */
+.cad-top { margin-bottom: var(--space-3); }
+.bp-panel.cad-board { gap: 0; padding-block: 6px; }
+.cad-stage { padding: 12px 0; }
+.cad-stage + .cad-stage { border-top: 1px solid var(--border-subtle); }
+.cad-stage-h { display: flex; align-items: center; gap: 4px 12px; }
+.cad-stage-h h3 { margin: 0; font-size: 15px; }
+.cad-stage-h .icon-btn { margin-left: auto; flex: none; }
+.cad-row { display: flex; align-items: center; gap: 12px; margin: 8px 0 0 calc(var(--n) * 28px); padding: 10px 12px; border-radius: 14px; background: var(--surface-subtle); position: relative; }
+.cad-row.is-after::before { content: ""; position: absolute; left: -15px; top: -9px; height: calc(50% + 9px); width: 14px; border: solid var(--border-strong); border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 10px; }
+.cad-row.is-off > :is(.cad-ico, .grow) { opacity: .55; }
+.cad-row .grow { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cad-row .grow b { color: var(--text-strong); overflow-wrap: anywhere; }
+.cad-row form { margin: 0; }
+.cad-ico { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--tint-2); color: var(--text-brand); }
+.cad-btns { display: flex; gap: 2px; flex: none; }
+.cad-row select.cad-st { margin: 0; width: auto; height: 32px; min-height: 0; padding-block: 0; font-size: 13px; font-weight: 600; border-radius: var(--radius-pill); }
+.cad-row select.is-ativa { color: var(--success); }
+.cad-row select.is-teste { color: var(--warning-text, var(--warning)); }
+.cad-old { margin-bottom: var(--space-4); }
+.cad-time { display: grid; grid-template-columns: 130px minmax(0, 1fr) 120px; gap: 12px; }
+.cad-time > .field { min-width: 0; }
+.cad-time > .field:nth-child(2):not(:has(~ .field:not([hidden]))) { grid-column: 2 / -1; }
+.cad-d { display: flex; align-items: center; gap: 10px; }
+.kp-modal .field .cad-d { margin: 0; }
+.kp-modal .field .cad-d input { margin: 0; }
+.cad-d b { flex: none; font-size: 16px; color: var(--text-strong); }
+.kp-modal .cad-note { margin: calc(-1 * var(--space-1)) 0 var(--space-3); }
+@media (max-width: 640px) {
+  .cad-row { flex-wrap: wrap; margin-left: calc(min(var(--n), 2) * 16px); }
+  .cad-row .grow { flex-basis: calc(100% - 50px); }
+  .cad-stage-h { flex-wrap: wrap; }
+  .cad-stage-h h3 { flex: 1; }
+  .cad-stage-h .muted { order: 3; flex-basis: 100%; }
+  .cad-time { grid-template-columns: 110px minmax(0, 1fr); }
+  .cad-time > .field:nth-child(n + 3) { grid-column: 1 / -1; }
+}

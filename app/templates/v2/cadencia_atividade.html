@@ -1,0 +1,41 @@
+{% extends "v2/layout.html" %}
+{% set back = url_for('v2.crm_cadencias', pipeline=pipe) %}
+{% set by_after = task.trigger == 'atividade' if task else after is not none %}
+{% set rule = task.time_rule if task else 'fixo' %}
+{% block title %}{{ 'Editar atividade' if task else 'Nova atividade' }}{% endblock %}
+{% block content %}
+<div class="bp-modal kp-modal" data-modal-body>
+  <header class="dialog-head"><div><h2>{{ 'Editar atividade da cadência' if task else 'Nova atividade da cadência' }}</h2><p class="muted">{{ 'A mudança vale para as próximas criadas.' if task else 'Ela será criada sozinha, sempre igual.' }}</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
+  <form method="post" action="{{ url_for('v2.crm_cadencia_atividade') }}" data-cad-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if task %}<input type="hidden" name="id" value="{{ task.id }}">{% endif %}
+    <div class="kp-two">
+      <label class="field"><span>Pipeline</span><select name="pipeline" data-list>{% for key, label in cad.PIPELINES.items() %}<option value="{{ key }}" {{ 'selected' if key == pipe }}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="field"><span>Tipo</span><select name="tipo" data-list>{% for key, label in types.items() %}<option value="{{ key }}" {{ 'data-wa' if key in has_wa }} {{ 'selected' if task and key == task.type }}>{{ label }}</option>{% endfor %}</select></label>
+    </div>
+    <label class="field"><span>O que fazer <span class="req">*</span></span><input name="titulo" maxlength="200" required autocomplete="off" value="{{ task.title if task else '' }}" placeholder="Ex.: Primeira ligação"></label>
+    <label class="field" data-cad-show="wa"><span>Mensagem <span class="req">*</span></span><select name="mensagem" data-list required><option value="">Selecione</option>{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if task and task.template_id == t.id }}>{{ t.title }}</option>{% endfor %}</select></label>
+    <div class="kp-two">
+      <label class="field"><span>Responsável</span><select name="responsavel" data-list>{% for key, label in cad.OWNERS.items() %}<option value="{{ key }}" {{ 'selected' if key == (task.owner_rule if task else {'sdr': 'sdr', 'vendas': 'closer', 'onboarding': 'implantador'}[pipe]) }}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="field" data-cad-show="pessoa"><span>Usuário <span class="req">*</span></span><select name="pessoa" data-people-pick required><option value="">Selecione</option>{% for u in choices %}{{ person_option(u, task is not none and task.owner_id == u.id) }}{% endfor %}</select></label>
+    </div>
+    <div class="kp-two">
+      <label class="field"><span>Quando será criada</span><select name="gatilho" data-list>{% for key, label in cad.TRIGGERS.items() %}<option value="{{ key }}" {{ 'selected' if (key == 'atividade') == by_after }}>{{ label }}</option>{% endfor %}</select></label>
+      {% for key in cad.PIPELINES %}
+      <label class="field" data-cad-show="etapa:{{ key }}"><span>Etapa do Kanban <span class="req">*</span></span><select name="etapa_{{ key }}" data-list required><option value="">Selecione</option>{% for k, label in cad.stages(key) %}<option value="{{ k }}" {{ 'selected' if key == pipe and k == (task.stage if task else stage) }}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="field" data-cad-show="atividade:{{ key }}"><span>Depois de encerrar <span class="req">*</span></span><select name="depois_{{ key }}" data-list required><option value="">{{ 'Selecione' if others[key] else 'Nenhuma atividade neste pipeline' }}</option>{% for t in others[key] %}<option value="{{ t.id }}" {{ 'selected' if t.id == (task.after_id if task else after.id if after else 0) }}>{{ t.title }}</option>{% endfor %}</select></label>
+      {% endfor %}
+    </div>
+    <p class="muted small cad-note" data-cad-show="seq">Só é criada se o lead continuar na mesma etapa. Se ele mudar de etapa ou combinar um retorno, a sequência para.</p>
+    <div class="cad-time">
+      <label class="field"><span>Prazo</span><span class="cad-d"><b>D +</b><input type="number" name="dias" min="0" max="{{ cad.MAX_DAYS }}" required inputmode="numeric" value="{{ task.days if task else 0 }}" aria-label="Dias depois"></span></label>
+      <label class="field"><span>Horário</span><select name="horario" data-list>{% for key, label in cad.TIMES.items() %}<option value="{{ key }}" {{ 'selected' if key == rule }}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="field" data-cad-show="fixo"><span>Hora <span class="req">*</span></span><input type="time" name="hora" required value="{{ task.time_value if task and rule == 'fixo' else '10:00' }}"></label>
+      <label class="field" data-cad-show="depois"><span>Minutos <span class="req">*</span></span><input type="number" name="minutos" min="0" max="{{ cad.MAX_MINUTES }}" required inputmode="numeric" value="{{ task.time_value if task and rule == 'depois' else '30' }}"></label>
+    </div>
+    <p class="muted small cad-note">D+0 é o mesmo dia. Sem expediente do responsável nesse dia ou horário, vai para o próximo expediente.</p>
+    <label class="field"><span>Situação</span><select name="situacao" data-list>{% for key, label in cad.STATUS.items() %}<option value="{{ key }}" {{ 'selected' if key == (task.status if task else 'teste') }}>{{ {'teste': 'Em teste: só quando um administrador ou líder age', 'ativa': 'Ativa: vale para todos', 'pausada': 'Pausada: não é criada'}[key] }}</option>{% endfor %}</select></label>
+    <div class="form-actions"><a class="btn" href="{{ back }}" data-dialog-close>Cancelar</a><button class="btn btn-primary" type="submit">{{ icon('check', 15) }}Salvar atividade</button></div>
+  </form>
+</div>
+{% endblock %}

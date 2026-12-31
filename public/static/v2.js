@@ -1732,6 +1732,27 @@
       form.addEventListener("change", function (e) { if (e.target.name === "resultado") { formNote(form, ""); sync(); } });
       sync();
     });
+    // atividade da cadência (2.0.0-alfa.268): só aparecem os campos do que foi escolhido
+    root.querySelectorAll("form[data-cad-form]").forEach(function (form) {
+      var usual = { sdr: "sdr", vendas: "closer", onboarding: "implantador" }, pipe = form.pipeline.value;
+      var sync = function () {
+        var on = [form.gatilho.value + ":" + form.pipeline.value, form.horario.value, form.responsavel.value];
+        if (form.tipo.selectedOptions[0].hasAttribute("data-wa")) on.push("wa");
+        if (form.gatilho.value === "atividade") on.push("seq");
+        form.querySelectorAll("[data-cad-show]").forEach(function (box) {
+          box.hidden = on.indexOf(box.dataset.cadShow) < 0;
+          box.querySelectorAll("input, select").forEach(function (f) { f.disabled = box.hidden; });
+        });
+      };
+      form.addEventListener("change", function (e) {
+        if (e.target.name === "pipeline") {  // o responsável de sempre acompanha o pipeline
+          if (form.responsavel.value === usual[pipe]) { form.responsavel.value = usual[e.target.value]; form.responsavel.dispatchEvent(new Event("change", { bubbles: true })); }
+          pipe = e.target.value;
+        }
+        sync();
+      });
+      sync();
+    });
     // cadência: adicionar e remover passos
     root.querySelectorAll("form[data-steps]").forEach(function (form) {
       var body = form.querySelector("[data-steps-body]");

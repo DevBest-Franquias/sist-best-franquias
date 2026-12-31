@@ -657,6 +657,10 @@ def _reunioes_antecipadas(conn) -> None:
                           "AND kind = 'meeting' AND cancelled"), {"i": meeting_id})
 
 
+def _cadencia_por_atividade(conn) -> None:
+    """2.0.0-alfa.268: tabela v2_cadence_task (criada pelo create_all). As cadências anteriores continuam em v2_cadence."""
+
+
 MIGRATIONS = [
     (1, "2.0.0-alfa.1 · documentos compartilhados das páginas da nova versão", _initial),
     (2, "2.0.0-alfa.3 · perfis de acesso de cada pessoa na nova versão (V0)", _user_access),
@@ -699,6 +703,7 @@ MIGRATIONS = [
     (37, "2.0.0-alfa.223 · cliques em Ligar de quem liga pelo aparelho", _cliques_em_ligar),
     (38, "2.0.0-alfa.226 · mensagens de WhatsApp enviadas", _mensagens_enviadas),
     (39, "2.0.0-alfa.264 · reunião remarcada para antes é Reunião antecipada, não no-show", _reunioes_antecipadas),
+    (40, "2.0.0-alfa.268 · cadência por atividade, em cada pipeline", _cadencia_por_atividade),
 ]
 
 

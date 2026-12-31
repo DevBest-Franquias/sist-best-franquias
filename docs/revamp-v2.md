@@ -129,6 +129,9 @@ dela (desde a 2.0.0-alfa.5); cada seção recolhe e abre. O admin master muda se
   mais nas telas do CRM.
   Na 2.0.0-alfa.16 a migração 10 apagou do CRM os leads da carga antiga (os que têm alguma marca dela: `contact_id`,
   `base_id`, `pd_*`, `touch_count`, `last_contact_on`), com o que é deles nas tabelas v2_.
+- Cadência por atividade (2.0.0-alfa.268): `app/v2/cadencia.py`, tabela `v2_cadence_task`. Cada atividade cadastrada tem pipeline,
+  gatilho (entrar na etapa ou encerrar outra da cadência), responsável, D+N, horário e situação (teste, ativa, pausada). As automações
+  antigas (T1, T2, confirmação, COF) seguem em `atividades.py` até a equipe decidir trocar.
 - **Dados do Pipedrive**: o que ainda chega do Pipedrive, para conferência enquanto ele estiver ativo, e a
   prospecção ativa com as bases do sistema atual (Bases, Fila e Ligações). O funil (antes "Pipeline") é a Lei da
   Substituição com esses dados.
