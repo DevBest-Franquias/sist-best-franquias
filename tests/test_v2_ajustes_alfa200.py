@@ -1,5 +1,5 @@
-"""2.0.0-alfa.200: 10 dias depois do envio da COF (alfa.201; antes, do recebimento) o card vai sozinho para Apto para CFE, com aviso no sino, e a tela
-Avisos do sino, só para administradores."""
+"""2.0.0-alfa.200: 10 dias depois do envio da COF (alfa.201; antes, do recebimento) o card vai sozinho para Apto para CFE, e a tela
+Notificações, só para administradores (2.0.0-alfa.271: sem aviso no sino)."""
 
 from datetime import timedelta
 
@@ -31,17 +31,13 @@ def _na_cof(app, sent_days=None, stage_days=12):
     return closer, lead_id, envio_id
 
 
-def test_prazo_cumprido_move_e_avisa_o_closer_uma_vez(app, r2):  # noqa: F811
+def test_prazo_cumprido_move_uma_vez(app, r2):  # noqa: F811
     closer, lead_id, _envio = _na_cof(app, sent_days=10)
-    bell = closer.get("/v2/notificacoes/novas.json").get_json()  # basta uma tela aberta: o sino consulta sozinho
+    closer.get("/v2/notificacoes/novas.json")  # basta uma tela aberta: o sino consulta sozinho
     assert _stage(app, lead_id) == "apto_cfe"
-    assert bell["count"] >= 1 and "já está apto para CFE" in bell["items"][0]["title"]
-    assert bell["items"][0]["link"] == f"/v2/crm/leads/{lead_id}?funil=vendas"
     closer.get("/v2/crm/funil-vendas")
     with app.app_context():
-        assert at.release_cofs() == 0
-        [notice] = V2Notice.query.all()
-        assert notice.user_id == db.session.get(V2Lead, lead_id).closer_id
+        assert at.release_cofs() == 0 and V2Notice.query.count() == 0
         [event] = V2LeadEvent.query.filter_by(lead_id=lead_id, to_stage="apto_cfe").all()
         assert event.user_id is None and "Automático: 10 dias" in event.text
         # a conversa sobre o prazo continua na lista do closer, e agora marca o próximo passo
@@ -74,7 +70,7 @@ def test_cof_cancelada_nao_move(app, r2):  # noqa: F811
 def test_quadro_ja_abre_com_o_card_na_etapa_nova(app, r2):  # noqa: F811
     closer, lead_id, _envio = _na_cof(app, sent_days=11)
     page = closer.get("/v2/crm/funil-vendas").get_data(as_text=True)
-    assert _stage(app, lead_id) == "apto_cfe" and "apto para CFE: o prazo" in page
+    assert _stage(app, lead_id) == "apto_cfe" and f"/v2/crm/leads/{lead_id}" in page
 
 
 def test_agendador_diario_tambem_move(app, r2, monkeypatch):  # noqa: F811
@@ -84,13 +80,15 @@ def test_agendador_diario_tambem_move(app, r2, monkeypatch):  # noqa: F811
     assert done.status_code == 200 and _stage(app, lead_id) == "apto_cfe"
 
 
-def test_tela_dos_avisos_so_para_admin(app, client):
+def test_tela_das_notificacoes_so_para_admin(app, client, monkeypatch):
     admin = login(app, "admin")
+    assert avisos.KINDS == {} and "Nenhuma notificação ativa" in admin.get("/v2/configuracoes/avisos").get_data(as_text=True)
+    monkeypatch.setitem(avisos.KINDS, "teste", avisos.Kind("Aviso de teste", "Quando o teste roda.", "Quem testa", "Exemplo do teste"))
     page = admin.get("/v2/configuracoes/avisos").get_data(as_text=True)
-    for title, when, who, _example in avisos.KINDS.values():
-        assert title in page and when in page and who in page
-    for alert in ("SDR abaixo do ritmo de hoje", "Leads sem SDR responsável", "Mudar limites"):
-        assert alert in page
+    for text in avisos.KINDS["teste"]:
+        assert text in page
+    assert "Nenhuma notificação ativa" not in page and "Mudar limites" not in page
+    assert "<form" not in page.split('<div class="v2-head">')[1].split("</section>")[0]  # só para consulta
     assert "/v2/configuracoes/avisos" in admin.get("/v2/crm/atividades").get_data(as_text=True)  # no menu
     for name, role in (("sonia", "sdr"), ("carla", "closer")):
         add_user(app, name, pd_role=role)

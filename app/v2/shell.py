@@ -239,5 +239,5 @@ def nav() -> dict:
         sec["url"], sec["chosen"] = sec["items"][0]["url"], sec is area  # trocar de área abre a primeira tela dela
     return {"sections": sections, "area": area, "pipedrive": legacy, "config": config, "config_open": config_open, "header": header,
             "progress": andamento.progress() if can_progress else None,
-            "can_alerts": secoes.can("alertas"), "bell": avisos.bell(), "readonly": _readonly(),
+            "bell": avisos.bell(), "readonly": _readonly(),
             "can_versions": secoes.can("versoes"), "legacy_on": legacy_on()}

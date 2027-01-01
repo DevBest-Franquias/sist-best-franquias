@@ -1790,11 +1790,9 @@ def expire_whatsapp() -> int:
 
 def release_cofs() -> int:
     """Prazo da COF cumprido (2.0.0-alfa.200): 10 dias depois do envio da COF (desde a 201), na mesma hora, o card vai
-    sozinho de COF para Apto para CFE, e o closer é avisado no sino. COF gerada e não enviada não conta."""
-    from flask import url_for
-
+    sozinho de COF para Apto para CFE. COF gerada e não enviada não conta."""
     from ..models import utcnow
-    from . import avisos, cof_telas, crm
+    from . import cof_telas, crm
     from .cof_models import V2CofEnvio
 
     limit = utcnow() - timedelta(days=cof_telas.DIAS_PARA_ASSINAR)
@@ -1813,14 +1811,12 @@ def release_cofs() -> int:
             due.append((lead.id, cof_telas.br(cof.mandado_em)))
     count = 0
     for lead_id, sent in due:
-        # duas telas abertas ao mesmo tempo: só a primeira move e avisa
+        # duas telas abertas ao mesmo tempo: só a primeira move
         lead = (V2Lead.query.filter_by(id=lead_id, sales_stage="cof").populate_existing()
                 .with_for_update(skip_locked=True).first())
         if lead is None:
             continue
         crm._set_sales(lead, "apto_cfe", None, f"Automático: 10 dias desde o envio da COF, em {sent}")
-        avisos.send("apto_cfe", [lead.closer_id], f"{lead.name} já está apto para CFE: o prazo de 10 dias da COF terminou",
-                    url_for("v2.crm_lead", lead_id=lead.id, funil="vendas"))
         db.session.commit()
         count += 1
     return count

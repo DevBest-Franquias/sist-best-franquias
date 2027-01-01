@@ -503,6 +503,7 @@ class V2Notice(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, nullable=False, index=True)
+    kind = db.Column(db.String(40), nullable=False, default="")  # avisos.KINDS (vazio: de antes da 2.0.0-alfa.271)
     title = db.Column(db.String(255), nullable=False)
     link = db.Column(db.String(255), nullable=False, default="")
     created_at = db.Column(db.DateTime, nullable=False)

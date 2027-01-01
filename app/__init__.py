@@ -426,6 +426,7 @@ NEW_COLUMNS = [
     ("v2_activity", "free_text", "BOOLEAN NOT NULL DEFAULT false"),  # WhatsApp sem mensagem pronta (2.0.0-alfa.258)
     ("v2_activity", "saved_json", "TEXT"),  # o que foi salvo ao concluir (2.0.0-alfa.260)
     ("v2_activity", "cadence_task_id", "INTEGER"),
+    ("v2_notice", "kind", "VARCHAR(40) NOT NULL DEFAULT ''"),
     ("v2_cadence_task", "business_days", "BOOLEAN NOT NULL DEFAULT false"),  # atividade cadastrada que a criou (2.0.0-alfa.268)
     ("v2_activity", "cadence_stage", "VARCHAR(40)"),
     ("v2_lead", "onb_stage", "VARCHAR(20)"),

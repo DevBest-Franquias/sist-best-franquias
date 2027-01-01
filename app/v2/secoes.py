@@ -42,7 +42,7 @@ SECTIONS = {
         ("dados", "Dados e integrações", "v2.data_integrations", {}),
         ("integracao", "Integração", "v2_integration_admin.index", {}),
         ("alertas", "Alertas", "v2_alerts.index", {}),
-        ("avisos", "Avisos do sino", "v2.notices_config", {}),
+        ("avisos", "Notificações", "v2.notices_config", {}),
         ("versoes", "Versões", "v2.versions", {}),
         ("andamento", "Backlog", "v2.overview", {}),
     ],
@@ -106,7 +106,7 @@ CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_manual_leads": "b
                  "crm_onb_model": "onboarding",
                  "crm_onb_model_save": "onboarding"}
 # Endpoints que qualquer pessoa logada usa, de qualquer seção (sino de notificações)
-OPEN_ENDPOINTS = {"v2.notices_json", "v2.notices_new", "v2.notices_seen",
+OPEN_ENDPOINTS = {"v2.notices_new", "v2.notices_seen",
                   "v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy",
                   "v2.account_photo", "v2.user_photo", "v2.ver_como_sair"}
 

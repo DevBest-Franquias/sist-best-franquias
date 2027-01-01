@@ -16,7 +16,7 @@ from flask_login import current_user
 
 from ..goals import now_br
 from ..models import User, db
-from . import atividades, avisos, crm, fotos
+from . import atividades, crm, fotos
 from .cof_publico import MESES, permitir, primeiro_nome
 from .models import V2Activity, V2Lead, V2Meeting
 
@@ -72,8 +72,8 @@ def of_activity(activity: V2Activity) -> V2Meeting | None:
 
 
 def confirm_by_link(meeting: V2Meeting) -> bool:
-    """O potencial franqueado abriu o link: a presença fica confirmada, a atividade Confirmar presença, concluída, e o SDR
-    e o closer recebem a notificação."""
+    """O potencial franqueado abriu o link: a presença fica confirmada e a atividade Confirmar presença,
+    concluída."""
     if meeting.status != "agendada":
         return False
     if meeting.confirmed_at:
@@ -95,12 +95,6 @@ def confirm_by_link(meeting: V2Meeting) -> bool:
     crm._log(lead, "reuniao", at=now, text=f"Presença confirmada pelo potencial franqueado, pelo link: reunião de "
                                            f"{meeting.starts_at:%d/%m às %H:%M}"
                                            f"{' com ' + closer.display_name if closer else ''}")
-    at, sdr_id = meeting.starts_at, lead.sdr_id or meeting.sdr_id
-    title = (f"Reunião confirmada com {lead.name} - {at:%d/%m/%Y}, {atividades.WEEKDAYS_LONG[at.weekday()].lower()} às "
-             f"{at:%H:%M}")
-    avisos.send("reuniao_confirmada", [sdr_id], title, url_for("v2.crm_lead", lead_id=lead.id, funil="sdr"))
-    if meeting.closer_id != sdr_id:
-        avisos.send("reuniao_confirmada", [meeting.closer_id], title, url_for("v2.crm_lead", lead_id=lead.id, funil="vendas"))
     lead.updated_at = now
     db.session.commit()
     return True

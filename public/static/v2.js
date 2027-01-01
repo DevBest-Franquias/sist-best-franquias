@@ -704,7 +704,7 @@
     function show(items) {
       var last = 0;
       try { last = parseInt(localStorage.getItem(KEY), 10) || 0; } catch (err) { /* sem armazenamento */ }
-      var fresh = items.filter(function (n) { return n.id > last; });
+      var fresh = items.filter(function (n) { return !n.read && n.id > last; }).slice(0, 3);
       if (!fresh.length) return;
       try { localStorage.setItem(KEY, fresh[0].id); } catch (err) { /* sem armazenamento */ }
       toast(fresh.map(function (n) { return { text: n.title, kind: "success", link: n.link }; }));
@@ -722,7 +722,7 @@
       if (document.hidden || bell.open || Date.now() - checked < wait) return;
       checked = Date.now();
       fetch(bell.dataset.newUrl, { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (data) { if (data && data.items) { count(data.count); show(data.items); } }).catch(function () { /* tenta na próxima */ });
+        .then(function (data) { if (data && data.items) { bell.dataset.notices = JSON.stringify(data.items); count(data.count); show(data.items); } }).catch(function () { /* tenta na próxima */ });
     }
     setTimeout(function () { if (!document.querySelector(".v2-toast")) show(JSON.parse(bell.dataset.notices || "[]")); }, 600);
     setInterval(function () { check(110000); }, 120000);

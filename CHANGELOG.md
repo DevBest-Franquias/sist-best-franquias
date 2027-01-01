@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.271] — 01/01/2027 · Notificações
+
+- O sino abre na hora: a lista já vem com a tela. Antes, abrir o sino recalculava os alertas da prospecção.
+- **Configurações → Notificações** (antes, Avisos do sino) mostra as notificações que existem e a explicação de cada uma, só para consulta. As novas são criadas no código.
+- Saíram do sino todas as que existiam: reunião confirmada, apto para CFE e os alertas da prospecção. A confirmação pelo link e a passagem automática para Apto para CFE continuam funcionando, e os alertas continuam na tela Alertas.
+
 ## [2.0.0-alfa.270] — 01/01/2027 · Dias úteis ou corridos na cadência
 
 - Em cada atividade da cadência, ao lado do **D +**, escolha se o prazo conta **dias úteis** ou **dias corridos**. A lista mostra a escolha.
