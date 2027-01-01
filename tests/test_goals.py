@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 import app.goals as goals
-from app.goals import build_panel, save_holidays, workdays
+from app.goals import build_panel, save_holidays, today_br, workdays
 from app.models import (
     AppSetting,
     DealStageChange,
@@ -79,7 +79,7 @@ def test_workdays_and_holidays(app):
         assert workdays(date(2026, 11, 1), date(2026, 11, 30), set()) == 21
         saved = save_holidays("20/11/2026; 25/12\n2026-12-24")
         db.session.commit()
-        assert saved == [date(2026, 11, 20), date(2026, 12, 24), date(2026, 12, 25)]
+        assert saved == [date(2026, 11, 20), date(2026, 12, 24), date(today_br().year, 12, 25)]  # sem ano: o corrente
         assert workdays(date(2026, 11, 1), date(2026, 11, 30)) == 20
         with pytest.raises(ValueError):
             save_holidays("31/02/2026")

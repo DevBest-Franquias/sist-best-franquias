@@ -69,7 +69,8 @@ def test_telefone_corrigido_na_ficha_continua_do_lead(app):
         assert V2Call.query.one().lead_id == V2Lead.query.one().id
 
 
-def test_golden_hour_junta_o_historico_sem_contar_duas_vezes(app):
+def test_golden_hour_junta_o_historico_sem_contar_duas_vezes(app, monkeypatch):
+    monkeypatch.setattr(power_hour, "METRICS_START", now_br() + timedelta(days=1))  # antes da virada das métricas
     sdr_id = _cargo(app, "sergio", "sdr")
     with app.app_context():
         db.session.get(User, sdr_id).pd_user_id = 55
@@ -90,6 +91,9 @@ def test_golden_hour_junta_o_historico_sem_contar_duas_vezes(app):
             assert [(h, n, a) for h, n, a, _r in golden.hours] == [(10, 6, 3), (22, 5, 1)]
             assert golden.best[0] == 10
         assert power_hour.golden(sdr_id + 99).hours == []
+        # depois da virada: só as ligações daqui, a partir dela
+        monkeypatch.setattr(power_hour, "METRICS_START", day + timedelta(hours=10, minutes=2))
+        assert [(h, n, a) for h, n, a, _r in power_hour.golden(sdr_id).hours] == [(10, 4, 1)]
 
 
 def test_power_hour_do_comeco_ao_fim(app):
