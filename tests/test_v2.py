@@ -67,10 +67,10 @@ def test_v0_profiles_limit_sections(app, client, user_client):
     page = client.get("/v2/comercial/painel").get_data(as_text=True)
     assert "Administrador" in page and "Configurações" in page
     assert "/v2/comercial/fila" in client.get("/v2/andamento").get_data(as_text=True)  # Dados do Pipedrive
-    # usuário comum: fila, bases, ligações, metas, pipeline, envios e alertas; nada de painel, gestão ou usuários
+    # usuário comum: fila, bases, ligações, metas, pipeline, envios; nada de painel, gestão ou usuários
     assert user_client.get("/v2/").headers["Location"].endswith("/v2/comercial/fila")
     for path in ["/v2/comercial/fila", "/v2/comercial/bases/", "/v2/comercial/ligacoes", "/v2/comercial/metas",
-                 "/v2/comercial/pipeline", "/v2/comercial/bases/atividades", "/v2/configuracoes/alertas"]:
+                 "/v2/comercial/pipeline", "/v2/comercial/bases/atividades"]:
         assert user_client.get(path).status_code == 200, path
     for path in ["/v2/comercial/painel", "/v2/comercial/bestpipe", "/v2/gestao/simulador", "/v2/gestao/metas",
                  "/v2/configuracoes/usuarios", "/v2/configuracoes/integracao", "/v2/configuracoes/acessos",
@@ -86,8 +86,7 @@ def test_v0_profiles_limit_sections(app, client, user_client):
         assert restricted.get("/v2/").headers["Location"].endswith("/v2/crm/atividades")
         assert restricted.get("/v2/comercial/metas").status_code == 200
         assert restricted.get("/v2/comercial/ligacoes").status_code == 200
-        for path in ["/v2/comercial/fila", "/v2/comercial/bases/", "/v2/comercial/painel", "/v2/gestao/",
-                     "/v2/configuracoes/alertas"]:
+        for path in ["/v2/comercial/fila", "/v2/comercial/bases/", "/v2/comercial/painel", "/v2/gestao/"]:
             response = restricted.get(path)
             assert response.headers["Location"].endswith("/v2/crm/atividades"), path
         # no sistema atual continua igual
@@ -107,7 +106,7 @@ def test_legacy_screens_inside_new_version(app, client):
                        ("/v2/comercial/bases/bases/nova", "base"), ("/v2/comercial/ligacoes", "Ligações"), ("/v2/comercial/ligacoes/whatsapp", "WhatsApp"),
                        ("/v2/comercial/metas", "Metas"), ("/v2/comercial/pipeline", "Funil"),
                        ("/v2/comercial/bases/atividades", "Envios"), ("/v2/configuracoes/usuarios", "Usuários"),
-                       ("/v2/configuracoes/integracao", "Pipedrive"), ("/v2/configuracoes/alertas", "Alertas"),
+                       ("/v2/configuracoes/integracao", "Pipedrive"),
                        ("/v2/conta", "Minha conta")]:
         response = client.get(path)
         assert response.status_code == 200, path
@@ -221,7 +220,7 @@ def test_legacy_addresses_open_new_version(app, client, user_client):
                      ("/fila", "/v2/comercial/fila"), ("/ligacoes/whatsapp", "/v2/comercial/ligacoes/whatsapp"),
                      ("/bases/3", "/v2/comercial/bases/bases/3"), ("/atividades", "/v2/comercial/bases/atividades"),
                      ("/usuarios", "/v2/configuracoes/usuarios"), ("/conta", "/v2/conta"),
-                     ("/alertas", "/v2/configuracoes/alertas")]:
+                     ("/alertas", "/v2/")]:  # Alertas saiu na 2.0.0-alfa.273
         response = client.get(old)
         assert response.status_code == 302 and response.headers["Location"] == new, old
     anonymous = app.test_client().get("/metas")
@@ -618,7 +617,7 @@ def test_legacy_untouched_by_v2(app, client):
         after = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
                  for t in db.metadata.sorted_tables if not t.name.startswith("v2_")}
     assert before == after
-    # As telas do sistema atual dentro da nova versão são o mesmo código: fazem o que já faziam (as de alertas e
+    # As telas do sistema atual dentro da nova versão são o mesmo código: fazem o que já faziam (as de
     # ligações, por exemplo, guardam o que a pessoa já viu), mas nada nos dados que vêm do Pipedrive.
     with app.app_context():
         mirrored = {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
@@ -626,7 +625,7 @@ def test_legacy_untouched_by_v2(app, client):
     for path in ["/v2/comercial/fila", "/v2/crm/bases/inseridos", "/v2/comercial/ligacoes",
                  "/v2/comercial/ligacoes/whatsapp", "/v2/comercial/ligacoes/por-dia", "/v2/comercial/metas",
                  "/v2/comercial/pipeline", "/v2/comercial/bases/atividades", "/v2/configuracoes/usuarios",
-                 "/v2/configuracoes/integracao", "/v2/configuracoes/alertas"]:
+                 "/v2/configuracoes/integracao"]:
         assert master.get(path).status_code == 200, path
     with app.app_context():
         assert mirrored == {t.name: db.session.execute(db.select(db.func.count()).select_from(t)).scalar()
@@ -912,9 +911,9 @@ def test_area_in_side_menu_and_settings_icon_on_top(app, client, user_client):
     cfg = foot.split("data-top-menu")[1].split("</details>")[0]
     assert 'aria-label="Configurações"' in cfg and "is-active" in cfg.split("</summary>")[0]  # tela de config aberta
     assert 'is-active" href="/v2/configuracoes/usuarios"' in cfg and ">Dados e integrações<" in cfg
-    # o usuário comum só tem Alertas nas configurações (o sino leva para lá): o ícone traz só ela
-    mine = user_client.get("/v2/comercial/fila").get_data(as_text=True).split("data-top-menu")[1].split("</details>")[0]
-    assert ">Alertas<" in mine and ">Usuários<" not in mine
+    # o usuário comum não tem nenhuma tela de configurações (Alertas saiu na 2.0.0-alfa.273): sem o ícone
+    mine = user_client.get("/v2/comercial/fila").get_data(as_text=True)
+    assert "data-top-menu" not in mine and 'aria-label="Configurações"' not in mine
 
 
 def test_varias_funcoes_e_sessoes_liberadas(app, client, user_client):
@@ -928,10 +927,11 @@ def test_varias_funcoes_e_sessoes_liberadas(app, client, user_client):
     # todas as sessões do sistema: áreas, as de dentro das sanfonas, dados do Pipedrive, topo e configurações
     # 2.0.0-alfa.52: sempre aberta, com as sanfonas (SDR, Closer) como subtítulos e um "marcar todas" por área
     for text in ("> Comercial</label></h4>", '<p class="v2-session-sub">SDR</p>', '<p class="v2-session-sub">Closer</p>',
-                 "> Dados do Pipedrive</label></h4>", "Backlog", "Alertas (sino)",
+                 "> Dados do Pipedrive</label></h4>", "Backlog",
                  "> Configurações</label></h4>", 'value="envios"', 'name="nivel_cof.contratos"', "só com crachá",
                  "data-check-all", 'type="hidden" name="personalizar" value="1"'):
         assert text in modal, text
+    assert "Alertas" not in modal
     # SDR e closer ao mesmo tempo: nas duas listas de responsáveis
     client.post(f"/v2/configuracoes/usuarios/{comum_id}/acesso", data={"funcao": ["sdr", "closer"]})
     with app.app_context():

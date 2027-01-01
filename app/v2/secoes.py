@@ -1,6 +1,6 @@
 """Seções da nova versão (V0): o que existe em cada bloco, onde mora e quem pode ver.
 
-As telas do sistema atual (Fila, Bases, Ligações, Metas, Pipeline, Envios, Usuários, Integração, Alertas) entram
+As telas do sistema atual (Fila, Bases, Ligações, Metas, Pipeline, Envios, Usuários, Integração) entram
 na nova versão com o mesmo código e os mesmos dados: os blueprints do sistema atual são registrados uma segunda vez
 com o prefixo /v2/... (ver shell.py) e as páginas são desenhadas dentro da moldura da nova versão. Nada do que grava
 dados do Pipedrive muda.
@@ -41,14 +41,13 @@ SECTIONS = {
         ("usuarios", "Usuários", "v2_users.index", {}),
         ("dados", "Dados e integrações", "v2.data_integrations", {}),
         ("integracao", "Integração", "v2_integration_admin.index", {}),
-        ("alertas", "Alertas", "v2_alerts.index", {}),
         ("avisos", "Notificações", "v2.notices_config", {}),
         ("versoes", "Versões", "v2.versions", {}),
         ("andamento", "Backlog", "v2.overview", {}),
     ],
 }
 CONFIG_BLOCK = {"key": "configuracoes", "label": "Configurações", "icon": "settings",
-                "summary": "Usuários (função, crachás e telas de cada pessoa), dados e integrações, alertas, versões e menu."}
+                "summary": "Usuários (função, crachás e telas de cada pessoa), dados e integrações, notificações, versões e menu."}
 # Ficam no perfil de acesso, mas o botão mora em outro lugar do menu (a integração legada foi para Dados do Pipedrive)
 CONFIG_ELSEWHERE = {"integracao"}
 
@@ -59,8 +58,8 @@ LABELS = {key: label for items in SECTIONS.values() for key, label, _e, _a in it
 LABELS.update({"gestao": "Liderança", "marketing": "Marketing", "onboarding": "Onboarding",
                "ongoing": "Ongoing"})
 ALL = [key for items in SECTIONS.values() for key, *_ in items] + WHOLE_BLOCKS
-# Só administradores (alertas ficam liberados para os outros perfis: é onde o sino leva)
-CONFIG = [key for key, *_ in SECTIONS["configuracoes"] if key != "alertas"]
+# Só administradores
+CONFIG = [key for key, *_ in SECTIONS["configuracoes"]]
 
 # Perfis prontos. Admin e admin master vêm do cadastro do usuário (Usuários); os outros, da tabela de acessos.
 PROFILES = {
@@ -76,19 +75,18 @@ PROFILES = {
                ["atividades", "funil_vendas", "reunioes", "crm_metas", "cadencias", "mensagens", "cof", "metas",
                 "ligacoes"]),
     "implantador": ("Implantador", "O onboarding dos franqueados depois do contrato assinado: o funil de onboarding "
-                    "e as próprias atividades.", ["onboarding", "atividades", "alertas"]),
-    "consultor": ("Consultor estratégico", "O acompanhamento dos franqueados no Ongoing.", ["ongoing", "alertas"]),
-    # 2.0.0-alfa.115: começa só com os alertas; as telas se marcam em cada pessoa (Usuários → Sessões liberadas)
-    "acelerador": ("Acelerador", "Só os alertas; as outras telas se marcam em cada pessoa, nas sessões liberadas.",
-                   ["alertas"]),
-    "usuario": ("Usuário", "As telas de trabalho do comercial (fila, bases, ligações, metas, funil e envios) "
-                "e os alertas.", ["fila", "bases", "ligacoes", "metas", "pipeline", "envios", "alertas"]),
+                    "e as próprias atividades.", ["onboarding", "atividades"]),
+    "consultor": ("Consultor estratégico", "O acompanhamento dos franqueados no Ongoing.", ["ongoing"]),
+    # começa sem nenhuma tela: elas se marcam em cada pessoa (Usuários → Sessões liberadas)
+    "acelerador": ("Acelerador", "As telas se marcam em cada pessoa, nas sessões liberadas.", []),
+    "usuario": ("Usuário", "As telas de trabalho do comercial (fila, bases, ligações, metas, funil e envios).",
+                ["fila", "bases", "ligacoes", "metas", "pipeline", "envios"]),
     "personalizado": ("Personalizado", "Marque tela por tela.", []),  # antigo; hoje o cargo leva as telas marcadas
 }
 
 # Blueprint do sistema atual -> seção (o que não estiver aqui decide pela regra de endpoint abaixo)
 BLUEPRINT_SECTION = {"v2_fila": "fila", "v2_calls": "ligacoes", "v2_goals": "metas", "v2_pipeline": "pipeline",
-                     "v2_users": "usuarios", "v2_integration_admin": "integracao", "v2_alerts": "alertas"}
+                     "v2_users": "usuarios", "v2_integration_admin": "integracao"}
 ENVIOS_ENDPOINTS = {"activity_uploads", "upload_activity", "activity_upload_delete", "template_download"}
 # Telas do CRM próprio -> seção
 CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_manual_leads": "bases", "crm_base_search": "bases", "crm_lead_delete": "bases", "crm_cadastrar_lead": "bases",
@@ -107,7 +105,7 @@ CRM_ENDPOINTS = {"crm_painel": "crm", "crm_leads": "crm", "crm_manual_leads": "b
                  "crm_onb_model_save": "onboarding"}
 # Endpoints que qualquer pessoa logada usa, de qualquer seção (sino de notificações)
 OPEN_ENDPOINTS = {"v2.notices_new", "v2.notices_seen",
-                  "v2_alerts.new_alerts", "v2_alerts.seen", "v2.home", "v2.account", "v2.back_to_legacy",
+                  "v2.home", "v2.account", "v2.back_to_legacy",
                   "v2.account_photo", "v2.user_photo", "v2.ver_como_sair"}
 
 

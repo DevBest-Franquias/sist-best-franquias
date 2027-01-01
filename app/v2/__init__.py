@@ -3,7 +3,7 @@
 Convive com o sistema atual sem mexer nele:
 - V0 (2.0.0-alfa.3): todo usuário logado entra, e o perfil de acesso de cada pessoa (secoes.py, tabela
   v2_user_access) decide quais seções ela vê; o login já cai aqui;
-- as telas do sistema atual (Fila, Bases, Ligações, Metas, Pipeline, Envios, Usuários, Integração, Alertas)
+- as telas do sistema atual (Fila, Bases, Ligações, Metas, Pipeline, Envios, Usuários, Integração)
   aparecem dentro da moldura da nova versão com o mesmo código e os mesmos dados (shell.py);
 - as telas nativas e espelham, ao vivo e só para leitura, os dados do sistema atual (metas, ligações,
   funil do Pipedrive e bases): ver espelho.py;

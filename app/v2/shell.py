@@ -29,7 +29,6 @@ PREFIXES = {
     "pipeline": "/v2/comercial/pipeline",
     "users": "/v2/configuracoes/usuarios",
     "integration_admin": "/v2/configuracoes/integracao",
-    "alerts": "/v2/configuracoes/alertas",
 }
 
 
@@ -68,6 +67,9 @@ def register(app, blueprints) -> None:
 
 # telas avulsas do sistema atual que a nova versão serve com outro endpoint
 ENDPOINTS = {"auth.account": "v2.account"}
+
+# telas do sistema atual que saíram da nova versão: o endereço antigo leva à entrada (Alertas, 2.0.0-alfa.273)
+GONE = {"alerts"}
 
 # app_setting: "ligado" = o sistema atual (1.x) continua respondendo nos endereços de sempre
 LEGACY_KEY = "v2.sistema_atual"
@@ -146,6 +148,8 @@ def _leave_legacy():
     if g.get("v2_shell") or not request.endpoint:
         return None
     target = "v2.home" if request.endpoint == "main.dashboard" else alias(request.endpoint)
+    if request.blueprint in GONE and not legacy_on():
+        return redirect(url_for("v2.home"))
     if target == request.endpoint or legacy_on():
         return None
     url = url_for(target, **(request.view_args or {}))
@@ -182,7 +186,7 @@ def _keep_in_shell(response):
     return response
 
 
-CONFIG_ICONS = {"usuarios": "users", "acessos": "shield", "integracao": "plug", "alertas": "alert-triangle", "avisos": "bell", "dados": "database",
+CONFIG_ICONS = {"usuarios": "users", "acessos": "shield", "integracao": "plug", "avisos": "bell", "dados": "database",
                 "versoes": "tag", "andamento": "sparkles"}
 
 

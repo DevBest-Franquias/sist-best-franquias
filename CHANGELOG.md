@@ -9,6 +9,11 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.273] — 01/01/2027 · Sem a tela Alertas
+
+- A tela **Alertas** saiu de Configurações e das sessões liberadas em Usuários. O endereço antigo leva à tela inicial.
+- Quem tinha só essa tela (por exemplo, um Acelerador sem outras telas marcadas) vê o aviso de que ainda não tem nenhuma tela liberada.
+
 ## [2.0.0-alfa.272] — 01/01/2027 · Editar direto na cadência
 
 - Em **Cadências**, o lápis ao lado da mensagem abre o texto dela para editar ali mesmo, com o aviso de quais atividades a usam.

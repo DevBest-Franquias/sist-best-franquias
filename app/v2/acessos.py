@@ -1,7 +1,7 @@
 """Sessões liberadas de cada pessoa (2.0.0-alfa.51): tela por tela, como editor ou visualizador.
 
 A lista sai do próprio menu (menu.MENU): as telas de cada área, as que ficam dentro das sanfonas (SDR, Closer), os
-dados do Pipedrive e as configurações (com o Backlog e o sino de alertas). Quem não tem nada marcado
+dados do Pipedrive e as configurações (com o Backlog). Quem não tem nada marcado
 fica com as sessões padrão das funções (secoes.PROFILES), como editor em todas.
 
 - Editor: abre a tela e mexe nela.
@@ -21,8 +21,7 @@ LEVELS = {"editar": "Editor", "ver": "Visualizador"}
 ADMIN_ONLY = {"usuarios", "dados", "integracao"}
 # Telas que ficam dentro de outra (não estão no menu, mas entram na lista logo depois dela)
 INSIDE = {"bases": ["envios"], "onboarding.implantacao": ["onboarding.modelos", "onboarding.funil"]}
-CONFIG = [("usuarios", "Usuários"), ("dados", "Dados e integrações"), ("versoes", "Versões"), ("andamento", "Backlog"),
-          ("alertas", "Alertas (sino)")]
+CONFIG = [("usuarios", "Usuários"), ("dados", "Dados e integrações"), ("versoes", "Versões"), ("andamento", "Backlog")]
 # Ações que gravam e não são uma tela do menu: a sessão de onde elas saem
 WRITE_KEYS = {"v2.save_goals": "gestao.metas", "v2.save_goal_vis": "gestao.metas", "v2.save_scenario": "gestao.metas",
               "v2.save_goals_day": "gestao.metas"}
