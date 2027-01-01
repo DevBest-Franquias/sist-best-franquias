@@ -272,3 +272,40 @@ def test_escolha_da_contagem_na_janela(app, client):
     assert "D+2 dias corridos" in client.get(URL).get_data(as_text=True)
     client.post(f"{URL}/atividade", data=BASE | {"id": first, "dias": "2", "contagem": "uteis"})
     assert "D+2 dias úteis" in client.get(URL).get_data(as_text=True)
+
+
+def test_editar_mensagem_e_tentativa_na_cadencia(app, client):
+    """2.0.0-alfa.272: o texto da mensagem e as T1 e T2 se editam na própria tela."""
+    t4 = _template(app)
+    _task(app, client, titulo="Mandar novidade", tipo="whatsapp", mensagem=t4)
+    page = client.get(URL).get_data(as_text=True)
+    assert f"{URL}/mensagem/{t4}?pipeline=sdr" in page and f"{URL}/tentativa/0" in page and f"{URL}/tentativa/1" in page
+    form = client.get(f"{URL}/mensagem/{t4}?pipeline=sdr").get_data(as_text=True)
+    assert "data-tpl-text" in form and "Mandar novidade" in form
+    bad = client.post(f"{URL}/mensagem/{t4}", data={"titulo": "Nova", "texto": "Oi {{nada}}"}, follow_redirects=True)
+    assert "Variável que não existe" in bad.get_data(as_text=True)
+    resp = client.post(f"{URL}/mensagem/{t4}", data={"titulo": "Novidade", "texto": "Oi, {{primeiro_nome}}!", "pipeline": "vendas"})
+    assert resp.headers["Location"].endswith("pipeline=vendas")
+    with app.app_context():
+        assert (db.session.get(V2Template, t4).title, db.session.get(V2Template, t4).text) == ("Novidade", "Oi, {{primeiro_nome}}!")
+        rest = at.default_cadence().steps[1:]
+    # T1: tipo, nome e mensagem; WhatsApp sem mensagem não salva
+    one = f"{URL}/tentativa/0"
+    assert "O que fazer" in client.get(one).get_data(as_text=True) and client.get(f"{URL}/tentativa/2").status_code == 404
+    page = client.post(one, data={"tipo": "ligacao_whatsapp", "titulo": "T1 nova"}, follow_redirects=True).get_data(as_text=True)
+    assert "Escolha a mensagem de WhatsApp" in page
+    client.post(one, data={"tipo": "ligacao_whatsapp", "titulo": "T1 nova", "mensagem": t4})
+    with app.app_context():
+        step, *others = at.default_cadence().steps
+        assert (step["type"], step["title"], step["template"]) == ("ligacao_whatsapp", "T1 nova", t4) and others == rest
+    lead = _new_lead(app, client, name="Nova Pessoa", phone="(21) 98765-3333")
+    client.post(f"/v2/crm/leads/{lead.id}/play")
+    with app.app_context():
+        assert V2Activity.query.filter_by(lead_id=lead.id, title="T1 nova", type="ligacao_whatsapp").count() == 1
+    add_user(app, "sergio", pd_role="sdr")
+    sdr = login(app, "sergio")
+    assert f"{URL}/tentativa/0" not in sdr.get(URL).get_data(as_text=True)
+    sdr.post(one, data={"tipo": "ligacao", "titulo": "Trocada"})
+    sdr.post(f"{URL}/mensagem/{t4}", data={"titulo": "Trocada", "texto": "x"})
+    with app.app_context():
+        assert at.default_cadence().steps[0]["title"] == "T1 nova" and db.session.get(V2Template, t4).title == "Novidade"

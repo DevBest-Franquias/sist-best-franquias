@@ -591,6 +591,25 @@ def save_cadence(cadence: V2Cadence | None, form, user_id: int) -> V2Cadence:
     return cadence
 
 
+def save_attempt(index: int, form, user_id: int) -> dict:
+    """T1 (0) ou T2 (1) da cadência padrão, editada na tela Cadências (2.0.0-alfa.272). Vale para as próximas criadas."""
+    cadence, type_ = default_cadence(), form.get("tipo", "")
+    title = " ".join((form.get("titulo") or "").split())[:MAX_TITLE]
+    if type_ not in TYPES:
+        raise Refused("Escolha o tipo da atividade.")
+    if not title:
+        raise Refused("Informe o que fazer.")
+    template = db.session.get(V2Template, form.get("mensagem", type=int) or 0) if type_ in HAS_WA else None
+    if type_ in HAS_WA and template is None:
+        raise Refused("Escolha a mensagem de WhatsApp da atividade.")
+    steps = cadence.steps
+    steps[index] = steps[index] | {"type": type_, "title": title, "template": template.id if template else None}
+    cadence.steps_json = json.dumps(steps, ensure_ascii=False)
+    cadence.updated_at, cadence.updated_by = now_br(), user_id
+    db.session.commit()
+    return steps[index]
+
+
 def delete_cadence(cadence: V2Cadence) -> None:
     if cadence.is_default:
         raise Refused("A cadência padrão (tentativas de ligação) não pode ser excluída.")

@@ -1,0 +1,16 @@
+{% extends "v2/layout.html" %}
+{% set back = url_for('v2.crm_cadencias') %}
+{% block title %}Editar {{ step.title }}{% endblock %}
+{% block content %}
+<div class="bp-modal kp-modal" data-modal-body>
+  <header class="dialog-head"><div><h2>Editar atividade do sistema</h2><p class="muted">A mudança vale para as próximas criadas. O prazo e o responsável são fixos.</p></div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
+  <form method="post" action="{{ url_for('v2.crm_cadencia_tentativa', index=index) }}" class="cad-attempt">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field"><span>Tipo</span><select name="tipo" data-list>{% for key, label in types.items() %}<option value="{{ key }}" {{ 'data-wa' if key in has_wa }} {{ 'selected' if key == step.type }}>{{ label }}</option>{% endfor %}</select></label>
+    <label class="field"><span>O que fazer <span class="req">*</span></span><input name="titulo" maxlength="200" required autocomplete="off" value="{{ step.title }}"></label>
+    <label class="field cad-attempt-msg"><span>Mensagem <span class="req">*</span></span><select name="mensagem" data-list><option value="">Selecione</option>{% for t in templates %}<option value="{{ t.id }}" {{ 'selected' if step.get('template') == t.id }}>{{ t.title }}</option>{% endfor %}</select></label>
+    <div class="form-actions"><a class="btn" href="{{ back }}" data-dialog-close>Cancelar</a><button class="btn btn-primary" type="submit">{{ icon('check', 15) }}Salvar atividade</button></div>
+  </form>
+</div>
+{% endblock %}

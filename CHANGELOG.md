@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.272] — 01/01/2027 · Editar direto na cadência
+
+- Em **Cadências**, o lápis ao lado da mensagem abre o texto dela para editar ali mesmo, com o aviso de quais atividades a usam.
+- **T1** e **T2** também têm lápis: dá para mudar o tipo, o nome e a mensagem. Prazo e responsável das atividades do sistema continuam fixos.
+- Clicar no nome de uma atividade cadastrada abre a edição.
+
 ## [2.0.0-alfa.271] — 01/01/2027 · Notificações
 
 - O sino abre na hora: a lista já vem com a tela. Antes, abrir o sino recalculava os alertas da prospecção.

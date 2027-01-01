@@ -3265,3 +3265,14 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .v2-avisos-none p { margin: 2px 0 0; font-size: 14px; }
 .bp-panel > .v2-avisos:first-child { margin-top: 0; }
 .bp-panel > .v2-avisos:first-child > li:first-child { border-top: 0; padding-top: 4px; }
+
+/* Cadências: editar a mensagem e a atividade do sistema (2.0.0-alfa.272) */
+.cad-msg-row { display: flex; align-items: center; gap: 6px; }
+.cad-msg-row > form { flex: 1; min-width: 0; }
+.cad-msg-row .icon-btn { flex: none; }
+.cad-msg { flex-basis: 250px; }
+.cad-row > .icon-btn { flex: none; }
+.cad-name { color: inherit; text-decoration: none; }
+.cad-name:hover b { color: var(--text-brand); }
+.cad-attempt:not(:has([name="tipo"] option[data-wa]:checked)) .cad-attempt-msg { display: none; }
+@media (max-width: 640px) { .cad-msg { flex-basis: 100%; } }

@@ -79,7 +79,7 @@ def built_in(funnel: str) -> dict[str, list[dict]]:
     steps = (default.steps if default else [])[:2]
     for index, when in enumerate(("15 min depois de entrar na etapa", "no turno contrário, se a T1 não conectar")):
         step = steps[index] if index < len(steps) else {"type": "ligacao", "title": f"T{index + 1}"}
-        row = item(step.get("type") if step.get("type") in at.TYPES else "ligacao", step.get("title") or f"T{index + 1}", when, "SDR do lead")
+        row = {"attempt": index if index < len(steps) else None} | item(step.get("type") if step.get("type") in at.TYPES else "ligacao", step.get("title") or f"T{index + 1}", when, "SDR do lead")
         if row["type"] in at.HAS_WA:
             own = step.get("template") or (chosen["outras"].id if chosen["outras"] else None)
             row |= {"field": f"msg_cad_{default.id}_{index}", "template_id": own}

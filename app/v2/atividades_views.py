@@ -464,6 +464,44 @@ def crm_cadencia_atividade_excluir(task_id):
     return redirect(url_for("v2.crm_cadencias", pipeline=pipe))
 
 
+@bp.route("/crm/cadencias/mensagem/<int:template_id>", methods=["GET", "POST"])
+def crm_cadencia_mensagem(template_id):
+    """Janela para editar o texto da mensagem sem sair das Cadências (2.0.0-alfa.272)."""
+    _team_only()
+    template, pipe = db.session.get(V2Template, template_id) or abort(404), _pipeline(request.values.get("pipeline"))
+    if request.method == "POST":
+        try:
+            at.save_template(template, request.form, current_user.id)
+        except at.Refused as refused:
+            db.session.rollback()
+            flash(str(refused), "error")
+            return redirect(url_for("v2.crm_cadencia_mensagem", template_id=template_id, pipeline=pipe))
+        flash(f"Mensagem {template.title} salva.", "success")
+        return redirect(url_for("v2.crm_cadencias", pipeline=pipe))
+    uses = at.auto_uses().get(template.id, [])
+    uses += [t.title for t in cadencia.tasks() if t.template_id == template.id and t.type in at.HAS_WA and t.title not in uses]
+    return render_template("v2/cadencia_mensagem.html", template=template, pipe=pipe, uses=uses, variables=at.VARS, **_common())
+
+
+@bp.route("/crm/cadencias/tentativa/<int:index>", methods=["GET", "POST"])
+def crm_cadencia_tentativa(index):
+    """Janela da T1 (0) e da T2 (1), que são do sistema: dá para mudar o tipo, o nome e a mensagem."""
+    _team_only()
+    default = at.default_cadence()
+    steps = (default.steps if default else [])[:2]
+    if index >= len(steps):
+        abort(404)
+    if request.method == "POST":
+        try:
+            step = at.save_attempt(index, request.form, current_user.id)
+        except at.Refused as refused:
+            flash(str(refused), "error")
+            return redirect(url_for("v2.crm_cadencia_tentativa", index=index))
+        flash(f"{step['title']}: atividade atualizada.", "success")
+        return redirect(url_for("v2.crm_cadencias"))
+    return render_template("v2/cadencia_tentativa.html", index=index, step=steps[index], templates=at.templates(), **_common())
+
+
 @bp.route("/crm/cadencias/salvar", methods=["POST"])
 def crm_cadencia_salvar():
     _team_only()

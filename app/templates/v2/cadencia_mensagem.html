@@ -1,0 +1,16 @@
+{% extends "v2/layout.html" %}
+{% set back = url_for('v2.crm_cadencias', pipeline=pipe) %}
+{% block title %}Editar mensagem{% endblock %}
+{% block content %}
+<div class="bp-modal kp-modal" data-modal-body>
+  <header class="dialog-head"><div><h2>Editar mensagem</h2>{% if uses %}<p class="muted">Vale para: {{ uses|join(', ') }}.</p>{% endif %}</div>
+    <a class="btn btn-ghost btn-sm" href="{{ back }}" data-dialog-close aria-label="Fechar">{{ icon('x', 16) }}</a></header>
+  <form method="post" action="{{ url_for('v2.crm_cadencia_mensagem', template_id=template.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="pipeline" value="{{ pipe }}">
+    <label class="field"><span>Título <span class="req">*</span></span><input name="titulo" required maxlength="120" value="{{ template.title }}"></label>
+    <label class="field"><span>Texto <span class="req">*</span></span><textarea name="texto" rows="7" required maxlength="2000" data-tpl-text>{{ template.text }}</textarea></label>
+    <div class="bp-vars"><span class="muted small">Inserir variável:</span>{% for k, label in variables %}<button type="button" class="bp-bd brand" data-tpl-var="{{ '{{' ~ k ~ '}}' }}" title="{{ label }}">{{ k }}</button>{% endfor %}</div>
+    <div class="form-actions bp-vars-foot"><a class="btn" href="{{ back }}" data-dialog-close>Cancelar</a><button class="btn btn-primary" type="submit">{{ icon('check', 15) }}Salvar mensagem</button></div>
+  </form>
+</div>
+{% endblock %}
