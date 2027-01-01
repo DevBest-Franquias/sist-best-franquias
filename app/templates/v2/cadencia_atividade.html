@@ -29,11 +29,14 @@
     <p class="muted small cad-note" data-cad-show="seq">Só é criada se o lead continuar na mesma etapa. Se ele mudar de etapa ou combinar um retorno, a sequência para.</p>
     <div class="cad-time">
       <label class="field"><span>Prazo</span><span class="cad-d"><b>D +</b><input type="number" name="dias" min="0" max="{{ cad.MAX_DAYS }}" required inputmode="numeric" value="{{ task.days if task else 0 }}" aria-label="Dias depois"></span></label>
+      <label class="field"><span>Contar em</span><select name="contagem" data-list>{% for key, label in cad.COUNTS.items() %}<option value="{{ key }}" {{ 'selected' if (key == 'uteis') == (not task or task.business_days or False) }}>{{ label }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="muted small cad-note">D+0 é o mesmo dia. Se cair em feriado ou fora do expediente do responsável, vai para o próximo dia útil.</p>
+    <div class="kp-two">
       <label class="field"><span>Horário</span><select name="horario" data-list>{% for key, label in cad.TIMES.items() %}<option value="{{ key }}" {{ 'selected' if key == rule }}>{{ label }}</option>{% endfor %}</select></label>
       <label class="field" data-cad-show="fixo"><span>Hora <span class="req">*</span></span><input type="time" name="hora" required value="{{ task.time_value if task and rule == 'fixo' else '10:00' }}"></label>
       <label class="field" data-cad-show="depois"><span>Minutos <span class="req">*</span></span><input type="number" name="minutos" min="0" max="{{ cad.MAX_MINUTES }}" required inputmode="numeric" value="{{ task.time_value if task and rule == 'depois' else '30' }}"></label>
     </div>
-    <p class="muted small cad-note">D+0 é o mesmo dia. Sem expediente do responsável nesse dia ou horário, vai para o próximo expediente.</p>
     <label class="field"><span>Situação</span><select name="situacao" data-list>{% for key, label in cad.STATUS.items() %}<option value="{{ key }}" {{ 'selected' if key == (task.status if task else 'teste') }}>{{ {'teste': 'Em teste: só quando um administrador ou líder age', 'ativa': 'Ativa: vale para todos', 'pausada': 'Pausada: não é criada'}[key] }}</option>{% endfor %}</select></label>
     <div class="form-actions"><a class="btn" href="{{ back }}" data-dialog-close>Cancelar</a><button class="btn btn-primary" type="submit">{{ icon('check', 15) }}Salvar atividade</button></div>
   </form>

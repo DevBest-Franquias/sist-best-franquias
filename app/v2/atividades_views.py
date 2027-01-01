@@ -698,7 +698,7 @@ def data_export():
             "reunioes": [row(m, meet_cols) for m in V2Meeting.query.order_by(V2Meeting.id)],
             "cadencias": [{"id": c.id, "nome": c.name, "padrao": c.is_default, "passos": c.steps} for c in at.cadences()],
             "atividades_da_cadencia": [row(t, ["id", "funnel", "type", "title", "template_id", "owner_rule", "owner_id", "trigger",
-                                               "stage", "after_id", "days", "time_rule", "time_value", "status"]) for t in cadencia.tasks()],
+                                               "stage", "after_id", "days", "business_days", "time_rule", "time_value", "status"]) for t in cadencia.tasks()],
             "mensagens": [{"id": t.id, "titulo": t.title, "texto": t.text} for t in at.templates()]}
     body = json.dumps(data, ensure_ascii=False, indent=1)
     name = f"bestpipe-dados-{crm.now_br():%Y-%m-%d}.json"

@@ -336,6 +336,7 @@ class V2CadenceTask(db.Model):
     stage = db.Column(db.String(20))
     after_id = db.Column(db.Integer, index=True)  # V2CadenceTask.id
     days = db.Column(db.Integer, nullable=False, default=0)
+    business_days = db.Column(db.Boolean, nullable=False, default=False)  # D+N em dias úteis ou corridos (2.0.0-alfa.270)
     time_rule = db.Column(db.String(20), nullable=False)  # fixo | mesmo | depois | inicio | turno
     time_value = db.Column(db.String(10), nullable=False, default="")  # "10:00" (fixo) ou minutos (depois)
     status = db.Column(db.String(20), nullable=False, default="teste")  # teste | ativa | pausada

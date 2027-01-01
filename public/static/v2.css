@@ -3235,9 +3235,8 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
 .cad-row select.is-ativa { color: var(--success); }
 .cad-row select.is-teste { color: var(--warning-text, var(--warning)); }
 .cad-old { margin-bottom: var(--space-4); }
-.cad-time { display: grid; grid-template-columns: 130px minmax(0, 1fr) 120px; gap: 12px; }
+.cad-time { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; }
 .cad-time > .field { min-width: 0; }
-.cad-time > .field:nth-child(2):not(:has(~ .field:not([hidden]))) { grid-column: 2 / -1; }
 .cad-d { display: flex; align-items: center; gap: 10px; }
 .kp-modal .field .cad-d { margin: 0; }
 .kp-modal .field .cad-d input { margin: 0; }
@@ -3249,8 +3248,6 @@ dialog .bp-rec [data-rec-min] { margin-top: 16px; }
   .cad-stage-h { flex-wrap: wrap; }
   .cad-stage-h h3 { flex: 1; }
   .cad-stage-h .muted { order: 3; flex-basis: 100%; }
-  .cad-time { grid-template-columns: 110px minmax(0, 1fr); }
-  .cad-time > .field:nth-child(n + 3) { grid-column: 1 / -1; }
 }
 
 /* Cadências: tipo e mensagem de cada atividade (2.0.0-alfa.269) */

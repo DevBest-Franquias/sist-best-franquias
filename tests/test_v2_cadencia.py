@@ -15,7 +15,7 @@ from .test_v2_atividades import _new_lead, add_user
 
 URL = "/v2/crm/cadencias"
 BASE = {"pipeline": "sdr", "tipo": "ligacao", "titulo": "Ligação A", "responsavel": "sdr", "gatilho": "etapa", "etapa_sdr": "retorno",
-        "dias": "0", "horario": "mesmo", "situacao": "ativa"}
+        "dias": "0", "contagem": "corridos", "horario": "mesmo", "situacao": "ativa"}
 
 
 def _task(app, client, **data):
@@ -54,7 +54,7 @@ def test_cadastro_e_tela(app, client):
     second = _task(app, client, titulo="Mensagem B", tipo="whatsapp", mensagem=_template(app), gatilho="atividade", depois_sdr=first,
                    horario="depois", minutos="45", situacao="teste")
     page = client.get(URL).get_data(as_text=True)
-    assert "D+1 · às 10:30 · SDR do lead" in page and "D+0 · 45 min depois" in page and "--n:1" in page
+    assert "D+1 dia corrido · às 10:30 · SDR do lead" in page and "D+0 · 45 min depois" in page and "--n:1" in page
     assert "Mensagem B" in client.get(f"{URL}/atividade?id={second}").get_data(as_text=True)
     # quem não é do time vê só as ativas e não cadastra
     add_user(app, "sergio", pd_role="sdr")
@@ -85,7 +85,7 @@ def _template(app):
 @pytest.mark.parametrize("wrong, text", (
     ({"titulo": " "}, "o que fazer"), ({"tipo": "x"}, "tipo da atividade"), ({"tipo": "whatsapp"}, "mensagem de WhatsApp"),
     ({"responsavel": "pessoa"}, "usuário responsável"), ({"etapa_sdr": "novo"}, "etapa do Kanban"), ({"etapa_sdr": "cof"}, "etapa do Kanban"),
-    ({"gatilho": "atividade"}, "depois de qual"), ({"dias": "-1"}, "D +"), ({"dias": "x"}, "D +"), ({"horario": "fixo", "hora": ""}, "horário certo"),
+    ({"gatilho": "atividade"}, "depois de qual"), ({"dias": "-1"}, "D +"), ({"dias": "x"}, "D +"), ({"contagem": ""}, "dias úteis ou corridos"), ({"horario": "fixo", "hora": ""}, "horário certo"),
     ({"horario": "depois", "minutos": "9999"}, "Minutos depois")))
 def test_cadastro_recusa(app, client, wrong, text):
     assert text in client.post(f"{URL}/atividade", data=BASE | wrong, follow_redirects=True).get_data(as_text=True)
@@ -201,7 +201,7 @@ SEG = datetime(2026, 11, 9, 10, 20)  # segunda-feira
     (0, "depois", "600", SEG, "10/11 09:00")))
 def test_prazo(app, days, rule, value, now, expected):
     with app.app_context():
-        task = V2CadenceTask(days=days, time_rule=rule, time_value=value)
+        task = V2CadenceTask(days=days, business_days=False, time_rule=rule, time_value=value)
         assert cadencia.due(task, None, now).strftime("%d/%m %H:%M") == expected
 
 
@@ -231,3 +231,44 @@ def test_lista_mostra_tipo_e_mensagem(app, client):
     client.post(f"/v2/crm/mensagens/{t4}/excluir")
     with app.app_context():
         assert db.session.get(V2CadenceTask, task).template_id == t5 and db.session.get(V2Template, t4) is None
+
+
+SEX = datetime(2026, 11, 13, 10, 20)  # sexta-feira; 20/11 (sexta seguinte) é feriado nacional
+
+
+@pytest.mark.parametrize("days, business, rule, value, now, expected", (
+    (1, True, "fixo", "15:00", SEX, "16/11 15:00"), (1, False, "fixo", "15:00", SEX, "16/11 15:00"),
+    (3, True, "fixo", "15:00", SEX, "18/11 15:00"), (3, False, "fixo", "15:00", SEX, "16/11 15:00"),
+    (5, True, "mesmo", "", SEX, "23/11 10:20"), (7, False, "mesmo", "", SEX, "23/11 10:20"),
+    (0, True, "fixo", "15:00", SEX, "13/11 15:00"), (0, True, "fixo", "09:30", SEX, "16/11 09:30"),
+    (0, True, "mesmo", "", SEX + timedelta(days=1), "16/11 10:35"), (1, True, "inicio", "", SEX + timedelta(days=1), "16/11 09:00")))
+def test_prazo_em_dias_uteis_ou_corridos(app, days, business, rule, value, now, expected):
+    """2.0.0-alfa.270: cada atividade escolhe como o D+N conta; feriado e fim de semana não recebem atividade."""
+    with app.app_context():
+        task = V2CadenceTask(days=days, business_days=business, time_rule=rule, time_value=value)
+        assert cadencia.due(task, None, now).strftime("%d/%m %H:%M") == expected
+
+
+def test_prazo_com_dias_de_operacao_e_recesso(app, client):
+    """Dia útil segue o horário de operação da pessoa e a lista de feriados das Metas."""
+    from app.goals import HOLIDAYS_KEY
+    from app.models import AppSetting
+
+    bia = add_user(app, "bia", pd_role="closer")
+    with app.app_context():
+        at.set_op(bia, [0, 2, 5], "08:00", "12:00", bia)  # segunda, quarta e sábado
+        AppSetting.put(HOLIDAYS_KEY, "2026-11-16")
+        db.session.commit()
+        task = V2CadenceTask(days=2, business_days=True, time_rule="inicio", time_value="")
+        assert cadencia.due(task, bia, SEX).strftime("%d/%m %H:%M") == "18/11 08:00"  # sáb 14, (seg 16 recesso), qua 18
+        task.days = 365
+        assert cadencia.due(task, bia, SEX).year >= 2028
+
+
+def test_escolha_da_contagem_na_janela(app, client):
+    assert '<option value="uteis" selected>' in client.get(f"{URL}/atividade").get_data(as_text=True)  # nova: já vem em úteis
+    first = _task(app, client, dias="2")
+    assert '<option value="corridos" selected>' in client.get(f"{URL}/atividade?id={first}").get_data(as_text=True)
+    assert "D+2 dias corridos" in client.get(URL).get_data(as_text=True)
+    client.post(f"{URL}/atividade", data=BASE | {"id": first, "dias": "2", "contagem": "uteis"})
+    assert "D+2 dias úteis" in client.get(URL).get_data(as_text=True)

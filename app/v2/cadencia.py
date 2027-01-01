@@ -4,17 +4,17 @@ Cada atividade da cadência (V2CadenceTask) diz o tipo, o que fazer, o responsá
 - gatilho "etapa": o lead entrou numa etapa do Kanban; gatilho "atividade": outra atividade da cadência foi encerrada;
 - a sequência só segue enquanto o lead está na etapa em que começou. Ao sair dela, o que estava agendado para frente é
   cancelado (a que já venceu continua até alguém marcar o check). Retorno combinado com a pessoa também para a sequência;
-- prazo D+N em dias corridos, com o horário escolhido; dia ou hora sem expediente do responsável vai para o próximo;
+- prazo D+N em dias úteis ou corridos (business_days), com o horário escolhido; dia ou hora sem expediente do responsável vai para o próximo;
 - situação "teste": só cria quando um administrador ou líder move o lead ou encerra a atividade anterior.
 As automações que já existiam (T1, T2, confirmação de presença, COF, onboarding) continuam em atividades.py."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from flask import g
 from flask_login import current_user
 
 from .. import ver_como
-from ..goals import now_br
+from ..goals import HOLIDAYS_KEY, now_br
 from ..models import User, db
 from . import atividades as at
 from .models import V2Activity, V2CadenceTask, V2Lead, V2Template
@@ -25,6 +25,7 @@ OWNERS = {"quem": "Quem moveu o lead ou encerrou a anterior", "sdr": "SDR do lea
 TRIGGERS = {"etapa": "Ao entrar em uma etapa", "atividade": "Ao encerrar outra atividade"}
 TIMES = {"fixo": "Horário certo", "mesmo": "No mesmo horário em que for criada", "depois": "Alguns minutos depois",
          "inicio": "No início do expediente", "turno": "No turno contrário (manhã ou tarde)"}
+COUNTS = {"uteis": "Dias úteis", "corridos": "Dias corridos"}
 STATUS = {"teste": "Em teste", "ativa": "Ativa", "pausada": "Pausada"}
 MAX_DAYS, MAX_MINUTES, NOW_MINUTES = 365, 1440, 15
 
@@ -46,7 +47,8 @@ def tasks(funnel: str | None = None) -> list[V2CadenceTask]:
 def when_text(task: V2CadenceTask) -> str:
     more = {"fixo": f"às {task.time_value}", "mesmo": "no mesmo horário", "depois": f"{task.time_value} min depois",
             "inicio": "no início do expediente", "turno": "no turno contrário"}[task.time_rule]
-    return f"D+{task.days} · {more}"
+    kind = ("dia útil", "dias úteis") if task.business_days else ("dia corrido", "dias corridos")
+    return f"D+{task.days}{f' {kind[task.days > 1]}' if task.days else ''} · {more}"
 
 
 def owner_text(task: V2CadenceTask, people: dict) -> str:
@@ -160,6 +162,8 @@ def save(task: V2CadenceTask | None, form, user_id: int) -> V2CadenceTask:
     else:
         raise at.Refused("Escolha quando a atividade será criada.")
     days = _number(form.get("dias"), MAX_DAYS, "D +")
+    if form.get("contagem") not in COUNTS:
+        raise at.Refused("Escolha se o prazo conta dias úteis ou corridos.")
     rule, value = form.get("horario", ""), ""
     if rule not in TIMES:
         raise at.Refused("Escolha o horário.")
@@ -177,6 +181,7 @@ def save(task: V2CadenceTask | None, form, user_id: int) -> V2CadenceTask:
     task.owner_rule, task.owner_id = owner_rule, person
     task.trigger, task.stage, task.after_id = trigger, stage, after
     task.days, task.time_rule, task.time_value, task.status = days, rule, value, status
+    task.business_days = form.get("contagem") == "uteis"
     task.updated_at, task.updated_by = now_br(), user_id
     db.session.add(task)
     db.session.commit()
@@ -231,21 +236,47 @@ def owner_for(task: V2CadenceTask, lead: V2Lead, user_id: int | None) -> int | N
     return {"sdr": lead.sdr_id, "closer": lead.closer_id, "implantador": lead.impl_id}[task.owner_rule]
 
 
+def _calendar(op: dict):
+    """Dia útil do responsável: dia de operação dele que não é feriado (a lista "Dias úteis e feriados" das Metas)."""
+    from ..models import AppSetting
+    from .onboarding import DaysOff
+
+    off = DaysOff(AppSetting.get(HOLIDAYS_KEY))
+
+    def working(day: date) -> bool:
+        return day.weekday() in op["days"] and day not in off.names(day.year)
+
+    def forward(day: date, n: int = 1) -> date:
+        """O n-ésimo dia útil depois de day."""
+        for _ in range(MAX_DAYS * 8):  # quem opera 1 dia por semana também chega ao D+365
+            if n <= 0:
+                break
+            day += timedelta(days=1)
+            n -= working(day)
+        return day
+
+    return working, forward
+
+
 def due(task: V2CadenceTask, owner_id: int | None, now: datetime | None = None) -> datetime:
+    """Data e hora da atividade: D+N em dias úteis ou corridos. Dia ou hora sem expediente vai para o próximo dia útil."""
     now, op = now or now_br(), at.op_of(owner_id)
-    start, end, day = at._hm(op["start"]), at._hm(op["end"]), now.date() + timedelta(days=task.days)
+    start, end = at._hm(op["start"]), at._hm(op["end"])
+    working, forward = _calendar(op)
+    day = forward(now.date(), task.days) if task.business_days else now.date() + timedelta(days=task.days)
     if task.time_rule in ("mesmo", "depois"):
         minutes = int(task.time_value or 0) if task.time_rule == "depois" else 0 if task.days else NOW_MINUTES
-        when = now + timedelta(days=task.days, minutes=minutes)
+        when = datetime.combine(day, now.time()) + timedelta(minutes=minutes)
     else:
         afternoon = max(14 * 60, start)
         when = at._at(day, at._hm(task.time_value) if task.time_rule == "fixo" else
                       afternoon if task.time_rule == "turno" and now.hour < 12 and afternoon < end else start)
-    if when < now:  # D+0 num horário que já passou
-        when = datetime.combine(at._next_op_day(now.date(), op), when.time())
-    elif when.weekday() not in op["days"]:
-        when = datetime.combine(at._next_op_day(when.date(), op), when.time())
-    return at.fit_op(when, owner_id)
+    if when < now or not working(when.date()):  # D+0 num horário que já passou, fim de semana ou feriado
+        when = datetime.combine(forward(max(when, now).date()), when.time())
+    minutes = when.hour * 60 + when.minute
+    if minutes < start:
+        return at._at(when.date(), start)
+    return when.replace(second=0, microsecond=0) if minutes < end else at._at(forward(when.date()), start)
 
 
 def _stage_key(lead: V2Lead, funnel: str) -> str:

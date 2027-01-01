@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.270] — 01/01/2027 · Dias úteis ou corridos na cadência
+
+- Em cada atividade da cadência, ao lado do **D +**, escolha se o prazo conta **dias úteis** ou **dias corridos**. A lista mostra a escolha.
+- Dia útil é o dia de operação do responsável que não é feriado (lista "Dias úteis e feriados" das Metas). O que cair em feriado vai para o próximo dia útil.
+- As atividades já cadastradas continuam em dias corridos.
+
 ## [2.0.0-alfa.269] — 01/01/2027 · Tipo e mensagem na lista da cadência
 
 - Cada atividade da lista de **Cadências** mostra o tipo (Ligação, WhatsApp…), também as que o sistema já cria, que viraram itens da lista.
