@@ -27,11 +27,6 @@ TIMES = {"fixo": "Horário certo", "mesmo": "No mesmo horário em que for criada
          "inicio": "No início do expediente", "turno": "No turno contrário (manhã ou tarde)"}
 STATUS = {"teste": "Em teste", "ativa": "Ativa", "pausada": "Pausada"}
 MAX_DAYS, MAX_MINUTES, NOW_MINUTES = 365, 1440, 15
-# O que o sistema já cria em cada etapa, para ninguém cadastrar repetido
-BUILT_IN = {"sdr:tentativa": "T1 e T2 de ligação e Enviar WhatsApp", "sdr:retorno": "Retorno de contato, na data combinada",
-            "sdr:reagendar": "Reagendar reunião, depois de um no-show", "sdr:reuniao": "Confirmar presença na reunião",
-            "vendas:reuniao": "A atividade da reunião", "vendas:aguarda_cof": "Enviar COF", "vendas:cof": "Prazo da COF, em D+10",
-            "onboarding:inicio": "Boas-vindas ao franqueado"}
 
 
 # ------------------------------------------------------------------ cadastro
@@ -60,6 +55,39 @@ def owner_text(task: V2CadenceTask, people: dict) -> str:
     return "Quem moveu ou encerrou" if task.owner_rule == "quem" else OWNERS[task.owner_rule]
 
 
+def built_in(funnel: str) -> dict[str, list[dict]]:
+    """O que o sistema já cria em cada etapa, com o tipo e a mensagem vinculada (2.0.0-alfa.269). field: o campo que troca a
+    mensagem (atividades.save_slots); sem ele, a mensagem é a das telas da COF."""
+    from . import crm
+
+    chosen, default = at.slot_templates(), at.default_cadence()
+
+    def item(type_, title, when, owner, slot=None):
+        template = chosen[slot] if slot else None
+        return {"type": type_, "title": title, "when": when, "owner": owner, "field": f"msg_{slot}" if slot else None,
+                "template_id": template.id if template else None}
+
+    if funnel == "vendas":
+        return {"reuniao": [item("video", "Reunião com o potencial franqueado", "na data e hora da reunião", "Closer do lead")],
+                "aguarda_cof": [item("whatsapp", at.COF_TITLE, f"{at.COF_MINUTES} min depois de o cliente comparecer", "Closer do lead")],
+                "cof": [item("ligacao_whatsapp", "Prazo da COF", f"{at.COF_DAYS} dias depois do envio da COF", "Closer do lead", "cof")]}
+    if funnel == "onboarding":
+        return {"inicio": [item("ligacao_whatsapp", crm.ONB_WELCOME, "15 min depois de entrar na etapa", "Implantador do lead", "onb_inicio")]}
+    first = []
+    steps = (default.steps if default else [])[:2]
+    for index, when in enumerate(("15 min depois de entrar na etapa", "no turno contrário, se a T1 não conectar")):
+        step = steps[index] if index < len(steps) else {"type": "ligacao", "title": f"T{index + 1}"}
+        row = item(step.get("type") if step.get("type") in at.TYPES else "ligacao", step.get("title") or f"T{index + 1}", when, "SDR do lead")
+        if row["type"] in at.HAS_WA:
+            own = step.get("template") or (chosen["outras"].id if chosen["outras"] else None)
+            row |= {"field": f"msg_cad_{default.id}_{index}", "template_id": own}
+        first.append(row)
+    return {"tentativa": first + [item("whatsapp", "Enviar WhatsApp", "se a T2 não conectar e o envio estiver liberado", "SDR do lead", "wa_send")],
+            "retorno": [item("ligacao", at.RETURN_TITLE, "na data combinada com a pessoa", "SDR do lead")],
+            "reagendar": [item("ligacao_whatsapp", "Reagendar reunião", "1 hora depois de um no-show", "SDR do lead", "no_show")],
+            "reuniao": [item("whatsapp", "Confirmar presença na reunião", "às 9h do dia da reunião", "SDR do lead", "confirm")]}
+
+
 def board(funnel: str, everything: bool) -> list[dict]:
     """As etapas do Kanban, com as atividades de cada uma e, recuadas, as que vêm depois delas."""
     found = [t for t in tasks(funnel) if everything or t.status == "ativa"]
@@ -71,7 +99,8 @@ def board(funnel: str, everything: bool) -> list[dict]:
             out += branch([t for t in found if t.trigger == "atividade" and t.after_id == task.id], depth + 1)
         return out
 
-    return [{"key": key, "label": label, "auto": BUILT_IN.get(f"{funnel}:{key}"),
+    auto = built_in(funnel)
+    return [{"key": key, "label": label, "auto": auto.get(key, []),
              "rows": branch([t for t in found if t.trigger == "etapa" and t.stage == key], 0)} for key, label in stages(funnel)]
 
 

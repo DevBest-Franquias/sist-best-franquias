@@ -543,6 +543,9 @@ def save_template(template: V2Template | None, form, user_id: int) -> V2Template
 
 
 def delete_template(template: V2Template) -> None:
+    used = V2CadenceTask.query.filter_by(template_id=template.id).filter(V2CadenceTask.type.in_(HAS_WA)).first()
+    if used is not None:  # 2.0.0-alfa.269: a atividade da cadência nunca fica sem mensagem
+        raise Refused(f"Esta mensagem está vinculada à atividade {used.title}, em Cadências: escolha outra para ela antes de excluir.")
     db.session.delete(template)
     db.session.commit()
 

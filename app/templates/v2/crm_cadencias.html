@@ -1,5 +1,12 @@
 {% extends "v2/layout.html" %}
 {% block title %}Cadências{% endblock %}
+{#- Mensagem vinculada à atividade (2.0.0-alfa.269): uma das cadastradas em Mensagens; trocar já salva. Sem campo, a da COF -#}
+{% macro message(field, chosen, name) %}{% set current = templates|selectattr('id', 'equalto', chosen)|first %}
+<div class="cad-msg{{ ' is-none' if field and not current }}"><small>Mensagem</small>
+  {% if not field %}<b>WhatsApp da COF</b>
+  {% elif team %}<form method="post" action="{{ url_for('v2.crm_mensagens_atividades') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="voltar" value="{{ url_for('v2.crm_cadencias', pipeline=pipe) }}"><select name="{{ field }}" aria-label="Mensagem de {{ name }}" onchange="this.form.submit()">{% if not current %}<option value="">Escolha a mensagem</option>{% endif %}{% for m in templates %}<option value="{{ m.id }}" {{ 'selected' if current and m.id == current.id }}>{{ m.title }}</option>{% endfor %}</select></form>
+  {% else %}<b>{{ current.title if current else 'Nenhuma' }}</b>{% endif %}</div>
+{% endmacro %}
 {% block content %}
 <div class="v2-head bp-head">
   <div class="grow"><h1>Cadências</h1><p class="muted">Atividades padronizadas que o sistema cria sozinho em cada pipeline.</p></div>
@@ -12,12 +19,21 @@
 <section class="bp-panel cad-board">
   {% for st in board %}
   <div class="cad-stage">
-    <div class="cad-stage-h"><h3>{{ st.label }}</h3>{% if st.auto %}<span class="muted small">O sistema já cria: {{ st.auto }}</span>{% endif %}
+    <div class="cad-stage-h"><h3>{{ st.label }}</h3>
       {% if team %}<a class="icon-btn" href="{{ url_for('v2.crm_cadencia_atividade', pipeline=pipe, etapa=st.key) }}" data-modal aria-label="Nova atividade em {{ st.label }}" title="Nova atividade nesta etapa">{{ icon('plus', 15) }}</a>{% endif %}</div>
+    {% for a in st.auto %}
+    <div class="cad-row is-system" style="--n:0">
+      <span class="cad-ico" aria-hidden="true">{{ icon(type_icons[a.type], 16) }}</span>
+      <div class="grow"><b>{{ a.title }}</b><span class="cad-meta"><span class="bp-bd brand">{{ types[a.type] }}</span><span class="muted small">{{ a.when }} · {{ a.owner }}</span></span></div>
+      {% if a.type in has_wa %}{{ message(a.field, a.template_id, a.title) }}{% endif %}
+      <span class="bp-bd">Do sistema</span>
+    </div>
+    {% endfor %}
     {% for t, depth in st.rows %}
     <div class="cad-row{{ ' is-after' if depth }}{{ ' is-off' if t.status == 'pausada' }}" style="--n:{{ [depth, 6]|min }}">
-      <span class="cad-ico" title="{{ types[t.type] }}">{{ icon(type_icons[t.type], 16) }}</span>
-      <div class="grow"><b>{{ t.title }}</b><span class="muted small">{{ cad.when_text(t) }} · {{ cad.owner_text(t, people) }}{% if depth %} · depois de encerrar a anterior{% endif %}</span></div>
+      <span class="cad-ico" aria-hidden="true">{{ icon(type_icons[t.type], 16) }}</span>
+      <div class="grow"><b>{{ t.title }}</b><span class="cad-meta"><span class="bp-bd brand">{{ types[t.type] }}</span><span class="muted small">{{ cad.when_text(t) }} · {{ cad.owner_text(t, people) }}{% if depth %} · ao encerrar a anterior{% endif %}</span></span></div>
+      {% if t.type in has_wa %}{{ message('msg_task_' ~ t.id, t.template_id, t.title) }}{% endif %}
       {% if team %}
       <form method="post" action="{{ url_for('v2.crm_cadencia_situacao', task_id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select class="cad-st is-{{ t.status }}" name="situacao" aria-label="Situação de {{ t.title }}" onchange="this.form.submit()">{% for key, label in cad.STATUS.items() %}<option value="{{ key }}" {{ 'selected' if key == t.status }}>{{ label }}</option>{% endfor %}</select></form>
       <span class="cad-btns">

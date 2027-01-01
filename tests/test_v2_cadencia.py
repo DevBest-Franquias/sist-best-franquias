@@ -45,7 +45,7 @@ def cena(app, client):
 
 def test_cadastro_e_tela(app, client):
     page = client.get(URL).get_data(as_text=True)
-    for text in ("Tentativa de contato", "Reunião realizada", "O sistema já cria: T1 e T2", "Nova atividade", "Cadências anteriores", "Horário de operação"):
+    for text in ("Tentativa de contato", "Reunião realizada", "T1 - Primeira tentativa de ligação", "Do sistema", "Nova atividade", "Cadências anteriores", "Horário de operação"):
         assert text in page
     assert "Lead novo</h3>" not in page and "Aguardando COF" in client.get(f"{URL}?pipeline=vendas").get_data(as_text=True)
     form = client.get(f"{URL}/atividade?pipeline=sdr&etapa=retorno").get_data(as_text=True)
@@ -203,3 +203,31 @@ def test_prazo(app, days, rule, value, now, expected):
     with app.app_context():
         task = V2CadenceTask(days=days, time_rule=rule, time_value=value)
         assert cadencia.due(task, None, now).strftime("%d/%m %H:%M") == expected
+
+
+def test_lista_mostra_tipo_e_mensagem(app, client):
+    """2.0.0-alfa.269: tipo de cada atividade e, nas de WhatsApp, a mensagem vinculada, que pode ser trocada ali."""
+    t4 = _template(app)
+    task = _task(app, client, titulo="Mandar novidade", tipo="whatsapp", mensagem=t4)
+    _task(app, client, titulo="Ligar já")
+    page = client.get(URL).get_data(as_text=True)
+
+    def row(title, page=page):
+        return page.split(f"<b>{title}</b>")[1].split('<div class="cad-row')[0]
+
+    assert ">Ligação</span>" in row("Ligar já") and "cad-msg" not in row("Ligar já")
+    assert ">WhatsApp</span>" in row("Mandar novidade") and f'value="{t4}" selected' in row("Mandar novidade")
+    assert ">Ligação</span>" in row("T1 - Primeira tentativa de ligação")
+    assert 'name="msg_wa_send"' in row("Enviar WhatsApp") and "Ligação + WhatsApp" in row("Reagendar reunião")
+    closer = client.get(f"{URL}?pipeline=vendas").get_data(as_text=True)
+    assert "WhatsApp da COF" in row("Enviar COF", closer) and ">Videoconferência</span>" in row("Reunião com o potencial franqueado", closer)
+    assert 'name="msg_onb_inicio"' in client.get(f"{URL}?pipeline=onboarding").get_data(as_text=True)
+    # a mensagem em uso não some; depois de trocada, pode
+    assert "vinculada à atividade Mandar novidade" in client.post(f"/v2/crm/mensagens/{t4}/excluir", follow_redirects=True).get_data(as_text=True)
+    with app.app_context():
+        t5 = V2Template.query.filter_by(key="t5").one().id
+    resp = client.post("/v2/crm/mensagens/atividades", data={f"msg_task_{task}": t5, "voltar": f"{URL}?pipeline=sdr"})
+    assert resp.headers["Location"].endswith(f"{URL}?pipeline=sdr")
+    client.post(f"/v2/crm/mensagens/{t4}/excluir")
+    with app.app_context():
+        assert db.session.get(V2CadenceTask, task).template_id == t5 and db.session.get(V2Template, t4) is None

@@ -527,7 +527,7 @@ def crm_mensagens_atividades():
     _team_only()
     at.save_slots(request.form, current_user.id)
     flash("Mensagem da atividade atualizada.", "success")
-    return redirect(url_for("v2.crm_mensagens"))
+    return redirect(_safe_back(url_for("v2.crm_mensagens")))
 
 
 @bp.route("/crm/mensagens/<int:template_id>/variacoes", methods=["GET", "POST"])
@@ -558,8 +558,12 @@ def crm_mensagem_salvar():
 def crm_mensagem_excluir(template_id):
     _team_only()
     template = db.session.get(V2Template, template_id) or abort(404)
-    at.delete_template(template)
-    flash("Mensagem excluída.", "success")
+    try:
+        at.delete_template(template)
+    except at.Refused as refused:
+        flash(str(refused), "error")
+    else:
+        flash("Mensagem excluída.", "success")
     return redirect(url_for("v2.crm_mensagens"))
 
 

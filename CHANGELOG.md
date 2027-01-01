@@ -9,6 +9,12 @@ Cada versão ganha uma marca no Git (tag `v1.0.0`, `v2.0.0-alfa.1`…), para dar
 workflow de deploy, no primeiro deploy que traz o número novo (suba o número em `app/version.py` e escreva a entrada aqui).
 A linha `Commit:` só existe nas versões de antes dessa automação, para a marca ir no commit certo.
 
+## [2.0.0-alfa.269] — 01/01/2027 · Tipo e mensagem na lista da cadência
+
+- Cada atividade da lista de **Cadências** mostra o tipo (Ligação, WhatsApp…), também as que o sistema já cria, que viraram itens da lista.
+- As de WhatsApp mostram a mensagem vinculada, das cadastradas em **Mensagens**, e dá para trocar ali mesmo.
+- Mensagem vinculada a uma atividade da cadência não pode ser excluída antes de a atividade receber outra.
+
 ## [2.0.0-alfa.268] — 31/12/2026 · Cadência por atividade
 
 - **Cadências** passa a ser o cadastro das atividades que o sistema cria sozinho, por pipeline (SDR, Closer e Onboarding) e por etapa do Kanban.
